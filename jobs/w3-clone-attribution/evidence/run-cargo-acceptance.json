@@ -1,0 +1,1546 @@
+{
+  "bench": "clone-bench",
+  "configs": [
+    {
+      "alive_beings": 1000,
+      "beings": 1000,
+      "changed_since_previous_rung": [],
+      "events": 0,
+      "fields": [
+        {
+          "encoded_bytes": 74,
+          "encoded_share_pct": 0.09680035580671324,
+          "inline_bytes": 160,
+          "mean_ns": 60.0,
+          "mean_us": 0.06,
+          "name": "meta",
+          "p50_ns": 100,
+          "p50_us": 0.1,
+          "p99_ns": 200,
+          "p99_us": 0.2,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.14124293785310735
+        },
+        {
+          "encoded_bytes": 1525,
+          "encoded_share_pct": 1.9948721973680767,
+          "inline_bytes": 80,
+          "mean_ns": 4495.0,
+          "mean_us": 4.495,
+          "name": "physical",
+          "p50_ns": 800,
+          "p50_us": 0.8,
+          "p99_ns": 58800,
+          "p99_us": 58.8,
+          "samples": 20,
+          "share_of_whole_p50_pct": 1.1299435028248588
+        },
+        {
+          "encoded_bytes": 1264,
+          "encoded_share_pct": 1.6534547262119665,
+          "inline_bytes": 56,
+          "mean_ns": 1225.0,
+          "mean_us": 1.225,
+          "name": "ecology",
+          "p50_ns": 700,
+          "p50_us": 0.7,
+          "p99_ns": 5000,
+          "p99_us": 5.0,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.9887005649717515
+        },
+        {
+          "encoded_bytes": 84,
+          "encoded_share_pct": 0.10988148496978258,
+          "inline_bytes": 80,
+          "mean_ns": 265.0,
+          "mean_us": 0.265,
+          "name": "economy",
+          "p50_ns": 200,
+          "p50_us": 0.2,
+          "p99_ns": 500,
+          "p99_us": 0.5,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.2824858757062147
+        },
+        {
+          "encoded_bytes": 71870,
+          "encoded_share_pct": 94.01407529497946,
+          "inline_bytes": 144,
+          "mean_ns": 68495.0,
+          "mean_us": 68.495,
+          "name": "society",
+          "p50_ns": 65000,
+          "p50_us": 65.0,
+          "p99_ns": 128900,
+          "p99_us": 128.9,
+          "samples": 20,
+          "share_of_whole_p50_pct": 91.80790960451978
+        },
+        {
+          "encoded_bytes": 4,
+          "encoded_share_pct": 0.005232451665227743,
+          "inline_bytes": 40,
+          "mean_ns": 25.0,
+          "mean_us": 0.025,
+          "name": "civilization",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 100,
+          "p99_us": 0.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        },
+        {
+          "encoded_bytes": 2,
+          "encoded_share_pct": 0.0026162258326138713,
+          "inline_bytes": 16,
+          "mean_ns": 20.0,
+          "mean_us": 0.02,
+          "name": "polity",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 100,
+          "p99_us": 0.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        },
+        {
+          "encoded_bytes": 37,
+          "encoded_share_pct": 0.04840017790335662,
+          "inline_bytes": 112,
+          "mean_ns": 45.0,
+          "mean_us": 0.045,
+          "name": "narrative",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 100,
+          "p99_us": 0.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        },
+        {
+          "encoded_bytes": 1,
+          "encoded_share_pct": 0.0013081129163069357,
+          "inline_bytes": 24,
+          "mean_ns": 20.0,
+          "mean_us": 0.02,
+          "name": "system_state",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 100,
+          "p99_us": 0.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        },
+        {
+          "encoded_bytes": 1497,
+          "encoded_share_pct": 1.9582450357114825,
+          "inline_bytes": 240,
+          "mean_ns": 5680.0,
+          "mean_us": 5.68,
+          "name": "material",
+          "p50_ns": 4200,
+          "p50_us": 4.2,
+          "p99_ns": 19300,
+          "p99_us": 19.3,
+          "samples": 20,
+          "share_of_whole_p50_pct": 5.932203389830509
+        },
+        {
+          "encoded_bytes": 87,
+          "encoded_share_pct": 0.1138058237187034,
+          "inline_bytes": 352,
+          "mean_ns": 20.0,
+          "mean_us": 0.02,
+          "name": "rules",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 100,
+          "p99_us": 0.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        },
+        {
+          "encoded_bytes": 1,
+          "encoded_share_pct": 0.0013081129163069357,
+          "inline_bytes": 24,
+          "mean_ns": 20.0,
+          "mean_us": 0.02,
+          "name": "world_ruleset",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 100,
+          "p99_us": 0.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        }
+      ],
+      "locations": 14,
+      "mutations_in_rung": 0,
+      "narrative_rss_bytes_per_clone": 0,
+      "parts_encoded_bytes": 76446,
+      "parts_sum_p50_ns": 71000,
+      "parts_vs_whole_deviation_pct": 0.2824858757062147,
+      "society_rss_bytes_per_clone": 210739,
+      "sub_split": {
+        "narrative_events_encoded_bytes": 1,
+        "narrative_events_p50_ns": 0,
+        "narrative_events_p50_us": 0.0,
+        "narrative_events_share_of_whole_pct": 0.0,
+        "narrative_minds_encoded_bytes": 1,
+        "narrative_minds_p50_ns": 0,
+        "narrative_minds_p50_us": 0.0,
+        "narrative_minds_share_of_whole_pct": 0.0,
+        "society_beings_encoded_bytes": 71865,
+        "society_beings_p50_ns": 61800,
+        "society_beings_p50_us": 61.8,
+        "society_beings_share_of_whole_pct": 87.28813559322035
+      },
+      "ticks": 0,
+      "whole_clone": {
+        "max_ns": 102400,
+        "mean_ns": 73390.0,
+        "mean_us": 73.39,
+        "p50_ns": 70800,
+        "p50_us": 70.8,
+        "p99_ns": 102400,
+        "p99_us": 102.4,
+        "samples": 20
+      },
+      "whole_clone_dropped": {
+        "mean_ns": 107340.0,
+        "mean_us": 107.34,
+        "p50_ns": 100900,
+        "p50_us": 100.9,
+        "p99_us": 172.7,
+        "samples": 20
+      },
+      "whole_encoded_bytes": 76446,
+      "whole_inline_bytes": 1328,
+      "whole_rss_bytes_per_clone": 220569
+    },
+    {
+      "alive_beings": 1008,
+      "beings": 1000,
+      "changed_since_previous_rung": [
+        {
+          "changed": true,
+          "name": "meta"
+        },
+        {
+          "changed": true,
+          "name": "physical"
+        },
+        {
+          "changed": true,
+          "name": "ecology"
+        },
+        {
+          "changed": true,
+          "name": "economy"
+        },
+        {
+          "changed": true,
+          "name": "society"
+        },
+        {
+          "changed": true,
+          "name": "civilization"
+        },
+        {
+          "changed": false,
+          "name": "polity"
+        },
+        {
+          "changed": true,
+          "name": "narrative"
+        },
+        {
+          "changed": true,
+          "name": "system_state"
+        },
+        {
+          "changed": true,
+          "name": "material"
+        },
+        {
+          "changed": false,
+          "name": "rules"
+        },
+        {
+          "changed": false,
+          "name": "world_ruleset"
+        }
+      ],
+      "events": 231,
+      "fields": [
+        {
+          "encoded_bytes": 74,
+          "encoded_share_pct": 0.02215058205144323,
+          "inline_bytes": 160,
+          "mean_ns": 50.0,
+          "mean_us": 0.05,
+          "name": "meta",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 200,
+          "p99_us": 0.2,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        },
+        {
+          "encoded_bytes": 1521,
+          "encoded_share_pct": 0.45528426081412365,
+          "inline_bytes": 80,
+          "mean_ns": 900.0,
+          "mean_us": 0.9,
+          "name": "physical",
+          "p50_ns": 700,
+          "p50_us": 0.7,
+          "p99_ns": 2500,
+          "p99_us": 2.5,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.2004008016032064
+        },
+        {
+          "encoded_bytes": 1489,
+          "encoded_share_pct": 0.44570563073782393,
+          "inline_bytes": 56,
+          "mean_ns": 1010.0,
+          "mean_us": 1.01,
+          "name": "ecology",
+          "p50_ns": 800,
+          "p50_us": 0.8,
+          "p99_ns": 2100,
+          "p99_us": 2.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.22902948754652158
+        },
+        {
+          "encoded_bytes": 890,
+          "encoded_share_pct": 0.26640564899708746,
+          "inline_bytes": 80,
+          "mean_ns": 940.0,
+          "mean_us": 0.94,
+          "name": "economy",
+          "p50_ns": 800,
+          "p50_us": 0.8,
+          "p99_ns": 2100,
+          "p99_us": 2.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.22902948754652158
+        },
+        {
+          "encoded_bytes": 157040,
+          "encoded_share_pct": 47.00712709944115,
+          "inline_bytes": 144,
+          "mean_ns": 153060.0,
+          "mean_us": 153.06,
+          "name": "society",
+          "p50_ns": 145500,
+          "p50_us": 145.5,
+          "p99_ns": 205000,
+          "p99_us": 205.0,
+          "samples": 20,
+          "share_of_whole_p50_pct": 41.65473804752362
+        },
+        {
+          "encoded_bytes": 5,
+          "encoded_share_pct": 0.00149666094942184,
+          "inline_bytes": 40,
+          "mean_ns": 60.0,
+          "mean_us": 0.06,
+          "name": "civilization",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 300,
+          "p99_us": 0.3,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        },
+        {
+          "encoded_bytes": 2,
+          "encoded_share_pct": 0.0005986643797687359,
+          "inline_bytes": 16,
+          "mean_ns": 20.0,
+          "mean_us": 0.02,
+          "name": "polity",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 100,
+          "p99_us": 0.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        },
+        {
+          "encoded_bytes": 156487,
+          "encoded_share_pct": 46.841596398435094,
+          "inline_bytes": 112,
+          "mean_ns": 153695.0,
+          "mean_us": 153.695,
+          "name": "narrative",
+          "p50_ns": 152500,
+          "p50_us": 152.5,
+          "p99_ns": 218400,
+          "p99_us": 218.4,
+          "samples": 20,
+          "share_of_whole_p50_pct": 43.65874606355568
+        },
+        {
+          "encoded_bytes": 95,
+          "encoded_share_pct": 0.02843655803901496,
+          "inline_bytes": 24,
+          "mean_ns": 400.0,
+          "mean_us": 0.4,
+          "name": "system_state",
+          "p50_ns": 300,
+          "p50_us": 0.3,
+          "p99_ns": 800,
+          "p99_us": 0.8,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.08588605782994561
+        },
+        {
+          "encoded_bytes": 16386,
+          "encoded_share_pct": 4.904857263445254,
+          "inline_bytes": 240,
+          "mean_ns": 15040.0,
+          "mean_us": 15.04,
+          "name": "material",
+          "p50_ns": 11600,
+          "p50_us": 11.6,
+          "p99_ns": 32100,
+          "p99_us": 32.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 3.3209275694245637
+        },
+        {
+          "encoded_bytes": 87,
+          "encoded_share_pct": 0.02604190051994001,
+          "inline_bytes": 352,
+          "mean_ns": 55.0,
+          "mean_us": 0.055,
+          "name": "rules",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 800,
+          "p99_us": 0.8,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        },
+        {
+          "encoded_bytes": 1,
+          "encoded_share_pct": 0.00029933218988436797,
+          "inline_bytes": 24,
+          "mean_ns": 15.0,
+          "mean_us": 0.015,
+          "name": "world_ruleset",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 100,
+          "p99_us": 0.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        }
+      ],
+      "locations": 14,
+      "mutations_in_rung": 109922,
+      "narrative_rss_bytes_per_clone": 556032,
+      "parts_encoded_bytes": 334077,
+      "parts_sum_p50_ns": 312200,
+      "parts_vs_whole_deviation_pct": -10.62124248496994,
+      "society_rss_bytes_per_clone": 513433,
+      "sub_split": {
+        "narrative_events_encoded_bytes": 29237,
+        "narrative_events_p50_ns": 23700,
+        "narrative_events_p50_us": 23.7,
+        "narrative_events_share_of_whole_pct": 6.784998568565703,
+        "narrative_minds_encoded_bytes": 126916,
+        "narrative_minds_p50_ns": 121800,
+        "narrative_minds_p50_us": 121.8,
+        "narrative_minds_share_of_whole_pct": 34.86973947895792,
+        "society_beings_encoded_bytes": 72408,
+        "society_beings_p50_ns": 56500,
+        "society_beings_p50_us": 56.5,
+        "society_beings_share_of_whole_pct": 16.17520755797309
+      },
+      "ticks": 24,
+      "whole_clone": {
+        "max_ns": 436300,
+        "mean_ns": 340490.0,
+        "mean_us": 340.49,
+        "p50_ns": 349300,
+        "p50_us": 349.3,
+        "p99_ns": 436300,
+        "p99_us": 436.3,
+        "samples": 20
+      },
+      "whole_clone_dropped": {
+        "mean_ns": 199935.0,
+        "mean_us": 199.935,
+        "p50_ns": 169100,
+        "p50_us": 169.1,
+        "p99_us": 409.6,
+        "samples": 20
+      },
+      "whole_encoded_bytes": 334077,
+      "whole_inline_bytes": 1328,
+      "whole_rss_bytes_per_clone": 1181900
+    },
+    {
+      "alive_beings": 1017,
+      "beings": 1000,
+      "changed_since_previous_rung": [
+        {
+          "changed": true,
+          "name": "meta"
+        },
+        {
+          "changed": true,
+          "name": "physical"
+        },
+        {
+          "changed": true,
+          "name": "ecology"
+        },
+        {
+          "changed": true,
+          "name": "economy"
+        },
+        {
+          "changed": true,
+          "name": "society"
+        },
+        {
+          "changed": true,
+          "name": "civilization"
+        },
+        {
+          "changed": false,
+          "name": "polity"
+        },
+        {
+          "changed": true,
+          "name": "narrative"
+        },
+        {
+          "changed": true,
+          "name": "system_state"
+        },
+        {
+          "changed": true,
+          "name": "material"
+        },
+        {
+          "changed": false,
+          "name": "rules"
+        },
+        {
+          "changed": false,
+          "name": "world_ruleset"
+        }
+      ],
+      "events": 1803,
+      "fields": [
+        {
+          "encoded_bytes": 76,
+          "encoded_share_pct": 0.012544524810099001,
+          "inline_bytes": 160,
+          "mean_ns": 60.0,
+          "mean_us": 0.06,
+          "name": "meta",
+          "p50_ns": 100,
+          "p50_us": 0.1,
+          "p99_ns": 200,
+          "p99_us": 0.2,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.018691588785046728
+        },
+        {
+          "encoded_bytes": 1511,
+          "encoded_share_pct": 0.24940496036920515,
+          "inline_bytes": 80,
+          "mean_ns": 800.0,
+          "mean_us": 0.8,
+          "name": "physical",
+          "p50_ns": 800,
+          "p50_us": 0.8,
+          "p99_ns": 1500,
+          "p99_us": 1.5,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.14953271028037382
+        },
+        {
+          "encoded_bytes": 3505,
+          "encoded_share_pct": 0.578533677097329,
+          "inline_bytes": 56,
+          "mean_ns": 2015.0,
+          "mean_us": 2.015,
+          "name": "ecology",
+          "p50_ns": 1900,
+          "p50_us": 1.9,
+          "p99_ns": 3000,
+          "p99_us": 3.0,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.35514018691588783
+        },
+        {
+          "encoded_bytes": 1145,
+          "encoded_share_pct": 0.18899316983635997,
+          "inline_bytes": 80,
+          "mean_ns": 1180.0,
+          "mean_us": 1.18,
+          "name": "economy",
+          "p50_ns": 1000,
+          "p50_us": 1.0,
+          "p99_ns": 1800,
+          "p99_us": 1.8,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.1869158878504673
+        },
+        {
+          "encoded_bytes": 160178,
+          "encoded_share_pct": 26.438906513579447,
+          "inline_bytes": 144,
+          "mean_ns": 133450.0,
+          "mean_us": 133.45,
+          "name": "society",
+          "p50_ns": 124900,
+          "p50_us": 124.9,
+          "p99_ns": 196700,
+          "p99_us": 196.7,
+          "samples": 20,
+          "share_of_whole_p50_pct": 23.345794392523363
+        },
+        {
+          "encoded_bytes": 8,
+          "encoded_share_pct": 0.001320476295799895,
+          "inline_bytes": 40,
+          "mean_ns": 55.0,
+          "mean_us": 0.055,
+          "name": "civilization",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 300,
+          "p99_us": 0.3,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        },
+        {
+          "encoded_bytes": 2,
+          "encoded_share_pct": 0.0003301190739499737,
+          "inline_bytes": 16,
+          "mean_ns": 40.0,
+          "mean_us": 0.04,
+          "name": "polity",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 500,
+          "p99_us": 0.5,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        },
+        {
+          "encoded_bytes": 410048,
+          "encoded_share_pct": 67.68233301751941,
+          "inline_bytes": 112,
+          "mean_ns": 333845.0,
+          "mean_us": 333.845,
+          "name": "narrative",
+          "p50_ns": 326400,
+          "p50_us": 326.4,
+          "p99_ns": 506500,
+          "p99_us": 506.5,
+          "samples": 20,
+          "share_of_whole_p50_pct": 61.00934579439252
+        },
+        {
+          "encoded_bytes": 142,
+          "encoded_share_pct": 0.023438454250448135,
+          "inline_bytes": 24,
+          "mean_ns": 350.0,
+          "mean_us": 0.35,
+          "name": "system_state",
+          "p50_ns": 300,
+          "p50_us": 0.3,
+          "p99_ns": 700,
+          "p99_us": 0.7,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.056074766355140186
+        },
+        {
+          "encoded_bytes": 29139,
+          "encoded_share_pct": 4.809669847914143,
+          "inline_bytes": 240,
+          "mean_ns": 23455.0,
+          "mean_us": 23.455,
+          "name": "material",
+          "p50_ns": 16300,
+          "p50_us": 16.3,
+          "p99_ns": 64900,
+          "p99_us": 64.9,
+          "samples": 20,
+          "share_of_whole_p50_pct": 3.046728971962617
+        },
+        {
+          "encoded_bytes": 87,
+          "encoded_share_pct": 0.014360179716823858,
+          "inline_bytes": 352,
+          "mean_ns": 25.0,
+          "mean_us": 0.025,
+          "name": "rules",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 100,
+          "p99_us": 0.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        },
+        {
+          "encoded_bytes": 1,
+          "encoded_share_pct": 0.00016505953697498686,
+          "inline_bytes": 24,
+          "mean_ns": 25.0,
+          "mean_us": 0.025,
+          "name": "world_ruleset",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 100,
+          "p99_us": 0.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        }
+      ],
+      "locations": 14,
+      "mutations_in_rung": 922022,
+      "narrative_rss_bytes_per_clone": 1176985,
+      "parts_encoded_bytes": 605842,
+      "parts_sum_p50_ns": 471700,
+      "parts_vs_whole_deviation_pct": -11.83177570093458,
+      "society_rss_bytes_per_clone": 465715,
+      "sub_split": {
+        "narrative_events_encoded_bytes": 217518,
+        "narrative_events_p50_ns": 161500,
+        "narrative_events_p50_us": 161.5,
+        "narrative_events_share_of_whole_pct": 30.186915887850468,
+        "narrative_minds_encoded_bytes": 192196,
+        "narrative_minds_p50_ns": 128700,
+        "narrative_minds_p50_us": 128.7,
+        "narrative_minds_share_of_whole_pct": 24.056074766355138,
+        "society_beings_encoded_bytes": 73030,
+        "society_beings_p50_ns": 49000,
+        "society_beings_p50_us": 49.0,
+        "society_beings_share_of_whole_pct": 9.158878504672897
+      },
+      "ticks": 240,
+      "whole_clone": {
+        "max_ns": 1004900,
+        "mean_ns": 575630.0,
+        "mean_us": 575.63,
+        "p50_ns": 535000,
+        "p50_us": 535.0,
+        "p99_ns": 1004900,
+        "p99_us": 1004.9,
+        "samples": 20
+      },
+      "whole_clone_dropped": {
+        "mean_ns": 344630.0,
+        "mean_us": 344.63,
+        "p50_ns": 311400,
+        "p50_us": 311.4,
+        "p99_us": 673.5,
+        "samples": 20
+      },
+      "whole_encoded_bytes": 605842,
+      "whole_inline_bytes": 1328,
+      "whole_rss_bytes_per_clone": 1820262
+    },
+    {
+      "alive_beings": 10000,
+      "beings": 10000,
+      "changed_since_previous_rung": [],
+      "events": 0,
+      "fields": [
+        {
+          "encoded_bytes": 74,
+          "encoded_share_pct": 0.010089358998481143,
+          "inline_bytes": 160,
+          "mean_ns": 90.0,
+          "mean_us": 0.09,
+          "name": "meta",
+          "p50_ns": 100,
+          "p50_us": 0.1,
+          "p99_ns": 300,
+          "p99_us": 0.3,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.015827793605571384
+        },
+        {
+          "encoded_bytes": 1525,
+          "encoded_share_pct": 0.20792260098221274,
+          "inline_bytes": 80,
+          "mean_ns": 885.0,
+          "mean_us": 0.885,
+          "name": "physical",
+          "p50_ns": 600,
+          "p50_us": 0.6,
+          "p99_ns": 2000,
+          "p99_us": 2.0,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0949667616334283
+        },
+        {
+          "encoded_bytes": 1264,
+          "encoded_share_pct": 0.17233715910919142,
+          "inline_bytes": 56,
+          "mean_ns": 815.0,
+          "mean_us": 0.815,
+          "name": "ecology",
+          "p50_ns": 700,
+          "p50_us": 0.7,
+          "p99_ns": 1400,
+          "p99_us": 1.4,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.11079455523899967
+        },
+        {
+          "encoded_bytes": 84,
+          "encoded_share_pct": 0.011452785890167783,
+          "inline_bytes": 80,
+          "mean_ns": 255.0,
+          "mean_us": 0.255,
+          "name": "economy",
+          "p50_ns": 200,
+          "p50_us": 0.2,
+          "p99_ns": 500,
+          "p99_us": 0.5,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.03165558721114277
+        },
+        {
+          "encoded_bytes": 728870,
+          "encoded_share_pct": 99.3760958543642,
+          "inline_bytes": 144,
+          "mean_ns": 630530.0,
+          "mean_us": 630.53,
+          "name": "society",
+          "p50_ns": 613900,
+          "p50_us": 613.9,
+          "p99_ns": 772000,
+          "p99_us": 772.0,
+          "samples": 20,
+          "share_of_whole_p50_pct": 97.16682494460272
+        },
+        {
+          "encoded_bytes": 4,
+          "encoded_share_pct": 0.0005453707566746563,
+          "inline_bytes": 40,
+          "mean_ns": 30.0,
+          "mean_us": 0.03,
+          "name": "civilization",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 100,
+          "p99_us": 0.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        },
+        {
+          "encoded_bytes": 2,
+          "encoded_share_pct": 0.00027268537833732815,
+          "inline_bytes": 16,
+          "mean_ns": 15.0,
+          "mean_us": 0.015,
+          "name": "polity",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 100,
+          "p99_us": 0.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        },
+        {
+          "encoded_bytes": 37,
+          "encoded_share_pct": 0.0050446794992405715,
+          "inline_bytes": 112,
+          "mean_ns": 50.0,
+          "mean_us": 0.05,
+          "name": "narrative",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 200,
+          "p99_us": 0.2,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        },
+        {
+          "encoded_bytes": 1,
+          "encoded_share_pct": 0.00013634268916866408,
+          "inline_bytes": 24,
+          "mean_ns": 20.0,
+          "mean_us": 0.02,
+          "name": "system_state",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 100,
+          "p99_us": 0.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        },
+        {
+          "encoded_bytes": 1497,
+          "encoded_share_pct": 0.20410500568549014,
+          "inline_bytes": 240,
+          "mean_ns": 4375.0,
+          "mean_us": 4.375,
+          "name": "material",
+          "p50_ns": 4200,
+          "p50_us": 4.2,
+          "p99_ns": 7500,
+          "p99_us": 7.5,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.6647673314339981
+        },
+        {
+          "encoded_bytes": 87,
+          "encoded_share_pct": 0.011861813957673774,
+          "inline_bytes": 352,
+          "mean_ns": 20.0,
+          "mean_us": 0.02,
+          "name": "rules",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 100,
+          "p99_us": 0.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        },
+        {
+          "encoded_bytes": 1,
+          "encoded_share_pct": 0.00013634268916866408,
+          "inline_bytes": 24,
+          "mean_ns": 15.0,
+          "mean_us": 0.015,
+          "name": "world_ruleset",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 100,
+          "p99_us": 0.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        }
+      ],
+      "locations": 14,
+      "mutations_in_rung": 0,
+      "narrative_rss_bytes_per_clone": 0,
+      "parts_encoded_bytes": 733446,
+      "parts_sum_p50_ns": 619700,
+      "parts_vs_whole_deviation_pct": -1.9151630262741373,
+      "society_rss_bytes_per_clone": 2148352,
+      "sub_split": {
+        "narrative_events_encoded_bytes": 1,
+        "narrative_events_p50_ns": 0,
+        "narrative_events_p50_us": 0.0,
+        "narrative_events_share_of_whole_pct": 0.0,
+        "narrative_minds_encoded_bytes": 1,
+        "narrative_minds_p50_ns": 0,
+        "narrative_minds_p50_us": 0.0,
+        "narrative_minds_share_of_whole_pct": 0.0,
+        "society_beings_encoded_bytes": 728865,
+        "society_beings_p50_ns": 644300,
+        "society_beings_p50_us": 644.3,
+        "society_beings_share_of_whole_pct": 101.97847420069644
+      },
+      "ticks": 0,
+      "whole_clone": {
+        "max_ns": 875400,
+        "mean_ns": 677835.0,
+        "mean_us": 677.835,
+        "p50_ns": 631800,
+        "p50_us": 631.8,
+        "p99_ns": 875400,
+        "p99_us": 875.4,
+        "samples": 20
+      },
+      "whole_clone_dropped": {
+        "mean_ns": 590300.0,
+        "mean_us": 590.3,
+        "p50_ns": 545600,
+        "p50_us": 545.6,
+        "p99_us": 929.3,
+        "samples": 20
+      },
+      "whole_encoded_bytes": 733446,
+      "whole_inline_bytes": 1328,
+      "whole_rss_bytes_per_clone": 2171289
+    },
+    {
+      "alive_beings": 10000,
+      "beings": 10000,
+      "changed_since_previous_rung": [
+        {
+          "changed": true,
+          "name": "meta"
+        },
+        {
+          "changed": true,
+          "name": "physical"
+        },
+        {
+          "changed": true,
+          "name": "ecology"
+        },
+        {
+          "changed": true,
+          "name": "economy"
+        },
+        {
+          "changed": true,
+          "name": "society"
+        },
+        {
+          "changed": true,
+          "name": "civilization"
+        },
+        {
+          "changed": false,
+          "name": "polity"
+        },
+        {
+          "changed": true,
+          "name": "narrative"
+        },
+        {
+          "changed": true,
+          "name": "system_state"
+        },
+        {
+          "changed": true,
+          "name": "material"
+        },
+        {
+          "changed": false,
+          "name": "rules"
+        },
+        {
+          "changed": false,
+          "name": "world_ruleset"
+        }
+      ],
+      "events": 221,
+      "fields": [
+        {
+          "encoded_bytes": 74,
+          "encoded_share_pct": 0.00256860697154643,
+          "inline_bytes": 160,
+          "mean_ns": 55.0,
+          "mean_us": 0.055,
+          "name": "meta",
+          "p50_ns": 100,
+          "p50_us": 0.1,
+          "p99_ns": 100,
+          "p99_us": 0.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.002788155913678693
+        },
+        {
+          "encoded_bytes": 1511,
+          "encoded_share_pct": 0.052448177486576424,
+          "inline_bytes": 80,
+          "mean_ns": 870.0,
+          "mean_us": 0.87,
+          "name": "physical",
+          "p50_ns": 700,
+          "p50_us": 0.7,
+          "p99_ns": 2300,
+          "p99_us": 2.3,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.019517091395750853
+        },
+        {
+          "encoded_bytes": 1489,
+          "encoded_share_pct": 0.05168453757611668,
+          "inline_bytes": 56,
+          "mean_ns": 1060.0,
+          "mean_us": 1.06,
+          "name": "ecology",
+          "p50_ns": 900,
+          "p50_us": 0.9,
+          "p99_ns": 2400,
+          "p99_us": 2.4,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.025093403223108234
+        },
+        {
+          "encoded_bytes": 888,
+          "encoded_share_pct": 0.030823283658557157,
+          "inline_bytes": 80,
+          "mean_ns": 1030.0,
+          "mean_us": 1.03,
+          "name": "economy",
+          "p50_ns": 900,
+          "p50_us": 0.9,
+          "p99_ns": 1600,
+          "p99_us": 1.6,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.025093403223108234
+        },
+        {
+          "encoded_bytes": 1571327,
+          "encoded_share_pct": 54.54218225377212,
+          "inline_bytes": 144,
+          "mean_ns": 1474260.0,
+          "mean_us": 1474.26,
+          "name": "society",
+          "p50_ns": 1453600,
+          "p50_us": 1453.6,
+          "p99_ns": 1911700,
+          "p99_us": 1911.7,
+          "samples": 20,
+          "share_of_whole_p50_pct": 40.52863436123348
+        },
+        {
+          "encoded_bytes": 5,
+          "encoded_share_pct": 0.0001735545251044885,
+          "inline_bytes": 40,
+          "mean_ns": 90.0,
+          "mean_us": 0.09,
+          "name": "civilization",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 700,
+          "p99_us": 0.7,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        },
+        {
+          "encoded_bytes": 2,
+          "encoded_share_pct": 0.0000694218100417954,
+          "inline_bytes": 16,
+          "mean_ns": 20.0,
+          "mean_us": 0.02,
+          "name": "polity",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 100,
+          "p99_us": 0.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        },
+        {
+          "encoded_bytes": 1287834,
+          "encoded_share_pct": 44.70188365668277,
+          "inline_bytes": 112,
+          "mean_ns": 1463200.0,
+          "mean_us": 1463.2,
+          "name": "narrative",
+          "p50_ns": 1332400,
+          "p50_us": 1332.4,
+          "p99_ns": 2151800,
+          "p99_us": 2151.8,
+          "samples": 20,
+          "share_of_whole_p50_pct": 37.149389393854904
+        },
+        {
+          "encoded_bytes": 95,
+          "encoded_share_pct": 0.003297535976985281,
+          "inline_bytes": 24,
+          "mean_ns": 370.0,
+          "mean_us": 0.37,
+          "name": "system_state",
+          "p50_ns": 200,
+          "p50_us": 0.2,
+          "p99_ns": 1300,
+          "p99_us": 1.3,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.005576311827357386
+        },
+        {
+          "encoded_bytes": 17626,
+          "encoded_share_pct": 0.6118144118983428,
+          "inline_bytes": 240,
+          "mean_ns": 11865.0,
+          "mean_us": 11.865,
+          "name": "material",
+          "p50_ns": 12500,
+          "p50_us": 12.5,
+          "p99_ns": 20200,
+          "p99_us": 20.2,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.3485194892098366
+        },
+        {
+          "encoded_bytes": 87,
+          "encoded_share_pct": 0.0030198487368181,
+          "inline_bytes": 352,
+          "mean_ns": 25.0,
+          "mean_us": 0.025,
+          "name": "rules",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 100,
+          "p99_us": 0.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        },
+        {
+          "encoded_bytes": 1,
+          "encoded_share_pct": 0.0000347109050208977,
+          "inline_bytes": 24,
+          "mean_ns": 25.0,
+          "mean_us": 0.025,
+          "name": "world_ruleset",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 100,
+          "p99_us": 0.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        }
+      ],
+      "locations": 14,
+      "mutations_in_rung": 1021065,
+      "narrative_rss_bytes_per_clone": 4840243,
+      "parts_encoded_bytes": 2880939,
+      "parts_sum_p50_ns": 2801300,
+      "parts_vs_whole_deviation_pct": -21.895388390118775,
+      "society_rss_bytes_per_clone": 4916838,
+      "sub_split": {
+        "narrative_events_encoded_bytes": 28132,
+        "narrative_events_p50_ns": 22100,
+        "narrative_events_p50_us": 22.1,
+        "narrative_events_share_of_whole_pct": 0.6161824569229911,
+        "narrative_minds_encoded_bytes": 1259368,
+        "narrative_minds_p50_ns": 1362600,
+        "narrative_minds_p50_us": 1362.6,
+        "narrative_minds_share_of_whole_pct": 37.99141247978587,
+        "society_beings_encoded_bytes": 728865,
+        "society_beings_p50_ns": 654900,
+        "society_beings_p50_us": 654.9,
+        "society_beings_share_of_whole_pct": 18.259633078681762
+      },
+      "ticks": 24,
+      "whole_clone": {
+        "max_ns": 4390800,
+        "mean_ns": 3575630.0,
+        "mean_us": 3575.63,
+        "p50_ns": 3586600,
+        "p50_us": 3586.6,
+        "p99_ns": 4390800,
+        "p99_us": 4390.8,
+        "samples": 20
+      },
+      "whole_clone_dropped": {
+        "mean_ns": 2215645.0,
+        "mean_us": 2215.645,
+        "p50_ns": 1995700,
+        "p50_us": 1995.7,
+        "p99_us": 3301.6,
+        "samples": 20
+      },
+      "whole_encoded_bytes": 2880939,
+      "whole_inline_bytes": 1328,
+      "whole_rss_bytes_per_clone": 10278912
+    },
+    {
+      "alive_beings": 9999,
+      "beings": 10000,
+      "changed_since_previous_rung": [
+        {
+          "changed": true,
+          "name": "meta"
+        },
+        {
+          "changed": true,
+          "name": "physical"
+        },
+        {
+          "changed": true,
+          "name": "ecology"
+        },
+        {
+          "changed": true,
+          "name": "economy"
+        },
+        {
+          "changed": true,
+          "name": "society"
+        },
+        {
+          "changed": true,
+          "name": "civilization"
+        },
+        {
+          "changed": false,
+          "name": "polity"
+        },
+        {
+          "changed": true,
+          "name": "narrative"
+        },
+        {
+          "changed": true,
+          "name": "system_state"
+        },
+        {
+          "changed": true,
+          "name": "material"
+        },
+        {
+          "changed": false,
+          "name": "rules"
+        },
+        {
+          "changed": false,
+          "name": "world_ruleset"
+        }
+      ],
+      "events": 1936,
+      "fields": [
+        {
+          "encoded_bytes": 76,
+          "encoded_share_pct": 0.002022533148253809,
+          "inline_bytes": 160,
+          "mean_ns": 165.0,
+          "mean_us": 0.165,
+          "name": "meta",
+          "p50_ns": 100,
+          "p50_us": 0.1,
+          "p99_ns": 400,
+          "p99_us": 0.4,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0015829296862633364
+        },
+        {
+          "encoded_bytes": 1511,
+          "encoded_share_pct": 0.0402111524606777,
+          "inline_bytes": 80,
+          "mean_ns": 1420.0,
+          "mean_us": 1.42,
+          "name": "physical",
+          "p50_ns": 1300,
+          "p50_us": 1.3,
+          "p99_ns": 2400,
+          "p99_us": 2.4,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.02057808592142337
+        },
+        {
+          "encoded_bytes": 3505,
+          "encoded_share_pct": 0.09327603532407368,
+          "inline_bytes": 56,
+          "mean_ns": 3425.0,
+          "mean_us": 3.425,
+          "name": "ecology",
+          "p50_ns": 3300,
+          "p50_us": 3.3,
+          "p99_ns": 4900,
+          "p99_us": 4.9,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.05223667964669009
+        },
+        {
+          "encoded_bytes": 1020,
+          "encoded_share_pct": 0.027144523831827434,
+          "inline_bytes": 80,
+          "mean_ns": 1620.0,
+          "mean_us": 1.62,
+          "name": "economy",
+          "p50_ns": 1500,
+          "p50_us": 1.5,
+          "p99_ns": 2400,
+          "p99_us": 2.4,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.023743945293950044
+        },
+        {
+          "encoded_bytes": 1582046,
+          "encoded_share_pct": 42.101848382399275,
+          "inline_bytes": 144,
+          "mean_ns": 2238145.0,
+          "mean_us": 2238.145,
+          "name": "society",
+          "p50_ns": 2074500,
+          "p50_us": 2074.5,
+          "p99_ns": 3539000,
+          "p99_us": 3539.0,
+          "samples": 20,
+          "share_of_whole_p50_pct": 32.837876341532905
+        },
+        {
+          "encoded_bytes": 10,
+          "encoded_share_pct": 0.00026612278266497486,
+          "inline_bytes": 40,
+          "mean_ns": 205.0,
+          "mean_us": 0.205,
+          "name": "civilization",
+          "p50_ns": 100,
+          "p50_us": 0.1,
+          "p99_ns": 800,
+          "p99_us": 0.8,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0015829296862633364
+        },
+        {
+          "encoded_bytes": 2,
+          "encoded_share_pct": 0.00005322455653299497,
+          "inline_bytes": 16,
+          "mean_ns": 35.0,
+          "mean_us": 0.035,
+          "name": "polity",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 100,
+          "p99_us": 0.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        },
+        {
+          "encoded_bytes": 2138192,
+          "encoded_share_pct": 56.902160491198785,
+          "inline_bytes": 112,
+          "mean_ns": 3062655.0,
+          "mean_us": 3062.655,
+          "name": "narrative",
+          "p50_ns": 2997200,
+          "p50_us": 2997.2,
+          "p99_ns": 4086400,
+          "p99_us": 4086.4,
+          "samples": 20,
+          "share_of_whole_p50_pct": 47.44356855668471
+        },
+        {
+          "encoded_bytes": 142,
+          "encoded_share_pct": 0.0037789435138426424,
+          "inline_bytes": 24,
+          "mean_ns": 955.0,
+          "mean_us": 0.955,
+          "name": "system_state",
+          "p50_ns": 800,
+          "p50_us": 0.8,
+          "p99_ns": 2400,
+          "p99_us": 2.4,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.012663437490106691
+        },
+        {
+          "encoded_bytes": 31072,
+          "encoded_share_pct": 0.8268967102966098,
+          "inline_bytes": 240,
+          "mean_ns": 39495.0,
+          "mean_us": 39.495,
+          "name": "material",
+          "p50_ns": 32100,
+          "p50_us": 32.1,
+          "p99_ns": 85700,
+          "p99_us": 85.7,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.5081204292905309
+        },
+        {
+          "encoded_bytes": 87,
+          "encoded_share_pct": 0.002315268209185281,
+          "inline_bytes": 352,
+          "mean_ns": 30.0,
+          "mean_us": 0.03,
+          "name": "rules",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 100,
+          "p99_us": 0.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        },
+        {
+          "encoded_bytes": 1,
+          "encoded_share_pct": 0.000026612278266497486,
+          "inline_bytes": 24,
+          "mean_ns": 25.0,
+          "mean_us": 0.025,
+          "name": "world_ruleset",
+          "p50_ns": 0,
+          "p50_us": 0.0,
+          "p99_ns": 100,
+          "p99_us": 0.1,
+          "samples": 20,
+          "share_of_whole_p50_pct": 0.0
+        }
+      ],
+      "locations": 14,
+      "mutations_in_rung": 8673427,
+      "narrative_rss_bytes_per_clone": 6448128,
+      "parts_encoded_bytes": 3757664,
+      "parts_sum_p50_ns": 5110900,
+      "parts_vs_whole_deviation_pct": -19.09804666476715,
+      "society_rss_bytes_per_clone": 4658176,
+      "sub_split": {
+        "narrative_events_encoded_bytes": 253434,
+        "narrative_events_p50_ns": 341700,
+        "narrative_events_p50_us": 341.7,
+        "narrative_events_share_of_whole_pct": 5.40887073796182,
+        "narrative_minds_encoded_bytes": 1884424,
+        "narrative_minds_p50_ns": 2676300,
+        "narrative_minds_p50_us": 2676.3,
+        "narrative_minds_share_of_whole_pct": 42.36394719346567,
+        "society_beings_encoded_bytes": 729300,
+        "society_beings_p50_ns": 907800,
+        "society_beings_p50_us": 907.8,
+        "society_beings_share_of_whole_pct": 14.369835691898567
+      },
+      "ticks": 240,
+      "whole_clone": {
+        "max_ns": 7606700,
+        "mean_ns": 6368530.0,
+        "mean_us": 6368.53,
+        "p50_ns": 6317400,
+        "p50_us": 6317.4,
+        "p99_ns": 7606700,
+        "p99_us": 7606.7,
+        "samples": 20
+      },
+      "whole_clone_dropped": {
+        "mean_ns": 6070495.0,
+        "mean_us": 6070.495,
+        "p50_ns": 5712500,
+        "p50_us": 5712.5,
+        "p99_us": 7719.5,
+        "samples": 20
+      },
+      "whole_encoded_bytes": 3757664,
+      "whole_inline_bytes": 1328,
+      "whole_rss_bytes_per_clone": 11928371
+    }
+  ],
+  "inputs": {
+    "archetype": "realistic_earth",
+    "beings": [
+      1000,
+      10000
+    ],
+    "mem_probes": 20,
+    "percentile": "nearest-rank",
+    "samples": 20,
+    "seed": 1,
+    "ticks": [
+      0,
+      24,
+      240
+    ],
+    "warmup": 3
+  },
+  "machine": {
+    "arch": "x86_64",
+    "cpu_identifier": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+    "logical_cpus": 20,
+    "os": "windows",
+    "profile": "release"
+  },
+  "notes": {
+    "encoded_bytes": "postcard 编码后字节数，不是堆占用",
+    "harness_mismatch": "既有 harness 在 src/lib.rs 写了 forbid(unsafe_code)；工作集探针需要一次 FFI 调用，因此本 bin 未 forbid。它是独立的 bin target，不影响库的既有约束。",
+    "rss_bytes": "进程工作集差值 / 保留份数，实测但为近似值（分配器复用与页面粒度）",
+    "timing": "clone 并保留到序列结束，与 advance_once 的用法一致；含一次结构体 memcpy 的 push 代价"
+  },
+  "purpose": "W3 advance_once 全量克隆重构的决策依据：WorldState::clone 耗时、逐字段归因、事件日志长度影响"
+}

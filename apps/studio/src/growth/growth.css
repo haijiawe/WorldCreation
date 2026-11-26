@@ -1,0 +1,98 @@
+/**
+ * 成长档案「样本流」的样式。
+ *
+ * 只放这个 feature 新增的类，且全部挂在 `growth__samples*` / `growth__sample*` 之下，避免与
+ * `styles.css`（不属于本 job 的写作用域）里的通用类抢名字。面板原有的 `.growth__actions`、
+ * `.growth__report` 等仍由 `styles.css` 提供。
+ */
+.growth__samples {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.growth__samples h3 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.growth__samples-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.growth__samples-summary {
+  margin: 0;
+  font-size: var(--text-base);
+}
+
+.growth__samples-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.growth__samples-filter input {
+  width: 5.5rem;
+  padding: 0.15rem 0.35rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.growth__sample-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.growth__sample {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-panel);
+}
+
+/* 哈希对不上的行不是“世界不一致”，是数据问题：用左边框提醒，但不抢正文的注意力。 */
+.growth__sample[data-intact='false'] {
+  border-left: 3px solid var(--color-warn);
+}
+
+.growth__sample-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.growth__sample-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 780px) {
+  .growth__samples-filter input {
+    width: 100%;
+  }
+}

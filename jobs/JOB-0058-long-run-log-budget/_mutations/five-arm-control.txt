@@ -1,0 +1,26 @@
+JOB-0058 five-arm control: the same five baseline arms, with and without the daily prune.
+seed 1, 1000 beings, 1000 ticks, realistic_earth, spawn even.
+
+arm           alive births deaths  shipped     levy counters  hash       kept!   kept
+trade_off       706     18    312        0        0 same      differs     5372   2436
+trade_on        874     65    191    51181    52878 same      differs     5377   2441
+movement_on     865     46    181    51179    53461 same      differs     5350   2414
+world_live      962      9     47    52036    55737 same      differs     5179   2243
+forage_only     907     36    129    51418    54619 same      differs     5286   2350
+
+counters compared: alive, births, deaths, tick, and the whole transport object (shipped, delivered, burned, levy).
+every counter identical across all five arms: True
+
+unpruned state_hash (must equal the committed pre-JOB-0058 baseline):
+  trade_off    adbbce2f1bc7fd97c8ec30e97aa5e4c649a7578f2fb275ed209b471387b33404
+  trade_on     609b04c361fca0af6112c6fcbcbe7fe91583cbad9f8b8257ec11d734c072aa2f
+  movement_on  7038fb91b5753378a598904bc84b37dc728e92165470ca94037906197d0b743f
+  world_live   eb099949f326b9a1e9372a6075084416d1400f33eb7e7c7d8d942dd477614f05
+  forage_only  614112c2a3690c3f6c1980d38047e17d997ad2e1a616bd687dc341d8fd6af231
+
+pruned state_hash (the re-pinned values now in baseline.json):
+  trade_off    80a6d06a396fafd34f0c30af3e1711e3d4e6e6965db85febff6a97a5c58e9e8c
+  trade_on     d4d6308db1d87ee93092c522ed6265d9f0d261f95514a986884575bebeec0635
+  movement_on  b6f1f5ebc3cc858e4724000a4e0e9ce31af943e0ef8be3797e2150016105bf45
+  world_live   34dd030b974dfa913134570d62ed9048626969c7682f7cfcd4777c069480a83a
+  forage_only  8b21293a17a4bfb5b4b393c2a7dcbf5217da02ac8a140b2004403699e48ddc34

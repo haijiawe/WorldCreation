@@ -1,0 +1,10 @@
+# exploration mutation report
+
+killed 6 of 6
+
+- `M1_relaxation_any_region_may_reveal_a_dungeon`: **KILLED** — test dungeons_are_found_only_where_people_live ... FAILED
+- `M2_a_lethal_dive_no_longer_kills`: **KILLED** — test a_perished_delver_is_dead_and_the_death_is_a_fact ... FAILED
+- `M3_a_posting_names_a_target_again`: **KILLED** — test a_posting_names_no_target ... FAILED
+- `M4_a_pair_may_be_charted_over_and_over`: **KILLED** — test routes_join_two_places_and_colonies_answer_to_a_region ... FAILED
+- `M5_an_expedition_may_aim_at_home`: **KILLED** — test routes_join_two_places_and_colonies_answer_to_a_region ... FAILED
+- `M6_a_delved_dungeon_stays_on_the_market`: **KILLED** — test a_delve_pair_is_never_recorded_twice ... FAILED

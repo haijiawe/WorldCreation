@@ -1,0 +1,406 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://worldsim.local/schemas/world_state.schema.json",
+  "title": "worldsim-p0 inspection snapshot",
+  "description": "Read-only JSON state for agents. Not a replayable savegame: RNG and pending-action state are excluded.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "seed",
+    "scenario",
+    "day",
+    "grid",
+    "npcs",
+    "market",
+    "ledger",
+    "events",
+    "watershed",
+    "digest"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "worldsim-p0/1"
+    },
+    "seed": {
+      "type": "integer"
+    },
+    "scenario": {
+      "type": "string",
+      "enum": [
+        "normal",
+        "drought",
+        "epidemic"
+      ]
+    },
+    "day": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "grid": {
+      "type": "object",
+      "required": [
+        "n",
+        "cells"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "n": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cells": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "index",
+              "x",
+              "y",
+              "elevation",
+              "settlement",
+              "water",
+              "soil",
+              "grass",
+              "insect",
+              "wolf"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "x": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "y": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "elevation": {
+                "type": "number"
+              },
+              "settlement": {
+                "type": "boolean"
+              },
+              "water": {
+                "type": "number",
+                "minimum": 0
+              },
+              "soil": {
+                "type": "number",
+                "minimum": 0
+              },
+              "grass": {
+                "type": "number",
+                "minimum": 0
+              },
+              "insect": {
+                "type": "number",
+                "minimum": 0
+              },
+              "wolf": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "npcs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "age",
+          "sex",
+          "role",
+          "alive",
+          "health",
+          "food",
+          "water",
+          "money",
+          "needs",
+          "skills"
+        ],
+        "additionalProperties": true,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "age": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sex": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "alive": {
+            "type": "boolean"
+          },
+          "death_day": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "health": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "food": {
+            "type": "number",
+            "minimum": 0
+          },
+          "water": {
+            "type": "number",
+            "minimum": 0
+          },
+          "wood": {
+            "type": "number",
+            "minimum": 0
+          },
+          "goods": {
+            "type": "number",
+            "minimum": 0
+          },
+          "money": {
+            "type": "number"
+          },
+          "needs": {
+            "type": "object",
+            "required": [
+              "hunger",
+              "thirst",
+              "energy",
+              "social"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "hunger": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "thirst": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "energy": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "social": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "skills": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "traits": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "last_action": {
+            "type": "string"
+          },
+          "action_counts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "skill_gain_total": {
+            "type": "number"
+          },
+          "memory_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "memory_status": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "market": {
+      "type": "object",
+      "required": [
+        "food",
+        "water",
+        "wood",
+        "goods",
+        "cash",
+        "price_food",
+        "price_water",
+        "price_wood",
+        "price_goods"
+      ],
+      "additionalProperties": {
+        "type": "number"
+      }
+    },
+    "ledger": {
+      "type": "object",
+      "required": [
+        "balances",
+        "tx_count"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "balances": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        },
+        "tx_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "last_tx": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "seq",
+          "day",
+          "type"
+        ],
+        "additionalProperties": true,
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "day": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$"
+    },
+    "watershed": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "mode",
+        "area_km2",
+        "inflow_total_m3",
+        "share",
+        "daily_cap_m3",
+        "runoff_coeff",
+        "subcatchments",
+        "cells_per_subcatchment",
+        "cap_enabled",
+        "cell_area_m2",
+        "water_unit"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "area_km2": {
+          "type": "number",
+          "minimum": 0
+        },
+        "inflow_total_m3": {
+          "type": "number",
+          "minimum": 0
+        },
+        "share": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "daily_cap_m3": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "grid",
+            "settlement"
+          ]
+        },
+        "subcatchments": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cells_per_subcatchment": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "runoff_coeff": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "cap_enabled": {
+          "type": "boolean"
+        },
+        "cell_area_m2": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "water_unit": {
+          "type": "string",
+          "enum": [
+            "abstract_m3",
+            "m3_area_based"
+          ]
+        }
+      }
+    }
+  }
+}

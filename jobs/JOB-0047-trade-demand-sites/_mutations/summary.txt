@@ -1,0 +1,16 @@
+JOB-0047 trade demand-site slice — mutation driver
+pristine: trade=77246f495bc22012
+baseline exit 0: True
+
+M1_only_markets_are_demand_sites_again: KILLED
+M2_a_place_with_nobody_is_a_demand_site: KILLED
+M3_a_destination_without_a_ledger_is_skipped: KILLED
+M4_every_route_is_one_hop: KILLED
+M5_transport_becomes_free: KILLED
+M6_the_target_stock_is_ignored: KILLED
+M7_the_levy_is_not_charged: KILLED
+M8_the_route_cap_is_ignored: KILLED
+final restore trade byte-identical: True
+post-restore exit 0: True
+
+KILLED=8 SURVIVED=0 BUILD_ERROR=0 MISS=0

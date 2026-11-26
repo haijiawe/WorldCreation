@@ -1,0 +1,14 @@
+JOB-0055 inflation slice — mutation driver
+pristine: inflation=393e976f513357f7, tests=5471a4103bdce236
+baseline exit 0: True
+
+M1_the_levy_is_read_from_the_wrong_offset: KILLED
+M2_the_treasury_is_not_part_of_the_supply: KILLED
+M3_a_negative_levy_is_subtracted: KILLED
+M4_the_index_divides_by_grams_instead_of_kilograms: KILLED
+M5_an_unknown_index_is_reported_as_zero: KILLED
+final restore inflation byte-identical: True
+final restore tests byte-identical: True
+post-restore exit 0: True
+
+KILLED=5 SURVIVED=0 BUILD_ERROR=0 MISS=0

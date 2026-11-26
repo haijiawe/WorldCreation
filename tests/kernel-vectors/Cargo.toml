@@ -1,0 +1,19 @@
+[package]
+name = "kernel-vectors"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Cross-crate determinism harness: one golden file that pins the output of the deterministic kernel"
+
+[[bin]]
+name = "kernel-vectors"
+path = "src/main.rs"
+
+[dependencies]
+world-domain = { path = "../../crates/world-domain" }
+world-rng = { path = "../../crates/world-rng" }
+world-math = { path = "../../crates/world-math" }
+world-store = { path = "../../crates/world-store" }
+blake3 = { workspace = true }
+serde_json = { workspace = true }

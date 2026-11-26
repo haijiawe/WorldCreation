@@ -1,0 +1,89 @@
+
+running 26 tests
+test a_permission_failure_reuses_the_manifest_code_and_others_do_not ... ok
+test a_runtime_refuses_a_script_that_the_gate_would_refuse ... ok
+test a_choice_on_a_step_that_takes_no_choice_is_an_illegal_event ... ok
+test a_state_pointing_past_the_last_step_is_refused_not_panicked ... ok
+test a_finished_scene_refuses_every_further_event ... ok
+test a_permitted_tool_is_granted_and_audited ... ok
+test a_choice_pauses_and_choosing_sets_flags_before_jumping ... ok
+test a_jump_into_a_scene_whose_precondition_fails_is_refused ... ok
+test a_bad_scene_id_cannot_be_deserialised ... ok
+test a_granted_invocation_advances_and_reports_the_effect ... ok
+test a_refused_invocation_does_not_advance_the_scene ... ok
+test a_true_branch_is_a_jump_and_a_jump_is_one_step ... FAILED
+test a_false_branch_falls_through_without_effects ... FAILED
+test a_speak_step_emits_its_line_and_advances_one_step_and_one_tick ... FAILED
+test an_interrupt_finishes_without_advancing_scene_time ... ok
+test a_state_survives_a_json_round_trip_and_continues_identically ... FAILED
+test a_whole_run_replays_to_the_same_effects ... FAILED
+test an_error_detail_is_bounded_and_keeps_valid_utf8 ... ok
+test a_denied_tool_uses_the_existing_deny_code_and_is_still_audited ... ok
+test a_script_round_trips_through_json_byte_for_byte ... ok
+test an_undeclared_tool_is_refused_without_inventing_an_audit_event ... ok
+test every_spelling_is_prefixed_and_distinct ... ok
+test flags_and_visited_serialise_in_sorted_order ... ok
+test the_same_inputs_produce_the_same_advance_and_leave_the_input_untouched ... FAILED
+test every_error_code_is_reachable ... ok
+test validation_reports_the_documented_code ... ok
+
+failures:
+
+---- a_true_branch_is_a_jump_and_a_jump_is_one_step stdout ----
+
+thread 'a_true_branch_is_a_jump_and_a_jump_is_one_step' (21028) panicked at crates\agent-runtime\tests\scene.rs:901:5:
+assertion `left == right` failed
+  left: Tick(33)
+ right: Tick(2)
+
+---- a_false_branch_falls_through_without_effects stdout ----
+
+thread 'a_false_branch_falls_through_without_effects' (25572) panicked at crates\agent-runtime\tests\scene.rs:879:5:
+assertion `left == right` failed
+  left: Tick(2)
+ right: Tick(1)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- a_speak_step_emits_its_line_and_advances_one_step_and_one_tick stdout ----
+
+thread 'a_speak_step_emits_its_line_and_advances_one_step_and_one_tick' (12252) panicked at crates\agent-runtime\tests\scene.rs:808:5:
+assertion `left == right` failed
+  left: Tick(4)
+ right: Tick(1)
+
+---- a_state_survives_a_json_round_trip_and_continues_identically stdout ----
+
+thread 'a_state_survives_a_json_round_trip_and_continues_identically' (6000) panicked at crates\agent-runtime\tests\scene.rs:1100:5:
+assertion `left == right` failed
+  left: SceneAdvance { state: SceneState { scene: SceneId("b"), step: 0, tick: Tick(23), status: Running, flags: {}, visited: {SceneId("a"), SceneId("b")} }, effects: [Jump { from: SceneId("a"), to: SceneId("b") }] }
+ right: SceneAdvance { state: SceneState { scene: SceneId("b"), step: 0, tick: Tick(24), status: Running, flags: {}, visited: {SceneId("a"), SceneId("b")} }, effects: [Jump { from: SceneId("a"), to: SceneId("b") }] }
+
+---- a_whole_run_replays_to_the_same_effects stdout ----
+
+thread 'a_whole_run_replays_to_the_same_effects' (19992) panicked at crates\agent-runtime\tests\scene.rs:1085:5:
+assertion `left == right` failed: a replay is identical, ticks included
+  left: [SceneAdvance { state: SceneState { scene: SceneId("a"), step: 1, tick: Tick(6), status: Running, flags: {}, visited: {SceneId("a")} }, effects: [Speak { speaker: EntityId(5316911983139663491615228241121378305), line: "Hello there" }] }, SceneAdvance { state: SceneState { scene: SceneId("b"), step: 0, tick: Tick(14), status: Running, flags: {}, visited: {SceneId("a"), SceneId("b")} }, effects: [Jump { from: SceneId("a"), to: SceneId("b") }] }, SceneAdvance { state: SceneState { scene: SceneId("b"), step: 0, tick: Tick(23), status: Finished { outcome: Success, reason: Authored }, flags: {}, visited: {SceneId("a"), SceneId("b")} }, effects: [Finish { outcome: Success, reason: Authored }] }]
+ right: [SceneAdvance { state: SceneState { scene: SceneId("a"), step: 1, tick: Tick(11), status: Running, flags: {}, visited: {SceneId("a")} }, effects: [Speak { speaker: EntityId(5316911983139663491615228241121378305), line: "Hello there" }] }, SceneAdvance { state: SceneState { scene: SceneId("b"), step: 0, tick: Tick(23), status: Running, flags: {}, visited: {SceneId("a"), SceneId("b")} }, effects: [Jump { from: SceneId("a"), to: SceneId("b") }] }, SceneAdvance { state: SceneState { scene: SceneId("b"), step: 0, tick: Tick(36), status: Finished { outcome: Success, reason: Authored }, flags: {}, visited: {SceneId("a"), SceneId("b")} }, effects: [Finish { outcome: Success, reason: Authored }] }]
+
+---- the_same_inputs_produce_the_same_advance_and_leave_the_input_untouched stdout ----
+
+thread 'the_same_inputs_produce_the_same_advance_and_leave_the_input_untouched' (3640) panicked at crates\agent-runtime\tests\scene.rs:1068:5:
+assertion `left == right` failed: advance is a pure function
+  left: SceneAdvance { state: SceneState { scene: SceneId("a"), step: 1, tick: Tick(20), status: Running, flags: {}, visited: {SceneId("a")} }, effects: [Speak { speaker: EntityId(5316911983139663491615228241121378305), line: "Hello there" }] }
+ right: SceneAdvance { state: SceneState { scene: SceneId("a"), step: 1, tick: Tick(21), status: Running, flags: {}, visited: {SceneId("a")} }, effects: [Speak { speaker: EntityId(5316911983139663491615228241121378305), line: "Hello there" }] }
+
+
+failures:
+    a_false_branch_falls_through_without_effects
+    a_speak_step_emits_its_line_and_advances_one_step_and_one_tick
+    a_state_survives_a_json_round_trip_and_continues_identically
+    a_true_branch_is_a_jump_and_a_jump_is_one_step
+    a_whole_run_replays_to_the_same_effects
+    the_same_inputs_produce_the_same_advance_and_leave_the_input_untouched
+
+test result: FAILED. 20 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling agent-runtime v0.1.0 (D:\WorldCreation\crates\agent-runtime)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.91s
+     Running tests\scene.rs (.tmp\target-scene\debug\deps\scene-5f03fc2309c416ee.exe)
+error: test failed, to rerun pass `-p agent-runtime --test scene`

@@ -1,0 +1,84 @@
+{
+  "charset": "ascii_lowercase",
+  "codas": [
+    "-",
+    "k",
+    "l",
+    "ld",
+    "m",
+    "n",
+    "ng",
+    "r",
+    "rn",
+    "s",
+    "sh",
+    "sk",
+    "st",
+    "th",
+    "x"
+  ],
+  "dataset_version": 1,
+  "nuclei": [
+    "a",
+    "ae",
+    "ai",
+    "au",
+    "e",
+    "ei",
+    "i",
+    "ia",
+    "io",
+    "o",
+    "oa",
+    "ou",
+    "u",
+    "ua",
+    "ui",
+    "ya"
+  ],
+  "onsets": [
+    "b",
+    "d",
+    "f",
+    "g",
+    "h",
+    "k",
+    "kh",
+    "l",
+    "m",
+    "n",
+    "p",
+    "r",
+    "s",
+    "sh",
+    "t",
+    "th",
+    "v",
+    "vr",
+    "y",
+    "z"
+  ],
+  "phonotactics": {
+    "forbidden_onset_coda": [
+      [
+        "kh",
+        "x"
+      ],
+      [
+        "th",
+        "th"
+      ],
+      [
+        "vr",
+        "x"
+      ]
+    ],
+    "max_onset_length": 2,
+    "open_syllable_marker": "-",
+    "syllable_shapes": [
+      "cv",
+      "cvc",
+      "vc"
+    ]
+  }
+}

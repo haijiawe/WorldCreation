@@ -1,0 +1,3 @@
+seed=1 archetype=dying_earth systems=37 start_alive=32 start_stage=band locations=16 ticks=3000 capacity=5886 seats=360
+TRANSITION tick=121 day=5 stage=tribe alive=51 techs=2
+DONE seed=1 alive=354 peak=354 peak_tick=2569 births=324 deaths=2 stage=tribe techs=["fire", "agriculture", "metallurgy"] transitions=["121:tribe:51"] wall=9.4s

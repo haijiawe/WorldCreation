@@ -1,0 +1,9 @@
+$ C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\python.exe -m worldcreation_training config --dataset D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\dataset --base-model qwen2.5-7b-instruct --out D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\config-a
+[exit code: 0]
+CONFIG OK hash 4317011722c299862b24f23a6a99d86eb0aebc6ca5cb2c9a3ad73fa0385b147d
+base_model qwen2.5-7b-instruct method sft-lora
+dataset dataset samples 120 train 80 eval 40
+dataset_hash 025456ca19ed13e50d5ab2f52150188a82f1d9c2cbc32970870341688733f952
+estimate vram_gib 5.86 step_hours 0.010812 steps 45
+hard_gates -
+wrote D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\config-a\train_config.json

@@ -1,0 +1,25 @@
+$ C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\python.exe -m worldcreation_training run-state --help
+[exit code: 0]
+usage: worldcreation_training run-state [-h] --out OUT
+                                        --action {abandon,begin,checkpoint,finish,inspect,step}
+                                        [--plan PLAN]
+                                        [--total-steps TOTAL_STEPS]
+                                        [--step STEP]
+                                        [--on-interrupt {fail,reset,resume}]
+                                        [--cancel-reason CANCEL_REASON]
+                                        [--json]
+
+options:
+  -h, --help            show this help message and exit
+  --out OUT             run output directory
+  --action {abandon,begin,checkpoint,finish,inspect,step}
+                        what to read or write; 'inspect' is read-only
+  --plan PLAN           train_plan.json to bind to
+  --total-steps TOTAL_STEPS
+                        planned step count
+  --step STEP           current optimizer step
+  --on-interrupt {fail,reset,resume}
+                        what 'begin' does when a previous run did not finish
+  --cancel-reason CANCEL_REASON
+                        reason recorded by --action abandon
+  --json                print JSON

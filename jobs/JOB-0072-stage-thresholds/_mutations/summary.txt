@@ -1,0 +1,9 @@
+pristine society.rs sha256 = 77fe59e01f16dfb4
+baseline: PASSED
+M1-empire-back-to-50000: KILLED (unit=FAILED, gate=FAILED)
+M2-chiefdom-back-to-500: KILLED (unit=FAILED, gate=FAILED)
+M3-state-back-to-5000: KILLED (unit=FAILED, gate=FAILED)
+M4-empire-just-below-the-top: KILLED (unit=PASSED, gate=FAILED)
+restored byte-identical: True
+post-restore: PASSED
+KILLED=4 SURVIVED=0 BUILD-ERROR=0

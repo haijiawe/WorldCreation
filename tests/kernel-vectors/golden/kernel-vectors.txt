@@ -1,0 +1,51 @@
+kernel-vectors v1
+rng.philox4x32_10.zero = 6627e8d5 e169c58d bc57ac4c 9b00dbd8
+rng.philox4x32_10.mixed = ca0390ea 2cf76007 57bc82b5 29a2fa13
+rng.key.block = 4af69769 ec52496a 45b89330 eedd7f4b
+rng.key.u32 = 1257674601
+rng.key.u64 = 17028753861914302313
+rng.key.f32_unit = 3e8b7126
+rng.key.u32_below.1000 = 601
+rng.key.i64_in.neg50.50 = -37
+rng.key.draw_index_1.u32 = 3587738657
+rng.key.purpose_biome.u32 = 1378395864
+math.sin.0.5 = 3fdeaee8744b05f0
+math.cos.0.5 = 3fec1528065b7d50
+math.ln.2 = 3fe62e42fefa39ef
+math.exp.1 = 4005bf0a8b14576a
+math.atan2.1.1 = 3fe921fb54442d18
+math.powf.2.0.5 = 3ff6a09e667f3bcd
+math.quantise.0.1 = 104858 (back 3fb999a000000000)
+math.quantise.1.0 = 1048576 (back 3ff0000000000000)
+math.quantise.neg1.0 = -1048576 (back bff0000000000000)
+math.quantise.0.000000476837158203125 = 0 (back 0000000000000000)
+domain.entity.kind_00 = universe        raw=00000000000000000000000000000001 text=AAAAAAAAAAAAAAAAAAAAAAAAAB
+domain.entity.kind_01 = star            raw=01000000000000000000000000000001 text=ABAAAAAAAAAAAAAAAAAAAAAAAB
+domain.entity.kind_02 = planet          raw=02000000000000000000000000000001 text=ACAAAAAAAAAAAAAAAAAAAAAAAB
+domain.entity.kind_03 = creature        raw=03000000000000000000000000000001 text=ADAAAAAAAAAAAAAAAAAAAAAAAB
+domain.entity.kind_04 = being           raw=04000000000000000000000000000001 text=AEAAAAAAAAAAAAAAAAAAAAAAAB
+domain.entity.kind_05 = faction         raw=05000000000000000000000000000001 text=AFAAAAAAAAAAAAAAAAAAAAAAAB
+domain.entity.kind_06 = settlement      raw=06000000000000000000000000000001 text=AGAAAAAAAAAAAAAAAAAAAAAAAB
+domain.entity.kind_07 = artifact        raw=07000000000000000000000000000001 text=AHAAAAAAAAAAAAAAAAAAAAAAAB
+domain.entity.kind_08 = region          raw=08000000000000000000000000000001 text=AIAAAAAAAAAAAAAAAAAAAAAAAB
+domain.entity.kind_09 = location        raw=09000000000000000000000000000001 text=AJAAAAAAAAAAAAAAAAAAAAAAAB
+domain.entity.kind_10 = creature_species raw=0a000000000000000000000000000001 text=AKAAAAAAAAAAAAAAAAAAAAAAAB
+domain.entity.kind_11 = parcel          raw=0b000000000000000000000000000001 text=ALAAAAAAAAAAAAAAAAAAAAAAAB
+domain.entity.kind_12 = structure       raw=0c000000000000000000000000000001 text=AMAAAAAAAAAAAAAAAAAAAAAAAB
+domain.entity.kind_13 = field           raw=0d000000000000000000000000000001 text=ANAAAAAAAAAAAAAAAAAAAAAAAB
+domain.entity.kind_14 = herd            raw=0e000000000000000000000000000001 text=AOAAAAAAAAAAAAAAAAAAAAAAAB
+domain.entity.kind_15 = deposit         raw=0f000000000000000000000000000001 text=APAAAAAAAAAAAAAAAAAAAAAAAB
+domain.entity.kind_16 = vehicle         raw=10000000000000000000000000000001 text=AQAAAAAAAAAAAAAAAAAAAAAAAB
+domain.allocator.sequence = AEAAAAAAAAAAAAAAAAAAAAAAAB ACAAAAAAAAAAAAAAAAAAAAAAAB AEAAAAAAAAAAAAAAAAAAAAAAAC AIAAAAAAAAAAAAAAAAAAAAAAAB
+domain.allocator.json = [0,0,1,0,2,0,0,0,1,0,0,0,0,0,0,0,0]
+domain.envelope.command.json = {"schema_version":25,"command_id":"cmd-0001","world_id":"000102030405060708090a0b0c0d0e0f","expected_revision":41,"issued_at_tick":7,"source":"user","kind":"set_view_mode","payload":"7b22766965775f6d6f6465223a2273747564696f227d"}
+domain.envelope.command.blake3 = 3a228f15b85e366d5cdba3a420512c9e6472b4bf7ef0295bd2598e61053bd2dc
+domain.envelope.proposal.json = {"schema_version":25,"proposal_id":"prop-0001","world_id":"000102030405060708090a0b0c0d0e0f","base_tick":7,"expires_at_tick":67,"context_hash":"blake3:1111111111111111111111111111111111111111111111111111111111111111","source":"local_fallback","subject_id":"AEAAAAAAAAAAAAAAAAAAAAAAAH","kind":"narrative_beat","payload":"7b7d"}
+domain.envelope.proposal.blake3 = 40c26837ffd610f426a45460ce17f7e0fc5f6438b84e3d77d5e83122affcf767
+domain.system_meta = id=1 stage=Sense cadence=4 parallel_safe=false
+store.snapshot.codec = Postcard
+store.snapshot.header_len = 55
+store.snapshot.payload_len = 1024
+store.snapshot.file_len = 1079
+store.snapshot.payload_hash = 882179b8dbccd285cda241d968cfcccb3156c5edac2fa3761bb6eda7ff8cb172
+store.snapshot.file_blake3 = 1e3300d847f5b88d0dc80f352a14285b0eb234b7673bb449dc36ca07c8db9953

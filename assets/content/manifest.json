@@ -1,0 +1,96 @@
+{
+  "content_hash": "e8df3e69424eff84b7c3aed62bceba5fbfb6d85911f77eb5a5f8b33f703a9fe3",
+  "dataset_version": 1,
+  "fallback": {
+    "builtin_minimal_dataset_version": 1,
+    "flag_key": "used_fallback_dataset",
+    "on_missing_file": "warn_and_fallback"
+  },
+  "files": [
+    {
+      "path": "iconography/map.json",
+      "sha256": "87f07273f28d2fe2fa7dd9e7e6e3800157343adb620533c662293a7ae1ed11bd",
+      "bytes": 8033
+    },
+    {
+      "path": "names/patterns.json",
+      "sha256": "5c150cfecebfa98ee3c8d50eca968477a208327de03547015857dc672d7209d9",
+      "bytes": 4176
+    },
+    {
+      "path": "names/syllables.json",
+      "sha256": "ec6f2ba39e3a507603978f807f38b95fa9b0b305b5f79f6cb025fda68f5d40e6",
+      "bytes": 911
+    },
+    {
+      "path": "rules/biosphere.json",
+      "sha256": "36add8e9abe099c418e07fe0f230599dad4b14b956ae35a559046bbe55315431",
+      "bytes": 3811
+    },
+    {
+      "path": "rules/material.json",
+      "sha256": "9187b48962fcfa8a19e095be485de829fa2ae65aee7566e94fd1996a587e7869",
+      "bytes": 300
+    },
+    {
+      "path": "rules/naming.json",
+      "sha256": "c7af99b1dfc3a017eefd104f39d1377100278a3148cabd12212a0777c6985624",
+      "bytes": 3233
+    },
+    {
+      "path": "schema/dataset.schema.json",
+      "sha256": "65f2757153c1586f85a5833c72a84f4ae48abc47c00f69c7e1e06ad42bac07a7",
+      "bytes": 44564
+    },
+    {
+      "path": "templates/breeds.json",
+      "sha256": "600bcc351598bcafc68bae6d6dd1896edec877f26644bbae62216b7ddab1ad62",
+      "bytes": 2406
+    },
+    {
+      "path": "templates/crops.json",
+      "sha256": "aa08b98cf72929c6035bbeeb35e0f4370cdd08eb8555e6038209661c3e8663c6",
+      "bytes": 2829
+    },
+    {
+      "path": "templates/goods.json",
+      "sha256": "fdcea3278f10d7debf86afceca76c704ceabf40c41509ea77f88daa50ff334e7",
+      "bytes": 6501
+    },
+    {
+      "path": "templates/recipes.json",
+      "sha256": "27355b3fe71540c53dbd291b228e3f4e211440ac2fb58b34b5a169f3fe5d9b14",
+      "bytes": 2820
+    },
+    {
+      "path": "templates/rulesets.json",
+      "sha256": "54f450f24d9d0c982aa95e324103e7fea433e95d33d59f4bfbfbb4fdc06f6193",
+      "bytes": 277
+    },
+    {
+      "path": "templates/species.json",
+      "sha256": "6a7275697b2dcf3d7e13c4c13294c4cf4644bbbfbd4102e1c03304eaae1e0948",
+      "bytes": 23858
+    },
+    {
+      "path": "templates/works.json",
+      "sha256": "87841958c263224c78731e9c578b771f60eebfcf5a8f20d485abc9049674caa5",
+      "bytes": 3793
+    },
+    {
+      "path": "templates/world.json",
+      "sha256": "ef65b0a74ded54b2e4d292803c59d1e09ab0c6122fed270cc144502131c58075",
+      "bytes": 9768
+    }
+  ],
+  "format": {
+    "bom": false,
+    "encoding": "utf-8",
+    "indent": 2,
+    "key_order": "sorted",
+    "line_endings": "lf"
+  },
+  "hash_scope": "json_data_and_schema",
+  "schema_path": "schema/dataset.schema.json",
+  "total_bytes": 117280
+}

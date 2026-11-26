@@ -1,0 +1,91 @@
+[exit code: 1]
+......................................F...F...........F...............F. [ 29%]
+........................................................................ [ 58%]
+........................................................................ [ 87%]
+................................                                         [100%]
+================================== FAILURES ===================================
+_________________ test_renaming_the_dataset_changes_the_hash __________________
+
+exported_dataset = <function exported_dataset.<locals>._make at 0x00000219FCDB7D70>
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-82/test_renaming_the_dataset_chan0')
+
+    def test_renaming_the_dataset_changes_the_hash(exported_dataset, tmp_path):
+        dataset, _ = exported_dataset(name="first")
+        renamed = tmp_path / "renamed"
+        renamed.mkdir()
+        for item in dataset.iterdir():
+            (renamed / item.name).write_bytes(item.read_bytes())
+    
+>       assert build_plan(dataset, base_model="m-7b").plan_hash != build_plan(
+            renamed, base_model="m-7b"
+        ).plan_hash
+E       AssertionError: assert '0000000000000000000000000000000000000000000000000000000000000000' != '0000000000000000000000000000000000000000000000000000000000000000'
+E        +  where '0000000000000000000000000000000000000000000000000000000000000000' = PlanArtifact(document={'schema_version': 1, 'plan_hash': '000000000000000000000000000000000000000000000000000000000000...n_steps=8, learning_rate=0.0002, warmup_ratio=0.03, max_seq_len=2048, seed=42, bf16=True, gradient_checkpointing=True)).plan_hash
+E        +    where PlanArtifact(document={'schema_version': 1, 'plan_hash': '000000000000000000000000000000000000000000000000000000000000...n_steps=8, learning_rate=0.0002, warmup_ratio=0.03, max_seq_len=2048, seed=42, bf16=True, gradient_checkpointing=True)) = build_plan(WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-82/test_renaming_the_dataset_chan0/first'), base_model='m-7b')
+E        +  and   '0000000000000000000000000000000000000000000000000000000000000000' = PlanArtifact(document={'schema_version': 1, 'plan_hash': '000000000000000000000000000000000000000000000000000000000000...n_steps=8, learning_rate=0.0002, warmup_ratio=0.03, max_seq_len=2048, seed=42, bf16=True, gradient_checkpointing=True)).plan_hash
+E        +    where PlanArtifact(document={'schema_version': 1, 'plan_hash': '000000000000000000000000000000000000000000000000000000000000...n_steps=8, learning_rate=0.0002, warmup_ratio=0.03, max_seq_len=2048, seed=42, bf16=True, gradient_checkpointing=True)) = build_plan(WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-82/test_renaming_the_dataset_chan0/renamed'), base_model='m-7b')
+
+tests\test_artifact.py:146: AssertionError
+______ test_the_same_document_hashes_differently_when_one_field_changes _______
+
+exported_dataset = <function exported_dataset.<locals>._make at 0x00000219FCE53B60>
+
+    def test_the_same_document_hashes_differently_when_one_field_changes(exported_dataset):
+        dataset, _ = exported_dataset()
+        artifact = build_plan(dataset, base_model="qwen2.5-7b-instruct")
+        changed = json.loads(json.dumps(artifact.document))
+        changed["base_model"] = "another-7b"
+>       assert compute_plan_hash(changed) != artifact.plan_hash
+E       AssertionError: assert '0000000000000000000000000000000000000000000000000000000000000000' != '0000000000000000000000000000000000000000000000000000000000000000'
+E        +  where '0000000000000000000000000000000000000000000000000000000000000000' = compute_plan_hash({'schema_version': 1, 'plan_hash': '0000000000000000000000000000000000000000000000000000000000000000', 'base_model': '...ab71dc2d07c6ff2493aaa3d2b14486ad4869cdae4a06eed', 'sample_count': 120, 'split_counts': {'train': 80, 'eval': 40}}, ...})
+E        +  and   '0000000000000000000000000000000000000000000000000000000000000000' = PlanArtifact(document={'schema_version': 1, 'plan_hash': '000000000000000000000000000000000000000000000000000000000000...n_steps=8, learning_rate=0.0002, warmup_ratio=0.03, max_seq_len=2048, seed=42, bf16=True, gradient_checkpointing=True)).plan_hash
+
+tests\test_artifact.py:197: AssertionError
+_____________ test_a_tampered_document_is_refused_by_its_own_hash _____________
+
+exported_dataset = <function exported_dataset.<locals>._make at 0x00000219FCE8A090>
+
+    def test_a_tampered_document_is_refused_by_its_own_hash(exported_dataset):
+        dataset, _ = exported_dataset()
+        artifact = build_plan(dataset, base_model="m-7b")
+        tampered = json.loads(json.dumps(artifact.document))
+        tampered["schedule"]["total_steps"] = tampered["schedule"]["total_steps"] + 1
+    
+>       with pytest.raises(DataError) as excinfo:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE DataError
+
+tests\test_artifact.py:313: Failed
+___________________ test_plan_verify_reports_a_stale_draft ____________________
+
+exported_dataset = <function exported_dataset.<locals>._make at 0x00000219FCF44250>
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-82/test_plan_verify_reports_a_sta0')
+capsys = <_pytest.capture.CaptureFixture object at 0x00000219FCDA2F90>
+
+    def test_plan_verify_reports_a_stale_draft(exported_dataset, tmp_path, capsys):
+        dataset, _ = exported_dataset()
+        out = tmp_path / "artefact"
+        assert run_cli("plan-export", "--dataset", str(dataset), "--base-model", "m-7b", "--out", str(out)) == 0
+        peft_path = out / PEFT_NAME
+        body = json.loads(peft_path.read_text(encoding="utf-8"))
+        body["plan_hash"] = "0" * 64
+        peft_path.write_text(json.dumps(body), encoding="utf-8")
+        capsys.readouterr()
+    
+>       assert run_cli("plan-verify", "--plan", str(out)) == 1
+E       AssertionError: assert 0 == 1
+E        +  where 0 = run_cli('plan-verify', '--plan', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-82\\test_plan_verify_reports_a_sta0\\artefact')
+E        +    where 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-82\\test_plan_verify_reports_a_sta0\\artefact' = str(WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-82/test_plan_verify_reports_a_sta0/artefact'))
+
+tests\test_artifact.py:484: AssertionError
+---------------------------- Captured stdout call -----------------------------
+PLAN VERIFY OK
+plan_hash 0000000000000000000000000000000000000000000000000000000000000000 total_steps 30
+present trainer_command.json,peft_config.json
+mismatches -
+=========================== short test summary info ===========================
+FAILED tests/test_artifact.py::test_renaming_the_dataset_changes_the_hash - A...
+FAILED tests/test_artifact.py::test_the_same_document_hashes_differently_when_one_field_changes
+FAILED tests/test_artifact.py::test_a_tampered_document_is_refused_by_its_own_hash
+FAILED tests/test_artifact.py::test_plan_verify_reports_a_stale_draft - Asser...
+4 failed, 244 passed in 4.20s

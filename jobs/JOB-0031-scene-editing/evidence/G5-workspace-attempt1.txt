@@ -1,0 +1,34 @@
+> 说明：本文件是本单元（u-scene）手工转录的首轮 `cargo test --workspace --all-targets --no-fail-fast` 控制台输出。
+> 该轮因 `crates/app-api/src/diagnostics/ops.rs`（他人作用域）编译失败而红，随后 8 分钟复跑为绿，
+> 复跑的完整日志见 `G5-workspace.txt`。此处保留首轮原文，作为 §6/§7 中"整仓门禁受他人中间态影响"的凭证。
+
+   Compiling world-domain v0.1.0 (D:\WorldCreation\crates\world-domain)
+   Compiling agent-runtime v0.1.0 (D:\WorldCreation\crates\agent-runtime)
+   Compiling world-sim v0.1.0 (D:\WorldCreation\crates\world-sim)
+   Compiling kernel-vectors v0.1.0 (D:\WorldCreation\tests\kernel-vectors)
+   Compiling world-golden v0.1.0 (D:\WorldCreation\tests\world-golden)
+   Compiling app-api v0.1.0 (D:\WorldCreation\crates\app-api)
+   Compiling perf-baseline v0.1.0 (D:\WorldCreation\tests\performance)
+   Compiling worldctl v0.1.0 (D:\WorldCreation\tools\dev\worldctl)
+   Compiling contracts-gen v0.1.0 (D:\WorldCreation\tools\dev\contracts-gen)
+error[E0382]: borrow of moved value: `names`
+   --> crates\app-api\src\diagnostics\ops.rs:191:9
+    |
+187 |         let names: Vec<&str> = DiagnosticsOp::ALL.iter().map(|op| op.name()).collect();
+    |             ----- move occurs because `names` has type `Vec<&str>`, which does not implement the `Copy` trait
+188 |         assert_eq!(names, expected.to_vec());
+189 |         let mut sorted = names;
+    |                          ----- value moved here
+190 |         sorted.sort_unstable();
+191 |         assert_eq!(sorted, names, "ALL must stay sorted by name");
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ value borrowed here after move
+    |
+help: consider cloning the value if the performance cost is acceptable
+    |
+189 |         let mut sorted = names.clone();
+    |                               ++++++++
+
+For more information about this error, try `rustc --explain E0382`.
+error: could not compile `app-api` (lib test) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+WORKSPACE_EXIT=101

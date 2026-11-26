@@ -1,0 +1,15 @@
+CHECK 1 表头（10 列，列名与列序）: PASS
+CHECK 2 行数: 审计=144 设计包=144 PASS
+CHECK 3 逐格比对（scale_id/scale/system_id/system/status_code 逐列且顺序一致）: PASS 144/144 一致，0 处不符
+CHECK 4 d_level 取值域 {D1,D2,D3,缺,N/A}: PASS
+  d_level 分布: {"D1":62,"N/A":44,"D2":24,"缺":14}
+CHECK 5 D3 格数（必须为 0）: 0 PASS
+CHECK 6 data_evidence 无空格子: PASS
+CHECK 7 等级与证据一致性: PASS
+CHECK 8 code_evidence 指针存在性（文件存在 + 行号在范围内 + 非空行）: 共验证 160 条，失败 0 条 PASS
+CHECK 9 N/A 格的不适用理由非空: PASS
+CHECK 10 next_batch 取值域 {R3,R4,R5,R6,R7,后续,-}: PASS
+CHECK 11 每尺度 18 格: PASS {"S0":18,"S1":18,"S2":18,"S3":18,"S4":18,"S5":18,"S6":18,"S7":18}
+
+SUMMARY 检查项=11 失败=0 退出码=0
+EXIT=0

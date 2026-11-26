@@ -1,0 +1,32 @@
+$ C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\python.exe -m worldcreation_training plan-export --help
+[exit code: 0]
+usage: worldcreation_training plan-export [-h] --dataset DATASET
+                                          --base-model BASE_MODEL --out OUT
+                                          [--json] [--epochs EPOCHS]
+                                          [--micro-batch-size MICRO_BATCH_SIZE]
+                                          [--grad-accum GRAD_ACCUM]
+                                          [--learning-rate LEARNING_RATE]
+                                          [--warmup-ratio WARMUP_RATIO]
+                                          [--max-seq-len MAX_SEQ_LEN]
+                                          [--seed SEED]
+                                          [--lora-rank LORA_RANK]
+                                          [--lora-alpha LORA_ALPHA]
+                                          [--lora-dropout LORA_DROPOUT]
+
+options:
+  -h, --help            show this help message and exit
+  --dataset DATASET     dataset directory
+  --base-model BASE_MODEL
+                        base model id
+  --out OUT             artefact output directory
+  --json                print JSON
+  --epochs EPOCHS
+  --micro-batch-size MICRO_BATCH_SIZE
+  --grad-accum GRAD_ACCUM
+  --learning-rate LEARNING_RATE
+  --warmup-ratio WARMUP_RATIO
+  --max-seq-len MAX_SEQ_LEN
+  --seed SEED
+  --lora-rank LORA_RANK
+  --lora-alpha LORA_ALPHA
+  --lora-dropout LORA_DROPOUT

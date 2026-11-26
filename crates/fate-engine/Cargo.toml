@@ -1,0 +1,12 @@
+[package]
+name = "fate-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Pure deterministic fate core: 八字 four pillars and 紫微 twelve palaces"
+
+[dependencies]
+world-domain = { path = "../world-domain" }
+serde = { workspace = true }
+thiserror = { workspace = true }

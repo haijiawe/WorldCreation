@@ -1,0 +1,1585 @@
+{
+  "$defs": {
+    "abundance_bp": {
+      "description": "资源丰度：10000 = 1.0× 基准（旧 worldRecipe.resourceAbundance 的 1），允许 0–50000（0–5×）。",
+      "maximum": 50000,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "basis_points": {
+      "maximum": 10000,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "biosphere_file": {
+      "additionalProperties": false,
+      "description": "矩阵行/列顺序严格等于同文件 *_codes 数组顺序（climate_codes 15、habitat_codes 4、diet_codes 3、prey_codes 5、trophic_codes 5），数值为整数枚举，不出现中文键。",
+      "properties": {
+        "climate_codes": {
+          "const": [
+            "tropical_rainforest",
+            "tropical_monsoon",
+            "tropical_savanna",
+            "desert_hot",
+            "desert_cold",
+            "steppe",
+            "mediterranean",
+            "humid_subtropical",
+            "oceanic",
+            "continental_humid",
+            "continental_dry",
+            "subarctic",
+            "tundra",
+            "ice_cap",
+            "highland"
+          ]
+        },
+        "dataset_version": {
+          "$ref": "#/$defs/dataset_version"
+        },
+        "diet_codes": {
+          "const": [
+            "herbivore",
+            "carnivore",
+            "omnivore"
+          ]
+        },
+        "diet_prey_matrix": {
+          "items": {
+            "items": {
+              "enum": [
+                0,
+                1
+              ]
+            },
+            "maxItems": 5,
+            "minItems": 5,
+            "type": "array"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "diet_prey_matrix_scope": {
+          "enum": [
+            "consumer_only"
+          ]
+        },
+        "habitat_climate_compat": {
+          "items": {
+            "items": {
+              "maximum": 3,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 15,
+            "minItems": 15,
+            "type": "array"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "habitat_codes": {
+          "const": [
+            "aquatic",
+            "aerial",
+            "terrestrial",
+            "subterranean"
+          ]
+        },
+        "habitat_feeding_compat": {
+          "items": {
+            "items": {
+              "enum": [
+                0,
+                1
+              ]
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": "array"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "habitat_trophic_delta_bp": {
+          "additionalProperties": false,
+          "properties": {
+            "apex": {
+              "additionalProperties": false,
+              "properties": {
+                "aerial": {
+                  "type": "integer"
+                },
+                "aquatic": {
+                  "type": "integer"
+                },
+                "subterranean": {
+                  "type": "integer"
+                },
+                "terrestrial": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "aquatic",
+                "aerial",
+                "terrestrial",
+                "subterranean"
+              ],
+              "type": "object"
+            },
+            "decomposer": {
+              "additionalProperties": false,
+              "properties": {
+                "aerial": {
+                  "type": "integer"
+                },
+                "aquatic": {
+                  "type": "integer"
+                },
+                "subterranean": {
+                  "type": "integer"
+                },
+                "terrestrial": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "aquatic",
+                "aerial",
+                "terrestrial",
+                "subterranean"
+              ],
+              "type": "object"
+            },
+            "primary_consumer": {
+              "additionalProperties": false,
+              "properties": {
+                "aerial": {
+                  "type": "integer"
+                },
+                "aquatic": {
+                  "type": "integer"
+                },
+                "subterranean": {
+                  "type": "integer"
+                },
+                "terrestrial": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "aquatic",
+                "aerial",
+                "terrestrial",
+                "subterranean"
+              ],
+              "type": "object"
+            },
+            "producer": {
+              "additionalProperties": false,
+              "properties": {
+                "aerial": {
+                  "type": "integer"
+                },
+                "aquatic": {
+                  "type": "integer"
+                },
+                "subterranean": {
+                  "type": "integer"
+                },
+                "terrestrial": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "aquatic",
+                "aerial",
+                "terrestrial",
+                "subterranean"
+              ],
+              "type": "object"
+            },
+            "secondary_consumer": {
+              "additionalProperties": false,
+              "properties": {
+                "aerial": {
+                  "type": "integer"
+                },
+                "aquatic": {
+                  "type": "integer"
+                },
+                "subterranean": {
+                  "type": "integer"
+                },
+                "terrestrial": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "aquatic",
+                "aerial",
+                "terrestrial",
+                "subterranean"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "producer",
+            "primary_consumer",
+            "secondary_consumer",
+            "decomposer",
+            "apex"
+          ],
+          "type": "object"
+        },
+        "prey_codes": {
+          "const": [
+            "producer",
+            "herbivore",
+            "carnivore",
+            "omnivore",
+            "detritus"
+          ]
+        },
+        "producer_grounded_rule": {
+          "additionalProperties": false,
+          "properties": {
+            "aerial_to_aquatic_bp": {
+              "$ref": "#/$defs/basis_points"
+            },
+            "aerial_to_terrestrial_bp": {
+              "$ref": "#/$defs/basis_points"
+            },
+            "aquatic_flat_bonus_bp": {
+              "$ref": "#/$defs/basis_points"
+            },
+            "max_aerial_bp": {
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "subterranean_delta_bp": {
+              "maximum": 10000,
+              "minimum": -10000,
+              "type": "integer"
+            },
+            "terrestrial_flat_bonus_bp": {
+              "$ref": "#/$defs/basis_points"
+            }
+          },
+          "required": [
+            "aerial_to_aquatic_bp",
+            "aerial_to_terrestrial_bp",
+            "aquatic_flat_bonus_bp",
+            "max_aerial_bp",
+            "subterranean_delta_bp",
+            "terrestrial_flat_bonus_bp"
+          ],
+          "type": "object"
+        },
+        "sapience_rules": {
+          "additionalProperties": false,
+          "properties": {
+            "allowed_diets": {
+              "items": {
+                "enum": [
+                  "herbivore",
+                  "carnivore",
+                  "omnivore"
+                ]
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            },
+            "allowed_trophic": {
+              "items": {
+                "enum": [
+                  "producer",
+                  "primary_consumer",
+                  "secondary_consumer",
+                  "decomposer",
+                  "apex"
+                ]
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            },
+            "max_sapient_species": {
+              "maximum": 8,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "min_body_mass_g": {
+              "maximum": 1000000000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "min_intelligence_bp": {
+              "$ref": "#/$defs/basis_points"
+            }
+          },
+          "required": [
+            "allowed_diets",
+            "allowed_trophic",
+            "max_sapient_species",
+            "min_body_mass_g",
+            "min_intelligence_bp"
+          ],
+          "type": "object"
+        },
+        "species_count_by_climate": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "max": {
+                "maximum": 100,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "min": {
+                "maximum": 100,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "max",
+              "min"
+            ],
+            "type": "object"
+          },
+          "maxItems": 15,
+          "minItems": 15,
+          "type": "array"
+        },
+        "trophic_biomass_share_bp": {
+          "additionalProperties": false,
+          "properties": {
+            "apex": {
+              "$ref": "#/$defs/basis_points"
+            },
+            "decomposer": {
+              "$ref": "#/$defs/basis_points"
+            },
+            "primary_consumer": {
+              "$ref": "#/$defs/basis_points"
+            },
+            "producer": {
+              "$ref": "#/$defs/basis_points"
+            },
+            "secondary_consumer": {
+              "$ref": "#/$defs/basis_points"
+            }
+          },
+          "required": [
+            "producer",
+            "primary_consumer",
+            "secondary_consumer",
+            "decomposer",
+            "apex"
+          ],
+          "type": "object"
+        },
+        "trophic_codes": {
+          "const": [
+            "producer",
+            "primary_consumer",
+            "secondary_consumer",
+            "decomposer",
+            "apex"
+          ]
+        }
+      },
+      "required": [
+        "climate_codes",
+        "dataset_version",
+        "diet_codes",
+        "diet_prey_matrix",
+        "diet_prey_matrix_scope",
+        "habitat_climate_compat",
+        "habitat_codes",
+        "habitat_feeding_compat",
+        "habitat_trophic_delta_bp",
+        "prey_codes",
+        "producer_grounded_rule",
+        "sapience_rules",
+        "species_count_by_climate",
+        "trophic_biomass_share_bp",
+        "trophic_codes"
+      ],
+      "type": "object"
+    },
+    "dataset_version": {
+      "description": "内容数据包整数版本，起始 1；任何语义或数值变更必须 +1。",
+      "minimum": 1,
+      "type": "integer"
+    },
+    "iconography_map_file": {
+      "additionalProperties": false,
+      "description": "纯数据占位：asset_path 为 null 表示尚未绑定图像资源；替换为图像时只改数据与 dataset_version，不改代码。",
+      "properties": {
+        "asset_root": {
+          "const": "assets/content/iconography"
+        },
+        "dataset_version": {
+          "$ref": "#/$defs/dataset_version"
+        },
+        "render": {
+          "additionalProperties": false,
+          "properties": {
+            "format": {
+              "enum": [
+                "none"
+              ]
+            },
+            "note": {
+              "maxLength": 64,
+              "minLength": 2,
+              "type": "string"
+            }
+          },
+          "required": [
+            "format",
+            "note"
+          ],
+          "type": "object"
+        },
+        "symbol_count": {
+          "maximum": 200,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "symbols": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "asset_path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "category": {
+                "enum": [
+                  "climate",
+                  "cosmic",
+                  "creature_habitat",
+                  "faction",
+                  "hazard",
+                  "resource",
+                  "settlement",
+                  "terrain",
+                  "ui"
+                ]
+              },
+              "id": {
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              "layer": {
+                "enum": [
+                  "base_map",
+                  "overlay",
+                  "ui"
+                ]
+              },
+              "purpose": {
+                "maxLength": 64,
+                "minLength": 2,
+                "type": "string"
+              },
+              "symbol": {
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "asset_path",
+              "category",
+              "id",
+              "layer",
+              "purpose",
+              "symbol"
+            ],
+            "type": "object"
+          },
+          "minItems": 12,
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "asset_root",
+        "dataset_version",
+        "render",
+        "symbol_count",
+        "symbols"
+      ],
+      "type": "object"
+    },
+    "manifest_file": {
+      "additionalProperties": false,
+      "properties": {
+        "content_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "dataset_version": {
+          "$ref": "#/$defs/dataset_version"
+        },
+        "fallback": {
+          "additionalProperties": false,
+          "properties": {
+            "builtin_minimal_dataset_version": {
+              "$ref": "#/$defs/dataset_version"
+            },
+            "flag_key": {
+              "const": "used_fallback_dataset"
+            },
+            "on_missing_file": {
+              "const": "warn_and_fallback"
+            }
+          },
+          "required": [
+            "builtin_minimal_dataset_version",
+            "flag_key",
+            "on_missing_file"
+          ],
+          "type": "object"
+        },
+        "files": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "bytes": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "path": {
+                "pattern": "^(iconography|names|rules|schema|templates)/[a-z0-9_./-]+\\.json$",
+                "type": "string"
+              },
+              "sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "bytes",
+              "path",
+              "sha256"
+            ],
+            "type": "object"
+          },
+          "minItems": 8,
+          "type": "array"
+        },
+        "format": {
+          "additionalProperties": false,
+          "properties": {
+            "bom": {
+              "const": false
+            },
+            "encoding": {
+              "const": "utf-8"
+            },
+            "indent": {
+              "const": 2
+            },
+            "key_order": {
+              "const": "sorted"
+            },
+            "line_endings": {
+              "const": "lf"
+            }
+          },
+          "required": [
+            "bom",
+            "encoding",
+            "indent",
+            "key_order",
+            "line_endings"
+          ],
+          "type": "object"
+        },
+        "hash_scope": {
+          "const": "json_data_and_schema"
+        },
+        "schema_path": {
+          "const": "schema/dataset.schema.json"
+        },
+        "total_bytes": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "content_hash",
+        "dataset_version",
+        "fallback",
+        "files",
+        "format",
+        "hash_scope",
+        "schema_path",
+        "total_bytes"
+      ],
+      "type": "object"
+    },
+    "naming_file": {
+      "additionalProperties": false,
+      "properties": {
+        "archetype_patterns": {
+          "additionalProperties": false,
+          "description": "每个 archetype 必须显式列出可用 pattern id，禁止回落到全表。",
+          "properties": {
+            "binary_star": {
+              "items": {
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            },
+            "custom": {
+              "items": {
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            },
+            "desert_world": {
+              "items": {
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            },
+            "dying_earth": {
+              "items": {
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            },
+            "high_fantasy": {
+              "items": {
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            },
+            "ice_world": {
+              "items": {
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            },
+            "jungle_world": {
+              "items": {
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            },
+            "low_fantasy": {
+              "items": {
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            },
+            "ocean_world": {
+              "items": {
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            },
+            "realistic_earth": {
+              "items": {
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            },
+            "science_fiction": {
+              "items": {
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "realistic_earth",
+            "high_fantasy",
+            "low_fantasy",
+            "science_fiction",
+            "dying_earth",
+            "ocean_world",
+            "desert_world",
+            "ice_world",
+            "jungle_world",
+            "binary_star",
+            "custom"
+          ],
+          "type": "object"
+        },
+        "channels": {
+          "additionalProperties": false,
+          "properties": {
+            "faction_name": {
+              "additionalProperties": false,
+              "properties": {
+                "max_syllables": {
+                  "maximum": 6,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "min_syllables": {
+                  "maximum": 6,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "pattern_ids": {
+                  "items": {
+                    "pattern": "^[a-z][a-z0-9_]*$",
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array",
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "max_syllables",
+                "min_syllables",
+                "pattern_ids"
+              ],
+              "type": "object"
+            },
+            "personal_name": {
+              "additionalProperties": false,
+              "properties": {
+                "max_syllables": {
+                  "maximum": 6,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "min_syllables": {
+                  "maximum": 6,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "pattern_ids": {
+                  "items": {
+                    "pattern": "^[a-z][a-z0-9_]*$",
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array",
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "max_syllables",
+                "min_syllables",
+                "pattern_ids"
+              ],
+              "type": "object"
+            },
+            "place_name": {
+              "additionalProperties": false,
+              "properties": {
+                "max_syllables": {
+                  "maximum": 6,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "min_syllables": {
+                  "maximum": 6,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "pattern_ids": {
+                  "items": {
+                    "pattern": "^[a-z][a-z0-9_]*$",
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array",
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "max_syllables",
+                "min_syllables",
+                "pattern_ids"
+              ],
+              "type": "object"
+            },
+            "species_name": {
+              "additionalProperties": false,
+              "properties": {
+                "max_syllables": {
+                  "maximum": 6,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "min_syllables": {
+                  "maximum": 6,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "pattern_ids": {
+                  "items": {
+                    "pattern": "^[a-z][a-z0-9_]*$",
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array",
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "max_syllables",
+                "min_syllables",
+                "pattern_ids"
+              ],
+              "type": "object"
+            },
+            "star_name": {
+              "additionalProperties": false,
+              "properties": {
+                "max_syllables": {
+                  "maximum": 6,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "min_syllables": {
+                  "maximum": 6,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "pattern_ids": {
+                  "items": {
+                    "pattern": "^[a-z][a-z0-9_]*$",
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array",
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "max_syllables",
+                "min_syllables",
+                "pattern_ids"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "personal_name",
+            "place_name",
+            "faction_name",
+            "species_name",
+            "star_name"
+          ],
+          "type": "object"
+        },
+        "dataset_version": {
+          "$ref": "#/$defs/dataset_version"
+        },
+        "global_bounds": {
+          "additionalProperties": false,
+          "properties": {
+            "max_chars": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "max_syllables": {
+              "maximum": 6,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "min_chars": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "min_syllables": {
+              "maximum": 6,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "max_chars",
+            "max_syllables",
+            "min_chars",
+            "min_syllables"
+          ],
+          "type": "object"
+        },
+        "syllable_source": {
+          "const": "names/syllables.json"
+        }
+      },
+      "required": [
+        "archetype_patterns",
+        "channels",
+        "dataset_version",
+        "global_bounds",
+        "syllable_source"
+      ],
+      "type": "object"
+    },
+    "patterns_file": {
+      "additionalProperties": false,
+      "properties": {
+        "dataset_version": {
+          "$ref": "#/$defs/dataset_version"
+        },
+        "patterns": {
+          "items": {
+            "additionalProperties": false,
+            "description": "min_syllables <= max_syllables 由校验脚本检查（JSON Schema 无法跨字段比较）。",
+            "properties": {
+              "capitalization": {
+                "enum": [
+                  "title_case",
+                  "lower_case",
+                  "upper_case"
+                ]
+              },
+              "id": {
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              "max_syllables": {
+                "maximum": 6,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "min_syllables": {
+                "maximum": 6,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "separator": {
+                "enum": [
+                  "",
+                  "-",
+                  "'"
+                ]
+              },
+              "syllable_shapes": {
+                "items": {
+                  "enum": [
+                    "cv",
+                    "cvc",
+                    "vc",
+                    "cvcc"
+                  ]
+                },
+                "minItems": 1,
+                "type": "array",
+                "uniqueItems": true
+              },
+              "tone": {
+                "enum": [
+                  "archaic",
+                  "modern",
+                  "exotic"
+                ]
+              },
+              "used_for": {
+                "items": {
+                  "enum": [
+                    "personal_name",
+                    "place_name",
+                    "faction_name",
+                    "species_name",
+                    "star_name"
+                  ]
+                },
+                "minItems": 1,
+                "type": "array",
+                "uniqueItems": true
+              },
+              "weight": {
+                "maximum": 100,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "capitalization",
+              "id",
+              "max_syllables",
+              "min_syllables",
+              "separator",
+              "syllable_shapes",
+              "tone",
+              "used_for",
+              "weight"
+            ],
+            "type": "object"
+          },
+          "minItems": 10,
+          "type": "array"
+        }
+      },
+      "required": [
+        "dataset_version",
+        "patterns"
+      ],
+      "type": "object"
+    },
+    "species_file": {
+      "additionalProperties": false,
+      "properties": {
+        "dataset_version": {
+          "$ref": "#/$defs/dataset_version"
+        },
+        "species_templates": {
+          "items": {
+            "additionalProperties": false,
+            "description": "producer 模板的 diet 只是模板分类占位；取食矩阵仅作用于 consumer（见 rules/biosphere.json 的 diet_prey_matrix_scope）。",
+            "properties": {
+              "biochemistries": {
+                "items": {
+                  "enum": [
+                    "carbon_water",
+                    "silicon_ammonia",
+                    "arsenic_sulfur",
+                    "exotic"
+                  ]
+                },
+                "minItems": 1,
+                "type": "array",
+                "uniqueItems": true
+              },
+              "body_plans": {
+                "items": {
+                  "enum": [
+                    "bilateral",
+                    "radial",
+                    "asymmetric",
+                    "colonial",
+                    "amorphous"
+                  ]
+                },
+                "minItems": 1,
+                "type": "array",
+                "uniqueItems": true
+              },
+              "can_be_sapient": {
+                "type": "boolean"
+              },
+              "diet": {
+                "enum": [
+                  "herbivore",
+                  "carnivore",
+                  "omnivore"
+                ]
+              },
+              "habitat_tags": {
+                "items": {
+                  "enum": [
+                    "aquatic",
+                    "aerial",
+                    "terrestrial",
+                    "subterranean"
+                  ]
+                },
+                "minItems": 1,
+                "type": "array",
+                "uniqueItems": true
+              },
+              "id": {
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              "life_span_years": {
+                "maximum": 1000000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "name_zh": {
+                "maxLength": 16,
+                "minLength": 1,
+                "type": "string"
+              },
+              "offspring_per_year": {
+                "maximum": 100000000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "size_grams": {
+                "additionalProperties": false,
+                "properties": {
+                  "max": {
+                    "maximum": 1000000000,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "min": {
+                    "maximum": 1000000000,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "max",
+                  "min"
+                ],
+                "type": "object"
+              },
+              "trophic_level": {
+                "enum": [
+                  "producer",
+                  "primary_consumer",
+                  "secondary_consumer",
+                  "decomposer",
+                  "apex"
+                ]
+              },
+              "weight": {
+                "maximum": 100,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "biochemistries",
+              "body_plans",
+              "can_be_sapient",
+              "diet",
+              "habitat_tags",
+              "id",
+              "life_span_years",
+              "name_zh",
+              "offspring_per_year",
+              "size_grams",
+              "trophic_level",
+              "weight"
+            ],
+            "type": "object"
+          },
+          "minItems": 12,
+          "type": "array"
+        }
+      },
+      "required": [
+        "dataset_version",
+        "species_templates"
+      ],
+      "type": "object"
+    },
+    "syllables_file": {
+      "additionalProperties": false,
+      "description": "names/syllables.json: 确定性构词音节表；同一 seed 下音节索引由生成器取值，不在此文件排序。",
+      "properties": {
+        "charset": {
+          "enum": [
+            "ascii_lowercase",
+            "ipa_subset"
+          ]
+        },
+        "codas": {
+          "items": {
+            "pattern": "^[a-z-]+$",
+            "type": "string"
+          },
+          "minItems": 12,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "dataset_version": {
+          "$ref": "#/$defs/dataset_version"
+        },
+        "nuclei": {
+          "items": {
+            "pattern": "^[a-z]+$",
+            "type": "string"
+          },
+          "minItems": 12,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "onsets": {
+          "items": {
+            "pattern": "^[a-z]+$",
+            "type": "string"
+          },
+          "minItems": 12,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "phonotactics": {
+          "additionalProperties": false,
+          "properties": {
+            "forbidden_onset_coda": {
+              "items": {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "type": "array",
+              "uniqueItems": true
+            },
+            "max_onset_length": {
+              "maximum": 3,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "open_syllable_marker": {
+              "const": "-"
+            },
+            "syllable_shapes": {
+              "items": {
+                "enum": [
+                  "cv",
+                  "cvc",
+                  "vc",
+                  "cvcc"
+                ]
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "forbidden_onset_coda",
+            "max_onset_length",
+            "open_syllable_marker",
+            "syllable_shapes"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "charset",
+        "codas",
+        "dataset_version",
+        "nuclei",
+        "onsets",
+        "phonotactics"
+      ],
+      "type": "object"
+    },
+    "world_file": {
+      "additionalProperties": false,
+      "properties": {
+        "archetypes": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "archetype": {
+                "enum": [
+                  "realistic_earth",
+                  "high_fantasy",
+                  "low_fantasy",
+                  "science_fiction",
+                  "dying_earth",
+                  "ocean_world",
+                  "desert_world",
+                  "ice_world",
+                  "jungle_world",
+                  "binary_star",
+                  "custom"
+                ]
+              },
+              "climate_bias": {
+                "additionalProperties": false,
+                "properties": {
+                  "aridity_bp": {
+                    "$ref": "#/$defs/basis_points"
+                  },
+                  "base_temp_centi_c": {
+                    "maximum": 10000,
+                    "minimum": -10000,
+                    "type": "integer"
+                  },
+                  "forest_cover_bp": {
+                    "$ref": "#/$defs/basis_points"
+                  },
+                  "hydrosphere": {
+                    "enum": [
+                      "balanced",
+                      "land_dominated",
+                      "ocean_dominated"
+                    ]
+                  },
+                  "ice_cover_bp": {
+                    "$ref": "#/$defs/basis_points"
+                  },
+                  "seasonality_bp": {
+                    "$ref": "#/$defs/basis_points"
+                  }
+                },
+                "required": [
+                  "aridity_bp",
+                  "base_temp_centi_c",
+                  "forest_cover_bp",
+                  "hydrosphere",
+                  "ice_cover_bp",
+                  "seasonality_bp"
+                ],
+                "type": "object"
+              },
+              "meta_physics": {
+                "additionalProperties": false,
+                "properties": {
+                  "determinism": {
+                    "enum": [
+                      "statistical",
+                      "fate_anchored"
+                    ]
+                  },
+                  "element_count": {
+                    "maximum": 300,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "fate_anchors": {
+                    "type": "boolean"
+                  },
+                  "gravity_bp": {
+                    "maximum": 30000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "light_speed_bp": {
+                    "maximum": 10000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "magic_essence_exists": {
+                    "type": "boolean"
+                  },
+                  "magic_essence_probability_bp": {
+                    "$ref": "#/$defs/basis_points"
+                  },
+                  "mana_conductivity_bp": {
+                    "$ref": "#/$defs/basis_points"
+                  },
+                  "mana_decay_bp": {
+                    "$ref": "#/$defs/basis_points"
+                  },
+                  "max_paradox_depth": {
+                    "maximum": 8,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "determinism",
+                  "element_count",
+                  "fate_anchors",
+                  "gravity_bp",
+                  "light_speed_bp",
+                  "magic_essence_exists",
+                  "magic_essence_probability_bp",
+                  "mana_conductivity_bp",
+                  "mana_decay_bp",
+                  "max_paradox_depth"
+                ],
+                "type": "object"
+              },
+              "meta_physics_ranges": {
+                "additionalProperties": false,
+                "description": "旧代码在基准值附近做 rng 抖动的量的整数闭区间；基准值在 meta_physics。",
+                "properties": {
+                  "element_count": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "max": {
+                        "maximum": 300,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "min": {
+                        "maximum": 300,
+                        "minimum": 1,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "max",
+                      "min"
+                    ],
+                    "type": "object"
+                  },
+                  "gravity_bp": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "max": {
+                        "maximum": 30000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "min": {
+                        "maximum": 30000,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "max",
+                      "min"
+                    ],
+                    "type": "object"
+                  },
+                  "mana_conductivity_bp": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "max": {
+                        "maximum": 10000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "min": {
+                        "maximum": 10000,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "max",
+                      "min"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [],
+                "type": "object"
+              },
+              "name_zh": {
+                "maxLength": 16,
+                "minLength": 1,
+                "type": "string"
+              },
+              "preset": {
+                "additionalProperties": false,
+                "properties": {
+                  "civilization_expected": {
+                    "type": "boolean"
+                  },
+                  "sapient_species_count_mode": {
+                    "enum": [
+                      "fixed",
+                      "random"
+                    ]
+                  }
+                },
+                "required": [
+                  "civilization_expected",
+                  "sapient_species_count_mode"
+                ],
+                "type": "object"
+              },
+              "resource_abundance_bp": {
+                "$ref": "#/$defs/abundance_bp"
+              }
+            },
+            "required": [
+              "archetype",
+              "climate_bias",
+              "meta_physics",
+              "name_zh",
+              "preset",
+              "resource_abundance_bp"
+            ],
+            "type": "object"
+          },
+          "minItems": 6,
+          "type": "array"
+        },
+        "dataset_version": {
+          "$ref": "#/$defs/dataset_version"
+        }
+      },
+      "required": [
+        "archetypes",
+        "dataset_version"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://worldcreation.invalid/assets/content/schema/dataset.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "WorldCreation 内容数据包（assets/content）的 JSON Schema。只使用 draft 2020-12 的本地 $ref 子集，不含 remote $ref。各文件的映射见 x-file-schema-map。",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/biosphere_file"
+    },
+    {
+      "$ref": "#/$defs/iconography_map_file"
+    },
+    {
+      "$ref": "#/$defs/manifest_file"
+    },
+    {
+      "$ref": "#/$defs/naming_file"
+    },
+    {
+      "$ref": "#/$defs/patterns_file"
+    },
+    {
+      "$ref": "#/$defs/species_file"
+    },
+    {
+      "$ref": "#/$defs/syllables_file"
+    },
+    {
+      "$ref": "#/$defs/world_file"
+    }
+  ],
+  "title": "WorldCreation content dataset",
+  "x-dataset-version": 1,
+  "x-file-schema-map": {
+    "iconography/map.json": "#/$defs/iconography_map_file",
+    "manifest.json": "#/$defs/manifest_file",
+    "names/patterns.json": "#/$defs/patterns_file",
+    "names/syllables.json": "#/$defs/syllables_file",
+    "rules/biosphere.json": "#/$defs/biosphere_file",
+    "rules/naming.json": "#/$defs/naming_file",
+    "templates/species.json": "#/$defs/species_file",
+    "templates/world.json": "#/$defs/world_file"
+  }
+}

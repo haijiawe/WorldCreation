@@ -1,0 +1,17 @@
+JOB-0048 retention slice — mutation driver
+pristine: retention=5903a618d754bf7f, session=ecc02d204141f679
+baseline exit 0: True
+
+M1_the_default_kind_becomes_droppable: KILLED
+M2_the_contact_graph_kind_becomes_durable: KILLED
+M3_every_kind_is_treated_as_derived: KILLED
+M4_prune_keeps_the_oldest_instead_of_the_newest: KILLED
+M5_pruning_renumbers_the_sequence: KILLED
+M6_prune_is_not_idempotent: KILLED
+M7_the_session_never_prunes: KILLED
+M8_an_empty_budget_still_keeps_everything: KILLED
+final restore retention byte-identical: True
+final restore session byte-identical: True
+post-restore exit 0: True
+
+KILLED=8 SURVIVED=0 BUILD_ERROR=0 MISS=0

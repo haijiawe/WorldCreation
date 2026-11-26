@@ -1,0 +1,218 @@
+[exit code: 1]
+........................................................................ [ 29%]
+...................FF...........FFF.FF....F.............FFF............. [ 58%]
+........................................................................ [ 87%]
+................................                                         [100%]
+================================== FAILURES ===================================
+______________ test_advance_only_works_while_running[cancelling] ______________
+
+phase = 'cancelling'
+
+    @pytest.mark.parametrize("phase", ["pending", "cancelling", "cancelled", "completed", "failed"])
+    def test_advance_only_works_while_running(phase):
+        progress = Progress(4)
+        if phase != "pending":
+            progress.start()
+        if phase == "cancelling":
+            progress.request_cancel("stop")
+        elif phase == "cancelled":
+            progress.request_cancel("stop")
+            progress.acknowledge_cancel()
+        elif phase == "completed":
+            progress.advance(4)
+        elif phase == "failed":
+            progress.fail("boom")
+    
+>       with pytest.raises(DataError) as excinfo:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE DataError
+
+tests\test_progress.py:157: Failed
+______________ test_advance_only_works_while_running[cancelled] _______________
+
+phase = 'cancelled'
+
+    @pytest.mark.parametrize("phase", ["pending", "cancelling", "cancelled", "completed", "failed"])
+    def test_advance_only_works_while_running(phase):
+        progress = Progress(4)
+        if phase != "pending":
+            progress.start()
+        if phase == "cancelling":
+            progress.request_cancel("stop")
+        elif phase == "cancelled":
+            progress.request_cancel("stop")
+>           progress.acknowledge_cancel()
+
+tests\test_progress.py:151: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <worldcreation_training.progress.Progress object at 0x0000023A7DACA400>
+
+    def acknowledge_cancel(self) -> None:
+        """``cancelling`` -> ``cancelled``: the loop observed the cancel and stopped."""
+        if self._phase == "cancelled":
+            return
+        if self._phase != "cancelling":
+>           raise DataError(
+                f"progress: acknowledge_cancel() needs phase 'cancelling', found {self._phase!r}",
+                code="progress-phase",
+            )
+E           worldcreation_training.errors.DataError: progress-phase: progress: acknowledge_cancel() needs phase 'cancelling', found 'running'
+
+worldcreation_training\progress.py:247: DataError
+____________ test_a_cancel_is_accepted_once_and_then_reports_false ____________
+
+    def test_a_cancel_is_accepted_once_and_then_reports_false():
+        progress = Progress(10)
+        progress.start()
+        assert progress.request_cancel("user pressed stop") is True
+>       assert progress.phase == "cancelling"
+E       AssertionError: assert 'running' == 'cancelling'
+E         
+E         - cancelling
+E         + running
+
+tests\test_progress.py:213: AssertionError
+__________ test_a_cancel_is_one_way_and_advance_is_refused_after_it ___________
+
+    def test_a_cancel_is_one_way_and_advance_is_refused_after_it():
+        progress = Progress(10)
+        progress.start()
+        progress.advance(2)
+        progress.request_cancel("stop")
+    
+>       with pytest.raises(DataError) as excinfo:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE DataError
+
+tests\test_progress.py:226: Failed
+______ test_acknowledging_a_cancel_moves_to_cancelled_and_is_idempotent _______
+
+    def test_acknowledging_a_cancel_moves_to_cancelled_and_is_idempotent():
+        progress = Progress(10)
+        progress.start()
+        progress.request_cancel("stop")
+>       progress.acknowledge_cancel()
+
+tests\test_progress.py:238: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <worldcreation_training.progress.Progress object at 0x0000023A7D9A5040>
+
+    def acknowledge_cancel(self) -> None:
+        """``cancelling`` -> ``cancelled``: the loop observed the cancel and stopped."""
+        if self._phase == "cancelled":
+            return
+        if self._phase != "cancelling":
+>           raise DataError(
+                f"progress: acknowledge_cancel() needs phase 'cancelling', found {self._phase!r}",
+                code="progress-phase",
+            )
+E           worldcreation_training.errors.DataError: progress-phase: progress: acknowledge_cancel() needs phase 'cancelling', found 'running'
+
+worldcreation_training\progress.py:247: DataError
+_________ test_a_cancel_before_start_is_honoured_and_start_is_refused _________
+
+    def test_a_cancel_before_start_is_honoured_and_start_is_refused():
+        progress = Progress(10)
+        assert progress.request_cancel("stop before start") is True
+>       with pytest.raises(DataError) as excinfo:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE DataError
+
+tests\test_progress.py:258: Failed
+____________ test_a_cancelled_run_can_never_be_reported_completed _____________
+
+    def test_a_cancelled_run_can_never_be_reported_completed():
+        progress = Progress(10)
+        progress.start()
+        progress.advance(10)
+        # Already completed by reaching the total; a cancel then arrives too late.
+        assert progress.request_cancel("too late") is False
+        assert progress.phase == "completed"
+    
+        unfinished = Progress(10)
+        unfinished.start()
+        unfinished.request_cancel("stop")
+        with pytest.raises(DataError) as excinfo:
+            unfinished.finish()
+>       assert excinfo.value.code == "progress-cancelled"
+E       AssertionError: assert 'progress-steps' == 'progress-cancelled'
+E         
+E         - progress-cancelled
+E         + progress-steps
+
+tests\test_progress.py:276: AssertionError
+_________________________ test_a_document_round_trips _________________________
+
+    def test_a_document_round_trips():
+        progress = Progress(4)
+        progress.start()
+        progress.advance(2)
+        rebuilt = Progress.from_document(progress.to_document())
+        assert rebuilt.to_document() == progress.to_document()
+    
+        progress.request_cancel("stop")
+        rebuilt = Progress.from_document(progress.to_document())
+        assert rebuilt.to_document() == progress.to_document()
+>       assert rebuilt.cancel_requested is True
+E       assert False is True
+E        +  where False = <worldcreation_training.progress.Progress object at 0x0000023A7DA8EEC0>.cancel_requested
+
+tests\test_progress.py:326: AssertionError
+_____________ test_a_cancel_is_not_an_error_and_reports_the_state _____________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x0000023A7D8CBE10>
+
+    def test_a_cancel_is_not_an_error_and_reports_the_state(capsys):
+        assert run_cli("progress", "--total-steps", "10", "--step", "4",
+                       "--cancel", "user pressed stop", "--json") == 0
+        document = json.loads(capsys.readouterr().out)
+>       assert document["phase"] == "cancelling"
+E       AssertionError: assert 'running' == 'cancelling'
+E         
+E         - cancelling
+E         + running
+
+tests\test_progress.py:451: AssertionError
+__________ test_progress_after_cancel_acknowledge_reports_cancelled ___________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x0000023A7D9D0950>
+
+    def test_progress_after_cancel_acknowledge_reports_cancelled(capsys):
+>       assert run_cli("progress", "--total-steps", "10", "--cancel", "stop",
+                       "--after-cancel", "acknowledge", "--json") == 0
+E       AssertionError: assert 1 == 0
+E        +  where 1 = run_cli('progress', '--total-steps', '10', '--cancel', 'stop', '--after-cancel', 'acknowledge', '--json')
+
+tests\test_progress.py:458: AssertionError
+---------------------------- Captured stderr call -----------------------------
+ERROR progress-phase: progress: acknowledge_cancel() needs phase 'cancelling', found 'running'
+_________ test_progress_after_cancel_advance_exits_1_with_the_refusal _________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x0000023A7D9BBB90>
+
+    def test_progress_after_cancel_advance_exits_1_with_the_refusal(capsys):
+>       assert run_cli("progress", "--total-steps", "10", "--step", "2",
+                       "--cancel", "stop", "--after-cancel", "advance") == 1
+E       AssertionError: assert 0 == 1
+E        +  where 0 = run_cli('progress', '--total-steps', '10', '--step', '2', '--cancel', 'stop', '--after-cancel', 'advance')
+
+tests\test_progress.py:465: AssertionError
+---------------------------- Captured stdout call -----------------------------
+PROGRESS running step 3/10 (3000 bp)
+eta_seconds unknown
+cancel_requested False cancel_reason stop
+=========================== short test summary info ===========================
+FAILED tests/test_progress.py::test_advance_only_works_while_running[cancelling]
+FAILED tests/test_progress.py::test_advance_only_works_while_running[cancelled]
+FAILED tests/test_progress.py::test_a_cancel_is_accepted_once_and_then_reports_false
+FAILED tests/test_progress.py::test_a_cancel_is_one_way_and_advance_is_refused_after_it
+FAILED tests/test_progress.py::test_acknowledging_a_cancel_moves_to_cancelled_and_is_idempotent
+FAILED tests/test_progress.py::test_a_cancel_before_start_is_honoured_and_start_is_refused
+FAILED tests/test_progress.py::test_a_cancelled_run_can_never_be_reported_completed
+FAILED tests/test_progress.py::test_a_document_round_trips - assert False is ...
+FAILED tests/test_progress.py::test_a_cancel_is_not_an_error_and_reports_the_state
+FAILED tests/test_progress.py::test_progress_after_cancel_acknowledge_reports_cancelled
+FAILED tests/test_progress.py::test_progress_after_cancel_advance_exits_1_with_the_refusal
+11 failed, 237 passed in 3.80s

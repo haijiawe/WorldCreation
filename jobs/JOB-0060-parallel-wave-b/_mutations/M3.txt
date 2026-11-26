@@ -1,0 +1,5 @@
+M3 measure: report the max as tick_first and the min as tick_last
+verdict=KILLED exit=1
+FAILED tests/test_measure.py::test_a_journal_measurement_counts_records_kinds_and_ticks
+FAILED tests/test_measure.py::test_journal_ticks_come_from_the_records_not_the_clock
+2 failed, 686 passed in 19.25s

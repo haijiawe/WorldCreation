@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.1",
+  "status": "blueprint",
+  "project": "boundary-check-minimal-fixture",
+  "rules": {
+    "cycles": "forbidden",
+    "cross_crate_relative_imports": "forbidden",
+    "generated_contracts_manual_edit": "forbidden",
+    "ui_world_state_writes": "forbidden",
+    "sync_llm_in_tick": "forbidden",
+    "wall_clock_in_domain_or_sim": "forbidden",
+    "global_ordered_rng": "forbidden",
+    "training_writes_live_world_db": "forbidden",
+    "agent_runtime_writes_world_tables": "forbidden",
+    "business_modules_create_model_http_clients": "forbidden"
+  },
+  "database_ownership": {
+    "world-store": {
+      "owns": ["<world_dir>/world.sqlite", "<world_dir>/snapshots/*"],
+      "tables": ["worlds", "saves", "projection_*"]
+    }
+  },
+  "modules": [
+    {
+      "id": "world-domain",
+      "paths": ["crates/world-domain/**"],
+      "allowed_dependencies": [],
+      "forbidden_technologies": ["tauri", "tokio", "reqwest", "rusqlite", "react"]
+    },
+    {
+      "id": "world-store",
+      "paths": ["crates/world-store/**"],
+      "allowed_dependencies": ["world-domain"],
+      "forbidden_technologies": ["tauri", "react", "reqwest"],
+      "database_scope": "world_only"
+    }
+  ]
+}

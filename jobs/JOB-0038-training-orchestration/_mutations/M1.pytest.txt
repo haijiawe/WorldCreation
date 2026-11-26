@@ -1,0 +1,196 @@
+[exit code: 1]
+........................................................................ [ 29%]
+........................................................................ [ 58%]
+.....................................................FF................. [ 87%]
+..............................F.                                         [100%]
+================================== FAILURES ===================================
+_________________ test_a_missing_adapter_is_exit_3_not_a_zero _________________
+
+dataset_factory = <function dataset_factory.<locals>._make at 0x00000176D6C50460>
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_a_missing_adapter_is_exit0')
+
+    def test_a_missing_adapter_is_exit_3_not_a_zero(dataset_factory, tmp_path):
+        dataset = good_dataset(dataset_factory)
+>       with pytest.raises(EnvironmentUnavailable) as excinfo:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE EnvironmentUnavailable
+
+tests\test_evalaudit.py:94: Failed
+_________________ test_a_missing_adapter_writes_no_audit_file _________________
+
+dataset_factory = <function dataset_factory.<locals>._make at 0x00000176D6C51220>
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_a_missing_adapter_writes_0')
+
+    def test_a_missing_adapter_writes_no_audit_file(dataset_factory, tmp_path):
+        dataset = good_dataset(dataset_factory)
+        target = tmp_path / "audit.json"
+>       assert run_cli("eval-audit", "--dataset", str(dataset),
+                       "--adapter", str(tmp_path / "no-adapter"), "--out", str(target)) == 3
+E       AssertionError: assert 1 == 3
+E        +  where 1 = run_cli('eval-audit', '--dataset', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_a_missing_adapter_writes_0\\good', '--adapter', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_a_missing_adapter_writes_0\\no-adapter', '--out', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_a_missing_adapter_writes_0\\audit.json')
+E        +    where 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_a_missing_adapter_writes_0\\good' = str(WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_a_missing_adapter_writes_0/good'))
+E        +    and   'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_a_missing_adapter_writes_0\\no-adapter' = str((WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_a_missing_adapter_writes_0') / 'no-adapter'))
+E        +    and   'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_a_missing_adapter_writes_0\\audit.json' = str(WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_a_missing_adapter_writes_0/audit.json'))
+
+tests\test_evalaudit.py:104: AssertionError
+---------------------------- Captured stdout call -----------------------------
+EVAL AUDIT (no model is run)
+no model is run: every number below is a count, or a ratio of two counts, taken from files on disk
+dataset good dataset_hash 2c95c28ab32545057962a322ebdd9545c43412356f099709fd6647b9ec9a3e3f
+adapter files 0 digest 0000000000000000000000000000000000000000000000000000000000000000
+samples 25 train 20 eval 5
+check adapter-present fail files 0 expected_present 0/2
+check completion-format pass compliant 5/5 (10000 bp)
+check eval-split-nonempty pass eval rows 5
+check length-coverage pass inside train range 5/5 (10000 bp)
+check redaction-residue pass pattern matches 0 in 0 row(s)
+length train p50 153 max 153 | eval p50 153 max 153
+residue total 0 r3-email 0 r4-url 0 r5-filesystem-path 0 r7-secret-token 0
+summary checks 5 failed 1
+this audit cannot say how good an adapter is: that needs a model, which this slice does not run
+wrote C:\Users\Administrator\AppData\Local\Temp\pytest-of-Administrator\pytest-80\test_a_missing_adapter_writes_0\audit.json
+_______ test_eval_audit_of_a_missing_adapter_exits_3_and_prints_no_json _______
+
+dataset_factory = <function dataset_factory.<locals>._make at 0x00000176D6D18B40>
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_eval_audit_of_a_missing_a0')
+capsys = <_pytest.capture.CaptureFixture object at 0x00000176D6D708D0>
+
+    def test_eval_audit_of_a_missing_adapter_exits_3_and_prints_no_json(dataset_factory, tmp_path, capsys):
+        dataset = good_dataset(dataset_factory)
+>       assert run_cli("eval-audit", "--dataset", str(dataset),
+                       "--adapter", str(tmp_path / "no-adapter"), "--json") == 3
+E       AssertionError: assert 1 == 3
+E        +  where 1 = run_cli('eval-audit', '--dataset', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_eval_audit_of_a_missing_a0\\good', '--adapter', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_eval_audit_of_a_missing_a0\\no-adapter', '--json')
+E        +    where 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_eval_audit_of_a_missing_a0\\good' = str(WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_eval_audit_of_a_missing_a0/good'))
+E        +    and   'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_eval_audit_of_a_missing_a0\\no-adapter' = str((WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_eval_audit_of_a_missing_a0') / 'no-adapter'))
+
+tests\test_evalaudit.py:573: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{
+  "schema_version": 1,
+  "dataset": {
+    "name": "good",
+    "dataset_hash": "2c95c28ab32545057962a322ebdd9545c43412356f099709fd6647b9ec9a3e3f",
+    "sample_count": 25,
+    "split_counts": {
+      "train": 20,
+      "eval": 5
+    }
+  },
+  "adapter": {
+    "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+    "file_count": 0,
+    "total_bytes": 0,
+    "files": [],
+    "expected_present": [],
+    "missing_expected": [
+      "adapter_config.json",
+      "adapter_model.safetensors"
+    ]
+  },
+  "eval_split": {
+    "rows": 5,
+    "train_rows": 20,
+    "compliant_rows": 5
+  },
+  "format_compliance": {
+    "tested": 5,
+    "compliant": 5,
+    "basis_points": 10000,
+    "violations": {
+      "being-id-shape": 0,
+      "completion-empty": 0,
+      "completion-json": 0,
+      "completion-keys": 0,
+      "intent-code": 0,
+      "payload-decode": 0,
+      "payload-hex": 0,
+      "prompt-missing": 0
+    }
+  },
+  "length_distribution": {
+    "completion_chars": {
+      "train": {
+        "count": 20,
+        "min": 153,
+        "p50": 153,
+        "p90": 153,
+        "max": 153,
+        "mean": 153.0
+      },
+      "eval": {
+        "count": 5,
+        "min": 153,
+        "p50": 153,
+        "p90": 153,
+        "max": 153,
+        "mean": 153.0
+      }
+    },
+    "train_range": {
+      "min": 153,
+      "max": 153
+    },
+    "eval_inside_train_range": 5,
+    "eval_inside_basis_points": 10000,
+    "overlong_chars": 8192,
+    "overlong": {
+      "train": 0,
+      "eval": 0
+    }
+  },
+  "redaction_residue": {
+    "rules": [
+      "r3-email",
+      "r4-url",
+      "r5-filesystem-path",
+      "r7-secret-token"
+    ],
+    "counts": {
+      "r3-email": 0,
+      "r4-url": 0,
+      "r5-filesystem-path": 0,
+      "r7-secret-token": 0
+    },
+    "total": 0,
+    "flagged_rows": 0,
+    "note": "pattern rules only; the name dictionary (r2) and the field allow-list (r1) need inputs this audit does not have"
+  },
+  "checks": [
+    {
+      "id": "adapter-present",
+      "status": "fail",
+      "detail": "files 0 expected_present 0/2"
+    },
+    {
+      "id": "completion-format",
+      "status": "pass",
+      "detail": "compliant 5/5 (10000 bp)"
+    },
+    {
+      "id": "eval-split-nonempty",
+      "status": "pass",
+      "detail": "eval rows 5"
+    },
+    {
+      "id": "length-coverage",
+      "status": "pass",
+      "detail": "inside train range 5/5 (10000 bp)"
+    },
+    {
+      "id": "redaction-residue",
+      "status": "pass",
+      "detail": "pattern matches 0 in 0 row(s)"
+    }
+  ],
+  "summary": {
+    "checks": 5,
+    "failed": 1,
+    "exit_code": 1
+  }
+}
+=========================== short test summary info ===========================
+FAILED tests/test_evalaudit.py::test_a_missing_adapter_is_exit_3_not_a_zero
+FAILED tests/test_evalaudit.py::test_a_missing_adapter_writes_no_audit_file
+FAILED tests/test_evalaudit.py::test_eval_audit_of_a_missing_adapter_exits_3_and_prints_no_json
+3 failed, 245 passed in 3.74s

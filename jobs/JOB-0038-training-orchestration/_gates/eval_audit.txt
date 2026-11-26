@@ -1,0 +1,128 @@
+$ C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\python.exe -m worldcreation_training eval-audit --dataset D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\dataset --adapter D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\adapter --json
+[exit code: 0]
+{
+  "schema_version": 1,
+  "dataset": {
+    "name": "dataset",
+    "dataset_hash": "025456ca19ed13e50d5ab2f52150188a82f1d9c2cbc32970870341688733f952",
+    "sample_count": 120,
+    "split_counts": {
+      "train": 80,
+      "eval": 40
+    }
+  },
+  "adapter": {
+    "digest": "e3329b8f3bcef992567f806777e90cb0351f1a4b988755f77005dac91dc71f14",
+    "file_count": 2,
+    "total_bytes": 42,
+    "files": [
+      "adapter_config.json",
+      "adapter_model.safetensors"
+    ],
+    "expected_present": [
+      "adapter_config.json",
+      "adapter_model.safetensors"
+    ],
+    "missing_expected": []
+  },
+  "eval_split": {
+    "rows": 40,
+    "train_rows": 80,
+    "compliant_rows": 40
+  },
+  "format_compliance": {
+    "tested": 40,
+    "compliant": 40,
+    "basis_points": 10000,
+    "violations": {
+      "being-id-shape": 0,
+      "completion-empty": 0,
+      "completion-json": 0,
+      "completion-keys": 0,
+      "intent-code": 0,
+      "payload-decode": 0,
+      "payload-hex": 0,
+      "prompt-missing": 0
+    }
+  },
+  "length_distribution": {
+    "completion_chars": {
+      "train": {
+        "count": 80,
+        "min": 153,
+        "p50": 153,
+        "p90": 153,
+        "max": 153,
+        "mean": 153.0
+      },
+      "eval": {
+        "count": 40,
+        "min": 153,
+        "p50": 153,
+        "p90": 153,
+        "max": 153,
+        "mean": 153.0
+      }
+    },
+    "train_range": {
+      "min": 153,
+      "max": 153
+    },
+    "eval_inside_train_range": 40,
+    "eval_inside_basis_points": 10000,
+    "overlong_chars": 8192,
+    "overlong": {
+      "train": 0,
+      "eval": 0
+    }
+  },
+  "redaction_residue": {
+    "rules": [
+      "r3-email",
+      "r4-url",
+      "r5-filesystem-path",
+      "r7-secret-token"
+    ],
+    "counts": {
+      "r3-email": 0,
+      "r4-url": 0,
+      "r5-filesystem-path": 0,
+      "r7-secret-token": 0
+    },
+    "total": 0,
+    "flagged_rows": 0,
+    "note": "pattern rules only; the name dictionary (r2) and the field allow-list (r1) need inputs this audit does not have"
+  },
+  "checks": [
+    {
+      "id": "adapter-present",
+      "status": "pass",
+      "detail": "files 2 expected_present 2/2"
+    },
+    {
+      "id": "completion-format",
+      "status": "pass",
+      "detail": "compliant 40/40 (10000 bp)"
+    },
+    {
+      "id": "eval-split-nonempty",
+      "status": "pass",
+      "detail": "eval rows 40"
+    },
+    {
+      "id": "length-coverage",
+      "status": "pass",
+      "detail": "inside train range 40/40 (10000 bp)"
+    },
+    {
+      "id": "redaction-residue",
+      "status": "pass",
+      "detail": "pattern matches 0 in 0 row(s)"
+    }
+  ],
+  "summary": {
+    "checks": 5,
+    "failed": 0,
+    "exit_code": 0
+  }
+}

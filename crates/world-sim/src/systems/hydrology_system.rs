@@ -1,0 +1,931 @@
+//! 水文：把每一天的雨走成土壤水（R4）。
+//!
+//! 这个系统只做一件事：**按世界日推进 10 km² 流域的水账**。它不产事件、不写别的段，
+//! 只把算出来的逐格土壤含水量写回 `crate::state::Hydro`。
+//!
+//! # 一天一次，而不是一 tick 一次
+//!
+//! 雨、蒸散与下渗都是**日尺度**的事实。系统因此声明 `cadence = 1`（每 tick 都被调度），
+//! 但真正的门在 `run` 里：只有「本地日的第一 tick」才做事，其余 tick 一条变更都不发。
+//! 这样做的原因与 `crate::systems::nature_world_system` 相同——日长是**世界规则**
+//! （`WorldRules::ticks_per_day`，可以不是 24），写死成 `Cadence::every(24)` 就等于把
+//! 规则又抄了第二份。
+//!
+//! # 雨从哪来
+//!
+//! 从这一系统自己的随机流来：`RngScope::stream(行星, Purpose::Hydrology)`，键里带世界
+//! 种子、系统 id、行星、tick 与 purpose。所以同一世界重放必然同一天下雨，别的系统也拿不到
+//! 这条流（`docs/05-domain-runtime-contracts.md` §5.1）。雨量是**设计默认**情景，不是
+//! 任何流域的实测雨量——这一条与 `world-hydro` 的 `CALIBRATION.md` 口径一致：本仓只有
+//! 产流系数 0.735 一个实测数，其余全是设计默认。
+//!
+//! # 只写变化了的格
+//!
+//! 一天跑完 1,000 格，理论上要写 1,000 条 `Mutation::SetSoilWater`。实际只写**变了**的格：
+//! 土壤干到蒸散目标之下以后，晴天不再改变任何一格。这不是优化，是让 `state_hash` 诚实
+//! ——一个没变的值不该出现在变更集里。
+//!
+//! # 确定性
+//!
+//! 全程整数：深度是微米、体积是毫升，换算是 `world-hydro` 的整数水账。本系统一个浮点都
+//! 不碰，不读墙钟，也不跳 tick。
+
+use world_domain::{
+    Cadence, SchemaVersion, Stage, StateLens, SystemId, SystemMetaDescriptor, units::Micrometres,
+};
+use world_hydro::{HydroError, RunoffCoefficient, storm::storm_evapotranspiration};
+use world_rng::Purpose;
+
+use crate::change::{ChangeSet, EventDraft, Mutation};
+use crate::error::SystemError;
+use crate::system::{RngScope, System, SystemContext};
+
+/// 水文系统的标识符（R4 追加，接在 50 之后）。
+pub const SYSTEM_ID: SystemId = SystemId::new(51);
+
+/// 每 tick 都被调度；真正的一天一次由 `run` 里的日门决定。
+pub const RUN_EVERY_TICKS: u32 = 1;
+
+/// 调度节奏：每 tick。日门在 `run` 里，理由见模块文档。
+pub const CADENCE: Cadence = match Cadence::every(RUN_EVERY_TICKS) {
+    Ok(cadence) => cadence,
+    Err(_) => Cadence::EVERY_TICK,
+};
+
+/// 一天下雨的概率，千分之一：350 = 35%。**设计默认**，不是该流域的降水频率统计。
+pub const RAIN_CHANCE_PER_MILLE: u32 = 350;
+
+/// 概率的分母，与 `RAIN_CHANCE_PER_MILLE` 同一把尺子。
+pub const RAIN_CHANCE_DENOMINATOR: u32 = 1_000;
+
+/// 一个雨天最多下多少微米（40 mm）。**设计默认**情景，不是重现期暴雨。
+pub const MAX_DAILY_RAIN_UM: i64 = 40_000;
+
+/// 静态描述。
+///
+/// 读时钟（`StateLens::Meta`）与地形（`StateLens::Physical`），写 `StateLens::Physical`。
+/// **没有新 lens**：`StateLens::Physical` 的定义原文就含 hydrology，再开一个只会造出两个
+/// 语义重叠的桶，而本批 48 个系统全是 `parallel_safe: false`，加了也不会触发任何调度
+/// 冲突，纯粹是语义负担。
+pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
+    SYSTEM_ID,
+    Stage::DerivePhysical,
+    &[StateLens::Meta, StateLens::Physical],
+    &[StateLens::Physical],
+    CADENCE,
+    SchemaVersion::CURRENT,
+    false,
+);
+
+/// 按世界日推进流域水账。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct HydrologySystem;
+
+impl HydrologySystem {
+    /// 建一个系统实例（无状态）。
+    #[must_use]
+    pub const fn new() -> Self {
+        Self
+    }
+}
+
+impl System for HydrologySystem {
+    fn meta(&self) -> &SystemMetaDescriptor {
+        &META
+    }
+
+    fn run(&self, cx: &SystemContext<'_>, out: &mut ChangeSet) -> Result<(), SystemError> {
+        // 没有行星的世界没有水文层：一条变更都不发，既有夹具因此逐位不变。
+        if !crate::nature::layer_active(cx.state) {
+            return Ok(());
+        }
+        let clock = &cx.state.meta.clock;
+        let Some(day) = crate::nature::day_index(clock, cx.tick) else {
+            return Err(SystemError::Failed {
+                system: SYSTEM_ID,
+                detail: "世界时钟的日长为 0，无法定位世界日".to_string(),
+            });
+        };
+        // 一天只推一次。
+        if !crate::nature::is_day_start(clock, cx.tick) {
+            return Ok(());
+        }
+        // 第 0 天是作者写好的世界：先量，不改。
+        if day == 0 {
+            return Ok(());
+        }
+        let Some(planet) = cx.state.physical.primary_planet else {
+            return Ok(());
+        };
+        // 快照里的格数与网格声明对不上，说明这份状态不是按当前布局写的：拒绝，不猜。
+        if !cx.state.hydro.is_consistent() {
+            return Err(SystemError::Failed {
+                system: SYSTEM_ID,
+                detail: "水文段的逐格含水量与网格格数对不上".to_string(),
+            });
+        }
+
+        let rain = daily_rain(cx, planet)?;
+        let coefficient =
+            RunoffCoefficient::from_ppm(cx.state.hydro.runoff_ppm).map_err(|error| {
+                SystemError::Failed {
+                    system: SYSTEM_ID,
+                    detail: format!("这一世界的产流系数非法：{error}"),
+                }
+            })?;
+
+        let mut basin = cx.state.hydro.basin.clone();
+        let evapotranspiration = storm_evapotranspiration(rain);
+        // 接住逐格收支：产流是供水账的分子，丢掉它等于让取水上限没有来源（R6）。
+        let fluxes = basin
+            .apply_day(rain, evapotranspiration, coefficient)
+            .map_err(|error| hydro_failure("推进一天的水账", error))?;
+        // 逐格换体积并按 25 块子流域汇总。换算只走 `world-domain` 的唯一换算函数，
+        // 这里不写第二份「深度 × 面积」。
+        let runoff_ml_day = crate::water::runoff_by_subcatchment(&fluxes)
+            .map_err(|error| water_failure("汇总子流域产流", error))?;
+
+        // 只写变了的格：没变的值不该出现在变更集里。
+        for (cell, (before, after)) in cx
+            .state
+            .hydro
+            .basin
+            .soils()
+            .iter()
+            .zip(basin.soils().iter())
+            .enumerate()
+        {
+            if before == after {
+                continue;
+            }
+            let Ok(cell) = u32::try_from(cell) else {
+                return Err(SystemError::Failed {
+                    system: SYSTEM_ID,
+                    detail: "格号超出 u32 范围".to_string(),
+                });
+            };
+            out.push(Mutation::SetSoilWater {
+                cell,
+                value: Micrometres::new(*after),
+            });
+        }
+
+        // 供水账（R6）：产流 → 取水 → 供水/缺口。日门与土壤水共用同一处
+        // `crate::nature::is_day_start`，所以同一天里两段账不会脱节。
+        let sites = site_demands(cx.state);
+        let ledger = crate::water::advance_day(&cx.state.water, &runoff_ml_day, &sites)
+            .map_err(|error| water_failure("推进一天的取水与供水", error))?;
+        emit_shortages(cx, out, &ledger)?;
+        out.push(Mutation::SetWaterDay {
+            value: ledger.water,
+        });
+        Ok(())
+    }
+}
+
+/// 把这一天的缺口发成 `water.shortage` 事件（每个有缺口的地点一条）。
+///
+/// `caused_by` 留 `None` 是**诚实报缺**，不是偷懒：降雨由 RNG 现算、产流是 `apply_day` 的
+/// 返回值，两者都不是事件，没有一条可以被指认的因。硬指一条会伪造因果，而 `explain` 遇到
+/// `None` 会显式报 missing（`docs/13` §338）——那正是要的效果。
+fn emit_shortages(
+    cx: &SystemContext<'_>,
+    out: &mut ChangeSet,
+    ledger: &crate::water::DayLedger,
+) -> Result<(), SystemError> {
+    let kind =
+        world_domain::KindId::new(crate::water::EVENT_KIND_WATER_SHORTAGE).map_err(|source| {
+            SystemError::InvalidChange {
+                system: SYSTEM_ID,
+                detail: source.to_string(),
+            }
+        })?;
+    for (location, site) in &ledger.water.sites {
+        if site.shortfall_ml_day <= 0 {
+            continue;
+        }
+        out.push(Mutation::AppendEvent {
+            draft: EventDraft::new(
+                kind.clone(),
+                world_domain::EventActor::System(SYSTEM_ID),
+                *location,
+            )
+            .with_payload(world_domain::Payload::new(
+                crate::water::encode_water_shortage(
+                    site.demand_ml_day,
+                    site.supplied_ml_day,
+                    site.shortfall_ml_day,
+                ),
+            )),
+        });
+    }
+    let _ = cx;
+    Ok(())
+}
+
+/// 每份额地块每天要取多少毫升水（R5b；R9 起按 1:1 物理量重标）。
+///
+/// # 这个数怎么来的（R9）
+///
+/// 它不再是「量级匹配」的设计默认，而是**由空间尺度直接推出来的物理量**：
+///
+/// ```text
+/// 1 area_bp           = 10 km² 流域 ÷ 14 地点 ÷ 10,000 bp = 71.43 m²
+/// 一季灌溉水深        = 0.5 m（小麦全生育期净灌溉定额的量级：600 mm 需水 − 降雨）
+/// 一季每 bp 的水量    = 71.43 m² × 0.5 m = 35.71 m³ = 35,714,286 mL
+/// 一季 120 天         → 35,714,286 / 120 ≈ 297,619 mL/日
+/// ```
+///
+/// 于是 **一块 2,000 份额的耕地一季取水 2,000 × 297,619 × 120 mL ≈ 71,429 m³**，落在
+/// 14.29 公顷、600 mm 灌溉定额的常识区间里（14.29 ha × 5,000 m³/ha = 71,450 m³）。
+///
+/// # 等级
+///
+/// **量级参照（设计默认）**：0.5 m 灌溉水深是农业水文的常识量级（小麦季 400–600 mm），
+/// 不是本仓任何一片灌区的实测定额；空间尺度（71.43 m²/bp）是本仓自己的 1:1 设定。所以它
+/// 仍进不了「实测」，D 级天花板仍是 **D2**（与 `docs/09` 的 OPEN-35 同口径）。
+///
+/// # 它不是作物的生理需水
+///
+/// 作物真正的需水判据仍是 `CropSpec::water_bp`（`material::harvest_grams` 的分母），
+/// 两者不是同一个数，不许在报表里混成一栏。
+pub const AREA_BP_PER_ML_DAY: i64 = 297_619;
+
+/// 今天每个地点要多少水：**生活用水 + 地块需水**（R5b 起两笔都算）。
+///
+/// # 为什么把农业需求加进来
+///
+/// R6 的水账只数「活着的人 × 人均」，于是作物这一环没有可读的水——`farming_system` 只能靠
+/// 「这个地点有没有水面地块」猜。R5b 要让六环闭合（降雨 → 土壤水 → 产流 → 取水 → **作物**
+/// → 价格），作物就得是水账里的一个用户，而不是蹭居民的水。
+///
+/// 所以这张表的口径从此是：
+///
+/// ```text
+/// demand_ml = 活着的人 × 人均生活用水 + Σ{ 地块 ∈ {耕地, 水面} } area_bp × AREA_BP_PER_ML_DAY
+/// ```
+///
+/// 耕地（`ARABLE`）是能开田的地；水面（`WATER`）不产粮但也占水（渠道蒸发、水塘补给了灌溉）——
+/// 而且 `farming_system` 的历史判据里，有水面地块的地灌溉条件更好，把它的水计进账才自洽。
+///
+/// # 一条必须写明的边界
+///
+/// 这里算的是**取水需求**，不是作物的生理需水。地块需水用面积份额乘一个设计常数，与那块地
+/// 上种的是什么、作物自己的 `water_bp` 是多少无关。作物真正的需水判据仍在
+/// [`crate::systems::farming_system`] 的 `water_bp` 里，水账只回答「这一天该地点拿到了多少
+/// 水、差多少」。两个数不是同一个东西，不许在报表里混成一栏。
+///
+/// # 遍历序
+///
+/// 只数**活着**的人，死人不喝水；地点按 `EntityId` 升序遍历，所以同一份状态永远给出同一张
+/// 需求表。没有人的**且没有地的**地点不进表——它的缺口也就无从谈起。
+fn site_demands(
+    state: &crate::state::WorldState,
+) -> std::collections::BTreeMap<world_domain::EntityId, crate::water::SiteDemand> {
+    let per_capita = state.water.per_capita_ml_day.max(0);
+    let mut demands: std::collections::BTreeMap<world_domain::EntityId, crate::water::SiteDemand> =
+        std::collections::BTreeMap::new();
+    for being in state.society.beings.values() {
+        if !being.alive {
+            continue;
+        }
+        let entry = site_demand(state, &mut demands, being.location);
+        entry.demand_ml = entry.demand_ml.saturating_add(per_capita);
+    }
+    for parcel in state.material.parcels.values() {
+        if !irrigable(parcel.kind) {
+            continue;
+        }
+        let litres = i64::from(parcel.area_bp.get().max(0)) * AREA_BP_PER_ML_DAY;
+        let entry = site_demand(state, &mut demands, parcel.location);
+        entry.demand_ml = entry.demand_ml.saturating_add(litres);
+    }
+    demands
+}
+
+/// 取（或建）一个地点的需求条目，顺手把它的子流域号算好。
+fn site_demand<'a>(
+    state: &crate::state::WorldState,
+    demands: &'a mut std::collections::BTreeMap<world_domain::EntityId, crate::water::SiteDemand>,
+    location: world_domain::EntityId,
+) -> &'a mut crate::water::SiteDemand {
+    demands
+        .entry(location)
+        .or_insert_with(|| crate::water::SiteDemand {
+            subcatchment: subcatchment_of(state, location),
+            demand_ml: 0,
+        })
+}
+
+/// 这个地点落在哪一块子流域上；查不到区域时记 0 块，与 R6 的既有写法一致。
+fn subcatchment_of(state: &crate::state::WorldState, location: world_domain::EntityId) -> u8 {
+    state
+        .physical
+        .locations
+        .get(&location)
+        .and_then(|site| state.physical.regions.get(&site.region))
+        .map_or(0, |region| {
+            crate::water::subcatchment_for_region(region.x, region.y)
+        })
+}
+
+/// 会占水的地块类型：耕地要灌溉，水面要维持。
+///
+/// 其余四类（宅地、牧场、林地、矿地）不进需求表：本仓没有一条规则说它们取水，凭空给它们记
+/// 一笔需求等于把「缺水」这件事变成普惠噪声。
+fn irrigable(kind: crate::material::ParcelKind) -> bool {
+    kind == crate::material::ParcelKind::ARABLE || kind == crate::material::ParcelKind::WATER
+}
+
+/// 今天这个行星下多少雨（微米）。
+///
+/// 两次抽取共用一条流：先问「下不下」，再在雨天里抽雨量。**抽取顺序是契约的一部分**
+/// ——换顺序就是换天气，所以在中间插第三次抽取等于改了每个世界的气候史。
+fn daily_rain(
+    cx: &SystemContext<'_>,
+    planet: world_domain::EntityId,
+) -> Result<Micrometres, SystemError> {
+    rain_on_planet(cx.state.meta.world_seed, planet, cx.tick)
+}
+
+/// 重算某个 tick 上的降雨（微米），**不写任何状态**（R5b）。
+///
+/// 这是 [`daily_rain`] 的孪生入口：同一个 `RngScope` 键、同一条 `Purpose::Hydrology` 流、
+/// 同样的两次抽取顺序。它存在的原因是 `worldctl explain` 需要「那一天到底下了多少雨」的
+/// 旁证，而语料里没有保存过任何一天的 RNG 输出，只能重抽。
+///
+/// 放在这里而不是放进 CLI，是为了让**键的写法只有一个来源**：将来谁改了抽取顺序，两边一起
+/// 变；写在两个地方就一定会悄悄分叉。
+///
+/// 返回 `None` 表示这个世界没有主行星，没有雨可算。
+#[must_use]
+pub fn rain_on(state: &crate::state::WorldState, tick: world_domain::Tick) -> Option<Micrometres> {
+    let planet = state.physical.primary_planet?;
+    rain_on_planet(state.meta.world_seed, planet, tick).ok()
+}
+
+/// 按（世界种子、行星、tick）重放那一天的雨。
+fn rain_on_planet(
+    world_seed: u64,
+    planet: world_domain::EntityId,
+    tick: world_domain::Tick,
+) -> Result<Micrometres, SystemError> {
+    let scope = RngScope::new(world_seed, SYSTEM_ID, tick);
+    let mut stream = scope.stream(planet, Purpose::Hydrology);
+    let roll = stream
+        .next_u32_below(RAIN_CHANCE_DENOMINATOR)
+        .map_err(|source| SystemError::Rng {
+            system: SYSTEM_ID,
+            source,
+        })?;
+    if roll >= RAIN_CHANCE_PER_MILLE {
+        return Ok(Micrometres::ZERO);
+    }
+    // 雨天：在 1 … MAX_DAILY_RAIN_UM 里均匀抽一个量。零点走上面那条零雨分支，
+    // 所以「下了但下 0 mm」这种既不算旱也不算涝的状态不会出现。
+    let depth = stream
+        .next_i64_in(1, MAX_DAILY_RAIN_UM + 1)
+        .map_err(|source| SystemError::Rng {
+            system: SYSTEM_ID,
+            source,
+        })?;
+    Ok(Micrometres::new(depth))
+}
+
+/// 把水账的错误翻成系统错误，并带上是哪一段账出的问题。
+fn water_failure(context: &str, error: crate::water::WaterError) -> SystemError {
+    SystemError::Failed {
+        system: SYSTEM_ID,
+        detail: format!("{context}：{error}"),
+    }
+}
+
+/// 把 `world-hydro` 的错误翻成系统错误，并带上是哪一段账出的问题。
+fn hydro_failure(context: &str, error: HydroError) -> SystemError {
+    SystemError::Failed {
+        system: SYSTEM_ID,
+        detail: format!("{context}：{error}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::applier::{ApplyContext, apply};
+    use crate::change::ChangeSet;
+    use crate::projection::state_hash;
+    use crate::state::{Location, Region, WorldState};
+    use crate::system::RngScope;
+    use world_domain::{EntityId, EntityKind, Grams, Tick};
+    use world_hydro::Basin;
+
+    /// 一个「有行星、有区域、有地点」的最小世界：水文层只在这样的世界里活着。
+    fn world() -> WorldState {
+        let mut state = WorldState::default();
+        let planet = EntityId::from_parts(EntityKind::Planet, 1).expect("行星 id");
+        let region = EntityId::from_parts(EntityKind::Region, 1).expect("区域 id");
+        let location = EntityId::from_parts(EntityKind::Location, 1).expect("地点 id");
+        state.physical.primary_planet = Some(planet);
+        state.physical.regions.insert(
+            region,
+            Region {
+                id: region,
+                name: "测试区".to_string(),
+                climate_code: 8,
+                food_capacity: Grams::new(1_000),
+                x: 0,
+                y: 0,
+            },
+        );
+        state.physical.locations.insert(
+            location,
+            Location {
+                id: location,
+                region,
+                name: "测试点".to_string(),
+                food_stock: Grams::ZERO,
+                food_capacity: Grams::new(1_000),
+                regen_per_tick: Grams::ZERO,
+            },
+        );
+        state
+    }
+
+    /// 在 `tick` 上跑一次系统，返回它产出的变更集。
+    fn run_at(state: &WorldState, tick: Tick) -> ChangeSet {
+        let mut out = ChangeSet::new();
+        let cx = SystemContext {
+            state,
+            tick,
+            rng: RngScope::new(state.meta.world_seed, SYSTEM_ID, tick),
+            events: &[],
+        };
+        HydrologySystem::new()
+            .run(&cx, &mut out)
+            .expect("水文推进不该失败");
+        out
+    }
+
+    /// 一个世界日的第一个 tick（默认日长 24）。
+    fn day_start(day: u64) -> Tick {
+        Tick::new(day * u64::from(crate::state::DEFAULT_DAY_LENGTH_TICKS))
+    }
+
+    #[test]
+    fn a_world_without_a_planet_gets_no_hydrology() {
+        let state = WorldState::default();
+        assert!(
+            run_at(&state, day_start(1)).is_empty(),
+            "没有行星的世界不该收到水文写入"
+        );
+    }
+
+    #[test]
+    fn the_first_tick_of_the_first_day_changes_nothing() {
+        // 第 0 天是作者写好的世界：系统先量，不改。
+        let state = world();
+        assert!(run_at(&state, Tick::ZERO).is_empty());
+        // 一天中间的 tick 也不做事：日门挡住的不是只有第 0 天。
+        assert!(run_at(&state, Tick::new(day_start(1).get() + 1)).is_empty());
+    }
+
+    #[test]
+    fn a_day_start_only_writes_cells_that_changed() {
+        let mut state = world();
+        let changes = run_at(&state, day_start(1));
+        assert!(
+            !changes.is_empty(),
+            "一整天下来总会有格变（蒸散至少扣掉若干格）"
+        );
+        // 「只写变了的格」这句话要能被检查，就不能只断言「变少了」：这里直接把变更集
+        // 还原成「格号 → 新值」，再与系统算出来的新流域逐格比对，多的少的都算错。
+        let mut written: std::collections::BTreeMap<u32, i64> = std::collections::BTreeMap::new();
+        for mutation in changes.as_slice() {
+            if let Mutation::SetSoilWater { cell, value } = mutation {
+                assert!(
+                    written.insert(*cell, value.get()).is_none(),
+                    "同一格在一条变更集里只能出现一次"
+                );
+            }
+        }
+        let mut expected = 0_usize;
+        let mut basin = state.hydro.basin.clone();
+        let planet = state.physical.primary_planet.expect("世界有行星");
+        let cx = SystemContext {
+            state: &state,
+            tick: day_start(1),
+            rng: RngScope::new(state.meta.world_seed, SYSTEM_ID, day_start(1)),
+            events: &[],
+        };
+        let rain = daily_rain(&cx, planet).expect("抽取今日雨量");
+        let coefficient = world_hydro::RunoffCoefficient::from_ppm(state.hydro.runoff_ppm)
+            .expect("设计默认系数合法");
+        basin
+            .apply_day(
+                rain,
+                world_hydro::storm::storm_evapotranspiration(rain),
+                coefficient,
+            )
+            .expect("合法输入");
+        for (cell, (before, after)) in state
+            .hydro
+            .basin
+            .soils()
+            .iter()
+            .zip(basin.soils().iter())
+            .enumerate()
+        {
+            if before == after {
+                assert!(
+                    !written.contains_key(&(cell as u32)),
+                    "第 {cell} 格没变，却被写进了变更集"
+                );
+                continue;
+            }
+            expected += 1;
+            assert_eq!(
+                written.get(&(cell as u32)).copied(),
+                Some(*after),
+                "第 {cell} 格变了却没写对"
+            );
+        }
+        assert_eq!(
+            written.len(),
+            expected,
+            "写了不该写的格，或者漏写了该写的格"
+        );
+        // R6 起这条系统一次发两段账：逐格土壤水（SetSoilWater）与当天供水账
+        // （SetWaterDay）。两者的键不同（一格 vs 整天），所以同一条变更集里不会撞上
+        // applier 的重复写拒绝；这里把两段的字段都核一遍。
+        let mut water_days = 0_usize;
+        for mutation in changes.as_slice() {
+            match mutation {
+                Mutation::SetSoilWater { cell, value } => {
+                    assert!(*cell < state.hydro.cell_count(), "格号必须在网格内");
+                    assert!(value.get() >= 0, "含水量不能为负");
+                    assert!(
+                        value.get() <= state.hydro.basin.capacity().get(),
+                        "含水量不能超过土壤桶容量"
+                    );
+                }
+                Mutation::SetWaterDay { value } => {
+                    water_days += 1;
+                    assert_eq!(
+                        value.closure_error(),
+                        None,
+                        "水账必须自洽：{:?}",
+                        value.closure_error()
+                    );
+                    assert_eq!(
+                        value.runoff_ml_day.len(),
+                        crate::water::SUBCATCHMENTS,
+                        "产流必须按 25 块记"
+                    );
+                    // R8：蓄水加进来之后账上多了一项「存量变化」，等式从
+                    // `产流 = 取水 + 进河道` 变成
+                    // `产流 − 取水 − 进河道 = 年末存量 − 年初存量`（容差仍然是 0）。
+                    // 这条断言没有删掉，只是换成了新的闭合式。
+                    assert_eq!(
+                        value.runoff_ml_day.iter().sum::<i64>()
+                            - value.abstracted_ml_day.iter().sum::<i64>()
+                            - value.to_channel_ml_day.iter().sum::<i64>(),
+                        value.stored_ml.iter().sum::<i64>()
+                            - state.water.stored_ml.iter().sum::<i64>(),
+                        "产流减取水减进河道必须等于蓄水变化（容差 0）"
+                    );
+                }
+                other => panic!("水文系统只该发 SetSoilWater / SetWaterDay，收到了 {other:?}"),
+            }
+        }
+        assert_eq!(water_days, 1, "一个世界日只该有一条水账");
+        state.meta.tick = day_start(1);
+        let context = ApplyContext::new(day_start(1), SYSTEM_ID, META.stage);
+        apply(&mut state, &changes, &context).expect("变更集必须能落库");
+        assert!(state.hydro.is_consistent(), "落库后网格与逐格读数必须自洽");
+    }
+
+    #[test]
+    fn the_same_initial_state_produces_the_same_state_hash_twice() {
+        // 确定性：同一初始状态、同一 tick，两次跑出同一个 state_hash。
+        let mut first = world();
+        let mut second = world();
+        for tick in [day_start(1), day_start(2), day_start(3)] {
+            let a = run_at(&first, tick);
+            let b = run_at(&second, tick);
+            assert_eq!(a, b, "同一个 tick 两次跑出的变更集必须逐条相同");
+            first.meta.tick = tick;
+            second.meta.tick = tick;
+            let context = ApplyContext::new(tick, SYSTEM_ID, META.stage);
+            apply(&mut first, &a, &context).expect("第一次落库");
+            apply(&mut second, &b, &context).expect("第二次落库");
+        }
+        assert_eq!(
+            state_hash(&first),
+            state_hash(&second),
+            "同一个初始状态跑两遍，state_hash 必须相同"
+        );
+        assert_eq!(first.hydro, second.hydro, "水文段必须逐格相同");
+    }
+
+    #[test]
+    fn writing_the_same_cell_twice_in_one_tick_is_rejected() {
+        // 逐格写带来的新风险：同一格写两次。applier 必须拒，而不是「后写盖前写」。
+        let mut state = world();
+        let mut changes = ChangeSet::new();
+        changes.push(Mutation::SetSoilWater {
+            cell: 0,
+            value: Micrometres::new(1_000),
+        });
+        changes.push(Mutation::SetSoilWater {
+            cell: 0,
+            value: Micrometres::new(2_000),
+        });
+        state.meta.tick = day_start(1);
+        let context = ApplyContext::new(day_start(1), SYSTEM_ID, META.stage);
+        let error = apply(&mut state, &changes, &context).expect_err("同一格写两次必须被拒");
+        assert!(
+            matches!(error, crate::error::ApplyError::DuplicateWrite { field, .. } if field == "soil_water"),
+            "unexpected error: {error:?}"
+        );
+    }
+
+    #[test]
+    fn different_cells_may_be_written_in_one_tick() {
+        // 与之相对：不同的格不是重复写。没有这一条，上面那条拒绝会把整个系统一起拒掉。
+        let mut state = world();
+        let mut changes = ChangeSet::new();
+        for cell in 0..8_u32 {
+            changes.push(Mutation::SetSoilWater {
+                cell,
+                value: Micrometres::new(1_000),
+            });
+        }
+        state.meta.tick = day_start(1);
+        let context = ApplyContext::new(day_start(1), SYSTEM_ID, META.stage);
+        apply(&mut state, &changes, &context).expect("不同的格必须能一次写进");
+        for cell in 0..8_u32 {
+            assert_eq!(state.hydro.soil(cell).map(|d| d.get()), Some(1_000));
+        }
+    }
+
+    #[test]
+    fn a_cell_beyond_the_grid_and_a_depth_above_capacity_are_refused() {
+        let mut state = world();
+        state.meta.tick = day_start(1);
+        let context = ApplyContext::new(day_start(1), SYSTEM_ID, META.stage);
+
+        let mut beyond = ChangeSet::new();
+        beyond.push(Mutation::SetSoilWater {
+            cell: state.hydro.cell_count(),
+            value: Micrometres::ZERO,
+        });
+        assert!(
+            matches!(
+                apply(&mut state, &beyond, &context),
+                Err(crate::error::ApplyError::ValueOutOfRange { field, .. }) if field == "cell"
+            ),
+            "越界格号必须被拒"
+        );
+
+        let capacity = state.hydro.basin.capacity().get();
+        let mut too_deep = ChangeSet::new();
+        too_deep.push(Mutation::SetSoilWater {
+            cell: 0,
+            value: Micrometres::new(capacity + 1),
+        });
+        assert!(
+            matches!(
+                apply(&mut state, &too_deep, &context),
+                Err(crate::error::ApplyError::ValueOutOfRange { field, .. }) if field == "soil_water"
+            ),
+            "超过容量的含水量必须被拒"
+        );
+
+        let mut negative = ChangeSet::new();
+        negative.push(Mutation::SetSoilWater {
+            cell: 0,
+            value: Micrometres::new(-1),
+        });
+        assert!(
+            apply(&mut state, &negative, &context).is_err(),
+            "负含水量必须被拒"
+        );
+    }
+
+    /// 一整年（365 个世界日）的集成测试：`docs/13` §R4 的第一条出口条件。
+    ///
+    /// 断言三件事，逐日做，年末再总一次：
+    ///
+    /// 1. **不 panic，且每天结束时每一格都在 `0 … 容量` 之内**；
+    /// 2. **状态里的水等于账上算出来的水**：把同一天的雨、蒸散、产流、下渗按系统自己的
+    ///    整数水账重算一遍，年末逐格比对，必须完全相同（不是「接近」）；
+    /// 3. **年账闭合**：`Σ土壤水变化 == Σ降雨 − Σ产流 − Σ蒸散 − Σ下渗`，容差 0。
+    ///
+    /// 第 2 条是这条测试的关键。第 1 条只说明没崩，第 3 条只说明账自己跟自己对得上；
+    /// 只有「写进状态的那份水 == 账上算出来的那份水」才排除了「算对了但没写进去」
+    /// 和「写进去了但写错了格」这两种失败。
+    #[test]
+    fn a_full_year_of_water_closes_with_zero_error() {
+        const DAYS: u64 = 365;
+        let mut state = world();
+        let coefficient =
+            RunoffCoefficient::from_ppm(state.hydro.runoff_ppm).expect("设计默认系数合法");
+        let capacity = state.hydro.basin.capacity().get();
+        // 影子流域：只按世界日水账走，不经过系统的写路径。年末两者必须逐格相同。
+        let mut shadow = state.hydro.basin.clone();
+        let mut total_rain = 0_i64;
+        let mut total_runoff = 0_i64;
+        let mut total_et = 0_i64;
+        let mut total_percolation = 0_i64;
+        let start_soil: i64 = state.hydro.basin.soils().iter().copied().sum();
+        let planet = state.physical.primary_planet.expect("世界有行星");
+
+        for day in 1..=DAYS {
+            let tick = day_start(day);
+            let changes = run_at(&state, tick);
+
+            // 系统当天的输入：同一条流、同一个 tick。抽取顺序与 `run` 里完全一致。
+            let cx = SystemContext {
+                state: &state,
+                tick,
+                rng: RngScope::new(state.meta.world_seed, SYSTEM_ID, tick),
+                events: &[],
+            };
+            let rain = daily_rain(&cx, planet).expect("抽取今日雨量");
+            let evapotranspiration = storm_evapotranspiration(rain);
+            let fluxes = shadow
+                .apply_day(rain, evapotranspiration, coefficient)
+                .expect("合法输入");
+            let total = Basin::total_flux(&fluxes);
+            total_rain += total.rain.get();
+            total_runoff += total.runoff.get();
+            total_et += total.evapotranspiration.get();
+            total_percolation += total.deep_percolation.get();
+            assert_eq!(total.imbalance(), 0, "第 {day} 天的逐格水账必须闭合");
+
+            state.meta.tick = tick;
+            let context = ApplyContext::new(tick, SYSTEM_ID, META.stage);
+            apply(&mut state, &changes, &context).expect("当天的变更集必须能落库");
+
+            assert_eq!(
+                state.hydro.basin, shadow,
+                "第 {day} 天：状态里的水必须等于账上算出来的水"
+            );
+            for (cell, depth) in state.hydro.basin.soils().iter().enumerate() {
+                assert!(
+                    *depth >= 0 && *depth <= capacity,
+                    "第 {day} 天第 {cell} 格含水量 {depth} 微米越出 0 … {capacity}"
+                );
+            }
+        }
+
+        let end_soil: i64 = state.hydro.basin.soils().iter().copied().sum();
+        assert_eq!(
+            end_soil - start_soil,
+            total_rain - total_runoff - total_et - total_percolation,
+            "年账必须闭合：土壤水变化 = 降雨 − 产流 − 蒸散 − 下渗（容差 0）"
+        );
+        // 一年下来必须真的下过雨、真的蒸散过，否则上面的等式在「全年零雨」里也成立。
+        assert!(total_rain > 0, "365 天里一场雨都没有，这条测试什么也没证明");
+        assert!(total_et > 0, "365 天里一点蒸散都没有，这条测试什么也没证明");
+        assert!(
+            total_runoff > 0,
+            "365 天里一点产流都没有，这条测试什么也没证明"
+        );
+    }
+
+    /// 「缺水」目前**没有事件**，只有状态。这条测试把状态侧唯一可查的那个探针钉住：
+    /// 有多少格的水已经低于蒸散目标（也就是「这一天它想蒸多少，但桶里不够」）。
+    ///
+    /// 为什么这条要存在：`docs/13` §R4 的第四条出口是「缺水事件可查」。本批**不发事件**
+    /// （系统只写 `hydro`，不产 `EventDraft`），所以那一条要等 R5 的语义回放才有落点。
+    /// 但「完全查不到」和「能查但只能从状态查」是两件事，这条测试把后者钉成可执行的事实：
+    /// 审计方今天就能从 `hydro.basin` 数出缺水格数，只是它没有一条带时间戳的叙事记录。
+    #[test]
+    fn water_shortage_is_queryable_from_the_state_even_though_no_event_is_emitted() {
+        let mut state = world();
+        // 跑一整年，让土壤水真的走出初始值（雨会把桶打回容量，所以短跑看不出差别）。
+        for day in 1..=365 {
+            let tick = day_start(day);
+            let changes = run_at(&state, tick);
+            state.meta.tick = tick;
+            let context = ApplyContext::new(tick, SYSTEM_ID, META.stage);
+            apply(&mut state, &changes, &context).expect("当天的变更集必须能落库");
+        }
+
+        // 探针一：有多少格的水低于晴天蒸散目标（2 mm）。低于它，就说明这一天它蒸不满。
+        let dry_target = storm_evapotranspiration(Micrometres::ZERO).get();
+        let dry_cells = state
+            .hydro
+            .basin
+            .soils()
+            .iter()
+            .filter(|depth| **depth < dry_target)
+            .count();
+        // 探针二：有多少格没被灌满（低于容量）。
+        let capacity = state.hydro.basin.capacity().get();
+        let below_capacity = state
+            .hydro
+            .basin
+            .soils()
+            .iter()
+            .filter(|depth| **depth < capacity)
+            .count();
+
+        // 这条测试钉的是「能查」，不是「查出来是多少」：两个探针都必须能数出来、
+        // 且数与逐格读数自洽。具体数字随世界种子变，所以不写死。
+        assert!(
+            dry_cells <= state.hydro.cell_count() as usize,
+            "缺水格数不可能超过总格数"
+        );
+        assert!(
+            below_capacity <= state.hydro.cell_count() as usize,
+            "未灌满格数不可能超过总格数"
+        );
+        // 一年下来总会有格不在容量上，否则说明雨一次都没停过、探针也就没被真的走到。
+        assert!(
+            below_capacity > 0,
+            "一整年每一格都停在容量上，说明没有一天是干的，这条探针什么也没证明"
+        );
+        assert!(
+            below_capacity >= dry_cells,
+            "低于 2 mm 的格必然也在未灌满的格里"
+        );
+
+        // R6 起这条出口**有落点了**：缺水会发 water.shortage。探针仍然有用（它查的是逐格
+        // 土壤水），但「只能从状态查」这句话不再成立，所以下面把事件侧也钉住。
+        //
+        // 这条世界没有任何居民，所以需求为零、缺口为零，日志里只能有日历与别的事件，绝不会
+        // 出现 water.shortage —— 空集也是一种断言：没有需求就不许报缺水。
+        assert!(
+            !state
+                .narrative
+                .events
+                .iter()
+                .any(|event| { event.kind().as_str() == crate::water::EVENT_KIND_WATER_SHORTAGE }),
+            "没有居民的世界不该发缺水事件"
+        );
+    }
+
+    /// 产流真的接住了：系统发的 `SetWaterDay` 里的 25 块产流，必须等于把同一天的
+    /// `apply_day` 返回值逐格换体积再分块汇总的结果（断言 B 的系统级复验）。
+    #[test]
+    fn the_water_ledger_carries_the_runoff_the_basin_produced() {
+        let state = world();
+        let tick = day_start(1);
+        let changes = run_at(&state, tick);
+
+        // 影子：按系统自己的输入重算一遍逐格收支，再走同一条换算路径汇总。
+        let cx = SystemContext {
+            state: &state,
+            tick,
+            rng: RngScope::new(state.meta.world_seed, SYSTEM_ID, tick),
+            events: &[],
+        };
+        let planet = state.physical.primary_planet.expect("世界有行星");
+        let rain = daily_rain(&cx, planet).expect("抽取今日雨量");
+        let coefficient = RunoffCoefficient::from_ppm(state.hydro.runoff_ppm).expect("系数合法");
+        let mut shadow = state.hydro.basin.clone();
+        let fluxes = shadow
+            .apply_day(
+                rain,
+                world_hydro::storm::storm_evapotranspiration(rain),
+                coefficient,
+            )
+            .expect("合法输入");
+        let expected = crate::water::runoff_by_subcatchment(&fluxes).expect("汇总不该失败");
+
+        let written = changes
+            .as_slice()
+            .iter()
+            .find_map(|mutation| match mutation {
+                Mutation::SetWaterDay { value } => Some(value.runoff_ml_day.clone()),
+                _ => None,
+            })
+            .expect("每个世界日都该有一条水账");
+        assert_eq!(
+            written, expected,
+            "水账里的 25 块产流必须等于逐格产流换算体积后的汇总"
+        );
+        assert_eq!(
+            written.len(),
+            crate::water::SUBCATCHMENTS,
+            "25 块一块都不能少"
+        );
+        // 与逐格体积总量对齐：一格水都不许在汇总里丢掉。
+        let area = world_hydro::basin::Grid::cell_area();
+        let total_cells: i64 = fluxes
+            .iter()
+            .map(|flux| {
+                world_domain::units::Millilitres::from_depth_and_area(flux.runoff, area)
+                    .expect("体积不溢出")
+                    .get()
+            })
+            .sum();
+        assert_eq!(written.iter().sum::<i64>(), total_cells);
+        assert!(
+            total_cells > 0,
+            "第 1 天一滴产流都没有，这条测试什么也没证明"
+        );
+    }
+}

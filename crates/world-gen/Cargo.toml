@@ -1,0 +1,21 @@
+[package]
+name = "world-gen"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Deterministic layered world generation (L0 meta-physics .. L6 narrative)"
+
+[dependencies]
+world-domain = { path = "../world-domain" }
+world-rng = { path = "../world-rng" }
+world-math = { path = "../world-math" }
+world-content = { path = "../world-content" }
+serde = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+# Same declaration as `world-store`: the snapshot byte layout is what the golden
+# tests compare, so the codec version is pinned exactly.
+postcard = { version = "=1.1.3", default-features = false, features = ["alloc"] }
+serde_json = { workspace = true }

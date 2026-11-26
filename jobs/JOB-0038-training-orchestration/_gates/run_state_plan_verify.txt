@@ -1,0 +1,17 @@
+$ C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\python.exe -m worldcreation_training plan-verify --plan D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\plan-a --json
+[exit code: 0]
+{
+  "plan_hash": "44db3fd9d5c27dcd443060635e95569ba002404d6fc3a3e84503983bc2b0ba5e",
+  "total_steps": 30,
+  "files": [
+    "train_plan.json",
+    "trainer_command.json",
+    "peft_config.json"
+  ],
+  "present": [
+    "trainer_command.json",
+    "peft_config.json"
+  ],
+  "mismatches": [],
+  "verified": true
+}

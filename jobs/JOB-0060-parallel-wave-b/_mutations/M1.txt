@@ -1,0 +1,4 @@
+M1 measure: emit an empty `events` map instead of omitting it
+verdict=KILLED exit=1
+FAILED tests/test_measure.py::test_a_journal_measurement_counts_records_kinds_and_ticks
+1 failed, 687 passed in 14.83s

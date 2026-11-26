@@ -1,0 +1,214 @@
+{
+  "dataset_version": 1,
+  "patterns": [
+    {
+      "capitalization": "title_case",
+      "id": "archaic_court",
+      "max_syllables": 4,
+      "min_syllables": 2,
+      "separator": "-",
+      "syllable_shapes": [
+        "cv",
+        "cvc"
+      ],
+      "tone": "archaic",
+      "used_for": [
+        "faction_name",
+        "personal_name"
+      ],
+      "weight": 10
+    },
+    {
+      "capitalization": "title_case",
+      "id": "archaic_epic",
+      "max_syllables": 5,
+      "min_syllables": 3,
+      "separator": "-",
+      "syllable_shapes": [
+        "cvc",
+        "vc"
+      ],
+      "tone": "archaic",
+      "used_for": [
+        "faction_name",
+        "place_name"
+      ],
+      "weight": 8
+    },
+    {
+      "capitalization": "title_case",
+      "id": "exotic_flowing",
+      "max_syllables": 5,
+      "min_syllables": 3,
+      "separator": "'",
+      "syllable_shapes": [
+        "cv",
+        "cvc"
+      ],
+      "tone": "exotic",
+      "used_for": [
+        "personal_name",
+        "species_name"
+      ],
+      "weight": 9
+    },
+    {
+      "capitalization": "upper_case",
+      "id": "exotic_harsh",
+      "max_syllables": 3,
+      "min_syllables": 2,
+      "separator": "",
+      "syllable_shapes": [
+        "cvc",
+        "vc"
+      ],
+      "tone": "exotic",
+      "used_for": [
+        "species_name"
+      ],
+      "weight": 7
+    },
+    {
+      "capitalization": "title_case",
+      "id": "faction_civic",
+      "max_syllables": 3,
+      "min_syllables": 2,
+      "separator": "",
+      "syllable_shapes": [
+        "cv",
+        "cvc"
+      ],
+      "tone": "modern",
+      "used_for": [
+        "faction_name"
+      ],
+      "weight": 10
+    },
+    {
+      "capitalization": "upper_case",
+      "id": "faction_martial",
+      "max_syllables": 4,
+      "min_syllables": 2,
+      "separator": "",
+      "syllable_shapes": [
+        "cvc"
+      ],
+      "tone": "archaic",
+      "used_for": [
+        "faction_name"
+      ],
+      "weight": 7
+    },
+    {
+      "capitalization": "title_case",
+      "id": "given_soft",
+      "max_syllables": 3,
+      "min_syllables": 2,
+      "separator": "",
+      "syllable_shapes": [
+        "cv",
+        "vc"
+      ],
+      "tone": "modern",
+      "used_for": [
+        "personal_name"
+      ],
+      "weight": 11
+    },
+    {
+      "capitalization": "title_case",
+      "id": "modern_compound",
+      "max_syllables": 3,
+      "min_syllables": 2,
+      "separator": "-",
+      "syllable_shapes": [
+        "cv",
+        "cvc"
+      ],
+      "tone": "modern",
+      "used_for": [
+        "place_name",
+        "star_name"
+      ],
+      "weight": 10
+    },
+    {
+      "capitalization": "title_case",
+      "id": "modern_plain",
+      "max_syllables": 4,
+      "min_syllables": 2,
+      "separator": "",
+      "syllable_shapes": [
+        "cv"
+      ],
+      "tone": "modern",
+      "used_for": [
+        "personal_name"
+      ],
+      "weight": 12
+    },
+    {
+      "capitalization": "title_case",
+      "id": "place_short",
+      "max_syllables": 3,
+      "min_syllables": 2,
+      "separator": "",
+      "syllable_shapes": [
+        "cv",
+        "cvc"
+      ],
+      "tone": "modern",
+      "used_for": [
+        "place_name"
+      ],
+      "weight": 11
+    },
+    {
+      "capitalization": "title_case",
+      "id": "settlement_trade",
+      "max_syllables": 4,
+      "min_syllables": 2,
+      "separator": "",
+      "syllable_shapes": [
+        "cv",
+        "cvc"
+      ],
+      "tone": "modern",
+      "used_for": [
+        "place_name"
+      ],
+      "weight": 10
+    },
+    {
+      "capitalization": "title_case",
+      "id": "species_latin",
+      "max_syllables": 4,
+      "min_syllables": 2,
+      "separator": "",
+      "syllable_shapes": [
+        "cv",
+        "cvc"
+      ],
+      "tone": "exotic",
+      "used_for": [
+        "species_name"
+      ],
+      "weight": 8
+    },
+    {
+      "capitalization": "upper_case",
+      "id": "star_designation",
+      "max_syllables": 3,
+      "min_syllables": 2,
+      "separator": "-",
+      "syllable_shapes": [
+        "cvc"
+      ],
+      "tone": "modern",
+      "used_for": [
+        "star_name"
+      ],
+      "weight": 6
+    }
+  ]
+}

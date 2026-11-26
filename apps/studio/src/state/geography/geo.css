@@ -1,0 +1,311 @@
+/*
+ * 地理层 / 生态层面板的样式（src/state/geography/）。
+ *
+ * 只引用 theme/tokens.css 的令牌，不写裸颜色、不写裸像素字号：间距走 --space-*，
+ * 字号走 --text-*，颜色走 --color-*，id/tick 走 --font-mono，数字走 --font-numeric。
+ *
+ * 两个面板共用本文件，所以这里的类名分两族：geo-* 给地理，eco-* 给生态；
+ * 只有「指标卡 + 横向滚动外壳」这种形状完全相同的部件才用合并选择器。
+ */
+
+/* ------------------------------------------------------------ 面板与章节标题 */
+
+.geo-panel > p,
+.eco-panel > p {
+  margin: 0 0 var(--space-3);
+}
+
+/*
+ * 章节标题（区域表 / 地点表 / 营养级汇总 …）。比 h2 低一档、带一条下边线：
+ * 一屏里有四五个区块时，靠这条线而不是靠加粗字号来分组。
+ */
+.geo-section-title,
+.eco-section-title {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+  padding-bottom: var(--space-1);
+  border-bottom: 1px solid var(--color-border-soft);
+}
+
+/* ---------------------------------------------------------------- 指标卡网格 */
+
+/*
+ * 顶部数字卡。auto-fit + minmax 让窄窗口自动折成两列/一列，不需要断点。
+ * 卡片底色比面板再沉一点：它是「读数槽」，不是可点击的卡片。
+ */
+.geo-metrics,
+.eco-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.geo-metric,
+.eco-metric {
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-sunken);
+}
+
+.geo-metric__title,
+.eco-metric__title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  /* 标签是给读屏和扫读用的第二层信息，所以用静音色。 */
+  color: var(--color-muted);
+}
+
+.geo-metric__value,
+.eco-metric__value {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: var(--leading-tight);
+  /* 数字等宽：刷新时同一格里的位数变化不会把整行左右推开。 */
+  font-variant-numeric: var(--font-numeric);
+  overflow-wrap: anywhere;
+}
+
+/* 指标旁的小注（单位、“名册 N 行”）。比正文再小一档，退到静音色。 */
+.geo-metric__aside,
+.eco-metric__aside {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: var(--text-2xs);
+  color: var(--color-muted);
+  font-variant-numeric: var(--font-numeric);
+}
+
+/* ------------------------------------------------------------------ 栅格图 */
+
+/*
+ * 栅格图的整体定位：视觉辅助。完整信息在表格里，所以整块对读屏是 aria-hidden，
+ * 每个格子不是按钮、也不进 Tab 序列——否则一张 8×6 的图会往 Tab 链里塞 48 个停靠点。
+ */
+.geo-grid-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: var(--space-3) 0 var(--space-2);
+  padding-bottom: var(--space-1);
+}
+
+.geo-grid {
+  display: grid;
+  gap: var(--space-1);
+  /* 列数由组件按实际栅格宽度内联设置（repeat(N, minmax(...))），
+   * 这里只保证不撑破容器。 */
+  min-width: 0;
+}
+
+.geo-grid__cell {
+  min-height: 3rem;
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-raised);
+  font-size: var(--text-2xs);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+/* 空格：浅底 + 虚线边。读起来是「这一格是空位」，不是「读取失败」。 */
+.geo-grid__cell--empty {
+  background: color-mix(in srgb, var(--color-panel) 55%, var(--color-bg));
+  border-style: dashed;
+  border-color: var(--color-border-soft);
+}
+
+/* 同一格里有多个 region 时逐行排开：一行一个「简称 + 活人数」。 */
+.geo-grid__entry {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.geo-grid__name {
+  color: var(--color-text);
+}
+
+.geo-grid__beings {
+  color: var(--color-muted);
+  font-variant-numeric: var(--font-numeric);
+}
+
+/* 空位占位符是文字，不是边框：`--color-border-strong` 对面板底只有 1.70:1，
+ * 读者在栅格里根本看不见那几个 `·`。它属于次要文字，走 muted（6.84:1）。 */
+.geo-grid__none {
+  color: var(--color-muted);
+}
+
+/*
+ * 窄屏降级：笔记本窗口变窄时格子会挤成一条竖线，此时不画图，只留表格。
+ * 表格是同一份数据的完整形式，所以降级不丢信息。
+ */
+.geo-grid-narrow {
+  display: none;
+  margin: var(--space-2) 0;
+}
+
+@media (max-width: 640px) {
+  .geo-grid-wrap {
+    display: none;
+  }
+
+  .geo-grid-narrow {
+    display: block;
+  }
+}
+
+/* -------------------------------------------------------------------- 表格 */
+
+/* 表格一律套一层横向滚动：窄容器里列多也不会把面板撑破。 */
+.geo-table-wrap,
+.eco-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  margin-bottom: var(--space-2);
+}
+
+/*
+ * 复用全局 .facts__table 的密度与表头样式，只在本地补两件事：
+ * 数字列不换行（换行后小数点会掉到下一行）、以及数字等宽。
+ */
+.geo-table__grid th,
+.geo-table__grid td,
+.eco-table__grid th,
+.eco-table__grid td {
+  white-space: nowrap;
+  font-variant-numeric: var(--font-numeric);
+}
+
+/* 表标题用 caption 而不是外置 p：滚动表格时 caption 跟着表格走。 */
+.geo-table__caption,
+.eco-table__caption {
+  caption-side: top;
+  padding: var(--space-1) 0;
+  text-align: left;
+  font-size: var(--text-2xs);
+  color: var(--color-muted);
+}
+
+/* ---------------------------------------------------------------- 值的样式 */
+
+/* 26 字符的 base32 id：等宽、小一号，完整值放 title。 */
+.geo-id {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--color-text);
+  /* id 不换行：断成两行就看不出前 6 位是同一个前缀了。 */
+  white-space: nowrap;
+}
+
+/* tick 只可能是十进制数字串：等宽 + 等宽数字，逐位对齐。 */
+.geo-tick {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-variant-numeric: var(--font-numeric);
+  color: var(--color-text);
+}
+
+.geo-coords {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-variant-numeric: var(--font-numeric);
+}
+
+.geo-num {
+  font-variant-numeric: var(--font-numeric);
+}
+
+.geo-sep {
+  color: var(--color-muted);
+}
+
+/* 占比跟在「库存 / 容量」后面：同一格里第二层信息，所以静音。 */
+.geo-pct,
+.eco-percent-text {
+  color: var(--color-muted);
+  font-variant-numeric: var(--font-numeric);
+}
+
+/* 「未测量 / 无名字 / 没有」这类“这里确实没有值”的说明统一用静音色。 */
+.geo-muted {
+  color: var(--color-muted);
+}
+
+/*
+ * 有市场的地点：强调色 + 细边框的小标签。这是经济层的入口，值得在表里一眼看到，
+ * 但只用文字和小底色，不用整行高亮——整行变色会盖过 has_market 为 false 的行。
+ */
+.geo-market {
+  display: inline-block;
+  padding: 0 var(--space-1);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  font-size: var(--text-2xs);
+}
+
+/* -------------------------------------------------------------- 占比横条 */
+
+/* 条底：只有 1 条发丝的边框，读起来是一条刻度而不是一个色块。 */
+.eco-bar {
+  display: block;
+  width: 8rem;
+  max-width: 100%;
+  height: var(--space-2);
+  margin-top: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-sunken);
+  overflow: hidden;
+}
+
+/* 填充：强调色的浅版本，宽度由组件内联给出（0..100%）。 */
+.eco-bar__fill {
+  display: block;
+  height: 100%;
+  background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+  border-radius: inherit;
+}
+
+/* ------------------------------------------------------------------ 空态 */
+
+/*
+ * 空态不是错误：虚线边框 + 无红色 + 无「失败」字样。
+ * 面板会明确写出「这是空，不是读不出来」，把“没有记录”和“读不出来”分开。
+ */
+.geo-empty,
+.eco-empty {
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--color-panel) 70%, var(--color-bg));
+}
+
+.geo-empty__title,
+.eco-empty__title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.geo-empty__why,
+.eco-empty__why {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-muted);
+}

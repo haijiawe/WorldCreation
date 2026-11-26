@@ -1,0 +1,5 @@
+file worldcreation_training/progress.py
+kind semantic-cheat
+before 4c5e0da0a7f6477cd8aab64cd9af9e0c8608c94e179e59dec4b07d2a1297f8b3
+after  4c5e0da0a7f6477cd8aab64cd9af9e0c8608c94e179e59dec4b07d2a1297f8b3
+byte_identical True

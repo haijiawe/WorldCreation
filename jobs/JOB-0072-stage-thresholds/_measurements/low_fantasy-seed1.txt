@@ -1,0 +1,4 @@
+seed=1 archetype=low_fantasy systems=37 start_alive=28 start_stage=band locations=14 ticks=3000 capacity=8328 seats=516
+TRANSITION tick=49 day=2 stage=tribe alive=50 techs=2
+TRANSITION tick=841 day=35 stage=chiefdom alive=512 techs=4
+DONE seed=1 alive=554 peak=554 peak_tick=961 births=530 deaths=4 stage=chiefdom techs=["fire", "agriculture", "metallurgy", "writing"] transitions=["49:tribe:50", "841:chiefdom:512"] wall=13.9s

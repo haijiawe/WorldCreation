@@ -1,0 +1,291 @@
+{
+  "asset_root": "assets/content/iconography",
+  "dataset_version": 1,
+  "render": {
+    "format": "none",
+    "note": "v1 仅登记符号名与用途，尚未绑定图像资源"
+  },
+  "symbol_count": 35,
+  "symbols": [
+    {
+      "asset_path": null,
+      "category": "climate",
+      "id": "arid_band",
+      "layer": "base_map",
+      "purpose": "干旱带：降水稀少、蒸发强于降水的纬度带。",
+      "symbol": "arid_band"
+    },
+    {
+      "asset_path": null,
+      "category": "faction",
+      "id": "border_marker",
+      "layer": "overlay",
+      "purpose": "边界标记：相邻派系势力范围的分界点。",
+      "symbol": "border_marker"
+    },
+    {
+      "asset_path": null,
+      "category": "terrain",
+      "id": "canyon",
+      "layer": "base_map",
+      "purpose": "峡谷：河流深切形成的狭长负地形。",
+      "symbol": "canyon"
+    },
+    {
+      "asset_path": null,
+      "category": "settlement",
+      "id": "city",
+      "layer": "overlay",
+      "purpose": "城市：人口与行政层级最高的聚落点。",
+      "symbol": "city"
+    },
+    {
+      "asset_path": null,
+      "category": "terrain",
+      "id": "coast",
+      "layer": "base_map",
+      "purpose": "海岸线：陆地与海洋的交界，航运节点。",
+      "symbol": "coast"
+    },
+    {
+      "asset_path": null,
+      "category": "faction",
+      "id": "faction_capital",
+      "layer": "overlay",
+      "purpose": "派系首都：该派系权威与库存的中心。",
+      "symbol": "faction_capital"
+    },
+    {
+      "asset_path": null,
+      "category": "resource",
+      "id": "fertile_land",
+      "layer": "overlay",
+      "purpose": "沃土：单位面积产出高于基准的耕地。",
+      "symbol": "fertile_land"
+    },
+    {
+      "asset_path": null,
+      "category": "resource",
+      "id": "freshwater",
+      "layer": "overlay",
+      "purpose": "淡水：河流、湖泊与地下水补给点。",
+      "symbol": "freshwater"
+    },
+    {
+      "asset_path": null,
+      "category": "terrain",
+      "id": "glacier",
+      "layer": "base_map",
+      "purpose": "冰川：长期积雪压实的冰体，影响水源。",
+      "symbol": "glacier"
+    },
+    {
+      "asset_path": null,
+      "category": "cosmic",
+      "id": "habitable_zone",
+      "layer": "base_map",
+      "purpose": "宜居带：允许液态水稳定存在的轨道区间。",
+      "symbol": "habitable_zone"
+    },
+    {
+      "asset_path": null,
+      "category": "creature_habitat",
+      "id": "habitat_aerial",
+      "layer": "overlay",
+      "purpose": "空生栖息地：物种模板 aerial 标签的落点。",
+      "symbol": "habitat_aerial"
+    },
+    {
+      "asset_path": null,
+      "category": "creature_habitat",
+      "id": "habitat_aquatic",
+      "layer": "overlay",
+      "purpose": "水生栖息地：物种模板 aquatic 标签的落点。",
+      "symbol": "habitat_aquatic"
+    },
+    {
+      "asset_path": null,
+      "category": "creature_habitat",
+      "id": "habitat_subterranean",
+      "layer": "overlay",
+      "purpose": "地下栖息地：物种模板 subterranean 标签的落点。",
+      "symbol": "habitat_subterranean"
+    },
+    {
+      "asset_path": null,
+      "category": "creature_habitat",
+      "id": "habitat_terrestrial",
+      "layer": "overlay",
+      "purpose": "陆生栖息地：物种模板 terrestrial 标签的落点。",
+      "symbol": "habitat_terrestrial"
+    },
+    {
+      "asset_path": null,
+      "category": "terrain",
+      "id": "hills",
+      "layer": "base_map",
+      "purpose": "丘陵：低缓起伏、可耕可牧的过渡地形。",
+      "symbol": "hills"
+    },
+    {
+      "asset_path": null,
+      "category": "terrain",
+      "id": "island",
+      "layer": "base_map",
+      "purpose": "岛屿：被水域包围的独立陆块。",
+      "symbol": "island"
+    },
+    {
+      "asset_path": null,
+      "category": "resource",
+      "id": "mana_vein",
+      "layer": "overlay",
+      "purpose": "灵脉：魔力传导率局部升高的地脉。",
+      "symbol": "mana_vein"
+    },
+    {
+      "asset_path": null,
+      "category": "terrain",
+      "id": "mountain",
+      "layer": "base_map",
+      "purpose": "山脉：褶皱抬升、海拔约 2000 米以上的地形块。",
+      "symbol": "mountain"
+    },
+    {
+      "asset_path": null,
+      "category": "cosmic",
+      "id": "orbit_line",
+      "layer": "base_map",
+      "purpose": "轨道线：行星公转轨道的示意线。",
+      "symbol": "orbit_line"
+    },
+    {
+      "asset_path": null,
+      "category": "resource",
+      "id": "ore_deposit",
+      "layer": "overlay",
+      "purpose": "矿脉：可开采的金属或非金属矿床。",
+      "symbol": "ore_deposit"
+    },
+    {
+      "asset_path": null,
+      "category": "terrain",
+      "id": "plains",
+      "layer": "base_map",
+      "purpose": "平原：沉积低地，聚落与农业的首选。",
+      "symbol": "plains"
+    },
+    {
+      "asset_path": null,
+      "category": "terrain",
+      "id": "plateau",
+      "layer": "base_map",
+      "purpose": "高原：整体抬升的大面积台地。",
+      "symbol": "plateau"
+    },
+    {
+      "asset_path": null,
+      "category": "climate",
+      "id": "polar_band",
+      "layer": "base_map",
+      "purpose": "极地带：低温、极昼极夜与冰盖覆盖区。",
+      "symbol": "polar_band"
+    },
+    {
+      "asset_path": null,
+      "category": "settlement",
+      "id": "port",
+      "layer": "overlay",
+      "purpose": "港口：具备泊位与航线的临水聚落。",
+      "symbol": "port"
+    },
+    {
+      "asset_path": null,
+      "category": "settlement",
+      "id": "ruin",
+      "layer": "overlay",
+      "purpose": "遗迹：已废弃聚落，可产出探索事件。",
+      "symbol": "ruin"
+    },
+    {
+      "asset_path": null,
+      "category": "hazard",
+      "id": "seismic_zone",
+      "layer": "overlay",
+      "purpose": "地震带：板块边界，构造活动频繁。",
+      "symbol": "seismic_zone"
+    },
+    {
+      "asset_path": null,
+      "category": "ui",
+      "id": "selected_marker",
+      "layer": "ui",
+      "purpose": "选中标记：当前选中实体的高亮符号。",
+      "symbol": "selected_marker"
+    },
+    {
+      "asset_path": null,
+      "category": "cosmic",
+      "id": "star_primary",
+      "layer": "base_map",
+      "purpose": "主恒星：星系尺度的能量与光照来源。",
+      "symbol": "star_primary"
+    },
+    {
+      "asset_path": null,
+      "category": "hazard",
+      "id": "storm_belt",
+      "layer": "overlay",
+      "purpose": "风暴带：高频风暴，影响航行与收成。",
+      "symbol": "storm_belt"
+    },
+    {
+      "asset_path": null,
+      "category": "climate",
+      "id": "temperate_band",
+      "layer": "base_map",
+      "purpose": "温带：四季分明、宜居窗口最宽的纬度带。",
+      "symbol": "temperate_band"
+    },
+    {
+      "asset_path": null,
+      "category": "settlement",
+      "id": "town",
+      "layer": "overlay",
+      "purpose": "城镇：次级聚落，承担区域集散。",
+      "symbol": "town"
+    },
+    {
+      "asset_path": null,
+      "category": "climate",
+      "id": "tropical_band",
+      "layer": "base_map",
+      "purpose": "热带带：全年高温、季节温差小的纬度带。",
+      "symbol": "tropical_band"
+    },
+    {
+      "asset_path": null,
+      "category": "ui",
+      "id": "unknown_marker",
+      "layer": "ui",
+      "purpose": "未知标记：尚未探索区域的迷雾占位符。",
+      "symbol": "unknown_marker"
+    },
+    {
+      "asset_path": null,
+      "category": "settlement",
+      "id": "village",
+      "layer": "overlay",
+      "purpose": "村庄：最小稳定聚落单元。",
+      "symbol": "village"
+    },
+    {
+      "asset_path": null,
+      "category": "terrain",
+      "id": "volcano",
+      "layer": "base_map",
+      "purpose": "火山：岩浆活动与地热资源的来源。",
+      "symbol": "volcano"
+    }
+  ]
+}

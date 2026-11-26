@@ -1,0 +1,24 @@
+== cross-seed population scan ==
+   seeds:   1, 2, 3, 4, 5
+   arms:    trade_off, trade_on, movement_on, world_live, forage_only
+   out dir: D:\WorldCreation\.tmp\seed-scan
+   measured trade_off
+   measured trade_on
+   measured movement_on
+   measured world_live
+   measured forage_only
+== alive / births / deaths per arm ==
+arm                    seed 1          seed 2          seed 3          seed 4          seed 5
+== the claim in baseline.json, checked per seed ==
+   frontier_deaths_reduction_percent >= 10  and  trade_alive_delta_min >= 30
+     1             39.2%       yes           168       yes
+     2             42.3%       yes           162       yes
+     3             34.2%       yes            75       yes
+     4              0.0%        NO             0        NO
+     5             30.3%       yes            61       yes
+   the claim FAILS on seed(s): 4
+   This is a finding, not a build failure: the gate stays at seed 1 with its own bands.
+   Read jobs/JOB-0054-cross-seed-scan/verification.md before quoting any single-seed number.
+== ice_cap deaths per arm ==
+arm              seed 1    seed 2    seed 3    seed 4    seed 5
+SEED SCAN: done (this script never fails a build; `just test-population` is the gate)

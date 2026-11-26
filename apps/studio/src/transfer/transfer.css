@@ -1,0 +1,278 @@
+/*
+ * 导入 / 导出页的样式。
+ *
+ * 这里只放 transfer/ 内部的样式：三个分区之间的分隔、导入预检的三行判定、
+ * 逐项状态列表。全局令牌（--color-*、--radius、--font-*）来自 src/styles.css，
+ * 本文件不重新定义它们。
+ */
+
+/* --------------------------------------------------------------- 分区 */
+
+/*
+ * 三个分区（世界 / 角色卡 / 世界卡）用同一条左侧强调边区分层次：页面只有一
+ * 个 h2，分区是 h3。分区之间靠留白分开，不加外框 —— 嵌套卡片在深色主题里
+ * 会变成一层层的边线噪声。
+ */
+.transfer-section {
+  margin: 22px 0 0;
+  padding-left: 12px;
+  border-left: 3px solid color-mix(in srgb, var(--color-accent) 45%, transparent);
+}
+
+.transfer-section h3 {
+  margin: 0 0 4px;
+  font-size: var(--text-lg);
+}
+
+/* 分区导语：一句话说清这个分区碰的是哪份东西。 */
+.transfer-section__note {
+  margin: 0 0 10px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+/* ----------------------------------------------------------- 导入预检 */
+
+/*
+ * 预检是一张判定表：左侧问题、右侧答案。答案里有「宿主未提供」这类缺失，也有
+ * 「不会覆盖」这类结论，所以标签与结论用不同颜色分开 —— 两者混成一段正文时，
+ * 读者最容易漏掉的正好是那条不可逆的结论。
+ */
+.transfer-preflight {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--color-panel) 85%, black);
+}
+
+.transfer-preflight__title {
+  margin: 0 0 6px;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.transfer-preflight__list {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 8.5em 1fr;
+  gap: 8px 10px;
+  align-items: baseline;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.transfer-preflight__list dt {
+  color: var(--color-muted);
+  margin: 0;
+}
+
+.transfer-preflight__list dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* `dt`/`dd` 是兄弟节点而不是成对的容器，所以分隔线画在每一组的第一格上。 */
+.transfer-preflight__list dt:not(:first-of-type) {
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
+}
+
+.transfer-preflight__list dd {
+  padding-top: 8px;
+}
+
+.transfer-preflight__list dt:first-of-type,
+.transfer-preflight__list dd:first-of-type {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* 「不会覆盖」这类判定必须一眼能读到：正文色会被略过。 */
+.transfer-preflight dd strong {
+  color: var(--color-accent);
+}
+
+/* 宿主拒绝时它真正检查过的路径：单独一行，等宽字体，便于复制去删除。 */
+.transfer-preflight__rejected {
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
+  color: var(--color-warn);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.transfer-preflight__rejected code {
+  font-family: var(--font-mono);
+}
+
+/* ------------------------------------------------------- 逐项尝试列表 */
+
+/*
+ * 一次导入可能给出一串文件，但面板能确定的是「这次尝试整体成不成」，所以列表按
+ * 「尝试」组织：每次尝试一行，状态是胶囊标签。两次尝试里一成一败，就同时有一行
+ * 已完成和一行失败 —— 不合并成一句「导入失败」，那会把已经装好的那个世界抹掉。
+ */
+.transfer-attempts {
+  margin: 12px 0;
+}
+
+.transfer-attempts__title {
+  margin: 0 0 6px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.transfer-attempts__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.transfer-attempts__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  padding: 7px 0;
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  font-size: var(--text-sm);
+}
+
+.transfer-attempts__item:first-child {
+  border-top: 0;
+}
+
+.transfer-attempts__status {
+  flex: none;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+}
+
+/* `running` 用强调色：它表示「还没结束」，不是成功也不是失败。 */
+.transfer-attempts__status--running {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.transfer-attempts__status--done {
+  border-color: color-mix(in srgb, var(--color-accent) 60%, var(--color-border));
+  color: var(--color-accent);
+}
+
+.transfer-attempts__status--failed {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.transfer-attempts__source {
+  flex: 1 1 260px;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.transfer-attempts__detail {
+  flex-basis: 100%;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+/* 表单行与报告块：与既有的 world-transfer 类名保持同一套布局。 */
+.world-transfer__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.world-transfer__row label {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.world-transfer__report {
+  margin: 10px 0;
+}
+
+/* --------------------------------------------------- 报告块与数字列 */
+
+/*
+ * 报告块（<dl>）里装的是**证据**：目录路径、sha256、文件数、tick。所以三件事一起定：
+ *
+ *  1. 长值（路径、state_hash、card_id）必须能断行，不许把布局撑破 —— `overflow-wrap:
+ *     anywhere` 配合 `min-width: 0`，因为 grid/flex 子项默认 min-width:auto 会拒绝收缩。
+ *  2. 等宽字体给机器值（`--font-mono` 来自主题层，本文件不自造字体栈）。
+ *  3. 数字列（`.world-transfer__num`：文件数、字节数、tick/revision）右对齐 +
+ *     `tabular-nums`，这样上下两行的位数能对齐着读。
+ */
+.world-transfer__report {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 12px;
+  align-items: baseline;
+  font-size: var(--text-sm);
+}
+
+.world-transfer__report dt {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.world-transfer__report dd {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.world-transfer__report dd.world-transfer__num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* 输入框里填的是路径或 26 位 id：等宽字体让它们可核对，box-sizing 保证不溢出。 */
+.world-transfer__row input {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: var(--font-mono);
+}
+
+/* 危险 / 不可逆说明：用警告色，但不用红色横幅 —— 它说的是「这一步没法回退」，
+   不是「你刚做错了什么」。 */
+.transfer-danger {
+  color: var(--color-warn);
+}
+
+/* 尝试列表为空时的空态：与「读不出来」明确分开。 */
+.transfer-attempts__empty {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+/* 面板根节点：作为 grid/flex 子项时允许收缩，否则长报告会把父容器顶宽。 */
+.world-transfer {
+  min-width: 0;
+}
+
+/*
+ * 报告块里也有**句子**（「已写出」「不一致（以快照为准）」「未绑定…」）。它们不是机器值，
+ * 不该跟路径/哈希一起用等宽字体 —— 所以默认 dd 是等宽（机器值占多数），句子显式加这个类回到
+ * 界面字体。反过来选（默认界面字体、逐个标机器值）会让每次新增一个路径字段都得记得加类，
+ * 忘一次就是一次无声的漂移。
+ */
+.world-transfer__report dd.world-transfer__text {
+  font-family: var(--font-ui);
+}

@@ -1,0 +1,18 @@
+{
+  "dataset_version": 1,
+  "rulesets": [
+    {
+      "id": "standard",
+      "name_zh": "标准",
+      "rules": {}
+    },
+    {
+      "id": "harsh",
+      "name_zh": "严酷",
+      "rules": {
+        "hunger_per_tick_bp": 100,
+        "relief_grant": 10
+      }
+    }
+  ]
+}

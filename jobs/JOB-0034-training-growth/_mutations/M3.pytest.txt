@@ -1,0 +1,39 @@
+[exit code: 1]
+.........................................FF............................. [ 59%]
+.................................................                        [100%]
+================================== FAILURES ===================================
+_________________ test_sample_hash_detects_a_replaced_message _________________
+
+growth_export = {'archive': WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-40/test_sample_hash_...xported_at_source': 'unset', 'clock': "the tool never reads the system clock; exported_at is the caller's value", ...}}
+
+    def test_sample_hash_detects_a_replaced_message(growth_export):
+        dataset = growth_export["dataset"]
+        samples = read_lines(dataset)
+        samples[0]["messages"][-1]["content"] = "替换过的内容"
+        write_lines(dataset, samples)
+        verification = verify_growth_dataset(growth_export["archive"], dataset)
+        assert verification.verified is False
+        assert verification.exit_code == EXIT_DATA
+>       assert "sample-hash-mismatch" in failure_codes(verification)
+E       AssertionError: assert 'sample-hash-mismatch' in {'content-mismatch', 'manifest-hash-mismatch'}
+E        +  where {'content-mismatch', 'manifest-hash-mismatch'} = failure_codes(GrowthVerification(document={'schema_version': 1, 'verified': False, 'archive': 'growth', 'dataset': 'growth-dataset',...'', 'detail': 'manifest dataset_hash does not match growth_samples.jsonl; the samples file was edited after export'}]}))
+
+tests\test_growth.py:316: AssertionError
+_________ test_sample_content_hash_covers_the_messages_and_the_split __________
+
+growth_export = {'archive': WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-40/test_sample_conte...xported_at_source': 'unset', 'clock': "the tool never reads the system clock; exported_at is the caller's value", ...}}
+
+    def test_sample_content_hash_covers_the_messages_and_the_split(growth_export):
+        sample = read_lines(growth_export["dataset"])[0]
+        assert sample_content_hash(sample) == sample["provenance"]["sample_hash"]
+        changed = json.loads(json.dumps(sample))
+        changed["messages"][1]["content"] = "changed"
+>       assert sample_content_hash(changed) != sample["provenance"]["sample_hash"]
+E       AssertionError: assert '964bd89dacdaef575eacd55f7ff8bc70c0b6e6dd9e0ba58184f6499bae2a55a7' != '964bd89dacdaef575eacd55f7ff8bc70c0b6e6dd9e0ba58184f6499bae2a55a7'
+E        +  where '964bd89dacdaef575eacd55f7ff8bc70c0b6e6dd9e0ba58184f6499bae2a55a7' = sample_content_hash({'schema_version': 1, 'world_id': '92d86349bc94afb3ac250b303dac3360', 'sample_id': '92d86349bc94afb3ac250b303dac3360:100:conv-0-0', 'split': 'train', ...})
+
+tests\test_growth.py:325: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_growth.py::test_sample_hash_detects_a_replaced_message - As...
+FAILED tests/test_growth.py::test_sample_content_hash_covers_the_messages_and_the_split
+2 failed, 119 passed in 1.39s

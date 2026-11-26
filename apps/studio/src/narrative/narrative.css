@@ -1,0 +1,146 @@
+/* --- 编年史（叙事面板的时间轴） -----------------------------------------
+ *
+ * 版式目标：左边是刻度，右边是散文，读起来像一条时间轴而不是一叠卡片。
+ * 这里只管摆放；分组与排序在 `chronicle.ts`，语义在 `NarrativePanel.tsx`。
+ *
+ * 散文的换行交给 `styles.css` 里的 `.narrative__text`（`white-space: pre-wrap`），
+ * 这里不覆盖它：模型写下的换行本来就是内容的一部分，不能被压缩成一行。
+ */
+
+.chronicle__limit-note {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+/* 顺序说明：它讲的是“你看到的不是最新几条”，比普通注释重要，所以给一条
+ * 左侧竖线做视觉重量，但不用警示红——这不是错误，是宿主的读取方向。 */
+.chronicle__order-note {
+  font-size: var(--text-xs);
+  padding-left: var(--space-2);
+  border-left: 2px solid var(--color-warn);
+  color: var(--color-muted);
+}
+
+.chronicle__order-note code {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--color-text);
+}
+
+.chronicle__select,
+.narrative__select {
+  background: var(--color-panel);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-1) 6px;
+  font: inherit;
+  font-size: var(--text-base);
+}
+
+.chronicle__select:focus-visible,
+.narrative__select:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+/* 时间轴本体：左侧一条竖线，把它和“普通列表”区分开。 */
+.chronicle__timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--color-border);
+}
+
+.chronicle__group {
+  display: grid;
+  grid-template-columns: minmax(8rem, 11rem) 1fr;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.chronicle__axis {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: flex-start;
+  /* 让刻度像挂在轴上的标签，而不是另一列卡片 */
+  position: relative;
+}
+
+.chronicle__axis::before {
+  content: '';
+  position: absolute;
+  left: -11px;
+  top: 0.5rem;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-accent-fill);
+}
+
+.chronicle__tick {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.chronicle__span {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--color-muted);
+}
+
+.chronicle__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.chronicle__row {
+  min-width: 0;
+}
+
+/* 行首的序号：它是 sequence，不是全局序号，所以要写成 #N 并配合 tick 读。 */
+.chronicle__seq {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--color-muted);
+  flex: 0 0 auto;
+  padding-top: 0.1rem;
+}
+
+.chronicle__integrity {
+  flex: 0 0 auto;
+}
+
+.chronicle__text {
+  /* 散文占满剩余宽度；`pre-wrap` 来自 `.narrative__text`，这里只补断行策略。 */
+  overflow-wrap: anywhere;
+}
+
+/* 窄窗口：刻度退到上方一行，散文拿满宽度。 */
+@media (max-width: 720px) {
+  .chronicle__group {
+    grid-template-columns: 1fr;
+  }
+
+  .chronicle__axis {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .chronicle__axis::before {
+    display: none;
+  }
+}

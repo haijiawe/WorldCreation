@@ -1,0 +1,13 @@
+{
+  "synthetic": true,
+  "reason": "手写的构造归档：用来钉住 Rust 生产端的行格式，不是任何真实世界的记录",
+  "generated_by": "手写于 services/training/tests/test_growth_archive_from_api.py 的引入提交",
+  "schema_version": 1,
+  "not_a_real_world": true,
+  "consumers_must_reject": "dataset.export_dataset / growth.export_growth_dataset 会以 synthetic-input 拒绝",
+  "data_files": [
+    "journal.jsonl",
+    "names.json"
+  ],
+  "data_content_unchanged": "加这份标记时 journal.jsonl 与 names.json 一个字节都没动"
+}

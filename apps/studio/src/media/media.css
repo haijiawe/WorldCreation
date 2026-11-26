@@ -1,0 +1,141 @@
+/**
+ * 媒体面板的样式。
+ *
+ * 只放这个 feature 新增的类，全部挂在 `media__*` 之下，避免与 `styles.css`（不属于本批写作
+ * 范围）里的通用类抢名字；`.panel`、`.button`、`.hint`、`.facts` 仍由 `styles.css` 提供。
+ *
+ * 两块（图像 / 语音）在小屏上堆叠、宽屏上并排：两者都是独立的一次调用，并排只是为了少滚动
+ * 一段，不是「必须先出图才能配音」。
+ */
+.media__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.media__head h2 {
+  margin: 0;
+}
+
+/* 端点没配时的那句说明：左边框提醒，但不做成报错卡——没配密钥不是故障，是配置。 */
+.media__blocked {
+  border-left: 3px solid var(--color-warn);
+  padding-left: var(--space-2);
+}
+
+.media__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.media__block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-panel);
+}
+
+.media__block h3 {
+  margin: 0;
+  font-size: var(--font-size-title);
+}
+
+.media__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--font-size-label);
+  color: var(--color-muted);
+}
+
+.media__field textarea,
+.media__field input {
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-body);
+  resize: vertical;
+}
+
+/* 音色与语速并排：两个都是一行，单独占一行会让窄屏拉得很长。 */
+.media__row {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: var(--space-2);
+}
+
+.media__block > .button {
+  align-self: flex-start;
+  margin-top: var(--space-1);
+}
+
+.media__result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius);
+  background: var(--color-raised);
+}
+
+.media__result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.media__media-type {
+  font-size: var(--font-size-micro);
+  color: var(--color-muted);
+}
+
+/* 地址行：等宽、可换行，按钮贴在同一行右侧。地址是全文，不以省略号截断——
+ * 复制给脚本时截断的地址比没有更糟。 */
+.media__url {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.media__url-value {
+  flex: 1 1 14rem;
+  min-width: 0;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-sunken);
+  font-size: var(--font-size-micro);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* 行内按钮不继承 `.button` 的上外边距：它属于同一行，不该把行撑开。 */
+.media__url .button--ghost {
+  margin-top: 0;
+  padding: 0.15rem 0.5rem;
+  font-size: var(--font-size-label);
+}
+
+.media__result .facts {
+  margin: 0;
+}
+
+@media (max-width: 780px) {
+  .media__row {
+    grid-template-columns: 1fr;
+  }
+}

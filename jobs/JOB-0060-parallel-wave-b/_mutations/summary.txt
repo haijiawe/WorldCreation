@@ -1,0 +1,24 @@
+M1 measure: emit an empty `events` map instead of omitting it: KILLED
+FAILED tests/test_measure.py::test_a_journal_measurement_counts_records_kinds_and_ticks
+1 failed, 687 passed in 14.83s
+
+M2 measure: swap accepted and rejected counters: KILLED
+FAILED tests/test_measure.py::test_a_journal_measurement_counts_records_kinds_and_ticks
+1 failed, 687 passed in 27.05s
+
+M3 measure: report the max as tick_first and the min as tick_last: KILLED
+FAILED tests/test_measure.py::test_a_journal_measurement_counts_records_kinds_and_ticks
+FAILED tests/test_measure.py::test_journal_ticks_come_from_the_records_not_the_clock
+2 failed, 686 passed in 19.25s
+
+M4 evalreport: claim zero duplicate rows regardless of the rows: KILLED
+ERROR eval-report-document: eval-report: duplicate rows disagree with the distinct pair count
+FAILED tests/test_cli.py::test_eval_duplicate_fraction_is_measured_not_assumed
+1 failed, 687 passed in 14.38s
+
+M5 evalreport: claim zero redaction residue: KILLED
+FAILED tests/test_cli.py::test_eval_counts_redaction_residue_instead_of_asserting_none
+1 failed, 687 passed in 14.05s
+
+restored identical: True
+post-restore exit: 0

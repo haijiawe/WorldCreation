@@ -1,0 +1,444 @@
+/*
+ * 设计系统的组件样式（令牌定义见 `tokens.css`）。
+ *
+ * 视觉约定：
+ * - 分组靠「细边框 + 留白 + 字号层级」，不靠底色块与渐变；
+ * - 强调色（--color-accent）只出现在可交互项与活性状态上；
+ * - 数字、id、tick 一律等宽 + tabular-nums；
+ * - 状态色只用于真实状态：warn 是背压/不完整，danger 是失败。
+ *
+ * 选择器说明：部分规则写成 `.panel .ds-xxx`，是因为 `styles.css` 里已有的
+ * `.panel h2` / `.panel p` 会把自带边距带进新组件，这里用更高特异度压回去，
+ * 而不去改动那些被其他单元依赖的既有规则。
+ */
+
+/* ---------------------------------------------------------------- Panel -- */
+
+/* 面板的内衬走密度令牌。底色、边框、圆角、投影都由同步使用的 .panel 提供
+ * （Panel.tsx 两个类一起给）：同一个视觉规则只保留一个权威来源，这里不重复声明。 */
+.ds-panel {
+  padding: var(--panel-pad);
+}
+
+.ds-panel--dense {
+  padding: var(--panel-pad-dense);
+}
+
+/* Panel.tsx 同时挂 .panel 与 .ds-panel，而 .panel 定义在 styles.css 里（@import 之后），
+ * 两者特异度相同，顺序上 .panel 更晚，于是一直盖掉上面两条——「密集面板」的 12px 内衬
+ * 从来没有真正生效过。这里把内衬钉在「两个类同时出现」的组合选择器上（0,2,0）：
+ * 与文件加载顺序无关，dense 才真的密。 */
+.panel.ds-panel--dense {
+  padding: var(--panel-pad-dense);
+}
+
+.ds-panel__head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border-soft);
+}
+
+.panel .ds-panel__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: var(--leading-tight);
+}
+
+.panel .ds-panel__hint {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.ds-panel__actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.ds-panel__body > :last-child {
+  margin-bottom: 0;
+}
+
+/* 语气只改左缘一条线：一眼能分出「正常 / 注意 / 失败」，又不制造大色块。 */
+.ds-panel--accent {
+  border-left: 3px solid var(--color-accent);
+}
+
+.ds-panel--warn {
+  border-left: 3px solid var(--color-warn);
+}
+
+.ds-panel--danger {
+  border-left: 3px solid var(--color-danger);
+}
+
+/* ---------------------------------------------------------------- Badge -- */
+
+.ds-badge {
+  border-color: var(--color-border-soft);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.ds-badge--mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-badge--accent {
+  color: var(--color-accent);
+  border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
+  background: var(--color-accent-soft);
+}
+
+.ds-badge--warn {
+  color: var(--color-warn);
+  border-color: color-mix(in srgb, var(--color-warn) 55%, var(--color-border));
+  background: var(--color-warn-soft);
+}
+
+.ds-badge--danger {
+  color: var(--color-danger);
+  border-color: color-mix(in srgb, var(--color-danger) 55%, var(--color-border));
+  background: var(--color-danger-soft);
+}
+
+.ds-badge--ok {
+  color: var(--color-ok);
+  border-color: color-mix(in srgb, var(--color-ok) 55%, var(--color-border));
+}
+
+/* quiet：这一位没有数据源。不抢眼，但也不假装有值。 */
+.ds-badge--quiet {
+  color: var(--color-muted);
+  border-style: dashed;
+  background: transparent;
+}
+
+/* ----------------------------------------------------------------- Stat -- */
+
+.ds-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  /* 读数块是「行」这一层：下沉底色 + 标尺内衬，同排的读数才能对齐在同一条基线上。 */
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-sm);
+  background: var(--color-sunken);
+}
+
+.ds-stat__label {
+  font-size: var(--text-2xs);
+  color: var(--color-muted);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ds-stat__value {
+  font-size: var(--text-md);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.ds-stat--mono .ds-stat__value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 主读数：一屏里只有一个数字配得上这一档。值升到 2xl 并加粗，标签与单位不动——让数字变大而
+   说明保持静音，是「仪表」与「一堆等重小卡片」的区别。 */
+.ds-stat--hero .ds-stat__value {
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.ds-stat__unit {
+  margin-left: var(--space-1);
+  font-size: var(--text-2xs);
+  color: var(--color-muted);
+}
+
+/* 缺值用虚线下划线标出：它是一句「没有这个数」的说明，不是一个测量结果。 */
+.ds-stat__missing {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  border-bottom: 1px dashed var(--color-border-strong);
+}
+
+.ds-stat--accent {
+  border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
+}
+
+.ds-stat--warn .ds-stat__value {
+  color: var(--color-warn);
+}
+
+.ds-stat--danger .ds-stat__value {
+  color: var(--color-danger);
+}
+
+/* ---------------------------------------------------------------- Field -- */
+
+.ds-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0 0 var(--stack-gap);
+}
+
+.ds-field__label {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.ds-field__required {
+  color: var(--color-warn);
+}
+
+.ds-field__control {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.ds-field__hint {
+  margin: 0;
+  font-size: var(--text-2xs);
+  color: var(--color-muted);
+}
+
+.ds-field__error {
+  margin: 0;
+  font-size: var(--text-2xs);
+  color: var(--color-danger);
+}
+
+/* 错误态标在控件上，不只写在说明里。 */
+.ds-field[data-invalid='true'] .ds-field__control input,
+.ds-field[data-invalid='true'] .ds-field__control select,
+.ds-field[data-invalid='true'] .ds-field__control textarea {
+  border-color: var(--color-danger);
+}
+
+/* -------------------------------------------------------------- Toolbar -- */
+
+.ds-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.ds-toolbar--wrap {
+  flex-wrap: wrap;
+}
+
+.ds-toolbar--end {
+  justify-content: flex-end;
+}
+
+.ds-toolbar--between {
+  justify-content: space-between;
+}
+
+/* 工具栏里的按钮属于一行操作，不要继承 .button 的上外边距。 */
+.ds-toolbar .button {
+  margin-top: 0;
+}
+
+/* ------------------------------------------------------- 状态块（五态） -- */
+
+.ds-state {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  /* 状态块属于「卡片」这一档：内衬与卡片同值，空态/错误态才不会被塞得比别人紧。 */
+  padding: var(--card-pad-y) var(--card-pad-x);
+  background: var(--color-panel);
+  /* 状态块是面板里的第二层：比正文行高一点，但仍低于浮层（--elev-2）。 */
+  box-shadow: var(--elev-1);
+}
+
+.ds-state__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+}
+
+.ds-state__body {
+  margin: 0 0 var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.ds-state__hint {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.ds-state__line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+
+.ds-state__label {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+/* 错误码是机器词，不是句子：等宽 + tabular，和它下面的 id 排在一起才对得齐。 */
+.ds-state__code {
+  font-family: var(--font-mono);
+  font-variant-numeric: var(--font-numeric);
+  font-weight: 600;
+  color: var(--color-danger);
+}
+
+.ds-state__uuid {
+  padding: 1px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-sunken);
+  /* correlation id 要能逐位比对：等宽 + tabular，1 与 l、0 与 O 才不会混。 */
+  font-family: var(--font-mono);
+  font-variant-numeric: var(--font-numeric);
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+
+.ds-state__action {
+  margin-top: var(--space-2);
+}
+
+/* 空态与加载态都不是故障：虚线边框 + 透明底，视觉上「还没有东西」。
+ * 既然没有实体，也就不该有高度差——把阴影去掉，否则虚线框会浮起来。 */
+.ds-state--empty,
+.ds-state--loading {
+  border-style: dashed;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ds-state--warn {
+  border-left: 3px solid var(--color-warn);
+}
+
+.ds-state--warn .ds-state__code {
+  color: var(--color-warn);
+}
+
+.ds-state--danger {
+  border-left: 3px solid var(--color-danger);
+}
+
+.ds-state--compact {
+  padding: var(--row-pad-y) var(--row-pad-x);
+}
+
+.ds-state--compact .ds-state__title {
+  font-size: var(--text-sm);
+  margin-bottom: var(--space-1);
+}
+
+.ds-state--compact .ds-state__body,
+.ds-state--compact .ds-state__hint {
+  margin-bottom: var(--space-1);
+}
+
+/* ------------------------------------------------------------- SplitPane -- */
+
+.ds-split {
+  display: grid;
+  gap: var(--panel-gap);
+  align-items: start;
+  /* 默认（宽）：主区自适应，侧区定宽。JS 侧会给 grid-template-columns 覆盖宽度。 */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 18rem);
+}
+
+.ds-split__main,
+.ds-split__side {
+  min-width: 0;
+}
+
+/* 侧区在左：靠 order 换位，DOM 顺序仍是「主区在前」，读屏顺序不跳。 */
+.ds-split--side-left .ds-split__main {
+  order: 2;
+}
+
+.ds-split--side-left .ds-split__side {
+  order: 1;
+}
+
+/* 折列：单列上下排，侧区跟在主区后面。 */
+.ds-split--stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* --------------------------------------------------------------- Section -- */
+
+.ds-section {
+  margin: 0 0 var(--panel-gap);
+}
+
+.ds-section--divider {
+  padding-top: var(--stack-gap);
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.ds-section--divider:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.ds-section__head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.panel .ds-section__title,
+.ds-panel .ds-section__title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-text);
+}
+
+.ds-section__hint {
+  margin: 0;
+  font-size: var(--text-2xs);
+  color: var(--color-muted);
+}
+
+.ds-section__actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.ds-section__body > :last-child {
+  margin-bottom: 0;
+}

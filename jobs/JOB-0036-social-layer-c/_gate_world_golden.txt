@@ -1,0 +1,33 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s
+     Running unittests src\lib.rs (.tmp\target-socialc\debug\deps\world_golden-d436d9a55fa70559.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\main.rs (.tmp\target-socialc\debug\deps\world_golden-a643054c738b7eb9.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\golden.rs (.tmp\target-socialc\debug\deps\golden-1cb0a3271e8be0af.exe)
+
+running 14 tests
+test committed_golden_contains_no_error_records ... ok
+test blake3_values_are_lowercase_hex_64 ... ok
+test file_hygiene ... ok
+test golden_shape ... ok
+test every_archetype_and_seed_has_seven_records ... ok
+test golden_is_sorted_by_archetype_then_seed ... ok
+test summary_lines_report_the_expected_totals ... ok
+test line_format_is_uniform ... ok
+test no_duplicate_keys ... ok
+test dataset_content_hash_is_pinned ... ok
+test golden_matches_the_kernels ... ok
+test render_with_count_agrees_with_the_parser ... ok
+test json_round_trip_preserves_the_postcard_pin ... ok
+test render_is_reproducible_within_a_process ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+

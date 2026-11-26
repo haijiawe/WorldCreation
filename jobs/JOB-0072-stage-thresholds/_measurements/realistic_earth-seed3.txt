@@ -1,0 +1,4 @@
+seed=3 archetype=realistic_earth systems=37 start_alive=36 start_stage=band locations=18 ticks=3000 capacity=11530 seats=714
+TRANSITION tick=1 day=0 stage=tribe alive=62 techs=0
+TRANSITION tick=721 day=30 stage=chiefdom alive=513 techs=4
+DONE seed=3 alive=767 peak=767 peak_tick=1105 births=735 deaths=4 stage=chiefdom techs=["fire", "agriculture", "metallurgy", "writing"] transitions=["1:tribe:62", "721:chiefdom:513"] wall=10.5s

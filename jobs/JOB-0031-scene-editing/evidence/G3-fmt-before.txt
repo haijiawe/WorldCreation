@@ -1,0 +1,60 @@
+Diff in \\?\D:\WorldCreation\crates\agent-runtime\src\lib.rs:84:
+ pub mod plan;
+ pub mod plugin;
+ pub mod runtime;
+[31m-pub mod schema;
+[0m pub mod scene;
+[32m+pub mod schema;
+[0m pub mod session;
+ pub mod skill;
+ pub mod tool;
+Diff in \\?\D:\WorldCreation\crates\agent-runtime\src\lib.rs:147:
+     ManifestErrorCode, PluginManifest, PluginRegistry,
+ };
+ pub use runtime::{AgentRuntime, ToolOutcome, ToolRequest};
+[31m-pub use schema::{JsonType, Schema, SchemaError, SchemaViolation};
+[0m pub use scene::{
+[31m-    FlagId, MAX_SCENE_CHOICES, MAX_SCENE_ID_BYTES, MAX_SCENE_PARTICIPANTS,
+[0m[31m-    MAX_SCENE_PRECONDITIONS, MAX_SCENE_STEPS, MAX_SCENE_TEXT_BYTES, MAX_SCENE_TITLE_BYTES,
+[0m[31m-    MAX_SCENE_WAIT_TICKS, MAX_SCENES, Scene, SceneAdvance, SceneChoice, SceneCondition,
+[0m[31m-    SceneEffect, SceneError, SceneErrorCode, SceneEvent, SceneFinishReason, SceneGate, SceneId,
+[0m[31m-    SceneInterrupt, SceneOutcome, SceneRuntime, SceneScript, SceneState, SceneStatus, SceneStep,
+[0m[31m-    SceneTool, accept_scene, accept_script, advance,
+[0m[32m+    FlagId, MAX_SCENE_CHOICES, MAX_SCENE_ID_BYTES, MAX_SCENE_PARTICIPANTS, MAX_SCENE_PRECONDITIONS,
+[0m[32m+    MAX_SCENE_STEPS, MAX_SCENE_TEXT_BYTES, MAX_SCENE_TITLE_BYTES, MAX_SCENE_WAIT_TICKS, MAX_SCENES,
+[0m[32m+    Scene, SceneAdvance, SceneChoice, SceneCondition, SceneEffect, SceneError, SceneErrorCode,
+[0m[32m+    SceneEvent, SceneFinishReason, SceneGate, SceneId, SceneInterrupt, SceneOutcome, SceneRuntime,
+[0m[32m+    SceneScript, SceneState, SceneStatus, SceneStep, SceneTool, accept_scene, accept_script,
+[0m[32m+    advance,
+[0m };
+[32m+pub use schema::{JsonType, Schema, SchemaError, SchemaViolation};
+[0m pub use session::{AgentSession, AgentSessionId, MAX_SESSION_ID_LEN};
+ pub use skill::{
+     MAX_SKILL_DESCRIPTION_BYTES, SkillError, SkillRegistry, SkillSpec, plan_from_skill,
+Diff in \\?\D:\WorldCreation\crates\agent-runtime\src\scene.rs:65:
+ use world_domain::{EntityId, EntityKind, Tick};
+ 
+ use crate::capability::{CapabilityAuditLog, CapabilityGrant, CapabilityRegistry, CapabilitySet};
+[31m-use crate::importer::{scan, ImportFinding};
+[0m[32m+use crate::importer::{ImportFinding, scan};
+[0m use crate::plugin::ManifestErrorCode;
+ 
+ /// Most scenes one script may hold.
+Diff in \\?\D:\WorldCreation\crates\agent-runtime\src\scene.rs:198:
+     if raw.len() > MAX_SCENE_ID_BYTES {
+         return Err(SceneError::new(
+             SceneErrorCode::InvalidId,
+[31m-            format!(
+[0m[31m-                "{kind} is {} bytes, limit {MAX_SCENE_ID_BYTES}",
+[0m[31m-                raw.len()
+[0m[31m-            ),
+[0m[32m+            format!("{kind} is {} bytes, limit {MAX_SCENE_ID_BYTES}", raw.len()),
+[0m         ));
+     }
+     let mut bytes = raw.bytes();
+Diff in \\?\D:\WorldCreation\crates\agent-runtime\src\scene.rs:942:
+     #[must_use]
+     pub const fn manifest_code(&self) -> Option<ManifestErrorCode> {
+         match self.code {
+[31m-            SceneErrorCode::PermissionNotGranted => {
+[0m[31m-                Some(ManifestErrorCode::PermissionNotGranted)

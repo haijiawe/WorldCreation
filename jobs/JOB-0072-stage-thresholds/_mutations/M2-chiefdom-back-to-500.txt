@@ -1,0 +1,61 @@
+mutant: M2-chiefdom-back-to-500
+intent: the middle rung is raised above State, so the ladder stops rising
+replaced: pub const CHIEFDOM_POPULATION: u32 = 200;
+     with: pub const CHIEFDOM_POPULATION: u32 = 500;
+
+world-sim unit: FAILED
+['society::tests::every_rung_is_inside_the_range_a_generated_world_reach', "thread 'society::tests::every_rung_is_inside_the_range_a_generated_world_reaches' (13964)", 'society::tests::the_population_ladder_rises_strictly_and_starts_at_nothi', "thread 'society::tests::the_population_ladder_rises_strictly_and_starts_at_nothing' (26068)"]
+
+population stages gate: FAILED
+['every_rung_is_passed_by_a_measured_world_and_the_top_one_is_ra', "thread 'every_rung_is_passed_by_a_measured_world_and_the_top_one_is_rare' (29220)", 'assertion `left == right` failed: the calibration changed; re-measure the peaks and update the table in the same change']
+
+
+running 9 tests
+... 3/9
+society::tests::every_rung_is_inside_the_range_a_generated_world_reaches --- FAILED
+society::tests::the_population_ladder_rises_strictly_and_starts_at_nothing --- FAILED
+....
+failures:
+
+---- society::tests::every_rung_is_inside_the_range_a_generated_world_reaches stdout ----
+
+thread 'society::tests::every_rung_is_inside_the_range_a_generated_world_reaches' (13964) panicked at crates\world-sim\src\society.rs:600:13:
+state needs 400, barely above the rung below it (500)
+
+---- society::tests::the_population_ladder_rises_strictly_and_starts_at_nothing stdout ----
+
+thread 'society::tests::the_population_ladder_rises_strictly_and_starts_at_nothing' (26068) panicked at crates\world-sim\src\society.rs:573:13:
+state needs 400, which is not above the rung below it (500)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    society::tests::every_rung_is_inside_the_range_a_generated_world_reaches
+    society::tests::the_population_ladder_rises_strictly_and_starts_at_nothing
+
+test result: FAILED. 7 passed; 2 failed; 0 ignored; 0 measured; 644 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p world-sim --lib`
+
+
+
+running 2 tests
+every_rung_is_passed_by_a_measured_world_and_the_top_one_is_rare --- FAILED
+.
+failures:
+
+---- every_rung_is_passed_by_a_measured_world_and_the_top_one_is_rare stdout ----
+
+thread 'every_rung_is_passed_by_a_measured_world_and_the_top_one_is_rare' (29220) panicked at tests\stages.rs:147:5:
+assertion `left == right` failed: the calibration changed; re-measure the peaks and update the table in the same change
+  left: (50, 500, 400, 650)
+ right: (50, 200, 400, 650)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    every_rung_is_passed_by_a_measured_world_and_the_top_one_is_rare
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `--test stages`

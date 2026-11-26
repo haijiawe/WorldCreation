@@ -1,0 +1,525 @@
+/*
+ * 经济层面板的样式。
+ *
+ * 只用 `src/theme/tokens.css` 里的令牌：颜色按用途取 --color-*，字号只取 --text-* 七档，
+ * 间距走 --space-*，数字一律 tabular。本文件不定义任何新变量，也不写裸像素字号。
+ *
+ * 三条视觉约定：
+ * 1. 数字（金额、库存、克数、税率）用 --font-numeric：同一列里的 1 和 8 必须等宽，
+ *    否则整列会随数值变化左右锯齿。
+ * 2. 机器值（id、tick、货品稳定码）用 --font-mono：它们是被抄走的，不是被读的。
+ * 3. 「空」和「读不出来」不许长得一样：空态是虚线边框、静音文字；不自洽的数据才用
+ *    警告色，并且总是同时带一句文字说明（颜色不能是唯一信号）。
+ */
+
+/* ------------------------------------------------------------------ 面板外壳 */
+
+.economy-panel {
+  display: grid;
+  gap: var(--space-5);
+  margin: var(--space-4) 0 0;
+}
+
+.economy-panel__head {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.economy-panel__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: var(--leading-tight);
+}
+
+.economy-panel__lead {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.economy-panel__section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* 栏目标题条：标题 + 一个计数/说明，两者基线对齐。 */
+.economy-flow__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.economy-panel__caption {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+}
+
+.economy-panel__note {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+
+.economy-panel__count {
+  margin-left: var(--space-2);
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: var(--font-numeric);
+}
+
+/* 机器值：id、tick、货品稳定码。 */
+.economy-mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+/* ------------------------------------------------------------------ 数字卡 */
+
+.economy-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.economy-card {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-panel-2);
+  box-shadow: var(--elev-1);
+}
+
+.economy-card__label {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  letter-spacing: 0.02em;
+}
+
+.economy-card__value {
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+  font-variant-numeric: var(--font-numeric);
+  overflow-wrap: anywhere;
+}
+
+.economy-card__note {
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+  line-height: var(--leading-snug);
+}
+
+/* --------------------------------------------------------------- 货币流向 */
+
+.economy-flow {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-panel);
+}
+
+/* 一根横向条：国库一段、居民一段。高度是视觉修正，硬套间距阶会把条撑成色块。 */
+.economy-flow__bar {
+  display: flex;
+  width: 100%;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--color-sunken);
+}
+
+.economy-flow__segment {
+  display: block;
+  height: 100%;
+  /* 宽度由组件按占比内联给出；0% 的段保留但看不见，不会塌掉兄弟节点。 */
+  min-width: 0;
+}
+
+.economy-flow__segment--treasury {
+  background: var(--color-accent-fill);
+}
+
+/* 居民那段用弱一档的强调色混底：它也是钱，但不是被机构持有的钱。 */
+.economy-flow__segment--residents {
+  background: color-mix(in srgb, var(--color-accent-fill) 34%, var(--color-border-strong));
+}
+
+.economy-flow__legend {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.economy-flow__legend-row {
+  display: grid;
+  grid-template-columns: auto 6.5rem 1fr auto;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.economy-flow__swatch {
+  align-self: center;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.economy-flow__swatch--treasury {
+  background: var(--color-accent-fill);
+}
+
+.economy-flow__swatch--residents {
+  background: color-mix(in srgb, var(--color-accent-fill) 34%, var(--color-border-strong));
+}
+
+.economy-flow__legend-label {
+  color: var(--color-muted);
+}
+
+.economy-flow__legend-value {
+  font-variant-numeric: var(--font-numeric);
+}
+
+.economy-flow__legend-share {
+  color: var(--color-muted);
+  font-variant-numeric: var(--font-numeric);
+}
+
+.economy-flow__hint {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+
+.economy-flow__empty {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.economy-flow__dash {
+  color: var(--color-muted);
+  font-size: var(--text-lg);
+  font-variant-numeric: var(--font-numeric);
+}
+
+.economy-flow__empty-why {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+
+/* 不自洽是数据问题，用警告色，但文案本身已经把理由说完了。 */
+.economy-flow[data-state='inconsistent'] {
+  border-color: color-mix(in srgb, var(--color-warn) 55%, var(--color-border));
+  background: var(--color-warn-soft);
+}
+
+/* ------------------------------------------------------------------ 表格 */
+
+/*
+ * 长表横向滚动：窗口窄的时候宁可滚，也不把列压成读不出来的折行。
+ * 纵向不设 max-height——面板本身在页面里滚动，再套一层内滚动会抢走滚轮。
+ */
+.economy-table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.economy-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+}
+
+.economy-table__caption {
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+  text-align: left;
+  caption-side: top;
+}
+
+.economy-table th,
+.economy-table td {
+  padding: 0 var(--space-3);
+  height: var(--row-h-normal);
+  border-bottom: 1px solid var(--color-border-soft);
+  text-align: left;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+
+.economy-table thead th {
+  background: var(--color-raised);
+  color: var(--color-muted);
+  font-weight: 500;
+  font-size: var(--text-xs);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* 数字列右对齐 + tabular：同一列里位数变化时不会左右跳。
+ *
+ * 这里必须写 `.economy-table .economy-table__num`（两个类）而不是单个 `.economy-table__num`：
+ * 上面 `.economy-table th, .economy-table td` 是「一个类 + 一个元素」，特异度更高，
+ * 单类选择器会被它压掉——视觉验收里「税率 / 金额没右对齐」就是这么来的
+ * （类挂对了，规则没生效）。 */
+.economy-table .economy-table__num {
+  text-align: right;
+  font-variant-numeric: var(--font-numeric);
+}
+
+/* 分组行（已挂牌 / 未挂牌）：一条浅底把两组分开，组名不加粗成标题。 */
+.economy-table__group-row th {
+  height: var(--row-h-compact);
+  background: var(--color-panel-2);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* --------------------------------------------------------------- 市场行 */
+
+.economy-market {
+  cursor: pointer;
+}
+
+.economy-market:hover td {
+  background: var(--color-accent-soft);
+}
+
+.economy-market[data-expanded='true'] td {
+  background: var(--color-accent-soft);
+}
+
+.economy-market td:focus-within {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+/* 行首的展开按钮：去掉按钮外观，只留一个三角和地点名——整行就是按钮的命中区。 */
+.economy-market__toggle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.economy-market__toggle:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.economy-market__caret {
+  display: inline-block;
+  width: 1ch;
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+}
+
+/*
+ * 这一格包着两种内容中的一种：已挂牌时是挂牌 tick（机器值），未挂牌时是下面那颗
+ * 虚线胶囊。所以它与 `__unchartered` 不是一对反义词——那个是胶囊本身，这个是容器，
+ * 只需要「不折行 + 弱化」，具体字形交给 `.economy-mono` 与胶囊自己。
+ */
+.economy-market__chartered {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+}
+
+/* 「未挂牌」是一个真实状态，不是缺数据：虚线胶囊，读起来像「还没盖章」。 */
+.economy-market__unchartered {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+}
+
+/* --------------------------------------------------------------- 货架明细 */
+
+.economy-goods-row > td {
+  padding: var(--space-3);
+  background: var(--color-sunken);
+  white-space: normal;
+}
+
+.economy-goods-row .economy-table-scroll {
+  border-color: var(--color-border-soft);
+}
+
+.economy-table--goods {
+  font-size: var(--text-xs);
+}
+
+.economy-good__name {
+  margin-right: var(--space-2);
+}
+
+.economy-good__code {
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-sm);
+}
+
+/*
+ * 库存为 0 的行整体弱化：没有货的账本不值得和满货架抢视线，但它仍然是一行事实，
+ * 所以只降对比度，不隐藏、不折叠。
+ */
+.economy-good[data-empty='true'] td {
+  color: var(--color-muted);
+}
+
+.economy-good[data-empty='true'] .economy-good__name {
+  opacity: 0.75;
+}
+
+/* 「从未报价」：price 为 0 不是「免费」，是这条账本没有报过价。 */
+.economy-good__never-quoted {
+  margin-left: var(--space-2);
+  padding: 0 var(--space-1);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+}
+
+.economy-good__unit-note {
+  margin: var(--space-2) 0 0;
+  max-width: 72ch;
+  line-height: var(--leading-normal);
+}
+
+/*
+ * 「质量未知」：mass_kg_per_unit 为 0 表示按份计，折算不出每吨价。
+ * 这时后端给的 base_price_per_tonne 是 0，但那是「没有这把尺子」，不是「免费」，
+ * 所以用虚线胶囊标出来，和「从未报价」同一套视觉语言。
+ */
+.economy-catalog__unknown-mass {
+  padding: 0 var(--space-1);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+}
+
+/* 全市场库存合计：两段事实，不是卡片。 */
+.economy-stock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.economy-stock__item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.economy-stock__value {
+  font-variant-numeric: var(--font-numeric);
+  font-size: var(--text-md);
+}
+
+/* --------------------------------------------------------------- 钱包表 */
+
+.economy-purse__rank {
+  display: inline-block;
+  min-width: 2ch;
+  margin-right: var(--space-2);
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-variant-numeric: var(--font-numeric);
+  font-size: var(--text-2xs);
+}
+
+.economy-purse__alive {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+
+/* 死者钱包：死亡不删钱包，所以这一行必须一眼看出——警告色只标状态，不整行染色。 */
+.economy-purse__dead {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--color-warn) 55%, var(--color-border));
+  border-radius: var(--radius-pill);
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+  font-size: var(--text-2xs);
+}
+
+.economy-purse[data-alive='false'] td:first-child {
+  color: var(--color-muted);
+}
+
+/* 截断说明贴在表尾：它是这张表的边界条件，不是脚注装饰。 */
+.economy-purses__window {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+
+/* ------------------------------------------------------------------ 空态 */
+
+/*
+ * 空不是错误：虚线边框、无红色、无「失败」字样。它说的是「这个世界还没写下市场」。
+ */
+.economy-panel-empty {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--color-panel) 70%, black);
+}
+
+.economy-panel-empty__title {
+  margin: 0;
+  font-weight: 600;
+  font-size: var(--text-md);
+}
+
+.economy-panel-empty__why {
+  margin: 0;
+  max-width: 66ch;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}

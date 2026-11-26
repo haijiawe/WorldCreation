@@ -1,0 +1,43 @@
+[package]
+name = "population-baseline"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "JOB-0017 gate: the JOB-0008/JOB-0014 population numbers as a reproducible, tolerance-bounded assertion over worldctl::census"
+
+# A standalone workspace ON PURPOSE, for the same reason as `tests/packaging/harness`:
+#
+#   * the repository root `Cargo.toml` is frozen for this batch, so this crate cannot be
+#     declared a workspace member;
+#   * `tools/dev/boundary-check` fails when a workspace-member package has no module in
+#     `docs/dependency-rules.json`, so membership would also be a contract change;
+#   * this measurement is a 1,000-tick run — it must NOT be pulled into
+#     `cargo test --workspace`, which everyone runs on every change.
+#
+# The empty `[workspace]` table makes this directory its own workspace root:
+#
+#   * `cargo test --workspace` / `cargo build --workspace` at the repository root ignore it;
+#   * `just check-boundaries` never sees it (it only inspects `workspace_members`);
+#   * `just test-population` builds it explicitly, with its own CARGO_TARGET_DIR.
+[workspace]
+
+[dependencies]
+# The measurement itself: `worldctl::census::run` returns the counts as a structure, so this
+# gate asserts on values rather than on a parsed stdout line. Path dependency into the main
+# workspace is the same trick `tests/packaging/harness` uses for app-api.
+worldctl = { path = "../../tools/dev/worldctl" }
+
+# JOB-0072's ladder gate reads the state worldctl hands back (`world::materialise` returns a
+# `world_sim::WorldState`) and asks the same seat formula the birth rule uses. Depending on
+# `world-sim` directly is what lets the gate name the type instead of going through a re-export
+# that may not exist.
+world-sim = { path = "../../crates/world-sim" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# The measurement is 1,000 ticks over 1,000 beings across 17 systems. At the default
+# unoptimised profile one arm took 119 s on the reference machine; at opt-level 2 the same
+# arm takes ~15 s. A gate nobody waits for is not a gate, so the dev profile is optimised and
+# `debug_assertions` (and therefore every `assert!` below) stays on.
+[profile.dev]
+opt-level = 2

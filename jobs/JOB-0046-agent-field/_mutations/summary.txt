@@ -1,0 +1,20 @@
+JOB-0046 agent-field slice — mutation driver
+pristine: mod=24a8adafdf68344c, field=4dcca6488aecd10f, choice=3a984ec81425bfb3, tests=c7697c19c20950e3
+baseline exit 0: True
+
+M1_a_rebellion_becomes_socializing_instead_of_moving: KILLED
+M2_the_projection_ignores_the_tags_entirely: KILLED
+M3_the_capability_gate_is_removed: KILLED
+M4_the_risk_term_is_dropped_from_the_score: KILLED
+M5_the_baseline_appeal_is_dropped: KILLED
+M6_the_shortlist_is_cut_before_ranking: KILLED
+M7_an_actor_with_no_capability_gets_a_fabricated_fallback: KILLED
+M8_every_object_has_the_same_openness: KILLED
+M9_the_tie_break_runs_backwards: KILLED
+final restore mod byte-identical: True
+final restore field byte-identical: True
+final restore choice byte-identical: True
+final restore tests byte-identical: True
+post-restore exit 0: True
+
+KILLED=9 SURVIVED=0 BUILD_ERROR=0 MISS=0

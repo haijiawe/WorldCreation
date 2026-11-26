@@ -1,0 +1,4 @@
+M5 evalreport: claim zero redaction residue
+verdict=KILLED exit=1
+FAILED tests/test_cli.py::test_eval_counts_redaction_residue_instead_of_asserting_none
+1 failed, 687 passed in 14.05s

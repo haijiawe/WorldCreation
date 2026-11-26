@@ -1,0 +1,8 @@
+baseline SURVIVED (green)
+M1_relaxation_jump_the_ladder KILLED
+M2_casualties_never_happen KILLED
+M3_tie_goes_to_the_attacker KILLED
+M4_peace_ignores_the_fielding_minimum KILLED
+M5_intensity_thresholds_swapped KILLED
+M6_the_dead_are_promoted_too KILLED
+M7_war_is_declared_over_and_over KILLED

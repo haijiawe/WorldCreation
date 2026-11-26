@@ -1,0 +1,9 @@
+$ C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\python.exe -m worldcreation_training eval --dataset D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\dataset --adapter D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\adapter
+[exit code: 0]
+EVAL PLAN (placeholder: this slice evaluates nothing)
+eval does not produce scores; it only checks that the inputs exist
+dataset D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\dataset
+adapter D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\adapter
+samples 120 eval_samples 40
+dataset_hash 025456ca19ed13e50d5ab2f52150188a82f1d9c2cbc32970870341688733f952
+adapter_files 2 adapter_config.json,adapter_model.safetensors

@@ -1,0 +1,3 @@
+$ C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\python.exe -m worldcreation_training eval-audit --dataset D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\dataset --adapter D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\no-adapter --json
+[exit code: 3]
+ERROR adapter-missing: eval-audit: adapter directory not found: D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\no-adapter; an audit of a run that produced no adapter cannot be produced, and this is an environment problem, not a zero

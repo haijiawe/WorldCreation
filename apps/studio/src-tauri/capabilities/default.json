@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "studio-default",
+  "description": "Minimum capability set for the single Studio window: core IPC/event/window/path plumbing used by the shell and the typed invoke wrapper. No filesystem, shell, opener or network plugin is granted.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

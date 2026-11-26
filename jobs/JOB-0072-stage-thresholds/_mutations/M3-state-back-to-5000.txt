@@ -1,0 +1,52 @@
+mutant: M3-state-back-to-5000
+intent: State is pushed above what most worlds can hold
+replaced: pub const STATE_POPULATION: u32 = 400;
+     with: pub const STATE_POPULATION: u32 = 600;
+
+world-sim unit: FAILED
+['society::tests::every_rung_is_inside_the_range_a_generated_world_reach', "thread 'society::tests::every_rung_is_inside_the_range_a_generated_world_reaches' (28964)"]
+
+population stages gate: FAILED
+['every_rung_is_passed_by_a_measured_world_and_the_top_one_is_ra', "thread 'every_rung_is_passed_by_a_measured_world_and_the_top_one_is_rare' (19076)"]
+
+
+running 9 tests
+...... 6/9
+society::tests::every_rung_is_inside_the_range_a_generated_world_reaches --- FAILED
+..
+failures:
+
+---- society::tests::every_rung_is_inside_the_range_a_generated_world_reaches stdout ----
+
+thread 'society::tests::every_rung_is_inside_the_range_a_generated_world_reaches' (28964) panicked at crates\world-sim\src\society.rs:600:13:
+empire needs 650, barely above the rung below it (600)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    society::tests::every_rung_is_inside_the_range_a_generated_world_reaches
+
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 644 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p world-sim --lib`
+
+
+
+running 2 tests
+every_rung_is_passed_by_a_measured_world_and_the_top_one_is_rare --- FAILED
+.
+failures:
+
+---- every_rung_is_passed_by_a_measured_world_and_the_top_one_is_rare stdout ----
+
+thread 'every_rung_is_passed_by_a_measured_world_and_the_top_one_is_rare' (19076) panicked at tests\stages.rs:135:9:
+only 6 of 16 measured worlds reach state: too high to be a stage most worlds pass
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    every_rung_is_passed_by_a_measured_world_and_the_top_one_is_rare
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `--test stages`

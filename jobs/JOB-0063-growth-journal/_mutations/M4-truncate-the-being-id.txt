@@ -1,0 +1,30 @@
+
+running 8 tests
+test growth::tests::growth_dir_sits_under_the_world_directory ... ok
+test growth::tests::journal_line_escapes_quotes_and_newlines_instead_of_breaking_the_line ... ok
+test growth::tests::journal_line_keeps_the_frozen_key_order ... ok
+test growth::tests::journal_line_refuses_a_subject_that_is_not_an_entity_id - should panic ... ok
+test growth::tests::journal_line_renders_the_user_line_from_the_row_facts ... ok
+test growth::tests::journal_line_uses_an_event_id_inside_the_consumers_charset ... ok
+test growth::tests::journal_line_writes_the_record_the_consumer_parses ... FAILED
+test growth::tests::skipped_counters_start_at_zero ... ok
+
+failures:
+
+---- growth::tests::journal_line_writes_the_record_the_consumer_parses stdout ----
+
+thread 'growth::tests::journal_line_writes_the_record_the_consumer_parses' (20036) panicked at crates\app-api\src\growth.rs:482:9:
+assertion `left == right` failed: being_id is the raw id as 32 lowercase hex
+  left: String("4000000000000000000000000000001")
+ right: "04000000000000000000000000000001"
+
+
+failures:
+    growth::tests::journal_line_writes_the_record_the_consumer_parses
+
+test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 212 filtered out; finished in 0.00s
+
+   Compiling app-api v0.1.0 (D:\WorldCreation\crates\app-api)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.89s
+     Running unittests src\lib.rs (.tmp\target-main\debug\deps\app_api-f109dfd262fb718f.exe)
+error: test failed, to rerun pass `-p app-api --lib`

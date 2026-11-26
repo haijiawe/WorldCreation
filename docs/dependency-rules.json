@@ -1,0 +1,600 @@
+{
+  "schema_version": "1.1",
+  "status": "blueprint",
+  "project": "WorldCreation",
+  "rules": {
+    "cycles": "forbidden",
+    "cross_crate_relative_imports": "forbidden",
+    "generated_contracts_manual_edit": "forbidden",
+    "ui_world_state_writes": "forbidden",
+    "sync_llm_in_tick": "forbidden",
+    "wall_clock_in_domain_or_sim": "forbidden",
+    "global_ordered_rng": "forbidden",
+    "training_writes_live_world_db": "forbidden",
+    "agent_runtime_writes_world_tables": "forbidden",
+    "business_modules_create_model_http_clients": "forbidden"
+  },
+  "database_ownership": {
+    "world-store": {
+      "owns": [
+        "<world_dir>/world.sqlite",
+        "<world_dir>/snapshots/*",
+        "<world_dir>/inputs/*",
+        "<app_data>/agent/agent.sqlite"
+      ],
+      "tables": [
+        "worlds",
+        "saves",
+        "input_segments",
+        "operations",
+        "schema_migrations",
+        "projection_*",
+        "agent_runs",
+        "agent_sessions",
+        "agent_traces",
+        "agent_approvals",
+        "agent_memory_*"
+      ]
+    },
+    "training": {
+      "owns": [
+        "<training_root>/runs/*",
+        "<training_root>/datasets/*",
+        "<training_root>/artifacts/*"
+      ],
+      "forbidden": [
+        "live world sqlite",
+        "agent runtime live db"
+      ]
+    }
+  },
+  "modules": [
+    {
+      "id": "fault-harness",
+      "paths": [
+        "tests/fault-injection/**"
+      ],
+      "allowed_dependencies": [
+        "world-sim",
+        "world-store",
+        "world-domain"
+      ],
+      "forbidden_technologies": [
+        "tauri",
+        "tokio",
+        "reqwest",
+        "react"
+      ],
+      "allowed_dependencies_rationale": "The crash-injection harness is deliberately narrow: it drives a real WorldSession over the real SqliteSaveSink and then gets killed by a PowerShell script, so it needs the session, the sink and the domain types. It must NOT see app-api or world-gen: if the harness could generate a world, a fault test could pass against a world shape that the product never produces."
+    },
+    {
+      "id": "worldctl",
+      "paths": [
+        "tools/dev/worldctl/**"
+      ],
+      "allowed_dependencies": [
+        "app-api",
+        "world-gen",
+        "world-sim",
+        "world-store",
+        "world-domain"
+      ],
+      "forbidden_technologies": [
+        "tauri",
+        "react",
+        "reqwest"
+      ],
+      "allowed_dependencies_rationale": "The headless CLI is the proof that the simulation, the save index and the projection layer do not need Tauri: it wires exactly what studio-host wires, minus the window. It may reach app-api (so `query` runs the same projection code the UI runs) and world-gen (so `new` produces the same worlds the goldens pin). Forbidding reqwest keeps it a local, network-free tool."
+    },
+    {
+      "id": "kernel-vectors",
+      "paths": [
+        "tests/kernel-vectors/**"
+      ],
+      "allowed_dependencies": [
+        "world-domain",
+        "world-rng",
+        "world-math",
+        "world-store"
+      ],
+      "forbidden_technologies": [
+        "tauri",
+        "tokio",
+        "reqwest",
+        "rusqlite",
+        "react"
+      ]
+    },
+    {
+      "id": "perf-baseline",
+      "paths": [
+        "tests/performance/**"
+      ],
+      "allowed_dependencies": [
+        "world-domain",
+        "world-gen",
+        "world-sim",
+        "world-store"
+      ],
+      "forbidden_technologies": [
+        "tauri",
+        "tokio",
+        "reqwest",
+        "rusqlite",
+        "react"
+      ],
+      "allowed_dependencies_rationale": "The C1 baseline must drive the real simulation kernel and the real snapshot writer from a generated world, because a number only means something if it comes from the shipping code path. It must not see Tauri or a live window: the whole point is that the simulation can be measured headless."
+    },
+    {
+      "id": "world-golden",
+      "paths": [
+        "tests/world-golden/**"
+      ],
+      "allowed_dependencies": [
+        "world-gen",
+        "world-domain",
+        "world-content",
+        "world-rng"
+      ],
+      "forbidden_technologies": [
+        "tauri",
+        "tokio",
+        "reqwest",
+        "rusqlite",
+        "react"
+      ]
+    },
+    {
+      "id": "world-domain",
+      "io_free": true,
+      "paths": [
+        "crates/world-domain/**"
+      ],
+      "allowed_dependencies": [],
+      "forbidden_technologies": [
+        "tauri",
+        "tokio",
+        "reqwest",
+        "rusqlite",
+        "react",
+        "rayon"
+      ]
+    },
+    {
+      "id": "world-rng",
+      "io_free": true,
+      "paths": [
+        "crates/world-rng/**"
+      ],
+      "allowed_dependencies": [],
+      "forbidden_technologies": [
+        "tauri",
+        "tokio",
+        "reqwest",
+        "rusqlite",
+        "react",
+        "rayon"
+      ]
+    },
+    {
+      "id": "world-math",
+      "io_free": true,
+      "paths": [
+        "crates/world-math/**"
+      ],
+      "allowed_dependencies": [],
+      "forbidden_technologies": [
+        "tauri",
+        "tokio",
+        "reqwest",
+        "rusqlite",
+        "react",
+        "rayon"
+      ]
+    },
+    {
+      "id": "world-hydro",
+      "io_free": true,
+      "paths": [
+        "crates/world-hydro/**"
+      ],
+      "allowed_dependencies": [
+        "world-domain"
+      ],
+      "allowed_dependencies_rationale": "水文物理核心只做一件事：把降雨算成土壤水、产流与河道水深。它读写的量全部是 world-domain 的单位（Micrometres / Millilitres / SquareMetres），换算是 world-domain 的唯一换算函数，所以不需要 world-math：整数实现里没有一处平台 libm 调用。它不依赖 world-sim（R4 才接线）、不依赖 world-store（不落盘）、不依赖 world-rng（这张网格没有随机）。",
+      "forbidden_technologies": [
+        "tauri",
+        "tokio",
+        "reqwest",
+        "rusqlite",
+        "react",
+        "rayon"
+      ]
+    },
+    {
+      "id": "world-content",
+      "io_free": false,
+      "paths": [
+        "crates/world-content/**"
+      ],
+      "allowed_dependencies": [
+        "world-domain"
+      ],
+      "forbidden_technologies": [
+        "tauri",
+        "tokio",
+        "reqwest",
+        "rusqlite",
+        "react",
+        "rayon"
+      ]
+    },
+    {
+      "id": "world-gen",
+      "io_free": true,
+      "paths": [
+        "crates/world-gen/**"
+      ],
+      "allowed_dependencies": [
+        "world-content",
+        "world-domain",
+        "world-math",
+        "world-rng"
+      ],
+      "forbidden_technologies": [
+        "tauri",
+        "tokio",
+        "reqwest",
+        "rusqlite",
+        "react"
+      ]
+    },
+    {
+      "id": "world-sim",
+      "io_free": true,
+      "paths": [
+        "crates/world-sim/**"
+      ],
+      "allowed_dependencies": [
+        "world-domain",
+        "world-rng",
+        "world-math",
+        "world-store",
+        "world-hydro"
+      ],
+      "allowed_dependencies_rationale": "内核读写的每一个量都来自 world-domain；world-rng 提供按 system id 派生的确定性随机流；world-math 是唯一允许的超越函数来源；world-store 提供冻结的 postcard 编解码与快照容器。R4 起多了 world-hydro：WorldState.hydro 直接持有那个 crate 的 Basin（逐格土壤水），水账只在那里算一份，内核不另写第二套。",
+      "forbidden_technologies": [
+        "tauri",
+        "tokio",
+        "reqwest",
+        "rusqlite",
+        "react"
+      ]
+    },
+    {
+      "id": "model-client",
+      "io_free": false,
+      "paths": [
+        "crates/model-client/**"
+      ],
+      "allowed_dependencies": [
+        "process-guard"
+      ],
+      "forbidden_technologies": [
+        "tauri",
+        "rusqlite",
+        "react"
+      ],
+      "external_contracts": [
+        "llama-server-http",
+        "model-port"
+      ],
+      "allowed_dependencies_rationale": "process-guard is the only crate allowed to call the Win32 job-object FFI, and model-client is #![forbid(unsafe_code)], so guarding the sidecar tree (JOB-0015) requires this one edge. It is a leaf: process-guard depends on no workspace module, so this edge cannot create a cycle."
+    },
+    {
+      "id": "process-guard",
+      "io_free": false,
+      "paths": [
+        "crates/process-guard/**"
+      ],
+      "allowed_dependencies": [],
+      "forbidden_technologies": [
+        "tauri",
+        "rusqlite",
+        "react",
+        "reqwest",
+        "tokio"
+      ],
+      "external_contracts": [
+        "win32-job-object"
+      ],
+      "allowed_dependencies_rationale": "Deliberately a leaf: the crate must be usable by model-client (which forbids unsafe) without dragging a runtime, an async executor or a second copy of any domain type into a process-lifetime concern. Its only dependency is the external windows-sys binding crate. unsafe boundary: this is the single crate in the workspace that is not #![forbid(unsafe_code)]. Every unsafe block lives in src/windows.rs and carries a // SAFETY: comment; the Win32 job-object calls (CreateJobObjectW, SetInformationJobObject, AssignProcessToJobObject, QueryInformationJobObject, TerminateJobObject, CloseHandle) are the entire external contract, recorded above as win32-job-object. Boundary-check has no rule that inspects unsafe usage, so this entry is the declaration of intent written down where the other module boundaries are drawn; the compile-time enforcement is the #![forbid(unsafe_code)] attribute that every other crate already carries.",
+      "forbidden_technologies_rationale": "This module owns exactly one kernel handle and nothing else. No UI, no database, no HTTP client and no async runtime: an executor here would mean a guard whose lifetime is tied to a task rather than to the owner process, which is the failure mode the crate exists to prevent. windows-sys is exempt from this list on purpose because it is the FFI surface, not a technology choice."
+    },
+    {
+      "id": "world-ai",
+      "io_free": true,
+      "paths": [
+        "crates/world-ai/**"
+      ],
+      "allowed_dependencies": [
+        "world-domain",
+        "world-rng",
+        "world-math",
+        "model-client"
+      ],
+      "forbidden_technologies": [
+        "tauri",
+        "reqwest",
+        "rusqlite",
+        "react",
+        "rayon"
+      ]
+    },
+    {
+      "id": "fate-engine",
+      "io_free": true,
+      "paths": [
+        "crates/fate-engine/**"
+      ],
+      "allowed_dependencies": [
+        "world-domain"
+      ],
+      "forbidden_technologies": [
+        "tauri",
+        "tokio",
+        "reqwest",
+        "rusqlite",
+        "react",
+        "rayon"
+      ]
+    },
+    {
+      "id": "agent-runtime",
+      "io_free": true,
+      "paths": [
+        "crates/agent-runtime/**"
+      ],
+      "allowed_dependencies": [
+        "world-domain",
+        "model-client",
+        "mcp-client"
+      ],
+      "forbidden_technologies": [
+        "tauri",
+        "react"
+      ],
+      "forbidden_tables": [
+        "worlds",
+        "saves",
+        "input_segments",
+        "snapshots",
+        "projection_*"
+      ]
+    },
+    {
+      "id": "mcp-client",
+      "io_free": false,
+      "paths": [
+        "crates/mcp-client/**"
+      ],
+      "allowed_dependencies": [
+        "process-guard"
+      ],
+      "forbidden_technologies": [
+        "tauri",
+        "rusqlite",
+        "react",
+        "reqwest",
+        "tokio"
+      ],
+      "external_contracts": [
+        "mcp-stdio-jsonrpc"
+      ],
+      "allowed_dependencies_rationale": "process-guard is the only crate allowed to call the Win32 job-object FFI, and mcp-client is #![forbid(unsafe_code)], so attaching a launched MCP server to a job object (CAP-103 §process isolation) requires this one edge. It is a leaf: process-guard depends on no workspace module, so the edge cannot create a cycle. The crate deliberately does not depend on agent-runtime: the policy side (which servers may start, which tools may be called, what is audited) lives there and depends on this crate for the ServerSpec and McpDispatch types, never the other way round.",
+      "forbidden_technologies_rationale": "This module is the workspace's only home for MCP process IO, and the transport it implements is newline-delimited JSON-RPC over the child's stdin/stdout. No async runtime is needed for a blocking pipe and a reader thread, and adding one would make every wait a timer rather than a bounded poll; reqwest is for the HTTP/SSE transport, which this slice explicitly does not implement. No database and no UI: the crate owns a child process, two pipes and a frame cap, nothing else. Note io_free: false here is deliberate — this is where the child process, its pipes and its environment whitelist live, while agent-runtime keeps io_free: true because it holds only the policy."
+    },
+    {
+      "id": "world-store",
+      "io_free": false,
+      "paths": [
+        "crates/world-store/**"
+      ],
+      "allowed_dependencies": [
+        "world-domain",
+        "world-rng",
+        "world-math"
+      ],
+      "forbidden_technologies": [
+        "tauri",
+        "react",
+        "reqwest"
+      ],
+      "database_scope": "world_only"
+    },
+    {
+      "id": "app-api",
+      "io_free": false,
+      "paths": [
+        "crates/app-api/**"
+      ],
+      "allowed_dependencies": [
+        "world-content",
+        "world-domain",
+        "world-rng",
+        "world-math",
+        "world-gen",
+        "world-sim",
+        "model-client",
+        "world-ai",
+        "fate-engine",
+        "agent-runtime",
+        "world-store"
+      ],
+      "forbidden_technologies": [
+        "react",
+        "rusqlite"
+      ]
+    },
+    {
+      "id": "studio-host",
+      "paths": [
+        "apps/studio/src-tauri/**"
+      ],
+      "allowed_dependencies": [
+        "app-api"
+      ],
+      "forbidden_dependencies": [
+        "world-domain",
+        "world-sim",
+        "world-store",
+        "world-ai"
+      ],
+      "forbidden_technologies": [
+        "reqwest"
+      ]
+    },
+    {
+      "id": "studio-ui",
+      "paths": [
+        "apps/studio/src/**",
+        "apps/studio/e2e/**"
+      ],
+      "allowed_dependencies": [
+        "contracts"
+      ],
+      "forbidden_dependencies": [
+        "world-domain",
+        "world-gen",
+        "world-sim",
+        "world-ai",
+        "model-client",
+        "agent-runtime",
+        "world-store",
+        "app-api"
+      ]
+    },
+    {
+      "id": "contracts",
+      "paths": [
+        "packages/contracts/**"
+      ],
+      "allowed_dependencies": [],
+      "generated": true,
+      "generation_source": "Rust public DTOs and Tauri command/event declarations exposed through app-api; generator chosen and locked in JOB-0001"
+    },
+    {
+      "id": "training",
+      "paths": [
+        "services/training/**"
+      ],
+      "allowed_dependencies": [],
+      "external_contracts": [
+        "dataset-manifest",
+        "model-artifact-manifest"
+      ],
+      "forbidden_dependencies": [
+        "studio-host",
+        "app-api",
+        "world-store",
+        "agent-runtime"
+      ]
+    },
+    {
+      "id": "dev-tools",
+      "paths": [
+        "tools/dev/**",
+        "tools/dev-agent/**"
+      ],
+      "allowed_dependencies": [
+        "app-api"
+      ],
+      "allowed_dependencies_rationale": "A contract generator must read the API surface it generates from. Dev tools never ship in the runtime, so reading app-api is not a layering leak; they still may not reach into studio, world-store or agent-runtime.",
+      "forbidden_dependencies": [
+        "studio-ui",
+        "studio-host",
+        "world-store",
+        "agent-runtime"
+      ],
+      "forbidden_technologies": [
+        "react"
+      ]
+    },
+    {
+      "id": "llama-sidecar",
+      "paths": [
+        "sidecars/llama/**"
+      ],
+      "allowed_dependencies": [],
+      "external_contracts": [
+        "llama-server-http",
+        "sidecar-health"
+      ],
+      "forbidden_dependencies": [
+        "world-domain",
+        "world-sim",
+        "world-store",
+        "agent-runtime"
+      ]
+    },
+    {
+      "id": "repo-map",
+      "paths": [
+        "tools/dev/repo-map/**"
+      ],
+      "allowed_dependencies": [
+        "world-domain",
+        "world-sim"
+      ],
+      "allowed_dependencies_rationale": "The agent map generator reads ALL_META and Stage so the map is derived from code instead of hand-copied; a hand-written copy is what goes stale. It does not read app-api (it generates no wire types) and it never ships in the runtime.",
+      "forbidden_dependencies": [
+        "studio-ui",
+        "studio-host",
+        "app-api",
+        "world-store",
+        "agent-runtime"
+      ],
+      "forbidden_technologies": [
+        "react",
+        "tauri"
+      ]
+    },
+    {
+      "id": "model-probe",
+      "paths": [
+        "tools/dev/model-probe/**"
+      ],
+      "allowed_dependencies": [
+        "model-client"
+      ],
+      "forbidden_technologies": [
+        "tauri",
+        "react",
+        "rusqlite"
+      ],
+      "allowed_dependencies_rationale": "The probe measures the ModelPort, so it must consume the same client the product uses - a second HTTP implementation would benchmark a different system. tokio is deliberately NOT forbidden here: ModelPort is an async trait and a synchronous CLI has to own a minimal runtime to drive it, which is exactly the situation docs/05 rules allow outside crates/world-*."
+    }
+  ],
+  "deterministic_scan": {
+    "paths": [
+      "src",
+      "tests",
+      "benches",
+      "examples",
+      "."
+    ],
+    "wall_clock_allow": [
+      {
+        "path": "crates/world-store/benches/snapshot_bench.rs",
+        "reason": "a benchmark measures wall clock by definition; without a timer it cannot report the numbers it exists to report, and it is not part of any world tick or replayable computation",
+        "max_sites": 2
+      },
+      {
+        "path": "crates/world-store/src/snapshot.rs",
+        "reason": "retry backoff between filesystem replace attempts; a sleep cannot change a computed value and save is not on the tick path",
+        "max_sites": 1
+      }
+    ],
+    "wall_clock_allow_rationale": "an allowance is a reviewed exception, never a silent switch: each entry names a repo-relative file or directory, a mandatory reason, and a mandatory max_sites bound (a missing bound is a tool error); the checker prints every entry with its reason, its bound and the exact file:line sites it excuses, a stale or typo entry that excuses nothing is a violation, an entry without a reason is a violation, and exceeding max_sites is a violation. The scan covers crates/world-*/{src,tests,benches,examples} and the crate root's own files (path entry \".\"), so build.rs and examples are world code too"
+  }
+}

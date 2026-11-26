@@ -1,0 +1,21 @@
+JOB-0044 stage slice — mutation driver
+pristine: anchor=4d84acaca8b72b6a, ambiance=6dfb060da05d26fc, dilemma=58c1d83e248de260, applier=088700f2cc6d0c17, tests=0a13168ff2aff7bb
+baseline exit 0: True
+
+M1_the_year_gate_drops_the_day_gate: KILLED
+M2_the_anchor_is_written_for_the_tick_that_filed_it: KILLED
+M3_an_anchor_pays_off_before_its_moment: KILLED
+M4_the_anchor_fact_hangs_off_the_world_instead_of_the_being: KILLED
+M5_a_landed_anchor_loses_the_live_check: KILLED
+M6_a_mood_is_filed_from_todays_news: KILLED
+M7_a_numeric_promise_in_a_label_is_accepted: KILLED
+M8_an_expired_anchor_is_refiled_every_tick: KILLED
+M9_the_year_cap_is_ignored: KILLED
+final restore anchor byte-identical: True
+final restore ambiance byte-identical: True
+final restore dilemma byte-identical: True
+final restore applier byte-identical: True
+final restore tests byte-identical: True
+post-restore exit 0: True
+
+KILLED=9 SURVIVED=0 BUILD_ERROR=0

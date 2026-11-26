@@ -1,0 +1,26 @@
+[package]
+name = "packaging-harness"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "JOB-0013 slice C evidence harness: reads the installed app's save index, exports a world, inspects snapshot headers and probes model-sidecar resolution with the REAL app-api/model-client/world-store code."
+
+# A standalone workspace ON PURPOSE.
+#
+# The repository root `Cargo.toml` is frozen for this batch, so this crate cannot be
+# declared a workspace member; and because `tools/dev/boundary-check` fails when a
+# workspace-member package has no module in `docs/dependency-rules.json`, becoming a
+# member would also be a contract change. The empty `[workspace]` table below makes this
+# directory its own workspace root, which is exactly what cargo requires for a package
+# that lives inside another workspace's directory tree but is not one of its members:
+#
+#   * `cargo test --workspace` / `cargo build --workspace` at the repository root ignore it;
+#   * `just check-boundaries` never sees it (it only inspects `workspace_members`);
+#   * the gate scripts build it explicitly, with their own CARGO_TARGET_DIR.
+[workspace]
+
+[dependencies]
+app-api = { path = "../../../crates/app-api" }
+model-client = { path = "../../../crates/model-client" }
+world-store = { path = "../../../crates/world-store" }
+serde_json = "1"

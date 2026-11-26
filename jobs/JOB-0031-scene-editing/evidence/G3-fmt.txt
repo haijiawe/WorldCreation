@@ -1,0 +1,2 @@
+$ cargo fmt -p agent-runtime -- --check
+FMT_EXIT=0

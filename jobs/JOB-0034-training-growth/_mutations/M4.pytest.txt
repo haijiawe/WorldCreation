@@ -1,0 +1,32 @@
+[exit code: 1]
+..................................F..................................... [ 59%]
+.................................................                        [100%]
+================================== FAILURES ===================================
+________ test_being_anon_is_a_stable_pseudonym_of_the_id_not_the_name _________
+
+growth_export = {'archive': WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-41/test_being_anon_i...xported_at_source': 'unset', 'clock': "the tool never reads the system clock; exported_at is the caller's value", ...}}
+
+    def test_being_anon_is_a_stable_pseudonym_of_the_id_not_the_name(growth_export):
+        samples = read_lines(growth_export["dataset"])
+        anonymised = {sample["provenance"]["being_anon"] for sample in samples}
+        # two worlds, one being each: distinct pseudonyms, all 32 hex.
+        assert len(anonymised) == 2
+        assert all(len(value) == 32 for value in anonymised)
+        assert all(all(character in "0123456789abcdef" for character in value) for value in anonymised)
+        for value in anonymised:
+            assert GROWTH_BEING_NAME not in value
+        # Stable across independent derivations of the same (world, being) pair.
+        assert being_anon(growth_world_id(0), growth_being_id(1)) in anonymised
+        # Depends on all three inputs: world, being id, salt.
+        base = being_anon(growth_world_id(0), growth_being_id(1))
+        assert being_anon(growth_world_id(1), growth_being_id(1)) != base
+>       assert being_anon(growth_world_id(0), growth_being_id(2)) != base
+E       AssertionError: assert '5cb922184a7acd467da19fbcb9a55d7f' != '5cb922184a7acd467da19fbcb9a55d7f'
+E        +  where '5cb922184a7acd467da19fbcb9a55d7f' = being_anon('92d86349bc94afb3ac250b303dac3360', '04000000000000000000000000000002')
+E        +    where '92d86349bc94afb3ac250b303dac3360' = growth_world_id(0)
+E        +    and   '04000000000000000000000000000002' = growth_being_id(2)
+
+tests\test_growth.py:184: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_growth.py::test_being_anon_is_a_stable_pseudonym_of_the_id_not_the_name
+1 failed, 120 passed in 1.40s

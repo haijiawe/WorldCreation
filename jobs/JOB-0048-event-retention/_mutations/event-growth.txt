@@ -1,0 +1,55 @@
+tick 0..1000: events=5979 approx_bytes=574264 state_postcard=702089 alive=368
+tick 1000..2000: events=11923 approx_bytes=1144941 state_postcard=1345206 alive=535
+tick 2000..5000: events=29736 approx_bytes=2855042 state_postcard=3297229 alive=1033
+tick 5000..10000: events=58900 approx_bytes=5659974 state_postcard=6509175 alive=1863
+kinds:
+  being.born: 1668
+  being.contact: 40000
+  being.died: 5
+  calendar.day_boundary: 417
+  culture.building: 1
+  culture.building_state: 3
+  culture.festival: 5
+  culture.work: 1
+  customs.region: 1
+  customs.taboo_violated: 20
+  diplomacy.envoy_result: 8
+  diplomacy.envoy_sent: 8
+  exploration.colony_founded: 16
+  exploration.dungeon_delved: 22
+  exploration.dungeon_discovered: 23
+  exploration.first_contact: 9
+  exploration.quest_closed: 20
+  exploration.quest_posted: 20
+  fate.anchor_due: 16
+  hero.awakened: 8
+  hero.deed: 50
+  hero.fallen: 4
+  info.message: 1
+  language.region_shift: 1
+  law.verdict: 1
+  life.education: 834
+  life.illness: 794
+  life.medical: 792
+  military.rank: 834
+  narrative.tick_digest: 10000
+  politics.appointment: 1434
+  politics.corruption: 4
+  politics.dynasty_ascended: 1
+  politics.dynasty_turn: 1
+  politics.exam: 1434
+  politics.factionalism: 16
+  politics.mandate: 13
+  politics.review: 8
+  religion.conversion: 3
+  religion.deity_ascended: 5
+  religion.dharma: 1
+  religion.sect_founded: 2
+  sports.champion_crowned: 4
+  sports.tournament: 4
+  stage.ambiance: 64
+  underworld.exposed: 20
+  underworld.gang: 30
+  underworld.gang_hit: 108
+  underworld.identity: 146
+  underworld.society: 20

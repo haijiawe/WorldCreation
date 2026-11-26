@@ -1,0 +1,28 @@
+[exit code: 1]
+........................................................................ [ 29%]
+........................................................................ [ 58%]
+........................................................................ [ 87%]
+...F............................                                         [100%]
+================================== FAILURES ===================================
+_____________ test_an_empty_split_reports_null_lengths_never_zero _____________
+
+dataset_factory = <function dataset_factory.<locals>._make at 0x000002542B424300>
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-85/test_an_empty_split_reports_nu0')
+
+    def test_an_empty_split_reports_null_lengths_never_zero(dataset_factory, tmp_path):
+        samples = [
+            make_sample(WORLD_ID, index, split="train", prompt="p", completion=_completion(1, 1))
+            for index in range(10)
+        ]
+        dataset = dataset_factory(samples, name="no-eval")
+        audit = audit_dataset(dataset, adapter_dir(tmp_path / "adapter"))
+        block = audit.document["length_distribution"]["completion_chars"]["eval"]
+    
+        assert block["count"] == 0
+>       assert block["min"] is None
+E       assert 0 is None
+
+tests\test_evalaudit.py:298: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_evalaudit.py::test_an_empty_split_reports_null_lengths_never_zero
+1 failed, 247 passed in 3.55s

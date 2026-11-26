@@ -1,0 +1,5 @@
+M4 evalreport: claim zero duplicate rows regardless of the rows
+verdict=KILLED exit=1
+ERROR eval-report-document: eval-report: duplicate rows disagree with the distinct pair count
+FAILED tests/test_cli.py::test_eval_duplicate_fraction_is_measured_not_assumed
+1 failed, 687 passed in 14.38s

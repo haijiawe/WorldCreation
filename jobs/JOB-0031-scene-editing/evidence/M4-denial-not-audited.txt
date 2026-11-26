@@ -1,0 +1,57 @@
+
+running 26 tests
+test a_bad_scene_id_cannot_be_deserialised ... ok
+test a_permission_failure_reuses_the_manifest_code_and_others_do_not ... ok
+test a_choice_on_a_step_that_takes_no_choice_is_an_illegal_event ... ok
+test a_finished_scene_refuses_every_further_event ... ok
+test a_choice_pauses_and_choosing_sets_flags_before_jumping ... ok
+test a_jump_into_a_scene_whose_precondition_fails_is_refused ... ok
+test a_false_branch_falls_through_without_effects ... ok
+test a_speak_step_emits_its_line_and_advances_one_step_and_one_tick ... ok
+test an_interrupt_finishes_without_advancing_scene_time ... ok
+test a_runtime_refuses_a_script_that_the_gate_would_refuse ... ok
+test a_granted_invocation_advances_and_reports_the_effect ... ok
+test a_state_pointing_past_the_last_step_is_refused_not_panicked ... ok
+test a_denied_tool_uses_the_existing_deny_code_and_is_still_audited ... FAILED
+test a_state_survives_a_json_round_trip_and_continues_identically ... ok
+test a_whole_run_replays_to_the_same_effects ... ok
+test an_error_detail_is_bounded_and_keeps_valid_utf8 ... ok
+test a_script_round_trips_through_json_byte_for_byte ... ok
+test an_undeclared_tool_is_refused_without_inventing_an_audit_event ... ok
+test a_refused_invocation_does_not_advance_the_scene ... FAILED
+test flags_and_visited_serialise_in_sorted_order ... ok
+test a_true_branch_is_a_jump_and_a_jump_is_one_step ... ok
+test every_spelling_is_prefixed_and_distinct ... ok
+test a_permitted_tool_is_granted_and_audited ... ok
+test every_error_code_is_reachable ... ok
+test the_same_inputs_produce_the_same_advance_and_leave_the_input_untouched ... ok
+test validation_reports_the_documented_code ... ok
+
+failures:
+
+---- a_denied_tool_uses_the_existing_deny_code_and_is_still_audited stdout ----
+
+thread 'a_denied_tool_uses_the_existing_deny_code_and_is_still_audited' (12060) panicked at crates\agent-runtime\tests\scene.rs:1174:5:
+assertion `left == right` failed: a refusal is an audited event
+  left: 0
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- a_refused_invocation_does_not_advance_the_scene stdout ----
+
+thread 'a_refused_invocation_does_not_advance_the_scene' (8436) panicked at crates\agent-runtime\tests\scene.rs:1216:5:
+assertion `left == right` failed: but it is audited
+  left: 0
+ right: 1
+
+
+failures:
+    a_denied_tool_uses_the_existing_deny_code_and_is_still_audited
+    a_refused_invocation_does_not_advance_the_scene
+
+test result: FAILED. 24 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling agent-runtime v0.1.0 (D:\WorldCreation\crates\agent-runtime)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.64s
+     Running tests\scene.rs (.tmp\target-scene\debug\deps\scene-5f03fc2309c416ee.exe)
+error: test failed, to rerun pass `-p agent-runtime --test scene`

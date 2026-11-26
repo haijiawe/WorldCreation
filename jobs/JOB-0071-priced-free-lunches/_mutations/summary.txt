@@ -1,0 +1,6 @@
+JOB-0071 mutation summary
+pristine nature_world_system.rs = bdc6f9cfea240291
+pristine needs_system.rs        = 9ae7e0d50c07455e
+M1 ceiling clamp -> floor      : KILLED by the_natural_layer_caps_the_standing_crop_and_never_stocks_it
+M2 REST_HUNGER_RELIEF 0 -> 50  : KILLED by a_resting_being_recovers_energy_and_not_hunger
+KILLED 2/2, restore identical: True after each round

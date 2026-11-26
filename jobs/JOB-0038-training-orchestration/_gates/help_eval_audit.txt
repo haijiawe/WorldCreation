@@ -1,0 +1,16 @@
+$ C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\python.exe -m worldcreation_training eval-audit --help
+[exit code: 0]
+usage: worldcreation_training eval-audit [-h] --dataset DATASET
+                                         --adapter ADAPTER [--out OUT]
+                                         [--overlong-chars OVERLONG_CHARS]
+                                         [--json]
+
+options:
+  -h, --help            show this help message and exit
+  --dataset DATASET     dataset directory
+  --adapter ADAPTER     adapter directory from a finished run
+  --out OUT             file or directory to write the audit to (default:
+                        ./eval_audit.json)
+  --overlong-chars OVERLONG_CHARS
+                        completion length counted as overlong (default 8192)
+  --json                print JSON, write nothing

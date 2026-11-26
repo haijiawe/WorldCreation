@@ -1,0 +1,37 @@
+{
+  "digests": {
+    "train_plan.json": [
+      "16f238f9f7d12eb134a73934c2bf10bc60fc5cbd1f874cee6e8c8c72c111a43e",
+      "16f238f9f7d12eb134a73934c2bf10bc60fc5cbd1f874cee6e8c8c72c111a43e"
+    ],
+    "trainer_command.json": [
+      "5273d0747d4f11a78a6a2711537d5259c14adc89fc7e02bb47abec903972bc8c",
+      "5273d0747d4f11a78a6a2711537d5259c14adc89fc7e02bb47abec903972bc8c"
+    ],
+    "peft_config.json": [
+      "2925e11a2ce4367095462904d3272f1574540df366798beacf99e82fc40dd006",
+      "2925e11a2ce4367095462904d3272f1574540df366798beacf99e82fc40dd006"
+    ],
+    "train_config.json": [
+      "4fea64b5d6730327c1344fc740bec90ff9e97a5ec34f35eb0d763eb9055c4ed9",
+      "4fea64b5d6730327c1344fc740bec90ff9e97a5ec34f35eb0d763eb9055c4ed9"
+    ]
+  },
+  "identical": {
+    "train_plan.json": true,
+    "trainer_command.json": true,
+    "peft_config.json": true,
+    "train_config.json": true
+  },
+  "plan_hash": "44db3fd9d5c27dcd443060635e95569ba002404d6fc3a3e84503983bc2b0ba5e",
+  "config_hash": "4317011722c299862b24f23a6a99d86eb0aebc6ca5cb2c9a3ad73fa0385b147d",
+  "expectations": {
+    "exit 1 expected from": [
+      "progress_cancel_refuses_advance",
+      "run_state_begin_after_crash"
+    ],
+    "exit 3 expected from": [
+      "eval_audit_missing_adapter"
+    ]
+  }
+}

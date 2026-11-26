@@ -1,0 +1,42 @@
+JOB-0019 — 被改文件 SHA-256 记录
+单元：u-perf-default
+记录时间：最终树（全部变异已回退、四臂 canonical hash 已复核、436 passed / clippy 0 / fmt 0 / boundary violations=0）
+
+# 本单元改动的源码（4 个文件，均在 crates/world-sim/** 写作用域内）
+8a54be8b56b17396e3159822f48762c1eaacfe5ba77125f533014d6a1cab7219  crates/world-sim/src/systems/movement_system.rs
+276b2a6ba1797d66e0589994fb9e22217b1d625d62e072dc7ca09588d419d3f0  crates/world-sim/src/systems/cognition_system.rs
+6d4d993a133d646ce4ab0a3aa516d60e30e4f371e9b24e8af5f3108ccdd65e8f  crates/world-sim/src/cognition.rs
+90a55355fc24a6112d944b4415ad11d93c1e8a49fcfdeaecc05d923eedabc3b9  crates/world-sim/src/applier.rs
+
+# 本单元交付的文档（2 个文件，jobs/JOB-0019-default-config-performance/**）
+4697f8365d1cb97a0b806278f39963bd50842306c9e75280b7c48ba13c92c102  jobs/JOB-0019-default-config-performance/contract.md
+299611939de2a719f479b24cbf56134cd85ae364ad5fd02d222785c86dd1fe55  jobs/JOB-0019-default-config-performance/verification.md
+
+# 关于 crates/world-sim/src/applier.rs 的说明（重要）
+该文件的 `git diff --stat` 显示 199 行变动，但**其中约 134 行不是本单元的**：
+另一单元（u-nature，JOB-0018）的自然层 `Mutation` 分支尚未提交，落在同一个文件里：
+  @@ -433,0 +458,80 @@   （SetBiomass / SetRegionCapacity / SetLocationCapacity / AddSpecies 等 validate 分支）
+  @@ -613,0 +733,54 @@   （上述变体在 land 中的落地分支）
+本单元在该文件里只改了自己的这些 hunk：
+  @@ -18,0 +19,2 @@        use std::collections::BTreeSet;
+  @@ -81,0 +84,6 @@         apply() 里的 crowd 缓存声明
+  @@ -85 +93 @@             land(...) 传 &mut crowd
+  @@ -121..-152 +129..+175   plan() 的重复写检测 Vec → BTreeSet
+  @@ -441,0 +550 @@          land 签名新增 crowd 参数
+  @@ -452,6 +561,12 @@      SetBeingLocation / SetBeingAlive 的缓存失效
+  @@ -494 +609,2 @@
+  @@ -507 +623,2 @@         两处 mood 刷新改 refresh_mood_with
+  @@ -600,0 +718,2 @@         AddBeing（出生）的缓存失效
+本单元**没有**回退、重排或格式化上述自然层 hunk。
+
+# 临时探针（交付前已删除，从未进入 crates/**）
+.tmp/perf-0019/harness/**   （perf-probe 逐系统计时探针 + ids 探针，独立 workspace）
+.tmp/perf-0019/measure.ps1  （wall/CPU/ms-per-tick/hash 采样脚本）
+删除后核对：`Select-String -Path crates/world-sim/src/**/*.rs -Pattern 'std::time|Instant::now'` ⇒ 0 命中。
+
+# 已删除的私有构建目录（仅本单元自己的，未触碰 .tmp/target-main 等他人目录）
+.tmp/target-perf      （opt2）
+.tmp/target-perf0     （opt0）
+.tmp/target-perf-rel  （release）
+.tmp/target-probe     （探针 opt2）
+.tmp/target-probe0    （探针 opt0）

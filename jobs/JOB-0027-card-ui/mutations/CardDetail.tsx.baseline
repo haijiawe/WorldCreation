@@ -1,0 +1,170 @@
+/**
+ * One card's full text (JOB-0027, CAP-079).
+ *
+ * The rule this component exists to keep: **the text is shown verbatim**. Every text field
+ * is rendered exactly as `card.json` holds it — no trimming, no ellipsis, no re-wrapping
+ * into a summary, no "beautifying" the epithet or the tags. The description keeps its
+ * newlines (`white-space: pre-wrap`). If a field is absent the panel says so instead of
+ * inventing a value, because an invented value would look like card text and stop being
+ * distinguishable from it.
+ *
+ * The metadata block under the text is *about* the artifact (directory, hash, whether this
+ * read created it), which is why it is separated from the card's own fields.
+ */
+import type { ReactNode } from 'react';
+
+import type { CharacterCardReport, CharacterCardView } from './client';
+import { createdByLabel } from './errors';
+import type { CardDetailState } from './useCards';
+import { BackpressureCard, FailureCard } from '../pages/panelStates';
+
+export interface CardDetailProps {
+  readonly state: CardDetailState;
+  readonly onReload: () => void;
+}
+
+export function CardDetail({ state, onReload }: CardDetailProps) {
+  return (
+    <div className="cards__detail" data-testid="cards-detail">
+      {state.status === 'idle' ? (
+        <p className="hint" data-testid="cards-detail-idle">
+          从左边选一张卡片，看它的全文。
+        </p>
+      ) : null}
+      {state.status === 'loading' ? (
+        <p className="panel__state" data-testid="cards-detail-loading" aria-live="polite">
+          正在读取卡片全文…
+        </p>
+      ) : null}
+      {state.status === 'backpressure' ? (
+        <BackpressureCard panel="cards-detail" failure={state.failure} onReload={onReload} />
+      ) : null}
+      {state.status === 'error' ? (
+        <FailureCard panel="cards-detail" failure={state.failure} onReload={onReload} />
+      ) : null}
+      {state.status === 'ready' ? <CardBody view={state.view} /> : null}
+    </div>
+  );
+}
+
+function CardBody({ view }: { readonly view: CharacterCardView }) {
+  const { card, report } = view;
+
+  return (
+    <article className="card-detail" data-testid="card-detail" data-card-id={card.card_id}>
+      <h3 data-testid="card-detail-name">{card.name}</h3>
+
+      <dl className="facts">
+        <FactRow label="称号/原型">
+          <span data-testid="card-detail-epithet">
+            {card.epithet === null ? '（没有称号）' : card.epithet}
+          </span>
+        </FactRow>
+        <FactRow label="创建来源">
+          <span data-testid="card-detail-created-by">
+            {createdByLabel(card.created_by)}（<code>{card.created_by}</code>）
+          </span>
+        </FactRow>
+        <FactRow label="绑定人物">
+          <span data-testid="card-detail-being">
+            {card.being_id === null ? (
+              '未绑定人物'
+            ) : (
+              <code className="facts__path">{card.being_id}</code>
+            )}
+          </span>
+        </FactRow>
+        <FactRow label="card_id">
+          <code className="facts__path" data-testid="card-detail-card-id">
+            {card.card_id}
+          </code>
+        </FactRow>
+        <FactRow label="schema_version">
+          <span className="facts__u64" data-testid="card-detail-schema-version">
+            {card.schema_version}
+          </span>
+        </FactRow>
+      </dl>
+
+      <h4>正文</h4>
+      <p className="card-detail__description" data-testid="card-detail-description">
+        {card.description}
+      </p>
+      <p className="hint" data-testid="card-detail-verbatim-note">
+        以上正文逐字来自卡片文件，不截断、不改写、不补全。
+      </p>
+
+      <h4>标签</h4>
+      {card.tags.length === 0 ? (
+        <p className="hint" data-testid="card-detail-no-tags">
+          这张卡片没有标签。
+        </p>
+      ) : (
+        <ul className="card-detail__tags" data-testid="card-detail-tags">
+          {card.tags.map((tag) => (
+            <li key={tag}>
+              <code>{tag}</code>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <ReportFacts report={report} />
+    </article>
+  );
+}
+
+function ReportFacts({ report }: { readonly report: CharacterCardReport }) {
+  return (
+    <>
+      <h4>这份导出物</h4>
+      <dl className="facts" data-testid="card-detail-report">
+        <FactRow label="export_kind">
+          <code data-testid="card-detail-export-kind">{report.export_kind}</code>
+        </FactRow>
+        <FactRow label="directory">
+          <code className="facts__path" data-testid="card-detail-directory">
+            {report.directory}
+          </code>
+        </FactRow>
+        <FactRow label="content_hash">
+          <code className="facts__path" data-testid="card-detail-content-hash">
+            {report.content_hash}
+          </code>
+        </FactRow>
+        <FactRow label="本次读取">
+          <span data-testid="card-detail-created">
+            {report.created ? '刚写入' : '已存在，内容一致'}
+          </span>
+        </FactRow>
+        <FactRow label="警告">
+          {report.warnings.length === 0 ? (
+            <span data-testid="card-detail-no-warnings">没有警告</span>
+          ) : (
+            <span data-testid="card-detail-warnings">
+              {report.warnings.map((warning) => (
+                <code key={warning} className="badge badge--warn">
+                  {warning}
+                </code>
+              ))}
+            </span>
+          )}
+        </FactRow>
+        <FactRow label="correlation id">
+          <code className="correlation__value" data-testid="card-detail-correlation">
+            {report.correlation_id}
+          </code>
+        </FactRow>
+      </dl>
+    </>
+  );
+}
+
+function FactRow({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+  return (
+    <div className="facts__row">
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}

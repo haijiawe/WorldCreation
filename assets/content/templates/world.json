@@ -1,0 +1,354 @@
+{
+  "archetypes": [
+    {
+      "archetype": "binary_star",
+      "climate_bias": {
+        "aridity_bp": 3500,
+        "base_temp_centi_c": 1800,
+        "forest_cover_bp": 3200,
+        "hydrosphere": "balanced",
+        "ice_cover_bp": 800,
+        "seasonality_bp": 6500
+      },
+      "meta_physics": {
+        "determinism": "statistical",
+        "element_count": 118,
+        "fate_anchors": false,
+        "gravity_bp": 12500,
+        "light_speed_bp": 10000,
+        "magic_essence_exists": false,
+        "magic_essence_probability_bp": 0,
+        "mana_conductivity_bp": 0,
+        "mana_decay_bp": 0,
+        "max_paradox_depth": 0
+      },
+      "meta_physics_ranges": {
+        "gravity_bp": {
+          "max": 15000,
+          "min": 10000
+        }
+      },
+      "name_zh": "双星世界",
+      "preset": {
+        "civilization_expected": false,
+        "sapient_species_count_mode": "fixed"
+      },
+      "resource_abundance_bp": 9000
+    },
+    {
+      "archetype": "custom",
+      "climate_bias": {
+        "aridity_bp": 3000,
+        "base_temp_centi_c": 1500,
+        "forest_cover_bp": 3000,
+        "hydrosphere": "balanced",
+        "ice_cover_bp": 500,
+        "seasonality_bp": 4000
+      },
+      "meta_physics": {
+        "determinism": "statistical",
+        "element_count": 118,
+        "fate_anchors": false,
+        "gravity_bp": 10000,
+        "light_speed_bp": 10000,
+        "magic_essence_exists": false,
+        "magic_essence_probability_bp": 0,
+        "mana_conductivity_bp": 0,
+        "mana_decay_bp": 0,
+        "max_paradox_depth": 0
+      },
+      "name_zh": "自定义世界",
+      "preset": {
+        "civilization_expected": true,
+        "sapient_species_count_mode": "fixed"
+      },
+      "resource_abundance_bp": 10000
+    },
+    {
+      "archetype": "desert_world",
+      "climate_bias": {
+        "aridity_bp": 8500,
+        "base_temp_centi_c": 3200,
+        "forest_cover_bp": 300,
+        "hydrosphere": "land_dominated",
+        "ice_cover_bp": 0,
+        "seasonality_bp": 5000
+      },
+      "meta_physics": {
+        "determinism": "statistical",
+        "element_count": 118,
+        "fate_anchors": false,
+        "gravity_bp": 10000,
+        "light_speed_bp": 10000,
+        "magic_essence_exists": false,
+        "magic_essence_probability_bp": 0,
+        "mana_conductivity_bp": 0,
+        "mana_decay_bp": 0,
+        "max_paradox_depth": 0
+      },
+      "name_zh": "沙漠世界",
+      "preset": {
+        "civilization_expected": false,
+        "sapient_species_count_mode": "fixed"
+      },
+      "resource_abundance_bp": 4000
+    },
+    {
+      "archetype": "dying_earth",
+      "climate_bias": {
+        "aridity_bp": 6500,
+        "base_temp_centi_c": 2200,
+        "forest_cover_bp": 1000,
+        "hydrosphere": "balanced",
+        "ice_cover_bp": 500,
+        "seasonality_bp": 6000
+      },
+      "meta_physics": {
+        "determinism": "fate_anchored",
+        "element_count": 118,
+        "fate_anchors": true,
+        "gravity_bp": 10000,
+        "light_speed_bp": 10000,
+        "magic_essence_exists": false,
+        "magic_essence_probability_bp": 5000,
+        "mana_conductivity_bp": 1500,
+        "mana_decay_bp": 0,
+        "max_paradox_depth": 0
+      },
+      "meta_physics_ranges": {
+        "mana_conductivity_bp": {
+          "max": 3000,
+          "min": 0
+        }
+      },
+      "name_zh": "垂死世界",
+      "preset": {
+        "civilization_expected": false,
+        "sapient_species_count_mode": "fixed"
+      },
+      "resource_abundance_bp": 3000
+    },
+    {
+      "archetype": "high_fantasy",
+      "climate_bias": {
+        "aridity_bp": 2500,
+        "base_temp_centi_c": 1600,
+        "forest_cover_bp": 4000,
+        "hydrosphere": "balanced",
+        "ice_cover_bp": 500,
+        "seasonality_bp": 3500
+      },
+      "meta_physics": {
+        "determinism": "fate_anchored",
+        "element_count": 118,
+        "fate_anchors": true,
+        "gravity_bp": 10000,
+        "light_speed_bp": 10000,
+        "magic_essence_exists": true,
+        "magic_essence_probability_bp": 10000,
+        "mana_conductivity_bp": 7000,
+        "mana_decay_bp": 100,
+        "max_paradox_depth": 2
+      },
+      "meta_physics_ranges": {
+        "mana_conductivity_bp": {
+          "max": 9500,
+          "min": 6000
+        }
+      },
+      "name_zh": "高魔世界",
+      "preset": {
+        "civilization_expected": true,
+        "sapient_species_count_mode": "fixed"
+      },
+      "resource_abundance_bp": 11000
+    },
+    {
+      "archetype": "ice_world",
+      "climate_bias": {
+        "aridity_bp": 4000,
+        "base_temp_centi_c": -2500,
+        "forest_cover_bp": 800,
+        "hydrosphere": "balanced",
+        "ice_cover_bp": 7500,
+        "seasonality_bp": 5500
+      },
+      "meta_physics": {
+        "determinism": "statistical",
+        "element_count": 118,
+        "fate_anchors": false,
+        "gravity_bp": 10000,
+        "light_speed_bp": 10000,
+        "magic_essence_exists": false,
+        "magic_essence_probability_bp": 0,
+        "mana_conductivity_bp": 0,
+        "mana_decay_bp": 0,
+        "max_paradox_depth": 0
+      },
+      "name_zh": "冰封世界",
+      "preset": {
+        "civilization_expected": false,
+        "sapient_species_count_mode": "fixed"
+      },
+      "resource_abundance_bp": 3000
+    },
+    {
+      "archetype": "jungle_world",
+      "climate_bias": {
+        "aridity_bp": 1500,
+        "base_temp_centi_c": 2600,
+        "forest_cover_bp": 7500,
+        "hydrosphere": "balanced",
+        "ice_cover_bp": 0,
+        "seasonality_bp": 2000
+      },
+      "meta_physics": {
+        "determinism": "statistical",
+        "element_count": 118,
+        "fate_anchors": false,
+        "gravity_bp": 10000,
+        "light_speed_bp": 10000,
+        "magic_essence_exists": false,
+        "magic_essence_probability_bp": 0,
+        "mana_conductivity_bp": 0,
+        "mana_decay_bp": 0,
+        "max_paradox_depth": 0
+      },
+      "name_zh": "丛林世界",
+      "preset": {
+        "civilization_expected": true,
+        "sapient_species_count_mode": "fixed"
+      },
+      "resource_abundance_bp": 13000
+    },
+    {
+      "archetype": "low_fantasy",
+      "climate_bias": {
+        "aridity_bp": 3500,
+        "base_temp_centi_c": 1400,
+        "forest_cover_bp": 3000,
+        "hydrosphere": "balanced",
+        "ice_cover_bp": 1000,
+        "seasonality_bp": 4500
+      },
+      "meta_physics": {
+        "determinism": "fate_anchored",
+        "element_count": 118,
+        "fate_anchors": true,
+        "gravity_bp": 10000,
+        "light_speed_bp": 10000,
+        "magic_essence_exists": true,
+        "magic_essence_probability_bp": 10000,
+        "mana_conductivity_bp": 1000,
+        "mana_decay_bp": 500,
+        "max_paradox_depth": 0
+      },
+      "meta_physics_ranges": {
+        "mana_conductivity_bp": {
+          "max": 2000,
+          "min": 500
+        }
+      },
+      "name_zh": "低魔世界",
+      "preset": {
+        "civilization_expected": true,
+        "sapient_species_count_mode": "fixed"
+      },
+      "resource_abundance_bp": 9500
+    },
+    {
+      "archetype": "ocean_world",
+      "climate_bias": {
+        "aridity_bp": 1000,
+        "base_temp_centi_c": 1700,
+        "forest_cover_bp": 1500,
+        "hydrosphere": "ocean_dominated",
+        "ice_cover_bp": 200,
+        "seasonality_bp": 2500
+      },
+      "meta_physics": {
+        "determinism": "statistical",
+        "element_count": 118,
+        "fate_anchors": false,
+        "gravity_bp": 10000,
+        "light_speed_bp": 10000,
+        "magic_essence_exists": false,
+        "magic_essence_probability_bp": 0,
+        "mana_conductivity_bp": 0,
+        "mana_decay_bp": 0,
+        "max_paradox_depth": 0
+      },
+      "name_zh": "海洋世界",
+      "preset": {
+        "civilization_expected": false,
+        "sapient_species_count_mode": "fixed"
+      },
+      "resource_abundance_bp": 12000
+    },
+    {
+      "archetype": "realistic_earth",
+      "climate_bias": {
+        "aridity_bp": 3000,
+        "base_temp_centi_c": 1500,
+        "forest_cover_bp": 3100,
+        "hydrosphere": "balanced",
+        "ice_cover_bp": 700,
+        "seasonality_bp": 4000
+      },
+      "meta_physics": {
+        "determinism": "statistical",
+        "element_count": 118,
+        "fate_anchors": false,
+        "gravity_bp": 10000,
+        "light_speed_bp": 10000,
+        "magic_essence_exists": false,
+        "magic_essence_probability_bp": 0,
+        "mana_conductivity_bp": 0,
+        "mana_decay_bp": 0,
+        "max_paradox_depth": 0
+      },
+      "name_zh": "类地世界",
+      "preset": {
+        "civilization_expected": true,
+        "sapient_species_count_mode": "fixed"
+      },
+      "resource_abundance_bp": 10000
+    },
+    {
+      "archetype": "science_fiction",
+      "climate_bias": {
+        "aridity_bp": 3000,
+        "base_temp_centi_c": 1500,
+        "forest_cover_bp": 2500,
+        "hydrosphere": "balanced",
+        "ice_cover_bp": 500,
+        "seasonality_bp": 3000
+      },
+      "meta_physics": {
+        "determinism": "statistical",
+        "element_count": 175,
+        "fate_anchors": false,
+        "gravity_bp": 10000,
+        "light_speed_bp": 10000,
+        "magic_essence_exists": false,
+        "magic_essence_probability_bp": 0,
+        "mana_conductivity_bp": 0,
+        "mana_decay_bp": 0,
+        "max_paradox_depth": 0
+      },
+      "meta_physics_ranges": {
+        "element_count": {
+          "max": 199,
+          "min": 150
+        }
+      },
+      "name_zh": "科幻世界",
+      "preset": {
+        "civilization_expected": true,
+        "sapient_species_count_mode": "fixed"
+      },
+      "resource_abundance_bp": 10500
+    }
+  ],
+  "dataset_version": 1
+}

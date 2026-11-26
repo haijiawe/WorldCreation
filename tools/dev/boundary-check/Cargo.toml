@@ -1,0 +1,14 @@
+[package]
+name = "boundary-check"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+# `assets/content/manifest.json` records sha256 digests (not blake3), so the
+# content-asset extension needs a sha256 implementation. Pinned here rather than
+# in the workspace table: only this dev tool needs it.
+sha2 = "0.11.1"

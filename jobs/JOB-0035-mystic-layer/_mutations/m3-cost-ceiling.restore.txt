@@ -1,0 +1,6 @@
+file: crates/fate-engine/src/mystic/cultivation.rs
+before_sha256: 05f22db027f79dafc7c2c58c15294759c5d8ee75ec962b20ad9a237bc9f4622b
+mutated_sha256: 322ce3ef1570888e6e3e3ed67b2066fa5b732701d51d16fef2c2c6aa17077a3a
+after_sha256: 05f22db027f79dafc7c2c58c15294759c5d8ee75ec962b20ad9a237bc9f4622b
+byte_identical: True
+restored: True

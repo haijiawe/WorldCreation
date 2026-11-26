@@ -1,0 +1,45 @@
+/*
+ * Agent 栏专用样式。
+ *
+ * 只补 `styles.css` 里还没有的三样东西：
+ *  1. 收起后竖排轨道上的待批徽章（`.dock__rail-badge`）——收起的栏也必须能回答「有几条在等人」，
+ *     否则收起来就等于把待办藏了；
+ *  2. 进行中文案（`.dock__running`）；
+ *  3. 「这一栏做不到什么」改成 `<details>` 之后的摘要与正文间距。
+ */
+
+/* 收起后徽章要压在竖排文字下面，并且用警示色——它是这条窄边上唯一的数字。 */
+.dock__rail-badge {
+  margin-top: 6px;
+  background: var(--color-warn-fill);
+  color: var(--color-warn-ink);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.dock__running {
+  margin: 0;
+  color: var(--color-accent);
+}
+
+/* details 默认收起：说明是「需要时才读」的背景，不该占着栏的常驻高度。 */
+.dock__section--note > summary {
+  cursor: pointer;
+  user-select: none;
+}
+
+.dock__section--note > summary:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.dock__section--note > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.dock__section--note p {
+  margin: 0;
+}

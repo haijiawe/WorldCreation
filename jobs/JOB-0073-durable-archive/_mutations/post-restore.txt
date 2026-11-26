@@ -1,0 +1,21 @@
+
+running 13 tests
+test the_default_kind_survives_a_world_that_never_classified_it ... ok
+test a_log_under_budget_is_untouched ... ok
+test pruning_filters_and_never_renumbers ... ok
+test the_plan_predicts_what_prune_does_not_just_how_much ... ok
+test a_second_prune_is_a_noop ... ok
+test the_budget_keeps_the_newest_of_each_derived_kind ... ok
+test a_durable_fact_survives_any_budget ... ok
+test a_failed_archive_write_leaves_the_world_untouched ... ok
+test the_session_archives_the_oldest_durable_events_before_saving ... ok
+test a_lost_archived_record_stops_replay ... ok
+test settle_archive_reconstructs_the_state_a_save_persisted ... ok
+test a_real_world_loses_most_of_its_log_and_no_history ... ok
+test the_session_prunes_and_a_driven_session_stays_bounded ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.10s
+
+   Compiling world-sim v0.1.0 (D:\WorldCreation\crates\world-sim)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.84s
+     Running tests\retention.rs (.tmp\target-main\debug\deps\retention-89b190015031e6a6.exe)

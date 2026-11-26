@@ -1,0 +1,60 @@
+$ C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\python.exe -m worldcreation_training plan-export --dataset D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\dataset --base-model qwen2.5-7b-instruct --out D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\plan-b --json
+[exit code: 0]
+{
+  "schema_version": 1,
+  "plan_hash": "44db3fd9d5c27dcd443060635e95569ba002404d6fc3a3e84503983bc2b0ba5e",
+  "base_model": "qwen2.5-7b-instruct",
+  "dataset": {
+    "name": "dataset",
+    "dataset_hash": "025456ca19ed13e50d5ab2f52150188a82f1d9c2cbc32970870341688733f952",
+    "sample_count": 120,
+    "split_counts": {
+      "train": 80,
+      "eval": 40
+    }
+  },
+  "method": "sft-lora",
+  "lora": {
+    "r": 16,
+    "alpha": 32,
+    "dropout": 0.05,
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj"
+    ]
+  },
+  "training": {
+    "epochs": 3,
+    "micro_batch_size": 1,
+    "gradient_accumulation_steps": 8,
+    "learning_rate": 0.0002,
+    "warmup_ratio": 0.03,
+    "max_seq_len": 2048,
+    "seed": 42,
+    "bf16": true,
+    "gradient_checkpointing": true
+  },
+  "schedule": {
+    "micro_batch_size": 1,
+    "gradient_accumulation_steps": 8,
+    "effective_batch_size": 8,
+    "world_size": 1,
+    "steps_per_epoch": 10,
+    "total_steps": 30,
+    "warmup_steps": 0,
+    "eval_every_steps": 10,
+    "checkpoint_every_steps": 10
+  },
+  "estimate": {
+    "params_billions": 7.0,
+    "estimated_vram_gib": 5.86,
+    "estimated_step_seconds": 0.865,
+    "estimated_total_hours": 0.007208
+  },
+  "created_by": {
+    "tool": "worldcreation-training",
+    "schema_version": 1
+  }
+}

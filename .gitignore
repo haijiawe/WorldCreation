@@ -1,0 +1,39 @@
+# Rust
+/target
+/agent-target
+/.tmp
+**/target/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Desktop build output
+apps/studio/src-tauri/gen/
+
+# Test artifacts
+/playwright-report/
+/test-results/
+coverage/
+
+# Local logs and scratch
+*.log
+/scratch/
+.DS_Store
+Thumbs.db
+
+# Local env
+.env
+.env.local
+
+# Python caches from job tooling and services/training
+# 说明：.ruff_cache/ 与 .pytest_cache/ 会自带 .gitignore（内容为 *），
+# 这里显式写出，避免依赖工具生成的隐式忽略规则。
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+.venv/

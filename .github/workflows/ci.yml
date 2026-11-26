@@ -1,0 +1,298 @@
+# Continuous integration for WorldCreation.
+#
+# Design constraints this file respects (see AGENTS.md and docs/04-contracts-and-verification.md §9):
+#   * every job fails loudly — no job is allowed to pass while checking nothing, because a
+#     green check that proves nothing is worse than a red one;
+#   * the checks are the same checks humans run (`just check-generated`, `just check-boundaries`,
+#     tests/smoke/e2e-smoke.ps1) rather than CI-only re-implementations, so there is exactly one
+#     authoritative definition of each rule;
+#   * the Rust workspace at the repo root is pure (serde/serde_json/thiserror only), so
+#     fmt/clippy/test run on ubuntu-latest; the desktop host is a separate cargo workspace
+#     (apps/studio/src-tauri) and is built only in the Windows job;
+#   * nothing here depends on a developer's private cargo registry mirror (rsproxy-sparse and
+#     friends), and nothing breaks for a developer who has one in ~/.cargo/config.toml.
+#
+# Job map:
+#   rust        root cargo workspace: rustfmt --check, clippy -D warnings, cargo test
+#   node        pnpm workspace: frozen install, guarded typecheck/lint/test
+#   contracts   generated TS contracts are current (hand-edited generated files fail)
+#   boundaries  machine-checked dependency/directory rules
+#   desktop     windows-latest: build the Tauri host and run the real desktop E2E smoke test
+#
+# UNVERIFIED ON THIS MACHINE (the repo has no commit yet, so GitHub has never run this):
+#   * that ubuntu-latest provides `pwsh` and that `just` runs its pwsh recipes there;
+#   * that windows-latest has an interactive desktop session (Tauri needs one to create a
+#     window) and a WebView2 runtime;
+#   * that the pinned third-party actions behave as documented.
+# These are asserted/observed at run time, and each one fails loudly rather than silently.
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Superseded runs on the same ref are cancelled: CI feedback latency matters more than
+# finishing a run whose result is already obsolete.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: '1'
+  # Incremental artifacts are useless across CI runs and only bloat the cache.
+  CARGO_INCREMENTAL: '0'
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Rust: the root workspace only. apps/studio/src-tauri is a separate cargo
+  # workspace (deliberate, see its Cargo.toml), so it is never resolved here —
+  # this job must keep working on a machine without a Tauri/WebView2 SDK.
+  # ---------------------------------------------------------------------------
+  rust:
+    name: rust (fmt, clippy, test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the pinned toolchain from rust-toolchain.toml
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          components: rustfmt, clippy
+          cache: false
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: rust-ubuntu
+
+      - name: Toolchain matches rust-toolchain.toml
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A silently-floating toolchain would make local and CI results diverge.
+          want="$(sed -n 's/^channel[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' rust-toolchain.toml)"
+          got="$(rustc --version | awk '{print $2}')"
+          echo "rust-toolchain.toml: '${want}' | rustc: '${got}'"
+          if [ -z "${want}" ] || [ "${want}" != "${got}" ]; then
+            echo "::error::rustc ${got} does not match the pinned channel '${want}' in rust-toolchain.toml"
+            exit 1
+          fi
+
+      - name: CI builds against the public registry, not a committed mirror
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Some developer machines redirect crates.io to a mirror (rsproxy-sparse). A
+          # *committed* source replacement would make CI depend on that third party, so it
+          # is rejected here. A per-user ~/.cargo/config.toml is not in the repo and CI
+          # never sees it, so developers who use a mirror are unaffected.
+          shopt -s nullglob
+          for candidate in .cargo/config.toml .cargo/config; do
+            [ -f "${candidate}" ] || continue
+            if grep -Eq 'replace-with|rsproxy|registry\.(mirror|index)' "${candidate}"; then
+              echo "::error file=${candidate}::this file redirects the cargo registry; CI must build against the public registry"
+              exit 1
+            fi
+          done
+          echo 'no committed cargo registry mirror'
+
+      - name: rustfmt
+        run: cargo fmt --all --check
+
+      - name: clippy (-D warnings)
+        run: cargo clippy --all-targets --all-features -- -D warnings
+
+      - name: cargo test
+        run: cargo test --all-targets
+
+  # ---------------------------------------------------------------------------
+  # Node/TS: the pnpm workspace (apps/studio, packages/contracts).
+  # ---------------------------------------------------------------------------
+  node:
+    name: node (typecheck, lint, test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm (version comes from package.json "packageManager")
+        uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Assert the workspace scripts exist before running them
+        run: node .github/scripts/assert-workspace-scripts.mjs typecheck lint test
+
+      # Each of these is checked above first: `pnpm -r run <missing>` exits 0 and would
+      # otherwise turn a deleted script into a green CI job.
+      - run: pnpm -r run typecheck
+      - run: pnpm -r run lint
+      - run: pnpm -r run test
+
+  # ---------------------------------------------------------------------------
+  # Generated contracts: re-generate from the Rust DTOs and require a byte-identical
+  # result. This is what makes hand-editing a generated TS file fail CI.
+  # Runs the repo recipe instead of re-implementing the diff, so CI and `just
+  # check-generated` cannot drift apart.
+  # ---------------------------------------------------------------------------
+  contracts:
+    name: contracts (generated artifacts are current)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the pinned toolchain from rust-toolchain.toml
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          cache: false
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: rust-ubuntu
+
+      - uses: extractions/setup-just@v3
+
+      - name: Preflight (just, pwsh, git, cargo)
+        shell: bash
+        run: |
+          set -euo pipefail
+          # `just` runs its recipes through pwsh (see justfile `set shell`), so a missing
+          # pwsh would otherwise fail in a confusing way inside the recipe.
+          for tool in just pwsh git cargo; do
+            if ! command -v "${tool}" >/dev/null 2>&1; then
+              echo "::error::${tool} is required by 'just check-generated' but is not on PATH"
+              exit 1
+            fi
+          done
+
+      - name: just check-generated
+        run: just check-generated
+
+  # ---------------------------------------------------------------------------
+  # Dependency boundaries: the machine-checked rules from docs/dependency-rules.json.
+  # This job is a real gate, not a formality: tools/dev/boundary-check enforces the
+  # documented module graph. When it reports a violation the job goes red on purpose;
+  # fix the dependency or amend the rules — never delete the step.
+  # ---------------------------------------------------------------------------
+  boundaries:
+    name: boundaries (dependency rules)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the pinned toolchain from rust-toolchain.toml
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          cache: false
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: rust-ubuntu
+
+      - uses: extractions/setup-just@v3
+
+      - name: Preflight (just, pwsh, cargo)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for tool in just pwsh cargo; do
+            if ! command -v "${tool}" >/dev/null 2>&1; then
+              echo "::error::${tool} is required by 'just check-boundaries' but is not on PATH"
+              exit 1
+            fi
+          done
+
+      - name: just check-boundaries
+        run: just check-boundaries
+
+  # ---------------------------------------------------------------------------
+  # Desktop: the only job that runs the real application.
+  #
+  # This job is also the one that would expose a faked E2E. Everything else in CI can be
+  # green while the app is broken — a component test with a mocked IPC bridge, a
+  # screenshot, or a browser download proves none of what this job proves. Here the built
+  # Tauri executable must start, create and show a window, print the readiness line with a
+  # correlation id, complete a real WebView2 -> IPC -> Rust `get_app_info` round-trip, and
+  # shut down cleanly with exit 0 (see tests/smoke/e2e-smoke.ps1 and tests/smoke/README.md).
+  #
+  # A desktop session is REQUIRED: Tauri cannot show a window without one, and the smoke
+  # test fails (exit 1, host code 10) rather than skipping. GitHub's windows-latest runner
+  # is expected to provide an interactive session and the WebView2 runtime; if a runner is
+  # ever truly headless, this job goes red and must not be "fixed" by weakening the test.
+  # ---------------------------------------------------------------------------
+  desktop:
+    name: desktop (build + real E2E smoke)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      WORLDCREATION_LOG_LEVEL: info
+      # Keep the host's own startup watchdog well below the smoke test's budget, so a stuck
+      # startup self-diagnoses (host exit code 11) instead of ending in a bare timeout.
+      WORLDCREATION_STARTUP_TIMEOUT_MS: '60000'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm (version comes from package.json "packageManager")
+        uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install the pinned toolchain from rust-toolchain.toml
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          cache: false
+
+      - name: Cache the desktop cargo workspace
+        uses: Swatinem/rust-cache@v2
+        with:
+          # apps/studio/src-tauri is its own cargo workspace (see its Cargo.toml), so it
+          # needs its own cache target; the root layer would cache the wrong thing.
+          workspaces: 'apps/studio/src-tauri -> target'
+          shared-key: rust-windows-desktop
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Report the desktop session and WebView2 (diagnostics, not a gate)
+        shell: pwsh
+        run: |
+          # Printed before the build so a headless runner is obvious in the log. The smoke
+          # test itself is the gate: it needs a window, not merely a runtime directory.
+          $sessionId = (Get-Process -Id $PID).SessionId
+          "runner session id: $sessionId (0 means a services session with no desktop; the smoke test will fail)"
+          $webview = Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue
+          if ($webview) { "WebView2 runtime: $($webview.pv)" } else { "WebView2 runtime: not found in the usual registry location" }
+
+      - name: Build the desktop app and run the E2E smoke test
+        shell: pwsh
+        # -Build compiles the debug host (--no-bundle) via the Tauri CLI, then the script
+        # launches it. The budget covers a cold cargo build plus a cold app start.
+        run: pwsh -NoProfile -File tests/smoke/e2e-smoke.ps1 -Build -TimeoutSeconds 300
+
+      - name: Upload smoke logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-smoke-logs
+          path: .tmp/smoke/*.log
+          if-no-files-found: warn

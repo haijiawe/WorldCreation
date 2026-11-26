@@ -1,0 +1,55 @@
+[package]
+name = "app-api"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+world-domain = { path = "../world-domain" }
+# JOB-0095: the composition root compiles the content pack into the world catalogue
+# (`WorldState.material.catalog`), so generation and the frozen definitions cannot disagree.
+world-content = { path = "../world-content" }
+world-sim = { path = "../world-sim" }
+# The star map (§4.3) reads the universe index. `docs/dependency-rules.json` already
+# allows this edge for app-api; the map composes the generator the same way the
+# session composes the simulator.
+world-gen = { path = "../world-gen" }
+# The composition root owns the save-index catalog: listing a world needs the on-disk
+# index, and `docs/dependency-rules.json` already allows this edge for app-api.
+world-store = { path = "../world-store" }
+# `materialise` states a world's content identity as `blake3(postcard(output))` — the same
+# hash `world-sim` and `world-store` take for a state and a payload, from the same workspace
+# pin. Nothing else in this crate hashes anything.
+blake3 = { workspace = true }
+# §4.6: the AI decision layer and its transport. `world-ai` is synchronous and IO-free;
+# `model-client` is the port kind it is driven through. This crate is the only place the
+# two meet, which is what keeps the simulator free of both.
+world-ai = { path = "../world-ai" }
+model-client = { path = "../model-client" }
+# CAP-097: a fate chart is a *derived view* over a being, so the export layer computes it
+# here instead of asking the store to persist it. `docs/dependency-rules.json` already
+# allows this edge for app-api; fate-engine stays IO-free and clock-free, which is what
+# makes the exported bytes reproducible.
+fate-engine = { path = "../fate-engine" }
+# OPEN-22 (docs/09): app-api is the one place an agent runtime meets the product.
+# The edge is already declared in docs/dependency-rules.json, and it is one-way on
+# purpose: agent-runtime may not depend on anything in the product, so the narrow
+# interface lives here (src/approval.rs) rather than there.
+agent-runtime = { path = "../agent-runtime" }
+# §4.6: the one asynchronous thing in the workspace gets its own thread with a
+# current-thread runtime. `rt` builds it, `sync` is the inbox channel, `time` is the
+# per-request deadline that stops a hung backend from pinning a task forever. No reactor
+# (`net`) is requested here: this crate never opens a socket, and a port that needs one
+# brings it in itself.
+tokio = { version = "1", features = ["rt", "sync", "time"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+ts-rs = { version = "12.0.1", features = ["serde-json-impl"] }
+
+[dev-dependencies]
+# The integration tests implement `ModelPort`, whose trait is declared with
+# `#[async_trait]`; implementing it without the macro would mean spelling out the boxed
+# future by hand and tracking model-client's desugaring.
+async-trait = "0.1"

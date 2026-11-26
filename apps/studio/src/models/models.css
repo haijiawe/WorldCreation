@@ -1,0 +1,246 @@
+/*
+ * 模型页的样式。
+ *
+ * 这里只放 models/ 内部的样式：离线横幅、停滞提示、以及「模型库」两栏
+ * （已安装 / 可下载）。全局令牌（--color-*、--radius、--font-*）来自
+ * src/styles.css，本文件不重新定义它们。
+ */
+
+/* -------------------------------------------------------------- 离线横幅 */
+
+/*
+ * 离线不是错误：它是一条状态横幅。所以用警示色而不是危险红 —— 没有网络并不
+ * 意味着哪里坏了，只是现在不该按下开始。
+ */
+.model-offline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-warn);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: color-mix(in srgb, var(--color-panel) 88%, black);
+  font-size: var(--text-base);
+}
+
+.model-offline strong {
+  color: var(--color-warn);
+}
+
+/* -------------------------------------------------------------- 停滞提示 */
+
+/*
+ * 停滞与失败分开：进度条停在同一格既可能是慢链路，也可能是卡死。这里只提示，
+ * 不自动取消 —— 自动放弃一个传了 3 GB 的下载比多等一会儿更糟。
+ */
+.model-stalled {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 8px 12px;
+  border: 1px dashed color-mix(in srgb, var(--color-warn) 60%, var(--color-border));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--color-warn) 8%, transparent);
+  font-size: var(--text-sm);
+}
+
+/* --------------------------------------------------------------- 模型库 */
+
+/*
+ * 两栏：左边是「已经在这一台机器上」的东西，右边是「还能下的东西」。窄窗口
+ * 折成一栏，顺序不变 —— 先看到已有的，再看到可加的。
+ */
+.model-library {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+  margin: 14px 0 0;
+}
+
+.model-library__column {
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--color-panel) 88%, black);
+  /* 一栏里的文件名可以很长；不给最小宽度上限，长名字会把两栏挤成一条缝。 */
+  min-width: 0;
+}
+
+.model-library__column h3 {
+  margin: 0 0 4px;
+  font-size: var(--text-md);
+}
+
+/* 栏头的说明行：写清这一栏的数字从哪来，避免被当成宿主的模型目录。 */
+.model-library__hint {
+  margin: 0 0 8px;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+}
+
+.model-library__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 一条模型：名字占满一行，元信息在第二行等宽显示，便于纵向对比。 */
+.model-library__item {
+  padding: 8px 0;
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+}
+
+.model-library__item:first-child {
+  border-top: 0;
+}
+
+/*
+ * 文件名可以长到一百多个字符（`qwen2.5-coder-32b-instruct-q4_k_m-00001-of-00004.gguf`）。
+ * 允许任意位置换行而不是 `ellipsis`：名字是用来核对「下的是不是这一个」的证据，截断
+ * 掉尾部正好把最关键的部分藏起来。`title` 只是鼠标悬停时的第二通道。
+ */
+.model-library__name {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.model-library__meta {
+  margin: 4px 0 0;
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* 落盘路径：比其它元信息更容易更长，单独一条规则便于以后只改路径不碰别的。 */
+.model-library__path {
+  color: var(--color-muted);
+  opacity: 0.9;
+}
+
+/* 条目状态：成功用正文色，失败用危险色，其余用次要色，靠颜色区分而不靠图标。 */
+.model-library__status {
+  margin: 4px 0 0;
+  font-size: var(--text-sm);
+}
+
+.model-library__status--done {
+  color: var(--color-accent);
+}
+
+.model-library__status--failed {
+  color: var(--color-danger);
+}
+
+.model-library__actions {
+  margin-top: 6px;
+}
+
+/* 表单元信息行：地址很长，独占一行并允许换行。 */
+.model-download__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+
+/* 输入框本身也允许收缩：`input` 的默认固有宽度会把 grid 列顶开。 */
+.model-download__row input {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: var(--font-mono);
+}
+
+.model-download__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.model-download__state {
+  margin: 8px 0 4px;
+  font-weight: 600;
+}
+
+.model-download__bar {
+  width: 100%;
+  height: 8px;
+}
+
+.model-download__progress {
+  margin: 6px 0;
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------- 成功结果清单 */
+
+/*
+ * 成功清单是「磁盘上真的落了东西」的证据：左边是字段名，右边是值。值一律等宽、
+ * 右对齐、允许断行 —— 一个 64 位的 sha256 在某些字体下会宽到把整块撑出面板。
+ */
+.model-download__result {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 10px 0;
+  font-size: var(--text-sm);
+}
+
+.model-download__result dt {
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.model-download__result dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* 字节数这类纯数字右对齐：上下几行的位数才能对齐着读。 */
+.model-download__result dd.model-download__num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* 失败块里的 correlation id：一长串十六进制，断行比撑破面板重要。 */
+.model-download__id {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* ------------------------------------------------------------- 面板本身 */
+
+/*
+ * 这个面板把四件事塞在一起：下载表单、轮询进度、模型库、操作日志。前三块各自只带自己的
+ * 上下边距，连起来读像一整段；所以用一条发丝线标出「模型库」这一段的起点。
+ *
+ * min-width: 0 是必须的：模型文件名能到一百多个字符，面板作为 grid/flex 子项时默认的
+ * min-width:auto 会让整页被一个文件名顶宽（与 .model-library__column 同一条理由）。
+ */
+.model-panel {
+  min-width: 0;
+}
+
+.model-panel > .model-library {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border-soft);
+}

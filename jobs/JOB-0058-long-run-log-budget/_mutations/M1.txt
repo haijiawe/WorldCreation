@@ -1,0 +1,37 @@
+
+running 3 tests
+test a_short_run_is_bounded_in_absolute_terms ... FAILED
+test the_peak_is_one_day_above_the_kept_count ... FAILED
+test the_log_stops_growing_with_the_tick_count ... FAILED
+
+failures:
+
+---- a_short_run_is_bounded_in_absolute_terms stdout ----
+
+thread 'a_short_run_is_bounded_in_absolute_terms' (2796) panicked at tests\budget.rs:79:5:
+1,000 ticks kept 5509 events; the budget this harness is supposed to hold is a few thousand
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- the_peak_is_one_day_above_the_kept_count stdout ----
+
+thread 'the_peak_is_one_day_above_the_kept_count' (29860) panicked at tests\budget.rs:100:5:
+the peak sat 0 events above the kept count; the budget prunes once a game day
+
+---- the_log_stops_growing_with_the_tick_count stdout ----
+
+thread 'the_log_stops_growing_with_the_tick_count' (26664) panicked at tests\budget.rs:64:5:
+eight times the ticks kept 21134 events against 2857 — the log is growing with the clock
+
+
+failures:
+    a_short_run_is_bounded_in_absolute_terms
+    the_log_stops_growing_with_the_tick_count
+    the_peak_is_one_day_above_the_kept_count
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.01s
+
+   Compiling worldctl v0.1.0 (D:\WorldCreation\tools\dev\worldctl)
+   Compiling population-baseline v0.0.0 (D:\WorldCreation\tests\population)
+    Finished `test` profile [optimized + debuginfo] target(s) in 2.90s
+     Running tests\budget.rs (.tmp\target-population\debug\deps\budget-2c7ef39f80246f2b.exe)
+error: test failed, to rerun pass `--test budget`

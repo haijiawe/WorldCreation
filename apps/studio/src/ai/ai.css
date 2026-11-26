@@ -1,0 +1,91 @@
+/*
+ * AI 面板专用样式：模型状态仪表。
+ *
+ * 条长只表示「在一个能算出来的分母里的占比」，所以配色只用来分组，不用来表示"危险程度"——
+ * 队列深度高不等于有病，被拒比例高才值得看。危险色只留给被拒与被丢弃。
+ */
+
+.aig {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+
+.aig__meter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+
+.aig__meter-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.aig__meter-label {
+  font-size: var(--text-2xs);
+  color: var(--color-muted);
+}
+
+.aig__meter-value {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  font-family: var(--font-mono);
+}
+
+.aig__bar {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.aig__bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 120ms linear;
+}
+
+.aig__meter[data-tone='accent'] .aig__bar-fill {
+  background: var(--color-accent-fill);
+}
+
+.aig__meter[data-tone='alive'] .aig__bar-fill {
+  background: var(--color-ok-fill);
+}
+
+.aig__meter[data-tone='warn'] .aig__bar-fill {
+  background: var(--color-warn-fill);
+}
+
+.aig__meter[data-tone='dead'] .aig__bar-fill {
+  background: var(--color-danger-fill);
+}
+
+.aig__meter[data-tone='dead'] .aig__meter-value {
+  color: var(--color-danger);
+}
+
+.aig__meter[data-tone='warn'] .aig__meter-value {
+  color: var(--color-warn);
+}
+
+/* 仪表下方的说明是这条条的「分母声明」，不能省，但也不该抢数字的注意力。 */
+.aig__meter-note {
+  margin: 0;
+  font-size: var(--text-2xs);
+  line-height: var(--leading-tight);
+}
+
+.aig__facts {
+  margin-top: var(--space-3);
+}

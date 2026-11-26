@@ -1,0 +1,4 @@
+file worldcreation_training/redact.py
+before 26e199943e142401b6f627a6874e29b9f7c0fbea1f571480faece27bc4b58767
+after  26e199943e142401b6f627a6874e29b9f7c0fbea1f571480faece27bc4b58767
+byte_identical True

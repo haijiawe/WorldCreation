@@ -1,0 +1,20 @@
+$ C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\python.exe -m worldcreation_training progress --help
+[exit code: 0]
+usage: worldcreation_training progress [-h] --total-steps TOTAL_STEPS
+                                       [--step STEP]
+                                       [--seconds-per-step SECONDS_PER_STEP]
+                                       [--cancel CANCEL]
+                                       [--after-cancel {none,acknowledge,advance}]
+                                       [--json]
+
+options:
+  -h, --help            show this help message and exit
+  --total-steps TOTAL_STEPS
+  --step STEP           advance this many steps (default 0)
+  --seconds-per-step SECONDS_PER_STEP
+                        measured per-step cost; omit to get an honest null ETA
+  --cancel CANCEL       request a cancel with this reason
+  --after-cancel {none,acknowledge,advance}
+                        what to do after a cancel request (advance proves the
+                        refusal)
+  --json                print JSON

@@ -1,0 +1,24 @@
+[package]
+name = "world-golden"
+description = "Committed golden of the postcard bytes world-gen produces for every archetype and a fixed seed set."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "world-golden"
+path = "src/main.rs"
+
+[dependencies]
+world-gen = { path = "../../crates/world-gen" }
+world-domain = { path = "../../crates/world-domain" }
+world-content = { path = "../../crates/world-content" }
+world-rng = { path = "../../crates/world-rng" }
+blake3 = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# Same exact pin as `crates/world-sim` and `crates/world-store`: the golden pins
+# postcard's byte layout, so a different postcard version would change every
+# digest in this file without changing a single world.
+postcard = { version = "=1.1.3", default-features = false, features = ["alloc"] }

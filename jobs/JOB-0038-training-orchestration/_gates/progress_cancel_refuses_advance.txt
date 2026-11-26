@@ -1,0 +1,3 @@
+$ C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\python.exe -m worldcreation_training progress --total-steps 30 --step 12 --cancel user pressed stop --after-cancel advance --json
+[exit code: 1]
+ERROR progress-cancelled: progress: cancelled; refusing to advance (cancel is one-way)

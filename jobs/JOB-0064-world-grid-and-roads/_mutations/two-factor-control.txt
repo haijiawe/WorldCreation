@@ -1,0 +1,11 @@
+trade_off    ordinal alive= 706 births=18 deaths=312 shipped=     0 | grid alive= 706 births=18 deaths=312 shipped=     0
+trade_on     ordinal alive= 874 births=65 deaths=191 shipped= 51181 | grid alive= 873 births=65 deaths=192 shipped= 51575
+movement_on  ordinal alive= 865 births=46 deaths=181 shipped= 51179 | grid alive= 856 births=43 deaths=187 shipped= 51453
+world_live   ordinal alive= 962 births= 9 deaths= 47 shipped= 52036 | grid alive= 961 births= 7 deaths= 46 shipped= 52416
+forage_only  ordinal alive= 907 births=36 deaths=129 shipped= 51418 | grid alive= 906 births=36 deaths=130 shipped= 51724
+seed 1: ordinal alive= 874 shipped= 51181 | grid alive= 873 shipped= 51575
+seed 2: ordinal alive= 836 shipped= 35250 | grid alive= 836 shipped= 36004
+seed 3: ordinal alive= 927 shipped= 77685 | grid alive= 928 shipped= 76825
+seed 4: ordinal alive= 731 shipped= 27665 | grid alive= 735 shipped= 27665
+seed 5: ordinal alive= 896 shipped= 61570 | grid alive= 896 shipped= 60675
+seed 6: ordinal alive= 837 shipped= 41848 | grid alive= 839 shipped= 42510

@@ -1,0 +1,4 @@
+seed=1 archetype=jungle_world systems=37 start_alive=24 start_stage=band locations=12 ticks=3000 capacity=10632 seats=660
+TRANSITION tick=73 day=3 stage=tribe alive=52 techs=2
+TRANSITION tick=793 day=33 stage=chiefdom alive=530 techs=4
+DONE seed=1 alive=687 peak=688 peak_tick=1105 births=669 deaths=6 stage=chiefdom techs=["fire", "agriculture", "metallurgy", "writing"] transitions=["73:tribe:52", "793:chiefdom:530"] wall=9.8s

@@ -1,0 +1,156 @@
+{
+  "archetype_patterns": {
+    "binary_star": [
+      "faction_civic",
+      "modern_compound",
+      "modern_plain",
+      "species_latin",
+      "star_designation"
+    ],
+    "custom": [
+      "archaic_court",
+      "archaic_epic",
+      "exotic_flowing",
+      "exotic_harsh",
+      "faction_civic",
+      "faction_martial",
+      "given_soft",
+      "modern_compound",
+      "modern_plain",
+      "place_short",
+      "settlement_trade",
+      "species_latin",
+      "star_designation"
+    ],
+    "desert_world": [
+      "exotic_flowing",
+      "exotic_harsh",
+      "faction_martial",
+      "modern_compound",
+      "place_short",
+      "species_latin",
+      "star_designation"
+    ],
+    "dying_earth": [
+      "archaic_epic",
+      "exotic_flowing",
+      "exotic_harsh",
+      "place_short",
+      "species_latin",
+      "star_designation"
+    ],
+    "high_fantasy": [
+      "archaic_court",
+      "archaic_epic",
+      "exotic_flowing",
+      "faction_martial",
+      "species_latin",
+      "star_designation"
+    ],
+    "ice_world": [
+      "archaic_court",
+      "archaic_epic",
+      "exotic_harsh",
+      "place_short",
+      "species_latin",
+      "star_designation"
+    ],
+    "jungle_world": [
+      "exotic_flowing",
+      "faction_civic",
+      "modern_compound",
+      "place_short",
+      "species_latin",
+      "star_designation"
+    ],
+    "low_fantasy": [
+      "archaic_court",
+      "modern_plain",
+      "place_short",
+      "species_latin",
+      "star_designation"
+    ],
+    "ocean_world": [
+      "exotic_flowing",
+      "faction_civic",
+      "modern_compound",
+      "place_short",
+      "species_latin",
+      "star_designation"
+    ],
+    "realistic_earth": [
+      "faction_civic",
+      "modern_compound",
+      "modern_plain",
+      "place_short",
+      "settlement_trade",
+      "species_latin",
+      "star_designation"
+    ],
+    "science_fiction": [
+      "faction_civic",
+      "modern_compound",
+      "modern_plain",
+      "settlement_trade",
+      "species_latin",
+      "star_designation"
+    ]
+  },
+  "channels": {
+    "faction_name": {
+      "max_syllables": 4,
+      "min_syllables": 2,
+      "pattern_ids": [
+        "archaic_court",
+        "archaic_epic",
+        "faction_civic",
+        "faction_martial"
+      ]
+    },
+    "personal_name": {
+      "max_syllables": 4,
+      "min_syllables": 2,
+      "pattern_ids": [
+        "archaic_court",
+        "exotic_flowing",
+        "given_soft",
+        "modern_plain"
+      ]
+    },
+    "place_name": {
+      "max_syllables": 4,
+      "min_syllables": 2,
+      "pattern_ids": [
+        "archaic_epic",
+        "modern_compound",
+        "place_short",
+        "settlement_trade"
+      ]
+    },
+    "species_name": {
+      "max_syllables": 4,
+      "min_syllables": 2,
+      "pattern_ids": [
+        "exotic_flowing",
+        "exotic_harsh",
+        "species_latin"
+      ]
+    },
+    "star_name": {
+      "max_syllables": 3,
+      "min_syllables": 2,
+      "pattern_ids": [
+        "modern_compound",
+        "star_designation"
+      ]
+    }
+  },
+  "dataset_version": 1,
+  "global_bounds": {
+    "max_chars": 32,
+    "max_syllables": 5,
+    "min_chars": 3,
+    "min_syllables": 2
+  },
+  "syllable_source": "names/syllables.json"
+}

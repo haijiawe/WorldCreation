@@ -1,0 +1,317 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://worldsim.local/schemas/run_report.schema.json",
+  "title": "worldsim-p0 run report",
+  "type": "object",
+  "required": [
+    "p0",
+    "watershed",
+    "determinism",
+    "tests"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "p0": {
+      "type": "object",
+      "required": [
+        "normal",
+        "drought",
+        "epidemic"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "normal": {
+          "$ref": "#/$defs/scenario_run"
+        },
+        "drought": {
+          "$ref": "#/$defs/scenario_run"
+        },
+        "epidemic": {
+          "$ref": "#/$defs/scenario_run"
+        }
+      }
+    },
+    "watershed": {
+      "$ref": "#/$defs/watershed"
+    },
+    "determinism": {
+      "type": "object",
+      "required": [
+        "same_seed_same_digest",
+        "same_seed_same_metrics",
+        "digest"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "same_seed_same_digest": {
+          "type": "boolean"
+        },
+        "same_seed_same_metrics": {
+          "type": "boolean"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        }
+      }
+    },
+    "tests": {
+      "type": "object",
+      "required": [
+        "count",
+        "status",
+        "command"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "status": {
+          "enum": [
+            "pass",
+            "fail",
+            "unverified"
+          ]
+        },
+        "command": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "scenario_run": {
+      "type": "object",
+      "required": [
+        "scenario",
+        "seed",
+        "days",
+        "metrics",
+        "ledger",
+        "budget",
+        "deterministic_digest",
+        "daily",
+        "npcs",
+        "market",
+        "events"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "scenario": {
+          "type": "string"
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "days": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "metrics": {
+          "type": "object",
+          "required": [
+            "alive",
+            "deaths",
+            "biomass",
+            "water",
+            "soil",
+            "money",
+            "mean_skill",
+            "min_grass",
+            "min_water",
+            "market_food",
+            "price_food",
+            "watershed_inflow"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "alive": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "deaths": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "biomass": {
+              "type": "number"
+            },
+            "water": {
+              "type": "number"
+            },
+            "soil": {
+              "type": "number"
+            },
+            "money": {
+              "type": "number"
+            },
+            "mean_skill": {
+              "type": "number"
+            },
+            "min_grass": {
+              "type": "number"
+            },
+            "min_water": {
+              "type": "number"
+            },
+            "market_food": {
+              "type": "number"
+            },
+            "price_food": {
+              "type": "number"
+            },
+            "watershed_inflow": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "ledger": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "budget": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "feedback": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "deterministic_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        },
+        "daily": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "npcs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "market": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "snapshot": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
+    "watershed": {
+      "type": "object",
+      "required": [
+        "area_km2",
+        "cells",
+        "rain_mm",
+        "runoff_mm",
+        "et_mm",
+        "infiltration_mm",
+        "soil_start_mm",
+        "soil_end_mm",
+        "soil_after_storm_mm",
+        "runoff_m3",
+        "average_flow_m3s",
+        "peak_flow_6h_m3s",
+        "river_depth_m",
+        "flood",
+        "water_balance_error_mm",
+        "state_hash",
+        "runoff_coeff"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "area_km2": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cells": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rain_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "runoff_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "et_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "infiltration_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "deep_percolation_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "soil_start_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "soil_end_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "soil_after_storm_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "runoff_m3": {
+          "type": "number",
+          "minimum": 0
+        },
+        "average_flow_m3s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "peak_flow_6h_m3s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "river_depth_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "flood": {
+          "type": "boolean"
+        },
+        "water_balance_error_mm": {
+          "type": "number"
+        },
+        "state_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        },
+        "runoff_coeff": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    }
+  }
+}

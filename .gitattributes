@@ -1,0 +1,22 @@
+# Normalize every text file to LF in the repository, independent of this machine's
+# core.autocrlf. The contract generator emits LF, and `just check-generated`
+# compares working-tree bytes, so a CRLF checkout would fail on a clean clone.
+* text=auto eol=lf
+
+# Windows scripts keep CRLF so they run in legacy hosts.
+*.ps1 text eol=crlf
+*.psm1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary artifacts must never be normalized.
+*.png binary
+*.jpg binary
+*.ico binary
+*.exe binary
+*.dll binary
+*.snap binary
+*.wcsnap binary
+*.wcin binary
+*.sqlite binary
+*.sqlite3 binary

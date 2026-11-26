@@ -1,0 +1,174 @@
+{
+  "dataset_version": 1,
+  "recipes": [
+    {
+      "id": 0,
+      "code": "milling",
+      "name_zh": "磨面",
+      "inputs": [
+        {
+          "good": 0,
+          "grams": 10
+        }
+      ],
+      "output": {
+        "good": 1,
+        "grams": 7
+      },
+      "labour": 2,
+      "per_ticks": 1
+    },
+    {
+      "id": 1,
+      "code": "baking",
+      "name_zh": "烤馒头",
+      "inputs": [
+        {
+          "good": 1,
+          "grams": 8
+        },
+        {
+          "good": 8,
+          "grams": 2
+        }
+      ],
+      "output": {
+        "good": 2,
+        "grams": 6
+      },
+      "labour": 2,
+      "per_ticks": 1
+    },
+    {
+      "id": 2,
+      "code": "noodle_making",
+      "name_zh": "擀面条",
+      "inputs": [
+        {
+          "good": 1,
+          "grams": 8
+        },
+        {
+          "good": 9,
+          "grams": 1
+        }
+      ],
+      "output": {
+        "good": 3,
+        "grams": 6
+      },
+      "labour": 2,
+      "per_ticks": 1
+    },
+    {
+      "id": 9,
+      "code": "weaving",
+      "name_zh": "织布",
+      "inputs": [
+        {
+          "good": 10,
+          "grams": 6
+        }
+      ],
+      "output": {
+        "good": 12,
+        "grams": 4
+      },
+      "labour": 2,
+      "per_ticks": 2
+    },
+    {
+      "id": 10,
+      "code": "tailoring",
+      "name_zh": "裁衣",
+      "inputs": [
+        {
+          "good": 12,
+          "grams": 4
+        }
+      ],
+      "output": {
+        "good": 13,
+        "grams": 3
+      },
+      "labour": 3,
+      "per_ticks": 3
+    },
+    {
+      "id": 11,
+      "code": "smelting",
+      "name_zh": "炼铁",
+      "inputs": [
+        {
+          "good": 16,
+          "grams": 10
+        },
+        {
+          "good": 25,
+          "grams": 4
+        }
+      ],
+      "output": {
+        "good": 17,
+        "grams": 5
+      },
+      "labour": 3,
+      "per_ticks": 2
+    },
+    {
+      "id": 12,
+      "code": "blacksmithing",
+      "name_zh": "打铁",
+      "inputs": [
+        {
+          "good": 17,
+          "grams": 5
+        },
+        {
+          "good": 25,
+          "grams": 2
+        }
+      ],
+      "output": {
+        "good": 18,
+        "grams": 3
+      },
+      "labour": 3,
+      "per_ticks": 2
+    },
+    {
+      "id": 13,
+      "code": "carpentry",
+      "name_zh": "打家具",
+      "inputs": [
+        {
+          "good": 14,
+          "grams": 12
+        }
+      ],
+      "output": {
+        "good": 19,
+        "grams": 2
+      },
+      "labour": 3,
+      "per_ticks": 3
+    },
+    {
+      "id": 15,
+      "code": "charcoal_burning",
+      "name_zh": "烧炭",
+      "inputs": [
+        {
+          "good": 14,
+          "grams": 6
+        }
+      ],
+      "output": {
+        "good": 25,
+        "grams": 3
+      },
+      "labour": 1,
+      "per_ticks": 2
+    }
+  ]
+}

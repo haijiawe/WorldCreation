@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "binary": "llama-server.exe",
+  "required_flags": ["--model", "--host", "--port", "-c"],
+  "optional_flags": ["-ngl", "-t"],
+  "always_flags": ["--no-webui"],
+  "health_path": "/health",
+  "chat_path": "/v1/chat/completions",
+  "environment_variables": {
+    "server_path": "WORLDCREATION_LLAMA_SERVER",
+    "model_path": "WORLDCREATION_MODEL_GGUF"
+  },
+  "data_dir_layout": {
+    "server_path": "models/llama-server/llama-server.exe",
+    "model_path": "models/*.gguf",
+    "model_note": "exactly one .gguf directly inside models/; two or more is ambiguous and is refused rather than guessed"
+  },
+  "defaults": {
+    "host": "127.0.0.1",
+    "port": 18080,
+    "context_tokens": 4096,
+    "startup_timeout_ms": 60000
+  },
+  "measured_against": {
+    "version": "0.4.1-dev",
+    "build": "b49650a",
+    "platform": "windows-x64",
+    "model": "Llama-3.2-1B-Instruct-Q8_0-GGUF / llama-3.2-1b-instruct-q8_0.gguf",
+    "measurement": "CPU-only (-ngl 0): /health answered 200 in about 1 s; a schema-constrained chat completion took 2138 ms for 45 prompt + 16 completion tokens."
+  },
+  "notes": "Records the binary and flags this build expects; neither the executable nor any .gguf is committed. The server must listen on loopback only. --no-webui is always passed because the bundled browser UI is never used. The child's working directory must be the directory holding llama-server.exe, because it loads ggml-cuda.dll and the per-architecture ggml-cpu-*.dll from beside itself."
+}

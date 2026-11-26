@@ -1,0 +1,140 @@
+{
+  "dataset_version": 1,
+  "breeds": [
+    {
+      "id": 0,
+      "code": "cattle",
+      "name_zh": "牛",
+      "species": "grazer_herd",
+      "feed": [
+        {
+          "good": 0,
+          "grams": 20
+        }
+      ],
+      "yields": [
+        {
+          "good": 5,
+          "grams": 4000
+        },
+        {
+          "good": 11,
+          "grams": 1200
+        }
+      ],
+      "daily_yields": [
+        {
+          "good": 8,
+          "grams": 800
+        }
+      ],
+      "mature_ticks": 240,
+      "lifespan_ticks": 3600,
+      "offspring_bp": 4000
+    },
+    {
+      "id": 1,
+      "code": "sheep",
+      "name_zh": "羊",
+      "species": "plains_grazer",
+      "feed": [
+        {
+          "good": 0,
+          "grams": 12
+        }
+      ],
+      "yields": [
+        {
+          "good": 6,
+          "grams": 1500
+        },
+        {
+          "good": 11,
+          "grams": 400
+        }
+      ],
+      "daily_yields": [
+        {
+          "good": 10,
+          "grams": 5
+        },
+        {
+          "good": 8,
+          "grams": 60
+        }
+      ],
+      "mature_ticks": 180,
+      "lifespan_ticks": 2400,
+      "offspring_bp": 6000
+    },
+    {
+      "id": 2,
+      "code": "pig",
+      "name_zh": "猪",
+      "species": "burrower_omnivore",
+      "feed": [
+        {
+          "good": 0,
+          "grams": 15
+        }
+      ],
+      "yields": [
+        {
+          "good": 4,
+          "grams": 3000
+        },
+        {
+          "good": 11,
+          "grams": 500
+        }
+      ],
+      "daily_yields": [],
+      "mature_ticks": 150,
+      "lifespan_ticks": 1800,
+      "offspring_bp": 9000
+    },
+    {
+      "id": 3,
+      "code": "chicken",
+      "name_zh": "鸡",
+      "feed": [
+        {
+          "good": 0,
+          "grams": 4
+        }
+      ],
+      "yields": [
+        {
+          "good": 7,
+          "grams": 150
+        }
+      ],
+      "daily_yields": [
+        {
+          "good": 9,
+          "grams": 60
+        }
+      ],
+      "mature_ticks": 60,
+      "lifespan_ticks": 900,
+      "offspring_bp": 12000
+    },
+    {
+      "id": 4,
+      "code": "horse",
+      "name_zh": "马",
+      "species": "grazer_herd",
+      "feed": [
+        {
+          "good": 0,
+          "grams": 25
+        }
+      ],
+      "yields": [],
+      "daily_yields": [],
+      "mature_ticks": 300,
+      "lifespan_ticks": 4800,
+      "offspring_bp": 3000
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+seed=1 archetype=realistic_earth systems=37 start_alive=28 start_stage=band locations=14 ticks=4000 capacity=9392 seats=582
+TRANSITION tick=49 day=2 stage=tribe alive=52 techs=2
+TRANSITION tick=505 day=21 stage=chiefdom alive=222 techs=3
+TRANSITION tick=649 day=27 stage=state alive=425 techs=4
+tick=960 day=40 alive=621 births=596 deaths=3 stage=state techs=4 hash=7118f808431f
+tick=1920 day=80 alive=621 births=599 deaths=6 stage=state techs=4 hash=34bb65cd641b
+tick=2880 day=120 alive=621 births=599 deaths=6 stage=state techs=4 hash=933cbeb6578f
+tick=3840 day=160 alive=621 births=599 deaths=6 stage=state techs=4 hash=43ff273fa452
+DONE seed=1 alive=621 peak=621 peak_tick=937 births=599 deaths=6 stage=state techs=["fire", "agriculture", "metallurgy", "writing"] transitions=["49:tribe:52", "505:chiefdom:222", "649:state:425"] wall=57.4s

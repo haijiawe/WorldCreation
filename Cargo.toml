@@ -1,0 +1,88 @@
+[workspace]
+resolver = "3"
+members = [
+  "crates/world-domain",
+  "crates/fate-engine",
+  "crates/world-content",
+  "crates/world-gen",
+  "crates/world-rng",
+  "crates/world-math",
+  "crates/world-hydro",
+  "crates/world-store",
+  "crates/world-sim",
+  "crates/model-client",
+  "crates/process-guard",
+  "crates/world-ai",
+  "crates/agent-runtime",
+  "crates/mcp-client",
+  "crates/app-api",
+  "tools/dev/boundary-check",
+  "tools/dev/contracts-gen",
+  "tools/dev/new-system",
+  "tools/dev/worldctl",
+  "tools/dev/model-probe",
+  "tools/dev/repo-map",
+  "tests/kernel-vectors",
+  "tests/world-golden",
+  "tests/performance",
+  "tests/fault-injection/harness",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+blake3 = "1.8"
+# Pinned exactly: deterministic math vectors are generated against one libm build.
+# Bumping this version requires regenerating crates/world-math frozen vectors (see its README).
+libm = "=0.2.16"
+
+# ---------------------------------------------------------------------------
+# Artifact size (JOB-0056). Measured, not guessed.
+#
+# A full `cargo test --workspace --all-targets` on this workspace left
+# `.tmp/target-main/debug` at **60.3 GB**, and the breakdown was:
+#
+#   deps/*.pdb        22.5 GB   668 files — one symbol file per test binary
+#   incremental/      25.0 GB   incremental-compilation cache
+#   deps/*.rlib        6.9 GB   819 files, several of them stale copies of the
+#                               same 260 MB studio-host rlib (8 copies = 2.1 GB)
+#   deps/*.rmeta       1.3 GB   2223 files
+#   deps/*.exe         1.9 GB   615 test binaries
+#
+# Two settings remove almost all of it:
+#
+# * `debug = 1` keeps line tables, so a panic still prints a file:line backtrace,
+#   but drops type and variable debug info — which is the part that made the
+#   .pdb files average 34 MB each.
+# * `incremental = false` drops the 25 GB cache. It costs recompilation time on
+#   small edits; full gates recompile anyway, and the cache was the single
+#   largest directory in the tree.
+#
+# These are dev/test only. `release` is untouched, so the reproducible-build
+# gate (`/Brepro`, normalised mtime) keeps the exact bytes JOB-0049 pinned.
+[profile.dev]
+debug = 1
+incremental = false
+
+[profile.test]
+debug = 1
+incremental = false
+
+# Measurement-only profile for perf-baseline 批次's A/B run. It inherits release and changes two
+# knobs - fat LTO and one codegen unit - purely to answer how much of the tick is the
+# compiler's inlining and how much is the code. Nothing ships from here:
+# 'cargo build --profile release-perf' uses a separate target directory, and
+# [profile.release] is untouched (it does not even exist in this file, so release keeps
+# cargo's defaults and JOB-0049's byte-reproducible gate is unaffected). Do not promote
+# these settings into release without re-running that gate.
+[profile.release-perf]
+inherits = "release"
+lto = "fat"
+codegen-units = 1

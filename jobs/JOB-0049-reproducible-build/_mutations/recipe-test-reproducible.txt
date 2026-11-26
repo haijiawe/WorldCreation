@@ -1,0 +1,29 @@
+== context ==
+   repo:                      D:\WorldCreation
+   product:                   WorldCreation Studio 0.1.0
+   host binary:               studio-host.exe
+   cargo target dir:          D:\WorldCreation\.tmp\target-k7
+   normalised mtime:          2023-11-14T22:13:20Z (epoch 1700000000)
+   mutation:                  none
+== preconditions ==
+   makensis:                  C:\Users\Administrator\AppData\Local\tauri\NSIS\makensis.exe
+== leg 1 — host executable ==
+   build 1 elapsed: 26.9s
+   build 1 host:              15,361,536 bytes, sha256 07F7816D062DB52A39F636F11F933962A9BD35837B8007432571E085A7AA122E
+   build 1 recompiled:        yes (log line "Compiling studio-host")
+   build 2 elapsed: 37s
+   build 2 host:              15,361,536 bytes, sha256 07F7816D062DB52A39F636F11F933962A9BD35837B8007432571E085A7AA122E
+   build 2 recompiled:        yes (log line "Compiling studio-host")
+   ok:                        two relinks of identical sources produced byte-identical host executables [first 07F7816D062DB52A39F636F11F933962A9BD35837B8007432571E085A7AA122E, second 07F7816D062DB52A39F636F11F933962A9BD35837B8007432571E085A7AA122E]
+   bundler's own installer (NOT reproducible by design, see README): 4,289,130 bytes, sha256 048272523FF7DE37DA33D1AC124D403B14C1E6D41BA18364CF7AEA73CD4D7171
+== leg 2 — installer (normalised mtime) ==
+   run a installer:           4,291,417 bytes, sha256 41667864B7DEB18BD95067E893283A2ADB9765FEC5A6B5CC9C84DC4EAD6BFAE4
+   run b installer:           4,291,417 bytes, sha256 41667864B7DEB18BD95067E893283A2ADB9765FEC5A6B5CC9C84DC4EAD6BFAE4
+   ok:                        two normalised makensis runs produced byte-identical installers [first 41667864B7DEB18BD95067E893283A2ADB9765FEC5A6B5CC9C84DC4EAD6BFAE4, second 41667864B7DEB18BD95067E893283A2ADB9765FEC5A6B5CC9C84DC4EAD6BFAE4]
+   ok:                        the reproducible artifact is a real NSIS installer (PE image, at least 1 MiB, NullsoftInst marker) [4,291,417 bytes, MZ=True, NullsoftInst=True]
+== leg 3 — mechanism control (same bytes, different mtime) ==
+   other-stamp installer:     4,289,781 bytes, sha256 36B7815907F55587FAB1B19BC48E9600B7C475827B07BFD67216D3B69CADAC7E
+   ok:                        a different bundled-file mtime produces a different installer, so leg 2 is not vacuous [same-bytes copy hashes 41667864B7DEB18BD95067E893283A2ADB9765FEC5A6B5CC9C84DC4EAD6BFAE4, one-hour-later copy hashes 36B7815907F55587FAB1B19BC48E9600B7C475827B07BFD67216D3B69CADAC7E]
+== emit ==
+   no -Emit given; the reproducible installer remains at D:\WorldCreation\.tmp\packaging\reproducible\repro-a-setup.exe
+PACKAGING: PASS host_sha256=07F7816D062DB52A39F636F11F933962A9BD35837B8007432571E085A7AA122E installer_sha256=41667864B7DEB18BD95067E893283A2ADB9765FEC5A6B5CC9C84DC4EAD6BFAE4 size=4291417 mechanism=confirmed mutation=none

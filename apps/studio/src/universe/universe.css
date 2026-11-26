@@ -1,0 +1,310 @@
+/* --- 星系视图（星图页的 SVG 地图） ---------------------------------------
+ *
+ * 这一层只负责“看起来像一张星图”：深色底、中心亮边缘淡、轨道环细、
+ * 标签不抢行星。数据和语义（位置是派生的、颜色不单独承载信息）都在
+ * `GalaxyView.tsx` 与 `galaxy.ts` 里，样式不参与任何判断。
+ *
+ * 颜色一律走 `styles.css` 的全局变量，避免这里成为第二个调色板来源。
+ */
+
+.galaxy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.galaxy__toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.galaxy__zoom {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  min-width: 3.5rem;
+}
+
+/* 星图本体：固定宽高比，窄窗口下不塌成一条线。 */
+.galaxy__svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-height: 34rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  /* 星图底色永远是夜空（`--color-canvas`），两套皮肤都一样：把星座翻成白底，
+   * 星等与连线的视觉编码就全废了。中心微亮是「星系核」的氛围，用 canvas 与白
+   * 混出，不写死第二个十六进制。 */
+  background:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--color-canvas) 86%, #ffffff) 0%, var(--color-canvas) 66%),
+    var(--color-canvas);
+  touch-action: none; /* 拖拽平移时不要被浏览器当成滚动 */
+  cursor: grab;
+  overflow: hidden;
+}
+
+.galaxy__svg:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.galaxy__svg:active {
+  cursor: grabbing;
+}
+
+/* 恒星光晕：颜色按光谱型，作为背景光斑，不承载文字信息。 */
+.galaxy__halo {
+  fill: var(--color-accent);
+  opacity: 0.12;
+}
+
+.galaxy__star {
+  fill: var(--color-accent);
+  stroke: none;
+}
+
+.galaxy__system--o .galaxy__star {
+  fill: #a9c8ff;
+}
+
+.galaxy__system--b .galaxy__star {
+  fill: #bcd4ff;
+}
+
+.galaxy__system--a .galaxy__star {
+  fill: #dbe6ff;
+}
+
+.galaxy__system--f .galaxy__star {
+  fill: #f6f2dc;
+}
+
+.galaxy__system--g .galaxy__star {
+  fill: #ffe9a8;
+}
+
+.galaxy__system--k .galaxy__star {
+  fill: #ffc98a;
+}
+
+.galaxy__system--m .galaxy__star {
+  fill: #ff9d7a;
+}
+
+.galaxy__system--selected .galaxy__star {
+  stroke: var(--color-accent);
+  stroke-width: 2;
+}
+
+.galaxy__system--selected .galaxy__halo {
+  opacity: 0.3;
+}
+
+/* 系统节点可聚焦：把焦点画出来，键盘用户才知道自己在哪个星点上。 */
+/* SVG 的 <g> 上画 outline 在 WebView2 里不可靠，所以焦点环画在星点自己身上。
+ *
+ * 上一版是 2px 的 text 色描边：在实心星点上几乎看不见（视觉验收实测 8/8 个
+ * `g[role=button]` 判为「无焦点环」，而其余 106 个停靠点全有）。改成 accent 色
+ * 3px 描边 + 同色外发光，并把描边画在填充之外（paint-order），键盘用户才跟得上。 */
+.galaxy__system:focus-visible {
+  outline: none;
+}
+
+.galaxy__system:focus-visible .galaxy__star {
+  stroke: var(--color-accent);
+  stroke-width: 3;
+  paint-order: stroke;
+  filter: drop-shadow(0 0 4px var(--color-accent));
+}
+
+/* 星图文字：字号跟着七档令牌走，但先要说清一件事——这里的 px 是 SVG 用户单位，
+ * 不是屏幕像素。画布 viewBox 是 920 见方（galaxy.ts 的 GALAXY_VIEW_BOX），实际渲染
+ * 被 max-height: 34rem 压到最多 544px，1 个单位约 0.59 个屏幕像素。所以上一版的
+ * 「系统名 8px / 光谱型 7px / 种子 6px」落到屏幕上只有 4.7 / 4.1 / 3.5px，
+ * 温度那档 5px 更是只剩 3px——视觉验收把它们记成「5/6/7/8px 的 SVG 标签」。
+ *
+ * 两件事一起做：把档位抬到令牌里的可读档，并用「页面底色描边 + paint-order」给文字
+ * 留一圈底。字号一大，相邻星系的标签必然擦肩，描边让每个标签自带背景、不糊成一团。 */
+.galaxy__label,
+.galaxy__spectral,
+.galaxy__seed {
+  fill: var(--color-text);
+  font-family: var(--font-ui);
+  font-variant-numeric: var(--font-numeric);
+  pointer-events: none;
+  user-select: none;
+  paint-order: stroke;
+  stroke: var(--color-bg);
+  stroke-linejoin: round;
+}
+
+.galaxy__label {
+  /* 1.05rem = 16.8 个单位 ≈ 屏幕 10px：星名多是短代号（SOL-3 之类），
+   * 抬起一档不会连成一片，却正好过「扫一眼读得出」的线。 */
+  font-size: var(--text-lg);
+  /* 描边 2 个单位 ≈ 屏幕 1.2px：够把字从星点上剥开，又不至于把字腔糊住。 */
+  stroke-width: 2;
+}
+
+.galaxy__spectral {
+  fill: var(--color-muted);
+  font-size: var(--text-xs);
+  stroke-width: 1.6;
+}
+
+/* 「种子」是排查用的内部值，不是看星图时该读的东西：默认收起，等这一颗被悬停、
+ * 聚焦或选中时再随系统一起露出来。收起后每颗星下面的文字从三行变两行，
+ * 整张图也就腾出了放大字号的空间。 */
+.galaxy__seed {
+  display: none;
+  fill: var(--color-muted);
+  font-size: var(--text-2xs);
+  stroke-width: 2.5;
+  opacity: 0.75;
+}
+
+.galaxy__system:hover .galaxy__seed,
+.galaxy__system:focus-visible .galaxy__seed,
+.galaxy__system--selected .galaxy__seed {
+  display: inline;
+}
+
+/* 轨道环：只是示意，不能被误读成真实轨道数据。 */
+.galaxy__orbit {
+  fill: none;
+  stroke: var(--color-border);
+  stroke-width: 0.6;
+}
+
+/* 行星圆点：颜色按 kind（继承 planet-chip--<kind> 的既有配色意图）。 */
+.galaxy__planet {
+  fill: var(--color-muted);
+  stroke: var(--color-border);
+  stroke-width: 0.6;
+}
+
+.galaxy__planet-node[data-kind='rocky'] .galaxy__planet {
+  fill: #a98467;
+}
+
+.galaxy__planet-node[data-kind='gas_giant'] .galaxy__planet {
+  fill: #d8a657;
+}
+
+.galaxy__planet-node[data-kind='ice'] .galaxy__planet {
+  fill: #a8cfd8;
+}
+
+.galaxy__planet-node[data-kind='ocean'] .galaxy__planet {
+  fill: #5b8fd6;
+}
+
+.galaxy__planet-node[data-kind='barren'] .galaxy__planet {
+  fill: #7d7d7d;
+}
+
+/* lod 用描边线型区分：实线 full、虚线 reduced、点线 aggregate。 */
+.galaxy__planet-node[data-lod='reduced'] .galaxy__planet {
+  stroke-dasharray: 2 1;
+}
+
+.galaxy__planet-node[data-lod='aggregate'] .galaxy__planet {
+  stroke-dasharray: 0.8 1.2;
+}
+
+.galaxy__planet-node[data-has-life='true'] .galaxy__planet {
+  stroke: var(--color-accent);
+  stroke-width: 1.2;
+}
+
+/* 行星的温度与「有生命」标记：上一层把它们钉在 5px，68 个行星空上漂着一层 3px 的
+ * 小字，既读不出也挡住了星点。默认收起，只在「这一颗被悬停 / 这个系统被聚焦或选中」
+ * 时露出来——要看某一颗的细节时就停在它上面；不悬停时信息仍在 <title> 里
+ *（GalaxyView 一直写着 name · kind · lod · 温度），读屏与原生 tooltip 都还在。 */
+.galaxy__planet-temp,
+.galaxy__planet-life {
+  display: none;
+  fill: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: var(--text-2xs);
+  paint-order: stroke;
+  stroke: var(--color-bg);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  pointer-events: none;
+  user-select: none;
+}
+
+.galaxy__planet-life {
+  fill: var(--color-accent);
+}
+
+/* 悬停单颗行星、或它的系统被聚焦/选中时，才把这两行小字放出来。 */
+.galaxy__planet-node:hover .galaxy__planet-temp,
+.galaxy__planet-node:hover .galaxy__planet-life,
+.galaxy__system:focus-visible .galaxy__planet-temp,
+.galaxy__system:focus-visible .galaxy__planet-life,
+.galaxy__system--selected .galaxy__planet-temp,
+.galaxy__system--selected .galaxy__planet-life {
+  display: inline;
+}
+
+/* 侧栏：选中系统的详情，落在星图下方而不是浮层，窄窗口也不会盖住图。 */
+.galaxy__sidebar {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-panel);
+  padding: var(--space-3);
+}
+
+.galaxy__sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.galaxy__sidebar-head h3 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.galaxy__sidebar-meta {
+  margin: var(--space-1) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.galaxy__sidebar-planets {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-text);
+}
+
+.galaxy__sidebar-planet-name {
+  font-weight: 600;
+}
+
+/* 未定位列表：明确写成“这些系统存在但没被画出来”，而不是悄悄丢掉。 */
+.galaxy__unlocated {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-3);
+}
+
+.galaxy__unlocated h3 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-md);
+  color: var(--color-warn);
+}
+
+.galaxy__unlocated-list {
+  margin: 0;
+  padding-left: var(--space-4);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}

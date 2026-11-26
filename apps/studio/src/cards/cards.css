@@ -1,0 +1,350 @@
+/* Cards: the gallery-plus-drawer layout.
+ *
+ * Only what the gallery needs beyond `styles.css` lives here, and every rule is scoped under a
+ * `cards__` or `card-` class this feature owns. `styles.css` still owns the shared tokens
+ * (`--color-border`, `--radius`, …) and the `.panel` chrome; this file must not redefine them, or a
+ * parallel worker's palette change would silently stop reaching the cards.
+ */
+
+/* The ready state is a gallery on the left and a drawer on the right. `styles.css` already draws
+ * `.cards` as a two-column grid, so this block only adds what the gallery shape needs. */
+.cards--gallery {
+  align-items: stretch;
+}
+
+/* Left column: the gallery itself. A scrolling column, so a world with many cards does not push the
+ * drawer's header off screen. */
+.cards__gallery {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Gallery rows read as tiles rather than as a document listing: one card per tile, name first.
+ * Still a single list, because the batch checkboxes and the "which card is selected" state must
+ * remain one selection — see CardList.tsx. */
+.cards__gallery .rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.cards__gallery .rows__item {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* The selected tile is marked in the page as well as in the drawer: the drawer can be scrolled off,
+ * and "which one am I looking at" must survive that. */
+.cards__gallery .rows__item[data-selected='true'] {
+  border-color: var(--color-accent, var(--color-border));
+  box-shadow: inset 0 0 0 1px var(--color-accent, var(--color-border));
+}
+
+/* The drawer: a bordered column that can collapse to a hint. `data-open` is the only state, so the
+ * test can assert the machine state without reading CSS. */
+.cards__drawer {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  align-self: start;
+  position: sticky;
+  top: 8px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+/* Closed is quieter, not invisible: the heading and the hint stay so the reader learns where the
+ * detail will appear. */
+.cards__drawer[data-open='false'] {
+  background: color-mix(in srgb, var(--color-panel) 70%, var(--color-bg));
+  color: var(--color-muted);
+}
+
+.cards__drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cards__drawer-head h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.cards__drawer-close {
+  font: inherit;
+  font-size: var(--text-sm);
+  padding: 2px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.cards__drawer-close:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.cards__drawer-body {
+  min-width: 0;
+}
+
+/* The summary block inside the drawer: three short facts above the verbatim text. It is deliberately
+ * *not* styled like the body — a summary must never be mistaken for the card's own words. */
+.card-detail__summary {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border-left: 3px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: var(--text-base);
+}
+
+/* The batch bar spans the whole width under both columns: it acts on the selection in the gallery
+ * and its report is about the files, not about one card. */
+.cards--gallery > .card-batch,
+.cards--gallery > .card-admin {
+  grid-column: 1 / -1;
+}
+
+.card-batch__selection {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.card-batch__selection button {
+  font: inherit;
+  font-size: var(--text-sm);
+  padding: 2px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.card-batch__selection button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* The delete control's manual-removal steps. An ordered list because the order matters: find the
+ * directory, remove it whole, re-read the list. */
+.card-delete__steps {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card-delete__steps code {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 780px) {
+  .cards__gallery .rows {
+    grid-template-columns: minmax(0, 1fr);
+    max-height: none;
+  }
+
+  .cards__drawer {
+    position: static;
+    max-height: none;
+  }
+}
+
+/* 两个卡片表单（新建 / 改写）的字段排布。
+ *
+ * `CardDraftFields` 里的字段是裸 `<label>`，而 `label` 默认是行内元素、里面的 `input` 也没有宽度
+ * ——于是五个字段在同一行里挤，正文那个 `textarea` 又会换行到上一行的高度上，实测在 1280 宽下
+ * 「名字」与「正文」的盒子重叠 15 px。这不是某个屏宽的特例，而是「没有规定排布」的必然结果。
+ *
+ * 改成一行一个字段：`label` 变成块级、字段撑满容器宽度。这样两个表单在任何宽度下都不会互相压住，
+ * 也不需要为窄容器再写一份断点。计数器（`small`）跟着字段走一行。
+ */
+.card-create label,
+.card-edit label {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.card-create label > input,
+.card-create label > textarea,
+.card-create label > select,
+.card-edit label > input,
+.card-edit label > textarea,
+.card-edit label > select {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-top: 4px;
+}
+
+/* 计数器与字段同一行右侧，但字段已经占满宽度，所以让它单独一行、右对齐，避免压住下一行标签。 */
+.card-create .field-counter,
+.card-edit .field-counter {
+  display: block;
+  margin-top: 2px;
+  text-align: right;
+}
+
+/* 「来源」这类短选择框不必撑满整行，否则一个两字选项横跨一千多像素。 */
+.card-create label > select,
+.card-edit label > select {
+  max-width: 16rem;
+}
+
+/* ---- 批量导出结果 ------------------------------------------------------------
+ *
+ * 汇总行、逐张结果、失败原因各自长什么样，都写在 styles.css 里（面板级规则既有来源，
+ * 这里不重复声明：同一视觉规则只保留一个权威）。这个块本身缺的只有一层——把结果与上方
+ * 表单分开的下沉容器，否则导入/导出的回执会看起来像表单的一部分。
+ */
+.card-batch__report {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-sunken);
+}
+
+/* ---- 改写（forge）结果 -------------------------------------------------------
+ *
+ * 「旧卡号」是这一行最关键的信息：卡号由内容派生，改完写下去的是另一张卡。所以它单独一行、
+ * 小字、等宽，而不是混在说明段落里。
+ *
+ * 选择器带一层 .card-edit 前缀：这条规则要改段落外边距，而 styles.css 的 `.panel p`
+ * （特异性 0,1,1）会盖掉单类选择器（0,1,0）。实测过——上下间距当时仍按 .panel p 走。
+ */
+.card-edit .card-edit__source {
+  margin: var(--space-2) 0 var(--space-3);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+  overflow-wrap: anywhere;
+}
+
+/* 写入结果块：与上面的表单分开，一条成功色左边线表示「这次真的写进去了」。 */
+.card-edit__result {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-ok);
+  border-radius: var(--radius-sm);
+  background: var(--color-sunken);
+}
+
+/* created=false：内容没变、卡号相同、世界里没有多出第二张卡。这不是失败，但也不是「新建
+ * 成功」，所以转警告色，免得读者以为多了一张。 */
+.card-edit__result .panel__note[data-created='false'] {
+  color: var(--color-warn);
+}
+
+/* 新旧卡号对照。卡号是派生出来的长串，必须能换行：截断会让两张卡的 id 看起来一样。 */
+.card-edit__ids {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+.card-edit__ids > div {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  align-items: baseline;
+}
+
+.card-edit__ids dt {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.card-edit__ids dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.card-edit__ids code {
+  font-family: var(--font-mono);
+  font-variant-numeric: var(--font-numeric);
+  overflow-wrap: anywhere;
+}
+
+/* ---- 卡片导出 / 导入 ---------------------------------------------------------
+ *
+ * 这一块与上方的卡片列表是两回事：一条发丝线把它切开，读者才不会以为它是列表的一部分。
+ */
+.card-transfer {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border-soft);
+}
+
+/* 一行「路径输入 + 动作按钮」：label 吃掉剩余宽度，按钮跟在后面不换行；窄于 18rem 时整体
+ * 折行。没有这条规则时 label 是行内元素，输入框与按钮会挤在同一行里互相压住。 */
+.card-transfer__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.card-transfer__row label {
+  flex: 1 1 18rem;
+  min-width: 0;
+  display: block;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.card-transfer__row label > input {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-top: var(--space-1);
+}
+
+/* 回执：目录与 content_hash 都是长串，等宽数字/字符 + 可换行。 */
+.card-transfer__report {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-sunken);
+}
+
+.card-transfer__report dt {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.card-transfer__report dd {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: var(--font-numeric);
+  overflow-wrap: anywhere;
+}

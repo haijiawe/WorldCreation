@@ -1,0 +1,313 @@
+{
+  "dataset_version": 1,
+  "goods": [
+    {
+      "id": 0,
+      "code": "grain",
+      "name_zh": "谷物",
+      "category": "raw",
+      "base": 6,
+      "target_stock": 600,
+      "nutrition_bp": 600,
+      "perish_ticks": 0,
+      "mass_kg_per_unit": 1
+    },
+    {
+      "id": 1,
+      "code": "meal",
+      "name_zh": "口粮",
+      "category": "food",
+      "base": 12,
+      "target_stock": 300,
+      "nutrition_bp": 1000,
+      "perish_ticks": 0,
+      "mass_kg_per_unit": 1
+    },
+    {
+      "id": 2,
+      "code": "bread",
+      "name_zh": "馒头",
+      "category": "food",
+      "base": 18,
+      "target_stock": 2700,
+      "nutrition_bp": 1200,
+      "perish_ticks": 24,
+      "mass_kg_per_unit": 1
+    },
+    {
+      "id": 3,
+      "code": "noodles",
+      "name_zh": "面条",
+      "category": "food",
+      "base": 16,
+      "target_stock": 2550,
+      "nutrition_bp": 1150,
+      "perish_ticks": 24,
+      "mass_kg_per_unit": 1
+    },
+    {
+      "id": 4,
+      "code": "pork",
+      "name_zh": "猪肉",
+      "category": "food",
+      "base": 60,
+      "target_stock": 7800,
+      "nutrition_bp": 2500,
+      "perish_ticks": 12,
+      "mass_kg_per_unit": 1
+    },
+    {
+      "id": 5,
+      "code": "beef",
+      "name_zh": "牛肉",
+      "category": "food",
+      "base": 90,
+      "target_stock": 9000,
+      "nutrition_bp": 2400,
+      "perish_ticks": 12,
+      "mass_kg_per_unit": 1
+    },
+    {
+      "id": 6,
+      "code": "mutton",
+      "name_zh": "羊肉",
+      "category": "food",
+      "base": 70,
+      "target_stock": 7200,
+      "nutrition_bp": 2300,
+      "perish_ticks": 12,
+      "mass_kg_per_unit": 1
+    },
+    {
+      "id": 7,
+      "code": "poultry",
+      "name_zh": "禽肉",
+      "category": "food",
+      "base": 40,
+      "target_stock": 6000,
+      "nutrition_bp": 2000,
+      "perish_ticks": 12,
+      "mass_kg_per_unit": 1
+    },
+    {
+      "id": 8,
+      "code": "milk",
+      "name_zh": "奶",
+      "category": "food",
+      "base": 12,
+      "target_stock": 1800,
+      "nutrition_bp": 800,
+      "perish_ticks": 6,
+      "mass_kg_per_unit": 1
+    },
+    {
+      "id": 9,
+      "code": "egg",
+      "name_zh": "蛋",
+      "category": "food",
+      "base": 24,
+      "target_stock": 3600,
+      "nutrition_bp": 2000,
+      "perish_ticks": 48,
+      "mass_kg_per_unit": 1
+    },
+    {
+      "id": 10,
+      "code": "wool",
+      "name_zh": "羊毛",
+      "category": "material",
+      "base": 180,
+      "target_stock": 5400,
+      "nutrition_bp": 0,
+      "perish_ticks": 0,
+      "mass_kg_per_unit": 5
+    },
+    {
+      "id": 11,
+      "code": "hide",
+      "name_zh": "皮",
+      "category": "material",
+      "base": 150,
+      "target_stock": 4500,
+      "nutrition_bp": 0,
+      "perish_ticks": 0,
+      "mass_kg_per_unit": 5
+    },
+    {
+      "id": 12,
+      "code": "cloth",
+      "name_zh": "布",
+      "category": "good",
+      "base": 420,
+      "target_stock": 12600,
+      "nutrition_bp": 0,
+      "perish_ticks": 0,
+      "mass_kg_per_unit": 5
+    },
+    {
+      "id": 13,
+      "code": "clothes",
+      "name_zh": "衣物",
+      "category": "good",
+      "base": 900,
+      "target_stock": 27000,
+      "nutrition_bp": 0,
+      "perish_ticks": 0,
+      "mass_kg_per_unit": 2
+    },
+    {
+      "id": 14,
+      "code": "timber",
+      "name_zh": "木材",
+      "category": "raw",
+      "base": 30,
+      "target_stock": 900,
+      "nutrition_bp": 0,
+      "perish_ticks": 0,
+      "mass_kg_per_unit": 50
+    },
+    {
+      "id": 15,
+      "code": "stone",
+      "name_zh": "石料",
+      "category": "raw",
+      "base": 35,
+      "target_stock": 1050,
+      "nutrition_bp": 0,
+      "perish_ticks": 0,
+      "mass_kg_per_unit": 50
+    },
+    {
+      "id": 16,
+      "code": "ore",
+      "name_zh": "矿石",
+      "category": "raw",
+      "base": 45,
+      "target_stock": 1350,
+      "nutrition_bp": 0,
+      "perish_ticks": 0,
+      "mass_kg_per_unit": 50
+    },
+    {
+      "id": 17,
+      "code": "iron",
+      "name_zh": "铁",
+      "category": "material",
+      "base": 140,
+      "target_stock": 4200,
+      "nutrition_bp": 0,
+      "perish_ticks": 0,
+      "mass_kg_per_unit": 10
+    },
+    {
+      "id": 18,
+      "code": "tools",
+      "name_zh": "工具",
+      "category": "good",
+      "base": 300,
+      "target_stock": 9000,
+      "nutrition_bp": 0,
+      "perish_ticks": 0,
+      "mass_kg_per_unit": 5
+    },
+    {
+      "id": 19,
+      "code": "furniture",
+      "name_zh": "家具",
+      "category": "good",
+      "base": 500,
+      "target_stock": 15000,
+      "nutrition_bp": 0,
+      "perish_ticks": 0,
+      "mass_kg_per_unit": 40
+    },
+    {
+      "id": 20,
+      "code": "vegetables",
+      "name_zh": "蔬菜",
+      "category": "food",
+      "base": 8,
+      "target_stock": 1200,
+      "nutrition_bp": 700,
+      "perish_ticks": 18,
+      "mass_kg_per_unit": 1
+    },
+    {
+      "id": 21,
+      "code": "fruit",
+      "name_zh": "水果",
+      "category": "food",
+      "base": 9,
+      "target_stock": 1350,
+      "nutrition_bp": 600,
+      "perish_ticks": 18,
+      "mass_kg_per_unit": 1
+    },
+    {
+      "id": 22,
+      "code": "fish",
+      "name_zh": "鱼",
+      "category": "food",
+      "base": 20,
+      "target_stock": 2100,
+      "nutrition_bp": 900,
+      "perish_ticks": 8,
+      "mass_kg_per_unit": 1
+    },
+    {
+      "id": 23,
+      "code": "salt",
+      "name_zh": "盐",
+      "category": "material",
+      "base": 55,
+      "target_stock": 1650,
+      "nutrition_bp": 0,
+      "perish_ticks": 0,
+      "mass_kg_per_unit": 25
+    },
+    {
+      "id": 24,
+      "code": "coal",
+      "name_zh": "煤",
+      "category": "material",
+      "base": 40,
+      "target_stock": 1200,
+      "nutrition_bp": 0,
+      "perish_ticks": 0,
+      "mass_kg_per_unit": 50
+    },
+    {
+      "id": 25,
+      "code": "charcoal",
+      "name_zh": "木炭",
+      "category": "material",
+      "base": 60,
+      "target_stock": 1800,
+      "nutrition_bp": 0,
+      "perish_ticks": 0,
+      "mass_kg_per_unit": 20
+    },
+    {
+      "id": 26,
+      "code": "clay",
+      "name_zh": "黏土",
+      "category": "raw",
+      "base": 18,
+      "target_stock": 900,
+      "nutrition_bp": 0,
+      "perish_ticks": 0,
+      "mass_kg_per_unit": 50
+    },
+    {
+      "id": 27,
+      "code": "thatch",
+      "name_zh": "秆草",
+      "category": "raw",
+      "base": 12,
+      "target_stock": 600,
+      "nutrition_bp": 0,
+      "perish_ticks": 0,
+      "mass_kg_per_unit": 25
+    }
+  ]
+}

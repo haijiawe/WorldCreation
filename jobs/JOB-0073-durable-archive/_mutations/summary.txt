@@ -1,0 +1,3 @@
+M1-verify-archive-is-skipped: KILLED by ---- a_lost_archived_record_stops_replay stdout ----
+M2-commit-before-the-write: KILLED by ---- a_failed_archive_write_leaves_the_world_untouched stdout ----
+M3-watermark-does-not-advance: KILLED by ---- the_session_archives_the_oldest_durable_events_before_saving stdout ----

@@ -1,0 +1,1134 @@
+{
+  "dataset_version": 1,
+  "species_templates": [
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": true,
+      "diet": "carnivore",
+      "habitat_tags": [
+        "aquatic"
+      ],
+      "id": "abyssal_hunter",
+      "life_span_years": 30,
+      "name_zh": "深渊猎手",
+      "offspring_per_year": 5,
+      "size_grams": {
+        "max": 500000,
+        "min": 5000
+      },
+      "trophic_level": "secondary_consumer",
+      "weight": 8
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": true,
+      "diet": "carnivore",
+      "habitat_tags": [
+        "terrestrial"
+      ],
+      "id": "apex_beast",
+      "life_span_years": 40,
+      "name_zh": "顶级巨兽",
+      "offspring_per_year": 1,
+      "size_grams": {
+        "max": 20000000,
+        "min": 200000
+      },
+      "trophic_level": "apex",
+      "weight": 6
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral",
+        "colonial"
+      ],
+      "can_be_sapient": false,
+      "diet": "omnivore",
+      "habitat_tags": [
+        "aquatic"
+      ],
+      "id": "aquatic_filter",
+      "life_span_years": 8,
+      "name_zh": "滤食水生兽",
+      "offspring_per_year": 100,
+      "size_grams": {
+        "max": 50000,
+        "min": 100
+      },
+      "trophic_level": "primary_consumer",
+      "weight": 10
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": false,
+      "diet": "omnivore",
+      "habitat_tags": [
+        "subterranean",
+        "terrestrial"
+      ],
+      "id": "burrower_omnivore",
+      "life_span_years": 4,
+      "name_zh": "穴居杂食兽",
+      "offspring_per_year": 12,
+      "size_grams": {
+        "max": 3000,
+        "min": 50
+      },
+      "trophic_level": "primary_consumer",
+      "weight": 12
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "radial",
+        "asymmetric"
+      ],
+      "can_be_sapient": false,
+      "diet": "herbivore",
+      "habitat_tags": [
+        "terrestrial"
+      ],
+      "id": "canopy_tree",
+      "life_span_years": 300,
+      "name_zh": "冠层乔木",
+      "offspring_per_year": 200,
+      "size_grams": {
+        "max": 5000000,
+        "min": 50000
+      },
+      "trophic_level": "producer",
+      "weight": 9
+    },
+    {
+      "biochemistries": [
+        "silicon_ammonia",
+        "arsenic_sulfur"
+      ],
+      "body_plans": [
+        "colonial",
+        "amorphous"
+      ],
+      "can_be_sapient": false,
+      "diet": "herbivore",
+      "habitat_tags": [
+        "subterranean"
+      ],
+      "id": "crystal_lichen",
+      "life_span_years": 25,
+      "name_zh": "晶壳地衣",
+      "offspring_per_year": 500,
+      "size_grams": {
+        "max": 1000,
+        "min": 10
+      },
+      "trophic_level": "producer",
+      "weight": 4
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "colonial",
+        "amorphous"
+      ],
+      "can_be_sapient": false,
+      "diet": "omnivore",
+      "habitat_tags": [
+        "subterranean",
+        "terrestrial"
+      ],
+      "id": "decomposer_fungus",
+      "life_span_years": 3,
+      "name_zh": "分解真菌",
+      "offspring_per_year": 5000,
+      "size_grams": {
+        "max": 2000,
+        "min": 1
+      },
+      "trophic_level": "decomposer",
+      "weight": 7
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "radial"
+      ],
+      "can_be_sapient": false,
+      "diet": "herbivore",
+      "habitat_tags": [
+        "terrestrial"
+      ],
+      "id": "fern_understory",
+      "life_span_years": 5,
+      "name_zh": "林下蕨类",
+      "offspring_per_year": 1000,
+      "size_grams": {
+        "max": 5000,
+        "min": 50
+      },
+      "trophic_level": "producer",
+      "weight": 8
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": false,
+      "diet": "herbivore",
+      "habitat_tags": [
+        "terrestrial"
+      ],
+      "id": "grazer_herd",
+      "life_span_years": 15,
+      "name_zh": "群居食草兽",
+      "offspring_per_year": 2,
+      "size_grams": {
+        "max": 900000,
+        "min": 20000
+      },
+      "trophic_level": "primary_consumer",
+      "weight": 12
+    },
+    {
+      "biochemistries": [
+        "carbon_water",
+        "exotic"
+      ],
+      "body_plans": [
+        "colonial",
+        "amorphous"
+      ],
+      "can_be_sapient": false,
+      "diet": "herbivore",
+      "habitat_tags": [
+        "subterranean",
+        "terrestrial"
+      ],
+      "id": "lichen_crust",
+      "life_span_years": 20,
+      "name_zh": "岩表地衣壳",
+      "offspring_per_year": 10000,
+      "size_grams": {
+        "max": 200,
+        "min": 1
+      },
+      "trophic_level": "producer",
+      "weight": 5
+    },
+    {
+      "biochemistries": [
+        "exotic"
+      ],
+      "body_plans": [
+        "radial",
+        "amorphous"
+      ],
+      "can_be_sapient": false,
+      "diet": "herbivore",
+      "habitat_tags": [
+        "aquatic",
+        "terrestrial"
+      ],
+      "id": "mana_symbiote",
+      "life_span_years": 12,
+      "name_zh": "灵气共生体",
+      "offspring_per_year": 300,
+      "size_grams": {
+        "max": 500,
+        "min": 5
+      },
+      "trophic_level": "producer",
+      "weight": 3
+    },
+    {
+      "biochemistries": [
+        "carbon_water",
+        "silicon_ammonia",
+        "arsenic_sulfur",
+        "exotic"
+      ],
+      "body_plans": [
+        "amorphous",
+        "colonial"
+      ],
+      "can_be_sapient": false,
+      "diet": "herbivore",
+      "habitat_tags": [
+        "aquatic",
+        "subterranean"
+      ],
+      "id": "microbe_mat",
+      "life_span_years": 1,
+      "name_zh": "微生物席",
+      "offspring_per_year": 100000,
+      "size_grams": {
+        "max": 50,
+        "min": 1
+      },
+      "trophic_level": "producer",
+      "weight": 6
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "colonial"
+      ],
+      "can_be_sapient": false,
+      "diet": "herbivore",
+      "habitat_tags": [
+        "terrestrial"
+      ],
+      "id": "moss_carpet",
+      "life_span_years": 10,
+      "name_zh": "苔藓地毯",
+      "offspring_per_year": 5000,
+      "size_grams": {
+        "max": 300,
+        "min": 1
+      },
+      "trophic_level": "producer",
+      "weight": 5
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": false,
+      "diet": "omnivore",
+      "habitat_tags": [
+        "aerial",
+        "terrestrial"
+      ],
+      "id": "pollinator_insect",
+      "life_span_years": 1,
+      "name_zh": "传粉昆虫",
+      "offspring_per_year": 500,
+      "size_grams": {
+        "max": 20,
+        "min": 1
+      },
+      "trophic_level": "primary_consumer",
+      "weight": 9
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": false,
+      "diet": "carnivore",
+      "habitat_tags": [
+        "aerial",
+        "terrestrial"
+      ],
+      "id": "raptor_predator",
+      "life_span_years": 12,
+      "name_zh": "猛禽猎手",
+      "offspring_per_year": 3,
+      "size_grams": {
+        "max": 9000,
+        "min": 200
+      },
+      "trophic_level": "secondary_consumer",
+      "weight": 10
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": true,
+      "diet": "omnivore",
+      "habitat_tags": [
+        "terrestrial"
+      ],
+      "id": "sapient_precursor",
+      "life_span_years": 60,
+      "name_zh": "智慧种前体",
+      "offspring_per_year": 2,
+      "size_grams": {
+        "max": 120000,
+        "min": 30000
+      },
+      "trophic_level": "secondary_consumer",
+      "weight": 14
+    },
+    {
+      "biochemistries": [
+        "carbon_water",
+        "exotic"
+      ],
+      "body_plans": [
+        "amorphous",
+        "colonial"
+      ],
+      "can_be_sapient": false,
+      "diet": "herbivore",
+      "habitat_tags": [
+        "aerial"
+      ],
+      "id": "aura_plankton",
+      "life_span_years": 1,
+      "name_zh": "气浮藻毯",
+      "offspring_per_year": 50000,
+      "size_grams": {
+        "max": 40,
+        "min": 1
+      },
+      "trophic_level": "producer",
+      "weight": 6
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "amorphous"
+      ],
+      "can_be_sapient": false,
+      "diet": "herbivore",
+      "habitat_tags": [
+        "aerial",
+        "terrestrial"
+      ],
+      "id": "sky_spore_drift",
+      "life_span_years": 2,
+      "name_zh": "云絮孢毯",
+      "offspring_per_year": 20000,
+      "size_grams": {
+        "max": 120,
+        "min": 1
+      },
+      "trophic_level": "producer",
+      "weight": 5
+    },
+    {
+      "biochemistries": [
+        "carbon_water",
+        "silicon_ammonia"
+      ],
+      "body_plans": [
+        "colonial",
+        "amorphous"
+      ],
+      "can_be_sapient": false,
+      "diet": "herbivore",
+      "habitat_tags": [
+        "aquatic",
+        "terrestrial"
+      ],
+      "id": "reef_algae",
+      "life_span_years": 6,
+      "name_zh": "礁缘藻席",
+      "offspring_per_year": 3000,
+      "size_grams": {
+        "max": 2000,
+        "min": 10
+      },
+      "trophic_level": "producer",
+      "weight": 7
+    },
+    {
+      "biochemistries": [
+        "carbon_water",
+        "silicon_ammonia"
+      ],
+      "body_plans": [
+        "colonial"
+      ],
+      "can_be_sapient": false,
+      "diet": "herbivore",
+      "habitat_tags": [
+        "terrestrial",
+        "subterranean"
+      ],
+      "id": "root_network",
+      "life_span_years": 15,
+      "name_zh": "根网藻",
+      "offspring_per_year": 4000,
+      "size_grams": {
+        "max": 800,
+        "min": 5
+      },
+      "trophic_level": "producer",
+      "weight": 6
+    },
+    {
+      "biochemistries": [
+        "carbon_water",
+        "exotic"
+      ],
+      "body_plans": [
+        "colonial"
+      ],
+      "can_be_sapient": false,
+      "diet": "herbivore",
+      "habitat_tags": [
+        "terrestrial"
+      ],
+      "id": "glow_moss",
+      "life_span_years": 8,
+      "name_zh": "幽光苔原",
+      "offspring_per_year": 6000,
+      "size_grams": {
+        "max": 150,
+        "min": 1
+      },
+      "trophic_level": "producer",
+      "weight": 5
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "radial",
+        "asymmetric"
+      ],
+      "can_be_sapient": false,
+      "diet": "herbivore",
+      "habitat_tags": [
+        "terrestrial"
+      ],
+      "id": "dune_shrub",
+      "life_span_years": 20,
+      "name_zh": "沙丘灌丛",
+      "offspring_per_year": 800,
+      "size_grams": {
+        "max": 8000,
+        "min": 200
+      },
+      "trophic_level": "producer",
+      "weight": 7
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "radial"
+      ],
+      "can_be_sapient": false,
+      "diet": "herbivore",
+      "habitat_tags": [
+        "aquatic",
+        "terrestrial"
+      ],
+      "id": "tide_grass",
+      "life_span_years": 4,
+      "name_zh": "潮间草甸",
+      "offspring_per_year": 1200,
+      "size_grams": {
+        "max": 3000,
+        "min": 50
+      },
+      "trophic_level": "producer",
+      "weight": 8
+    },
+    {
+      "biochemistries": [
+        "silicon_ammonia",
+        "arsenic_sulfur"
+      ],
+      "body_plans": [
+        "colonial",
+        "amorphous"
+      ],
+      "can_be_sapient": false,
+      "diet": "herbivore",
+      "habitat_tags": [
+        "terrestrial",
+        "subterranean"
+      ],
+      "id": "crystal_bloom",
+      "life_span_years": 18,
+      "name_zh": "晶簇花丛",
+      "offspring_per_year": 2500,
+      "size_grams": {
+        "max": 600,
+        "min": 10
+      },
+      "trophic_level": "producer",
+      "weight": 6
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "colonial"
+      ],
+      "can_be_sapient": false,
+      "diet": "omnivore",
+      "habitat_tags": [
+        "aquatic"
+      ],
+      "id": "filter_swarm",
+      "life_span_years": 2,
+      "name_zh": "滤食浮游群",
+      "offspring_per_year": 4000,
+      "size_grams": {
+        "max": 30,
+        "min": 1
+      },
+      "trophic_level": "primary_consumer",
+      "weight": 9
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": false,
+      "diet": "herbivore",
+      "habitat_tags": [
+        "aquatic",
+        "terrestrial"
+      ],
+      "id": "river_grazer",
+      "life_span_years": 12,
+      "name_zh": "河岸食草兽",
+      "offspring_per_year": 3,
+      "size_grams": {
+        "max": 40000,
+        "min": 2000
+      },
+      "trophic_level": "primary_consumer",
+      "weight": 10
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": false,
+      "diet": "herbivore",
+      "habitat_tags": [
+        "subterranean"
+      ],
+      "id": "burrow_grazer",
+      "life_span_years": 5,
+      "name_zh": "穴居啮草兽",
+      "offspring_per_year": 8,
+      "size_grams": {
+        "max": 2000,
+        "min": 100
+      },
+      "trophic_level": "primary_consumer",
+      "weight": 8
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": false,
+      "diet": "herbivore",
+      "habitat_tags": [
+        "aerial",
+        "terrestrial"
+      ],
+      "id": "canopy_browser",
+      "life_span_years": 9,
+      "name_zh": "冠层食叶兽",
+      "offspring_per_year": 4,
+      "size_grams": {
+        "max": 8000,
+        "min": 500
+      },
+      "trophic_level": "primary_consumer",
+      "weight": 10
+    },
+    {
+      "biochemistries": [
+        "carbon_water",
+        "exotic"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": false,
+      "diet": "omnivore",
+      "habitat_tags": [
+        "aerial"
+      ],
+      "id": "sky_filter",
+      "life_span_years": 3,
+      "name_zh": "浮空滤食者",
+      "offspring_per_year": 900,
+      "size_grams": {
+        "max": 200,
+        "min": 5
+      },
+      "trophic_level": "primary_consumer",
+      "weight": 7
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": false,
+      "diet": "herbivore",
+      "habitat_tags": [
+        "terrestrial"
+      ],
+      "id": "plains_grazer",
+      "life_span_years": 10,
+      "name_zh": "草原食草兽",
+      "offspring_per_year": 3,
+      "size_grams": {
+        "max": 200000,
+        "min": 5000
+      },
+      "trophic_level": "primary_consumer",
+      "weight": 11
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": false,
+      "diet": "herbivore",
+      "habitat_tags": [
+        "subterranean",
+        "terrestrial"
+      ],
+      "id": "root_browser",
+      "life_span_years": 7,
+      "name_zh": "掘根食草兽",
+      "offspring_per_year": 5,
+      "size_grams": {
+        "max": 6000,
+        "min": 300
+      },
+      "trophic_level": "primary_consumer",
+      "weight": 9
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": false,
+      "diet": "carnivore",
+      "habitat_tags": [
+        "aerial"
+      ],
+      "id": "sky_hunter",
+      "life_span_years": 8,
+      "name_zh": "苍穹猎手",
+      "offspring_per_year": 4,
+      "size_grams": {
+        "max": 3000,
+        "min": 100
+      },
+      "trophic_level": "secondary_consumer",
+      "weight": 9
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": false,
+      "diet": "carnivore",
+      "habitat_tags": [
+        "subterranean"
+      ],
+      "id": "cave_stalker",
+      "life_span_years": 10,
+      "name_zh": "洞窟潜行者",
+      "offspring_per_year": 3,
+      "size_grams": {
+        "max": 5000,
+        "min": 200
+      },
+      "trophic_level": "secondary_consumer",
+      "weight": 8
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": false,
+      "diet": "carnivore",
+      "habitat_tags": [
+        "aquatic"
+      ],
+      "id": "reef_prowler",
+      "life_span_years": 14,
+      "name_zh": "礁隙伏击者",
+      "offspring_per_year": 3,
+      "size_grams": {
+        "max": 20000,
+        "min": 500
+      },
+      "trophic_level": "secondary_consumer",
+      "weight": 10
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": false,
+      "diet": "carnivore",
+      "habitat_tags": [
+        "aquatic",
+        "terrestrial"
+      ],
+      "id": "marsh_stalker",
+      "life_span_years": 12,
+      "name_zh": "泽畔猎兽",
+      "offspring_per_year": 3,
+      "size_grams": {
+        "max": 40000,
+        "min": 1000
+      },
+      "trophic_level": "secondary_consumer",
+      "weight": 10
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": false,
+      "diet": "carnivore",
+      "habitat_tags": [
+        "terrestrial",
+        "subterranean"
+      ],
+      "id": "ridge_prowler",
+      "life_span_years": 11,
+      "name_zh": "山脊巡猎兽",
+      "offspring_per_year": 3,
+      "size_grams": {
+        "max": 15000,
+        "min": 800
+      },
+      "trophic_level": "secondary_consumer",
+      "weight": 9
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": false,
+      "diet": "carnivore",
+      "habitat_tags": [
+        "aerial",
+        "terrestrial"
+      ],
+      "id": "storm_raptor",
+      "life_span_years": 9,
+      "name_zh": "风暴猛禽",
+      "offspring_per_year": 3,
+      "size_grams": {
+        "max": 7000,
+        "min": 300
+      },
+      "trophic_level": "secondary_consumer",
+      "weight": 10
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "amorphous",
+        "colonial"
+      ],
+      "can_be_sapient": false,
+      "diet": "omnivore",
+      "habitat_tags": [
+        "aquatic"
+      ],
+      "id": "detritus_filter",
+      "life_span_years": 2,
+      "name_zh": "碎屑滤食虫",
+      "offspring_per_year": 20000,
+      "size_grams": {
+        "max": 50,
+        "min": 1
+      },
+      "trophic_level": "decomposer",
+      "weight": 7
+    },
+    {
+      "biochemistries": [
+        "carbon_water",
+        "exotic"
+      ],
+      "body_plans": [
+        "amorphous"
+      ],
+      "can_be_sapient": false,
+      "diet": "omnivore",
+      "habitat_tags": [
+        "aerial"
+      ],
+      "id": "spore_cloud",
+      "life_span_years": 1,
+      "name_zh": "腐孢云团",
+      "offspring_per_year": 80000,
+      "size_grams": {
+        "max": 20,
+        "min": 1
+      },
+      "trophic_level": "decomposer",
+      "weight": 6
+    },
+    {
+      "biochemistries": [
+        "carbon_water",
+        "silicon_ammonia"
+      ],
+      "body_plans": [
+        "colonial",
+        "amorphous"
+      ],
+      "can_be_sapient": false,
+      "diet": "omnivore",
+      "habitat_tags": [
+        "subterranean"
+      ],
+      "id": "deep_fungus",
+      "life_span_years": 5,
+      "name_zh": "深岩菌网",
+      "offspring_per_year": 3000,
+      "size_grams": {
+        "max": 500,
+        "min": 1
+      },
+      "trophic_level": "decomposer",
+      "weight": 6
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "amorphous",
+        "colonial"
+      ],
+      "can_be_sapient": false,
+      "diet": "omnivore",
+      "habitat_tags": [
+        "terrestrial"
+      ],
+      "id": "soil_bacteria",
+      "life_span_years": 1,
+      "name_zh": "土壤菌膜",
+      "offspring_per_year": 90000,
+      "size_grams": {
+        "max": 100,
+        "min": 1
+      },
+      "trophic_level": "decomposer",
+      "weight": 8
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": false,
+      "diet": "carnivore",
+      "habitat_tags": [
+        "aquatic"
+      ],
+      "id": "leviathan",
+      "life_span_years": 90,
+      "name_zh": "深渊巨兽",
+      "offspring_per_year": 1,
+      "size_grams": {
+        "max": 20000000,
+        "min": 500000
+      },
+      "trophic_level": "apex",
+      "weight": 5
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": false,
+      "diet": "carnivore",
+      "habitat_tags": [
+        "aerial"
+      ],
+      "id": "storm_roc",
+      "life_span_years": 70,
+      "name_zh": "风暴巨禽",
+      "offspring_per_year": 1,
+      "size_grams": {
+        "max": 500000,
+        "min": 20000
+      },
+      "trophic_level": "apex",
+      "weight": 4
+    },
+    {
+      "biochemistries": [
+        "silicon_ammonia",
+        "arsenic_sulfur"
+      ],
+      "body_plans": [
+        "asymmetric"
+      ],
+      "can_be_sapient": false,
+      "diet": "carnivore",
+      "habitat_tags": [
+        "subterranean"
+      ],
+      "id": "deep_wyrm",
+      "life_span_years": 80,
+      "name_zh": "地脉巨蠕",
+      "offspring_per_year": 1,
+      "size_grams": {
+        "max": 3000000,
+        "min": 100000
+      },
+      "trophic_level": "apex",
+      "weight": 4
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": false,
+      "diet": "carnivore",
+      "habitat_tags": [
+        "terrestrial"
+      ],
+      "id": "tundra_titan",
+      "life_span_years": 60,
+      "name_zh": "苔原巨兽",
+      "offspring_per_year": 1,
+      "size_grams": {
+        "max": 15000000,
+        "min": 300000
+      },
+      "trophic_level": "apex",
+      "weight": 6
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": false,
+      "diet": "carnivore",
+      "habitat_tags": [
+        "aerial",
+        "terrestrial"
+      ],
+      "id": "sky_sovereign",
+      "life_span_years": 65,
+      "name_zh": "天穹霸主",
+      "offspring_per_year": 1,
+      "size_grams": {
+        "max": 6000000,
+        "min": 150000
+      },
+      "trophic_level": "apex",
+      "weight": 5
+    },
+    {
+      "biochemistries": [
+        "carbon_water"
+      ],
+      "body_plans": [
+        "bilateral"
+      ],
+      "can_be_sapient": false,
+      "diet": "carnivore",
+      "habitat_tags": [
+        "aquatic",
+        "terrestrial"
+      ],
+      "id": "abyss_maw",
+      "life_span_years": 75,
+      "name_zh": "海沟吞噬者",
+      "offspring_per_year": 1,
+      "size_grams": {
+        "max": 9000000,
+        "min": 200000
+      },
+      "trophic_level": "apex",
+      "weight": 5
+    }
+  ]
+}

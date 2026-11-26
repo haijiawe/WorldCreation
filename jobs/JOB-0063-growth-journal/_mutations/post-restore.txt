@@ -1,0 +1,34 @@
+
+running 8 tests
+test growth::tests::growth_dir_sits_under_the_world_directory ... ok
+test growth::tests::journal_line_escapes_quotes_and_newlines_instead_of_breaking_the_line ... ok
+test growth::tests::journal_line_keeps_the_frozen_key_order ... ok
+test growth::tests::journal_line_refuses_a_subject_that_is_not_an_entity_id - should panic ... ok
+test growth::tests::journal_line_renders_the_user_line_from_the_row_facts ... ok
+test growth::tests::journal_line_uses_an_event_id_inside_the_consumers_charset ... ok
+test growth::tests::journal_line_writes_the_record_the_consumer_parses ... ok
+test growth::tests::skipped_counters_start_at_zero ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 212 filtered out; finished in 0.00s
+
+
+running 10 tests
+test a_line_has_the_shape_the_training_side_validates ... ok
+test a_request_with_no_world_id_fails_when_nothing_is_on_screen ... ok
+test a_world_that_never_narrated_gets_an_empty_journal_and_no_new_database ... ok
+test an_unknown_world_is_refused_before_a_directory_is_created ... ok
+test the_export_writes_only_under_the_growth_directory ... ok
+test the_journal_holds_one_line_per_being_row_and_skips_the_rest ... ok
+test the_journal_is_ordered_by_tick_then_sequence ... ok
+test the_names_document_carries_every_name_the_journal_could_mention ... ok
+test the_prose_reaches_the_trainer_verbatim_under_a_deterministic_prompt ... ok
+test two_exports_of_one_world_are_byte_identical ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+   Compiling app-api v0.1.0 (D:\WorldCreation\crates\app-api)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.51s
+     Running unittests src\lib.rs (.tmp\target-main\debug\deps\app_api-f109dfd262fb718f.exe)
+   Compiling app-api v0.1.0 (D:\WorldCreation\crates\app-api)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.65s
+     Running tests\growth.rs (.tmp\target-main\debug\deps\growth-7af74c38af9eac5b.exe)

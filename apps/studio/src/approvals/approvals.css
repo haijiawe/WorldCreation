@@ -1,0 +1,335 @@
+/*
+ * 审批页专用样式。
+ *
+ * 为什么单独一份而不是写进 styles.css：审批页的三区布局、键盘光标、以及「入队 ≠ 批准」的两种回执配色
+ * 是本页独有的，混进全局样式表会让别的页面也被动继承。命名空间统一用 `apx__` 前缀，
+ * 与 `styles.css` 里已有的 `.approvals__*` 并存而不冲突。
+ */
+
+.apx {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.apx__rule {
+  border-left: 3px solid var(--color-warn);
+  padding-left: 10px;
+  color: var(--color-muted);
+}
+
+/* ---- 分块 ----
+ *
+ * 这一页原本是一串同权重的东西：规则段、工具条、筛选、裁决参数、两个区、表单，全靠 12px 间距分开，
+ * 读者必须逐段读才知道自己在哪一块。现在每块自带静音小标题，并用一条上边框切段：先看标题，
+ * 再决定读不读。标题是 h2，下面两个区仍是 h3，不跳级。
+ */
+.apx__block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.apx__block-title {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  line-height: var(--leading-tight);
+}
+
+/* ---- 工具条与筛选栏 ---- */
+
+/* 工具条与裁决参数不再各自套一个盒子：它们的盒子就是所在的块，套两层边框只会让层次更难读。 */
+.apx__toolbar,
+.apx__params {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.apx__params-hint {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.apx__running {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--color-accent);
+}
+
+.apx__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--text-2xs);
+  color: var(--color-muted);
+}
+
+.apx__field > select,
+.apx__field > input {
+  min-width: 10rem;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-xs);
+}
+
+.apx__filters {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.apx__filter-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.apx__warn {
+  color: var(--color-warn);
+}
+
+/* ---- 三区布局 ---- */
+
+.apx__zones {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 12px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .apx__zones {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.apx__zone {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-panel);
+}
+
+.apx__zone-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.apx__zone-head h3 {
+  margin: 0;
+  font-size: var(--text-base);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.apx__count {
+  display: inline-flex;
+  min-width: 1.6em;
+  justify-content: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--color-border);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+}
+
+.apx__keys {
+  margin: 0;
+}
+
+.apx__keys kbd {
+  padding: 0 4px;
+  border: 1px solid var(--color-border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--color-bg);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+}
+
+/* ---- 行 ---- */
+
+.apx__keys-scope {
+  display: contents;
+}
+
+.apx__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.apx__row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--color-bg);
+}
+
+/* 键盘光标：必须一眼看得出「回车会作用在这一行」。 */
+.apx__row[data-cursor='true'] {
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.apx__row:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.apx__row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--text-xs);
+}
+
+.apx__tag {
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  font-size: var(--text-2xs);
+}
+
+.apx__row--pending .apx__tag {
+  border-color: var(--color-warn);
+  color: var(--color-warn);
+}
+
+.apx__row--audit .apx__tag {
+  color: var(--color-muted);
+}
+
+.apx__row[data-state='approved'] .apx__tag {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.apx__row[data-state='denied'] .apx__tag {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.apx__note {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.apx__row-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.apx__danger {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.apx__row-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.apx__empty-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* ---- 回执：入队与批准必须一眼分得开 ---- */
+
+.apx__receipt {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+}
+
+.apx__receipt h3 {
+  margin: 0;
+  font-size: var(--text-base);
+}
+
+.apx__receipt p {
+  margin: 0;
+}
+
+/* 提交成功 = 只是排队：黄色，标题「已入队」。 */
+.apx__receipt[data-kind='queued'] {
+  border-left-color: var(--color-warn);
+  background: color-mix(in srgb, var(--color-warn) 10%, transparent);
+}
+
+.apx__receipt[data-kind='queued'] h3 {
+  color: var(--color-warn);
+}
+
+/* 批准成功 = 产生了权限：蓝色，标题「已批准」。与上一种不共用颜色是有意的。 */
+.apx__receipt[data-kind='approved'] {
+  border-left-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+}
+
+.apx__receipt[data-kind='approved'] h3 {
+  color: var(--color-accent);
+}
+
+/* 驳回 / 过期 = 没有产生任何权限：红色或灰。 */
+.apx__receipt[data-kind='denied'] {
+  border-left-color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+}
+
+.apx__receipt[data-kind='denied'] h3 {
+  color: var(--color-danger);
+}
+
+.apx__receipt[data-kind='expired'] {
+  border-left-color: var(--color-muted);
+}
+
+.apx__receipt[data-kind='expired'] h3 {
+  color: var(--color-muted);
+}
+
+/* 审计区是「已经发生过的历史」，不是待办队列。行距收紧、底色再下沉一档，让它在视觉上退到
+ * 待批队列后面——可操作的行与只能读的行不该长得一样。 */
+.apx__rows--audit {
+  gap: var(--space-1);
+}
+
+.apx__rows--audit .apx__row {
+  background: var(--color-sunken);
+  border-color: var(--color-border-soft);
+}

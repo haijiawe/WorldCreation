@@ -1,0 +1,38 @@
+mutation: M1-verify-archive-is-skipped
+what it breaks: verify_archive returns Ok before reading the file, so a lost or tampered archive is accepted
+verdict: KILLED
+
+
+running 13 tests
+test the_default_kind_survives_a_world_that_never_classified_it ... ok
+test a_log_under_budget_is_untouched ... ok
+test the_plan_predicts_what_prune_does_not_just_how_much ... ok
+test pruning_filters_and_never_renumbers ... ok
+test a_second_prune_is_a_noop ... ok
+test a_durable_fact_survives_any_budget ... ok
+test the_budget_keeps_the_newest_of_each_derived_kind ... ok
+test a_failed_archive_write_leaves_the_world_untouched ... ok
+test the_session_archives_the_oldest_durable_events_before_saving ... ok
+test a_lost_archived_record_stops_replay ... FAILED
+test settle_archive_reconstructs_the_state_a_save_persisted ... ok
+test a_real_world_loses_most_of_its_log_and_no_history ... ok
+test the_session_prunes_and_a_driven_session_stays_bounded ... ok
+
+failures:
+
+---- a_lost_archived_record_stops_replay stdout ----
+
+thread 'a_lost_archived_record_stops_replay' (16256) panicked at crates\world-sim\tests\retention.rs:657:6:
+a world whose archive lost a record must not load: WorldSession { state: Ready, world_id: WorldId([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), tick: Tick(0), revision: Revision(0), trace: 0, queued_proposals: 0, applied: 0, rejected: 0, expired: 0, generation: 2, backpressure: None, .. }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_lost_archived_record_stops_replay
+
+test result: FAILED. 12 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.73s
+
+   Compiling world-sim v0.1.0 (D:\WorldCreation\crates\world-sim)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.82s
+     Running tests\retention.rs (.tmp\target-main\debug\deps\retention-89b190015031e6a6.exe)
+error: test failed, to rerun pass `-p world-sim --test retention`

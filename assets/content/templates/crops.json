@@ -1,0 +1,162 @@
+{
+  "dataset_version": 1,
+  "crops": [
+    {
+      "id": 0,
+      "code": "wheat",
+      "name_zh": "小麦",
+      "climate_tags": [
+        "steppe",
+        "continental_humid",
+        "continental_dry",
+        "mediterranean",
+        "oceanic"
+      ],
+      "grow_ticks": 180,
+      "harvest": {
+        "good": 0,
+        "grams": 120
+      },
+      "seed": [
+        {
+          "good": 0,
+          "grams": 10
+        }
+      ],
+      "water_bp": 6000
+    },
+    {
+      "id": 1,
+      "code": "rice",
+      "name_zh": "水稻",
+      "climate_tags": [
+        "tropical_monsoon",
+        "humid_subtropical",
+        "tropical_rainforest"
+      ],
+      "grow_ticks": 150,
+      "harvest": {
+        "good": 0,
+        "grams": 140
+      },
+      "seed": [
+        {
+          "good": 0,
+          "grams": 12
+        }
+      ],
+      "water_bp": 9000
+    },
+    {
+      "id": 2,
+      "code": "maize",
+      "name_zh": "玉米",
+      "climate_tags": [
+        "tropical_savanna",
+        "humid_subtropical",
+        "steppe"
+      ],
+      "grow_ticks": 160,
+      "harvest": {
+        "good": 0,
+        "grams": 130
+      },
+      "seed": [
+        {
+          "good": 0,
+          "grams": 10
+        }
+      ],
+      "water_bp": 7000
+    },
+    {
+      "id": 3,
+      "code": "potato",
+      "name_zh": "土豆",
+      "climate_tags": [
+        "subarctic",
+        "continental_humid",
+        "highland"
+      ],
+      "grow_ticks": 170,
+      "harvest": {
+        "good": 0,
+        "grams": 150
+      },
+      "seed": [
+        {
+          "good": 0,
+          "grams": 12
+        }
+      ],
+      "water_bp": 6500
+    },
+    {
+      "id": 4,
+      "code": "vegetable",
+      "name_zh": "蔬菜",
+      "climate_tags": [
+        "mediterranean",
+        "humid_subtropical",
+        "oceanic",
+        "steppe"
+      ],
+      "grow_ticks": 60,
+      "harvest": {
+        "good": 20,
+        "grams": 90
+      },
+      "seed": [
+        {
+          "good": 0,
+          "grams": 6
+        }
+      ],
+      "water_bp": 8000
+    },
+    {
+      "id": 5,
+      "code": "cotton",
+      "name_zh": "棉花",
+      "climate_tags": [
+        "tropical_savanna",
+        "desert_hot",
+        "humid_subtropical"
+      ],
+      "grow_ticks": 200,
+      "harvest": {
+        "good": 12,
+        "grams": 40
+      },
+      "seed": [
+        {
+          "good": 0,
+          "grams": 8
+        }
+      ],
+      "water_bp": 9500
+    },
+    {
+      "id": 6,
+      "code": "flax",
+      "name_zh": "亚麻",
+      "climate_tags": [
+        "steppe",
+        "continental_humid",
+        "oceanic"
+      ],
+      "grow_ticks": 190,
+      "harvest": {
+        "good": 12,
+        "grams": 35
+      },
+      "seed": [
+        {
+          "good": 0,
+          "grams": 8
+        }
+      ],
+      "water_bp": 7000
+    }
+  ]
+}

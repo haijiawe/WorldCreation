@@ -1,0 +1,23 @@
+[package]
+name = "agent-runtime"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "The single auditable channel through which an external agent may act on a world: sessions, tool registry, ACL, approvals, budget and trace"
+
+# The dependency list is frozen by jobs/JOB-0011-agent-runtime/contract.md §3, extended for
+# CAP-103 (jobs/JOB-0022-mcp-client/contract.md §3): `world-domain` (Tick), `model-client` (types
+# only, `complete` is never called in this slice), `mcp-client` (MCP server specs and the dispatch
+# abstraction only — the process and the pipes stay in that crate, so this crate keeps no IO),
+# `serde`, `serde_json` (tool input only) and `thiserror`.
+#
+# Deliberately absent: tokio, reqwest, rusqlite, tauri, rand, blake3. `tests/dependency_freeze.rs`
+# machine-checks this list so the freeze cannot drift silently.
+[dependencies]
+world-domain = { path = "../world-domain" }
+model-client = { path = "../model-client" }
+mcp-client = { path = "../mcp-client" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }

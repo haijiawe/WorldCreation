@@ -1,0 +1,8 @@
+JOB-0050 portable package — gate runs
+
+pass:                      PACKAGING: PASS ... per_user_untouched=true legs=3   (exit 0)
+mutation drop-environment: exit 1, 1 failure (leg 2 only): the environment variable did not decide the data dir
+mutation drop-marker:      exit 1, 2 failures (leg 1 only): data dir stayed at %APPDATA%, portable data dir absent
+both mutations:            mutation restored: lib.rs byte-identical: True
+
+The two mutations fail different legs, which is the evidence that the legs test different things.

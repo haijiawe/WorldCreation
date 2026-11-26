@@ -1,0 +1,18 @@
+$ C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\python.exe -m worldcreation_training run-state --out D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\run --action begin --plan D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\plan-a\train_plan.json --json
+[exit code: 0]
+{
+  "schema_version": 1,
+  "action": "fresh",
+  "step": 0,
+  "total_steps": 30,
+  "state": {
+    "schema_version": 1,
+    "state_hash": "fcd1111c87d13bc23f0c730316ea21f9b3216e1b6b3369f62717c0ebef48fcb2",
+    "plan_hash": "44db3fd9d5c27dcd443060635e95569ba002404d6fc3a3e84503983bc2b0ba5e",
+    "total_steps": 30,
+    "step": 0,
+    "phase": "running",
+    "interruptions": 0,
+    "last_checkpoint_step": null
+  }
+}

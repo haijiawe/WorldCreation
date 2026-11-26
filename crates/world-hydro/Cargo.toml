@@ -1,0 +1,16 @@
+[package]
+name = "world-hydro"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "10 km² 水文物理核心：整数水账、Manning 正常水深与 Alptal 产流校准（docs/13 §7 R3）"
+
+[dependencies]
+# 依赖只有两个：单位与序列化。
+#
+# * world-domain —— 深度、面积、体积的真值都在那里，这里不造第二套量纲；
+# * serde —— R4 起 `Basin` 要进 `WorldState` 快照（postcard 位置编码），
+#   所以它必须能序列化。派生是纯附加的，不改任何算法与数值。
+world-domain = { path = "../world-domain" }
+serde = { workspace = true }

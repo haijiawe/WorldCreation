@@ -1,0 +1,17 @@
+{
+  "dataset_version": 1,
+  "parcel_area_cap_bp": 10000,
+  "rent_bp": 500,
+  "store_capacity_g": 20000,
+  "store_loss_bp": 100,
+  "mine_yield_g": 60,
+  "mine_reserve_g": 120000,
+  "harvest_labour": 4,
+  "herd_labour": 2,
+  "field_yield_bp_by_season": [
+    9000,
+    12000,
+    14000,
+    2500
+  ]
+}

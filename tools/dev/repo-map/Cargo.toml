@@ -1,0 +1,17 @@
+[package]
+name = "repo-map"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "生成给 AI agent 用的仓库地图（docs/agent-map.md）；手改会红"
+
+[[bin]]
+name = "repo-map"
+path = "src/main.rs"
+
+[dependencies]
+# 只读两个领域 crate：world-sim 提供 ALL_META（系统清单的唯一真源），
+# world-domain 提供 Stage（阶段的唯一真源）。不新增任何第三方依赖。
+world-domain = { path = "../../../crates/world-domain" }
+world-sim = { path = "../../../crates/world-sim" }

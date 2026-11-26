@@ -1,0 +1,6 @@
+file: crates/fate-engine/src/mystic/karma.rs
+before_sha256: b9255d395b9510b3f4681dd2b2fd8b8e429a0dac39508da4ec81b0a3cc92d9c1
+mutated_sha256: f4c9164bef95a1f7e9d814445ee2f329c1a6f999452be84a95a90c248d7e2ae1
+after_sha256: b9255d395b9510b3f4681dd2b2fd8b8e429a0dac39508da4ec81b0a3cc92d9c1
+byte_identical: True
+restored: True

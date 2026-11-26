@@ -1,0 +1,327 @@
+/*
+ * Studio 设计令牌（唯一权威来源）。
+ *
+ * 这里只放「语义」而不是具体组件的取值：颜色按用途命名（背景 / 面板 / 边框 / 文字 /
+ * 静音文字 / 强调 / 危险 / 警告 / 成功），其余组件一律引用令牌，不写死颜色。
+ * `styles.css` 与 `theme/widgets.css` 都从这里取变量；要改主色调只改本文件。
+ *
+ * 视觉基调是「暖纸 + 墨」：亮色像一本摊开的纸稿（暖白底、奶油面板、赭石强调），
+ * 暗色像同一本书合上后的夜读本（暖黑底、焦糖面板、杏色强调）。两套皮肤共用同一份
+ * 语义名，切换主题只换取值，不动任何组件规则——所以 `:root` 是亮色，
+ * `:root[data-theme='dark']` 把整份色板覆盖成暗色，其余令牌（字体、间距、圆角、
+ * 密度、动效）两套皮肤共用一份。
+ *
+ * 强调色刻意分两个名字：`--color-accent` 是「能当文字用」的那一档（在四种浅底上
+ * 都至少 4.5:1），`--color-accent-fill` 是「当实心块用」的那一档（更亮、更饱和，
+ * 上面压 `--color-accent-ink`）。实心档比文字档亮，所以压在上面的字必须走**深墨**
+ * 而不是白字：白字在 #e8742a 上只有 2.97:1，深墨有 5.92:1。两套皮肤这里同一套逻辑
+ * （暗色皮肤的实心档更亮，深墨 8.15:1）。
+ */
+:root {
+  /* ---- 基础色板（亮色：暖纸） -------------------------------------------- */
+
+  color-scheme: light;
+
+  /* 应用底色。整页最浅的一层，面板浮在它上面。 */
+  --color-bg: #f6f3ee;
+  /* 面板底色。比背景亮一档，用于承载内容。 */
+  --color-panel: #fffdf9;
+  /* 常规边框。细、低对比，用来分组而不是画框。纸上的线是褐色半透明，
+   * 不是灰色——灰线配暖底会显脏。 */
+  --color-border: rgba(84, 60, 40, 0.16);
+  /* 正文颜色（墨）。 */
+  --color-text: #211a14;
+  /* 次要文字：标签、说明、单位、时间戳。取「在最深的那层浅底上仍然合格」的值：
+   * 对面板 5.5:1、对下沉底（#efe9df）4.6:1。原先的 #7a6c60 在面板上 4.99 够，
+   * 落到表头（panel-2）与代码块（sunken）就只剩 4.3 / 4.2。 */
+  --color-muted: #73665b;
+  /* 强调色：只给可交互项（链接、焦点、活性页签）与活性状态。
+   * 这一档是「能写字」的赭石：对面板 5.5:1、对页面底色 5.0:1——原先的 #b95318
+   * 在面板上够（4.79）但在页面底色上只有 4.40，而副标题里的命令名正是压在页面底色上的。 */
+  --color-accent: #aa4c16;
+  /* 强调色的实心档：按钮底、进度条、活性标记。它比上面那档亮，不承担小字可读性，
+   * 只承担「一眼看见」。 */
+  --color-accent-fill: #e8742a;
+  /* 压在 `--color-accent-fill` 上的文字色：深墨，5.92:1（白字只有 2.97:1）。 */
+  --color-accent-ink: #241402;
+  /* 危险色：真实失败、不可重试、危险操作。对 #fffdf9 为 6.0:1。 */
+  --color-danger: #b3261e;
+  /* 危险色的实心档。 */
+  --color-danger-fill: #c8342a;
+  /* 警告色：背压、部分失败、数据不完整。对面板 5.5:1、对页面底色 5.0:1。 */
+  --color-warn: #915d0d;
+  /* 警告色的实心档。 */
+  --color-warn-fill: #c9781f;
+
+  /* ---- 扩展色板（暖纸层） ----------------------------------------------- */
+
+  /* 比常规边框更弱的一层，用于面板内部的分隔线。 */
+  --color-border-soft: rgba(84, 60, 40, 0.09);
+  /* 比常规边框更强的一层，用于需要被看见的分组边界（只用于 1px 线）。 */
+  --color-border-strong: rgba(84, 60, 40, 0.3);
+  /* 下沉底色：代码块、输入框、只读数值槽。比背景再深半档，读成「凹进去的纸」。 */
+  --color-sunken: #efe9df;
+  /* 抬起底色：表头、栏目标题条、折叠按钮。它和第二层面板是同一层明度，所以直接指向
+   * --color-panel-2，两个名字保留是为了不惊动其他单元的引用；取值只写一次，避免同一层
+   * 出现两个只差 1 的十六进制（改一处忘一处的老问题）。 */
+  --color-raised: var(--color-panel-2);
+  /* 成功色：仅用于「已完成且可持续」的状态，不用于普通提示。对页面底色 5.1:1。 */
+  --color-ok: #2c7459;
+  /* 成功色的实心档。 */
+  --color-ok-fill: #2f9e79;
+  /* 焦点环颜色。键盘可达性是硬要求，所以它与强调色分开命名：焦点环要比强调色更重，
+   * 在浅底上才一眼看得见。 */
+  --color-focus: #8a3d10;
+  /* 选中/活性状态的浅底：从强调色混出，避免整块高饱和。 */
+  --color-accent-soft: color-mix(in srgb, var(--color-accent-fill) 14%, transparent);
+  /* 警告/危险的浅底，用于行级标记。 */
+  --color-warn-soft: color-mix(in srgb, var(--color-warn-fill) 14%, transparent);
+  --color-danger-soft: color-mix(in srgb, var(--color-danger) 10%, transparent);
+
+  /* 内嵌静默块：覆盖结论、操作回执、「0 条记录」这类「比面板再沉半档」的容器。
+   * 面板 74% + 页面底色 26%：比面板暗、比 --color-sunken 亮，仍然读得成「一块面」，
+   * 而不是一个洞。 */
+  --color-inset: color-mix(in srgb, var(--color-panel) 74%, var(--color-bg));
+  /* 压在警告色实心底上的文字色。白字压在 #c9781f 上只有 3.34:1（注释原先写的 4.7:1
+   * 是错的，实测出来的），改深墨 5.26:1——与 accent-ink 同一套规则：亮底压深墨。 */
+  --color-warn-ink: #241402;
+
+  /* 星图画布：这层永远是「夜空」，两套皮肤都保持深底——把星图翻成白底，星座与
+   * 星等的视觉编码就全丢了。亮色皮肤下它是一块刻意压深的画布，不是漏了主题。 */
+  --color-canvas: #14161d;
+
+  /* ---- 分类色板（数据可视化） --------------------------------------------- */
+
+  /* 星图里行星 `kind` 的五个分类色。它们描述的是「数据本身」（岩质/气态/冰/海洋/贫瘠），
+   * 不是界面语义，所以不并进上面的语义色板；但取值仍然只写在这里，组件里不再出现
+   * 十六进制。每类一对：填充（-bg）与描边（-edge），描边比填充亮一档，虚线/点线也看得清。
+   * 它们画在 `--color-canvas` 上，所以亮暗两套皮肤共用同一组取值。 */
+  --planet-rocky-bg: #2b2721;
+  --planet-rocky-edge: #5a4d3c;
+  --planet-gas-giant-bg: #2a2333;
+  --planet-gas-giant-edge: #57406b;
+  --planet-ice-bg: #1e2b33;
+  --planet-ice-edge: #3f6472;
+  --planet-ocean-bg: #16283a;
+  --planet-ocean-edge: #2f5d8a;
+  --planet-barren-bg: #22252b;
+  --planet-barren-edge: #454a55;
+
+  /* 覆盖度（layer coverage）四步里，除了「完整/告警」直接用语义色之外的三步，各有一个
+   * 专属判定色：还没写下（暖灰，读成空位）、历史被裁剪（琥珀）、负载解不出（洋红）。
+   * 这三档与语义色板分开命名，因为它们描述的是「损失发生在哪一层」，不是语气；
+   * 混进 warn/danger 会让读者以为它们是同一种失败。 */
+  --step-empty: #8b8578;
+  --step-pruned: #c2761a;
+  --step-unreadable: #c2456e;
+
+  /* ---- 层次（页面 / 面板 / 行，三层明度） --------------------------------- */
+
+  /* 次级面板底色。比 --color-panel 再深一档：用在栏头、表头条、被选中的行，以及嵌在
+   * 面板里的第二层容器上。这样三层靠明度就分得开，不必每层都加一条边框。 */
+  --color-panel-2: #f1ece4;
+
+  /* 两级阴影。暖色底上的阴影不用纯黑——纯黑会在纸色背景上留下一道冷灰边，
+   * 这里用带红的深褐。--elev-1 是面板贴住页面的一层薄影；--elev-2 是浮层（常驻栏、
+   * 下拉、抽屉）真正脱离页面的高度。只有这两级，不做连续 elevation。
+   *
+   * --elev-1 刻意做成「低透明度 + 大模糊 + 负扩散」而非「细描边式投影」：后者会把卡片边缘
+   * 描一圈 1px 的灰，在暖纸底上读起来像脏边；前者的落影从边框外 6px 才开始收尾，只是让卡片
+   * 轻轻离开纸面。 */
+  --elev-1: 0 2px 10px -6px rgba(72, 46, 24, 0.16), 0 1px 2px rgba(72, 46, 24, 0.05);
+  --elev-2: 0 18px 40px -28px rgba(60, 35, 15, 0.5), 0 2px 8px rgba(60, 35, 15, 0.08);
+
+  /* ---- 字体 --------------------------------------------------------------- */
+
+  /* 界面字体：中文优先落到 Microsoft YaHei / PingFang，避免英文回退字体撑宽中文。 */
+  --font-ui: system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  /* 等宽字体：所有 id、tick、计数、哈希、路径都用它，数字才对齐。 */
+  --font-mono: ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace;
+
+  /* 字号阶（--text-*）。全站只取这七档：散落的 0.74/0.82/0.86rem 一律归到最近的
+   * 一档，否则同一屏里会出现三四种「差不多大」的小字。2xs 是 12px 档的下界——再小的中
+   * 文在 Windows 上笔画会糊。
+   *
+   * 正文定在 15px（0.9375rem）而不是旧稿的 0.9rem：0.9rem 在 Windows 上正好落在
+   * 14.4px，汉字笔画会贴住网格，长段落读起来发毛；15px 是系统 UI 的默认档，也和原型一致。
+   * 页面标题拉到 28px（1.75rem）：旧稿 22.4px 与面板标题（17px）只差一档，一屏里两个
+   * 「标题」互相抢注意力，读者找不到第一眼该落在哪。
+   *
+   * 2xl（22px）补的是 17 与 28 之间那个空档：面板里「唯一的主数字」既不该和白体同级
+   * （17px），也够不上页面标题（28px）。28px 已经被页面 h1 与世界页判词占住了，再抬数字
+   * 会和它们打架；22px 正好比面板标题高一档、比 h1 低一档。34px 那种营销数字在 15px 基准
+   * 的桌面工具里会把同一张卡里的其它读数压成脚注。 */
+  --text-2xs: 0.75rem;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-base: 0.9375rem;
+  --text-md: 1rem;
+  --text-lg: 1.0625rem;
+  --text-2xl: 1.375rem;
+  --text-xl: 1.75rem;
+
+  /* 行距阶（--leading-*）。中文正文不得低于 1.55：汉字是满格字，1.45 会让相邻两行的
+   * 笔画贴在一起。normal 给成段正文，snug 给表格、标签这类逐行扫读的密排文本，tight
+   * 只给标题与单行数字——它们不参与成段阅读。 */
+  --leading-none: 1;
+  --leading-tight: 1.35;
+  --leading-snug: 1.5;
+  --leading-normal: 1.6;
+  --leading-relaxed: 1.75;
+
+  /* 旧名兼容：既有 CSS 仍在引用下面这几个名字，值统一指向新阶，不留第二套数字。 */
+  --font-size-title: var(--text-lg);
+  --font-size-body: var(--text-base);
+  --font-size-label: var(--text-xs);
+  --font-size-micro: var(--text-2xs);
+  --line-height-tight: var(--leading-tight);
+  --line-height-body: var(--leading-normal);
+
+  /* 等宽数字：id、tick、计数、哈希一律 tabular，逐位对齐，刷新时不会整体抖动。 */
+  --font-numeric: tabular-nums;
+
+  /* ---- 间距阶（4px 基准） ------------------------------------------------- */
+
+  /* --space-n = n × 4px。全站只用这一套。发丝级（2px/3px/6px）不在阶上：那是视觉修正
+   * 与控件内衬，硬套标尺会把按钮撑开、把表格撑松。 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+
+  /* ---- 圆角 --------------------------------------------------------------- */
+
+  /* 既有令牌：其他单元的 CSS 直接引用它，值不得随意改动——但这一版换皮肤时按新基调
+   * 抬了一档（8 → 14）：暖纸底上的直角面板读起来像表格截图，圆一些才像「卡」。
+   * 抬过之后仍只有一档，不会出现卡片 14、抽屉 16 的花样。 */
+  --radius: 14px;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-pill: 999px;
+
+  /* 圆角按「东西有多大」选，不按控件类型选：2px 给 4px 上下的微块（色点、进度条），
+   * 6px 给行内芯片与代码，9px 给按钮/输入/下拉这些控件，14px 给面板、卡片、浮层。
+   * 控件用一档小圆角是刻意的：细长控件在大圆角下会显得两头顶圆、中间发方。 */
+  --radius-xs: 2px;
+  --radius-control: 9px;
+
+  /* ---- 外壳尺寸 ----------------------------------------------------------- */
+
+  /* 外壳四周的留白。窗口边缘到内容的距离，顶栏与页面共用同一个值。 */
+  --layout-gutter: 22px;
+  /* 顶栏高度。 */
+  --layout-topbar-height: 3rem;
+  /* 宽窗口时左侧导航的宽度（含品牌块，所以比旧版 13rem 宽一档）。 */
+  --layout-nav-width: 15rem;
+  /* 窄窗口时折叠成图标条的宽度。 */
+  --layout-rail-width: 3.5rem;
+  /* 右侧常驻 Agent 栏宽度（与 styles.css 里的 .dock 保持一致）。 */
+  --layout-dock-width: 22rem;
+
+  /* ---- 密度（面板 / 卡片 / 行 / 单元格） ---------------------------------- */
+
+  /* 内衬与块间距的「用途令牌」。它们只从间距阶取值，作用是把「12px 还是 14px」这种
+   * 逐处拍脑袋的散数收成几个有名字的决定：
+   * - 面板内衬 16，密集面板 12；
+   * - 卡片与状态块 12×16（上下×左右）；
+   * - 行卡（列表里的一行）8×12，比卡片紧一档，列表才扫得动；
+   * - 单元格横向 8，纵向由行高令牌决定；
+   * - 块与块之间 12，面板与面板之间 16。 */
+  --panel-pad: var(--space-4);
+  --panel-pad-dense: var(--space-3);
+  --card-pad-y: var(--space-3);
+  --card-pad-x: var(--space-4);
+  --row-pad-y: var(--space-2);
+  --row-pad-x: var(--space-3);
+  --cell-pad-x: var(--space-2);
+  --stack-gap: var(--space-3);
+  --panel-gap: var(--space-4);
+
+  /* ---- 表格密度 ----------------------------------------------------------- */
+
+  /* 行高令牌，表格与列表统一引用（.facts__table 的默认行高就是 normal，加
+   * .facts__table--compact 换成 compact）：compact 给诊断计数、审批队列这类逐行扫读的
+   * 表；normal 给常规列表与表单。 */
+  --row-h-compact: 28px;
+  --row-h-normal: 36px;
+
+  /* ---- 滚动条 ------------------------------------------------------------- */
+
+  /* 细滚动条。WebView2（Chromium）走 ::-webkit-scrollbar，Firefox 走标准属性；两套
+   * 取值都从这里来，规则本身只写在 styles.css 一处。10px 是「还能拖住」的下限：再细
+   * 滑块就只剩 4px，鼠标不好抓。 */
+  --scrollbar-size: 10px;
+  --scrollbar-thumb: #d8cdbe;
+  --scrollbar-thumb-hover: #c2b3a0;
+  --scrollbar-track: transparent;
+
+  /* ---- 动效 --------------------------------------------------------------- */
+
+  /* 两档时长：fast 只够悬停/焦点这类瞬时反馈（120ms 再长，鼠标划过会拖尾）；
+   * base 给「一整块面」的变化——面板进出、判词换态、折叠展开，120ms 在整块面上会显得
+   * 急停。不做入场动画，也不做长过渡。 */
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+
+  /* 缓动曲线。此前全站只有时长没有曲线，等于处处 ease（两端都慢、中间生硬），这是
+   * 「节奏感」缺失的真正原因：同样的 180ms，配上先快后慢的曲线才落得住。out 给"东西
+   * 出现/改变"，不急停也不拖尾。 */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+/*
+ * 暗色皮肤：同一本书的夜读本。
+ *
+ * 只覆盖「颜色 + 阴影 + 滚动条」这几组会随底色反转的令牌；字体、间距、圆角、密度、
+ * 外壳尺寸沿用上面的取值——两套皮肤尺寸一致，切主题时布局不许跳。
+ */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-bg: #171513;
+  /* 面板比页面底亮两档而不是一档：暖黑底上的明度差感知更弱，只差一档时面板会糊进背景，
+   * 读不出「这是一张卡」。 */
+  --color-panel: #262220;
+  --color-panel-2: #322c26;
+  --color-border: rgba(255, 230, 200, 0.16);
+  --color-text: #f7efe5;
+  --color-muted: #b6a595;
+  --color-accent: #f39a5c;
+  --color-accent-fill: #f39a5c;
+  --color-accent-ink: #241402;
+  --color-danger: #ff8f86;
+  --color-danger-fill: #e0574c;
+  --color-warn: #e0a45f;
+  --color-warn-fill: #e0a45f;
+
+  --color-border-soft: rgba(255, 230, 200, 0.09);
+  --color-border-strong: rgba(255, 230, 200, 0.26);
+  --color-sunken: #121110;
+  --color-ok: #4dbf94;
+  --color-ok-fill: #4dbf94;
+  --color-focus: #f3a86e;
+  --color-accent-soft: color-mix(in srgb, var(--color-accent-fill) 16%, transparent);
+  --color-warn-soft: color-mix(in srgb, var(--color-warn-fill) 14%, transparent);
+  --color-danger-soft: color-mix(in srgb, var(--color-danger) 14%, transparent);
+  --color-inset: color-mix(in srgb, var(--color-panel) 70%, var(--color-bg));
+  /* 暗色皮肤的警告实心档是亮琥珀，压正文色只有 1.6:1，所以前景色回到深褐。 */
+  --color-warn-ink: #241402;
+  --color-canvas: #12141a;
+
+  /* 深底上的阴影不用带红的褐，那会在暖黑上发粉；用中性黑并加深一档。形制与亮色一致：
+   * 大模糊、负扩散、低透明度，深浅两套皮肤只是不透明度不同。 */
+  --elev-1: 0 2px 10px -6px rgba(0, 0, 0, 0.55), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --elev-2: 0 18px 40px -26px rgba(0, 0, 0, 0.9), 0 2px 8px rgba(0, 0, 0, 0.5);
+
+  --scrollbar-thumb: #3a332c;
+  --scrollbar-thumb-hover: #4f453b;
+
+  /* 深底上的三个判定色同调抬亮一档，否则暖灰会糊进面板底色。 */
+  --step-empty: #a9a294;
+  --step-pruned: #e9a44a;
+  --step-unreadable: #e8799c;
+}

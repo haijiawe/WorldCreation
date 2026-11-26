@@ -1,0 +1,19 @@
+[package]
+name = "perf-baseline"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# W3 归因批次：新增了 src/bin/clone-bench.rs。一旦一个 package 有多个 bin，
+# 裸的 `cargo run -p perf-baseline` 就无法决定跑哪个（本 crate 的 README、docs/15 §5
+# 的 A/B 命令、tests/performance/run-ab.ps1 和既有 verification 里都写着裸命令），
+# 所以显式声明默认 bin，保持这些既有调用方式不变。新增依赖为零。
+default-run = "perf-baseline"
+
+[dependencies]
+world-domain = { path = "../../crates/world-domain" }
+world-gen = { path = "../../crates/world-gen" }
+world-sim = { path = "../../crates/world-sim" }
+world-store = { path = "../../crates/world-store" }
+serde_json = { workspace = true }

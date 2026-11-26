@@ -1,0 +1,11 @@
+$ C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\python.exe -m worldcreation_training plan-verify --help
+[exit code: 0]
+usage: worldcreation_training plan-verify [-h] --plan PLAN [--out OUT]
+                                          [--json]
+
+options:
+  -h, --help   show this help message and exit
+  --plan PLAN  train_plan.json (or the directory holding it)
+  --out OUT    directory holding the two drafts (default: the plan's own
+               directory)
+  --json       print JSON

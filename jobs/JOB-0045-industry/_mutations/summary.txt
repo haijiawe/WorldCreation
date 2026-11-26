@@ -1,0 +1,22 @@
+JOB-0045 industry slice — mutation driver
+pristine: mod=93ed1b1f17236dc0, power=b0ece35c4001d152, workshop=a1156aa4508dbf26, invention=a0e4679164e37d3f, system=537646cb6123d6e1, tests=3b1621f712e9a66c
+baseline exit 0: True
+
+M1_the_technology_gate_is_removed: KILLED
+M2_the_resource_gate_is_removed: KILLED
+M3_the_power_price_is_never_charged: KILLED
+M4_the_year_gate_drops_the_day_gate: KILLED
+M5_a_workshop_hangs_off_the_world_instead_of_its_location: KILLED
+M6_a_rung_may_be_climbed_backwards: KILLED
+M7_the_invention_ceiling_is_ignored: KILLED
+M8_an_out_of_range_efficiency_is_clamped_instead_of_refused: KILLED
+M9_the_current_rung_is_read_from_the_first_record_not_the_last: KILLED
+final restore mod byte-identical: True
+final restore power byte-identical: True
+final restore workshop byte-identical: True
+final restore invention byte-identical: True
+final restore system byte-identical: True
+final restore tests byte-identical: True
+post-restore exit 0: True
+
+KILLED=9 SURVIVED=0 BUILD_ERROR=0 MISS=0

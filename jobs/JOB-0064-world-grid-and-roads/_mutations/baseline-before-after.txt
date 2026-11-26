@@ -1,0 +1,5 @@
+trade_off	before={'alive': 706, 'births': 18, 'deaths': 312, 'locations': 14, 'tick': 1000}	after={'alive': 706, 'births': 18, 'deaths': 312, 'locations': 14, 'tick': 1000}
+trade_on	before={'alive': 874, 'births': 65, 'deaths': 191, 'locations': 14, 'tick': 1000}	after={'alive': 873, 'births': 65, 'deaths': 192, 'locations': 14, 'tick': 1000}
+movement_on	before={'alive': 865, 'births': 46, 'deaths': 181, 'locations': 14, 'tick': 1000}	after={'alive': 856, 'births': 43, 'deaths': 187, 'locations': 14, 'tick': 1000}
+world_live	before={'alive': 962, 'births': 9, 'deaths': 47, 'locations': 14, 'tick': 1000}	after={'alive': 961, 'births': 7, 'deaths': 46, 'locations': 14, 'tick': 1000}
+forage_only	before={'alive': 907, 'births': 36, 'deaths': 129, 'locations': 14, 'tick': 1000}	after={'alive': 906, 'births': 36, 'deaths': 130, 'locations': 14, 'tick': 1000}

@@ -1,0 +1,33 @@
+[package]
+name = "mcp-client"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "An MCP (Model Context Protocol) stdio client and process launcher: one validated ServerSpec, one JSON-RPC line protocol, one guarded child process"
+
+# The dependency list is deliberate and tiny:
+# - `process-guard` is the workspace's only `unsafe` home (Windows job objects). This crate is
+#   `#![forbid(unsafe_code)]`, so it cannot create a job object itself, and a stdio MCP server
+#   must not be able to outlive the process that launched it.
+# - `serde_json` frames the JSON-RPC messages and nothing else.
+# - `thiserror` gives the two closed error vocabularies a Display impl without hand-written code.
+#
+# Deliberately absent: tokio (this is a blocking, thread-per-connection stdio client by design),
+# reqwest / any HTTP client (only stdio transport is implemented), rusqlite, tauri, and every
+# workspace module except `process-guard` — this crate is a leaf so no cycle is possible.
+[dependencies]
+process-guard = { path = "../process-guard" }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+# A test fixture, not a product binary: a minimal MCP server that speaks the same JSON-RPC line
+# protocol over stdio, used by `tests/*.rs` to exercise the client without a real MCP server,
+# without network access and without a shell. Its path reaches the tests as
+# `env!("CARGO_BIN_EXE_fake-mcp-server")`, which is why it must be a `[[bin]]` of this package
+# rather than an example (the workspace sets a private CARGO_TARGET_DIR, so an example's path
+# would not be derivable at test time).
+[[bin]]
+name = "fake-mcp-server"
+path = "src/bin/fake_mcp_server.rs"
+doc = false

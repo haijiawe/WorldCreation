@@ -1,0 +1,10 @@
+seed=3 archetype=realistic_earth systems=37 start_alive=36 start_stage=band locations=18 ticks=4000 capacity=11530 seats=714
+TRANSITION tick=1 day=0 stage=tribe alive=62 techs=0
+TRANSITION tick=553 day=23 stage=chiefdom alive=238 techs=3
+TRANSITION tick=649 day=27 stage=state alive=419 techs=4
+TRANSITION tick=817 day=34 stage=empire alive=650 techs=4
+tick=960 day=40 alive=722 births=689 deaths=3 stage=empire techs=4 hash=93d3b2ef33dc
+tick=1920 day=80 alive=767 births=735 deaths=4 stage=empire techs=4 hash=7cb7238f2134
+tick=2880 day=120 alive=767 births=735 deaths=4 stage=empire techs=4 hash=4e07c2c9ce51
+tick=3840 day=160 alive=767 births=735 deaths=4 stage=empire techs=4 hash=d52896e44ff0
+DONE seed=3 alive=767 peak=767 peak_tick=1105 births=735 deaths=4 stage=empire techs=["fire", "agriculture", "metallurgy", "writing"] transitions=["1:tribe:62", "553:chiefdom:238", "649:state:419", "817:empire:650"] wall=28.7s

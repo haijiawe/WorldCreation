@@ -1,0 +1,19 @@
+[package]
+name = "fault-harness"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Crash-injection harness: a real session over a real save index, killed mid-write"
+
+[[bin]]
+name = "fault-harness"
+path = "src/main.rs"
+
+[dependencies]
+world-domain = { path = "../../../crates/world-domain" }
+world-sim = { path = "../../../crates/world-sim" }
+world-store = { path = "../../../crates/world-store" }
+# The verifier re-hashes snapshot payloads itself instead of trusting the index. `blake3` is
+# already a workspace dependency (used by world-store for exactly these payload hashes).
+blake3 = { workspace = true }

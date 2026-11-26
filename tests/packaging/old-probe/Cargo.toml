@@ -1,0 +1,16 @@
+[package]
+name = "old-probe"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# The probe is copied INTO a worktree of an old commit and built there, so this manifest is a
+# template: the `world-store` path is relative to `tools/dev/old-probe` inside that worktree.
+#
+# Its own `[workspace]` table for the same reason `apps/studio/src-tauri` has one — it must not
+# become a member of the historical commit's frozen workspace, because adding a member there would
+# change the very tree the gate is trying not to disturb.
+[workspace]
+
+[dependencies]
+world-store = { path = "../../../crates/world-store" }

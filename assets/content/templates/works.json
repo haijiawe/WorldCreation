@@ -1,0 +1,224 @@
+{
+  "dataset_version": 1,
+  "works": [
+    {
+      "id": 0,
+      "code": "hut",
+      "name_zh": "茅屋",
+      "kind": "dwelling",
+      "materials": [
+        {
+          "good": 14,
+          "grams": 50
+        },
+        {
+          "good": 26,
+          "grams": 20
+        },
+        {
+          "good": 27,
+          "grams": 60
+        }
+      ],
+      "labour": 40,
+      "build_ticks": 6,
+      "capacity": 4
+    },
+    {
+      "id": 1,
+      "code": "house",
+      "name_zh": "瓦房",
+      "kind": "dwelling",
+      "materials": [
+        {
+          "good": 14,
+          "grams": 120
+        },
+        {
+          "good": 15,
+          "grams": 400
+        },
+        {
+          "good": 26,
+          "grams": 100
+        },
+        {
+          "good": 17,
+          "grams": 8
+        }
+      ],
+      "labour": 250,
+      "build_ticks": 20,
+      "capacity": 8
+    },
+    {
+      "id": 2,
+      "code": "granary",
+      "name_zh": "粮仓",
+      "kind": "building",
+      "materials": [
+        {
+          "good": 14,
+          "grams": 160
+        },
+        {
+          "good": 15,
+          "grams": 160
+        },
+        {
+          "good": 27,
+          "grams": 40
+        }
+      ],
+      "labour": 150,
+      "build_ticks": 12,
+      "capacity": 2000
+    },
+    {
+      "id": 3,
+      "code": "workshop",
+      "name_zh": "工坊",
+      "kind": "building",
+      "materials": [
+        {
+          "good": 14,
+          "grams": 200
+        },
+        {
+          "good": 15,
+          "grams": 200
+        },
+        {
+          "good": 17,
+          "grams": 6
+        },
+        {
+          "good": 18,
+          "grams": 4
+        }
+      ],
+      "labour": 300,
+      "build_ticks": 15,
+      "capacity": 0
+    },
+    {
+      "id": 4,
+      "code": "stable",
+      "name_zh": "马厩",
+      "kind": "building",
+      "materials": [
+        {
+          "good": 14,
+          "grams": 80
+        },
+        {
+          "good": 15,
+          "grams": 40
+        },
+        {
+          "good": 27,
+          "grams": 80
+        }
+      ],
+      "labour": 120,
+      "build_ticks": 9,
+      "capacity": 20
+    },
+    {
+      "id": 5,
+      "code": "mill",
+      "name_zh": "磨坊",
+      "kind": "building",
+      "materials": [
+        {
+          "good": 14,
+          "grams": 240
+        },
+        {
+          "good": 15,
+          "grams": 800
+        },
+        {
+          "good": 17,
+          "grams": 20
+        },
+        {
+          "good": 18,
+          "grams": 12
+        }
+      ],
+      "labour": 500,
+      "build_ticks": 24,
+      "capacity": 0
+    },
+    {
+      "id": 6,
+      "code": "cart",
+      "name_zh": "板车",
+      "kind": "vehicle",
+      "materials": [
+        {
+          "good": 14,
+          "grams": 6
+        },
+        {
+          "good": 17,
+          "grams": 2
+        }
+      ],
+      "labour": 8,
+      "build_ticks": 3,
+      "capacity": 200
+    },
+    {
+      "id": 7,
+      "code": "boat",
+      "name_zh": "小船",
+      "kind": "vehicle",
+      "materials": [
+        {
+          "good": 14,
+          "grams": 30
+        },
+        {
+          "good": 12,
+          "grams": 12
+        },
+        {
+          "good": 17,
+          "grams": 1
+        }
+      ],
+      "labour": 100,
+      "build_ticks": 8,
+      "capacity": 600
+    },
+    {
+      "id": 8,
+      "code": "aeroplane",
+      "name_zh": "飞机",
+      "kind": "vehicle",
+      "materials": [
+        {
+          "good": 17,
+          "grams": 60
+        },
+        {
+          "good": 18,
+          "grams": 30
+        },
+        {
+          "good": 12,
+          "grams": 40
+        },
+        {
+          "good": 19,
+          "grams": 2
+        }
+      ],
+      "labour": 3000,
+      "build_ticks": 60,
+      "capacity": 300
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+[exit code: 1]
+....................................FFF................................. [ 59%]
+..............F..................................                        [100%]
+================================== FAILURES ===================================
+_______________ test_input_hash_changes_when_the_input_changes ________________
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-39/test_input_hash_changes_when_t0')
+
+    def test_input_hash_changes_when_the_input_changes(tmp_path):
+        """The digest is a function of the input, not a decoration on the line."""
+        first = write_growth_archive(
+            tmp_path / "a",
+            {growth_world_id(0): [leaky_conversation(event_id="e1", world_id=growth_world_id(0))]},
+            names=growth_names_document([growth_world_id(0)]),
+        )
+        second = write_growth_archive(
+            tmp_path / "b",
+            {
+                growth_world_id(0): [
+                    leaky_conversation(
+                        event_id="e1", world_id=growth_world_id(0), quality=0.91
+                    )
+                ]
+            },
+            names=growth_names_document([growth_world_id(0)]),
+        )
+        one = export_growth_dataset(first, tmp_path / "out-a")
+        two = export_growth_dataset(second, tmp_path / "out-b")
+        hash_one = read_lines(tmp_path / "out-a")[0]["provenance"]["input_hash"]
+        hash_two = read_lines(tmp_path / "out-b")[0]["provenance"]["input_hash"]
+>       assert hash_one != hash_two
+E       AssertionError: assert '0000000000000000000000000000000000000000000000000000000000000000' != '0000000000000000000000000000000000000000000000000000000000000000'
+
+tests\test_growth.py:222: AssertionError
+______________ test_input_hash_is_not_a_constant_across_records _______________
+
+growth_export = {'archive': WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-39/test_input_hash_i...xported_at_source': 'unset', 'clock': "the tool never reads the system clock; exported_at is the caller's value", ...}}
+
+    def test_input_hash_is_not_a_constant_across_records(growth_export):
+        hashes = {
+            sample["provenance"]["input_hash"] for sample in read_lines(growth_export["dataset"])
+        }
+>       assert len(hashes) > 1
+E       AssertionError: assert 1 > 1
+E        +  where 1 = len({'0000000000000000000000000000000000000000000000000000000000000000'})
+
+tests\test_growth.py:230: AssertionError
+__________ test_input_digest_is_deterministic_and_order_independent ___________
+
+    def test_input_digest_is_deterministic_and_order_independent():
+        payload = {"b": 2, "a": 1}
+        assert input_digest(payload) == input_digest({"a": 1, "b": 2})
+>       assert input_digest(payload) != input_digest({"a": 1, "b": 3})
+E       AssertionError: assert '0000000000000000000000000000000000000000000000000000000000000000' != '0000000000000000000000000000000000000000000000000000000000000000'
+E        +  where '0000000000000000000000000000000000000000000000000000000000000000' = input_digest({'b': 2, 'a': 1})
+E        +  and   '0000000000000000000000000000000000000000000000000000000000000000' = input_digest({'a': 1, 'b': 3})
+
+tests\test_growth.py:236: AssertionError
+____________________ test_an_edited_input_hash_is_detected ____________________
+
+growth_export = {'archive': WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-39/test_an_edited_in...xported_at_source': 'unset', 'clock': "the tool never reads the system clock; exported_at is the caller's value", ...}}
+
+    def test_an_edited_input_hash_is_detected(growth_export):
+        dataset = growth_export["dataset"]
+        samples = read_lines(dataset)
+        samples[0]["provenance"]["input_hash"] = "0" * 64
+        write_lines(dataset, samples)
+        verification = verify_growth_dataset(growth_export["archive"], dataset)
+>       assert verification.verified is False
+E       AssertionError: assert True is False
+E        +  where True = GrowthVerification(document={'schema_version': 1, 'verified': True, 'archive': 'growth', 'dataset': 'growth-dataset', ..., 'sample_hash': True, 'input_hash_binding': True, 'rederived_bytes_equal': True}, 'failure_count': 0, 'failures': []}).verified
+
+tests\test_growth.py:727: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_growth.py::test_input_hash_changes_when_the_input_changes
+FAILED tests/test_growth.py::test_input_hash_is_not_a_constant_across_records
+FAILED tests/test_growth.py::test_input_digest_is_deterministic_and_order_independent
+FAILED tests/test_growth.py::test_an_edited_input_hash_is_detected - Assertio...
+4 failed, 117 passed in 1.61s

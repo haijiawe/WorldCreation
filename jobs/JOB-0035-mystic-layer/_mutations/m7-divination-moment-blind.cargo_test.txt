@@ -1,0 +1,25 @@
+[exit code: 101]
+
+running 1 test
+test every_input_component_changes_the_derived_seed ... FAILED
+
+failures:
+
+---- every_input_component_changes_the_derived_seed stdout ----
+
+thread 'every_input_component_changes_the_derived_seed' (17508) panicked at crates\fate-engine\tests\mystic_divination.rs:168:9:
+assertion `left != right` failed: 改动 year 之后派生种子没变——该分量在这些取值上等于没参与推导
+  left: 863022935078436791
+ right: 863022935078436791
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    every_input_component_changes_the_derived_seed
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+   Compiling fate-engine v0.1.0 (D:\WorldCreation\crates\fate-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.92s
+     Running tests\mystic_divination.rs (.tmp\target-mystic\debug\deps\mystic_divination-7ee006bc5222b9ce.exe)
+error: test failed, to rerun pass `-p fate-engine --test mystic_divination`

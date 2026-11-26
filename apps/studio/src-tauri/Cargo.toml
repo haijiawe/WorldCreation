@@ -1,0 +1,64 @@
+[package]
+name = "studio-host"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+publish = false
+description = "WorldCreation Studio desktop host: Tauri 2 composition, permissions and adapters only."
+
+# ---------------------------------------------------------------------------
+# Standalone cargo workspace (deliberate, load-bearing).
+#
+# This empty `[workspace]` table makes apps/studio/src-tauri its own workspace
+# root, so it is NOT a member of the repository root workspace (D:\WorldCreation).
+#
+# Why that matters: the Tauri dependency tree needs a desktop platform SDK
+# (WebView2/Windows SDK on Windows, plus the wry/GTK stack elsewhere). CI and
+# plain `cargo test` on the root workspace must keep working on a machine with
+# no Tauri/WebView2 toolchain. Because this directory is a separate workspace:
+#   * `cargo test --all-targets` / `cargo clippy` at the repo root never resolve
+#     tauri, tauri-build or tauri-plugin-log;
+#   * this directory has its own Cargo.lock and its own target/ directory
+#     (both gitignored), so the desktop lockfile cannot perturb the root one.
+# The cost is that the host is built/tested by its own commands (see README.md).
+# ---------------------------------------------------------------------------
+[workspace]
+
+[lib]
+# `_lib` suffix is deliberate: a lib target named `studio_host` would emit the
+# same `studio_host.pdb` as the `studio-host` bin on Windows (cargo warns about
+# an output filename collision). This matches the official Tauri template.
+name = "studio_host_lib"
+path = "src/lib.rs"
+crate-type = ["lib"]
+
+[[bin]]
+name = "studio-host"
+path = "src/main.rs"
+
+[features]
+# Production/embedded-assets switch. The Tauri CLI enables this for `tauri build`
+# (and for `tauri dev` when no dev server is configured); without it the binary
+# is a *dev* build and loads `build.devUrl` instead of the embedded front end.
+# Keep the name `custom-protocol`: the CLI passes exactly this feature.
+custom-protocol = ["tauri/custom-protocol"]
+# Release builds are windowed-subsystem on Windows (no console). Enable this
+# feature when a console is needed to watch stdout, e.g. for a release smoke run:
+#   cargo run --release --features console
+console = []
+
+[build-dependencies]
+tauri-build = { version = "=2.7.4", features = [] }
+
+[dependencies]
+tauri = { version = "=2.12.5", features = [] }
+tauri-plugin-log = "=2.10.2"
+# The single workspace-internal edge this crate is allowed (module `studio-host` in
+# docs/dependency-rules.json: `allowed_dependencies: ["app-api"]`). Everything the three
+# commands need — the save-index catalog and the one open world session — lives in
+# `app-api`, the composition root that owns the `world-*` edges itself. Nothing world-
+# shaped crosses the IPC boundary; only the §5.3 DTOs do.
+app-api = { path = "../../../crates/app-api" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+log = "0.4"

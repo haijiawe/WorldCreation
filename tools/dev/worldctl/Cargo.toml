@@ -1,0 +1,40 @@
+[package]
+name = "worldctl"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Headless command-line driver for a WorldCreation world (contract §5.4)"
+
+[lib]
+name = "worldctl"
+path = "src/lib.rs"
+
+[[bin]]
+name = "worldctl"
+path = "src/main.rs"
+
+# The JOB-0014 population/transport sampler: re-runnable evidence for CAP-044. It is a
+# separate binary so the shipped CLI keeps one command surface and one set of tests.
+[[bin]]
+name = "census"
+path = "src/bin/census.rs"
+
+[dependencies]
+# The layers this CLI drives without Tauri: generate, simulate, persist, project.
+world-domain = { path = "../../../crates/world-domain" }
+world-gen = { path = "../../../crates/world-gen" }
+world-sim = { path = "../../../crates/world-sim" }
+world-store = { path = "../../../crates/world-store" }
+app-api = { path = "../../../crates/app-api" }
+# Wire format: one compact JSON object per stdout line.
+serde = { workspace = true }
+serde_json = { workspace = true }
+# Content digests: the golden cross-check and the world id derivation.
+blake3 = { workspace = true }
+
+[dev-dependencies]
+# The golden cross-check compares `blake3(postcard(WorldOutput))`, so the exact
+# postcard pin matters. It is declared here rather than in `[dependencies]`
+# because the library reaches postcard only through `world_store::Codec`.
+postcard = { version = "=1.1.3", default-features = false, features = ["alloc"] }

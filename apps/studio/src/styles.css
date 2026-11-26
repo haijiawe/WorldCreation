@@ -1,0 +1,2161 @@
+/* 设计令牌与设计系统组件样式统一放在 `theme/` 下，本文件只保留布局与页面级样式。
+ *
+ * 页面级样式由各组件自己 `import './xxx.css'`（ai/agent/cards… 各自一份），但令牌不走
+ * 这条路：它必须全局唯一。所以这里只 @import 一次——若让每个用到 Panel/Stat 的组件
+ * 各自 import，同一份令牌就会随多个 chunk 重复打包。
+ *
+ * 注意 @import 必须在所有规则之前。 */
+@import './theme/tokens.css';
+@import './theme/widgets.css';
+
+/* ---- 视觉规范 -------------------------------------------------------------
+ *
+ * 字号角色、间距与密度、圆角、层次、表格与卡片密度这些「决定」写在
+ * `docs/视觉规范.md` 里；本文件只落三件事：
+ *   1. 外壳（顶栏、导航、页面、常驻 Agent 栏）与页面级组件；
+ *   2. 全站唯一的表格样式 `.facts__table`；
+ *   3. 说明文字、按钮、徽标这类跨页面复用的原子件。
+ * 组件级样式在 `theme/widgets.css`，令牌一律取自 `theme/tokens.css`：本文件不写死颜色，
+ * 也不再引入新的字号/间距数字（2px/3px/6px 这类视觉修正除外，注释里会写明原因）。
+ */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  /* 驾驶舱基调：字号偏小、层次靠明度；但中文正文的行距不能压——1.6 是汉字成段阅读
+   * 的下限（低于 1.55 时相邻两行的笔画会贴在一起）。全站默认档就是正文那一档
+   * （base / normal），面板里需要更密的文本各自显式取 sm 或 snug。 */
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+}
+
+/* 表单控件的字体基线。
+ *
+ * 原生 button / input / select / textarea 不继承页面字体：浏览器给它们一套自己的默认
+ * 字体（Chromium 上是 Arial 13.3333px / 行高 16px）。全站 92 个 `<button` 里有 74 个
+ * 没挂 className（业务按钮就直接写 `<button type="submit">`），于是同一张卡片上
+ * 「写入角色卡」是 Arial 13.3333、旁边正文是 Segoe UI / 微软雅黑 14.4——视觉验收把它
+ * 记成了「裸 Arial」与「行高 ×1.2」。这里用元素选择器补一次继承，特异度最低，
+ * 组件类（`.button` 的 font: inherit）仍然覆盖它。 */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: var(--leading-snug);
+}
+
+/* 键盘焦点必须看得见。这是一条真规则，不是约定：2px 强调色环 + 2px 外扩，覆盖全部
+ * 原生可聚焦控件。`:where()` 把特异度归零，各组件自己的 `:focus-visible` 规则仍然
+ * 优先；这条只兜住没有专门写焦点样式的控件。 */
+:where(
+  a[href],
+  area[href],
+  button,
+  input:not([type='hidden']),
+  select,
+  textarea,
+  summary,
+  [tabindex]:not([tabindex='-1']),
+  [contenteditable='true']
+):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* 外扩 2px 的焦点环会被 `overflow: hidden` 的滚动/裁剪容器在边缘切掉一半。这两处是
+ * 常驻栏与横向滚动的表格：在它们内部把环画在盒子内侧（offset 取负），环仍然完整，
+ * 只是不再越出容器边界。 */
+.dock__body :where(a[href], button, input, select, textarea, summary, [tabindex]):focus-visible,
+.layer-table :where(a[href], button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline-offset: -2px;
+}
+
+code {
+  font-family: var(--font-mono);
+  /* 行内代码里常有 id、端口、耗时：等宽字形 + tabular，逐位比对才不出错。 */
+  font-variant-numeric: var(--font-numeric);
+}
+
+/* ---- 滚动条（全仓库只写这一次） ------------------------------------------- */
+
+/* 细滚动条：暗色底上只留一条窄轨，滑块平时低调、悬停时才提亮。WebView2（Chromium）
+ * 认 ::-webkit-scrollbar；Firefox 走标准属性 —— 两套都写在这里，别处不再重复。 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+::-webkit-scrollbar {
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
+}
+
+::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+/* 2px 透明边框 + padding-box 裁切：滑块看起来比轨道窄，两端不顶到角。 */
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: var(--radius-pill);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* 外壳是三列两行：顶栏横跨整宽，下面一行左边竖排导航、中间当前页、右边常驻 Agent 栏。
+ * 用 `grid-template-areas` 而不是再写 grid-column/row 的散装数字：页面组件、导航、
+ * Agent 栏都各自声明自己落在哪个 area，DOM 顺序因此可以保持「导航 → 页面 → 栏」，
+ * 读屏顺序与视觉顺序一致。
+ * 三列都从 auto 起步：导航宽度由 `--layout-nav-width` / `--layout-rail-width` 决定，
+ * 因此折叠成图标条时这一列会自己收窄，不会留下一条空白。`minmax(0, 1fr)` 让中间列
+ * 能收缩——否则长表格会把整页撑宽。
+ * 窗口本身就是边界，所以这里不设 max-width：设了 1280 之后，1600 宽的窗口右侧会留
+ * 一条纯黑，而「右边固定」要求栏贴着窗口边缘。 */
+.studio {
+  padding: var(--layout-gutter) var(--layout-gutter) var(--space-8);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    'top top top'
+    'nav page dock';
+  column-gap: var(--space-4);
+  row-gap: var(--space-4);
+  align-items: start;
+}
+
+/* 页头之上的一行小标（kicker）：只回答「你在哪一节」，不承载信息。
+ * 12px / 600 / 0.12em 是中文标签的上限——再宽的字距会把汉字拆成孤字，再加粗到 700
+ * 会在小字号下糊成一块。刻意用静音色而不是强调橙：橙色在本项目里已经归「判词与
+ * 结论」，页头标签只是目录层，抢那个色会让每页第一眼都落在错的地方。 */
+.studio__kicker {
+  margin: 0 0 var(--space-1);
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  line-height: var(--leading-tight);
+}
+
+.studio__header h1 {
+  margin: 0;
+  font-size: var(--text-xl);
+  /* 700 而不是 650：标题的字重与字号要一起抬。28px 落在 650 上，笔画细得像是
+   * 「正文放大了一点」；屏幕上 700 才是「这是一页的标题」。负字距收一格，
+   * 大字距默认太松。 */
+  font-weight: 700;
+  line-height: var(--leading-tight);
+  letter-spacing: -0.015em;
+}
+
+/* 页面标题下的一行说明。它比正文小一档、比静音文字亮一点：读者扫过标题后需要的
+ * 是「这页能做什么」，不是又一段正文，所以字号收到 sm、行距放宽。 */
+.studio__subtitle {
+  margin: var(--space-2) 0 var(--space-5);
+  max-width: 68ch;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+}
+
+.panel {
+  background: var(--color-panel);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  /* 内衬走密度令牌：面板统一 16px，密集面板 12px（theme/widgets.css 里
+   * .panel.ds-panel--dense 用组合选择器钉住，不受文件顺序影响）。 */
+  padding: var(--panel-pad);
+  /* 面板是「页面 / 面板 / 行」三层里的中间一层：一层薄影把它从页面底色上托起来。
+   * 浮层（常驻栏）用 --elev-2；同屏两种高度就够了，不做连续 elevation。 */
+  box-shadow: var(--elev-1);
+}
+
+/* 面板标题与 `.ds-panel__title` 是同一个角色：lg / 600 / 紧行距 / 1% 字距。
+ * 这里必须显式写 600——h2 的浏览器默认是 700，比设计系统的面板标题重一档，
+ * 同一个屏幕里两种面板标题就会一个沉一个浮。 */
+.panel h2 {
+  margin: 0 0 var(--stack-gap);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: var(--leading-tight);
+}
+
+.panel p {
+  margin: 0 0 var(--stack-gap);
+}
+
+.panel--danger {
+  border-color: color-mix(in srgb, var(--color-danger) 55%, var(--color-border));
+}
+
+.panel--warn {
+  border-color: color-mix(in srgb, var(--color-warn) 55%, var(--color-border));
+}
+
+.facts {
+  margin: 0 0 var(--space-4);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.facts__row {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr;
+  gap: var(--space-3);
+  align-items: baseline;
+}
+
+.facts dt {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.facts__path {
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+}
+
+/* ---------------------------------------------------------------- 表格规范 --
+ *
+ * 全站只有这一份表格样式，面板不再自写 th/td 尺寸。四条规矩：
+ *   1. 字号 sm + snug：表格是逐行扫读的密排文本，比正文小一档、比正文紧一点；
+ *   2. 行高走 --row-h-normal（36），需要更密的表加 .facts__table--compact（28）；
+ *   3. 单元格只给横向内衬 --cell-pad-x（8），纵向由行高决定；对齐用 baseline，
+ *      中文与数字才会坐在同一行线上；
+ *   4. 行线用 --color-border-soft（比结构边框弱一档），只有表头下缘用
+ *      --color-border ——「表的边界」和「行与行」不是同一种线。
+ */
+.facts__table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+}
+
+.facts__table th,
+.facts__table td {
+  text-align: left;
+  height: var(--row-h-normal);
+  padding: 0 var(--cell-pad-x);
+  border-bottom: 1px solid var(--color-border-soft);
+  vertical-align: baseline;
+  /* 数字列对齐靠 tabular：同一列里的 1 和 8 必须等宽，否则整列会左右锯齿。
+   * 对纯文本单元格无副作用——tabular-nums 只影响数字字形。 */
+  font-variant-numeric: var(--font-numeric);
+}
+
+/* 密集表：诊断计数、审批队列这类要逐行扫读的表。 */
+.facts__table--compact th,
+.facts__table--compact td {
+  height: var(--row-h-compact);
+}
+
+/* 表头粘在滚动容器顶部，并用「抬起」底色托住：横向滚长表时仍然知道每列是什么。
+ * 表头文字比单元格小一档、加 4% 字距——它是列名，不是数据。 */
+.facts__table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: var(--row-h-compact);
+  background: var(--color-raised);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  font-family: var(--font-mono);
+  border-bottom-color: var(--color-border);
+}
+
+/* 行首表头（<th scope="row">）是「这一行的名字」，不是列名：不吸顶、不抬底、
+ * 不换字号，只压一档颜色，让它和右边的数值分开。 */
+.facts__table tbody th {
+  position: static;
+  background: transparent;
+  color: var(--color-muted);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+/* 诊断页的计数器是逐位读的数字，必须 tabular：一列 0 不能随着进程计数变宽而左右抖。
+ * 长路径这类无空格串还要能断行，否则会把面板顶宽。 */
+.facts__table td.facts__u64 {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------ 数值列右对齐登记表（P6） --
+ *
+ * CSS 看不见单元格内容，判断不了「这一列是不是数字」，所以数值列只能按
+ * 「表 + 列号」登记：一条选择器一行，行尾注释写清是哪几列，列号从 1 起、按表头数。
+ * 表头同列也一起右对齐——列名贴着数字的右边线，一列数字从上往下扫时视线不用横移；
+ * 行首的名字列不在这些列号上，不受影响。
+ *
+ * 登记键用 data-testid 而不是类名：五层的表都由 views/rows.tsx 的 LayerTable 统一
+ * 渲染（<td> 不带任何标记），能区分开它们的只有外层容器上的 testid。
+ * 改列序或加列时，改这里对应的那一行（列定义见 views/*Layer.tsx）。
+ * economy 的三张表不在表里：它们自己的 .economy-table__num 已经右对齐。
+ */
+[data-testid='layer-exploration-dungeons'] :is(td, thead th):is(:nth-child(4), :nth-child(5)), /* 层级编码 · 第几天；「层级」是线名文本 */
+[data-testid='layer-exploration-routes'] :is(td, thead th):is(:nth-child(4), :nth-child(6)), /* 安全 · 第几天 */
+[data-testid='layer-exploration-colonies'] :is(td, thead th):is(:nth-child(4), :nth-child(5)), /* 人口 · 第几天 */
+[data-testid='layer-exploration-contacts'] :is(td, thead th):is(:nth-child(2), :nth-child(5)), /* 科技等级 · 第几天 */
+[data-testid='layer-exploration-expeditions'] :is(td, thead th):is(:nth-child(4)), /* 第几天 */
+[data-testid='layer-exploration-quests'] :is(td, thead th):is(:nth-child(4), :nth-child(6)), /* 报酬 · 第几天 */
+[data-testid='layer-industry-workshops'] :is(td, thead th):is(:nth-child(5), :nth-child(6), :nth-child(8)), /* 规模编码 · 人力 · 第几天 */
+[data-testid='layer-industry-inventions'] :is(td, thead th):is(:nth-child(5), :nth-child(6)), /* 效率 · 第几天；「等级」是线名文本 */
+[data-testid='layer-industry-power-rungs'] :is(td, thead th):is(:nth-child(2), :nth-child(3)), /* 编码 · 第几天；「等级」是线名文本 */
+[data-testid='layer-military-wars'] :is(td, thead th):is(:nth-child(4)), /* 第几天 */
+[data-testid='layer-military-battles'] :is(td, thead th):is(:nth-child(3), :nth-child(6)), /* 第几天 · 伤亡；「强度」是线名文本 */
+[data-testid='layer-military-peaces'] :is(td, thead th):is(:nth-child(3), :nth-child(4)), /* 第几天 · 持续天数 */
+[data-testid='layer-military-ranks'] :is(td, thead th):is(:nth-child(2), :nth-child(5)), /* 阶 · 第几天 */
+[data-testid='layer-military-sieges'] :is(td, thead th):is(:nth-child(3), :nth-child(5)), /* 第几天 · 伤亡 */
+[data-testid='layer-military-armies'] :is(td, thead th):is(:nth-child(2)), /* 兵力 */
+[data-testid='layer-politics-offices'] :is(td, thead th):is(:nth-child(2), :nth-child(4)), /* 品级 · 第几天 */
+[data-testid='layer-politics-exams'] :is(td, thead th):is(:nth-child(2), :nth-child(3), :nth-child(4)), /* 品级 · 分数 · 第几天 */
+[data-testid='layer-politics-reviews'] :is(td, thead th):is(:nth-child(2), :nth-child(3), :nth-child(5)), /* 之前 · 之后 · 第几天 */
+[data-testid='layer-politics-corruption'] :is(td, thead th):is(:nth-child(2), :nth-child(4)), /* 金额 · 第几天 */
+[data-testid='layer-politics-removals'] :is(td, thead th):is(:nth-child(3)), /* 第几天 */
+[data-testid='layer-politics-factionalism'] :is(td, thead th):is(:nth-child(2), :nth-child(3)), /* 伤亡 · 第几天 */
+[data-testid='layer-politics-standings'] :is(td, thead th):is(:nth-child(2)), /* 实力分 */
+[data-testid='layer-politics-relations'] :is(td, thead th):is(:nth-child(3)), /* 点数 */
+[data-testid='layer-politics-envoys'] :is(td, thead th):is(:nth-child(4)), /* 第几天 */
+[data-testid='layer-politics-envoy-outcomes'] :is(td, thead th):is(:nth-child(4)), /* 第几天 */
+[data-testid='layer-politics-marriages'] :is(td, thead th):is(:nth-child(3)), /* 第几天 */
+[data-testid='layer-politics-treaties'] :is(td, thead th):is(:nth-child(4)), /* 第几天 */
+[data-testid='layer-politics-ascensions'] :is(td, thead th):is(:nth-child(2), :nth-child(4), :nth-child(5)), /* 年号 · 实力 · 第几天 */
+[data-testid='layer-politics-turns'] :is(td, thead th):is(:nth-child(4), :nth-child(5)), /* 实力 · 第几天；「至」是阶段线名文本 */
+[data-testid='layer-politics-mandates'] :is(td, thead th):is(:nth-child(2), :nth-child(4)), /* 点数 · 第几天 */
+[data-testid='layer-politics-falls'] :is(td, thead th):is(:nth-child(3)), /* 第几天 */
+[data-testid='layer-politics-successions'] :is(td, thead th):is(:nth-child(3)), /* 第几天 */
+[data-testid='layer-politics-civil-wars'] :is(td, thead th):is(:nth-child(3)), /* 第几天 */
+[data-testid='layer-stage-ambiance'] :is(td, thead th):is(:nth-child(2), :nth-child(4), :nth-child(5), :nth-child(7), :nth-child(8)), /* 编码 · 权重 · 强度 · 第几天 · 截止天 */
+[data-testid='layer-stage-anchors'] :is(td, thead th):is(:nth-child(2), :nth-child(5), :nth-child(6), :nth-child(7), :nth-child(10)), /* 类型编码 · 第几天 · 到期天 · 宽限天 · 剩余年 */
+table[data-testid='geography-regions-table'] :is(td, thead th):is(:nth-child(5), :nth-child(6), :nth-child(7)), /* 地点数 · 活人 · 容量 */
+table[data-testid='geography-locations-table'] :is(td, thead th):is(:nth-child(4), :nth-child(5), :nth-child(6), :nth-child(8)), /* 活人 / 座位 · 库存 / 容量 · 每 6 tick 再生 · 挂牌 tick */
+table[data-testid='ecology-trophic-table'] :is(td, thead th):is(:nth-child(2), :nth-child(3), :nth-child(4)), /* 物种数 · 生物量 · 占总生物量 */
+table[data-testid='ecology-species-table'] :is(td, thead th):is(:nth-child(4), :nth-child(5)), /* 生物量 · 占总生物量 */
+.coverage__details .facts__table :is(td, thead th):is(:nth-child(3), :nth-child(4)) { /* 见到 · 解码 */
+  text-align: right;
+}
+
+.correlation {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* 行内芯片（correlation id 与它的复制按钮）：等宽、可选中、内衬 2px/8px。
+ * 2px 是视觉修正——芯片贴着正文行高，纵向再给 4px 就会把行撑开。 */
+.correlation__value {
+  background: var(--color-sunken);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  padding: 2px var(--space-2);
+  font-family: var(--font-mono);
+  font-variant-numeric: var(--font-numeric);
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+
+.correlation__copy {
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-muted);
+  border-radius: var(--radius-control);
+  padding: 2px var(--space-2);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.correlation__copy:hover {
+  color: var(--color-text);
+  border-color: var(--color-accent);
+}
+
+.error-line {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.error-line__label {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.error-line__code {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+/* 宿主回报的失败原因（一整句英文）：比稳定码次要，值原样显示。
+ * 它是机器原文而不是错误码，所以不上危险色；允许断行，一条长路径不会把面板顶宽。 */
+.error-line__reason {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.error-message {
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+/* 说明文字只有一个角色：sm + muted。「提示 / 面板注 / 面板状态 / 页脚小字」是同一件事，
+ * 用分组选择器一次给齐，别让它们各自漂移（以前 .panel__state 继承的是正文字号）。 */
+.hint,
+.studio__subtitle-note,
+.panel__note {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+/* 空态是「这里本该有东西，但确实没有」，不是一句说明书。
+ *
+ * 上一版它与 `.hint` 同一个分组，整条规则只有颜色，于是空态与提示文字只差 0.8px
+ * 字号，读者分不出「这片区域是空的」和「这句是解释」。视觉验收实测：`.panel__state`
+ * 与 `.hint` 无边框、无底色、无标题差。这里给它一个虚线外壳，与 `.ds-state`（共享
+ * EmptyState 组件）的虚线框同一套语言，避免同一个「空」出现两副面孔。 */
+.panel__state {
+  margin: var(--space-2) 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-inset, transparent);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* 按钮：内衬 4px/16px，高度钉在 --row-h-normal（36）；小按钮钉在 --row-h-compact（28）。
+ * 高度用 min-height 而不是靠内衬折算：中文字体与等宽字体的行盒不一样高，靠内衬算出来的
+ * 按钮会随文字内容差 2px，同一行按钮就参差不齐。 */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--row-h-normal);
+  margin-top: var(--space-1);
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+  border-radius: var(--radius-control);
+  padding: var(--space-1) var(--space-4);
+  font: inherit;
+  font-size: var(--text-base);
+  line-height: var(--leading-snug);
+  cursor: pointer;
+}
+
+/* 禁用态必须一眼可辨：只靠 cursor 不够，悬停也不该再变色。 */
+.button:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* --- Navigation (world page + app-info page, no router) --- */
+
+/* 顶栏：当前在哪 → 世界上下文 → 右侧状态位。三块靠一条 1px 边框与页面分开，
+ * 不做阴影也不做渐变——驾驶舱里只需要回答「在哪」和「什么状态」。
+ *
+ * 应用名不在这里：它归左侧栏的品牌块。顶栏只回答「现在看的是哪一页」，以免同一个
+ * 名字在一屏里出现两次、互相争注意力。 */
+.topbar {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  /* 顶栏是外壳里的第二层：比页面亮一档，和它下面的面板分开。 */
+  background: var(--color-panel);
+  box-shadow: var(--elev-1);
+}
+
+/* 面包屑：应用 → 当前页。应用那一段是静音的，页名是正文色，读起来是「在这个应用的
+ * 这一页」，而不是两个并列的标题。 */
+.topbar__crumb {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.topbar__crumb-root {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.topbar__crumb-sep {
+  color: var(--color-border-strong);
+  font-size: var(--text-sm);
+}
+
+/* 页名只用 sm + 500：顶栏是「你在哪」的路牌，页面里的 h1 才是标题。
+ * 两处都用 lg/600 时，同一屏会出现两个互相争第一眼的标题。 */
+.topbar__crumb-page {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.topbar__context {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.topbar__status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+/* 侧栏：品牌 → 导航 → 主题开关，三段落在一列里。
+ *
+ * 它占据 grid 的 nav 区，所以折叠成图标条时只有这一列变窄，页面与 Agent 栏不动。
+ * sticky 放在侧栏而不是导航上：品牌块与主题开关也要跟着一起停住，否则滚动页面时
+ * 只有中间那段黏在窗口上，上下两截会滑走。 */
+.studio__sidebar {
+  grid-area: nav;
+  position: sticky;
+  top: var(--layout-gutter);
+  /* stretch 而不是 start：侧栏右下那条 1px 分隔线要跟着列一起到底，
+   * 只在内容高度处收尾会留下一截「写着写着断掉的竖线」。 */
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: var(--layout-nav-width);
+  /* 视口高度减去上下留白：侧栏再长也不该把整页顶出滚动条，导航自己滚。 */
+  max-height: calc(100vh - var(--layout-gutter) * 2);
+  padding-right: var(--space-3);
+  border-right: 1px solid var(--color-border-soft);
+}
+
+.studio[data-nav='compact'] .studio__sidebar {
+  width: var(--layout-rail-width);
+  padding-right: var(--space-2);
+}
+
+/* 品牌块：标记 + 名字 + 一行副题。三者在同一块网格里，标记跨两行——
+ * 名字与副题右对齐成一列，标记在左，读起来是一个整体的「铭牌」。 */
+.studio__brand {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: 1px;
+  padding: var(--space-1) var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-border-soft);
+  margin-bottom: var(--space-1);
+}
+
+.studio__brand-mark {
+  grid-row: 1 / span 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.studio__brand-name {
+  font-size: var(--text-md);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: var(--leading-tight);
+}
+
+.studio__brand-tag {
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.12em;
+}
+
+/* 竖排导航：一行一个「图标 + 文字」。宽度由侧栏决定；窄窗口收成图标条时，标签只做
+ * 视觉隐藏（仍留在无障碍名里），所以折叠态的按钮依然能被读屏念成「世界」「星图」，
+ * 而不是五个无名图标。 */
+.studio__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  /* 侧栏有 max-height，导航是其中唯一需要滚动的段。 */
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* 底部主题开关：紧跟导航，与它之间一条发丝线。
+ *
+ * 不用 margin-top:auto 压到侧栏底端：侧栏高度随内容走（不是定高），auto 只会把开关
+ * 顶到「内容高度 - 自身高度」的位置，在短导航下看起来像悬在半空。让它跟着导航走，
+ * 读起来是「导航之后还有一项设置」。 */
+.studio__sidebar-foot {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border-soft);
+}
+
+/* 主题三档开关：一个凹槽里放三个等宽按钮，选中的那个「浮」起来。
+ * 凹槽用 --color-sunken（比面板沉半档），选中项用 --color-panel + 薄影——
+ * 这套语言和页签一致：当前位置是浮起来的那一块。 */
+.theme-toggle {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-control);
+  background: var(--color-sunken);
+}
+
+.theme-toggle__option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: var(--text-2xs);
+  cursor: pointer;
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out);
+}
+
+.theme-toggle__option:hover {
+  color: var(--color-text);
+}
+
+.theme-toggle__option--active {
+  background: var(--color-panel);
+  color: var(--color-text);
+  box-shadow: var(--elev-1);
+}
+
+.theme-toggle__icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.theme-toggle__icon svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+/* 折叠态：按钮只剩图标，三格挤在 3.5rem 宽的轨道里。三列并排时每格不到 14px，
+ * 图标会互相贴住，所以轨道里改成竖排一列——轨道本来就高，竖着排更松。 */
+.studio[data-nav='compact'] .theme-toggle {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.studio[data-nav='compact'] .theme-toggle__option {
+  min-height: 24px;
+}
+
+.studio[data-nav='compact'] .theme-toggle__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.studio[data-nav='compact'] .studio__brand {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  padding: 0 0 var(--space-3);
+}
+
+/* 当前页落在 page 区；没有这条时网格会按 DOM 顺序把页面塞进导航列。 */
+.studio__page {
+  grid-area: page;
+  min-width: 0;
+}
+
+/* 键盘用户跳到主内容后，焦点落在这个 <main> 上（tabIndex={-1}）：给一圈可见的框，
+ * 否则读者不知道自己被送到了哪里。只在键盘触发时出现，鼠标点进来不会闪。
+ * 这里用 :focus 而不是 :focus-visible —— 锚点跳转引发的聚焦在部分引擎里不被判为
+ * 「键盘可见」，漏掉这条等于让跳转变成无声的。 */
+.studio__page:focus {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* 「跳到主内容」锚点：外壳的第一个焦点停靠点，常态移出视口，聚焦时落到左上角。
+ *
+ * 用 fixed 定位把它从 `.studio` 的网格流里摘出来：那张网格按 named areas 排布，
+ * 多一个参与布局的子元素会占掉一格（顶栏 / 导航 / 页面 / 栏都靠 grid-area 落位）。
+ * 绝对定位的网格子元素不参与网格排布，所以网格四格保持原样。 */
+.skip-link {
+  position: fixed;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 10;
+  /* 移出视口而不是 display:none —— 后者会让它从 Tab 链里消失，正好废掉这个锚点。 */
+  transform: translateY(-200%);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-raised);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  transform: none;
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.nav__tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  /* 左缘一条 2px 的活性标记：位置固定，切页时不会跳。竖线用 2px 而不是语气块的 3px——
+   * 它标记的是「当前在哪」，不是状态语气。 */
+  border-left: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: var(--text-base);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out);
+}
+
+.nav__tab:hover {
+  color: var(--color-text);
+  background: var(--color-raised);
+}
+
+/* 活性项：底色浮起 + 左缘强调色。强调色只出现在这一处与图标上，不做整块高亮。
+ * 浮起用面板色 + 一层薄影：在暖纸底上，只靠明度差（面板 #fffdf9 对底 #f6f3ee）
+ * 区分太弱，加一层 1px 的影就能明确读成「这张卡是当前页」。 */
+.nav__tab--active {
+  color: var(--color-text);
+  /* 底色用强调色的浅混色，而不是「面板色」：暗色皮肤下面板与页面底只差几个明度，
+   * 一块面板色压在上面几乎看不出来「这是当前页」。浅强调色在两套皮肤下都成立。 */
+  border-color: color-mix(in srgb, var(--color-accent) 26%, transparent);
+  border-left-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.nav__tab--active .nav__icon {
+  color: var(--color-accent);
+}
+
+.nav__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  color: currentColor;
+}
+
+.nav__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 折叠态：标签裁剪成 1px 留在 DOM 里（读屏与测试仍拿得到文字），按钮居中成图标条。
+ * 用裁剪而不是 display:none，是因为 display:none 会连无障碍名一起抹掉。 */
+.studio[data-nav='compact'] .nav__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.studio[data-nav='compact'] .nav__tab {
+  justify-content: center;
+  padding: var(--space-2) 0;
+}
+
+/* 折叠态的品牌只剩那个标记；名字与副题按页签标签的同一套做法裁成 1px，
+ * 保留在 DOM 里（读屏仍能读到应用名）。 */
+.studio[data-nav='compact'] .studio__brand-name,
+.studio[data-nav='compact'] .studio__brand-tag {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --- World page panels --- */
+
+/* 这几处的字号与颜色由上面的 `.hint` 分组统一给（同一个「说明文字」角色），这里只剩
+ * 面板注里 code 的强调：它是机器词，等宽 + 强调色，和正文拉开。 */
+.panel__note code,
+.studio__subtitle code {
+  font-family: var(--font-mono);
+  color: var(--color-accent);
+}
+
+/* 面板内的错误块：任何一处失败都用它，而不是让错误文案长得和正文一模一样。
+ *
+ * 它同时被 <p>（多数表单）、<section>（推进面板）与 <div>（下载状态）使用，所以按块级
+ * 容器写，不依赖具体元素。3px 左边框沿用 .state-card--danger 的语言：一条危险色竖线比
+ * 整块红底克制，也不会把说明文字染成难读的红字。
+ *
+ * overflow-wrap:anywhere 是必须的：宿主回报的错误串里常带目录路径与 correlation id，
+ * 少了它一条长路径就会把面板顶出横向滚动条。 */
+.panel__error {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-danger) 45%, var(--color-border));
+  border-left: 3px solid var(--color-danger);
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  line-height: var(--leading-normal);
+  overflow-wrap: anywhere;
+}
+
+/* 推进按钮行。四个 tick 步进是同一组并列选择：排成一行、间距一致；窄窗口（或容器里还挂着
+ * 「还没选世界」的提示条时）换行，而不是把面板顶宽。
+ *
+ * 行内按钮的上边距清零：.button 单独出现时靠 4px 上边距和上文分开，但在 flex 行里那
+ * 4px 会让按钮比同一行的提示文字低一截。 */
+.advance__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.advance__actions > .button {
+  margin-top: 0;
+}
+
+.advance__actions > .hint {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+/* World selector: the page's entry point (`list_worlds`). */
+.world-selector__label {
+  display: block;
+  margin-top: var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.world-selector__select {
+  min-width: 16rem;
+  max-width: 100%;
+  min-height: var(--row-h-compact);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  /* 输入类控件是「下沉」层：凹进面板，才不会和旁边的按钮读成同一种面。 */
+  background: var(--color-sunken);
+  color: var(--color-text);
+  font: inherit;
+}
+
+/* 选择器下面那一行事实（tick / revision / world id）。它已经挂着 .hint，所以这里只管两件事：
+ * 与上方选择器拉开一点距离，并让 world id 那串字符在窄宽度下换行，而不是把整页顶宽。
+ *
+ * 选择器写成 `.hint.world-selector__facts`：这行是 <p>，而 `.panel p`（0,1,1）会盖掉单类
+ * 选择器（0,1,0）。面板变体下这段会被包进 <section class="panel">，若不提权，margin 就按
+ * .panel p 走——距离留在下方而不是上方，事实行会贴在 select 底下。 */
+.hint.world-selector__facts {
+  margin: var(--space-1) 0 0;
+  line-height: var(--leading-snug);
+  overflow-wrap: anywhere;
+}
+
+.world-selector__facts code {
+  overflow-wrap: anywhere;
+}
+
+.world-selector__select:disabled {
+  opacity: 0.6;
+}
+
+.panel__footer {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.facts__u64 {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Inline failure / backpressure cards inside a panel. */
+/* 错误卡外壳：全应用只有这一套。
+ *
+ * 视觉验收发现「同一个错误两副面孔」：这里原先没有底色、没有阴影，而共享组件
+ * `theme/ErrorState` 的 `.ds-state` 有——两块错误同屏时层级一眼就能看出高低。
+ * 现在两者对齐到同一组属性；改这里时必须同步 `theme/widgets.css` 的 `.ds-state`，
+ * 否则同一屏又会分家。 */
+.state-card {
+  border: 1px solid var(--color-border);
+  /* 3px 左缘是「块级语气」的统一写法：ds-state、ds-panel tone、coverage、panel__error
+   * 都用它。一条彩色竖线足够叫人注意，又不会把整块染成红底。 */
+  border-left-width: 3px;
+  border-radius: var(--radius);
+  padding: var(--card-pad-y) var(--card-pad-x);
+  /* 与 `.ds-state` 一致：错误卡是面板层里的一张牌，靠面板底色 + 一级阴影浮起来，
+   * 而不是嵌进页面底色的一圈轮廓线。 */
+  background: var(--color-panel);
+  box-shadow: var(--elev-1);
+}
+
+/* 标题只比正文重一档，字号 / 字重 / 行高与 `.ds-state__title` 保持一致；
+ * 下间距沿用本卡更紧凑的 4px（错误卡嵌在面板里，不需要 ds-state 那种整块留白）。 */
+.state-card h3 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+}
+
+.state-card--danger {
+  border-left-color: var(--color-danger);
+}
+
+.state-card--warn {
+  border-left-color: var(--color-warn);
+}
+
+/* --- Rows (being list, event feed) --- */
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.rows--feed {
+  counter-reset: feed;
+}
+
+.rows__item {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  /* 行卡比卡片紧一档（8×12）：列表要能一屏扫过更多行，同时仍然读成「一张一张」。 */
+  padding: var(--row-pad-y) var(--row-pad-x);
+  /* 行是第三层：比所在面板再亮一档，列表才有「一行一行」的层次，而不是一片灰。 */
+  background: var(--color-panel-2);
+}
+
+.rows__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.rows__title {
+  color: var(--color-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.rows__meta {
+  margin: var(--space-1) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+/* 徽标/胶囊是同一个角色：pill 圆角、内衬 0 8px、文字 xs、行高 snug（否则中文字形的
+ * 上下留白会把它撑成椭圆）。数字计数胶囊用 2xs（见 .layer-table__count / .dock__count）。 */
+.badge {
+  flex: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.badge--alive {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.badge--dead {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+/* --- Pager --- */
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+}
+
+.pager__count,
+.pager__end {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.pager__notice {
+  margin: 0;
+  color: var(--color-warn);
+  font-size: var(--text-sm);
+}
+/* --- AI sidecar panel (JOB-0005 §4.7) --- */
+
+.badge--warn {
+  color: var(--color-warn);
+  border-color: var(--color-warn);
+}
+
+.ai-panel__badges {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+
+.ai-panel__rejections {
+  margin-top: var(--panel-gap);
+  border-top: 1px solid var(--color-border-soft);
+  padding-top: var(--stack-gap);
+}
+
+.ai-panel__rejections h3 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-md);
+}
+
+/* --- Star map (JOB-0006 §4.3.3) ---
+ *
+ * The planet strip encodes two independent facts without relying on colour
+ * alone: `kind` drives the fill, `lod` drives the outline style, and `has_life`
+ * gets its own text marker. Colours stay muted so the strip reads as a silhouette
+ * of the system rather than a chart.
+ */
+
+.seed-form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+
+.seed-form__label {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.seed-form__input {
+  flex: 1 1 180px;
+  min-width: 140px;
+  min-height: var(--row-h-normal);
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-sunken);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+}
+
+.seed-form__input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.seed-form__hint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--text-xs);
+}
+
+.systems {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.systems__item {
+  /* 内容分隔用弱线（--color-border-soft），结构边界才用 --color-border。
+   * 这样一屏里只有「面板边框 / 表头线」是强线，眼睛不会到处被框住。 */
+  border-bottom: 1px solid var(--color-border-soft);
+  padding-bottom: var(--stack-gap);
+}
+
+.systems__item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.planet-strip {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.planet-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  /* 未分类/未知类别的兜底底色：和其他行内芯片同一层（下沉）。 */
+  background: var(--color-sunken);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.planet-chip__orbit {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+}
+
+.planet-chip__temp {
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.planet-chip__life {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-accent);
+  color: var(--color-accent);
+  font-size: var(--text-2xs);
+}
+
+/* `kind` 决定填充：整条星带的颜色就是行星的类别。分类色只在 tokens.css 里定义一次
+ * （--planet-*-bg / -edge），这里只做映射——组件里不再出现十六进制。 */
+.planet-chip--rocky {
+  background: var(--planet-rocky-bg);
+  border-color: var(--planet-rocky-edge);
+}
+
+.planet-chip--gas_giant {
+  background: var(--planet-gas-giant-bg);
+  border-color: var(--planet-gas-giant-edge);
+}
+
+.planet-chip--ice {
+  background: var(--planet-ice-bg);
+  border-color: var(--planet-ice-edge);
+}
+
+.planet-chip--ocean {
+  background: var(--planet-ocean-bg);
+  border-color: var(--planet-ocean-edge);
+}
+
+.planet-chip--barren {
+  background: var(--planet-barren-bg);
+  border-color: var(--planet-barren-edge);
+}
+
+/* `lod` sets the outline: how much of this planet actually exists. */
+.planet-chip--lod-full {
+  border-style: solid;
+  border-width: 2px;
+}
+
+.planet-chip--lod-reduced {
+  border-style: dashed;
+}
+
+.planet-chip--lod-aggregate {
+  border-style: dotted;
+}
+
+.planet-chip--life {
+  box-shadow: 0 0 0 1px var(--color-accent) inset;
+}
+
+/* --- Character cards (JOB-0027, CAP-079) ---
+ *
+ * Two columns: the cards the world has, and the selected card's own text. The
+ * description is the payload of this panel, so it keeps its own line breaks
+ * (`pre-wrap`) and a readable measure; on a narrow window the grid collapses to
+ * one column rather than squeezing the text beside the list.
+ */
+
+.cards {
+  display: grid;
+  grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+  margin-top: var(--space-3);
+}
+
+@media (max-width: 780px) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.cards__detail {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--card-pad-y) var(--card-pad-x);
+}
+
+.cards__detail h3 {
+  margin: 0 0 var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+/* 卡片内的组标题（「描述」「标签」）是「轻分组」：sm / 600 / 字距 4% / muted，
+ * 不带下边线。带下边线的是「章标题」（面板里的数据分区），两者不混用。 */
+.cards__detail h4 {
+  margin: var(--space-4) 0 var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-muted);
+}
+
+/* The card's own line breaks are part of the card's text: never collapse them. */
+.card-detail__description {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+}
+
+.card-detail__tags {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.card-detail__tags li {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+  color: var(--color-muted);
+}
+
+/* The list's metadata row holds labelled spans, not one sentence. */
+.cards__list .rows__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* An unreadable card stays visible and is marked, never hidden. */
+.rows__item[data-readable='false'] {
+  border-left: 3px solid var(--color-warn);
+}
+
+.rows__item[data-selected='true'] {
+  border-color: var(--color-accent);
+}
+
+/*
+ * Batch export. The tick boxes sit in the list rows (so the selection and the
+ * list are one thing), the form and the report sit under them.
+ *
+ * `.rows__check` takes `margin-left: auto` because `.rows__head` is a flex row:
+ * the box belongs to the row's own controls, not to the title.
+ */
+.rows__check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.card-batch {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-4);
+  margin: var(--space-3) 0;
+}
+
+.card-batch__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+
+.card-batch__row label {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.card-batch__count {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.card-batch__summary {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--text-sm);
+}
+
+/*
+ * A partly finished batch must not read as settled. The summary takes the
+ * warning colour plus a left bar, so "2 of 3" cannot be skimmed as "done"; the
+ * danger-coloured alert beside it names the cards that did not go.
+ */
+.card-batch__summary--partial {
+  border-left: 3px solid var(--color-warn);
+  padding-left: var(--space-3);
+  color: var(--color-warn);
+}
+
+.card-batch__ok {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.card-batch__outcomes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card-batch__outcome {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-left: 3px solid var(--color-accent);
+  padding: 2px 0 2px var(--space-3);
+}
+
+.card-batch__outcome[data-kind='failed'] {
+  border-left-color: var(--color-danger);
+}
+
+.card-batch__name {
+  font-size: var(--text-sm);
+}
+
+.card-batch__meta,
+.card-batch__why,
+.card-batch__hash {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.card-batch__hash {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.card-batch__outcome[data-kind='failed'] .card-batch__why {
+  color: var(--color-danger);
+}
+
+/* ---------------------------------------------------------------- layer views */
+
+/*
+ * 覆盖判定是一等结论，不是脚注：五种状态里有四种都在说「下面的数字不完整」，所以它
+ * 自带边框和一条会变色的左缘竖线。只有 complete 允许看起来是「稳的」；其余状态保持
+ * 警告色，不能被一眼扫过去。
+ *
+ * 内嵌块的底色统一取 --color-inset（面板再沉半档），左缘竖线统一 3px——和
+ * .state-card / .panel__error / .ds-state 是同一套「块级语气」语言，不再各自 4px/3px。
+ */
+.coverage {
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--card-pad-y) var(--card-pad-x);
+  margin: var(--stack-gap) 0;
+  background: var(--color-inset);
+}
+
+.coverage--complete {
+  border-left-color: var(--color-accent);
+}
+
+.coverage--broken {
+  border-left-color: var(--color-warn);
+  border-color: color-mix(in srgb, var(--color-warn) 40%, var(--color-border));
+}
+
+.coverage__headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-1);
+}
+
+.coverage__badge {
+  border: 1px solid currentcolor;
+  border-radius: var(--radius-pill);
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+  letter-spacing: 0.02em;
+}
+
+.coverage--complete .coverage__badge {
+  color: var(--color-accent);
+}
+
+.coverage--broken .coverage__badge {
+  color: var(--color-warn);
+}
+
+.coverage__title {
+  font-weight: 600;
+}
+
+.coverage__explanation {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.coverage__numbers {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.coverage__warning {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-warn);
+}
+
+.coverage__details {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.coverage__details summary {
+  cursor: pointer;
+  color: var(--color-muted);
+}
+
+/* One tab per layer; the active tab is the only layer fetched. */
+.layer-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: var(--stack-gap) 0;
+}
+
+.layer-tabs__tab {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  padding: var(--space-1) var(--space-3);
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.layer-tabs__tab:hover {
+  color: var(--color-text);
+  border-color: var(--color-accent);
+}
+
+.layer-tabs__tab--active {
+  color: var(--color-text);
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.layer {
+  margin-top: var(--space-2);
+}
+
+.layer-tables {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+/* A wide row vector scrolls sideways instead of being silently cut. */
+.layer-table {
+  overflow-x: auto;
+}
+
+/* 表题是「章标题」：md / 600 / muted，和表区分开但不与面板标题抢。
+ * 下面跟一条 6px 的视觉修正间距——表就是紧接着的下一行，不该按块间距拉开。 */
+.layer-table__caption {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 6px;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+/* 计数胶囊：比状态徽标小一档（2xs），因为它读的是数字，不是词。 */
+.layer-table__count {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  padding: 0 var(--space-2);
+  font-size: var(--text-2xs);
+  font-weight: 400;
+  line-height: var(--leading-snug);
+  color: var(--color-muted);
+  font-variant-numeric: var(--font-numeric);
+}
+
+/* ---- Approval queue (JOB-0061) -------------------------------------------------
+ *
+ * The whole point of this block: a queued request must not read as permission. So the
+ * pending row is the *quiet* one — dashed border, muted text, no accent, no filled
+ * badge — and only a decided-and-approved row gets the accent edge. Colour alone is
+ * never the signal; every state also carries a badge with the wire word in it, and the
+ * pending row prints 这条请求还没有任何权限 in place of the decision line.
+ */
+
+.approvals__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin: var(--space-3) 0;
+}
+
+.approvals__limit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.approvals__rows {
+  margin-top: var(--space-3);
+}
+
+/* A pending row: quieter than everything around it, and visibly provisional. */
+.approvals__row[data-granted='false'] {
+  border-style: dashed;
+  border-color: var(--color-border);
+}
+
+.approvals__not-granted {
+  margin: var(--space-2) 0 0;
+  color: var(--color-warn);
+  font-size: var(--text-sm);
+}
+
+.approvals__note {
+  margin: var(--space-2) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.approvals__actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+}
+
+.approvals__params {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  margin: var(--space-3) 0;
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.approvals__form {
+  margin-top: var(--panel-gap);
+  border-top: 1px solid var(--color-border-soft);
+  padding-top: var(--panel-gap);
+}
+
+.approvals__form-grid {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  margin-top: var(--space-3);
+}
+
+.approvals__note-field {
+  display: block;
+  margin-top: var(--space-3);
+}
+
+/* The receipt for an action. Never styled like a granted permission: the accent edge is
+ * only for a decision that actually said "approved", and the state word is always shown. */
+.approvals__answer {
+  margin-top: var(--panel-gap);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--card-pad-y) var(--card-pad-x);
+  /* 回执是「内嵌静默块」：比面板沉半档，读起来是一件已经发生的事，不是一个新面板。 */
+  background: var(--color-inset);
+}
+
+.approvals__answer[data-state='pending'] {
+  border-style: dashed;
+}
+
+.approvals__answer[data-state='approved'] {
+  border-color: var(--color-accent);
+}
+
+.approvals__bytes--over {
+  color: var(--color-danger);
+}
+
+/* ---- Growth journal export (JOB-0063) ----------------------------------------- */
+
+.growth__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+}
+
+.growth__report {
+  margin-top: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-4);
+}
+
+/* "0 records written" is a result, but it is not an achievement: keep it muted so it
+ * cannot be mistaken for a successful export with content. */
+.growth__report--quiet {
+  background: var(--color-inset);
+  color: var(--color-muted);
+}
+
+/* ---- Narrative read path (JOB-0068) ------------------------------------------ */
+
+/* The tick/limit scope form. It sits under the scope note because it narrows the
+ * same read the note describes; it is not a separate feature. */
+.narrative__filters {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin: var(--space-3) 0 var(--space-3);
+}
+
+.narrative__label {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.narrative__input {
+  flex: 0 1 8rem;
+  min-width: 6rem;
+  min-height: var(--row-h-normal);
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-sunken);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+}
+
+.narrative__input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+/* Hint and refusal take a full row beneath the inputs: both are statements about
+ * the request as a whole rather than about one field. */
+.narrative__hint,
+.narrative__error {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--text-xs);
+}
+
+.narrative__hint {
+  color: var(--color-muted);
+}
+
+.narrative__error {
+  color: var(--color-danger);
+}
+
+/* The stored sentence is the panel's whole point, so it wraps instead of being
+ * clipped: `min-width: 0` lets the flex row shrink past the tamper badge,
+ * `overflow-wrap: anywhere` keeps an unbroken token inside the card, and
+ * `white-space: pre-wrap` preserves whatever line breaks the model wrote. */
+.narrative__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* --- Agent 常驻栏（JOB-0074） ---------------------------------------------
+ *
+ * 栏落在网格第二列第二行。用 `position: sticky` 而不是固定定位：页面滚动时栏跟着视口
+ * 顶部停住，但它仍然属于网格，不会盖住左列内容，也不会在窄窗口里溢出到屏幕外。
+ * 折叠态靠 `--collapsed` 把宽度收到 3rem，只留一条竖排标题。
+ */
+
+.dock {
+  grid-area: dock;
+  width: var(--layout-dock-width);
+  position: sticky;
+  top: var(--layout-gutter);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-panel);
+  /* 常驻栏是浮层：滚动时贴在视口边上，用第二级阴影说明它盖在页面之上。 */
+  box-shadow: var(--elev-2);
+  overflow: hidden;
+}
+
+.dock--collapsed {
+  width: 3rem;
+}
+
+.dock__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  /* 栏头比栏身亮一档：层内再分出一层，不必再加一条边框。 */
+  background: var(--color-panel-2);
+}
+
+.dock--collapsed .dock__head {
+  flex-direction: column;
+  padding: var(--space-2) var(--space-1);
+}
+
+.dock__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.dock--collapsed .dock__title > span:not(.dock__mark) {
+  /* 折叠时只留标记，文字换成竖排的 rail 文案。 */
+  display: none;
+}
+
+.dock__mark {
+  color: var(--color-accent);
+}
+
+/* 待处理计数：实心警告底上的深色字。前景色取 --color-warn-ink——亮琥珀底上直接压
+ * 正文色对比不足，这不是配色偏好，是可读性下限。 */
+.dock__badge {
+  min-width: 1.25rem;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--color-warn-fill);
+  color: var(--color-warn-ink);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  text-align: center;
+  line-height: var(--leading-tight);
+  font-variant-numeric: var(--font-numeric);
+}
+
+.dock__head-actions {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.dock--collapsed .dock__head-actions {
+  flex-direction: column;
+}
+
+.dock__icon {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-muted);
+  border-radius: var(--radius-control);
+  padding: var(--space-1) var(--space-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.dock__icon:hover:not(:disabled) {
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+
+.dock__icon:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.dock__rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+}
+
+.dock__rail-text {
+  writing-mode: vertical-rl;
+  letter-spacing: 0.15em;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+
+.dock__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+  /* 栏只有 22rem，表单里的两列网格与 textarea 会把内容撑出横向滚动条；
+   * 宽度由栏决定，纵向滚动是唯一的滚动条。 */
+  overflow-x: hidden;
+}
+
+/* 嵌在栏里的审批表单：22rem 放不下并排两列，改成单列；标签与控件也改成上下排列，
+ * 否则「工具」和下拉框会挤在同一行、读起来像一句话。 */
+.dock__body .approvals__form-grid {
+  grid-template-columns: 1fr;
+}
+
+.dock__body .approvals__form label {
+  display: block;
+}
+
+.dock__body .approvals__form label > select,
+.dock__body .approvals__form label > input,
+.dock__body .approvals__form label > textarea {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-1);
+}
+
+.dock__body input,
+.dock__body select,
+.dock__body textarea {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.dock__section {
+  padding: var(--stack-gap);
+  /* 栏内分隔用「弱线」：栏只有 22rem，一整列强线会把它切成一节一节的表格。 */
+  border-bottom: 1px solid var(--color-border-soft);
+}
+
+.dock__section:last-child {
+  border-bottom: none;
+}
+
+.dock__section--note {
+  background: var(--color-inset);
+}
+
+.dock__h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.dock__count {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+  line-height: var(--leading-snug);
+  font-variant-numeric: var(--font-numeric);
+}
+
+.dock__link {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+  padding: 0;
+}
+
+.dock__facts {
+  margin: 0 0 var(--space-2);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.dock__facts div {
+  display: contents;
+}
+
+.dock__facts dt {
+  color: var(--color-muted);
+}
+
+.dock__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dock__field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.dock__field input {
+  width: 6rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-sunken);
+  color: var(--color-text);
+  padding: var(--space-1) var(--space-2);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.dock__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.dock__row {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--row-pad-y) var(--row-pad-x);
+  /* 与 .rows__item 同一层：栏内的行也浮在栏身上。 */
+  background: var(--color-panel-2);
+}
+
+.dock__row-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  flex-wrap: wrap;
+}
+
+.dock__tag {
+  margin-left: auto;
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+}
+
+.dock__note {
+  margin: var(--space-1) 0 var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+  /* 说明最多两行，完整内容留在 title 里。 */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.dock__row-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+}
+
+.dock__row-actions select {
+  flex: 1 1 8rem;
+  min-width: 0;
+  min-height: var(--row-h-compact);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-sunken);
+  color: var(--color-text);
+  padding: var(--space-1) var(--space-2);
+  font: inherit;
+  font-size: var(--text-xs);
+}
+
+.dock__notice {
+  margin: var(--space-2) 0 0;
+  color: var(--color-accent);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.dock__error {
+  margin: var(--space-2) 0 0;
+  color: var(--color-danger);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+/* 原始报文另起一行显示：标题是人话，detail 是宿主原话，混在一行会被读成一件事。 */
+.dock__detail {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+}
+
+.button--small {
+  margin-top: 0;
+  min-height: var(--row-h-compact);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-xs);
+}
+
+.button--danger:hover:not(:disabled) {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+/* ---- 动效偏好 ------------------------------------------------------------- */
+
+/* 系统要求减少动效时，把过渡与动画整体关掉。不是缩短到 1ms（那仍然在闪），而是直接
+ * none；滚动也回到瞬时，避免长距离平滑滚动带来的眩晕。放在文件末尾，用 !important
+ * 压过后面各面板自己的 transition。 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

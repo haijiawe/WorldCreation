@@ -1,0 +1,2 @@
+seed=1 archetype=binary_star systems=37 start_alive=4 start_stage=band locations=2 ticks=3000 capacity=594 seats=36
+DONE seed=1 alive=3 peak=4 peak_tick=0 births=0 deaths=1 stage=band techs=[] transitions=[] wall=1.7s

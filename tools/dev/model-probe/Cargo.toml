@@ -1,0 +1,27 @@
+[package]
+name = "model-probe"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Headless latency probe for the model sidecar: per-proposal P50/P95, and a tiered P5 verdict."
+
+[lib]
+name = "model_probe"
+path = "src/lib.rs"
+
+[[bin]]
+name = "model-probe"
+path = "src/main.rs"
+
+[dependencies]
+model-client = { path = "../../../crates/model-client" }
+serde_json.workspace = true
+# Why this crate is allowed a runtime at all, per the `model-probe` rationale in
+# docs/dependency-rules.json: `ModelPort::complete` is an async trait and this is
+# a synchronous, one-shot CLI, so it needs a minimal runtime to drive individual
+# calls — not a server runtime. `rt` + `macros` only: no `net`, no `signal`, no
+# multi-thread scheduler. The timer driver it also needs comes from the `time`
+# feature that `model-client`/`reqwest` already enable in this workspace; the
+# builder is asked for it with `enable_all()`.
+tokio = { version = "1", features = ["rt", "macros"] }

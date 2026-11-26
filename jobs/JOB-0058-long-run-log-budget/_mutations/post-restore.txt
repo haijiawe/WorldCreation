@@ -1,0 +1,12 @@
+
+running 3 tests
+test a_short_run_is_bounded_in_absolute_terms ... ok
+test the_peak_is_one_day_above_the_kept_count ... ok
+test the_log_stops_growing_with_the_tick_count ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.92s
+
+   Compiling worldctl v0.1.0 (D:\WorldCreation\tools\dev\worldctl)
+   Compiling population-baseline v0.0.0 (D:\WorldCreation\tests\population)
+    Finished `test` profile [optimized + debuginfo] target(s) in 3.93s
+     Running tests\budget.rs (.tmp\target-population\debug\deps\budget-2c7ef39f80246f2b.exe)

@@ -1,0 +1,223 @@
+{
+  "schema_version": "worldsim-agent-manifest/1",
+  "project": "世界引擎 / World Engine",
+  "code_root": "worldsim-p0",
+  "status": {
+    "design": "v21 收口：144 系统格 0 D0 / 60 D1 / 40 D2 / 0 D3 / 44 NA；行为格 107 D1 / 0 P / 0 N / 37 NA",
+    "code": "P0.4 垂直切片：5x5 地块、5 NPC、365 天、10 km2 水文 25×40 子流域映射；产流系数用 Alptal 48 年真实数据校准到 0.735；真实测试状态见 out/test_status.json（当前 27/27）",
+    "not_done": "D3 全局仍未开始：无完整真实数据入库、无空间/取水校准、无语义回放报告、无 100 智能体、无多人/模组、无完整 10 km2 社会切片",
+    "water_parameters": "显式可覆盖：cell_area_m2（None=抽象水单位）、watershed_share、watershed_cap_m3（None=不封顶）；默认保留旧结果，不是最终值"
+  },
+  "agent_read_order": [
+    "世界引擎-先看这个.md",
+    "世界引擎-设计交接.md",
+    "设计矩阵.csv",
+    "世界引擎-设计卡片.md",
+    "世界引擎-执行规范.md",
+    "世界引擎-技术说明.md",
+    "out/实跑报告.md",
+    "out/校准报告.md",
+    "contracts/manifest.json",
+    "data/real/README.md"
+  ],
+  "entrypoints": {
+    "tests": "python3 tools/run_tests.py",
+    "run": "python3 run_slice.py",
+    "state": "out/state_day365.json",
+    "report": "out/p0_report.json",
+    "human_report": "out/实跑报告.md",
+    "handoff": "世界引擎-先看这个.md",
+    "report_markdown": "旧资料/设计过程/reports/2026-11-24-真实校准.md",
+    "calibrate": "python3 tools/calibrate.py",
+    "calibration_report": "out/calibration.json",
+    "calibration_markdown": "out/校准报告.md",
+    "tech_note": "世界引擎-技术说明.md",
+    "design_handoff": "世界引擎-设计交接.md",
+    "ci": "python3 tools/ci.py",
+    "test_status": "out/test_status.json",
+    "build_real_data": "python3 tools/build_real_data.py --check",
+    "design_matrix": "设计矩阵.csv",
+    "design_matrix_check": "python3 tools/check_design_matrix.py",
+    "design_cards": "设计卡片.csv",
+    "design_cards_check": "python3 tools/check_design_cards.py",
+    "execution_spec": "世界引擎-执行规范.md"
+  },
+  "invariants": [
+    "same seed => same digest and metrics",
+    "all resource changes post to Ledger; protected accounts never negative",
+    "settlement is the lowest cell, not the geometric center",
+    "drink/eat triggers on thirst/hunger, not on current stock > 0",
+    "watershed water balance: rain = runoff + ET + delta soil + deep percolation",
+    "REAL / SEEDED / HYBRID must be marked separately",
+    "2D state is authoritative; 2.5D is presentation; 3D is optional read-only",
+    "no minimal-world claim; no procedural data presented as real",
+    "default runoff coefficient is calibrated (0.735), not the design placeholder 0.53"
+  ],
+  "contracts": [
+    {
+      "file": "contracts/world_state.schema.json",
+      "purpose": "inspection snapshot"
+    },
+    {
+      "file": "contracts/run_report.schema.json",
+      "purpose": "run report"
+    }
+  ],
+  "tests": {
+    "count": 27,
+    "status": "pass",
+    "command": "python3 tools/run_tests.py"
+  },
+  "documents": [
+    {
+      "id": "v1",
+      "title": "世界扩展设计",
+      "url": "https://my.feishu.cn/docx/AiJSdl3wEotQCox1C2Bc0jbdnQe",
+      "role": "最小世界试验床，已被 v2 取代"
+    },
+    {
+      "id": "v2",
+      "title": "真实地球 1:1",
+      "url": "https://my.feishu.cn/docx/STb5d02z7o8s2wx956TclCP1nRb",
+      "role": "四维分层 1:1 目标"
+    },
+    {
+      "id": "v3",
+      "title": "全世界 1:1 真实数据",
+      "url": "https://my.feishu.cn/docx/DQubdfigloMsYSxI65Nc0FQvnTb",
+      "role": "12 数据域 / 15 首批源 / A-E 分辨率 / 十条数据铁律"
+    },
+    {
+      "id": "v4",
+      "title": "宇宙与种子生成",
+      "url": "https://my.feishu.cn/docx/YEa1dGIemoi7rWxOUKGcecFmn2S",
+      "role": "REAL/SEEDED/HYBRID、S0-S7、root_seed"
+    },
+    {
+      "id": "v5",
+      "title": "系统总图",
+      "url": "https://my.feishu.cn/docx/G56GdcNavohgJ5x8MzxcVzPqnnb",
+      "role": "8 尺度 x 18 系统 = 144 格"
+    },
+    {
+      "id": "v6",
+      "title": "144 格矩阵",
+      "url": "https://my.feishu.cn/docx/BEv7dDx82olpBfxxxIucVlHDnub",
+      "role": "60 D / 40 P / 44 N/A"
+    },
+    {
+      "id": "v7",
+      "title": "40 个 P 格详细设计",
+      "url": "https://my.feishu.cn/docx/UdagdbwirorRC2xoTSDcLxsTn0b",
+      "role": "40 P 补到 D1，G1-G12"
+    },
+    {
+      "id": "v8",
+      "title": "外部审查",
+      "url": "https://my.feishu.cn/docx/RPhmdy2k1oYdPsx1UEDcVhdHnBh",
+      "role": "结构/深度/程序层审查，G1-G24"
+    },
+    {
+      "id": "v9",
+      "title": "运行时与行为逻辑",
+      "url": "https://my.feishu.cn/docx/KfeRddf7eoFAitxIUNLceQ70nrb",
+      "role": "WorldState/System/Scheduler/EventLog/Agent/Resolver；144 行为格"
+    },
+    {
+      "id": "v10",
+      "title": "数据绑定与 M0-M2",
+      "url": "https://my.feishu.cn/docx/ODm2dsyuIobBXnxcrs0cACtKneg",
+      "role": "20 源字段映射、M0/M1/M2、10 km2 切片"
+    },
+    {
+      "id": "v11",
+      "title": "校准、回放与测试",
+      "url": "https://my.feishu.cn/docx/Gap6dgqspoEfCHxMTgdcFKkjnth",
+      "role": "跑-比-调-再跑、定点整数、bit-exact/semantic/scenario"
+    },
+    {
+      "id": "v12",
+      "title": "M3 智能体与群体行为",
+      "url": "https://my.feishu.cn/docx/MWtCdTQ0iopC6ixStMSczTeTnMc",
+      "role": "感知/记忆/信念/效用/HTN/言语行为/群体规则"
+    },
+    {
+      "id": "v13",
+      "title": "M4 市场、账本与合约",
+      "url": "https://my.feishu.cn/docx/Lt8sdkJ2zozT4oxSKEEcTPiPnhc",
+      "role": "Account/Order/Trade/Contract/LedgerEntry；复式记账"
+    },
+    {
+      "id": "v14",
+      "title": "M5 基础设施与 LOD 守恒",
+      "url": "https://my.feishu.cn/docx/E6dHdEu8noYpE1x0sQwcicg2nUb",
+      "role": "水/电/气/路/通信网络流、故障降容、LOD"
+    },
+    {
+      "id": "v15",
+      "title": "M6 健康与生态",
+      "url": "https://my.feishu.cn/docx/UY52dRyFFolpuwxWVnPcX1T8ncb",
+      "role": "SEIR、医疗容量、生境/种群/营养级/扰动恢复"
+    },
+    {
+      "id": "v16",
+      "title": "宇宙与 Seed 接入运行时",
+      "url": "https://my.feishu.cn/docx/MIdbdaJqoorzbdxTanccd5bCnTb",
+      "role": "S0-S7 实体、开普勒轨道、行星到 M2 交接"
+    },
+    {
+      "id": "v17",
+      "title": "交互、多人、内容、模组与合规",
+      "url": "https://my.feishu.cn/docx/Hnv6dhZDUolCznx1qEHcn9TPnef",
+      "role": "玩家命令、服务器权威、模组沙箱、内容分级"
+    },
+    {
+      "id": "v18",
+      "title": "总验收、文档地图与实现路线",
+      "url": "https://my.feishu.cn/docx/UUFadnjr9odFPYxeQWBcFKi6nWb",
+      "role": "M0-M8 顺序、10 km2 切片、完成定义"
+    },
+    {
+      "id": "v19",
+      "title": "行为矩阵 P 格补齐",
+      "url": "https://my.feishu.cn/docx/GTcOdQZ7Jo6buzxVKKwcpSUKnSb",
+      "role": "69 P 补到 D1；D=107/P=0/N=0/NA=37"
+    },
+    {
+      "id": "v20",
+      "title": "40 个 D1 系统格补到 D2",
+      "url": "https://my.feishu.cn/docx/W2Odd32vTolbsZxqiBEcj5G0nxf",
+      "role": "40 格参数范围/校准参照/敏感度/失败案例"
+    },
+    {
+      "id": "v21",
+      "title": "60 个 D0 系统格补齐",
+      "url": "https://my.feishu.cn/docx/ETU5dpUezoIh8dxeaPccKmpEnSd",
+      "role": "0 D0 / 60 D1 / 40 D2 / 0 D3 / 44 NA"
+    },
+    {
+      "id": "v22",
+      "title": "P0 垂直切片实跑报告",
+      "url": "https://my.feishu.cn/docx/ErLKddSA4oU1K7xQudIcYU50nWj",
+      "role": "历史：18 项测试、边界入流、快照契约"
+    },
+    {
+      "id": "v23",
+      "title": "P0.2 水文接社会（简版）",
+      "url": "https://my.feishu.cn/docx/XVKIdBhZvomlj0xY1txc0pvInyj",
+      "role": "历史：18 项测试；定居点边界入流"
+    },
+    {
+      "id": "v24",
+      "title": "P0.3 水文格网映射（当前 Markdown）",
+      "path": "旧资料/设计过程/reports/2026-11-24-水文格网映射.md",
+      "role": "历史：22 项测试；5×5 ↔ 25×40 子流域；默认 grid 模式"
+    },
+    {
+      "id": "v25",
+      "title": "P0.4 真实流域校准（当前 Markdown）",
+      "path": "旧资料/设计过程/reports/2026-11-24-真实校准.md",
+      "role": "26 项测试；Alptal 48 年校准 0.735；事件 A 0.755"
+    }
+  ]
+}

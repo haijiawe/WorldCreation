@@ -1,0 +1,279 @@
+temp workspace: C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet
+
+$ worldcreation-training export --archive <archive> --out <dataset>
+  exit 0
+  | EXPORT OK 120 samples
+  | worlds 3 content_hashes 3
+  | split train 80 eval 40
+  | skipped rejected 0 other_kind 0
+  | dataset_hash 025456ca19ed13e50d5ab2f52150188a82f1d9c2cbc32970870341688733f952
+  | wrote C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\dataset\sft.jsonl
+  | wrote C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\dataset\manifest.json
+
+$ worldcreation-training plan-export --dataset C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\dataset --base-model qwen2.5-7b-instruct --out C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\artefact-a
+  exit 0
+  | PLAN OK hash 44db3fd9d5c27dcd443060635e95569ba002404d6fc3a3e84503983bc2b0ba5e
+  | base_model qwen2.5-7b-instruct method sft-lora
+  | dataset dataset samples 120 train 80 eval 40
+  | dataset_hash 025456ca19ed13e50d5ab2f52150188a82f1d9c2cbc32970870341688733f952
+  | schedule steps_per_epoch 10 total_steps 30 warmup_steps 0 eval_every_steps 10
+  | estimate params_billions 7.0 vram_gib 5.86 step_seconds 0.865 total_hours 0.007208
+  | artifacts train_plan.json trainer_command.json peft_config.json
+  | wrote C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\artefact-a\train_plan.json
+  | wrote C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\artefact-a\trainer_command.json
+  | wrote C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\artefact-a\peft_config.json
+
+$ worldcreation-training plan-export --dataset C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\dataset --base-model qwen2.5-7b-instruct --out C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\artefact-b
+  exit 0
+  | PLAN OK hash 44db3fd9d5c27dcd443060635e95569ba002404d6fc3a3e84503983bc2b0ba5e
+  | base_model qwen2.5-7b-instruct method sft-lora
+  | dataset dataset samples 120 train 80 eval 40
+  | dataset_hash 025456ca19ed13e50d5ab2f52150188a82f1d9c2cbc32970870341688733f952
+  | schedule steps_per_epoch 10 total_steps 30 warmup_steps 0 eval_every_steps 10
+  | estimate params_billions 7.0 vram_gib 5.86 step_seconds 0.865 total_hours 0.007208
+  | artifacts train_plan.json trainer_command.json peft_config.json
+  | wrote C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\artefact-b\train_plan.json
+  | wrote C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\artefact-b\trainer_command.json
+  | wrote C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\artefact-b\peft_config.json
+
+  artefact bytes:
+    train_plan.json        16f238f9f7d12eb134a73934c2bf10bc60fc5cbd1f874cee6e8c8c72c111a43e  same=True
+    trainer_command.json   5273d0747d4f11a78a6a2711537d5259c14adc89fc7e02bb47abec903972bc8c  same=True
+    peft_config.json       2925e11a2ce4367095462904d3272f1574540df366798beacf99e82fc40dd006  same=True
+    plan_hash              44db3fd9d5c27dcd443060635e95569ba002404d6fc3a3e84503983bc2b0ba5e
+    two independent runs byte-identical: True
+
+$ worldcreation-training config --dataset C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\dataset --base-model qwen2.5-7b-instruct --out C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\config-a
+  exit 0
+  | CONFIG OK hash 4317011722c299862b24f23a6a99d86eb0aebc6ca5cb2c9a3ad73fa0385b147d
+  | base_model qwen2.5-7b-instruct method sft-lora
+  | dataset dataset samples 120 train 80 eval 40
+  | dataset_hash 025456ca19ed13e50d5ab2f52150188a82f1d9c2cbc32970870341688733f952
+  | estimate vram_gib 5.86 step_hours 0.010812 steps 45
+  | hard_gates -
+  | wrote C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\config-a\train_config.json
+
+$ worldcreation-training config --dataset C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\dataset --base-model qwen2.5-7b-instruct --out C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\config-b
+  exit 0
+  | CONFIG OK hash 4317011722c299862b24f23a6a99d86eb0aebc6ca5cb2c9a3ad73fa0385b147d
+  | base_model qwen2.5-7b-instruct method sft-lora
+  | dataset dataset samples 120 train 80 eval 40
+  | dataset_hash 025456ca19ed13e50d5ab2f52150188a82f1d9c2cbc32970870341688733f952
+  | estimate vram_gib 5.86 step_hours 0.010812 steps 45
+  | hard_gates -
+  | wrote C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\config-b\train_config.json
+
+  train_config.json A    4fea64b5d6730327c1344fc740bec90ff9e97a5ec34f35eb0d763eb9055c4ed9
+  train_config.json B    4fea64b5d6730327c1344fc740bec90ff9e97a5ec34f35eb0d763eb9055c4ed9
+  same=True
+  config_hash            4317011722c299862b24f23a6a99d86eb0aebc6ca5cb2c9a3ad73fa0385b147d
+
+$ worldcreation-training eval-audit --dataset C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\dataset --adapter C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\adapter --out C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\audit-1
+  exit 0
+  | EVAL AUDIT (no model is run)
+  | no model is run: every number below is a count, or a ratio of two counts, taken from files on disk
+  | dataset dataset dataset_hash 025456ca19ed13e50d5ab2f52150188a82f1d9c2cbc32970870341688733f952
+  | adapter files 2 digest e3329b8f3bcef992567f806777e90cb0351f1a4b988755f77005dac91dc71f14
+  | samples 120 train 80 eval 40
+  | check adapter-present pass files 2 expected_present 2/2
+  | check completion-format pass compliant 40/40 (10000 bp)
+  | check eval-split-nonempty pass eval rows 40
+  | check length-coverage pass inside train range 40/40 (10000 bp)
+  | check redaction-residue pass pattern matches 0 in 0 row(s)
+  | length train p50 153 max 153 | eval p50 153 max 153
+  | residue total 0 r3-email 0 r4-url 0 r5-filesystem-path 0 r7-secret-token 0
+  | summary checks 5 failed 0
+  | this audit cannot say how good an adapter is: that needs a model, which this slice does not run
+  | wrote C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\audit-1\eval_audit.json
+
+$ worldcreation-training eval-audit --dataset C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\dataset --adapter C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\adapter --out C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\audit-2
+  exit 0
+  | EVAL AUDIT (no model is run)
+  | no model is run: every number below is a count, or a ratio of two counts, taken from files on disk
+  | dataset dataset dataset_hash 025456ca19ed13e50d5ab2f52150188a82f1d9c2cbc32970870341688733f952
+  | adapter files 2 digest e3329b8f3bcef992567f806777e90cb0351f1a4b988755f77005dac91dc71f14
+  | samples 120 train 80 eval 40
+  | check adapter-present pass files 2 expected_present 2/2
+  | check completion-format pass compliant 40/40 (10000 bp)
+  | check eval-split-nonempty pass eval rows 40
+  | check length-coverage pass inside train range 40/40 (10000 bp)
+  | check redaction-residue pass pattern matches 0 in 0 row(s)
+  | length train p50 153 max 153 | eval p50 153 max 153
+  | residue total 0 r3-email 0 r4-url 0 r5-filesystem-path 0 r7-secret-token 0
+  | summary checks 5 failed 0
+  | this audit cannot say how good an adapter is: that needs a model, which this slice does not run
+  | wrote C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\audit-2\eval_audit.json
+
+  eval_audit.json 1 5d9d6e13cfb42de3e1b2569702ef94037a3a63ce0dc1adde3c030bbe7ca475f6
+  eval_audit.json 2 5d9d6e13cfb42de3e1b2569702ef94037a3a63ce0dc1adde3c030bbe7ca475f6
+  same=True
+  --json stdout sha256  5d9d6e13cfb42de3e1b2569702ef94037a3a63ce0dc1adde3c030bbe7ca475f6
+  --json stdout sha256  5d9d6e13cfb42de3e1b2569702ef94037a3a63ce0dc1adde3c030bbe7ca475f6
+  --json byte-identical twice: True (exit 0, 0)
+
+$ eval-audit --adapter <a directory that does not exist>
+  exit 3 (3 = environment, never a zero score)
+  | ERROR adapter-missing: eval-audit: adapter directory not found: C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\no-such-adapter; an audit of a run that produced no adapter cannot be produced, and this is an environment problem, not a zero
+
+$ worldcreation-training progress --total-steps 30 --step 12 --seconds-per-step 0.9 --json
+  exit 0
+  | {
+  |   "schema_version": 1,
+  |   "total_steps": 30,
+  |   "step": 12,
+  |   "phase": "running",
+  |   "cancel_requested": false,
+  |   "cancel_reason": null,
+  |   "remaining_steps": 18,
+  |   "cancel_accepted": false,
+  |   "eta_seconds": 16.2,
+  |   "fraction_basis_points": 4000
+  | }
+
+$ worldcreation-training progress --total-steps 30 --step 12 --seconds-per-step 0.9 --json
+  exit 0
+  | {
+  |   "schema_version": 1,
+  |   "total_steps": 30,
+  |   "step": 12,
+  |   "phase": "running",
+  |   "cancel_requested": false,
+  |   "cancel_reason": null,
+  |   "remaining_steps": 18,
+  |   "cancel_accepted": false,
+  |   "eta_seconds": 16.2,
+  |   "fraction_basis_points": 4000
+  | }
+
+$ worldcreation-training progress --total-steps 30 --step 12 --cancel user pressed stop --after-cancel advance --json
+  exit 1
+  | ERROR progress-cancelled: progress: cancelled; refusing to advance (cancel is one-way)
+
+$ worldcreation-training run-state --out C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\run --action inspect --plan C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\artefact-a\train_plan.json --json
+  exit 0
+  | {
+  |   "schema_version": 1,
+  |   "present": false,
+  |   "plan_hash": null,
+  |   "phase": null,
+  |   "step": 0,
+  |   "total_steps": 0,
+  |   "interruptions": 0,
+  |   "checkpoint_step": null,
+  |   "lock_present": false,
+  |   "interrupted": false,
+  |   "consistent": true
+  | }
+
+$ worldcreation-training run-state --out C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\run --action begin --plan C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\artefact-a\train_plan.json --json
+  exit 0
+  | {
+  |   "schema_version": 1,
+  |   "action": "fresh",
+  |   "step": 0,
+  |   "total_steps": 30,
+  |   "state": {
+  |     "schema_version": 1,
+  |     "state_hash": "fcd1111c87d13bc23f0c730316ea21f9b3216e1b6b3369f62717c0ebef48fcb2",
+  |     "plan_hash": "44db3fd9d5c27dcd443060635e95569ba002404d6fc3a3e84503983bc2b0ba5e",
+  |     "total_steps": 30,
+  |     "step": 0,
+  |     "phase": "running",
+  |     "interruptions": 0,
+  |     "last_checkpoint_step": null
+  |   }
+  | }
+
+$ worldcreation-training run-state --out C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\run --action step --plan C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\artefact-a\train_plan.json --step 12 --json
+  exit 0
+  | {
+  |   "schema_version": 1,
+  |   "state_hash": "ff0e33a962e96ce4f95cc65704f362d0b170edfb830b51d1b792e6d0bd8e3bc1",
+  |   "plan_hash": "44db3fd9d5c27dcd443060635e95569ba002404d6fc3a3e84503983bc2b0ba5e",
+  |   "total_steps": 30,
+  |   "step": 12,
+  |   "phase": "running",
+  |   "interruptions": 0,
+  |   "last_checkpoint_step": null
+  | }
+
+$ worldcreation-training run-state --out C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\run --action checkpoint --plan C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\artefact-a\train_plan.json --step 12 --json
+  exit 0
+  | {
+  |   "checkpoint": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\wc-training-demo-cktxvjet\\run\\checkpoint.json",
+  |   "step": 12
+  | }
+
+$ worldcreation-training run-state --out C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\run --action begin --plan C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\artefact-a\train_plan.json --json
+  exit 1
+  | ERROR run-state-inconsistent: a previous run stopped at step 12 of 30 (phase 'running') and never finished. Re-run with --on-interrupt resume to continue from the checkpoint, or --on-interrupt reset to discard the interrupted state.
+
+$ worldcreation-training run-state --out C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\run --action begin --plan C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\artefact-a\train_plan.json --on-interrupt resume --json
+  exit 0
+  | {
+  |   "schema_version": 1,
+  |   "action": "resume",
+  |   "step": 12,
+  |   "total_steps": 30,
+  |   "state": {
+  |     "schema_version": 1,
+  |     "state_hash": "c70823c2445e793817be8ad431eb7c53f6ef046b41c66104b512ba1da1d734d6",
+  |     "plan_hash": "44db3fd9d5c27dcd443060635e95569ba002404d6fc3a3e84503983bc2b0ba5e",
+  |     "total_steps": 30,
+  |     "step": 12,
+  |     "phase": "running",
+  |     "interruptions": 1,
+  |     "last_checkpoint_step": 12
+  |   }
+  | }
+
+$ worldcreation-training run-state --out C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\run --action inspect --plan C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet\artefact-a\train_plan.json --json
+  exit 1
+  | {
+  |   "schema_version": 1,
+  |   "present": true,
+  |   "plan_hash": "44db3fd9d5c27dcd443060635e95569ba002404d6fc3a3e84503983bc2b0ba5e",
+  |   "phase": "running",
+  |   "step": 12,
+  |   "total_steps": 30,
+  |   "interruptions": 1,
+  |   "checkpoint_step": 12,
+  |   "lock_present": true,
+  |   "interrupted": true,
+  |   "consistent": false
+  | }
+
+=== summary ===
+  export_exit: 0
+  plan_export_exit: [0, 0]
+  plan_artifacts_byte_identical: True
+  plan_hash: 44db3fd9d5c27dcd443060635e95569ba002404d6fc3a3e84503983bc2b0ba5e
+  config_hash: 4317011722c299862b24f23a6a99d86eb0aebc6ca5cb2c9a3ad73fa0385b147d
+  config_byte_identical: True
+  eval_audit_byte_identical: True
+  eval_audit_missing_adapter_exit: 3
+  progress_after_cancel_exit: 1
+  crashed_run_begin_exit: 1
+  resume_exit: 0
+  temp_workspace: C:\Users\ADMINI~1\AppData\Local\Temp\wc-training-demo-cktxvjet
+
+=== checks ===
+  [OK] export
+  [OK] plan-export both runs
+  [OK] plan artefacts deterministic
+  [OK] config deterministic
+  [OK] eval audit deterministic
+  [OK] missing adapter is exit 3
+  [OK] advance after cancel is refused (exit 1)
+  [OK] crashed run is refused (exit 1)
+  [OK] resume is allowed (exit 0)
+
+failures: 0
+temp workspace removed
+
+=== help exit codes ===
+  eval-audit   --help exit 0  (14 lines)
+  plan-export  --help exit 0  (30 lines)
+  plan-verify  --help exit 0  (9 lines)
+  progress     --help exit 0  (18 lines)
+  run-state    --help exit 0  (23 lines)

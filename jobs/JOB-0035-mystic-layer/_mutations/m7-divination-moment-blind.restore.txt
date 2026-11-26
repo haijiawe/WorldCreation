@@ -1,0 +1,6 @@
+file: crates/fate-engine/src/mystic/divination.rs
+before_sha256: cfcb1c534502e9212761de1674faf372756da5d676fdb91b0ff09ec71706608a
+mutated_sha256: 9adc251fde0ba6f8f74696bafd30243b5754a20cab7f6709fef95856a0ac413c
+after_sha256: cfcb1c534502e9212761de1674faf372756da5d676fdb91b0ff09ec71706608a
+byte_identical: True
+restored: True

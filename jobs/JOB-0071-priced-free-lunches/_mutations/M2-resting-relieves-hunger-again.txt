@@ -1,0 +1,55 @@
+M2-resting-relieves-hunger-again: KILLED (resting made hunger flat again)
+
+test systems::needs_system::tests::a_resting_being_recovers_energy_and_not_hunger ... FAILED
+test result: FAILED. 11 passed; 1 failed; 0 ignored; 0 measured; 639 filtered out; finished in 0.00s
+
+
+running 9 tests
+test the_natural_layer_caps_the_standing_crop_and_never_stocks_it ... ok
+test a_replayed_disaster_start_does_not_open_a_second_streak ... ok
+test predation_births_and_hybrids_only_move_mass_between_species ... ok
+test a_consumer_only_feeds_where_its_prey_lives ... ok
+test a_migration_is_recorded_with_both_endpoints_and_moves_exactly_that_many_beings ... ok
+test the_land_recovers_only_after_a_quiet_month ... ok
+test the_layer_is_dormant_until_the_world_has_a_planet ... ok
+test a_region_never_starts_a_second_disaster_while_one_is_running ... ok
+test two_worlds_with_the_same_seed_walk_the_same_nature_history ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
+
+   Compiling world-sim v0.1.0 (D:\WorldCreation\crates\world-sim)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.36s
+     Running tests\nature.rs (.tmp\target-main\debug\deps\nature-6cb38c67797d91e2.exe)
+
+running 12 tests
+test systems::needs_system::tests::a_foraging_being_where_food_grows_loses_hunger_faster_than_an_idle_one ... ok
+test systems::needs_system::tests::a_living_being_emits_no_death_event ... ok
+test systems::needs_system::tests::a_moving_being_decays_like_an_idle_one ... ok
+test systems::needs_system::tests::a_resting_being_recovers_energy_and_not_hunger ... FAILED
+test systems::needs_system::tests::a_socializing_being_spends_energy_and_gets_hungrier ... ok
+test systems::needs_system::tests::a_starving_being_emits_a_death_event ... ok
+test systems::needs_system::tests::dead_beings_are_left_alone ... ok
+test systems::needs_system::tests::foraging_from_the_market_granary_counts_as_food_in_reach ... ok
+test systems::needs_system::tests::foraging_on_empty_ground_makes_a_being_hungrier_not_fed ... ok
+test systems::needs_system::tests::hunger_rises_and_energy_falls ... ok
+test systems::needs_system::tests::the_system_never_writes_an_intent ... ok
+test systems::needs_system::tests::values_clamp_instead_of_wrapping ... ok
+
+failures:
+
+---- systems::needs_system::tests::a_resting_being_recovers_energy_and_not_hunger stdout ----
+
+thread 'systems::needs_system::tests::a_resting_being_recovers_energy_and_not_hunger' (6372) panicked at crates\world-sim\src\systems\needs_system.rs:398:9:
+resting must not move hunger at all: ["hunger=950", "energy=1100"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    systems::needs_system::tests::a_resting_being_recovers_energy_and_not_hunger
+
+test result: FAILED. 11 passed; 1 failed; 0 ignored; 0 measured; 639 filtered out; finished in 0.00s
+
+   Compiling world-sim v0.1.0 (D:\WorldCreation\crates\world-sim)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.61s
+     Running unittests src\lib.rs (.tmp\target-main\debug\deps\world_sim-c24a0b130dfff738.exe)
+error: test failed, to rerun pass `-p world-sim --lib`

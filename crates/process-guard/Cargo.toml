@@ -1,0 +1,49 @@
+[package]
+name = "process-guard"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Windows Job Object guard: a spawned process tree dies with the process that spawned it, or the crate says plainly that this platform cannot promise that"
+
+# Test-only switches. None of them may be enabled in a shipping build.
+[features]
+# Mutation 1 for `jobs/JOB-0015-process-guard/verification.md`: create the job
+# object but leave `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` off. The kill-on-close
+# experiment must then flip from "the tree dies" to "the tree survives", which is
+# what proves the flag (and not something else) is doing the killing.
+mutation-no-kill-on-close = []
+# Mutation for the suspended spawn: the child is still created suspended and still
+# assigned to the job, but the `ResumeThread` that would let it run is skipped, so
+# it never executes a single instruction. A test can then observe a real process
+# that prints nothing, spawns nothing, is already inside the job, and dies with
+# it — which is what proves the suspension is real and happens before any child
+# code runs, rather than merely that a flag was passed to `CreateProcessW`.
+#
+# A build with this on is unusable as a sidecar launcher: every child hangs.
+mutation-no-resume = []
+# Compiles the honest no-op backend on a platform that does have the real one, so
+# the no-op can be tested for "it does not pretend" on a machine where the real
+# backend exists. It must never be enabled in a shipping build.
+force-noop-backend = []
+
+[target.'cfg(windows)'.dependencies]
+# Minimal FFI bindings. `windows-sys` publishes raw `extern` declarations and
+# nothing else: no wrapper types, no hidden allocations, no trait magic, so every
+# call site in `src/windows.rs` is visible in that file and reviewable. `winapi`
+# is deliberately not used (unmaintained, and its struct layout is hand-copied).
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_JobObjects",
+  "Win32_System_Threading",
+] }
+
+[[bin]]
+# Test fixture, not a product binary: `tests/process_tree.rs` spawns it, reads the
+# pids it prints, kills an ancestor and then asks the operating system who is
+# still alive. It exists as a `[[bin]]` so cargo hands the test a
+# `CARGO_BIN_EXE_process-guard-fixture` path.
+name = "process-guard-fixture"
+path = "src/bin/tree_fixture.rs"

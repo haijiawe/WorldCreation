@@ -1,0 +1,43 @@
+== run mut-env ==
+== portable package ==
+   repo:                      D:\WorldCreation
+   target:                    D:\WorldCreation\.tmp\target-main
+   product:                   WorldCreation Studio 0.1.0
+   identifier:                com.worldcreation.studio
+   mutation:                  drop-environment
+== host executable ==
+   build:                     exit=0 seconds=27.8
+   host:                      15,361,536 bytes sha256 C52F9AC2F0BC08C15F013666B4F772476B20E3EA0A58DA36B054E20BD516B709
+   mutation applied: drop-environment
+   mutated host: 15,361,536 bytes, written 09:12:56 (pristine was 09:12:26)
+== the portable folder ==
+   folder:                    D:\WorldCreation\.tmp\packaging\portable\worldcreation-portable-20261119T011226Z
+   portable.marker:           193 bytes
+   studio-host.exe:           15,361,536 bytes
+   per-user dir:              C:\Users\Administrator\AppData\Roaming\com.worldcreation.studio
+== leg 1 — the folder runs, and its data lands beside it ==
+   ready:                     True
+   data_dir:                  D:\WorldCreation\.tmp\packaging\portable\worldcreation-portable-20261119T011226Z\data
+   command:                   [2026-11-19][01:12:57][studio_host_lib][INFO] list_worlds ok correlation_id=studio-1a1f15d2ccf-1 data_dir=D:\WorldCreation\.tmp\packaging\portable\worldcreation-portable-20261119T011226Z\data worlds=0
+   ok:                        the host printed its readiness line [exited_early=False exit=]
+   ok:                        the resolved data dir is the one beside the executable [expected 'D:\WorldCreation\.tmp\packaging\portable\worldcreation-portable-20261119T011226Z\data', got 'D:\WorldCreation\.tmp\packaging\portable\worldcreation-portable-20261119T011226Z\data']
+   ok:                        the front end completed an IPC round-trip [command='[2026-11-19][01:12:57][studio_host_lib][INFO] list_worlds ok correlation_id=studio-1a1f15d2ccf-1 data_dir=D:\WorldCreation\.tmp\packaging\portable\worldcreation-portable-20261119T011226Z\data worlds=0']
+   ok:                        the portable data directory exists [path=D:\WorldCreation\.tmp\packaging\portable\worldcreation-portable-20261119T011226Z\data files=0]
+   ok:                        the per-user directory was not touched by the portable run
+== leg 2 — an explicit WORLDCREATION_DATA_DIR wins ==
+   ready:                     True
+   data_dir:                  D:\WorldCreation\.tmp\packaging\portable\worldcreation-portable-20261119T011226Z\data
+   ok:                        the host printed its readiness line with the override set [exited_early=False exit=]
+   FAILED: the environment variable decided the data dir — expected 'D:\WorldCreation\.tmp\packaging\alt-data-20261119T011226Z', got 'D:\WorldCreation\.tmp\packaging\portable\worldcreation-portable-20261119T011226Z\data'
+   ok:                        the per-user directory was not touched by the overridden run
+== leg 3 — without the marker the ordinary location is used ==
+   ready:                     True
+   data_dir:                  C:\Users\Administrator\AppData\Roaming\com.worldcreation.studio
+   ok:                        the host printed its readiness line without the marker [exited_early=False exit=]
+   ok:                        the per-user directory is used when no marker exists [expected 'C:\Users\Administrator\AppData\Roaming\com.worldcreation.studio', got 'C:\Users\Administrator\AppData\Roaming\com.worldcreation.studio']
+   assertions:                1 failed
+   1 assertion(s) failed:
+     - the environment variable decided the data dir — expected 'D:\WorldCreation\.tmp\packaging\alt-data-20261119T011226Z', got 'D:\WorldCreation\.tmp\packaging\portable\worldcreation-portable-20261119T011226Z\data'
+PACKAGING: FAIL exit=1 the environment variable decided the data dir — expected 'D:\WorldCreation\.tmp\packaging\alt-data-20261119T011226Z', got 'D:\WorldCreation\.tmp\packaging\portable\worldcreation-portable-20261119T011226Z\data'
+   mutation restored: lib.rs byte-identical: True
+   removed the mutated executable: a -Mutation run leaves no artifact behind

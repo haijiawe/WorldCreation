@@ -1,0 +1,95 @@
+/**
+ * 内容包页（JOB-0106）自己的那一点布局。
+ *
+ * 这里只写「谁和谁并排、输入框多宽」这类页面级决定：颜色、字号、边框、间距全部来自
+ * styles.css 的全局类（.panel / .facts / .rows / .button / .badge / .hint）与
+ * theme/tokens.css 的变量。凡是本文件没写的东西都不该在这里重写一遍——两个页面各写一套
+ * 按钮，才会出现同一个应用里两种主色。
+ */
+
+/* 面板抬头：标题在左、动作在右；窄到放不下时折行，而不是把按钮挤成两个字宽。 */
+.content__head {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: space-between;
+}
+
+/* 一组「说明 + 输入 + 按钮」。label 竖排，让输入框和它自己的说明永远贴在一起。 */
+.content__form {
+  align-items: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+
+.content__form label {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--text-sm);
+  gap: var(--space-1);
+}
+
+/* 归档路径与包名都可能很长：给输入框一个下限，但允许它随窗口变宽。 */
+.content__form input {
+  min-width: 18rem;
+}
+
+/*
+ * 文档编辑区（JOB-0113）：文本要能看清单行与缩进，所以用等宽字体；高度给一个下限但允许
+ * 纵向拉伸——一份模板动辄几十行，固定高度会逼人反复滚动。
+ */
+.content__editor {
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-md);
+  margin: var(--space-4) 0;
+  padding: var(--space-3);
+}
+
+.content__editor-head {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: space-between;
+}
+
+.content__editor-input {
+  background: var(--color-raised);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-sm);
+  color: inherit;
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  min-height: 18rem;
+  padding: var(--space-2);
+  resize: vertical;
+  tab-size: 2;
+  white-space: pre;
+  width: 100%;
+}
+
+/* 行内问题块：用告警色说清「为什么没写进去」，与全局失败卡不同，它属于编辑区这一处。 */
+.content__editor-problem {
+  background: var(--color-raised);
+  border-left: 3px solid var(--color-danger);
+  border-radius: var(--radius-sm);
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+.content__editor-problem p {
+  margin: var(--space-1) 0;
+}
+
+/* 文件清单里的编辑列：按钮与「保存会重算摘要」并排，窄屏折行。 */
+.content__file-edit {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

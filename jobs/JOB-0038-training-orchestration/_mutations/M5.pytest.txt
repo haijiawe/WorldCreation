@@ -1,0 +1,157 @@
+[exit code: 1]
+........................................................................ [ 29%]
+........................................................................ [ 58%]
+.....F.FFFFF...........................F......F......................... [ 87%]
+................................                                         [100%]
+================================== FAILURES ===================================
+_____________ test_a_second_begin_on_an_unfinished_run_is_refused _____________
+
+run_dir = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_a_second_begin_on_an_unfi0/run')
+
+    def test_a_second_begin_on_an_unfinished_run_is_refused(run_dir):
+        begin(run_dir, plan_hash=PLAN_HASH, total_steps=30)
+>       with pytest.raises(DataError) as excinfo:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE DataError
+
+tests\test_runstate.py:185: Failed
+_________________ test_resume_without_a_checkpoint_is_refused _________________
+
+run_dir = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_resume_without_a_checkpoi0/run')
+
+    def test_resume_without_a_checkpoint_is_refused(run_dir):
+        begin(run_dir, plan_hash=PLAN_HASH, total_steps=30)
+>       with pytest.raises(DataError) as excinfo:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE DataError
+
+tests\test_runstate.py:206: Failed
+____ test_resume_continues_from_the_checkpoint_and_counts_the_interruption ____
+
+run_dir = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_resume_continues_from_the0/run')
+
+    def test_resume_continues_from_the_checkpoint_and_counts_the_interruption(run_dir):
+        begin(run_dir, plan_hash=PLAN_HASH, total_steps=30)
+        record_step(run_dir, plan_hash=PLAN_HASH, step=12)
+        write_checkpoint(run_dir, plan_hash=PLAN_HASH, total_steps=30, step=12,
+                         payload={"step": 12})
+        recovery = begin(run_dir, plan_hash=PLAN_HASH, total_steps=30, on_interrupt="resume")
+    
+>       assert recovery.action == "resume"
+E       AssertionError: assert 'fresh' == 'resume'
+E         
+E         - resume
+E         + fresh
+
+tests\test_runstate.py:221: AssertionError
+______________ test_a_second_resume_counts_a_second_interruption ______________
+
+run_dir = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_a_second_resume_counts_a_0/run')
+
+    def test_a_second_resume_counts_a_second_interruption(run_dir):
+        begin(run_dir, plan_hash=PLAN_HASH, total_steps=30)
+        write_checkpoint(run_dir, plan_hash=PLAN_HASH, total_steps=30, step=5, payload={"s": 5})
+        begin(run_dir, plan_hash=PLAN_HASH, total_steps=30, on_interrupt="resume")
+        begin(run_dir, plan_hash=PLAN_HASH, total_steps=30, on_interrupt="resume")
+>       assert read_state(run_dir)["interruptions"] == 2
+E       assert 0 == 2
+
+tests\test_runstate.py:235: AssertionError
+____________ test_a_checkpoint_behind_the_recorded_step_is_refused ____________
+
+run_dir = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_a_checkpoint_behind_the_r0/run')
+
+    def test_a_checkpoint_behind_the_recorded_step_is_refused(run_dir):
+        begin(run_dir, plan_hash=PLAN_HASH, total_steps=30)
+        record_step(run_dir, plan_hash=PLAN_HASH, step=20)
+        write_checkpoint(run_dir, plan_hash=PLAN_HASH, total_steps=30, step=5, payload={"s": 5})
+>       with pytest.raises(DataError) as excinfo:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE DataError
+
+tests\test_runstate.py:242: Failed
+_______________ test_a_checkpoint_from_another_plan_is_refused ________________
+
+run_dir = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_a_checkpoint_from_another0/run')
+
+    def test_a_checkpoint_from_another_plan_is_refused(run_dir):
+        begin(run_dir, plan_hash=PLAN_HASH, total_steps=30)
+        write_checkpoint(run_dir, plan_hash=OTHER_PLAN_HASH, total_steps=30, step=5, payload={"s": 5})
+>       with pytest.raises(DataError) as excinfo:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE DataError
+
+tests\test_runstate.py:251: Failed
+________________ test_a_real_kill_leaves_an_interrupted_state _________________
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_a_real_kill_leaves_an_int0')
+run_dir = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_a_real_kill_leaves_an_int0/run')
+
+    def test_a_real_kill_leaves_an_interrupted_state(tmp_path, run_dir):
+        process = _spawn(CHILD, tmp_path, str(run_dir), PLAN_HASH, "30", "12")
+        try:
+            _wait_for_ready(process)
+            assert process.poll() is None
+            _kill(process)
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait(timeout=30)
+    
+        # Nothing ran a cleanup handler: the state and the lock are still there.
+        assert lock_path(run_dir).is_file()
+        state = read_state(run_dir)
+        assert state["phase"] == "running"
+        assert state["step"] == 12
+        status = inspect(run_dir)
+        assert status["interrupted"] is True
+        assert status["consistent"] is False
+    
+        # ... and the next process refuses to guess.
+>       with pytest.raises(DataError) as excinfo:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE DataError
+
+tests\test_runstate.py:559: Failed
+_______________ test_run_state_begin_then_inspect_then_refusal ________________
+
+artefact = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_run_state_begin_then_insp0/artefact')
+run_dir = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_run_state_begin_then_insp0/run')
+capsys = <_pytest.capture.CaptureFixture object at 0x0000021F9F983F50>
+
+    def test_run_state_begin_then_inspect_then_refusal(artefact, run_dir, capsys):
+        assert run_cli("run-state", "--out", str(run_dir), "--action", "begin",
+                       "--plan", str(artefact / "train_plan.json")) == 0
+        captured = capsys.readouterr()
+        assert "RUN STATE begin fresh" in captured.out
+        assert captured.out.encode("ascii")
+    
+        assert run_cli("run-state", "--out", str(run_dir), "--action", "inspect") == 1
+        captured = capsys.readouterr()
+        assert "interrupted True" in captured.out
+    
+>       assert run_cli("run-state", "--out", str(run_dir), "--action", "begin",
+                       "--plan", str(artefact / "train_plan.json")) == 1
+E       AssertionError: assert 0 == 1
+E        +  where 0 = run_cli('run-state', '--out', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-84\\test_run_state_begin_then_insp0\\run', '--action', 'begin', '--plan', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-84\\test_run_state_begin_then_insp0\\artefact\\train_plan.json')
+E        +    where 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-84\\test_run_state_begin_then_insp0\\run' = str(WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_run_state_begin_then_insp0/run'))
+E        +    and   'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-84\\test_run_state_begin_then_insp0\\artefact\\train_plan.json' = str((WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_run_state_begin_then_insp0/artefact') / 'train_plan.json'))
+
+tests\test_runstate.py:675: AssertionError
+---------------------------- Captured stdout call -----------------------------
+RUN STATE begin fresh step 0/30
+plan_hash 6849cacff567af20aeced47f93cb9e07df638629a93ea9cdc7373f7557c08a59 interruptions 0
+RUN STATE running step 0/30
+plan_hash 6849cacff567af20aeced47f93cb9e07df638629a93ea9cdc7373f7557c08a59
+interruptions 0 checkpoint_step -
+interrupted True consistent False lock_present True
+=========================== short test summary info ===========================
+FAILED tests/test_runstate.py::test_a_second_begin_on_an_unfinished_run_is_refused
+FAILED tests/test_runstate.py::test_resume_without_a_checkpoint_is_refused - ...
+FAILED tests/test_runstate.py::test_resume_continues_from_the_checkpoint_and_counts_the_interruption
+FAILED tests/test_runstate.py::test_a_second_resume_counts_a_second_interruption
+FAILED tests/test_runstate.py::test_a_checkpoint_behind_the_recorded_step_is_refused
+FAILED tests/test_runstate.py::test_a_checkpoint_from_another_plan_is_refused
+FAILED tests/test_runstate.py::test_a_real_kill_leaves_an_interrupted_state
+FAILED tests/test_runstate.py::test_run_state_begin_then_inspect_then_refusal
+8 failed, 240 passed in 3.61s

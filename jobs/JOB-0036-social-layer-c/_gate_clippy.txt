@@ -1,0 +1,2 @@
+    Checking world-sim v0.1.0 (D:\WorldCreation\crates\world-sim)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.15s

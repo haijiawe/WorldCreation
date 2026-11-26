@@ -1,0 +1,4 @@
+seed=1 archetype=ocean_world systems=37 start_alive=24 start_stage=band locations=12 ticks=3000 capacity=9064 seats=562
+TRANSITION tick=73 day=3 stage=tribe alive=52 techs=2
+TRANSITION tick=745 day=31 stage=chiefdom alive=519 techs=4
+DONE seed=1 alive=606 peak=606 peak_tick=913 births=586 deaths=4 stage=chiefdom techs=["fire", "agriculture", "metallurgy", "writing"] transitions=["73:tribe:52", "745:chiefdom:519"] wall=9.5s

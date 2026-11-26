@@ -1,0 +1,40 @@
+[package]
+name = "world-store"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Snapshot container, payload codecs and durable save protocol for a world state"
+
+[dependencies]
+blake3 = { workspace = true }
+serde = { workspace = true }
+
+# The save index names worlds, ticks and revisions, so the container crate needs the same
+# domain newtypes the snapshot payload uses. `world-domain` has no dependencies of its own,
+# so this cannot create a cycle.
+world-domain = { path = "../world-domain" }
+thiserror = { workspace = true }
+
+# Snapshot v1 payload codec (frozen default). `alloc` is not a default feature; `to_allocvec`
+# needs it. Version is exact: the on-disk byte layout is locked by golden tests in `codec.rs`.
+postcard = { version = "=1.1.3", default-features = false, features = ["alloc"] }
+
+# Measurement/debug codec only (see README). Pinned exactly: bincode 3.0.0 is an upstream
+# tombstone that does not even compile, and 2.x changed its API between minors.
+bincode = { version = "=2.0.1", default-features = false, features = ["serde", "std"] }
+
+# The save index (`docs/05-domain-runtime-contracts.md` §9.3). This crate is the only
+# module whose `database_scope` is `world_only` (`docs/dependency-rules.json`), so the
+# SQLite driver lives here and nowhere else. `bundled` compiles the SQLite amalgamation
+# into the build: a save index must not depend on a system SQLite being installed.
+rusqlite = { version = "0.43", features = ["bundled"] }
+
+# The codec measurement target lives in `benches/`, not `src/`: it legitimately needs a wall clock
+# (`Instant::now()`), and the deterministic-code red line forbids clock reads in `world-*` library
+# and test sources. A bench target is dev-only, is not linked into the library, and cannot be
+# reached from the deterministic commit path.
+[[bench]]
+name = "snapshot_bench"
+path = "benches/snapshot_bench.rs"
+harness = false

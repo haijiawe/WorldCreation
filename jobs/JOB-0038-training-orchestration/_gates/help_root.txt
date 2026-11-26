@@ -1,0 +1,36 @@
+$ C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\python.exe -m worldcreation_training --help
+[exit code: 0]
+usage: worldcreation_training [-h] [--version] COMMAND ...
+
+WorldCreation training support: export SFT datasets and judge training
+feasibility. This slice never starts a training process.
+
+positional arguments:
+  COMMAND
+    export         export SFT jsonl + manifest from an accepted-proposal
+                   archive
+    plan           judge whether this machine can run the job (read-only)
+    run            generate and validate a train config; only --dry-run is
+                   supported
+    eval           validate dataset and adapter inputs and print the eval plan
+                   (placeholder)
+    eval-audit     count format compliance, length coverage and redaction
+                   residue; runs no model
+    report         write a dataset health report (read-only; findings are not
+                   failures)
+    config         write a reproducible training config with a config_hash
+    plan-export    write train_plan.json + trainer_command.json +
+                   peft_config.json (deterministic)
+    plan-verify    validate an artefact directory and attest its plan hashes
+    progress       simulate the progress/cancel state machine and print its
+                   document
+    run-state      inspect or drive an output directory's run state (crash
+                   recovery)
+    growth-export  export redacted growth samples + provenance manifest from a
+                   growth journal
+    growth-verify  re-derive the growth export from its archive and attest it
+                   (gate: exit 1 on drift)
+
+options:
+  -h, --help       show this help message and exit
+  --version        show program's version number and exit

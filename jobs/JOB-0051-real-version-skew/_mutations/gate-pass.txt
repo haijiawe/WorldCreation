@@ -1,0 +1,39 @@
+== context ==
+   repo:                      D:\WorldCreation
+   old commit:                9db8060
+   probe source:              D:\WorldCreation\tests\packaging\old-probe
+   work root:                 D:\WorldCreation\.tmp\version-skew
+   mutation:                  none
+== current build writes a world ==
+   snapshot:                  D:\WorldCreation\.tmp\version-skew\current-world\snapshots\277dee2358cefa0818bb75cf0fc42865\404a9f9adfda4e2d9bc720add1372a48938a45cc4d3c0e73e00d8be54be87167.wcsnap (34,267 bytes)
+   current schema:            5
+== old build (9db8060) ==
+   worktree:                  D:\WorldCreation\.tmp\version-skew\wt-old
+   old schema:                1
+   ok:                        the old and current builds support different schema versions [old 1, current 5]
+   probe copied:              D:\WorldCreation\.tmp\version-skew\wt-old\tools\dev\old-probe
+   old build:                 exit=0 seconds=1.7
+   probe:                     430,080 bytes sha256 1348D7AA55EBEB2ED62845B5C5AF2A835458FD3FBBCABABAABD2B36A9845FD69
+== leg 1 — the old build meets a schema-5 world ==
+   probe_supported_schema_versions=[1]
+   header_schema_version=5
+   read=refused
+   error=snapshot version unsupported: field schema_version = 5, supported [1]
+   VERDICT=refused
+   ok:                        the old build refused the newer snapshot [VERDICT must be refused]
+   ok:                        the old build did not silently accept a newer snapshot
+   ok:                        the refusal names the versions it supports [expected 'supported [1]' in the error]
+   ok:                        the refusal names the version it found [expected 'schema_version = 5' in the error]
+== leg 2 — control: the same old build reads its own snapshot ==
+   probe_supported_schema_versions=[1]
+   write=ok schema_version=1 bytes=28
+   readback=ok payload_len=28
+   VERDICT=accepted
+   ok:                        the old build can write its own snapshot format
+   ok:                        the old build can read its own snapshot back
+   ok:                        the control reads as accepted, so leg 1 is a version refusal and not a broken build
+== leg 3 — the current build meets the old schema ==
+   old file schema:           1
+   ok:                        the old build wrote the schema version it claims [header says 1]
+PACKAGING: PASS old_commit=9db8060 old_schema=1 current_schema=5 refusal=verified control=verified
+   worktree removed: True

@@ -1,0 +1,25 @@
+[exit code: 1]
+....................................................F................... [ 29%]
+........................................................................ [ 58%]
+........................................................................ [ 87%]
+................................                                         [100%]
+================================== FAILURES ===================================
+___________ test_a_dataset_without_train_samples_cannot_be_planned ____________
+
+dataset_factory = <function dataset_factory.<locals>._make at 0x000001F192350F60>
+
+    def test_a_dataset_without_train_samples_cannot_be_planned(dataset_factory):
+        from conftest import make_sample
+    
+        eval_only = dataset_factory(
+            [make_sample("a" * 32, index, split="eval") for index in range(3)],
+            name="eval-only",
+        )
+>       with pytest.raises(DataError) as excinfo:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE DataError
+
+tests\test_artifact.py:291: Failed
+=========================== short test summary info ===========================
+FAILED tests/test_artifact.py::test_a_dataset_without_train_samples_cannot_be_planned
+1 failed, 247 passed in 3.53s

@@ -1,0 +1,3 @@
+$ C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\python.exe -m worldcreation_training run-state --out D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\run --action begin --plan D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\plan-a\train_plan.json --json
+[exit code: 1]
+ERROR run-state-inconsistent: a previous run stopped at step 12 of 30 (phase 'running') and never finished. Re-run with --on-interrupt resume to continue from the checkpoint, or --on-interrupt reset to discard the interrupted state.

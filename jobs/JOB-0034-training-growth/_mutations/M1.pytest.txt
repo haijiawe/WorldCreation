@@ -1,0 +1,483 @@
+[exit code: 1]
+.FFFFFFF....FFFFFFFFFFFFFF.................FF........................... [ 59%]
+..........F......................................                        [100%]
+================================== FAILURES ===================================
+___________ test_every_text_rule_actually_fires_on_the_leaky_sample ___________
+
+    def test_every_text_rule_actually_fires_on_the_leaky_sample():
+        outcome = redact_text(leaky_text(), leaky_dictionary())
+>       assert outcome.rules == (
+            "r2-name-dictionary",
+            "r3-email",
+            "r4-url",
+            "r5-filesystem-path",
+            "r6-opaque-id",
+            "r7-secret-token",
+        )
+E       AssertionError: assert () == ('r2-name-dic...secret-token')
+E         
+E         Right contains 6 more items, first extra item: 'r2-name-dictionary'
+E         Use -v to get more diff
+
+tests\test_redact.py:82: AssertionError
+_________ test_the_empty_dictionary_still_redacts_free_text_patterns __________
+
+    def test_the_empty_dictionary_still_redacts_free_text_patterns():
+        """A world with no names.json still must not leak an e-mail or a token."""
+        outcome = redact_text(leaky_text(), RedactionDictionary())
+        assert "r2-name-dictionary" not in outcome.applied
+>       assert outcome.applied["r3-email"] == 1
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'r3-email'
+
+tests\test_redact.py:97: KeyError
+_________ test_every_identifier_is_replaced_by_its_typed_placeholder __________
+
+    def test_every_identifier_is_replaced_by_its_typed_placeholder():
+        outcome = redact_text(leaky_text(), leaky_dictionary())
+>       assert "[being]" in outcome.text
+E       AssertionError: assert '[being]' in '沈墨白住在青石镇，世界是苍梧界。联系 shen.mobai@example.com，详见 https://example.com/beings/shenmobai，或打开 D:\\NPC\\notes\\secret.txt 与 0123456789abcdef0123456789abcdef，令牌 sk-live-ABCDEFGH12345678。'
+E        +  where '沈墨白住在青石镇，世界是苍梧界。联系 shen.mobai@example.com，详见 https://example.com/beings/shenmobai，或打开 D:\\NPC\\notes\\secret.txt 与 0123456789abcdef0123456789abcdef，令牌 sk-live-ABCDEFGH12345678。' = RedactionOutcome(text='沈墨白住在青石镇，世界是苍梧界。联系 shen.mobai@example.com，详见 https://example.com/beings/shenmobai，或打开 D:\\NPC\\notes\\secret.txt 与 0123456789abcdef0123456789abcdef，令牌 sk-live-ABCDEFGH12345678。', applied={}).text
+
+tests\test_redact.py:107: AssertionError
+__________________ test_names_are_gone_in_every_encoded_form __________________
+
+    def test_names_are_gone_in_every_encoded_form():
+        """No plaintext, no prefix, no case-folded remnant of a name survives."""
+        outcome = redact_text(leaky_text(), leaky_dictionary())
+        lowered = outcome.text.lower()
+        for identifier in (GROWTH_BEING_NAME, GROWTH_PLACE_NAME, GROWTH_WORLD_NAME):
+>           assert identifier not in outcome.text
+E           AssertionError: assert '沈墨白' not in '沈墨白住在青石镇，世界...FGH12345678。'
+E             
+E             '沈墨白' is contained here:
+E               沈墨白住在青石镇，世界是苍梧界。联系 shen.mobai@example.com，详见 https://example.com/beings/shenmobai，或打开 D:\NPC\notes\secret.txt 与 0123456789abcdef0123456789abcdef，令牌 sk-live-ABCDEFGH12345678。
+E             ? +++
+
+tests\test_redact.py:122: AssertionError
+___________________ test_name_matching_is_case_insensitive ____________________
+
+    def test_name_matching_is_case_insensitive():
+        dictionary = RedactionDictionary(being_names=["Alice"])
+        outcome = redact_text("ALICE and alice and Alice", dictionary)
+>       assert outcome.text == "[being] and [being] and [being]"
+E       AssertionError: assert 'ALICE and alice and Alice' == '[being] and ...] and [being]'
+E         
+E         - [being] and [being] and [being]
+E         + ALICE and alice and Alice
+
+tests\test_redact.py:134: AssertionError
+_____________________ test_name_matching_is_longest_first _____________________
+
+    def test_name_matching_is_longest_first():
+        dictionary = RedactionDictionary(place_names=["青石镇", "青石"])
+        outcome = redact_text("青石镇的青石", dictionary)
+>       assert outcome.text == "[place]的[place]"
+E       AssertionError: assert '青石镇的青石' == '[place]的[place]'
+E         
+E         - [place]的[place]
+E         + 青石镇的青石
+
+tests\test_redact.py:141: AssertionError
+_________ test_being_wins_over_place_when_two_categories_share_a_name _________
+
+    def test_being_wins_over_place_when_two_categories_share_a_name():
+        dictionary = RedactionDictionary(being_names=["沈墨白"], place_names=["沈墨白"])
+>       assert redact_text("沈墨白", dictionary).text == "[being]"
+E       AssertionError: assert '沈墨白' == '[being]'
+E         
+E         - [being]
+E         + 沈墨白
+
+tests\test_redact.py:147: AssertionError
+_____________ test_an_existing_placeholder_is_not_redacted_again ______________
+
+    def test_an_existing_placeholder_is_not_redacted_again():
+        """A dictionary entry spelled like a placeholder must not eat the placeholder."""
+        dictionary = RedactionDictionary(being_names=["being"])
+        outcome = redact_text("[being] said being left", dictionary)
+>       assert outcome.text == "[being] said [being] left"
+E       AssertionError: assert '[being] said being left' == '[being] said [being] left'
+E         
+E         - [being] said [being] left
+E         ?              -     -
+E         + [being] said being left
+
+tests\test_redact.py:188: AssertionError
+_________________ test_redact_fields_is_idempotent_per_field __________________
+
+    def test_redact_fields_is_idempotent_per_field():
+        dictionary = leaky_dictionary()
+        values = {"system": f"你是{GROWTH_BEING_NAME}", "user": f"住在{GROWTH_PLACE_NAME}"}
+        first, first_counts = redact_fields(values, dictionary)
+        second, second_counts = redact_fields(first, dictionary)
+        assert second == first
+>       assert first_counts == {"r2-name-dictionary": 2}
+E       AssertionError: assert {} == {'r2-name-dictionary': 2}
+E         
+E         Right contains 1 more item:
+E         {'r2-name-dictionary': 2}
+E         Use -v to get more diff
+
+tests\test_redact.py:198: AssertionError
+__________ test_the_outcome_carries_no_mapping_back_to_the_original ___________
+
+    def test_the_outcome_carries_no_mapping_back_to_the_original():
+        """The API can only hand back text and counts -- there is nothing to reverse."""
+        names = [field.name for field in dataclasses.fields(RedactionOutcome)]
+        assert names == ["text", "applied"]
+        outcome = redact_text(leaky_text(), leaky_dictionary())
+        assert not hasattr(outcome, "reverse")
+        assert not hasattr(outcome, "originals")
+        # Every value in ``applied`` is a count, never a replacement string.
+        assert all(isinstance(count, int) and not isinstance(count, bool) for count in outcome.applied.values())
+        assert all(count >= 1 for count in outcome.applied.values())
+        # The redacted text never contains the original text as a substring.
+>       assert leaky_text() not in outcome.text
+E       AssertionError: assert '\u6c88\u58a...345678\u3002' not in '\u6c88\u58a...345678\u3002'
+E         
+E         '沈墨白住在青石镇，世界是苍梧界。联系...e-ABCDEFGH12345678。' is contained here:
+E           沈墨白住在青石镇，世界是苍梧界。联系 shen.mobai@example.com，详见 https://example.com/beings/shenmobai，或打开 D:\NPC\notes\secret.txt 与 0123456789abcdef0123456789abcdef，令牌 sk-live-ABCDEFGH12345678。
+
+tests\test_redact.py:216: AssertionError
+_________ test_two_records_differing_only_by_name_export_identically __________
+
+    def test_two_records_differing_only_by_name_export_identically():
+        """This is the falsifiable form of "不可逆推": the name is not an input at all."""
+        dictionary = RedactionDictionary(
+            being_names=["沈墨白", "李长风"], place_names=[GROWTH_PLACE_NAME]
+        )
+        template = "{}说：{place}的雨还没停。"
+        first = redact_text(template.format("沈墨白", place=GROWTH_PLACE_NAME), dictionary)
+        second = redact_text(template.format("李长风", place=GROWTH_PLACE_NAME), dictionary)
+>       assert first.text == second.text == "[being]说：[place]的雨还没停。"
+E       AssertionError: assert '沈墨白说：青石镇的雨还没停。' == '李长风说：青石镇的雨还没停。'
+E         
+E         - 李长风说：青石镇的雨还没停。
+E         ? ^^^
+E         + 沈墨白说：青石镇的雨还没停。
+E         ? ^^^
+
+tests\test_redact.py:227: AssertionError
+_______ test_redaction_does_not_encode_the_name_anywhere_in_the_output ________
+
+    def test_redaction_does_not_encode_the_name_anywhere_in_the_output():
+        """No hex digest of the name, no length hint encoded as a run of placeholders."""
+        dictionary = RedactionDictionary(being_names=[GROWTH_BEING_NAME])
+        outcome = redact_text(GROWTH_BEING_NAME * 3, dictionary)
+>       assert outcome.text == "[being][being][being]"
+E       AssertionError: assert '沈墨白沈墨白沈墨白' == '[being][being][being]'
+E         
+E         - [being][being][being]
+E         + 沈墨白沈墨白沈墨白
+
+tests\test_redact.py:235: AssertionError
+_ test_each_pattern_rule_redacts_its_shape[reach me at a.b+c@example.co.uk now-[email]] _
+
+text = 'reach me at a.b+c@example.co.uk now', placeholder = '[email]'
+
+    @pytest.mark.parametrize(
+        "text, placeholder",
+        [
+            ("reach me at a.b+c@example.co.uk now", "[email]"),
+            ("see https://example.com/x?y=1 for details", "[url]"),
+            ("open D:\\NPC\\notes\\secret.txt please", "[path]"),
+            ("open \\\\server\\share\\file.txt please", "[path]"),
+            ("open /var/log/world.log please", "[path]"),
+            ("id " + "f" * 64 + " ends", "[id]"),
+            ("id " + "0" * 32 + " ends", "[id]"),
+            ("token sk-live-ABCDEFGH12345678 ends", "[secret]"),
+            ("header Bearer abcdefgh12345678 ends", "[secret]"),
+        ],
+    )
+    def test_each_pattern_rule_redacts_its_shape(text, placeholder):
+        outcome = redact_text(text, RedactionDictionary())
+>       assert placeholder in outcome.text
+E       AssertionError: assert '[email]' in 'reach me at a.b+c@example.co.uk now'
+E        +  where 'reach me at a.b+c@example.co.uk now' = RedactionOutcome(text='reach me at a.b+c@example.co.uk now', applied={}).text
+
+tests\test_redact.py:257: AssertionError
+_ test_each_pattern_rule_redacts_its_shape[see https://example.com/x?y=1 for details-[url]] _
+
+text = 'see https://example.com/x?y=1 for details', placeholder = '[url]'
+
+    @pytest.mark.parametrize(
+        "text, placeholder",
+        [
+            ("reach me at a.b+c@example.co.uk now", "[email]"),
+            ("see https://example.com/x?y=1 for details", "[url]"),
+            ("open D:\\NPC\\notes\\secret.txt please", "[path]"),
+            ("open \\\\server\\share\\file.txt please", "[path]"),
+            ("open /var/log/world.log please", "[path]"),
+            ("id " + "f" * 64 + " ends", "[id]"),
+            ("id " + "0" * 32 + " ends", "[id]"),
+            ("token sk-live-ABCDEFGH12345678 ends", "[secret]"),
+            ("header Bearer abcdefgh12345678 ends", "[secret]"),
+        ],
+    )
+    def test_each_pattern_rule_redacts_its_shape(text, placeholder):
+        outcome = redact_text(text, RedactionDictionary())
+>       assert placeholder in outcome.text
+E       AssertionError: assert '[url]' in 'see https://example.com/x?y=1 for details'
+E        +  where 'see https://example.com/x?y=1 for details' = RedactionOutcome(text='see https://example.com/x?y=1 for details', applied={}).text
+
+tests\test_redact.py:257: AssertionError
+_ test_each_pattern_rule_redacts_its_shape[open D:\\NPC\\notes\\secret.txt please-[path]] _
+
+text = 'open D:\\NPC\\notes\\secret.txt please', placeholder = '[path]'
+
+    @pytest.mark.parametrize(
+        "text, placeholder",
+        [
+            ("reach me at a.b+c@example.co.uk now", "[email]"),
+            ("see https://example.com/x?y=1 for details", "[url]"),
+            ("open D:\\NPC\\notes\\secret.txt please", "[path]"),
+            ("open \\\\server\\share\\file.txt please", "[path]"),
+            ("open /var/log/world.log please", "[path]"),
+            ("id " + "f" * 64 + " ends", "[id]"),
+            ("id " + "0" * 32 + " ends", "[id]"),
+            ("token sk-live-ABCDEFGH12345678 ends", "[secret]"),
+            ("header Bearer abcdefgh12345678 ends", "[secret]"),
+        ],
+    )
+    def test_each_pattern_rule_redacts_its_shape(text, placeholder):
+        outcome = redact_text(text, RedactionDictionary())
+>       assert placeholder in outcome.text
+E       AssertionError: assert '[path]' in 'open D:\\NPC\\notes\\secret.txt please'
+E        +  where 'open D:\\NPC\\notes\\secret.txt please' = RedactionOutcome(text='open D:\\NPC\\notes\\secret.txt please', applied={}).text
+
+tests\test_redact.py:257: AssertionError
+_ test_each_pattern_rule_redacts_its_shape[open \\\\server\\share\\file.txt please-[path]] _
+
+text = 'open \\\\server\\share\\file.txt please', placeholder = '[path]'
+
+    @pytest.mark.parametrize(
+        "text, placeholder",
+        [
+            ("reach me at a.b+c@example.co.uk now", "[email]"),
+            ("see https://example.com/x?y=1 for details", "[url]"),
+            ("open D:\\NPC\\notes\\secret.txt please", "[path]"),
+            ("open \\\\server\\share\\file.txt please", "[path]"),
+            ("open /var/log/world.log please", "[path]"),
+            ("id " + "f" * 64 + " ends", "[id]"),
+            ("id " + "0" * 32 + " ends", "[id]"),
+            ("token sk-live-ABCDEFGH12345678 ends", "[secret]"),
+            ("header Bearer abcdefgh12345678 ends", "[secret]"),
+        ],
+    )
+    def test_each_pattern_rule_redacts_its_shape(text, placeholder):
+        outcome = redact_text(text, RedactionDictionary())
+>       assert placeholder in outcome.text
+E       AssertionError: assert '[path]' in 'open \\\\server\\share\\file.txt please'
+E        +  where 'open \\\\server\\share\\file.txt please' = RedactionOutcome(text='open \\\\server\\share\\file.txt please', applied={}).text
+
+tests\test_redact.py:257: AssertionError
+_ test_each_pattern_rule_redacts_its_shape[open /var/log/world.log please-[path]] _
+
+text = 'open /var/log/world.log please', placeholder = '[path]'
+
+    @pytest.mark.parametrize(
+        "text, placeholder",
+        [
+            ("reach me at a.b+c@example.co.uk now", "[email]"),
+            ("see https://example.com/x?y=1 for details", "[url]"),
+            ("open D:\\NPC\\notes\\secret.txt please", "[path]"),
+            ("open \\\\server\\share\\file.txt please", "[path]"),
+            ("open /var/log/world.log please", "[path]"),
+            ("id " + "f" * 64 + " ends", "[id]"),
+            ("id " + "0" * 32 + " ends", "[id]"),
+            ("token sk-live-ABCDEFGH12345678 ends", "[secret]"),
+            ("header Bearer abcdefgh12345678 ends", "[secret]"),
+        ],
+    )
+    def test_each_pattern_rule_redacts_its_shape(text, placeholder):
+        outcome = redact_text(text, RedactionDictionary())
+>       assert placeholder in outcome.text
+E       AssertionError: assert '[path]' in 'open /var/log/world.log please'
+E        +  where 'open /var/log/world.log please' = RedactionOutcome(text='open /var/log/world.log please', applied={}).text
+
+tests\test_redact.py:257: AssertionError
+_ test_each_pattern_rule_redacts_its_shape[id ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff ends-[id]] _
+
+text = 'id ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff ends'
+placeholder = '[id]'
+
+    @pytest.mark.parametrize(
+        "text, placeholder",
+        [
+            ("reach me at a.b+c@example.co.uk now", "[email]"),
+            ("see https://example.com/x?y=1 for details", "[url]"),
+            ("open D:\\NPC\\notes\\secret.txt please", "[path]"),
+            ("open \\\\server\\share\\file.txt please", "[path]"),
+            ("open /var/log/world.log please", "[path]"),
+            ("id " + "f" * 64 + " ends", "[id]"),
+            ("id " + "0" * 32 + " ends", "[id]"),
+            ("token sk-live-ABCDEFGH12345678 ends", "[secret]"),
+            ("header Bearer abcdefgh12345678 ends", "[secret]"),
+        ],
+    )
+    def test_each_pattern_rule_redacts_its_shape(text, placeholder):
+        outcome = redact_text(text, RedactionDictionary())
+>       assert placeholder in outcome.text
+E       AssertionError: assert '[id]' in 'id ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff ends'
+E        +  where 'id ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff ends' = RedactionOutcome(text='id ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff ends', applied={}).text
+
+tests\test_redact.py:257: AssertionError
+_ test_each_pattern_rule_redacts_its_shape[id 00000000000000000000000000000000 ends-[id]] _
+
+text = 'id 00000000000000000000000000000000 ends', placeholder = '[id]'
+
+    @pytest.mark.parametrize(
+        "text, placeholder",
+        [
+            ("reach me at a.b+c@example.co.uk now", "[email]"),
+            ("see https://example.com/x?y=1 for details", "[url]"),
+            ("open D:\\NPC\\notes\\secret.txt please", "[path]"),
+            ("open \\\\server\\share\\file.txt please", "[path]"),
+            ("open /var/log/world.log please", "[path]"),
+            ("id " + "f" * 64 + " ends", "[id]"),
+            ("id " + "0" * 32 + " ends", "[id]"),
+            ("token sk-live-ABCDEFGH12345678 ends", "[secret]"),
+            ("header Bearer abcdefgh12345678 ends", "[secret]"),
+        ],
+    )
+    def test_each_pattern_rule_redacts_its_shape(text, placeholder):
+        outcome = redact_text(text, RedactionDictionary())
+>       assert placeholder in outcome.text
+E       AssertionError: assert '[id]' in 'id 00000000000000000000000000000000 ends'
+E        +  where 'id 00000000000000000000000000000000 ends' = RedactionOutcome(text='id 00000000000000000000000000000000 ends', applied={}).text
+
+tests\test_redact.py:257: AssertionError
+_ test_each_pattern_rule_redacts_its_shape[token sk-live-ABCDEFGH12345678 ends-[secret]] _
+
+text = 'token sk-live-ABCDEFGH12345678 ends', placeholder = '[secret]'
+
+    @pytest.mark.parametrize(
+        "text, placeholder",
+        [
+            ("reach me at a.b+c@example.co.uk now", "[email]"),
+            ("see https://example.com/x?y=1 for details", "[url]"),
+            ("open D:\\NPC\\notes\\secret.txt please", "[path]"),
+            ("open \\\\server\\share\\file.txt please", "[path]"),
+            ("open /var/log/world.log please", "[path]"),
+            ("id " + "f" * 64 + " ends", "[id]"),
+            ("id " + "0" * 32 + " ends", "[id]"),
+            ("token sk-live-ABCDEFGH12345678 ends", "[secret]"),
+            ("header Bearer abcdefgh12345678 ends", "[secret]"),
+        ],
+    )
+    def test_each_pattern_rule_redacts_its_shape(text, placeholder):
+        outcome = redact_text(text, RedactionDictionary())
+>       assert placeholder in outcome.text
+E       AssertionError: assert '[secret]' in 'token sk-live-ABCDEFGH12345678 ends'
+E        +  where 'token sk-live-ABCDEFGH12345678 ends' = RedactionOutcome(text='token sk-live-ABCDEFGH12345678 ends', applied={}).text
+
+tests\test_redact.py:257: AssertionError
+_ test_each_pattern_rule_redacts_its_shape[header Bearer abcdefgh12345678 ends-[secret]] _
+
+text = 'header Bearer abcdefgh12345678 ends', placeholder = '[secret]'
+
+    @pytest.mark.parametrize(
+        "text, placeholder",
+        [
+            ("reach me at a.b+c@example.co.uk now", "[email]"),
+            ("see https://example.com/x?y=1 for details", "[url]"),
+            ("open D:\\NPC\\notes\\secret.txt please", "[path]"),
+            ("open \\\\server\\share\\file.txt please", "[path]"),
+            ("open /var/log/world.log please", "[path]"),
+            ("id " + "f" * 64 + " ends", "[id]"),
+            ("id " + "0" * 32 + " ends", "[id]"),
+            ("token sk-live-ABCDEFGH12345678 ends", "[secret]"),
+            ("header Bearer abcdefgh12345678 ends", "[secret]"),
+        ],
+    )
+    def test_each_pattern_rule_redacts_its_shape(text, placeholder):
+        outcome = redact_text(text, RedactionDictionary())
+>       assert placeholder in outcome.text
+E       AssertionError: assert '[secret]' in 'header Bearer abcdefgh12345678 ends'
+E        +  where 'header Bearer abcdefgh12345678 ends' = RedactionOutcome(text='header Bearer abcdefgh12345678 ends', applied={}).text
+
+tests\test_redact.py:257: AssertionError
+_______________ test_the_export_carries_no_identifier_anywhere ________________
+
+growth_export = {'archive': WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-38/test_the_export_c...xported_at_source': 'unset', 'clock': "the tool never reads the system clock; exported_at is the caller's value", ...}}
+
+    def test_the_export_carries_no_identifier_anywhere(growth_export):
+        blob = (growth_export["dataset"] / GROWTH_JSONL_NAME).read_bytes().decode("utf-8")
+        manifest_blob = (growth_export["dataset"] / GROWTH_MANIFEST_NAME).read_bytes().decode("utf-8")
+        for forbidden in FORBIDDEN_SUBSTRINGS:
+>           assert forbidden not in blob
+E           assert 'shen.mobai@example.com' not in '{"schema_ve...nts":{}}}}\n'
+E             
+E             'shen.mobai@example.com' is contained here:
+E               fe1\u5230 shen.mobai@example.com"},{"role":"assistant","content":"\u8bb0\u5f97\u3002\u9752\u77f3\u9547\u7684\u5317\u95e8\u4e09\u5e74\u524d\u584c\u8fc7\u3002\u89c1 https://example.com/beings/shenmobai \u6216 D:\\NPC\\notes\\secret.txt"}],"provenance":{"source":"growth_journal","event_id":"conv-0-0","event_kind":"conversation","tick":100,"sequence":0,"being_anon":"0fcc77b921c17d3c988dea297911123d","input_hash":"70e065f7039e4eaf3ac7dcb832c84af23c9344b2225e9ec2257c850d11b14b2e","input_hash_algo":"sha256:canonical-json(growth-input)",...
+E             
+E             ...Full output truncated (5 lines hidden), use '-vv' to show
+
+tests\test_growth.py:338: AssertionError
+____________ test_the_manifest_reports_which_redaction_rules_fired ____________
+
+growth_export = {'archive': WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-38/test_the_manifest...xported_at_source': 'unset', 'clock': "the tool never reads the system clock; exported_at is the caller's value", ...}}
+
+    def test_the_manifest_reports_which_redaction_rules_fired(growth_export):
+        manifest = read_manifest(growth_export["dataset"])
+        redaction = manifest["redaction"]
+        assert redaction["dictionary_entries"] >= 3
+        assert redaction["rule_count"] == 7
+>       assert redaction["applied_counts"]["r2-name-dictionary"] >= 1
+E       assert 0 >= 1
+
+tests\test_growth.py:347: AssertionError
+______________ test_a_reflection_becomes_a_three_message_sample _______________
+
+make_growth_archive = <function make_growth_archive.<locals>._make at 0x00000159FA1DFB60>
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-38/test_a_reflection_becomes_a_th0')
+
+    def test_a_reflection_becomes_a_three_message_sample(make_growth_archive, tmp_path):
+        archive = make_growth_archive(worlds=1, per_world=1, with_reflection=True)
+        export_growth_dataset(archive, tmp_path / "out")
+        reflection = [
+            sample
+            for sample in read_lines(tmp_path / "out")
+            if sample["provenance"]["event_kind"] == "reflection"
+        ]
+        assert len(reflection) == 1
+        sample = reflection[0]
+        assert sample["kind"] == "growth_reflection"
+        assert [message["role"] for message in sample["messages"]] == [
+            "system",
+            "user",
+            "assistant",
+        ]
+        assert "level=3" in sample["messages"][0]["content"]
+        assert "experience=1200" in sample["messages"][0]["content"]
+>       assert "[being]" in sample["messages"][2]["content"]
+E       AssertionError: assert '[being]' in '沈墨白觉得自己在青石镇的这些年，已经不再害怕0123456789abcdef0123456789abcdef。联系 shen.mobai@example.com'
+
+tests\test_growth.py:686: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_redact.py::test_every_text_rule_actually_fires_on_the_leaky_sample
+FAILED tests/test_redact.py::test_the_empty_dictionary_still_redacts_free_text_patterns
+FAILED tests/test_redact.py::test_every_identifier_is_replaced_by_its_typed_placeholder
+FAILED tests/test_redact.py::test_names_are_gone_in_every_encoded_form - Asse...
+FAILED tests/test_redact.py::test_name_matching_is_case_insensitive - Asserti...
+FAILED tests/test_redact.py::test_name_matching_is_longest_first - AssertionE...
+FAILED tests/test_redact.py::test_being_wins_over_place_when_two_categories_share_a_name
+FAILED tests/test_redact.py::test_an_existing_placeholder_is_not_redacted_again
+FAILED tests/test_redact.py::test_redact_fields_is_idempotent_per_field - Ass...
+FAILED tests/test_redact.py::test_the_outcome_carries_no_mapping_back_to_the_original
+FAILED tests/test_redact.py::test_two_records_differing_only_by_name_export_identically
+FAILED tests/test_redact.py::test_redaction_does_not_encode_the_name_anywhere_in_the_output
+FAILED tests/test_redact.py::test_each_pattern_rule_redacts_its_shape[reach me at a.b+c@example.co.uk now-[email]]
+FAILED tests/test_redact.py::test_each_pattern_rule_redacts_its_shape[see https://example.com/x?y=1 for details-[url]]
+FAILED tests/test_redact.py::test_each_pattern_rule_redacts_its_shape[open D:\\NPC\\notes\\secret.txt please-[path]]
+FAILED tests/test_redact.py::test_each_pattern_rule_redacts_its_shape[open \\\\server\\share\\file.txt please-[path]]
+FAILED tests/test_redact.py::test_each_pattern_rule_redacts_its_shape[open /var/log/world.log please-[path]]
+FAILED tests/test_redact.py::test_each_pattern_rule_redacts_its_shape[id ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff ends-[id]]
+FAILED tests/test_redact.py::test_each_pattern_rule_redacts_its_shape[id 00000000000000000000000000000000 ends-[id]]
+FAILED tests/test_redact.py::test_each_pattern_rule_redacts_its_shape[token sk-live-ABCDEFGH12345678 ends-[secret]]
+FAILED tests/test_redact.py::test_each_pattern_rule_redacts_its_shape[header Bearer abcdefgh12345678 ends-[secret]]
+FAILED tests/test_growth.py::test_the_export_carries_no_identifier_anywhere
+FAILED tests/test_growth.py::test_the_manifest_reports_which_redaction_rules_fired
+FAILED tests/test_growth.py::test_a_reflection_becomes_a_three_message_sample
+24 failed, 97 passed in 1.57s

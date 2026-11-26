@@ -1,0 +1,16 @@
+pristine = fdfa16a96dc17cd1
+killed = 5/5
+
+M1-drop-being-filter: KILLED
+    captured by the_journal_holds_one_line_per_being_row_and_skips_the_rest
+M2-reverse-the-journal-order: KILLED
+    captured by the_journal_is_ordered_by_tick_then_sequence
+M3-drop-the-verbatim-prose: KILLED
+    captured by growth::tests::journal_line_escapes_quotes_and_newlines_instead_of_breaking_the_line
+    captured by growth::tests::journal_line_writes_the_record_the_consumer_parses
+M4-truncate-the-being-id: KILLED
+    captured by growth::tests::journal_line_writes_the_record_the_consumer_parses
+M5-claim-the-best-quality: KILLED
+    captured by growth::tests::journal_line_writes_the_record_the_consumer_parses
+
+post-restore exit = 0

@@ -1,0 +1,6 @@
+seed 1: opened=0 closed=0 changed=3 [('ice_cap site 1', 590, 585), ('ice_cap site 2', 590, 585), ('tundra site 1', 586, 587)]
+seed 2: opened=0 closed=0 changed=4 [('continental_dry site 2', 33, 26), ('ice_cap site 1', 590, 585), ('ice_cap site 2', 591, 584), ('mediterranean site 2', 597, 598)]
+seed 3: opened=0 closed=0 changed=4 [('oceanic site 1', 600, 1284), ('oceanic site 2', 4499, 10468), ('tropical_monsoon site 1', 1911, 600), ('tropical_monsoon site 2', 5103, 600)]
+seed 4: opened=0 closed=0 changed=2 [('continental_dry site 1', 583, 589), ('tundra site 1', 96, 101)]
+seed 5: opened=0 closed=0 changed=4 [('humid_subtropical site 1', 1315, 600), ('humid_subtropical site 2', 5496, 600), ('tropical_monsoon site 1', 600, 2030), ('tropical_monsoon site 2', 600, 5635)]
+seed 6: opened=0 closed=0 changed=5 [('continental_dry site 1', 591, 592), ('continental_dry site 2', 584, 589), ('desert_cold site 1', 57, 56), ('ice_cap site 1', 590, 585), ('ice_cap site 2', 590, 585)]

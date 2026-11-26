@@ -1,0 +1,59 @@
+mutant: M1-empire-back-to-50000
+intent: the top rung goes back to the number no world could reach
+replaced: pub const EMPIRE_POPULATION: u32 = 650;
+     with: pub const EMPIRE_POPULATION: u32 = 50_000;
+
+world-sim unit: FAILED
+['society::tests::every_rung_is_inside_the_range_a_generated_world_reach', "thread 'society::tests::every_rung_is_inside_the_range_a_generated_world_reaches' (26732)"]
+
+population stages gate: FAILED
+['every_rung_is_passed_by_a_measured_world_and_the_top_one_is_ra', "thread 'every_rung_is_passed_by_a_measured_world_and_the_top_one_is_rare' (28464)", 'the_largest_generated_world_can_hold_the_top_ru', "thread 'the_largest_generated_world_can_hold_the_top_rung' (30204)"]
+
+
+running 9 tests
+........ 8/9
+society::tests::every_rung_is_inside_the_range_a_generated_world_reaches --- FAILED
+
+failures:
+
+---- society::tests::every_rung_is_inside_the_range_a_generated_world_reaches stdout ----
+
+thread 'society::tests::every_rung_is_inside_the_range_a_generated_world_reaches' (26732) panicked at crates\world-sim\src\society.rs:590:9:
+the top rung (50000) is above the largest population measured in a generated world (767)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    society::tests::every_rung_is_inside_the_range_a_generated_world_reaches
+
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 644 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p world-sim --lib`
+
+
+
+running 2 tests
+every_rung_is_passed_by_a_measured_world_and_the_top_one_is_rare --- FAILED
+the_largest_generated_world_can_hold_the_top_rung --- FAILED
+
+failures:
+
+---- every_rung_is_passed_by_a_measured_world_and_the_top_one_is_rare stdout ----
+
+thread 'every_rung_is_passed_by_a_measured_world_and_the_top_one_is_rare' (28464) panicked at tests\stages.rs:128:9:
+no measured world reaches empire at 50000 people: the rung is decorative
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- the_largest_generated_world_can_hold_the_top_rung stdout ----
+
+thread 'the_largest_generated_world_can_hold_the_top_rung' (30204) panicked at tests\stages.rs:95:5:
+the largest archetype (jungle_world) holds 660 beings, below the 50000 the top rung asks for
+
+
+failures:
+    every_rung_is_passed_by_a_measured_world_and_the_top_one_is_rare
+    the_largest_generated_world_can_hold_the_top_rung
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `--test stages`

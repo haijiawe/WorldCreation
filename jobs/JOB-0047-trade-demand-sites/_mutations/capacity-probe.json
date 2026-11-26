@@ -1,0 +1,23 @@
+{
+  "120": {
+    "alive": 874,
+    "deaths": 191,
+    "ice_cap": 29,
+    "tundra": 111,
+    "frontier": 188
+  },
+  "240": {
+    "alive": 873,
+    "deaths": 201,
+    "ice_cap": 38,
+    "tundra": 112,
+    "frontier": 198
+  },
+  "480": {
+    "alive": 873,
+    "deaths": 201,
+    "ice_cap": 38,
+    "tundra": 112,
+    "frontier": 198
+  }
+}
