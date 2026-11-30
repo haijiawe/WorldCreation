@@ -1,18 +1,18 @@
 /**
- * Chinese copy for a failed star-map read, on top of the shared projection
+ * 星图读取失败的中文文案，叠在共享投影目录之上。
  * catalog.
  *
- * The five-state contract (`docs/07-studio-ui-and-projection.md` §3) requires a
- * stable code plus an actionable recovery path, and `projection/errors.ts` already
- * owns one entry per `ErrorCode`. Reusing it keeps a single catalog: this file
- * only overrides the two cases whose generic wording would mislead on this page.
+ * 五状态契约（`docs/07-studio-ui-and-projection.md` §3）要求一个
+ * 稳定错误码加一条可操作的恢复路径，而 `projection/errors.ts` 已经
+ * 为每个 `ErrorCode` 持有一条。复用它保持单一目录：本文件
+ * 只覆盖那两种泛化措辞会在本页误导的场合。
  *
- *   * `INVALID_ARGUMENT` — the projection copy talks about "view / cursor / page
- *     size", but the star map's request has no `view`; its three inputs are the
- *     seed, the cursor and the limit (§4.3.1). The wording names those.
- *   * `UniverseRequestError` / `UniverseDecodeError` — refused-offline and
- *     malformed-payload failures never reach the shared catalog at all, so they
- *     get their own entries.
+ *   * `INVALID_ARGUMENT`——投影文案讲的是“view / cursor / page
+ *     size”，但星图的请求里没有 `view`；它的三个输入是
+ *     seed、cursor 与 limit（§4.3.1）。这里的措辞点名这些。
+ *   * `UniverseRequestError` / `UniverseDecodeError`——离线被拒与
+ *     畸形 payload 失败根本不会到达共享目录，所以它们
+ *     有自己的条目。
  */
 import { ErrorCode } from '@worldcreation/contracts';
 
@@ -20,11 +20,11 @@ import { explainProjectionError, type ProjectionFailure } from '../projection/er
 import { UniverseDecodeError, UniverseRequestError } from './client';
 
 /**
- * Maps any rejection from `UniverseMapClient` to the copy the page renders.
+ * 把来自 `UniverseMapClient` 的任何拒绝映射为页面渲染的文案。
  *
- * Everything except the three cases above is delegated verbatim, so
- * `BACKPRESSURE` stays a backpressure state and `PROJECTION_PAYLOAD_TOO_LARGE`
- * keeps its "shrink the page" advice.
+ * 除上述三种情况外，一切都逐字委托，这样
+ * `BACKPRESSURE` 仍是 backpressure 状态，`PROJECTION_PAYLOAD_TOO_LARGE`
+ * 保留其“把页缩小”的建议。
  */
 export function explainUniverseError(value: unknown): ProjectionFailure {
   if (value instanceof UniverseRequestError) {

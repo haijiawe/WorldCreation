@@ -1,0 +1,88 @@
+r22-birth-household gates
+日期：2026-11-29
+环境：Windows / PowerShell 7.6.4；当前环境 client:582478:3502424295506746
+Rust：TMP/TEMP 指到 %LOCALAPPDATA%\wc-test-temp（AGENTS.md §4.1）
+前端：corepack pnpm（pnpm 不在 PATH）
+
+[1] cargo test -p world-sim --lib birth
+    exit 0；25 passed / 0 failed（862 filtered）
+    -> test-birth.txt
+
+[2] cargo test -p app-api --test projection
+    exit 0；25 passed / 0 failed
+    -> test-projection.txt
+
+[3] cargo test --workspace --all-targets --jobs 2 -- --skip the_child_receives_only_the_variables_the_spec_names --test-threads=2
+    exit 0；201 段 / 3,897 passed / 9 ignored / 1 filtered
+    -> test-all.txt
+    对比：R21 为 201 段 / 3,893 passed；本批新增 4 条测试（birth.rs 出生户 3 条、app-api 物化户数 1 条）。
+    说明：1 条 filtered 是 mcp-client 的 SBOX_SHARED_DATA_NAME 宿主环境用例，与本批无关。
+
+[4] cargo clippy --all-targets --all-features --jobs 2 -- -D warnings
+    exit 0；0 warning
+    -> clippy.txt
+
+[5] cargo fmt --all --check
+    exit 0
+    -> fmt.txt
+
+[6] just generate
+    exit 0；contracts-gen 重写 .tmp/generated
+    -> generate.txt
+[7] just check-generated
+    exit 0；check-generated: OK
+    -> check-generated.txt
+
+[8] just check-boundaries
+    exit 0；io-free 339 个 .rs 文件 0 命中；database_ownership 0 forbidden；UI 世界写入 251 文件 0 命中；violations=0
+    -> check-boundaries.txt
+[9] just check-assets
+    exit 0；15 个 JSON / 117,280 bytes verified；violations=0
+    -> check-assets.txt
+[10] just kernel-vectors
+    exit 0；50 vectors / 4,086 bytes
+    -> kernel-vectors.txt
+[11] just world-golden
+    exit 0；234 vectors / 33 archetype/seed worlds
+    -> world-golden.txt
+[12] just check-ui-classes
+    exit 0；924 css classes / 803 jsx tokens / 0 orphans / 0 dead blocks
+    -> check-ui-classes.txt
+[13] node jobs/grid-audit-v2/verify-grid-audit.mjs
+    exit 0；PASS 15 / FAIL 0；project_level D1=79 / D2=21 / N/A=44
+    -> grid-audit.txt
+[14] just repo-map
+    exit 0；docs/agent-map.md 158 行
+    -> repo-map.txt
+[15] just check-repo-map
+    exit 0；158 行，与生成器字节一致
+    -> check-repo-map.txt
+
+[16] corepack pnpm -r lint
+    exit 0；packages/contracts 与 apps/studio 的 tsc --noEmit 均 Done
+    -> pnpm-lint.txt
+[17] corepack pnpm --dir apps/studio typecheck
+    exit 0
+    -> studio-typecheck.txt
+[18] corepack pnpm --dir packages/contracts test
+    exit 0；1 file / 30 tests passed
+    -> contracts-test.txt
+[19] corepack pnpm --dir apps/studio test -- src/pages/world/worldIa.test.tsx src/projection/client.test.ts
+    exit 0；2 files / 69 tests passed
+    -> studio-targeted.txt
+[20] corepack pnpm --dir apps/studio test -- --maxWorkers=1
+    exit 0；84 files / 1,279 tests passed
+    -> studio-full.txt
+
+[21] just test-population
+    exit 0；8 条基线测试通过，171.0 秒
+    -> test-population.txt
+    六臂计数、逐地点死亡、粮食与运输四项逐位不变；只重钉六条 state_hash。
+    trade_off 1e0dae7f → de364d9d；trade_on a2ce50ef → db299f83；
+    movement_on ce2242c1 → ac753d76；world_live a2bfa562 → c3d40365；
+    forage_only 427b2c67 → 775cb8d8；nature_live 730cd703 → 2457aaa9。
+
+[环境偏差，不是本批回归]
+just setup-check 在 `pnpm --version` 处 exit 1：本机 pnpm 不在 PATH。
+本批用 `corepack pnpm -r lint` 等价的四条前端命令替代，全部 exit 0；没有修改 justfile。
+`just verify` 因此无法在本机整链跑完；它包含的 Rust/生成/边界/金样/repo-map 命令已逐条单跑，结果如上。

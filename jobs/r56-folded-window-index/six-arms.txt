@@ -1,0 +1,6 @@
+trade_off 746 0 254 e5729176 same
+trade_on 988 0 12 ec4eaf57 same
+movement_on 988 0 12 014663d3 same
+world_live 988 0 12 eb9f7123 same
+forage_only 988 0 12 a606e5c0 same
+nature_live 988 0 12 9abc1b6d same

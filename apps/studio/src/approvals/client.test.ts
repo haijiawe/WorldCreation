@@ -1,16 +1,16 @@
 /**
- * Transport tests for the approval queue client.
+ * 审批队列客户端的传输层测试。
  *
- * These pin the three things that make the panel honest before any pixel is drawn:
+ * 这些测试在画出任何一个像素之前，就钉住了让面板保持诚实的三个点：
  *
- *   * the argument shapes travel snake_case under `request`, because the host declares
- *     `rename_all = "snake_case"` and a camel-case key arrives as a missing field;
- *   * `approval_submit` may only answer `pending` — queueing never grants;
- *   * `approval_decide` may only answer the state its own decision implies — a denial answered
- *     with `approved` is a lie the client refuses instead of rendering.
+ *   参数形状以 snake_case 走在 `request` 之下，因为宿主声明了
+ *     `rename_all = "snake_case"`，而 camel 大小写的键到达时会被当作缺失字段；
+ *   `approval_submit` 只能回 `pending` —— 排队从不授予权限；
+ *   `approval_decide` 只能回它自己的决定所蕴含的状态 —— 一次拒绝若被
+ *     以 `approved` 回应，就是客户端宁可拒绝也不照实渲染的谎话。
  *
- * Everything is asserted against `invoke` itself, so a request the page would never have sent
- * cannot pass by being "reasonable".
+ * 一切都对着 `invoke` 本身断言，所以一条页面根本不会发出的请求
+ * 没法靠“看起来合理”通过。
  */
 import { invoke } from '@tauri-apps/api/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -36,7 +36,7 @@ beforeEach(() => {
   invokeMock.mockReset();
 });
 
-/** The client under test; one per test, because `invoke` is the only state it holds. */
+/** 被测客户端；每个测试各建一个，因为 `invoke` 是它唯一持有的状态。 */
 function client() {
   return createTauriApprovalClient();
 }
@@ -79,7 +79,7 @@ describe('approval client / submit', () => {
         note: '',
       }),
     ).rejects.toBeInstanceOf(ApprovalDecodeError);
-    // The failure names the invariant, so a log line is enough to see what happened.
+    // 失败信息会点名所违背的不变量，所以一行日志就足够看清发生了什么。
     await expect(
       client().submit({
         tool: 'echo',
@@ -101,12 +101,12 @@ describe('approval client / submit', () => {
         note: '',
       }),
     ).rejects.toBeInstanceOf(ApprovalRequestError);
-    // Not merely "did not succeed": the host was never asked.
+    // 不只是“没有成功”：宿主压根没被问过。
     expect(invokeMock).not.toHaveBeenCalled();
   });
 
   it('counts the note limit in UTF-8 bytes, not characters', async () => {
-    // 170 Chinese characters are 510 bytes and fit; 171 are 513 and do not.
+    // 170 个中文字符是 510 字节，能通过；171 个是 513 字节，过不了。
     expect(noteByteLength('世'.repeat(170))).toBe(510);
     invokeMock.mockResolvedValue(decision());
 
@@ -150,7 +150,7 @@ describe('approval client / list', () => {
   });
 
   it('refuses a batch whose truncation flag contradicts its own rows', async () => {
-    // One row of a total of nine, but `truncated: false` — the page would have said "that is all".
+    // 总数九行中的一行，但 `truncated: false` —— 页面会就此说“就这些”。
     invokeMock.mockResolvedValue(
       batch({ rows: [pendingRow()], total: 9, pending: 1, truncated: false }),
     );

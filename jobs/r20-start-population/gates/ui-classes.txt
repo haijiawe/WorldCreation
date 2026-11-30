@@ -1,0 +1,2 @@
+python tools/dev/ui-class-check.py
+ui-class-check: OK (923 css classes, 802 jsx tokens, 0 orphans, 0 dead blocks)

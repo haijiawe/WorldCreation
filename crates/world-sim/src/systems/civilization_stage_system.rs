@@ -1,25 +1,25 @@
-//! Civilization stage: the ratchet, advanced one rung at a time.
+//! 文明阶段：棘轮机制，每次前进一级。
 //!
-//! A stage is a claim about how a society is organised, and the gates for it are readable
-//! numbers ([`crate::society::stage_population_requirement`] and
-//! [`crate::society::stage_tech_requirement`]). This system looks for the lowest stage above the
-//! current one that the world already satisfies and proposes it.
+//! 阶段是关于社会如何组织的一种主张，而它的门槛是可读的
+//! 数字（[`crate::society::stage_population_requirement`] 与
+//! [`crate::society::stage_tech_requirement`]）。本系统寻找位于当前阶段之上、
+//! 且世界已经满足的最低阶段，并对它提出 proposal。
 //!
-//! # One rung per run, never a jump
+//! # 每次运行只前进一级，绝不跳跃
 //!
-//! Even when a world of fifty thousand already clears every gate up to `Empire`, the system
-//! proposes only the next rung. Two reasons, both about the record rather than the mechanics:
+//! 即使一个五万人的世界已经满足直到 `Empire` 的每一道门槛，本系统
+//! 也只提出下一级。有两个原因，都关乎记录而非机制：
 //!
-//! 1. [`crate::state::Civilization::stage_since`] would otherwise be meaningless — the tick a
-//!    world became a chiefdom would never be written down, because it jumped straight past.
-//! 2. The applier accepts any strictly higher stage, so a jumping system would be legal. The
-//!    one-rung rule is a policy that belongs at the producer, where it can be read.
+//! 1. 否则 [`crate::state::Civilization::stage_since`] 将失去意义——某个
+//!    世界成为酋邦的那个 tick 永远不会被记下，因为它被直接跨过了。
+//! 2. applier 接受任何严格更高的阶段，因此跳跃式系统会是合法的。
+//!    “一次一级”的规则属于生产者侧的策略，在那里它可被读到。
 //!
-//! # What it writes
+//! # 它写入什么
 //!
-//! At most one [`Mutation::SetCivilizationStage`], and only for a stage strictly above the
-//! current one. Never a regression, never a repeat: the applier refuses both, and this system
-//! does not offer them in the first place.
+//! 至多一个 [`Mutation::SetCivilizationStage`]，且只针对严格高于
+//! 当前阶段的阶段。绝不回退、绝不重复：applier 两者都拒绝，本系统
+//! 根本不会提出它们。
 
 use world_domain::{Cadence, SchemaVersion, Stage, StateLens, SystemId, SystemMetaDescriptor};
 
@@ -29,22 +29,22 @@ use crate::society::{CivilizationStage, stage_unlocked};
 use crate::state::WorldState;
 use crate::system::{System, SystemContext};
 
-/// Identifier of the civilization stage system.
+/// 文明阶段系统的标识符。
 pub const SYSTEM_ID: SystemId = SystemId::new(14);
 
-/// How often the stage is reconsidered, in ticks: once a day at the default clock.
+/// 重新考虑阶段的频率，以 tick 计：默认时钟下每天一次。
 pub const RUN_EVERY_TICKS: u32 = 24;
 
-/// Cadence of the civilization stage system.
+/// 文明阶段系统的运行节奏。
 pub const CADENCE: Cadence = match Cadence::every(RUN_EVERY_TICKS) {
     Ok(cadence) => cadence,
     Err(_) => Cadence::EVERY_TICK,
 };
 
-/// Static description of the civilization stage system.
+/// 文明阶段系统的静态描述。
 ///
-/// It reads the society (the population behind the population gate) and the civilization (the
-/// current stage, and the tech behind the technology gate), and writes only the civilization.
+/// 它读取 society（人口门槛背后的人口）与 civilization（
+/// 当前阶段，以及技术门槛背后的 tech），且只写入 civilization。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -55,12 +55,12 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// Advances the civilization stage when the next rung's gates are met.
+/// 当下一级的门槛被满足时推进文明阶段。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CivilizationStageSystem;
 
 impl CivilizationStageSystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -80,10 +80,10 @@ impl System for CivilizationStageSystem {
     }
 }
 
-/// The lowest stage above the current one whose gates the world already meets.
+/// 当前阶段之上、其门槛已被世界满足的最低阶段。
 ///
-/// Ascending order is what makes this the *next* rung rather than the highest reachable one:
-/// the first candidate that is unlocked is, by construction, one step up.
+/// 升序顺序正是让它成为*下一*级而非可达最高级的原因：
+/// 第一个被解锁的候选，按构造即高出一级。
 #[must_use]
 pub fn next_reachable_stage(state: &WorldState) -> Option<CivilizationStage> {
     let current = state.civilization.stage;
@@ -125,7 +125,7 @@ mod tests {
         state
     }
 
-    /// The world with every technology discovered: only the population gate remains.
+    /// 已发现全部技术的世界：只剩人口门槛。
     fn with_every_tech(mut state: WorldState) -> WorldState {
         for &tech in TechNode::ALL {
             state.civilization.discovered.insert(tech);
@@ -172,9 +172,9 @@ mod tests {
 
     #[test]
     fn only_a_higher_reachable_stage_is_ever_proposed() {
-        // For every current stage, take a population that exactly clears *that* stage's own
-        // population gate. A `>=` in the candidate filter would then offer the stage the world
-        // is already at, and this test fails.
+        // 对每个当前阶段，取恰好通过*该*阶段自身
+        // 人口门槛的人口。若候选过滤使用 `>=`，就会提出世界
+        // 已经所处的那个阶段，本测试便会失败。
         for current in CivilizationStage::ALL {
             let beings = stage_population_requirement(current);
             let mut at_gate = with_every_tech(state(beings));
@@ -186,7 +186,7 @@ mod tests {
                     "{stage:?} was proposed over {current:?} at {beings} beings"
                 );
             }
-            // And one being short of its own gate proposes nothing at all.
+            // 而一个不足自身门槛的 being 完全不会提出任何 proposal。
             let mut short = with_every_tech(state(beings.saturating_sub(1)));
             short.civilization.stage = current;
             assert!(
@@ -198,8 +198,8 @@ mod tests {
 
     #[test]
     fn a_world_walks_up_one_rung_per_run() {
-        // Fifty thousand people with every technology: four runs from Band to Empire, one rung
-        // each, and no further run proposes anything.
+        // 五万人且拥有全部技术：从 Band 到 Empire 共四次运行，每次一级，
+        // 之后不再有运行提出任何东西。
         let mut state = with_every_tech(state(50_000));
         let mut walked = Vec::new();
         for tick in 1..=6u64 {

@@ -1,0 +1,1 @@
+worldctl: projection query rejected: INVALID_ARGUMENT [projection_query]: limit 5000 exceeds the maximum page size 500

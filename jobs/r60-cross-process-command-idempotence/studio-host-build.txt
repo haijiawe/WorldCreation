@@ -1,0 +1,4 @@
+   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+   Compiling app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
+   Compiling studio-host v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\apps\studio\src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 30.42s

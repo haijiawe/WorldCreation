@@ -1,9 +1,9 @@
 //! Batch-2 acceptance tests for `agent-runtime::skill` (contract `JOB-0011` §8.5 proof 8, and the
 //! purity/unknown-tool halves of proof 9).
 //!
-//! `SkillRegistry` is a validated, ordered store of canned plans; `plan_from_skill` is the pure
-//! expansion that puts a skill through the same [`accept_plan`] gate as any other plan. Nothing
-//! here grants authority: a skill can only name tools, and a name is not a permission.
+//! `SkillRegistry` 是一个经过校验、有序的现成计划 store；`plan_from_skill` 是那个纯
+//! 展开函数，它让 skill 经过与其他任何计划相同的 [`accept_plan`] 闸门。这里没有
+//! 任何东西授予权限：skill 只能点名工具，而一个名字不是一项权限。
 
 mod common;
 
@@ -20,7 +20,7 @@ fn spec(name: &str) -> SkillSpec {
     }
 }
 
-/// Proof 8, variant 1: two specs may not share a name.
+/// 证明 8，变体 1：两个 spec 不得共用一个名字。
 #[test]
 fn a_duplicate_skill_name_is_refused() {
     let error = SkillRegistry::new(vec![spec("greet"), spec("greet")])
@@ -34,7 +34,7 @@ fn a_duplicate_skill_name_is_refused() {
     );
 }
 
-/// Proof 8, variant 2: a name that is empty — or only whitespace — is refused.
+/// 证明 8，变体 2：空名字——或只有空白——会被拒绝。
 #[test]
 fn an_empty_skill_name_is_refused() {
     assert_eq!(
@@ -47,8 +47,8 @@ fn an_empty_skill_name_is_refused() {
     );
 }
 
-/// Proof 8, variant 3: a skill with no steps would expand to an empty plan, so it is refused at
-/// registration rather than later.
+/// 证明 8，变体 3：没有步骤的 skill 会展开成空计划，因此它在
+/// 注册时就被拒绝，而不是留到以后。
 #[test]
 fn a_skill_with_no_steps_is_refused() {
     let mut empty = spec("empty");
@@ -64,7 +64,7 @@ fn a_skill_with_no_steps_is_refused() {
     );
 }
 
-/// Proof 8, variant 4: a skill may not carry more steps than a plan may.
+/// 证明 8，变体 4：skill 携带的步骤数不得超过计划允许的数量。
 #[test]
 fn a_skill_over_the_step_limit_is_refused() {
     let mut long = spec("long");
@@ -84,7 +84,7 @@ fn a_skill_over_the_step_limit_is_refused() {
     );
 }
 
-/// Proof 8, variant 5: the description has a byte ceiling — and the ceiling itself is allowed.
+/// 证明 8，变体 5：description 有字节上限——而上限值本身是允许的。
 #[test]
 fn a_skill_description_over_the_byte_limit_is_refused() {
     let mut at_limit = spec("at_limit");
@@ -106,16 +106,16 @@ fn a_skill_description_over_the_byte_limit_is_refused() {
     );
 }
 
-/// The first failure in input order wins, and within one spec the checks run in the documented
+/// 按输入顺序，第一个失败者胜出；而在单个 spec 内，检查按文档记载的
 /// order (name before duplicate before steps before description).
 #[test]
 fn the_first_skill_failure_in_input_order_is_reported() {
-    // A bad first spec hides the duplicate that follows it.
+    // 第一个坏 spec 会遮住它后面的重复项。
     let error = SkillRegistry::new(vec![spec(""), spec("greet"), spec("greet")])
         .expect_err("the first bad spec is the one reported");
     assert_eq!(error, SkillError::EmptyName);
 
-    // Within a single spec, `EmptySteps` is reported before `DescriptionTooLong`.
+    // 在单个 spec 内，`EmptySteps` 会先于 `DescriptionTooLong` 被报告。
     let mut both = spec("both");
     both.steps.clear();
     both.description = "d".repeat(MAX_SKILL_DESCRIPTION_BYTES + 1);
@@ -128,7 +128,7 @@ fn the_first_skill_failure_in_input_order_is_reported() {
 }
 
 /// Registration is order-independent in *lookup* and deterministic in *listing*: names come back
-/// sorted because the store is a `BTreeMap`, never in hash order.
+/// 排序，因为 store 是 `BTreeMap`，绝不按哈希顺序。
 #[test]
 fn names_are_sorted_and_lookup_is_exact() {
     let registry = SkillRegistry::new(vec![spec("zeta"), spec("alpha"), spec("mid")])
@@ -146,8 +146,8 @@ fn names_are_sorted_and_lookup_is_exact() {
     );
 }
 
-/// Proof 9, first half: expansion is a pure function — same inputs, field-equal output — and it
-/// preserves the skill's step order and inputs exactly.
+/// 证明 9，前半：展开是纯函数——同样的输入给出字段相等的输出——并且它
+/// 精确保持 skill 的步骤顺序与输入。
 #[test]
 fn plan_from_skill_is_pure_and_preserves_the_steps() {
     let tools = common::registry();
@@ -182,7 +182,7 @@ fn plan_from_skill_is_pure_and_preserves_the_steps() {
     );
 }
 
-/// Proof 9, second half: a skill naming an unregistered tool is refused when it is expanded.
+/// 证明 9，后半：点名了未注册工具的 skill 在被展开时会被拒绝。
 #[test]
 fn plan_from_skill_refuses_an_unknown_tool() {
     let tools = common::registry();

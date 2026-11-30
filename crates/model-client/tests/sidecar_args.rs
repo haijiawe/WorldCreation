@@ -1,9 +1,9 @@
-//! The exact argument vector and base URL promised by contract §4.4.
+//! 契约 §4.4 承诺的精确参数向量与 base URL。
 //!
-//! These are pure functions, so these tests are pure: no process, no network,
-//! no filesystem. What they pin is *ordering* and *exactness* — every element,
-//! in order, with nothing silently added and nothing silently dropped — because
-//! a wrong `llama.cpp` flag turns into a server that starts and then misbehaves.
+//! 这些都是纯函数，因此测试也是纯的：不启动进程、不访问网络、
+//! 不读写文件系统。它们钉死的是*顺序*与*精确性*——每个元素都
+//! 按序出现，不静默添加也不静默丢弃——因为
+//! 一个错误的 `llama.cpp` 标志会导致服务器启动后行为异常。
 
 use std::path::PathBuf;
 
@@ -11,7 +11,7 @@ use model_client::sidecar::{
     DEFAULT_CONTEXT_TOKENS, DEFAULT_HOST, DEFAULT_PORT, DEFAULT_STARTUP_TIMEOUT_MS, SidecarConfig,
 };
 
-/// A config built from [`SidecarConfig::new`], i.e. every default applied.
+/// 由 [`SidecarConfig::new`] 构造的配置，即应用了所有默认值。
 fn minimal() -> SidecarConfig {
     SidecarConfig::new(
         PathBuf::from(r"C:\tools\llama-server\llama-server.exe"),
@@ -19,7 +19,7 @@ fn minimal() -> SidecarConfig {
     )
 }
 
-/// The element vector contract §4.4 pins for the default config above.
+/// 契约 §4.4 为上述默认配置钉死的元素向量。
 fn minimal_args() -> Vec<String> {
     vec![
         "--model".to_owned(),

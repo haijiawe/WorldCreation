@@ -1,0 +1,22 @@
+R14 默认世界性能（release worldctl，world_seed=1，realistic_earth，28 人开局）
+日期：2026-11-28
+机器：Windows / PowerShell 7.6.4；release profile
+
+one-shot:
+worldctl new --seed 1 --archetype realistic_earth
+worldctl tick --ticks 8640
+wall = 27.99 s
+state_hash = d3be17a47dcf40558ef4bd8130e6c200973e41b9f721886bff2e242e238b7b98
+alive = 24 / being = 29 / event_count = 4070 / species = 128 / archive records = 8583
+
+12×720:
+wall total = 18.63 s
+chunks = 0.61, 1.02, 1.29, 1.50, 1.72, 1.89, 2.26, 1.61, 1.55, 1.68, 1.65, 1.83
+state_hash = 同上 d3be17a4…；alive 24；event_count 4070；archive records 8583
+
+replay:
+one-shot --to 8640: exit 0, 51.88 s, ticks_compared 8640, first_divergence null
+12×720 --to 8640: exit 0, 6.17 s, ticks_compared 720 from tick 7920;
+  saves_verified 7920 / 8640; oldest_baseline_tick 7200
+
+archive compare: mismatches 0; through 43676; records 8583 both

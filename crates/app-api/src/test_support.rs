@@ -1,9 +1,9 @@
-//! Fixtures for the app-api crate's tests.
+//! app-api crate 测试用的 fixture。
 //!
-//! The catalog and projection workspace are about *real* files: a save index on disk, a
-//! snapshot behind it, the session that decodes them. A fixture that stubbed those out
-//! would test a different program, so these helpers write genuine worlds through the
-//! documented seams and let the code under test read them back.
+//! catalog 与投影工作区面对的是*真实的*文件：磁盘上的一个保存索引、
+//! 它背后的一个快照、把它们解码出来的那个会话。若某个 fixture 把这些都桩掉，
+//! 测的就是另一个程序，所以这些辅助函数通过
+//! 文档登记过的接缝写出真实的世界，再让被测代码把它们读回来。
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -14,17 +14,17 @@ use world_store::SqliteSaveSink;
 
 use crate::catalog::world_paths;
 
-/// A temporary app data directory that deletes itself.
+/// 一个会自己删除的临时 app data 目录。
 ///
-/// Named after the test so a failure that leaves a directory behind is traceable, and
-/// suffixed with the pid + a counter so parallel test binaries never collide.
+/// 以测试名命名，这样失败后残留的目录可追溯，并且
+/// 加上 pid 加一个计数器作为后缀，让并行的测试二进制不会撞名。
 #[derive(Debug)]
 pub struct TempDataDir {
     path: PathBuf,
 }
 
 impl TempDataDir {
-    /// Creates an empty data directory for `label`.
+    /// 为 `label` 创建一个空的 data 目录。
     pub fn new(label: &str) -> Self {
         static COUNTER: AtomicU64 = AtomicU64::new(0);
         let unique = format!(
@@ -37,7 +37,7 @@ impl TempDataDir {
         Self { path }
     }
 
-    /// The data directory the host would be given.
+    /// 宿主会拿到的那个 data 目录。
     pub fn path(&self) -> &Path {
         &self.path
     }
@@ -45,15 +45,15 @@ impl TempDataDir {
 
 impl Drop for TempDataDir {
     fn drop(&mut self) {
-        // Best effort: a leaked temp dir must not fail the test that just passed.
+        // 尽力而为：泄漏的临时目录不能让刚刚通过的测试失败。
         let _ = std::fs::remove_dir_all(&self.path);
     }
 }
 
-/// Writes one world with a single committed save.
+/// 写出一个带单次已提交保存的世界。
 ///
-/// This goes through `WorldSession::new` + `save`, i.e. the same path the product uses, so
-/// the resulting index/snapshot pair is what a real world looks like on disk.
+/// 它走的是 `WorldSession::new` + `save`，也就是产品所用的同一条路径，因此
+/// 产生的索引/快照对，就是真实世界在磁盘上的样子。
 pub fn seed_world(
     data_dir: &Path,
     world_id: WorldId,
@@ -64,12 +64,12 @@ pub fn seed_world(
     seed_world_with(data_dir, world_id, name, tick, revision, |_| {})
 }
 
-/// Writes one world with a single committed save, letting the caller populate the state.
+/// 写出一个带单次已提交保存的世界，并允许调用方填充状态。
 ///
-/// `populate` runs before the save is committed, so whatever it adds is in the snapshot a
-/// production reader sees. It exists because `WorldState::default()` has no inhabitants:
-/// anything that has to find a *being* needs a fixture, and a fixture must go through the
-/// same save path as a real world or the test would prove something about a different
+/// `populate` 在保存提交之前运行，所以它加进去的东西都会出现在
+/// 生产读取方看到的快照里。它之所以存在，是因为 `WorldState::default()` 没有居民：
+/// 任何要找 *being* 的东西都需要 fixture，而 fixture 必须走与真实
+/// 世界相同的保存路径，否则测试证明的就是另一个
 /// program.
 pub fn seed_world_with(
     data_dir: &Path,
@@ -97,7 +97,7 @@ pub fn seed_world_with(
     world_paths(data_dir, world_id).index()
 }
 
-/// Loads one world's latest save as a live session, for tests that need the state itself.
+/// 把某个世界的最新保存加载成一个活会话，供需要状态本身的测试使用。
 pub fn load_world(data_dir: &Path, world_id: WorldId) -> WorldSession<SqliteSaveSink> {
     let paths = world_paths(data_dir, world_id);
     let sink = SqliteSaveSink::open(&paths.index(), &paths.snapshots())

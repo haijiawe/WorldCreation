@@ -28,7 +28,7 @@ export function WorldCardSection({ client, worldId }: WorldCardSectionProps) {
   const [summary, setSummary] = useState('');
   const [worldCard, setWorldCard] = useState<Outcome<WorldCardReport>>(IDLE);
 
-  // The world-card import is its own input and outcome: it re-verifies a card the user already has
+  // 世界-card 导入是它自己的输入与结果：它重新校验一张用户已有的卡片，
   // against *this* world, which is a different question from exporting one.
   const [cardSource, setCardSource] = useState('');
   const [cardImport, setCardImport] = useState<Outcome<WorldCardReport>>(IDLE);
@@ -120,7 +120,7 @@ export function WorldCardSection({ client, worldId }: WorldCardSectionProps) {
           <dd data-testid="world-card-directory" title={worldCard.report.directory}>
             {worldCard.report.directory}
           </dd>
-          {/* `created: false` means an identical card already existed: the id is content-derived,
+          {/* `created: false` 意味着相同的卡片已存在：id 由内容派生，
               so saying "已写出" would claim a write that did not happen. */}
           <dt>结果</dt>
           <dd className="world-transfer__text" data-testid="world-card-created">
@@ -170,7 +170,7 @@ export function WorldCardSection({ client, worldId }: WorldCardSectionProps) {
           <dd data-testid="world-card-import-directory" title={cardImport.report.directory}>
             {cardImport.report.directory}
           </dd>
-          {/* A re-import of the card this world already holds is a verification, not a write. */}
+          {/* 再次导入 world 已持有的这张卡片属于校验，而不是写入。 */}
           <dt>结果</dt>
           <dd className="world-transfer__text" data-testid="world-card-import-created">
             {cardImport.report.created ? '已写入' : '与已有世界卡一致（重新校验通过）'}

@@ -1,24 +1,24 @@
 /**
- * Turns an approval rejection into the one sentence the panel shows, and keeps the frozen reason
- * word beside it.
+ * 把一次审批拒绝转化为面板显示的那一句话，并把冻结的原因词
+ * 保留在它旁边。
  *
- * # Why the reason word is a first-class field
+ * # 为什么原因词是一等字段
  *
- * Three of the failure modes this panel must never confuse are only distinguishable by
+ * 本面板绝不能混淆的失败模式中有三种，只能靠
  * `details.reason`:
  *
  *   * `AGENT_STORE_UNAVAILABLE` — `数据目录下 agent 子目录里的审批数据库` cannot be opened at all;
- *   * `AGENT_STORE_INCONSISTENT` — it opens but its rows do not replay into the queue they claim
- *     to describe;
- *   * `approval_queue_not_found` — the queue is fine, this id is not in it.
+ *   * `AGENT_STORE_INCONSISTENT`——它能打开，但其中的行无法回放成它们声称
+ *     描述的那个队列；
+ *   * `approval_queue_not_found`——队列是好的，但这个 id 不在其中。
  *
- * All three are `INTERNAL` or `INVALID_ARGUMENT` on the wire, so the code alone cannot tell them
- * apart, and "no rows" is the wrong rendering for every one of them. The reason word is therefore
- * carried through to the panel (`ApprovalFailure.reason`) instead of being folded into prose,
- * where it could not be matched against a log line.
+ * 这三种在线上都是 `INTERNAL` 或 `INVALID_ARGUMENT`，因此单凭错误码无法区分
+ * 它们，而「没有行」对它们每一个都是错误的渲染。因此原因词
+ * 被一路携带到面板（`ApprovalFailure.reason`），而不是被折进散文，
+ * 那样它就无法与日志行匹配。
  *
- * Everything else falls back to the shared projection catalog: `ErrorCode` is a frozen ten-value
- * set and no reason here invents an eleventh.
+ * 其余一切都回退到共享投影目录：`ErrorCode` 是一个冻结的十值
+ * 集合，而这里的任何原因都不发明第十一个。
  */
 import { ErrorCode } from '@worldcreation/contracts';
 
@@ -26,17 +26,17 @@ import { explainProjectionError, type ProjectionFailure } from '../projection/er
 import { ApprovalDecodeError, ApprovalRequestError } from './client';
 
 /**
- * A projection failure plus the wire reason word that produced it.
+ * 一个投影失败，加上产生它的线上原因词。
  *
- * `reason` is `null` when the rejection carried none — not `''`, so a panel can tell "the host did
- * not say why" from "the host said nothing meaningful". It is additive: an `ApprovalFailure` is
- * still a `ProjectionFailure`, so the shared `FailureCard` renders it unchanged.
+ * 拒绝未携带原因时 `reason` 为 `null`——不是 `''`，这样面板就能把「宿主
+ * 没说为什么」与「宿主说了但没意义」区分开。它是增量式的：一个 `ApprovalFailure`
+ * 仍然是一个 `ProjectionFailure`，因此共享的 `FailureCard` 原样渲染它。
  */
 export interface ApprovalFailure extends ProjectionFailure {
   readonly reason: string | null;
 }
 
-/** The stable words this panel treats specially, spelled once. */
+/** 本面板特殊对待的固定词，只在此处拼写一次。 */
 export const REASON_AGENT_STORE_UNAVAILABLE = 'AGENT_STORE_UNAVAILABLE';
 export const REASON_AGENT_STORE_INCONSISTENT = 'AGENT_STORE_INCONSISTENT';
 export const REASON_QUEUE_NOT_FOUND = 'approval_queue_not_found';
@@ -54,13 +54,13 @@ export const REASON_UNKNOWN_DECISION = 'unknown-decision';
 export const REASON_UNKNOWN_DENIAL_REASON = 'unknown-denial-reason';
 
 /**
- * One Chinese line per frozen reason word.
+ * 每个冻结原因词对应一行中文。
  *
- * Kept as a table rather than a `switch` for the same reason `cards/errors.ts` keeps
- * `CARD_PROBLEM_LABELS`: a reader can check the whole closed vocabulary at once, and the panel's
- * detail line can print "the word + its line" without a second lookup. The two store reasons are
- * *not* in here — they get their own entries in `explainApprovalError`, because their remedy is
- * different in kind.
+ * 保持为表而不是 `switch`，原因与 `cards/errors.ts` 保留
+ * `CARD_PROBLEM_LABELS` 相同：读取者可以一次核对整个封闭词汇表，而面板的
+ * 详情行可以打印「词 + 它的那行」而无需第二次查表。两个存储原因
+ * *不*在这里——它们在 `explainApprovalError` 里有自己的条目，因为它们的补救方式
+ * 性质不同。
  */
 export const APPROVAL_REASON_LABELS: Readonly<Record<string, string>> = Object.freeze({
   [REASON_QUEUE_NOT_FOUND]:
@@ -84,11 +84,11 @@ export const APPROVAL_REASON_LABELS: Readonly<Record<string, string>> = Object.f
 });
 
 /**
- * Reads `details.reason` from whatever the platform rejected with.
+ * 从平台拒绝时携带的内容中读取 `details.reason`。
  *
- * Three shapes reach the UI on this transport (the same three `toTypedApiError` handles): the
- * serialized `ApiError` object, a stringified JSON payload, and an `Error` whose message is that
- * JSON. `details` is opaque JSON, so this is the only place that looks inside it.
+ * 本传输有三种形状到达 UI（与 `toTypedApiError` 处理的同样三种）：
+ * 序列化后的 `ApiError` 对象、字符串化的 JSON payload，以及一个其 message 就是该 JSON 的 `Error`。
+ * `details` 是不透明 JSON，因此这是唯一查看其内部的地方。
  */
 export function readApprovalReason(value: unknown): string | null {
   const record =
@@ -110,7 +110,7 @@ export function readApprovalReason(value: unknown): string | null {
   return typeof reason === 'string' && reason.trim() !== '' ? reason : null;
 }
 
-/** The typed message of a rejection, for the detail line. */
+/** 一次拒绝的类型化消息，用于详情行。 */
 export function approvalMessageOf(value: unknown): string {
   if (value instanceof Error) {
     return value.message;
@@ -127,7 +127,7 @@ export function approvalMessageOf(value: unknown): string {
   return '';
 }
 
-/** The correlation id of a rejection, or `''` when the payload carries none. */
+/** 一次拒绝的 correlation id；payload 未携带时是 `''`。 */
 export function approvalCorrelationOf(value: unknown): string {
   const record =
     typeof value === 'string'
@@ -145,15 +145,15 @@ export function approvalCorrelationOf(value: unknown): string {
 }
 
 /**
- * Maps any rejection from `ApprovalClient` to the copy the panel renders.
+ * 把来自 `ApprovalClient` 的任何拒绝映射为面板所渲染的文案。
  *
- * Order is deliberate and load-bearing:
+ * 顺序是刻意且承重的：
  *
  *   1. the client's own refusals (they never reach the host and carry no correlation id);
- *   2. a decode failure — the payload contradicted itself, which is *not* an empty queue;
- *   3. the two store reasons, which must never render as "nothing to approve";
- *   4. the rest of the frozen reason vocabulary, via `APPROVAL_REASON_LABELS`;
- *   5. the shared projection catalog for anything else.
+ *   2. 一个解码失败——payload 自相矛盾，这*不是*空队列；
+ *   3. 两个存储原因，它们绝不能渲染成「没有可审批的」；
+ *   4. 冻结原因词汇表的其余部分，经由 `APPROVAL_REASON_LABELS`；
+ *   5. 其他一切归入共享投影目录。
  */
 export function explainApprovalError(value: unknown): ApprovalFailure {
   if (value instanceof ApprovalRequestError) {
@@ -222,8 +222,8 @@ export function explainApprovalError(value: unknown): ApprovalFailure {
 
   if (reason === REASON_QUEUE_NOT_FOUND) {
     return {
-      // `retryable` and `kind` must agree: this one is recoverable by re-reading the queue and
-      // picking a row that still exists, so it is a retryable card, not a dead end.
+      // `retryable` 与 `kind` 必须一致：这一种可以通过重新读取队列并
+      // 挑选一条仍然存在的行来恢复，因此它是可重试的卡片，而不是死胡同。
       kind: 'retryable',
       code: ErrorCode.InvalidArgument,
       detail: approvalMessageOf(value),
@@ -238,9 +238,9 @@ export function explainApprovalError(value: unknown): ApprovalFailure {
   }
 
   if (reason === REASON_QUEUE_FULL) {
-    // `approval_queue_full` is the one reason the host maps to BACKPRESSURE rather than
-    // INVALID_ARGUMENT: it is a load signal, not a malformed request, and presenting it as an
-    // error would tell the operator to fix something that is not wrong.
+    // `approval_queue_full` 是宿主映射为 BACKPRESSURE 而非
+    // INVALID_ARGUMENT 的唯一原因：它是负载信号，不是畸形请求，把它呈现为
+    // 错误会让操作员去修一件并没有坏的事。
     return {
       kind: 'backpressure',
       code: ErrorCode.Backpressure,
@@ -300,7 +300,7 @@ function fromJson(raw: string): Record<string, unknown> | null {
       return parsed as Record<string, unknown>;
     }
   } catch {
-    // Not JSON after all; the caller's plain-text handling takes over.
+    // 终究不是 JSON；由调用方的纯文本处理接管。
   }
   return null;
 }

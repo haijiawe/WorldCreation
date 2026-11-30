@@ -28,13 +28,13 @@ use crate::material::ParcelKind;
 use crate::state::{GoodId, GoodLedger, WorldState};
 use crate::system::{System, SystemContext};
 
-/// Identifier of the extraction system.
+/// 开采系统的标识符。
 pub const SYSTEM_ID: SystemId = SystemId::new(43);
 
 /// 采集的节奏：一天一次。
 pub const RUN_EVERY_TICKS: u32 = 12;
 
-/// Cadence of the extraction system.
+/// 开采系统的运行节奏。
 pub const CADENCE: Cadence = match Cadence::every(RUN_EVERY_TICKS) {
     Ok(cadence) => cadence,
     Err(_) => Cadence::EVERY_TICK,
@@ -71,7 +71,7 @@ pub const MAX_WORKERS: u32 = 20;
 /// 全部地块面积的合计上限，用来把「面积份额」折算成产出比例。
 pub const FULL_AREA_BP: i64 = 10_000;
 
-/// Static description of the extraction system.
+/// 开采系统的静态描述。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -92,7 +92,7 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
 pub struct ExtractionSystem;
 
 impl ExtractionSystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -260,6 +260,7 @@ mod tests {
         let region_id = id(EntityKind::Region, 1);
         let mut state = WorldState {
             physical: Physical {
+                celestial: Default::default(),
                 primary_planet: None,
                 regions: BTreeMap::from([(
                     region_id,
@@ -283,6 +284,7 @@ mod tests {
                         regen_per_tick: Grams::new(1),
                     },
                 )]),
+                cities: std::collections::BTreeMap::new(),
             },
             ..WorldState::default()
         };

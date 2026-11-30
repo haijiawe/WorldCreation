@@ -1,8 +1,8 @@
-//! Integration tests for the natural layer: CAP-030 through CAP-036.
+//! 自然层的集成测试：CAP-030 到 CAP-036。
 //!
-//! These tests exercise the two systems of the natural layer through the real applier, so a
+//! 这些测试通过真实 applier 来跑自然层的两个系统，因此
 //! passing assertion is evidence about what the world *stores*, not only about what a helper
-//! computes. Each test pins one of the invariants the feature matrix registers:
+//! 计算。每个测试钉住特性矩阵登记的一条不变量：
 //!
 //! * CAP-030: territory follows adjacency (`a_migration_...`, `geography` unit tests).
 //! * CAP-031: weather and the environment degrade and recover on the calendar (`land_recovers_...`).
@@ -14,10 +14,10 @@
 //!   (`a_migration_...`).
 //! * CAP-036: a repeated resource sync does not double count (`a_second_resource_sync_...`).
 //!
-//! The natural layer is gated on `Physical::primary_planet`, which the world generator sets and
-//! the hand-built fixtures of the other suites leave empty. That is what lets these tests run the
-//! shipped registry without disturbing any other suite's expectations, and it is asserted
-//! directly by `the_layer_is_dormant_until_...`.
+//! 自然层以 `Physical::primary_planet` 为门，世界生成器会设置它，而
+//! 其他套件手搭的夹具留空。正因如此，这些测试才能运行
+//! 出货的注册表而不打扰任何其他套件的期望，并且这一点由
+//! `the_layer_is_dormant_until_...` 直接断言。
 
 use std::collections::BTreeMap;
 
@@ -31,16 +31,17 @@ use world_sim::nature::{
 };
 use world_sim::projection::state_hash;
 use world_sim::state::{Being, Location, Region, SpeciesRecord, default_clock};
+use world_sim::systems::nature_life_system::MAX_SPECIES_IN_WORLD;
 use world_sim::systems::{NatureLifeSystem, NatureWorldSystem, default_registry};
 use world_sim::{
     ApplyContext, ChangeSet, RngScope, System, SystemContext, SystemRegistry, WorldState,
     advance_once, apply,
 };
 
-/// The crate default clock has 24 ticks per day, so a day boundary is a multiple of 24.
+/// crate 默认时钟每天 24 个 tick，所以日边界是 24 的整数倍。
 const DAY_TICKS: u64 = 24;
 
-// --- fixture helpers -------------------------------------------------------------------------
+// --- 夹具辅助函数 -------------------------------------------------------------------------
 
 fn id(kind: EntityKind, counter: u128) -> EntityId {
     EntityId::from_parts(kind, counter).expect("test entity id is valid")
@@ -94,6 +95,9 @@ fn add_region(state: &mut WorldState, region: EntityId, climate: u8, capacity: G
     );
 }
 
+/// 加一个地点。`capacity` 仍按本文件全部场景原本的口径给出（「两天的产量」），这里就地
+/// 折成 R10 的年产量口径（× 365 / 2），于是每个地点**能坐几个人**与重标前逐点相同，本文件
+/// 的迁徙场景（几个人、几个座位）一条都不用改写。
 fn add_site(
     state: &mut WorldState,
     location: EntityId,
@@ -108,7 +112,7 @@ fn add_site(
             region,
             name: format!("site-{}", location.counter()),
             food_stock: stock,
-            food_capacity: capacity,
+            food_capacity: Grams::new(capacity.get().saturating_mul(365) / 2),
             regen_per_tick: Grams::ZERO,
         },
     );
@@ -142,7 +146,7 @@ fn add_people(state: &mut WorldState, location: EntityId, count: u128) {
     }
 }
 
-/// A world with a planet but no life: enough for the world pass, nothing for the life pass to do.
+/// 一个有行星但没有生命的世界：够世界那一趟用，生命那一趟无事可做。
 fn barren_world(seed: u64) -> WorldState {
     let mut state = base_world(seed);
     state.physical.primary_planet = Some(planet());
@@ -151,7 +155,7 @@ fn barren_world(seed: u64) -> WorldState {
     state
 }
 
-/// A world with a planet and one full food chain, all in one habitat.
+/// 一个有行星和一条完整食物链、全在一个栖息地内的世界。
 fn living_world(seed: u64) -> WorldState {
     let mut state = base_world(seed);
     state.physical.primary_planet = Some(planet());
@@ -190,12 +194,12 @@ fn living_world(seed: u64) -> WorldState {
 
 // --- harness ---------------------------------------------------------------------------------
 
-/// Runs one system against the world and applies its changes, tick by tick.
+/// 对世界运行一个系统并逐 tick 应用它的改动。
 ///
-/// This bypasses [`world_sim::advance_once`]'s cadence bookkeeping on purpose: the tests below
+/// 这里有意绕开 [`world_sim::advance_once`] 的节律记账：下面的测试
 /// want to jump a day at a time (the slow pass is a daily pass), and they want the shipped
-/// [`SystemMetaDescriptor`] under test — not a hand-written harness — to decide what the pass
-/// reads and writes.
+/// 测的 [`SystemMetaDescriptor`]——而不是手写的 harness——来决定这一趟
+/// 读什么、写什么。
 fn run_system(state: &mut WorldState, system: &dyn System, tick: Tick) {
     state.meta.tick = tick;
     let meta = system.meta();
@@ -263,8 +267,8 @@ fn beings_in(state: &WorldState, region: EntityId) -> usize {
 
 #[test]
 fn the_layer_is_dormant_until_the_world_has_a_planet() {
-    // The other suites' fixtures hold regions and species but no `primary_planet`. If the natural
-    // layer woke up there it would rewrite their food stock and biomass; this is the guard.
+    // 其他套件的夹具持有区域和物种，但没有 `primary_planet`。如果自然
+    // 层在那里醒来，它会重写它们的食物存量和生物量；这里就是那道防线。
     let mut state = base_world(1);
     add_region(&mut state, region(1), 8, Grams::new(800));
     add_site(
@@ -346,6 +350,79 @@ fn predation_births_and_hybrids_only_move_mass_between_species() {
 }
 
 #[test]
+fn a_full_species_roster_stops_budding_without_creating_mass() {
+    let mut state = living_world(8);
+    for counter in 4..=u128::from(MAX_SPECIES_IN_WORLD) {
+        add_species(
+            &mut state,
+            species(counter),
+            &format!("filler-{counter}"),
+            ecology::TROPHIC_PRODUCER,
+            Grams::new(3_000),
+        );
+    }
+    assert_eq!(
+        state.ecology.species.len(),
+        usize::try_from(MAX_SPECIES_IN_WORLD).expect("cap fits in usize")
+    );
+    let before = ecology::total_biomass(&state);
+
+    run_system(&mut state, &NatureLifeSystem::new(), Tick::new(1));
+
+    assert_eq!(
+        state.ecology.species.len(),
+        usize::try_from(MAX_SPECIES_IN_WORLD).expect("cap fits in usize"),
+        "a full roster must not grow past the cap"
+    );
+    assert!(
+        !has_event(&state, EVENT_KIND_BIRTH),
+        "no species.born event may be written when the roster is full"
+    );
+    assert_eq!(
+        ecology::total_biomass(&state),
+        before,
+        "stopping a birth must leave the parent's mass in place, not create or lose grams"
+    );
+}
+
+#[test]
+fn the_last_free_species_slot_is_used_by_at_most_one_birth() {
+    let mut state = living_world(9);
+    for counter in 4..u128::from(MAX_SPECIES_IN_WORLD) {
+        add_species(
+            &mut state,
+            species(counter),
+            &format!("filler-{counter}"),
+            ecology::TROPHIC_PRODUCER,
+            Grams::new(3_000),
+        );
+    }
+    assert_eq!(
+        state.ecology.species.len(),
+        usize::try_from(MAX_SPECIES_IN_WORLD - 1).expect("cap fits in usize")
+    );
+    let before = ecology::total_biomass(&state);
+
+    run_system(&mut state, &NatureLifeSystem::new(), Tick::new(1));
+
+    assert_eq!(
+        state.ecology.species.len(),
+        usize::try_from(MAX_SPECIES_IN_WORLD).expect("cap fits in usize"),
+        "one free slot must admit exactly one birth, not a two-birth pass"
+    );
+    assert_eq!(
+        count_kind(&state, EVENT_KIND_BIRTH),
+        1,
+        "only the one admitted birth is traceable"
+    );
+    assert_eq!(
+        ecology::total_biomass(&state),
+        before,
+        "the admitted birth must still only move mass"
+    );
+}
+
+#[test]
 fn a_consumer_only_feeds_where_its_prey_lives() {
     let mut state = base_world(11);
     state.physical.primary_planet = Some(planet());
@@ -366,7 +443,7 @@ fn a_consumer_only_feeds_where_its_prey_lives() {
         Grams::new(500),
     );
     // `ecology::habitat` places a species in `regions.keys().nth(counter % region_count)`.
-    // Counter 1 lands in the second region, counters 2 and 3 land in the first and second.
+    // 计数器 1 落在第二个区域，计数器 2 和 3 落在第一个和第二个。
     add_species(
         &mut state,
         species(1),
@@ -417,11 +494,11 @@ fn a_region_never_starts_a_second_disaster_while_one_is_running() {
 
     for day in 1..=400_u64 {
         run_system(&mut state, &world, Tick::new(day * DAY_TICKS));
-        // The life pass is the one that closes a disaster once its duration has elapsed.
+        // 生命那一趟负责在灾害持续时间过去后把它关闭。
         run_system(&mut state, &life, Tick::new(day * DAY_TICKS));
 
-        // The invariant is checked after every day, not only at the end: a second start while a
-        // streak is open would be a duplicate trigger, which is exactly what CAP-034 forbids.
+        // 不变量在每天之后都检查，而不只在末尾检查：在一条链
+        // 还开着时再次开始，就是重复触发，而这正是 CAP-034 禁止的。
         let mut open: BTreeMap<EntityId, u64> = BTreeMap::new();
         for event in &state.narrative.events {
             match event.kind().as_str() {
@@ -519,7 +596,7 @@ fn a_migration_is_recorded_with_both_endpoints_and_moves_exactly_that_many_being
         Grams::new(500),
     );
     add_people(&mut state, site(1), 20);
-    // Two region counters 1 and 2 are neighbouring cells on the geography grid.
+    // 区域计数器 1 和 2 是地理网格上相邻的格子。
     assert!(geography::are_adjacent(region(1), region(2)));
 
     run_system(&mut state, &NatureLifeSystem::new(), Tick::new(1));
@@ -588,10 +665,10 @@ fn the_natural_layer_caps_the_standing_crop_and_never_stocks_it() {
 
     let world = NatureWorldSystem::new();
 
-    // An empty larder with living producers stays empty: growth belongs to `resource_system` and
-    // `Location::regen_per_tick`, and the natural layer is the ceiling on what the land can carry.
-    // Before JOB-0071 this branch stocked the wilderness on every tick, which is what made food a
-    // free good and drove recorded deaths to zero.
+    // 有活着的生产者但空着的储藏室会保持空：增长属于 `resource_system` 和
+    // `Location::regen_per_tick`，自然层则是土地承载力的天花板。
+    // 在 JOB-0071 之前，这个分支每个 tick 都给荒野补货，正是这让食物成了
+    // 免费品，并把记录到的死亡压到零。
     run_system(&mut state, &world, Tick::new(DAY_TICKS));
     assert_eq!(
         state.physical.locations[&site(1)].food_stock,
@@ -605,7 +682,7 @@ fn the_natural_layer_caps_the_standing_crop_and_never_stocks_it() {
         "JOB-0071: and it may not stock it on the second tick either"
     );
 
-    // A larder above what the land can carry is brought down to the ceiling, once.
+    // 高于土地承载力的储藏室会被一次性压到天花板。
     let capacity = state.physical.locations[&site(1)].food_capacity;
     let output_bp = environment::output_modifier_bp(
         environment::region_environment(&state, region(1)).degradation,
@@ -640,7 +717,7 @@ fn the_natural_layer_caps_the_standing_crop_and_never_stocks_it() {
         "JOB-0071: a second sync at the ceiling changes nothing"
     );
 
-    // Below the ceiling the layer leaves the stock alone, in both directions.
+    // 在天花板以下，自然层两个方向都不动存量。
     let under = Grams::new(ceiling.get() / 3);
     state
         .physical
@@ -683,14 +760,14 @@ fn two_worlds_with_the_same_seed_walk_the_same_nature_history() {
     );
 }
 
-// --- CAP-034: a replayed start is inert ------------------------------------------------------
+// --- CAP-034：重放的开始是惰性的 ------------------------------------------------------
 
-/// A replayed `nature.disaster.start` never opens a second streak and never rewrites the first.
+/// 重放的 `nature.disaster.start` 绝不开启第二条链，也绝不改写第一条。
 ///
-/// This is the property the system-level gate and the log fold both protect: the gate stops the
-/// system from emitting a duplicate, and the fold stops a duplicate -- however it arrived -- from
-/// changing what the world believes is running. Feeding the log directly is the only way to test
-/// the second half, because the system cannot produce the input that would break it.
+/// 这正是系统级门与日志折叠共同保护的性质：门阻止
+/// 系统发出重复，而折叠阻止重复——无论它怎么来的——
+/// 改变世界认为正在运行的东西。直接喂日志是测试
+/// 后半部分的唯一办法，因为系统造不出会破坏它的输入。
 #[test]
 fn a_replayed_disaster_start_does_not_open_a_second_streak() {
     use world_domain::{EventActor, KindId, Payload, Stage, SystemId};

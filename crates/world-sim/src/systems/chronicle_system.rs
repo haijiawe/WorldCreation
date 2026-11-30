@@ -1,50 +1,50 @@
-//! One structured digest of the tick that just happened.
+//! 刚刚发生的那个 tick 的一份结构化 digest。
 //!
-//! [`ChronicleSystem`] runs last-but-one in [`Stage::CommitFacts`] and appends **at most one**
-//! event per tick: a [`crate::systems::narrative_system::EVENT_KIND_TICK_DIGEST`] envelope
-//! whose payload is a handful of little-endian integers — how many beings are alive, how many
-//! were born, how many died, how many proposals were accepted.
+//! [`ChronicleSystem`] 在 [`Stage::CommitFacts`] 中倒数第二个运行，每 tick 追加**至多一条**
+//! 事件：一个 [`crate::systems::narrative_system::EVENT_KIND_TICK_DIGEST`] envelope，
+//! 其 payload 是几个小端整数——多少 being 活着、多少出生、多少死亡、
+//! 多少 proposal 被接受。
 //!
-//! # No prose
+//! # 没有散文
 //!
-//! The digest carries no sentences. A chronicle that wrote prose would have to generate it
-//! from a model, which would put a network call inside the tick and make the run
-//! non-reproducible; it would also make the event stream a text product instead of a fact
-//! stream. Numeric fields can be re-rendered into any language by a projection, and two runs
-//! of the same seed stay byte-identical.
+//! digest 不携带句子。一个写散文的编年史将不得不从模型生成它，
+//! 那会把一次网络调用放进 tick 内部，使运行不可复现；也会让事件流
+//! 变成文本产品而不是事实流。数值字段可以被投影重新渲染成任何语言，
+//! 而同一 seed 的两次运行仍保持字节一致。
+//! 而同一 seed 的两次运行仍保持字节一致。
 //!
-//! # At most one per tick
+//! # 每 tick 至多一条
 //!
-//! [`crate::systems::narrative_system`] (id `6`) already appends one
-//! `narrative.tick_digest` per tick — its payload is `tick ‖ observed-event-count`. Two
-//! systems emitting the same kind on the same tick would make "the digest for tick N"
-//! ambiguous, so this system **defers to the base narrative digest** when it is present: it
-//! looks for an event of that kind among the events already committed in this tick (the
-//! driver hands exactly those to [`SystemContext::events`]) and returns without emitting
-//! anything when it finds one.
+//! [`crate::systems::narrative_system`]（id `6`）已经每 tick 追加一条
+//! `narrative.tick_digest`——它的 payload 是 `tick ‖ observed-event-count`。两个
+//! 系统在同一 tick 发出同一 kind，会让「tick N 的 digest」变得含混，
+//! 因此本系统在存在基叙事 digest 时**让位于它**：
+//! 它在本次 tick 已提交的事件中查找该 kind 的事件
+//! （驱动方交给 [`SystemContext::events`] 的正是这些），找到时便直接返回、
+//! 不发出任何东西。
 //!
-//! The two behaviours that follow are both wanted:
+//! 随之而来的两种行为都是想要的：
 //!
-//! * in the shipped registry, tick 0 already has the base digest, so the event stream keeps
-//!   exactly one digest per tick — the invariant, not a duplicate;
-//! * in a registry without [`crate::systems::narrative_system`] (a lean kernel, an embedding
-//!   that only wants counts), this system is the one that supplies the digest, so the stream
-//!   is never silent.
+//! * 在出货的注册表中，tick 0 已有基础 digest，因此事件流保持
+//!   每 tick 恰好一份 digest——这是不变量，而不是重复；
+//! * 在没有 [`crate::systems::narrative_system`] 的注册表中（精简内核、
+//!   只想要计数的嵌入场景），本系统就是提供 digest 的那一个，因此事件流
+//!   永远不会沉默。
 //!
-//! Ordering makes it deterministic: both systems are in `CommitFacts` and the registry sorts
-//! by `(stage, id)`, so `6` always lands before `16` and the deferral always sees the same
+//! 排序使它确定：两个系统都在 `CommitFacts` 中，而注册表按
+//! `(stage, id)` 排序，因此 `6` 总是排在 `16` 之前，让位判断总是看到同样的
 //! stream.
 //!
-//! # Births and deaths are counted from their events
+//! # 出生与死亡都从它们的事件中计数
 //!
-//! The counts are taken from the event stream — `being.born` and `being.died` — because the
-//! state records neither a birth tick nor a death tick: [`crate::state::Being`] has an
-//! `alive` flag and no timestamp, so "how many died *on this tick*" cannot be read off the
-//! snapshot. Both kinds have a producer since JOB-0014: `population_system` appends
-//! `being.born` next to the `AddBeing` it emits, and `needs_system` appends `being.died` at
-//! the one place that flips `alive` to false. The payload layout did not have to change for
-//! that — it was sized for these counters on day one, which is exactly why adding the
-//! producers was not a wire-format change.
+//! 计数取自事件流——`being.born` 与 `being.died`——因为
+//! 状态既不记录出生 tick 也不记录死亡 tick：[`crate::state::Being`] 只有一个
+//! `alive` 标志而没有时间戳，因此「*在这个 tick 上*有多少死亡」无法从
+//! 快照读出。两种 kind 自 JOB-0014 起都有生产者：`population_system`
+//! 在它发出的 `AddBeing` 旁边追加 `being.born`，而 `needs_system` 在
+//! 把 `alive` 翻为 false 的那一处追加 `being.died`。为此 payload 布局
+//! 不必改变——它在第一天就按这些计数器留好了尺寸，这正是
+//! 添加生产者不算 wire 格式变更的原因。
 
 use world_domain::{
     EntityId, EventActor, KindId, Payload, Stage, StateLens, SystemId, SystemMetaDescriptor,
@@ -56,10 +56,10 @@ use crate::state::WorldState;
 use crate::system::{System, SystemContext};
 use crate::systems::narrative_system::EVENT_KIND_TICK_DIGEST;
 
-/// The id of this system: `16`.
+/// 本系统的 id：`16`。
 pub const SYSTEM_ID: SystemId = SystemId::new(16);
 
-/// Declares what this system reads, writes and how often it runs.
+/// 声明本系统读什么、写什么，以及多久运行一次。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::CommitFacts,
@@ -70,27 +70,27 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// The event kind a birth is recorded under.
+/// 出生被记录在哪个事件 kind 下。
 ///
 /// Produced by [`crate::systems::population_system`], one event per newborn, subject = the
-/// birth location (the newborn does not exist yet in the pre-tick state).
+/// 出生地点（新生儿在 tick 前的状态中尚不存在）。
 pub const EVENT_KIND_BEING_BORN: &str = "being.born";
 
-/// The event kind a death is recorded under.
+/// 死亡被记录在哪个事件 kind 下。
 ///
-/// Produced by [`crate::systems::needs_system`], at the one place in the crate that flips
+/// 由 [`crate::systems::needs_system`] 产生，位于 crate 中把 `alive`
 /// `Being::alive` to false, subject = the being that died.
 pub const EVENT_KIND_BEING_DIED: &str = "being.died";
 
-/// The size of the digest payload in bytes: `tick(8) alive(4) births(4) deaths(4) accepted(4)`.
+/// digest payload 的字节大小：`tick(8) alive(4) births(4) deaths(4) accepted(4)`。
 pub const DIGEST_PAYLOAD_LEN: usize = 24;
 
-/// Appends the one structured digest of the tick.
+/// 追加本 tick 的那一份结构化 digest。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ChronicleSystem;
 
 impl ChronicleSystem {
-    /// Creates the system. It holds no state; the world state carries everything.
+    /// 创建本系统。它不持有状态；一切都由世界状态携带。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -102,15 +102,15 @@ impl System for ChronicleSystem {
         &META
     }
 
-    /// Appends the digest unless one of this kind already landed this tick.
+    /// 追加 digest，除非本 tick 已有同 kind 的事件落地。
     ///
     /// # Errors
     ///
-    /// Returns [`SystemError::InvalidChange`] when the kind tag cannot be constructed, which
-    /// would mean a compile-time constant stopped being a valid kind — a bug, not input.
+    /// 当 kind 标签无法构造时返回 [`SystemError::InvalidChange`]，那将
+    /// 意味着某个编译期常量不再是合法 kind——这是 bug，而不是输入。
     fn run(&self, cx: &SystemContext<'_>, out: &mut ChangeSet) -> Result<(), SystemError> {
-        // `cx.events` is exactly the events committed on this tick, so this is the "already
-        // digested?" question and not a scan over history.
+        // `cx.events` 正是本 tick 已提交的事件，因此这是「是否已被
+        // digest 过？」的问题，而不是对历史的扫描。
         if cx
             .events
             .iter()
@@ -139,20 +139,20 @@ impl System for ChronicleSystem {
     }
 }
 
-/// The fixed-width digest record for the tick `cx` belongs to.
+/// `cx` 所属 tick 的定宽 digest 记录。
 ///
-/// This is the **one** encoder of the digest layout, shared by both producers so the two can
-/// never drift apart: [`ChronicleSystem`] emits it directly, and
-/// [`crate::systems::narrative_system`] — which wins in the shipped registry — emits the very
-/// same bytes. The layout is:
+/// 这是 digest 布局的**唯一**编码器，由两个生产者共用，因此它们
+/// 永远不会彼此漂移：[`ChronicleSystem`] 直接发出它，而
+/// [`crate::systems::narrative_system`]——在出货注册表中胜出的那个——发出完全
+/// 相同的字节。布局是：
 ///
 /// ```text
 /// tick(8) ‖ alive(4) ‖ births(4) ‖ deaths(4) ‖ accepted(4)
 /// ```
 ///
-/// all little-endian, `births` and `deaths` counted from the `being.born` and `being.died`
-/// events committed this tick (those are the only place the count exists: a
-/// [`crate::state::Being`] carries an `alive` flag and no timestamp).
+/// 全部小端，`births` 与 `deaths` 从本 tick 已提交的 `being.born` 与 `being.died`
+/// 事件中计数（那是计数唯一存在的地方：一个
+/// [`crate::state::Being`] 携带 `alive` 标志而没有时间戳）。
 pub(crate) fn digest_payload(cx: &SystemContext<'_>) -> Vec<u8> {
     let mut payload = Vec::with_capacity(DIGEST_PAYLOAD_LEN);
     payload.extend_from_slice(&cx.tick.get().to_le_bytes());
@@ -164,7 +164,7 @@ pub(crate) fn digest_payload(cx: &SystemContext<'_>) -> Vec<u8> {
     payload
 }
 
-/// Living beings in the world right now.
+/// 此刻世界中活着的 being。
 #[must_use]
 pub fn alive_count(state: &WorldState) -> usize {
     state
@@ -175,7 +175,7 @@ pub fn alive_count(state: &WorldState) -> usize {
         .count()
 }
 
-/// How many events of `kind` landed this tick.
+/// 本 tick 落地的 `kind` 事件有多少条。
 fn count_kind(cx: &SystemContext<'_>, kind: &str) -> u32 {
     count_u32(
         cx.events
@@ -185,17 +185,17 @@ fn count_kind(cx: &SystemContext<'_>, kind: &str) -> u32 {
     )
 }
 
-/// Saturating `usize` to `u32`, so a payload field can never wrap.
+/// 把 `usize` 饱和转换为 `u32`，因此 payload 字段永远不会回绕。
 fn count_u32(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)
 }
 
-/// The entity the digest event is filed against.
+/// digest 事件被归档到哪个实体上。
 ///
-/// Mirrors [`crate::systems::narrative_system`]: the digest is about the world as a whole and
-/// an event needs *some* subject, so the most specific one that exists is used — planet, then
-/// region, then location, then being. A world with none of those (a default state) has
-/// nothing to digest and no valid subject, so it gets no event.
+/// 与 [`crate::systems::narrative_system`] 一致：digest 关于整个世界，
+/// 而事件需要*某个*主体，因此取存在的最具体的一个——行星，然后
+/// 地区，然后地点，然后 being。一个没有其中任何一项的世界（默认状态）
+/// 没有可 digest 的东西，也没有合法主体，因此它得不到事件。
 fn digest_subject(state: &WorldState) -> Option<EntityId> {
     state
         .physical

@@ -1,0 +1,1 @@
+worldctl: could not open the world: snapshot schema 37 is not supported (supported: up to 38)

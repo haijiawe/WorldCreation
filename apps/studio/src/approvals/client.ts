@@ -1,77 +1,77 @@
 /**
- * Transport for the approval queue (`approval_submit` / `approval_list` / `approval_decide`,
+ * 审批队列的传输层（`approval_submit` / `approval_list` / `approval_decide`，
  * JOB-0061).
  *
- * # Why this is its own module
+ * # 为什么这是独立模块
  *
- * An approval is not world state and not a projection: it lives in
- * `<data_dir>/agent/` 下的审批数据库, it belongs to the *process* rather than to one world, and the
- * command that reads it (`approval_list`) takes no `world_id` at all. Folding it into the
- * projection client would have claimed it was a view of a selected world, which it is not.
+ * 审批不是世界状态也不是投影：它位于
+ * `<data_dir>/agent/` 下的审批数据库, it belongs to the *process* rather than to one 世界, and the
+ * 读取它的命令（`approval_list`）根本不带 `world_id`。把它折进
+ * 投影客户端，就等于声称它是某个选中世界的视图，而它不是。
  *
- * # The one invariant this module exists to protect
+ * # 本模块存在所保护的唯一不变量
  *
- * **A queued approval is not a grant.** The queue records an operator's answer; turning that
- * answer into permission is a separate `AgentRuntime::grant_approval` call that this UI can
- * neither make nor see. Two consequences are enforced here, at the transport boundary, rather
- * than left to a component to remember:
+ * **入队的审批不是授予。** 队列记录操作员的回答；把这个
+ * 回答变成权限是另一次 `AgentRuntime::grant_approval` 调用，本 UI 既无法
+ * 发起也无法看到。有两个后果在传输边界强制执行，而不是
+ * 留给组件去记住：
  *
- *   1. `submit` may only answer `pending`. A host that answered `approved` (or `denied`) to a
- *      fresh submission has either granted by fiat or mis-addressed the reply, and either way the
- *      page must not report it as a queued request.
- *   2. `decide` may only answer the state that was asked for: `approved` for `approve`,
- *      `denied` for `deny`. A denial that came back `approved` is the exact failure mode the
- *      security doc forbids, so it is a decode error here instead of a row that reads as
+ *   1. `submit` 只能回答 `pending`。宿主若对新提交回答 `approved`（或 `denied`），
+ *      要么是按敕令授予，要么是把回复投错了地址，无论哪种，
+ *      页面都不得把它报告为已入队请求。
+ *   2. `decide` 只能回答所请求的状态：`approve` 对应 `approved`，
+ *      `deny` 对应 `denied`。拒绝却返回 `approved` 正是安全文档
+ *      禁止的失败模式，所以这里把它当作解码错误，而不是一条读起来像
  *      permission.
  *
- * # Wire shape (hand-written on purpose)
+ * # 线格式形状（有意手写）
  *
- * The approval DTOs are deliberately absent from `packages/contracts` (that package is generated
- * from a frozen type list and `just check-generated` must stay byte-identical), so — exactly as
- * JOB-0025 did for the narrative batch and JOB-0027 for the cards — the shapes are declared here
- * and validated at runtime. A drift between Rust and TypeScript surfaces as a decode failure
- * instead of a panel that quietly shows the wrong text.
+ * 审批 DTO 有意不在 `packages/contracts` 中（那个包由冻结的
+ * 类型列表生成，`just check-generated` 必须保持逐字节一致），所以——正如
+ * JOB-0025 对叙事批次、JOB-0027 对卡片所做的——形状在这里声明
+ * 并在运行时校验。Rust 与 TypeScript 的漂移会表现为解码失败，
+ * 而不是一个悄悄显示错误文本的面板。
  *
  *   approval_submit(request)   -> ApprovalDecisionDto
  *   approval_list(limit)       -> ApprovalBatch
  *   approval_decide(request)   -> ApprovalDecisionDto
  *
- * Every field is snake_case on the wire: the host declares these structs with plain
- * `#[derive(Serialize, Deserialize)]` and the commands themselves with
- * `rename_all = "snake_case"`, so `granted_at` / `decided_at` / `audit_total` are the real names.
- * `request` is a *struct parameter*, so it travels nested: `invoke(cmd, { request: {...} })`.
+ * 线上每个字段都是 snake_case：宿主用普通
+ * `#[derive(Serialize, Deserialize)]` 声明这些结构体，命令本身用
+ * `rename_all = "snake_case"`，所以 `granted_at` / `decided_at` / `audit_total` 才是真实名字。
+ * `request` 是*结构体参数*，所以嵌套传输：`invoke(cmd, { request: {...} })`。
  */
 import { invoke } from '@tauri-apps/api/core';
 
-/** The submit command (host `approval_submit`, CAP-075). */
+/** 提交命令（宿主 `approval_submit`，CAP-075）。 */
 export const SUBMIT_APPROVAL_COMMAND = 'approval_submit';
 
-/** The list command (host `approval_list`, CAP-075). */
+/** 列表命令（宿主 `approval_list`，CAP-075）。 */
 export const LIST_APPROVALS_COMMAND = 'approval_list';
 
-/** The decide command (host `approval_decide`, CAP-075). */
+/** 裁决命令（宿主 `approval_decide`，CAP-075）。 */
 export const DECIDE_APPROVAL_COMMAND = 'approval_decide';
 
 /**
- * How many rows a page asks for when the caller names no limit.
+ * 调用方未指定上限时，一页请求多少行。
  *
- * The host's own default is `DEFAULT_APPROVAL_LIMIT = 200` and its ceiling is
- * `MAX_APPROVAL_LIMIT = 1000`; asking for exactly the host default would make "the page shows
- * 200" indistinguishable from "the request never carried a limit". 50 is small enough that
- * `truncated` is a live signal on a busy queue and large enough to cover normal use, and it is
- * spelled here rather than left to the host so the page and its tests agree on the number.
+ * 宿主自己的默认是 `DEFAULT_APPROVAL_LIMIT = 200`，上限是
+ * `MAX_APPROVAL_LIMIT = 1000`；正好请求宿主默认值会让“页面显示
+ * 200 行”与“请求从未携带上限”无法区分。50 小到让
+ * `truncated` 在繁忙队列上仍是有效信号，又大到足以覆盖常规使用，而且它在这里
+ * 写明而不是留给宿主，好让页面和它的测试就这个数字达成一致。
  */
 export const DEFAULT_APPROVAL_LIMIT = 50;
 
-/** The host's ceiling (`MAX_APPROVAL_LIMIT`); a larger request is clamped, not refused. */
+/** 宿主的上限（`MAX_APPROVAL_LIMIT`）；更大的请求会被裁剪，而不是被拒绝。 */
 export const MAX_APPROVAL_LIMIT = 1000;
 
 /**
- * The seven tool names the queue accepts.
+ * 队列接受的七个工具名。
  *
- * Frozen in `app-api` (`APPROVAL_TOOL_NAMES`) because `Approval::tool` is `&'static str`: a name
- * outside this list is refused with `details.reason = "unknown-tool"`, so the form offers the list
- * instead of letting a typo become a round-trip.
+ * 冻结在 `app-api`（`APPROVAL_TOOL_NAMES`）中，因为 `Approval::tool` 是 `&'static str`：
+ * 列表之外的名字会以 `details.reason = "unknown-tool"` 被拒，所以表单提供列表，
+ * 而不是让一次笔误变成一次往返。
  */
 export const APPROVAL_TOOLS = [
   'echo',
@@ -83,17 +83,17 @@ export const APPROVAL_TOOLS = [
   'fetch_url',
 ] as const;
 
-/** The two scope words `app-api::parse_scope` accepts, hand-matched on the host. */
+/** `app-api::parse_scope` 接受的两种作用域词，在宿主上手工对齐。 */
 export const APPROVAL_SCOPES = ['one_shot', 'repeating'] as const;
 
-/** The four lifecycle states (`ApprovalRequestState::as_str`). `pending` is the only movable one. */
+/** 四种生命周期状态（`ApprovalRequestState::as_str`）。只有 `pending` 可以流动。 */
 export const APPROVAL_STATES = ['pending', 'approved', 'denied', 'expired'] as const;
 
 /**
- * The six denial reasons (`DenialReason::code`), in the host's declaration order.
+ * 六个拒绝原因（`DenialReason::code`），按宿主的声明顺序。
  *
- * Closed on purpose: a denial must say *why*, and a free-text reason would not be greppable six
- * months later. The panel offers exactly these words.
+ * 有意封闭：拒绝必须说明*为什么*，自由文本原因六个月后
+ * 就没法 grep。面板恰好提供这些词。
  */
 export const DENIAL_REASONS = [
   'approval_operator_declined',
@@ -111,41 +111,41 @@ export type DenialReason = (typeof DENIAL_REASONS)[number];
 export type Decision = 'approve' | 'deny';
 
 /**
- * The longest justification the queue accepts, in UTF-8 bytes (`MAX_NOTE_BYTES`).
+ * 队列接受的最长理由，以 UTF-8 字节计（`MAX_NOTE_BYTES`）。
  *
- * Bytes, not characters: the host counts `note.as_bytes().len()`, so a Chinese note is roughly
- * three bytes per character and a character-based `maxLength` would let the form submit something
- * the host refuses.
+ * 是字节不是字符：宿主数的是 `note.as_bytes().len()`，所以一条中文备注
+ * 每字符约三字节，而按字符计的 `maxLength` 会让表单提交宿主会拒绝的东西。
+ * 宿主会拒绝。
  */
 export const MAX_NOTE_BYTES = 512;
 
-/** One queued request, exactly as `approval_list` serialises it. */
+/** 一条排队请求，与 `approval_list` 序列化出的内容完全一致。 */
 export interface ApprovalRequest {
   readonly id: number;
   readonly tool: string;
   readonly scope: string;
   readonly granted_at: number;
   readonly expires_at: number;
-  /** One of `APPROVAL_STATES`; the decoder refuses anything else. */
+  /** `APPROVAL_STATES` 之一；解码器拒绝其他任何值。 */
   readonly state: ApprovalState;
   /**
-   * When the request left `pending`: set by a decision *or* by expiry.
+   * 请求何时离开 `pending`：由裁决*或*由过期设置。
    *
-   * An `expired` row therefore carries a `decided_at` and no `denial` — the clock decided it, not
-   * an operator. `null` exactly while `pending`.
+   * 因此 `expired` 行带 `decided_at` 而没有 `denial`——是时钟决定的，
+   * 不是操作员。仅在 `pending` 期间为 `null`。
    */
   readonly decided_at: number | null;
-  /** The denial reason word, non-null exactly for `denied` rows. */
+  /** 拒绝原因词，仅在 `denied` 行上非空。 */
   readonly denial: string | null;
-  /** The free text the operator is being asked about (`note`, ≤ `MAX_NOTE_BYTES`). */
+  /** 正在向操作者询问的自由文本（`note`，≤ `MAX_NOTE_BYTES`）。 */
   readonly note: string;
 }
 
 /**
- * One page of the queue.
+ * 队列的一页。
  *
- * `total` / `pending` / `audit_total` count the *whole* queue and deliberately do not move with
- * `limit`, so a page of 2 rows out of 40 still says "40". `truncated` is the host's own
+ * `total` / `pending` / `audit_total` 统计*整个*队列，且有意不随
+ * `limit` 变动，所以 40 行中的 2 行一页仍然说 "40"。`truncated` 是宿主自己的
  * `rows.len() < total`.
  */
 export interface ApprovalBatch {
@@ -156,7 +156,7 @@ export interface ApprovalBatch {
   readonly truncated: boolean;
 }
 
-/** What a submit or a decide answers: one row's new state plus the queue's counters. */
+/** submit 或 decide 的回答：一行的新状态加上队列的计数器。 */
 export interface ApprovalDecision {
   readonly id: number;
   readonly state: ApprovalState;
@@ -164,11 +164,11 @@ export interface ApprovalDecision {
   readonly total: number;
   readonly pending: number;
   readonly audit_total: number;
-  /** How many requests the queue found expired at the moment of the call. */
+  /** 调用那一刻队列发现已过期的请求数。 */
   readonly expired: number;
 }
 
-/** What a caller asks to queue. camelCase here, snake_case on the wire. */
+/** 调用方请求入队的内容。这里用 camelCase，上报格式用 snake_case。 */
 export interface ApprovalSubmitInput {
   readonly tool: string;
   readonly scope: string;
@@ -177,28 +177,28 @@ export interface ApprovalSubmitInput {
   readonly note: string;
 }
 
-/** What a caller asks to decide. `at` is the tick the decision is recorded at. */
+/** 调用方请求裁决的内容。`at` 是记录该裁决的 tick。 */
 export interface ApprovalDecideInput {
   readonly id: number;
   readonly decision: Decision;
   readonly at: number;
-  /** Required for `deny`, refused by the host for `approve`. */
+  /** `deny` 时必填，`approve` 时宿主会拒绝。 */
   readonly reason?: string;
 }
 
-/** What a caller asks to read. */
+/** 调用方请求读取的内容。 */
 export interface ApprovalListOptions {
   readonly limit?: number;
 }
 
-/** The seam every approval panel and test uses; production is one `invoke` per call. */
+/** 每个审批面板和测试都使用的接缝；生产实现每次调用一次 `invoke`。 */
 export interface ApprovalClient {
   submit(input: ApprovalSubmitInput): Promise<ApprovalDecision>;
   list(options?: ApprovalListOptions): Promise<ApprovalBatch>;
   decide(input: ApprovalDecideInput): Promise<ApprovalDecision>;
 }
 
-/** A payload that does not match the frozen shape above. */
+/** 与上面冻结的形状不匹配的 payload。 */
 export class ApprovalDecodeError extends Error {
   constructor(message: string) {
     super(message);
@@ -206,7 +206,7 @@ export class ApprovalDecodeError extends Error {
   }
 }
 
-/** A request the client refused before it left the page. */
+/** 客户端在请求离开页面之前就拒绝的请求。 */
 export class ApprovalRequestError extends Error {
   constructor(message: string) {
     super(message);
@@ -215,11 +215,11 @@ export class ApprovalRequestError extends Error {
 }
 
 /**
- * Reads a tick or a count.
+ * 读取一个 tick 或一个计数。
  *
- * `app-api` serialises `u64` as a JSON number, so anything past `Number.MAX_SAFE_INTEGER` cannot be
- * compared exactly. Refusing it is the honest answer: a tick that silently rounded could compare
- * "inside the window" for a request that expired.
+ * `app-api` 把 `u64` 序列化为 JSON 数字，所以超过 `Number.MAX_SAFE_INTEGER` 的任何值都无法
+ * 精确比较。拒绝它是诚实的答案：悄悄取整的 tick 可能对一个已过期的
+ * 请求比较出“在窗口内”。
  */
 function readU64(record: Record<string, unknown>, key: string, path: string): number {
   const value = record[key];
@@ -282,7 +282,7 @@ function requireRecord(value: unknown, what: string): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-/** Reads the `state` word, refusing anything the queue cannot have produced. */
+/** 读取 `state` 词，拒绝队列不可能产生的任何值。 */
 export function readApprovalState(
   record: Record<string, unknown>,
   path: string,
@@ -297,15 +297,15 @@ export function readApprovalState(
 }
 
 /**
- * Decodes one row and checks that its four state-carrying fields agree.
+ * 解码一行并检查它四个携带状态的字段是否一致。
  *
- * The checks are the queue's own invariant restated where a lie would reach the screen:
+ * 这些检查是队列自身不变量的重述，放在谎言会抵达屏幕的地方：
  *
- *   * `pending` has no decision and no denial — a pending row that already carries a decision
- *     would let the page show "approved" for something nobody answered;
- *   * `approved` / `denied` / `expired` all carry `decided_at` (expiry stamps it too);
- *   * only `denied` carries a denial reason, and it must carry one — "denied" without a reason is
- *     not an explanation the operator can act on, which is why the host makes it mandatory.
+ *   * `pending` 没有裁决也没有拒绝——一个已带裁决的 pending 行
+ *     会让页面对无人回答的事显示 "approved"；
+ *   * `approved` / `denied` / `expired` 都带 `decided_at`（过期也会打上）；
+ *   * 只有 `denied` 带拒绝原因，而且必须带一个——“拒绝”而没有原因
+ *     不是操作员能据此行动的说明，这就是宿主强制要求它的理由。
  */
 export function parseApprovalRequest(value: unknown, path: string): ApprovalRequest {
   const record = requireRecord(value, path);
@@ -348,11 +348,11 @@ export function parseApprovalRequest(value: unknown, path: string): ApprovalRequ
 }
 
 /**
- * Decodes one page and checks the counts against the rows.
+ * 解码一页并对照行检查计数。
  *
- * `truncated` is not trusted as a label: it is recomputed as `rows.length < total`, which is how
- * `app-api` fills it. A page whose flag disagrees with its own numbers is a payload where at least
- * one of "N total" and "M shown" is wrong, and the panel's headline would repeat the mistake.
+ * `truncated` 不作为标签被信任：它按 `rows.length < total` 重算，这正是
+ * `app-api` 填充它的方式。标志与自己数字矛盾的页面，是一个至少
+ * “共 N 条”和“显示 M 条”之一有错的 payload，而面板标题会重复这个错误。
  */
 export function parseApprovalBatch(value: unknown): ApprovalBatch {
   const record = requireRecord(value, 'approval batch');
@@ -391,7 +391,7 @@ export function parseApprovalBatch(value: unknown): ApprovalBatch {
   return { rows, total, pending, audit_total: auditTotal, truncated };
 }
 
-/** Decodes one submit/decide answer. */
+/** 解码一个 submit/decide 回答。 */
 export function parseApprovalDecision(value: unknown): ApprovalDecision {
   const record = requireRecord(value, 'approval decision');
   const state = readApprovalState(record, 'approval decision');
@@ -430,11 +430,11 @@ export function parseApprovalDecision(value: unknown): ApprovalDecision {
 }
 
 /**
- * Refuses a limit the host would have to clamp or invent.
+ * 拒绝一个宿主将不得不钳制或凭空发明的上限。
  *
- * `None`/`0` both mean "the host default" on the Rust side, and a value past 1000 is clamped —
- * both silently change what the caller asked for. The page passes an explicit positive limit, so a
- * zero or a negative number here is a bug in the caller, not a user gesture to absorb.
+ * `None`/`0` 在 Rust 侧都表示“宿主默认值”，超过 1000 的值被钳制——
+ * 两者都悄悄改变了调用方所要求的东西。页面传显式正数上限，所以
+ * 这里的零或负数属于调用方 bug，而不是要吞下的用户手势。
  */
 function requireLimit(limit: number | undefined): number {
   if (limit === undefined) {
@@ -448,17 +448,17 @@ function requireLimit(limit: number | undefined): number {
   return Math.min(limit, MAX_APPROVAL_LIMIT);
 }
 
-/** UTF-8 byte length, so a note limit counted in bytes is enforced in bytes. */
+/** UTF-8 字节长度，这样按字节计数的 note 上限就按字节执行。 */
 export function noteByteLength(note: string): number {
   return new TextEncoder().encode(note).length;
 }
 
 /**
- * Validates a submission against the rules the host enforces, before any `invoke`.
+ * 在发出任何 `invoke` 之前，按宿主执行的规则校验一次提交。
  *
- * The host is still the authority — it validates everything again — but a window the page can
- * already see is closed should not become a round-trip: the refusal comes back as an
- * `INVALID_ARGUMENT` with a correlation id when the answer was available in the form.
+ * 宿主仍是权威——它会再次校验一切——但页面已经能
+ * 看到的窗口不该变成一次往返：当答案本可在表单中得到时，
+ * 拒绝会以带关联 id 的 `INVALID_ARGUMENT` 返回。
  */
 function buildSubmitRequest(input: ApprovalSubmitInput): Record<string, unknown> {
   if (!(APPROVAL_TOOLS as readonly string[]).includes(input.tool)) {
@@ -489,8 +489,8 @@ function buildSubmitRequest(input: ApprovalSubmitInput): Record<string, unknown>
   }
 
   return {
-    // snake_case on the wire: the host declares this struct without a serde rename and the
-    // command with `rename_all = "snake_case"`. Camel-case keys would arrive as missing fields.
+    // 线上 snake_case：宿主声明这个结构体时没有 serde rename，
+    // 命令用 `rename_all = "snake_case"`。驼峰键会以缺失字段的形式到达。
     request: {
       tool: input.tool,
       granted_at: input.grantedAt,
@@ -502,11 +502,11 @@ function buildSubmitRequest(input: ApprovalSubmitInput): Record<string, unknown>
 }
 
 /**
- * Validates a decision, and keeps the reason on the side the host requires it.
+ * 校验一次裁决，并把原因留在宿主要求的那一侧。
  *
- * `reason` is omitted (not `null`) for `approve`: the host's field is `Option<String>` and passes
- * `Some(reason)` straight to the queue, which refuses `UnexpectedReason` for an approval. Sending a
- * present-but-null value would be a decode error rather than "no reason".
+ * 对 `approve` 省略 `reason`（而不是 `null`）：宿主字段是 `Option<String>` 并
+ * 把 `Some(reason)` 直接传给队列，而队列对批准拒绝 `UnexpectedReason`。发送
+ * 存在但为 null 的值会成为解码错误，而不是“没有原因”。
  */
 function buildDecideRequest(input: ApprovalDecideInput): Record<string, unknown> {
   if (!Number.isSafeInteger(input.id) || input.id < 0) {
@@ -540,16 +540,16 @@ function buildDecideRequest(input: ApprovalDecideInput): Record<string, unknown>
   return { request };
 }
 
-/** Production client: one `invoke`, one strict decode, and the two grant-safety cross-checks. */
+/** 生产客户端：一次 `invoke`、一次严格解码，以及两处授权安全交叉校验。 */
 export function createTauriApprovalClient(): ApprovalClient {
   return {
     async submit(input) {
       const payload = buildSubmitRequest(input);
       const raw = await invoke<unknown>(SUBMIT_APPROVAL_COMMAND, payload);
       const answer = parseApprovalDecision(raw);
-      // The invariant, checked where it can still be refused: a submission joins the queue and
-      // waits. An answer that says otherwise is not a queued request, and reporting it as one
-      // would be the exact "queued looks like granted" defect this panel exists to prevent.
+      // 不变量，在它仍可被拒的地方检查：一次提交加入队列并
+      // 等待。说法不同的回答不是入队请求，把它报告为入队
+      // 正是这个面板要防止的“入队看起来像已授予”缺陷。
       if (answer.state !== 'pending') {
         throw new ApprovalDecodeError(
           `approval_submit answered state=${answer.state} for a new request: queueing never grants, so only pending is possible`,
@@ -575,9 +575,9 @@ export function createTauriApprovalClient(): ApprovalClient {
       }
       const expected: ApprovalState = input.decision === 'approve' ? 'approved' : 'denied';
       if (answer.state !== expected) {
-        // A denied decision must never be reported as allowed. Comparing the state to the
-        // decision — rather than to "not pending" — is what makes an `approved` answer to a
-        // `deny` loud instead of a row that reads as permission.
+        // 被拒绝的裁决绝不能报告为允许。把状态与
+        // 裁决比较——而不是与“不是 pending”比较——正是让对
+        // `deny` 返回 `approved` 变得响亮，而不是读起来像权限的原因。
         throw new ApprovalDecodeError(
           `approval_decide was asked to ${input.decision} request ${String(input.id)} but answered state=${answer.state}: a decision may only produce its own outcome`,
         );
@@ -587,34 +587,34 @@ export function createTauriApprovalClient(): ApprovalClient {
   };
 }
 
-/** Deterministic data for the stub client; in memory only, never a real queue. */
+/** stub 客户端的确定性数据；仅存在内存中，永远不是真实队列。 */
 export interface StubApprovalData {
   readonly rows?: readonly ApprovalRequest[];
-  /** Answers for `list`, in call order; the last one repeats. */
+  /** `list` 的回答，按调用顺序排列；最后一个会重复使用。 */
   readonly batches?: readonly ApprovalBatch[];
-  /** Thrown instead of answering `list`. */
+  /** 抛出而非回答 `list`。 */
   readonly listError?: unknown;
-  /** Thrown instead of answering `submit`. */
+  /** 抛出而非回答 `submit`。 */
   readonly submitError?: unknown;
-  /** Thrown instead of answering `decide`. */
+  /** 抛出而非回答 `decide`。 */
   readonly decideError?: unknown;
   /**
-   * The answer a successful submit produces.
+   * 成功提交产生的答案。
    *
-   * Never fabricated: a stub that invented `{ id: 1, state: 'pending' }` would let a panel test
-   * pass against a shape the host never sends, so the caller supplies it — the same discipline
-   * `createStubCardsClient` follows for its report.
+   * 从不编造：一个发明 `{ id: 1, state: 'pending' }` 的 stub 会让面板测试
+   * 对着宿主从不发送的形状通过，所以由调用方提供它——与
+   * `createStubCardsClient` 对其报告遵循的同一纪律。
    */
   readonly submitAnswer?: ApprovalDecision;
-  /** The answer a successful decide produces; also never fabricated. */
+  /** 成功 decide 产生的回答；同样从不编造。 */
   readonly decideAnswer?: ApprovalDecision;
 }
 
 /**
- * Test/dev-only client over in-memory rows.
+ * 基于内存行的测试/开发专用客户端。
  *
- * It applies the same request validation and the same two grant-safety cross-checks as the real
- * client, so a component test cannot pass by accepting an answer the production path would refuse.
+ * 它应用与真实客户端相同的请求校验和相同的两项授予安全
+ * 交叉检查，所以组件测试无法靠接受生产路径会拒绝的答案而通过。
  */
 export function createStubApprovalClient(data: StubApprovalData = {}): ApprovalClient {
   let listCalls = 0;

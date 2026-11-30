@@ -1,76 +1,76 @@
-//! The fixed 55-byte snapshot file header.
+//! 固定 55 字节的快照文件头。
 //!
 //! ```text
 //! magic("WCSNAP\0\0") | format_version(u16) | codec(u8) | schema_version(u32)
 //! | payload_hash(32) | payload_len(u64) | payload
 //! ```
 //!
-//! All integers are little-endian, all fields are fixed-width, so the header layout is identical
-//! on every platform (`docs/10-performance-budgets-and-transport.md` §2.3).
+//! 所有整数都是小端，所有字段都是定宽，因此文件头布局在每个平台上都相同
+//! （`docs/10-performance-budgets-and-transport.md` §2.3）。
 //!
-//! Format v1 does not compress: the bytes after the header are the payload itself, so
-//! `file_len = HEADER_LEN + payload_len` (55 + 1024 = 1079 for a 1 KiB payload). Adding a
-//! compressing codec later requires a new `codec` tag, and a `format_version` bump if the
-//! container layout itself changes; `payload_hash` stays blake3 over the uncompressed bytes, so
-//! content identity never depends on the encoding (`docs/05` §9.2, `docs/10` §2.3).
+//! 格式 v1 不压缩：文件头之后的字节就是载荷本身，因此
+//! `file_len = HEADER_LEN + payload_len`（1 KiB 载荷时为 55 + 1024 = 1079）。将来加入
+//! 压缩编解码器需要新的 `codec` 标签；若容器布局本身变化，还要提升 `format_version`；
+//! `payload_hash` 始终是对未压缩字节做 blake3，因此
+//! 内容身份永不依赖编码方式（`docs/05` §9.2、`docs/10` §2.3）。
 
 use crate::codec::Codec;
 use crate::error::{Field, SnapshotError};
 
-/// File magic: `WCSNAP` followed by two NUL bytes.
+/// 文件魔数：`WCSNAP` 后跟两个 NUL 字节。
 pub const MAGIC: [u8; 8] = *b"WCSNAP\0\0";
 
-/// Container format version this build writes and accepts.
+/// 本构建写入并接受的容器格式版本。
 pub const FORMAT_VERSION: u16 = 1;
 
-/// Container format versions this build accepts. Anything else is `VersionUnsupported`.
+/// 本构建接受的容器格式版本。其它版本均为 `VersionUnsupported`。
 pub const FORMAT_VERSIONS: &[u64] = &[FORMAT_VERSION as u64];
 
-/// Size of the fixed header: 8 magic + 2 format + 1 codec + 4 schema + 32 hash + 8 length.
+/// 固定文件头的大小：8 魔数 + 2 格式 + 1 编解码器 + 4 schema + 32 哈希 + 8 长度。
 pub const HEADER_LEN: usize = 8 + 2 + 1 + 4 + 32 + 8;
 
-/// Byte offsets of the header fields, in declaration order.
+/// 文件头各字段的字节偏移，按声明顺序。
 mod offset {
-    /// Offset of `magic`.
+    /// `magic` 的偏移。
     pub(super) const MAGIC: usize = 0;
-    /// Offset of `format_version`.
+    /// `format_version` 的偏移。
     pub(super) const FORMAT_VERSION: usize = 8;
-    /// Offset of `codec`.
+    /// `codec` 的偏移。
     pub(super) const CODEC: usize = 10;
-    /// Offset of `schema_version`.
+    /// `schema_version` 的偏移。
     pub(super) const SCHEMA_VERSION: usize = 11;
-    /// Offset of `payload_hash`.
+    /// `payload_hash` 的偏移。
     pub(super) const PAYLOAD_HASH: usize = 15;
-    /// Offset of `payload_len`.
+    /// `payload_len` 的偏移。
     pub(super) const PAYLOAD_LEN: usize = 47;
-    /// Offset just past the last header field.
+    /// 刚好越过最后一个文件头字段的偏移。
     pub(super) const END: usize = 55;
 }
 
-// Guard the layout table against accidental edits: `HEADER_LEN` and the last offset must agree.
+// 防止布局表被误改：`HEADER_LEN` 与最后的偏移必须一致。
 const _: () = assert!(offset::END == HEADER_LEN);
 
-/// Decoded snapshot header. Cheap to copy; carries content identity, not the payload.
+/// 解码后的快照头。复制开销低；携带内容身份，而非载荷。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SnapshotHeader {
-    /// Container format version stored in the file.
+    /// 文件中保存的容器格式版本。
     pub format_version: u16,
-    /// Payload codec tag.
+    /// 载荷编解码器标签。
     pub codec: Codec,
-    /// Schema version of the (uncompressed) payload.
+    /// （未压缩）载荷的 schema 版本。
     pub schema_version: u32,
-    /// blake3 of the **uncompressed** payload bytes.
+    /// **未压缩**载荷字节的 blake3。
     pub payload_hash: [u8; 32],
-    /// Length of the **uncompressed** payload in bytes.
+    /// **未压缩**载荷的字节长度。
     pub payload_len: u64,
 }
 
 impl SnapshotHeader {
-    /// Build a header for `payload`, computing `payload_hash` and `payload_len` from it.
+    /// 为 `payload` 构造文件头，从中计算 `payload_hash` 与 `payload_len`。
     ///
-    /// The hash is always taken over the uncompressed payload. Format v1 stores it uncompressed,
-    /// so here `payload_len` is both the stored and the hashed length; a future compressing codec
-    /// would keep hashing the uncompressed bytes (`docs/10` §2.3).
+    /// 哈希总是对未压缩载荷计算。格式 v1 原样保存载荷，
+    /// 因此这里 `payload_len` 既是保存长度也是哈希长度；将来若加入压缩编解码器，
+    /// 仍会对未压缩字节做哈希（`docs/10` §2.3）。
     #[must_use]
     pub fn new(codec: Codec, schema_version: u32, payload: &[u8]) -> Self {
         Self {
@@ -82,24 +82,24 @@ impl SnapshotHeader {
         }
     }
 
-    /// Encode the header to its fixed 55-byte form.
+    /// 把文件头编码为其固定 55 字节形式。
     #[must_use]
     pub fn encode(&self) -> [u8; HEADER_LEN] {
         encode_header(self)
     }
 
-    /// Decode and validate a header, requiring at least [`HEADER_LEN`] bytes.
+    /// 解码并校验文件头，要求至少 [`HEADER_LEN`] 字节。
     pub fn decode(bytes: &[u8]) -> Result<Self, SnapshotError> {
         decode_header(bytes)
     }
 
-    /// `payload_hash` as lowercase hex — the identity used in SQLite pointers and logs.
+    /// 小写十六进制的 `payload_hash`——用于 SQLite 指针与日志的身份标识。
     #[must_use]
     pub fn payload_hash_hex(&self) -> String {
         blake3::Hash::from(self.payload_hash).to_hex().to_string()
     }
 
-    /// Require a specific payload codec, e.g. when the reader knows which serializer produced it.
+    /// 要求特定的载荷编解码器，例如读取方知道是哪个序列化器产生的数据时。
     pub fn require_codec(&self, expected: Codec) -> Result<(), SnapshotError> {
         if self.codec == expected {
             Ok(())
@@ -113,7 +113,7 @@ impl SnapshotHeader {
     }
 }
 
-/// Encode a header into its canonical 55-byte representation.
+/// 把文件头编码为规范的 55 字节表示。
 #[must_use]
 pub fn encode_header(header: &SnapshotHeader) -> [u8; HEADER_LEN] {
     let mut out = [0u8; HEADER_LEN];
@@ -128,11 +128,11 @@ pub fn encode_header(header: &SnapshotHeader) -> [u8; HEADER_LEN] {
     out
 }
 
-/// Decode and validate a header from `bytes`.
+/// 从 `bytes` 解码并校验文件头。
 ///
-/// Validation is ordered so the error names the *first* field that cannot be trusted:
-/// magic → format version → codec tag. `schema_version` is validated by the reader, which owns
-/// the list of acceptable payload schemas.
+/// 校验按顺序进行，让错误指出*第一个*不可信的字段：
+/// 魔数 → 格式版本 → 编解码器标签。`schema_version` 由读取方校验，因为它掌握
+/// 可接受载荷 schema 的列表。
 pub fn decode_header(bytes: &[u8]) -> Result<SnapshotHeader, SnapshotError> {
     if bytes.len() < HEADER_LEN {
         return Err(SnapshotError::corrupt(

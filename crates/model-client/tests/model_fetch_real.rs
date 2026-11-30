@@ -1,27 +1,22 @@
-//! End-to-end download of a real, multi-hundred-megabyte model file over
-//! loopback HTTP, including a resumed transfer.
+//! 通过回环 HTTP 对一个真实的、数百兆字节的模型文件做端到端下载，包括断点续传。
 //!
-//! The test is `#[ignore]`d because it needs a model file that is not part of
-//! the repository and because it moves half a gigabyte through the loopback
-//! interface: a normal `cargo test` run must stay fast and must not depend on
-//! what happens to be on the developer's disk. Run it explicitly with
+//! 该测试标有 `#[ignore]`，因为它需要一个并不在仓库中的模型文件，而且它要
+//! 经回环接口搬运半个 GB 的数据：常规的 `cargo test` 运行必须保持快速，
+//! 且不得依赖开发者磁盘上恰好存在的文件。请显式运行它：
 //!
 //! ```text
 //! $env:WC_MODEL_FILE='D:\NPC\apps\desktop\models\draft\_disabled_incompatible_Qwen3.5-0.8B-Q4_K_M.gguf'
 //! cargo test -p model-client --test model_fetch_real -- --ignored --nocapture
 //! ```
 //!
-//! `WC_MODEL_FILE` (or `WORLDCREATION_MODEL_GGUF`) names the file to serve.
-//! `WC_MODEL_SHA256` may pin the expected digest; without it the digest is
-//! measured from the source file, which is also what the test reports. The
-//! scratch directory defaults to the system temporary directory and can be
-//! pointed at a roomier volume with `WC_FETCH_SCRATCH`.
+//! `WC_MODEL_FILE`（或 `WORLDCREATION_MODEL_GGUF`）指定要提供的文件。
+//! `WC_MODEL_SHA256` 可用于固定期望的摘要；若未设置，则从源文件实测摘要，
+//! 这同时也是测试所报告的值。临时目录默认使用系统临时目录，可通过
+//! `WC_FETCH_SCRATCH` 指向更宽敞的卷。
 //!
-//! The fake origin is a plain `TcpListener`: it reads the whole request head
-//! before it answers (closing a socket with unread bytes pending aborts the
-//! connection on Windows, which would lose the response) and it streams the
-//! file from disk in fixed blocks, so the test itself never holds the model in
-//! memory either.
+//! 这个假源是一个普通的 `TcpListener`：它在应答前会先读完整个请求头
+//! （在 Windows 上，若有未读字节挂起就关闭套接字会中断连接，从而丢失响应），
+//! 并以固定大小的块从磁盘流式读取文件，因此测试本身也不会把模型读进内存。
 
 use std::env;
 use std::fs::{self, File};
@@ -36,19 +31,18 @@ use std::time::{Duration, Instant};
 use model_client::fetch::{FetchProgress, FetchRequest, ModelFetcher};
 use model_client::{CancelToken, ExpectedModelFile, hash_file_sha256, part_path};
 
-/// Block size the fake origin streams with.
+/// 假源流式发送时使用的块大小。
 const SERVE_BLOCK_BYTES: usize = 256 * 1024;
 
-/// How much of the file phase two pretends to already have. Large enough to
-/// prove the resume path covers many blocks, small enough that seeding it is
-/// instant.
+/// 第二阶段假装已经拥有的文件字节数。大到足以证明续传路径覆盖多个块，
+/// 小到填充它是瞬时的。
 const RESUME_PREFIX_BYTES: u64 = 8 * 1024 * 1024;
 
 // ---------------------------------------------------------------------------
-// The fake origin
+// 假源
 // ---------------------------------------------------------------------------
 
-/// A loopback HTTP origin that serves one file, optionally honouring `Range`.
+/// 一个回环 HTTP 源，提供单个文件，可选地遵循 `Range`。
 struct Origin {
     base_url: String,
     requests: Arc<AtomicUsize>,
@@ -73,16 +67,15 @@ impl Origin {
 
 impl Drop for Origin {
     fn drop(&mut self) {
-        // The thread exits when its accepted connections run out or when the
-        // listener is dropped with it; joining keeps the test from leaking a
-        // thread into the next test.
+        // 当已接受的连接耗尽或监听器随之被丢弃时，线程即退出；
+        // 进行 join 可避免测试把线程泄漏到下一个测试中。
         if let Some(handle) = self.handle.take() {
             let _ = handle.join();
         }
     }
 }
 
-/// Starts an origin that serves `path` for `connections` requests.
+/// 启动一个源，为 `connections` 次请求提供 `path`。
 fn serve_file(path: PathBuf, connections: usize) -> Origin {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind a loopback port");
     let addr = listener.local_addr().expect("the bound address");
@@ -96,8 +89,8 @@ fn serve_file(path: PathBuf, connections: usize) -> Origin {
             counter.fetch_add(1, Ordering::SeqCst);
             let _ = stream.set_nodelay(true);
             if respond_with_file(stream, &path).is_err() {
-                // A client that cancelled mid-body closes early; that is not a
-                // server fault and must not fail the test.
+                // 在响应体中途取消的客户端会提前关闭连接；这不是服务端的
+                // 问题，不得让测试失败。
                 continue;
             }
         }
@@ -109,7 +102,7 @@ fn serve_file(path: PathBuf, connections: usize) -> Origin {
     }
 }
 
-/// Reads one request head, then answers it with the file (or a 416).
+/// 读取一个请求头，然后用文件（或 416）应答它。
 fn respond_with_file(mut stream: TcpStream, path: &Path) -> std::io::Result<()> {
     let head = read_request_head(&mut stream)?;
     let start = requested_range_start(&head).unwrap_or(0);
@@ -156,7 +149,7 @@ fn respond_with_file(mut stream: TcpStream, path: &Path) -> std::io::Result<()> 
     Ok(())
 }
 
-/// Reads bytes until the blank line that ends a request head.
+/// 读取字节，直到结束请求头的空行为止。
 fn read_request_head(stream: &mut TcpStream) -> std::io::Result<String> {
     let mut head = Vec::with_capacity(1024);
     let mut byte = [0_u8; 1];
@@ -173,7 +166,7 @@ fn read_request_head(stream: &mut TcpStream) -> std::io::Result<String> {
     Ok(String::from_utf8_lossy(&head).into_owned())
 }
 
-/// The `start` of a `Range: bytes=<start>-[end]` request, if there is one.
+/// 若存在，返回 `Range: bytes=<start>-[end]` 请求的 `start`。
 fn requested_range_start(head: &str) -> Option<u64> {
     for line in head.split("\r\n") {
         let Some((name, value)) = line.split_once(':') else {
@@ -189,8 +182,8 @@ fn requested_range_start(head: &str) -> Option<u64> {
     None
 }
 
-/// Fills the `.part` file with the first `bytes` of `source`, the way an
-//` interrupted transfer would leave it.
+/// 用 `source` 的前 `bytes` 个字节填充 `.part` 文件，
+/// 就像一次被中断的传输所留下的样子。
 fn seed_partial(target: &Path, source: &Path, bytes: u64) -> std::io::Result<()> {
     let mut origin = File::open(source)?;
     let mut part = File::create(part_path(target))?;
@@ -210,7 +203,7 @@ fn seed_partial(target: &Path, source: &Path, bytes: u64) -> std::io::Result<()>
     Ok(())
 }
 
-/// Compares two files block by block, returning the first offset that differs.
+/// 逐块比较两个文件，返回第一个出现差异的偏移量。
 fn first_difference(left: &Path, right: &Path) -> std::io::Result<Option<u64>> {
     let mut a = File::open(left)?;
     let mut b = File::open(right)?;
@@ -239,7 +232,7 @@ fn first_difference(left: &Path, right: &Path) -> std::io::Result<Option<u64>> {
 }
 
 // ---------------------------------------------------------------------------
-// The test
+// 测试
 // ---------------------------------------------------------------------------
 
 fn real_model_path() -> Option<PathBuf> {
@@ -303,7 +296,7 @@ fn a_real_half_gigabyte_model_downloads_and_resumes_over_loopback_http() {
     let fetcher = ModelFetcher::new().expect("build an http client");
     let cancel = CancelToken::new();
 
-    // ---- Phase one: a cold download from byte zero --------------------------
+    // ---- 阶段一：从字节零开始的冷下载 --------------------------
     let one_shot_target = scratch.join("one-shot.gguf");
     let mut origin = serve_file(source.clone(), 1);
     let request = FetchRequest::new(
@@ -342,7 +335,7 @@ fn a_real_half_gigabyte_model_downloads_and_resumes_over_loopback_http() {
         "the install consumes the .part file"
     );
 
-    // ---- Phase two: seed a prefix and resume --------------------------------
+    // ---- 阶段二：填充前缀并续传 --------------------------------
     let resumed_target = scratch.join("resumed.gguf");
     seed_partial(&resumed_target, &source, RESUME_PREFIX_BYTES).expect("seed the .part file");
     let seeded = fs::metadata(part_path(&resumed_target))
@@ -381,7 +374,7 @@ fn a_real_half_gigabyte_model_downloads_and_resumes_over_loopback_http() {
     assert_eq!(resumed.sha256, source_digest);
     assert!(!part_path(&resumed_target).exists());
 
-    // ---- The resumed file is byte-identical to the one-shot file -----------
+    // ---- 续传得到的文件与一次性下载的文件逐字节相同 -----------
     let compared_at = Instant::now();
     let difference =
         first_difference(&one_shot_target, &resumed_target).expect("compare the two downloads");
@@ -389,7 +382,7 @@ fn a_real_half_gigabyte_model_downloads_and_resumes_over_loopback_http() {
         difference, None,
         "a resumed file must be byte-identical to a one-shot download"
     );
-    // And identical to the origin, which is the strongest form of the claim.
+    // 并且与源文件也相同，这是该断言最强的形式。
     let difference =
         first_difference(&source, &resumed_target).expect("compare against the origin");
     assert_eq!(difference, None, "the download must match the source bytes");
@@ -399,7 +392,7 @@ fn a_real_half_gigabyte_model_downloads_and_resumes_over_loopback_http() {
         compared_at.elapsed().as_secs_f64()
     );
 
-    // ---- The progress stream is monotonic and ends at the total --------------
+    // ---- 进度流单调递增，并以总量结束 --------------
     for (phase, samples) in [
         ("one-shot", &one_shot_samples),
         ("resumed", &resumed_samples),

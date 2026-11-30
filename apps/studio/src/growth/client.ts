@@ -1,32 +1,32 @@
 /**
- * The transport for `growth_export` (JOB-0063): export one world's growth journal and report
- * exactly what came back.
+ * `growth_export`（JOB-0063）的传输层：导出一个世界的成长日志并
+ * 如实报告返回了什么。
  *
- * # Local DTOs, not generated bindings
+ * # 本地 DTO，而非生成的绑定
  *
- * `GrowthExportReport` is a host-internal type: the generated
- * `packages/contracts/src/generated/bindings.ts` is built from a frozen 63-type list that
- * deliberately excludes it. This file therefore declares its own interface, exactly as
- * `apps/studio/src/transfer/WorldTransferPanel.tsx` does for `WorldCardReport`. The generated file
- * is not edited or regenerated.
+ * `GrowthExportReport` 是宿主内部类型：生成的
+ * `packages/contracts/src/generated/bindings.ts` 基于一份冻结的 63 类型清单构建，
+ * 该清单故意排除了它。因此本文件声明自己的 interface，做法与
+ * `apps/studio/src/transfer/WorldTransferPanel.tsx` 为 `WorldCardReport` 所做的一样。生成文件
+ * 不被编辑也不被重新生成。
  *
- * # snake_case on the wire
+ * # 线上使用 snake_case
  *
- * The host command is `#[tauri::command(rename_all = "snake_case")]`, so the argument is
- * `world_id`, not `worldId`. A camelCase key does not fail loudly: it arrives as a missing
- * argument and the host answers `INVALID_ARGUMENT`. Every request object here is frozen and named
- * after the wire spelling for that reason.
+ * 宿主命令是 `#[tauri::command(rename_all = "snake_case")]`，因此参数是
+ * `world_id`，不是 `worldId`。camelCase 的键不会明确报错：它会作为缺失
+ * 参数抵达，宿主回答 `INVALID_ARGUMENT`。为此这里的每个请求对象都按线上拼写
+ * 冻结并命名。
  *
- * # Why the arithmetic is checked here
+ * # 为什么在这里校验算术
  *
- * `crates/app-api/src/growth.rs:211-232` guarantees
- * `records_written + skipped.subject_is_not_a_being + skipped.other_kind === narrative_rows`: every
- * narrative row either becomes a journal line or lands in one skip bucket. The panel is going to
- * print those four numbers next to each other, so if they ever stop adding up the honest thing to
- * do is refuse the report, not to render a set of counts that quietly contradicts itself. The same
- * reasoning covers `narrative-store-missing`: that reason is only produced when the store file was
- * absent, which means zero rows, which means all three counts are zero. A report claiming
- * "no narrative database" while also reporting written records is not a report to display.
+ * `crates/app-api/src/growth.rs:211-232` 保证
+ * `records_written + skipped.subject_is_not_a_being + skipped.other_kind === narrative_rows`：每一条
+ * 叙事行要么成为一行日志，要么落入某个跳过桶。面板会把这些
+ * 数字并排打印，所以一旦它们不再对得上，诚实的做法是
+ * 拒绝这份报告，而不是渲染一组自相矛盾的计数。同样的
+ * 理由覆盖 `narrative-store-missing`：该 reason 只在存储文件
+ * 缺席时产生，那意味着零行，也就意味着三个计数全为零。一份既声称
+ * 「没有叙事数据库」又报告了已写入记录的报告，不是该展示的报告。
  */
 import { invoke } from '@tauri-apps/api/core';
 
@@ -34,28 +34,28 @@ import { NARRATIVE_QUERY_COMMAND, parseNarrativeBatch, type NarrativeBatch } fro
 
 import { SAMPLE_PAGE_LIMIT } from './samples';
 
-/** The registered command name; a test in `apps/studio/src-tauri/src/lib.rs` pins the set. */
+/** 注册的命令名；`apps/studio/src-tauri/src/lib.rs` 中的测试钉住该集合。 */
 export const GROWTH_EXPORT_COMMAND = 'growth_export';
 
-/** The only `reason` the host uses for a normal, non-error answer. */
+/** 宿主用于正常、非错误答复的唯一 `reason`。 */
 export const REASON_NARRATIVE_STORE_MISSING = 'narrative-store-missing';
 
-/** The `details.reason` on the one write failure the export has. */
+/** 该导出唯一的写入失败上的 `details.reason`。 */
 export const REASON_GROWTH_DIR_UNWRITABLE = 'growth-dir-unwritable';
 
-/** Per-bucket skip counts, in the host's own field names. */
+/** 按桶统计的跳过数，使用宿主自己的字段名。 */
 export interface GrowthSkipped {
-  /** Rows whose subject is not a being (a creature, or an id the world no longer has). */
+  /** 主体不是 being 的行（例如 creature，或世界已不再拥有的 id）。 */
   readonly subject_is_not_a_being: number;
-  /** Rows skipped for any other reason. Reserved by the host; currently always zero. */
+  /** 因任何其他原因跳过的行。由宿主保留；目前恒为零。 */
   readonly other_kind: number;
 }
 
 /**
- * What `growth_export` answered.
+ * `growth_export` 答复了什么。
  *
- * Field names are the wire names: `journal_path` is a real path the host wrote, and the panel
- * prints it verbatim because a user may need to open it.
+ * 字段名即线上名：`journal_path` 是宿主实际写出的路径，面板
+ * 原样打印它，因为用户可能需要打开它。
  */
 export interface GrowthExportReport {
   readonly world_id: string;
@@ -65,17 +65,17 @@ export interface GrowthExportReport {
   readonly records_written: number;
   readonly narrative_rows: number;
   readonly skipped: GrowthSkipped;
-  /** `narrative-store-missing` when the world never narrated; otherwise null. */
+  /** 世界从未叙事时为 `narrative-store-missing`，否则为 null。 */
   readonly reason: string | null;
 }
 
-/** The dependency-injection seam: tests pass a stub, the app passes the Tauri client. */
+/** 依赖注入的接缝：测试传入桩，应用传入 Tauri 客户端。 */
 export interface GrowthClient {
   /**
-   * Export the journal for `worldId`.
+   * 导出 `worldId` 的日志。
    *
-   * `worldId === null` lets the host resolve the focused world itself; the panel always passes a
-   * concrete id because it only exists inside a selected world.
+   * `worldId === null` 让宿主自行解析焦点世界；面板总是传入
+   * 具体 id，因为它只存在于某个已选世界之内。
    */
   export(worldId: string | null): Promise<GrowthExportReport>;
   /**
@@ -90,7 +90,7 @@ export interface GrowthClient {
   readonly readSamples?: (worldId: string | null, limit?: number) => Promise<NarrativeBatch>;
 }
 
-/** A decoded value did not satisfy the host's own contract. Never a user error. */
+/** 解码出的值不满足宿主自己的契约。绝不是用户错误。 */
 export class GrowthDecodeError extends Error {
   constructor(message: string) {
     super(message);
@@ -98,7 +98,7 @@ export class GrowthDecodeError extends Error {
   }
 }
 
-/** The request could not be built, so nothing was sent. Never a host answer. */
+/** 请求无法构建，因此什么都没发送。绝不是宿主答复。 */
 export class GrowthRequestError extends Error {
   constructor(message: string) {
     super(message);
@@ -157,7 +157,7 @@ function readNullableString(
   return value;
 }
 
-/** A u64 count: a non-negative safe integer. Floats and negatives are contract violations. */
+/** u64 计数：非负安全整数。浮点与负数都是契约违规。 */
 function readCount(record: Record<string, unknown>, field: string, what: string): number {
   const value = record[field];
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
@@ -169,10 +169,10 @@ function readCount(record: Record<string, unknown>, field: string, what: string)
 }
 
 /**
- * Decode one `GrowthExportReport`, checking the invariants the host guarantees.
+ * 解码一份 `GrowthExportReport`，检查宿主所保证的不变量。
  *
- * This is deliberately strict. The panel's entire job is to tell the user what happened, so a
- * report whose numbers cannot all be true at once must not become text on a screen.
+ * 这是刻意严格的。面板的全部职责就是告诉用户发生了什么，所以一份
+ * 数字不可能同时为真的报告绝不能变成屏幕上的文字。
  */
 export function parseGrowthReport(value: unknown): GrowthExportReport {
   const what = 'growth_export';
@@ -197,8 +197,8 @@ export function parseGrowthReport(value: unknown): GrowthExportReport {
     reason: readNullableString(record, 'reason', what),
   };
 
-  // Every narrative row is either written or skipped into exactly one bucket. If this does not
-  // hold the count line would contradict itself, which is worse than an error card.
+  // 每条叙事行要么被写入，要么恰好落入一个跳过桶。若此式不
+  // 成立，计数行就会自相矛盾，这比错误卡片更糟。
   const accounted =
     report.records_written +
     report.skipped.subject_is_not_a_being +
@@ -212,9 +212,9 @@ export function parseGrowthReport(value: unknown): GrowthExportReport {
     );
   }
 
-  // `narrative-store-missing` is produced only when the side-channel file was absent, so it can
-  // only ever come with zero rows and zero writes. A report that says "no database" and also
-  // "wrote 40 records" is the exact confusion this panel exists to prevent.
+  // `narrative-store-missing` 只在旁路文件缺席时产生，因此它只
+  // 可能伴随零行和零写入。一份既说「没有数据库」又
+  // 「写入了 40 条记录」的报告，正是本面板要防止的混乱。
   if (report.reason === REASON_NARRATIVE_STORE_MISSING && report.narrative_rows !== 0) {
     throw new GrowthDecodeError(
       `${what} says reason = ${REASON_NARRATIVE_STORE_MISSING} but reports ` +
@@ -226,10 +226,10 @@ export function parseGrowthReport(value: unknown): GrowthExportReport {
 }
 
 /**
- * The production client: one `invoke`, then a strict decode.
+ * 生产环境客户端：一次 `invoke`，然后严格解码。
  *
- * `world_id` is omitted rather than sent as null when there is no world, matching the host's
- * `Option<String>`: a present-but-empty string would read as a real id.
+ * 没有世界时省略 `world_id` 而不是发送 null，与宿主的
+ * `Option<String>` 对应：存在但为空的字符串会被读作真实 id。
  */
 export function createTauriGrowthClient(): GrowthClient {
   return {
@@ -245,8 +245,8 @@ export function createTauriGrowthClient(): GrowthClient {
       }
       const raw = await invoke<unknown>(GROWTH_EXPORT_COMMAND, request);
       const report = parseGrowthReport(raw);
-      // Echo check: the host must export the world that was asked for, or the paths printed
-      // below belong to a different world than the one on screen.
+      // 回显检查：宿主必须导出被请求的那个世界，否则下面打印的
+      // 路径属于另一个世界，而不是屏幕上这个。
       if (worldId !== null && report.world_id !== worldId) {
         throw new GrowthDecodeError(
           `growth_export answered for world ${JSON.stringify(report.world_id)} but ` +
@@ -286,11 +286,11 @@ export function createTauriGrowthClient(): GrowthClient {
   };
 }
 
-/** What a test can inject. Deliberately narrow: no behaviour a test does not ask for. */
+/** 测试可以注入的东西。刻意收窄：不提供测试未要求的行为。 */
 export interface StubGrowthData {
-  /** The report(s) to answer with, in call order. The last one repeats. */
+  /** 用于答复的报告，按调用顺序排列。最后一份会重复使用。 */
   readonly reports?: readonly GrowthExportReport[];
-  /** A value to throw instead of answering. */
+  /** 用来替代答复而抛出的值。 */
   readonly error?: unknown;
   /**
    * 样本流要读的叙事批次，按调用顺序，最后一个重复。
@@ -304,8 +304,8 @@ export interface StubGrowthData {
 }
 
 /**
- * A stub client that behaves like the real one: it validates through the same parser and throws
- * rather than inventing a report.
+ * 一个行为与真实客户端一致的桩客户端：它经由同一解析器校验，并抛出错误
+ * 而不是凭空造出一份报告。
  */
 export function createStubGrowthClient(data: StubGrowthData): GrowthClient & {
   readonly calls: readonly (string | null)[];
@@ -337,8 +337,8 @@ export function createStubGrowthClient(data: StubGrowthData): GrowthClient & {
       if (chosen === undefined) {
         throw new GrowthRequestError('createStubGrowthClient: no report for this call');
       }
-      // Round-trip through the parser so a fixture that could not come off the wire fails in the
-      // test rather than passing a report the real client would have refused.
+      // 经由解析器往返，使无法从线上得来的 fixture 在测试中
+      // 失败，而不是让真实客户端本会拒绝的报告通过。
       return parseGrowthReport(chosen);
     },
     // 只有数据里明确给了样本（或样本错误）才提供这个方法：可选能力必须能被“没有”测到。

@@ -1,46 +1,46 @@
 /**
- * The single transport seam for the §4.3 star map.
+ * §4.3 星图的唯一传输接缝。
  *
- * `invoke` is called in exactly one place in the app for this view (here), so the
- * page and its hook never touch Tauri and a test can inject a stub instead of
- * mocking the bridge — the same rule `projection/client.ts` follows for the world
+ * 本视图中 `invoke` 在全应用只在一处被调用（就在这里），因此
+ * 页面及其 hook 从不接触 Tauri，测试可以注入桩而无需
+ * mock 桥接层——这与 `projection/client.ts` 对世界遵循的规则相同。
  * page.
  *
- * Wire command and argument shape (JOB-0006 §4.3.1):
+ * wire 命令与参数形状（JOB-0006 §4.3.1）：
  *
- *   invoke('universe_map', { universe_seed, cursor, limit })
- *     -> UniverseMapPage
+ *   wire 命令为 invoke('universe_map', { universe_seed, cursor, limit })
+ *     返回 -> UniverseMapPage
  *
- * DECISION — the request is validated here as well as in `app-api`.
- * §4.3 makes a bad seed/cursor/limit an `INVALID_ARGUMENT`; that rule is a
- * property of the *request*, so the client refuses it before the round trip and
- * reports it through the same typed error the backend would produce. The
+ * 决定——请求在此处以及 `app-api` 中都会被校验。
+ * §4.3 规定非法的 seed/cursor/limit 属 `INVALID_ARGUMENT`；该规则是
+ * *请求*的属性，因此客户端在往返之前就拒绝它，并通过与后端相同的
+ * 通过与后端会产生的相同的类型化错误上报。后端侧的校验
  * backend check stays authoritative (a hand-rolled caller can still reach it);
- * this one only turns a class of user-visible failures into an instant, offline
- * message. Both halves are pinned by tests (`client.test.ts` here, and
- * `crates/app-api/tests/universe_map.rs` there).
+ * 这里只把一类用户可见的失败变成即时、离线的
+ * 提示。两半都由测试钉住（此处的 `client.test.ts`，以及
+ * 那边的 `crates/app-api/tests/universe_map.rs`）。
  *
- * DECISION — `limit` is never silently clamped.
- * §4.3 forbids truncating an out-of-range `limit`; the maximum (64) is exported
+ * 决定——`limit` 绝不静默截断。
+ * §4.3 禁止截断越界的 `limit`；上限（64）被导出，
  * so the page can disable "加载更多" instead of asking for a page it will not get.
  *
- * Decoding rules this file enforces (each pinned by `client.test.ts`):
+ * 本文件执行的解码规则（每条都由 `client.test.ts` 钉住）：
  *
- * - `universe_seed` and `world_seed` must arrive as decimal STRINGS; a JSON
- *   number is rejected rather than coerced, because a u64 above 2^53 has already
- *   lost precision by then.
- * - `mean_temperature_milli_c` must be an INTEGER number and is kept verbatim.
- *   It is `Fixed`'s Q20 raw value, not degrees: the client never divides it, so
- *   no precision is lost before the page decides how to render it.
- * - `next_cursor` must be PRESENT and `string | null` (a plain `Option` without
- *   `skip_serializing_if`); a non-null cursor must match `s<positive decimal>`.
- * - `lod`, `kind` and `spectral_class` must stay inside the frozen sets.
- * - Systems arrive in strictly ascending, contiguous `system_index`, planets in
- *   ascending `orbit_index` (§4.3.1): a page that skips or repeats a system is a
- *   contract violation, not something to sort away silently.
- * - A page must echo the seed that was requested; a mismatch would show one
- *   universe under another seed's heading.
- * - Nothing here reads or expects `detail` (§4.3.2): the type has no such field.
+ * - `universe_seed` 与 `world_seed` 必须以十进制字符串到达；JSON
+ *   数字会被拒绝而不是被强制转换，因为超过 2^53 的 u64 到那时
+ *   早已丢失精度。
+ * - `mean_temperature_milli_c` 必须是整数且原样保留。
+ *   它是 `Fixed` 的 Q20 原始值，不是度数：客户端从不除以它，因此
+ *   在页面决定如何渲染之前不会丢失精度。
+ * - `next_cursor` 必须存在且为 `string | null`（一个未加
+ *   `skip_serializing_if` 的裸 `Option`）；非 null 的游标必须匹配 `s<正十进制数>`。
+ * - `lod`、`kind` 与 `spectral_class` 必须留在冻结集合内。
+ * - 系统以严格递增且连续的 `system_index` 到达，行星以递增的
+ *   `orbit_index` 到达（§4.3.1）：跳过或重复某个系统的页面是
+ *   契约违规，而不是可以静默排序掉的东西。
+ * - 页面必须回显所请求的 seed；不匹配会把一个
+ *   universe 显示在另一个 seed 的标题下。
+ * - 这里不读取也不期待 `detail`（§4.3.2）：该类型没有此字段。
  */
 import { invoke } from '@tauri-apps/api/core';
 
@@ -55,35 +55,35 @@ import {
   type UniverseTotals,
 } from './types';
 
-/** The star-map command the page uses. */
+/** 本页面使用的星图命令。 */
 export const UNIVERSE_MAP_COMMAND = 'universe_map';
 
-/** §4.3.1: `limit` defaults to 16 systems when the caller sends `null`. */
+/** §4.3.1：调用方传 `null` 时 `limit` 默认为 16 个星系。 */
 export const UNIVERSE_MAP_DEFAULT_LIMIT = 16;
 
-/** §4.3.1: `limit` above this is `INVALID_ARGUMENT`, never a silent clamp. */
+/** §4.3.1：`limit` 高于此值即 `INVALID_ARGUMENT`，绝不静默截断。 */
 export const UNIVERSE_MAP_MAX_LIMIT = 64;
 
-/** Caller-facing options for one star-map page. */
+/** 一页星图对调用方暴露的选项。 */
 export interface UniverseMapOptions {
-  /** Decimal u64 as text; the client refuses `"0"`, blanks and non-decimals. */
+  /** 以文本承载的十进制 u64；客户端拒绝 `"0"`、空白和非十进制串。 */
   readonly universeSeed: string;
-  /** `null`/omitted asks for the first page; otherwise a previous `next_cursor` verbatim. */
+  /** `null` 或省略表示请求第一页；否则原样回传先前的 `next_cursor`。 */
   readonly cursor?: string | null;
-  /** Requested number of systems; omitted sends `null` and the backend applies 16. */
+  /** 请求的星系数量；省略时发送 `null`，由后端应用 16。 */
   readonly limit?: number | null;
 }
 
-/** Read-only star-map client. One method: the view is not parameterised. */
+/** 只读星图客户端。只有一个方法：该视图没有参数化。 */
 export interface UniverseMapClient {
   loadUniverseMap(options: UniverseMapOptions): Promise<UniverseMapPage>;
 }
 
 /**
- * A star-map page did not match the frozen §4.3 DTO.
+ * 星图页与冻结的 §4.3 DTO 不匹配。
  *
- * Distinct from a transport `ApiError`: retrying cannot fix a schema mismatch, so
- * `universe/errors.ts` renders it as a not-retryable contract failure.
+ * 与传输层的 `ApiError` 相区别：重试无法修复 schema 不匹配，因此
+ * `universe/errors.ts` 将其渲染为不可重试的契约失败。
  */
 export class UniverseDecodeError extends Error {
   constructor(message: string) {
@@ -93,11 +93,11 @@ export class UniverseDecodeError extends Error {
 }
 
 /**
- * A request this client refused to send.
+ * 本客户端拒绝发送的请求。
  *
- * Mirrors `app-api`'s `INVALID_ARGUMENT` for the star map: the same three inputs
- * (seed, cursor, limit) are checked, so the user sees one class of message
- * whether the defect was caught offline or on the other side of IPC.
+ * 对应 `app-api` 针对星图的 `INVALID_ARGUMENT`：同样检查那三个输入
+ * （seed、cursor、limit），因此无论缺陷是在离线侧还是
+ * 在 IPC 另一侧捕获，用户看到的都是同一类提示。
  */
 export class UniverseRequestError extends Error {
   constructor(message: string) {
@@ -107,10 +107,10 @@ export class UniverseRequestError extends Error {
 }
 
 /**
- * §4.3.1: the seed is a decimal u64, and `"0"` names no universe.
+ * §4.3.1：seed 是十进制 u64，而 `"0"` 不指向任何 universe。
  *
- * Rejecting here means a typo is answered instantly; the same input also reaches
- * `app-api` as `INVALID_ARGUMENT` if a different caller sends it.
+ * 在此拒绝意味着拼写错误能被立即回应；同一输入若来自
+ * 其他调用方，也会在 `app-api` 中以 `INVALID_ARGUMENT` 被拒。
  */
 export function requireUniverseSeed(seed: string, what = 'universe_seed'): string {
   if (typeof seed !== 'string' || !/^[1-9]\d*$/.test(seed)) {
@@ -123,7 +123,7 @@ export function requireUniverseSeed(seed: string, what = 'universe_seed'): strin
   return seed;
 }
 
-/** §4.3.1: cursors are minted by the backend as `s<positive decimal>`. */
+/** §4.3.1：游标由后端铸成 `s<正十进制>`。 */
 export function requireUniverseCursor(cursor: string | null): string | null {
   if (cursor === null) {
     return null;
@@ -138,7 +138,7 @@ export function requireUniverseCursor(cursor: string | null): string | null {
   return cursor;
 }
 
-/** §4.3.1: `limit` is 1..=64 inclusive; out of range is refused, never clamped. */
+/** §4.3.1：`limit` 为 1..=64 闭区间；越界会被拒绝，绝不截断。 */
 export function requireUniverseLimit(limit: number | null): number | null {
   if (limit === null) {
     return null;
@@ -154,11 +154,11 @@ export function requireUniverseLimit(limit: number | null): number | null {
 }
 
 /**
- * Builds the wire request from the caller's options.
+ * 由调用方选项构建 wire 请求。
  *
- * The shape is `UniverseMapRequest` spelled out field by field, so when these DTOs
- * move into `@worldcreation/contracts` (see `types.ts`) this becomes a compile
- * error instead of a silently different payload.
+ * 形状是逐字段写出的 `UniverseMapRequest`，因此当这些 DTO
+ * 移入 `@worldcreation/contracts`（见 `types.ts`）时，这会变成编译
+ * 错误，而不是一个静默不同的 payload。
  */
 function buildWireRequest(options: UniverseMapOptions) {
   return {
@@ -168,7 +168,7 @@ function buildWireRequest(options: UniverseMapOptions) {
   };
 }
 
-/** Production client: one thin `invoke`, decoded and type-guarded. */
+/** 生产客户端：一次轻薄的 `invoke`，带解码与类型守卫。 */
 export function createTauriUniverseClient(): UniverseMapClient {
   return {
     async loadUniverseMap(options) {
@@ -176,8 +176,8 @@ export function createTauriUniverseClient(): UniverseMapClient {
       const raw = await invoke<unknown>(UNIVERSE_MAP_COMMAND, request);
       const page = parseUniverseMapPage(raw);
 
-      // A page must belong to the seed that was asked for: otherwise a stale or
-      // mixed-up response would render another universe under this heading.
+      // 页面必须属于所请求的 seed：否则过期或
+      // 错乱的响应会把另一个 universe 渲染在此标题下。
       if (page.universe_seed !== request.universe_seed) {
         throw new UniverseDecodeError(
           `universe_map.universe_seed is ${page.universe_seed} but the request asked for ${request.universe_seed}`,
@@ -188,24 +188,24 @@ export function createTauriUniverseClient(): UniverseMapClient {
   };
 }
 
-/** The universe the mock client serves; totals are derived, never passed in. */
+/** 模拟客户端所服务的 universe；总数由派生得出，从不传入。 */
 export interface MockUniverseData {
   readonly universeSeed: string;
   readonly generatorVersion?: number;
   readonly datasetVersion?: number;
   readonly systems: readonly StarSystemRow[];
-  /** Planets the mock pretends were dropped to fit the budget; default 0. */
+  /** 模拟假装为满足预算而丢弃的星球数；默认 0。 */
   readonly truncatedPlanets?: number;
-  /** Cap the mock applies on top of the requested limit; default is the real 64. */
+  /** 模拟在请求上限之上再加的上限；默认为真实的 64。 */
   readonly maxLimit?: number;
 }
 
 /**
- * Deterministic in-memory star map for component tests.
+ * 供组件测试使用的确定性内存星图。
  *
- * It pages exactly like `app-api` does — `limit` systems per page, cursor
- * `s<next system_index>`, `null` on the last page even when it is exactly full —
- * so the page's "load more" path is exercised without IPC.
+ * 其分页方式与 `app-api` 完全一致——每页 `limit` 个系统，游标为
+ * `s<下一个 system_index>`，最后一页即使恰好满页也返回 `null`——
+ * 因此页面的“加载更多”路径无需 IPC 即可被覆盖。
  */
 export function createMockUniverseMapClient(data: MockUniverseData): UniverseMapClient {
   const totals = totalsOf(data.systems);
@@ -273,11 +273,11 @@ function cloneSystem(system: StarSystemRow): StarSystemRow {
 }
 
 /**
- * Decodes one `universe_map` payload against §4.3.1.
+ * 按 §4.3.1 解码一个 `universe_map` payload。
  *
- * Exported because the strictness is the point: tests decode hand-built payloads
- * that are wrong in exactly one way each, and the page's client never has to
- * guess which rule failed.
+ * 导出是因为这种严格性正是重点：测试会解码手工构造的 payload，
+ * 每个都恰好有一处错误，而页面的客户端从不需要
+ * 猜是哪条规则失败了。
  */
 export function parseUniverseMapPage(value: unknown): UniverseMapPage {
   const page = requireRecord(value, 'universe_map page');
@@ -298,9 +298,9 @@ export function parseUniverseMapPage(value: unknown): UniverseMapPage {
     parseSystem(entry, `universe_map.systems[${index}]`),
   );
 
-  // §4.3.1: system_index is ascending and contiguous on every page. Catching it
-  // here keeps "no gaps, no repeats" a property of the transport, so the page can
-  // append pages without re-deriving it.
+  // §4.3.1：每页的 system_index 递增且连续。在此处捕获它
+  // 可让“无空缺、无重复”成为传输层的属性，页面便能
+  // 直接追加页而不必重新推导。
   for (let index = 1; index < systems.length; index += 1) {
     const previous = systems[index - 1] as StarSystemRow;
     const current = systems[index] as StarSystemRow;
@@ -311,8 +311,8 @@ export function parseUniverseMapPage(value: unknown): UniverseMapPage {
     }
   }
 
-  // §4.3.1: the field is a plain Option, so it is present and null at the end of
-  // the universe — including when the last page is exactly full.
+  // §4.3.1：该字段是裸 Option，因此在 universe 末尾存在且为 null——
+  // 包括最后一页恰好满页时。
   const nextCursor = readNullableCursor(page, 'next_cursor', 'universe_map');
   const truncatedPlanets = readCount(page, 'truncated_planets', 'universe_map');
 
@@ -347,7 +347,7 @@ function parseSystem(value: unknown, path: string): StarSystemRow {
 
   const planets = rawPlanets.map((entry, index) => parsePlanet(entry, `${path}.planets[${index}]`));
 
-  // §4.3.1: planets are in ascending orbit_index (the strip is drawn in this order).
+  // §4.3.1：行星按递增的 orbit_index 排列（条带依此顺序绘制）。
   for (let index = 1; index < planets.length; index += 1) {
     const previous = planets[index - 1] as PlanetRow;
     const current = planets[index] as PlanetRow;
@@ -403,16 +403,16 @@ function parsePlanet(value: unknown, path: string): PlanetRow {
     orbit_index: readCount(record, 'orbit_index', path),
     lod,
     kind,
-    // DECISION: an integer, kept exactly as sent. `Fixed`'s Q20 raw value is the
-    // wire contract; rounding or dividing it here would be the lossy conversion
-    // §4.3.2 forbids.
+    // 决定：整数，完全按发送值保留。`Fixed` 的 Q20 原始值就是
+    // wire 契约；在此处取整或除法将是 §4.3.2 禁止的
+    // 有损转换。
     mean_temperature_milli_c: readExactInteger(record, 'mean_temperature_milli_c', path),
     mass_earth_milli: readCount(record, 'mass_earth_milli', path),
     has_life: readBoolean(record, 'has_life', path),
   };
 }
 
-/** A u64 that travels as decimal text (§4.3.1): a number here already lost bits. */
+/** 以十进制文本传输的 u64（§4.3.1）：写成 number 已经丢了位。 */
 function readDecimalText(record: Record<string, unknown>, key: string, path: string): string {
   const raw = record[key];
   if (typeof raw !== 'string' || !/^\d+$/.test(raw)) {
@@ -439,7 +439,7 @@ function readNonEmptyText(record: Record<string, unknown>, key: string, path: st
   return raw;
 }
 
-/** A non-negative integer field (`u32`/`u8` on the wire, always a small number). */
+/** 非负整数字段（线上为 `u32`/`u8`，总是很小的数）。 */
 function readCount(record: Record<string, unknown>, key: string, path: string): number {
   const raw = record[key];
   if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 0) {
@@ -451,10 +451,10 @@ function readCount(record: Record<string, unknown>, key: string, path: string): 
 }
 
 /**
- * An `i64` that must arrive as an exact integer (the Q20 temperature).
+ * 必须以精确整数到达的 `i64`（Q20 温度）。
  *
- * `Number.isSafeInteger` refuses a value JS cannot hold exactly, which is the
- * only case where a wire `i64` could be silently altered in transit.
+ * `Number.isSafeInteger` 拒绝 JS 无法精确持有的值，这正是
+ * wire 上的 `i64` 可能在传输中被悄悄改变的唯一种情况。
  */
 function readExactInteger(record: Record<string, unknown>, key: string, path: string): number {
   const raw = record[key];
@@ -511,7 +511,7 @@ function requireRecord(value: unknown, what: string): Record<string, unknown> {
   return record;
 }
 
-/** Short, safe rendering of an unexpected value for a decode error message. */
+/** 把意外值渲染成简短安全的形式，用于解码错误消息。 */
 function describe(value: unknown): string {
   if (value === null) {
     return 'null';

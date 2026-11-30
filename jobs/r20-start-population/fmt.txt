@@ -1,0 +1,92 @@
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\materialise.rs:515:
+         let inception = RngScope::new(state.meta.world_seed, AGING_SYSTEM_ID, Tick::ZERO);
+         match population {
+             None => populate_default(&mut state, &species_name, inception, correlation_id)?,
+[31m-            Some(start) => populate_start(&mut state, &species_name, inception, start, correlation_id)?,
+[0m[32m+            Some(start) => {
+[0m[32m+                populate_start(&mut state, &species_name, inception, start, correlation_id)?
+[0m[32m+            }
+[0m         }
+     }
+ 
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\materialise.rs:541:
+             // 错开设置，让第一个槽位开局就饿到要出门、第二个则不；两者的初始能量都够短途一跑。
+             let hunger = 400 + i32::try_from(slot).unwrap_or(0) * 1_900;
+             let energy = 6_000 + i32::try_from(being_counter % 4).unwrap_or(0) * 500;
+[31m-            insert_founder(state, id, location, species_name, being_counter, hunger, energy);
+[0m[32m+            insert_founder(
+[0m[32m+                state,
+[0m[32m+                id,
+[0m[32m+                location,
+[0m[32m+                species_name,
+[0m[32m+                being_counter,
+[0m[32m+                hunger,
+[0m[32m+                energy,
+[0m[32m+            );
+[0m             let life = aging::initial_life(inception, id, &state.rules);
+             insert_birth_record(state, id, life.age_days, correlation_id)?;
+         }
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\materialise.rs:583:
+             // 400/2,300 之间交替，既不同时饿死，也不把 BasisPoints 顶出上限。
+             let hunger = 400 + i32::try_from(slot % 2).unwrap_or(0) * 1_900;
+             let energy = 6_000 + i32::try_from(being_counter % 4).unwrap_or(0) * 500;
+[31m-            insert_founder(state, id, location, species_name, being_counter, hunger, energy);
+[0m[32m+            insert_founder(
+[0m[32m+                state,
+[0m[32m+                id,
+[0m[32m+                location,
+[0m[32m+                species_name,
+[0m[32m+                being_counter,
+[0m[32m+                hunger,
+[0m[32m+                energy,
+[0m[32m+            );
+[0m             let life = aging::initial_life(inception, id, &state.rules);
+             insert_birth_record(state, id, life.age_days, correlation_id)?;
+         }
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\materialise.rs:1701:
+                 .locations
+                 .get(&being.location)
+                 .expect("being is in a location");
+[31m-            assert_eq!(
+[0m[31m-                location.region, region_id,
+[0m[31m-                "所有人都落在选中的 Region"
+[0m[31m-            );
+[0m[32m+            assert_eq!(location.region, region_id, "所有人都落在选中的 Region");
+[0m             let record = state
+                 .society
+                 .births
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\materialise.rs:1745:
+ 
+         let unknown = materialise_with_population(
+             &generated,
+[31m-            Some(&StartPopulation::in_regions(
+[0m[31m-                3,
+[0m[31m-                ["not-a-region".to_owned()],
+[0m[31m-            )),
+[0m[32m+            Some(&StartPopulation::in_regions(3, ["not-a-region".to_owned()])),
+[0m             UNBOUND_CORRELATION_ID,
+         )
+         .expect_err("unknown region is refused");
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\materialise.rs:1755:
+         assert_eq!(unknown.code, ErrorCode::InvalidArgument);
+[31m-        assert!(unknown.message.contains("available regions"), "{}", unknown.message);
+[0m[32m+        assert!(
+[0m[32m+            unknown.message.contains("available regions"),
+[0m[32m+            "{}",
+[0m[32m+            unknown.message
+[0m[32m+        );
+[0m 
+         let over = materialise_with_population(
+             &generated,
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl\src\cli.rs:462:
+                 archetype: "realistic_earth".to_owned(),
+                 name: None,
+                 beings: Some(3),
+[31m-                regions: vec![
+[0m[31m-                    "tundra 1".to_owned(),
+[0m[31m-                    "tropical_rainforest 1".to_owned()
+[0m[31m-                ],
+[0m[32m+                regions: vec!["tundra 1".to_owned(), "tropical_rainforest 1".to_owned()],
+[0m             }
+         );
+     }

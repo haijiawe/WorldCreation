@@ -1,0 +1,27 @@
+   Compiling world-store v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-store)
+   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+   Compiling app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
+   Compiling worldctl v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 17.94s
+     Running tests\cli.rs (target\debug\deps\cli-af7818f0ce6b9ddc.exe)
+
+running 16 tests
+test a_directory_that_is_not_a_world_is_a_usage_error ... ok
+test a_tampered_save_is_reported_as_a_replay_divergence ... ok
+test a_tick_past_the_first_day_advances_the_calendar ... ok
+test an_unknown_archetype_is_a_usage_error_that_names_the_legal_set ... ok
+test an_unknown_view_is_a_usage_error_that_names_the_legal_set ... ok
+test creating_a_world_twice_is_refused ... ok
+test explain_reports_a_chain_and_refuses_a_different_parameter_pack ... ok
+test help_goes_to_stderr_and_succeeds ... ok
+test info_reports_missing_and_valid_command_log ... ok
+test info_reports_the_contract_fields_for_a_fresh_world ... ok
+test info_reports_truncated_and_invalid_logs_without_failing ... ok
+test replay_outside_the_retained_history_is_a_usage_error ... ok
+test the_dash_dir_alias_is_accepted ... ok
+test the_same_seed_and_archetype_produce_the_same_world ... ok
+test the_whole_lifecycle_runs_and_agrees_with_itself ... ok
+test unusable_arguments_exit_two_and_print_nothing_on_stdout ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.01s
+

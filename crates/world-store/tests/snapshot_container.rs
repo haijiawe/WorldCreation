@@ -1,7 +1,7 @@
-//! End-to-end tests of the snapshot container through its public API only.
+//! 仅通过公开 API 对快照容器做端到端测试。
 //!
-//! These exercise real files on disk: the same code path a save takes, including the atomic replace
-//! and the failure modes the brief requires (`docs/10` §2.3, §2.4, §7).
+//! 这些测试使用磁盘上的真实文件：走的是与保存相同的代码路径，包括原子替换以及
+//! brief 所要求的失败模式（`docs/10` §2.3、§2.4、§7）。
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,13 +14,13 @@ use world_store::{
 
 static COUNTER: AtomicU64 = AtomicU64::new(0);
 
-/// The payload schema this build writes. Read from the crate so a schema bump does not require
-/// touching every test: what the tests pin is "the current schema", not the literal `1`.
+/// 本构建写入的载荷 schema。从 crate 读取，这样 schema 提升时无需改动每个测试：
+/// 测试固定的是“当前 schema”，而不是字面值 `1`。
 fn schema() -> u32 {
     SUPPORTED_SCHEMA_VERSIONS[0]
 }
 
-/// A fresh directory per test, under the OS temp dir.
+/// 每个测试在 OS 临时目录下有一个全新目录。
 struct Scratch {
     dir: PathBuf,
 }
@@ -43,8 +43,8 @@ impl Scratch {
 
 impl Drop for Scratch {
     fn drop(&mut self) {
-        // Best effort: Windows refuses to remove read-only files, and one test deliberately sets
-        // the attribute. The test clears it before dropping; this is just hygiene.
+        // 尽力而为：Windows 拒绝删除只读文件，而有一个测试故意设置了该属性。
+        // 测试在析构前会清除它；这里只是清理卫生。
         let _ = fs::remove_dir_all(&self.dir);
     }
 }
@@ -59,7 +59,7 @@ fn temp_entries(dir: &Path) -> Vec<String> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Container format
+// 容器格式
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -113,7 +113,7 @@ fn payload_hash_mismatch_is_corrupt_and_never_repaired() {
     let error = read_snapshot(&path).expect_err("tampered payload must fail");
     assert_eq!(error.field(), Field::PayloadHash, "{error}");
     assert!(matches!(error, SnapshotError::Corrupt { .. }), "{error}");
-    // No repair: the file is exactly as the tamperer left it.
+    // 不做修复：文件与被篡改者留下时完全一致。
     assert_eq!(fs::read(&path).expect("read raw again"), raw);
 }
 
@@ -124,7 +124,7 @@ fn declared_length_longer_than_the_file_is_corrupt_not_a_panic() {
     write_snapshot(&path, b"0123456789", schema(), Codec::DEFAULT).expect("write");
 
     let raw = fs::read(&path).expect("read raw");
-    // Drop 3 payload bytes: the header still declares 10.
+    // 去掉 3 个载荷字节：文件头仍声明 10 个。
     fs::write(&path, &raw[..raw.len() - 3]).expect("truncate");
 
     let error = read_snapshot(&path).expect_err("truncated file must fail");
@@ -160,10 +160,9 @@ fn declared_length_shorter_than_the_file_is_a_length_mismatch() {
 fn unknown_schema_version_is_version_unsupported() {
     let scratch = Scratch::new("schema");
     let path = scratch.path("world.wcsnap");
-    // Hand-build a file whose schema version this build does not know: the writer refuses to
-    // produce one, so patch the header of a valid file instead. The "unknown" version is derived
-    // from the supported set rather than pinned, so a schema bump does not silently turn this
-    // test into "the current version is rejected".
+    // 手工构造一个本构建不认识 schema 版本的文件：写入器拒绝产生这种文件，
+    // 因此改为修改一个有效文件的头。“未知”版本从受支持集合中推导而非写死，
+    // 这样 schema 提升不会悄悄把本测试变成“当前版本被拒绝”。
     let unknown = SUPPORTED_SCHEMA_VERSIONS
         .iter()
         .copied()
@@ -322,14 +321,14 @@ fn a_truncated_header_never_panics() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Atomic write and failure recovery
+// 原子写入与故障恢复
 // ---------------------------------------------------------------------------------------------
 
 #[cfg(windows)]
 fn set_read_only(path: &Path, read_only: bool) {
-    // Windows-only: clearing the attribute is required so the scratch directory can be removed.
-    // The `permissions_set_readonly_false` lint targets Unix, where the same call would grant world
-    // write access; that pitfall does not apply on Windows.
+    // 仅 Windows：必须清除该属性能才能删除临时目录。
+    // `permissions_set_readonly_false` lint 针对 Unix——在那里同样的调用会授予全局写权限；
+    // 这个陷阱不适用于 Windows。
     #[allow(clippy::permissions_set_readonly_false)]
     fn apply(path: &Path, read_only: bool) {
         let mut permissions = fs::metadata(path).expect("metadata").permissions();
@@ -349,8 +348,8 @@ fn a_failed_replace_leaves_the_previous_generation_readable() {
     write_snapshot(&path, b"generation one", schema(), Codec::DEFAULT).expect("first write");
     let before = fs::read(&path).expect("read first generation");
 
-    // Make the destination read-only: on Windows the rename fails with ERROR_ACCESS_DENIED, which
-    // is classified non-retryable, so the save must fail fast and leave the old file alone.
+    // 把目标设为只读：在 Windows 上重命名会因 ERROR_ACCESS_DENIED 失败，
+    // 它被归类为不可重试，因此保存必须快速失败并保持旧文件不变。
     set_read_only(&path, true);
 
     let error = write_snapshot(&path, b"generation two", schema(), Codec::DEFAULT)
@@ -361,12 +360,12 @@ fn a_failed_replace_leaves_the_previous_generation_readable() {
         "access denied is not retryable: {error}"
     );
 
-    // The old generation is byte-identical and still loads.
+    // 旧一代字节完全一致，且仍能加载。
     assert_eq!(fs::read(&path).expect("read after failure"), before);
     let snapshot = read_snapshot(&path).expect("old generation still loads");
     assert_eq!(snapshot.payload(), b"generation one");
 
-    // No temp file leaked next to the destination.
+    // 目标旁边没有泄漏临时文件。
     assert!(
         temp_entries(&scratch.dir).is_empty(),
         "temp files left behind: {:?}",

@@ -1,20 +1,19 @@
-//! SEIR 传染病事实层：暴露、发病、恢复、死亡，以及每天一条分舱汇总（R7a）。
+//! SEIR 传染病事实层：暴露、发病、恢复、死亡，以及每天一条分舱汇总（R7a，R29 扩展）。
 //!
-//! # 这一层是什么，以及为什么它不碰状态
+//! # 这一层是什么
 //!
 //! 本模块是本 crate 的**事实层**，对应的系统是
-//! [`crate::systems::seir_system`]。它不给 [`crate::state::WorldState`] 增加任何字段：
-//! [`crate::state::Being`] 只有 `hunger` / `energy` / `alive` 三项，再加一个 `health` 或
-//! `infection_state` 会改变每一份快照的 postcard 布局，逼迫内核向量、黄金世界与人口基线
-//! 全部重新生成，并按 `docs/05-domain-runtime-contracts.md` 的快照条款让旧存档一律被拒。
-//! 这与 [`crate::life`] 当初的取舍是同一条：日志**就是**记录。
-//!
-//! 因此四类转移全部是事件：
+//! [`crate::systems::seir_system`]。四类转移全部是事件：
 //!
 //! * `seir.exposed` —— 一个易感者进入潜伏（E）。
 //! * `seir.infectious` —— 潜伏期满，进入传染期（I）。
 //! * `seir.recovered` —— 传染期满且活下来，进入康复（R）。
 //! * `seir.died` —— 传染期满且病死（D）。
+//!
+//! R29 起，**免疫不再是日志的函数**：康复时把 180 天免疫到期日写进
+//! [`crate::state::WorldState::health`]，SEIR 只避开当前活跃病例与未到期免疫者。原因见
+//! [`crate::health`]：归档会折叠旧事件，终身免疫会让一个长跑世界在归档边界“失忆”或
+//! 反向“永远不病”。
 //!
 //! # 为什么不写 `Being::alive`
 //!
@@ -23,13 +22,14 @@
 //! 战死 [`crate::systems::war_system`]、探险 [`crate::systems::exploration_system`]），
 //! 而 [`crate::systems`] 与 [`crate::state`] 的文档还停在「只有一个写者」。
 //! SEIR 再插一个进去，只会让 `being.died` 这条事实的语义更乱。**所以感染致死只写一条
-//! `seir.died` 事实，不翻 `alive` 标志**。代价写在明处：[`crate::systems::chronicle_system`]
-//! 的 `deaths` 计数只从 `being.died` 取，因此它**不含**感染死亡；要改这件事是后续批次的
-//! 裁决，不是本模块能自己决定的。
+//! `seir.died` 事实，不翻 `alive` 标志**。R23 起 [`crate::systems::aging_system`] 在下一个
+//! 日界把它收口为真正的 `being.died` + `DeathCause::Disease(6)`，所以
+//! [`crate::systems::chronicle_system`] 的 `deaths` 计数会晚一天计入，但不会再漏掉疾病死亡。
+//! 一天延迟是日界节奏的已知代价，不是“疾病死亡不存在”。
 //!
 //! # 为什么还要 `seir.census`（A′）
 //!
-//! 纯 facts-only 折叠有一个致命缺陷。日志分两段：实时段受
+//! 只靠转移事件折叠有一个致命缺陷。日志分两段：实时段受
 //! [`crate::retention::DURABLE_KEEP`] 限制，超出的持久事件被搬进归档文件，而
 //! [`crate::state::Narrative::events`] 里再也看不到它们 —— 本 crate 与 `app-api` 都**不读
 //! 归档**。一次跨百日的流行会写出几千条转移事件，越过 2000 之后折叠会把早期病例忘掉，
@@ -94,7 +94,7 @@ pub const MAX_TRANSITIONS_PER_TICK: usize = 2;
 pub const MAX_CENSUS_PER_TICK: usize = 1;
 
 /// 潜伏期最短天数。WHO 季节性流感 fact sheet 原文：「the incubation period, is about 2 days,
-/// but ranges from 1-4 days」。
+/// 但范围是 1-4 天」。
 pub const INCUBATION_DAYS_MIN: u32 = 1;
 /// 潜伏期最长天数。同上。
 pub const INCUBATION_DAYS_MAX: u32 = 4;
@@ -120,9 +120,11 @@ pub const INFECTIOUS_DAYS_MAX: u32 = 7;
 /// 校准报告 `crates/world-sim/SEIR_CALIBRATION.md` 记录这条推导与实测到的模型内 `R0`。
 pub const INFECTION_PROBABILITY_BP: i64 = 2_600;
 
-/// 病死率，基点。**设计默认**：Taubenberger & Morens 2006（*EID* 12(1)，PMC3291398）全文写
-/// 「Case-fatality rates were >2.5%, compared to <0.1% in other influenza pandemics」。
-/// 本仓取 `<0.1%` 的上界 0.1%，是季节性流感参照下的保守取值，不是实测的季节性流感 CFR。
+/// 全年龄基线病死率，基点。**设计默认**：Taubenberger & Morens 2006（*EID* 12(1)，
+/// PMC3291398）全文写「病死率高于 2.5%，而其他流感大流行中低于 0.1%」。
+///
+/// R29 起生产路径不再直接用这个数，而是用 [`crate::health::case_fatality_bp_for_age`]
+/// 的五档年龄表；本常量保留为总体锚，并用于文档/测试对照。
 pub const CASE_FATALITY_BP: i64 = 10;
 
 /// 一次转移的种类。闭集：payload 里的事件码不在这四个里就是坏事实，解码器拒绝它。
@@ -327,21 +329,16 @@ impl Census {
 ///
 /// 复杂度：一次反向扫描到最近的 census，再一次正向扫描它之后的事件。
 #[must_use]
-pub fn fold(events: &[EventEnvelope]) -> Census {
+pub fn fold<'a>(events: impl IntoIterator<Item = &'a EventEnvelope>) -> Census {
     let mut census = Census::default();
-    let mut start = 0usize;
-    for (index, event) in events.iter().enumerate().rev() {
+    let mut moved: BTreeSet<(EntityId, TransitionKind)> = BTreeSet::new();
+    for event in events {
         if event.kind().as_str() == EVENT_KIND_CENSUS
             && let Some(found) = Census::from_event(event)
         {
             census = found;
-            start = index + 1;
-            break;
-        }
-    }
-    let mut moved: BTreeSet<(EntityId, TransitionKind)> = BTreeSet::new();
-    for event in &events[start..] {
-        if let Some(transition) = Transition::from_event(event) {
+            moved.clear();
+        } else if let Some(transition) = Transition::from_event(event) {
             census.apply(transition, &mut moved);
         }
     }
@@ -353,7 +350,9 @@ pub fn fold(events: &[EventEnvelope]) -> Census {
 /// 与 [`fold`] 不同，这里必须走过整个窗口里的转移事件：census 只保住计数，保不住身份。
 /// 模块文档里的窗口下界就是为这件事立的规矩。
 #[must_use]
-pub fn open_cases(events: &[EventEnvelope]) -> BTreeMap<EntityId, Case> {
+pub fn open_cases<'a>(
+    events: impl IntoIterator<Item = &'a EventEnvelope>,
+) -> BTreeMap<EntityId, Case> {
     let mut cases: BTreeMap<EntityId, Case> = BTreeMap::new();
     for event in events {
         let Some(transition) = Transition::from_event(event) else {
@@ -404,12 +403,12 @@ pub struct Case {
     pub since_day: u32,
 }
 
-/// 一个**还没有任何 SEIR 事实**的世界，在某个当地日的第一个 tick 上引入零号病例的概率，基点。
+/// 一个当前**没有活跃病例**的世界，在某个当地日的第一 tick 上引入零号病例的概率，基点。
 ///
-/// 这不是流行病学参数，是本仓的工程选择：世界必须有一个入口，否则 SEIR 永远是空跑。
-/// 一天一次、每次 5%，意味着一个健康的世界平均二十天出现第一个病例；而一旦有了事实，
-/// 这条路径就永久关闭（见 [`crate::systems::seir_system`] 的 `introduce`）。
-pub const INTRODUCTION_PROBABILITY_BP: i64 = 500;
+/// R29 起不再是「世界第一条事实之前 5%」：那让一个世界最多一次流行，且首日掷骰几乎
+/// 决定全年有没有病例。现在每个无病例日都掷 0.5%，一年期望约 1.8 次引入，与 R23
+/// 档案里的 2 例轻症同量级。这是工程/校准默认，不是发病率实测。
+pub const INTRODUCTION_PROBABILITY_BP: i64 = 50;
 
 /// 一次百分基点的掷骰是否命中 `probability_bp`。
 ///

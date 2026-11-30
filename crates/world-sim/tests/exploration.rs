@@ -1,22 +1,22 @@
-//! Exploration: whether the two exploration systems keep the promises the capability claims.
+//! 探索：两个探索系统是否守住能力所声明的那份承诺。
 //!
-//! [`crate::exploration`] holds the record model, the closed sets and the ratings as pure data;
-//! [`crate::systems`] holds the two systems that turn a rule into a fact. Their unit tests pin one
-//! decision at a time. This file pins the promises at the scale of a whole tick driven by
-//! [`advance_once`], with a registry that holds only the systems under test:
+//! [`crate::exploration`] 把记录模型、封闭集合和评级作为纯数据持有；
+//! [`crate::systems`] 持有把规则变成事实的两个系统。它们的单元测试一次钉住一个
+//! 决定。本文件钉住的是整个 tick 尺度上的承诺，这个 tick 由
+//! [`advance_once`] 驱动，且注册表只持有被测系统：
 //!
 //! * **a dungeon is found where people live, never where nobody lives** — a discovery always hangs
-//!   on a region that holds at least two living beings;
+//!   在一个至少住着两个活 being 的区域上；
 //! * **a perished delver is dead, and the death is a fact** — the alive count and the death facts
-//!   agree with every `perished` dive, and a survivor of the same dive stays alive;
+//!   与每一次 `perished` 下探一致，而同一次下探的生还者仍活着；
 //! * **a posting names no target** — the old engine's target came from life-sim state this world
-//!   does not carry, and that deviation is pinned rather than left to a reader to notice;
+//!   并不携带，而这个偏差被钉住，而不是留给读者自己去发现；
 //! * **nothing hangs off an entity the kernel would refuse** — every fact written by the two
 //!   systems has a subject the world can address (this is the JOB-0042 §5.2 lesson);
 //! * **a route joins two different places, a colony answers to a region that has people**.
 //!
-//! The systems act on the first tick of a local day and every rule is quoted per day, so the arms
-//! step the world day by day instead of tick by tick.
+//! 这些系统在本地日的第一 tick 行动，而每条规则都按日引用，所以各分支
+//! 一天一天地推进世界，而不是一 tick 一 tick 地推。
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -31,13 +31,13 @@ use world_sim::state::{Being, Location, Physical, Region, WorldState};
 use world_sim::systems::{ExplorationSystem, FrontierSystem};
 use world_sim::{SystemRegistry, advance_once};
 
-/// One local day on the default clock.
+/// 默认时钟下的一个本地日。
 const DAY: u64 = 24;
 
-/// The id of the exploration system, for filtering facts by actor.
+/// 探索系统的 id，用于按行为者过滤事实。
 const EXPLORATION_SYSTEM: u16 = 33;
 
-/// The id of the frontier system, for filtering facts by actor.
+/// 边疆系统的 id，用于按行为者过滤事实。
 const FRONTIER_SYSTEM: u16 = 34;
 
 fn entity(kind: EntityKind, counter: u128) -> EntityId {
@@ -56,14 +56,15 @@ fn being_id(counter: u128) -> EntityId {
     entity(EntityKind::Being, counter)
 }
 
-/// A world with two regions and three locations: two in the first region, one in the second.
+/// 一个有两个区域、三个地点的世界：两个在第一个区域，一个在第二个。
 ///
-/// The beings all live in the first region's first town, so the second region is inhabited by
-/// nobody and the third town belongs to a region nobody lives in.
+/// being 都住在第一个区域的第一个城镇里，所以第二个区域无人
+/// 居住，而第三个城镇属于一个没人住的区域。
 fn exploring_world(beings: u32) -> WorldState {
     let mut state = WorldState::default();
     state.meta.world_seed = 71;
     state.physical = Physical {
+        celestial: Default::default(),
         primary_planet: None,
         regions: BTreeMap::from([
             (
@@ -124,6 +125,7 @@ fn exploring_world(beings: u32) -> WorldState {
                 },
             ),
         ]),
+        cities: std::collections::BTreeMap::new(),
     };
     for counter in 1..=u128::from(beings) {
         let id = being_id(counter);
@@ -142,7 +144,7 @@ fn exploring_world(beings: u32) -> WorldState {
     state
 }
 
-/// Append a fact to the log as if a system had written it, and advance the sequence counter.
+/// 向日志追加一条事实，就像某个系统写过它一样，并推进序号计数器。
 fn plant(state: &mut WorldState, kind: &str, subject: EntityId, payload: Vec<u8>) {
     let sequence = state.narrative.next_sequence;
     let event = EventEnvelope::new(
@@ -160,16 +162,19 @@ fn plant(state: &mut WorldState, kind: &str, subject: EntityId, payload: Vec<u8>
     state.narrative.next_sequence = sequence.checked_next().expect("next sequence");
 }
 
-/// The exploration registry: only the two systems under test.
+/// 探索注册表：只有被测的两个系统。
+///
+/// R15 起默认注册表不再自动远征；本文件测的是显式启用后的旧路径，所以这里用
+/// `with_automatic_expeditions(true)` 把被测系统点亮。
 fn exploring_registry() -> SystemRegistry {
     SystemRegistry::new(vec![
-        Box::new(ExplorationSystem::new()),
+        Box::new(ExplorationSystem::with_automatic_expeditions(true)),
         Box::new(FrontierSystem::new()),
     ])
     .expect("the exploration pair is a valid registry")
 }
 
-/// Step the world `days` local days forward, one day at a time.
+/// 把世界向前推进 `days` 个本地日，一天一天地推。
 fn run_days(state: &mut WorldState, registry: &SystemRegistry, days: u64) {
     for _ in 0..days {
         let until = state.meta.tick.get().saturating_add(DAY);
@@ -199,7 +204,7 @@ fn facts_by(state: &WorldState, system: u16) -> Vec<(String, EntityId, Vec<u8>)>
         .collect()
 }
 
-/// Decode every fact of `kind` written by `system`.
+/// 解码 `system` 写入的每一条 `kind` 事实。
 fn decode_all<T>(
     state: &WorldState,
     system: u16,
@@ -219,7 +224,7 @@ fn decode_all<T>(
         .collect()
 }
 
-/// The subjects of every fact in the log, for the kernel-addressability arm.
+/// 日志里每条事实的主体，用于内核可寻址性分支。
 fn subjects(state: &WorldState) -> Vec<EntityId> {
     state
         .narrative
@@ -229,10 +234,10 @@ fn subjects(state: &WorldState) -> Vec<EntityId> {
         .collect()
 }
 
-/// A dungeon is found where people live, never where nobody lives.
+/// 地牢被发现于有人居住的地方，从不被发现于无人居住的地方。
 ///
-/// The world has two regions and only the first one holds beings, so any discovery that hangs on
-/// the second region would be a bug: the system is supposed to consult the crowd before it rolls.
+/// 世界有两个区域，而只有第一个区域住着 being，所以任何挂在
+/// 第二个区域上的发现都是 bug：系统应该在掷骰之前先查人群。
 #[test]
 fn dungeons_are_found_only_where_people_live() {
     let mut state = exploring_world(6);
@@ -256,8 +261,8 @@ fn dungeons_are_found_only_where_people_live() {
             "a dungeon was found in a region nobody lives in: {entry:?}"
         );
     }
-    // Every discovery hangs on the region it was found in, because a dungeon is not an entity and
-    // cannot be an event subject.
+    // 每一次发现都挂在它被发现的那个区域上，因为地牢不是一个实体，
+    // 不能作为事件主体。
     let subjects_of_discoveries: BTreeSet<EntityId> = facts_by(&state, EXPLORATION_SYSTEM)
         .into_iter()
         .filter(|(kind, _, _)| kind == dungeon::EVENT_KIND_DISCOVERED)
@@ -266,7 +271,7 @@ fn dungeons_are_found_only_where_people_live() {
     assert_eq!(subjects_of_discoveries, BTreeSet::from([region(1)]));
 }
 
-/// At most one dungeon is discovered per local day.
+/// 每个本地日最多发现一个地牢。
 #[test]
 fn a_day_discovers_at_most_one_dungeon() {
     let mut state = exploring_world(6);
@@ -288,11 +293,11 @@ fn a_day_discovers_at_most_one_dungeon() {
     }
 }
 
-/// A perished delver is dead and the death is a fact, while a survivor of a dive stays alive.
+/// 殒命的探索者死了，而这个死亡是一条事实，而一次下探的生还者仍然活着。
 ///
-/// The world is seeded with thirty Abyssal dungeons, each of which rolls against a 35 per cent
-/// chance to kill, and every one of them is tried once: over thirty days enough dives perish that
-/// the arm can compare a perished one with a survived one.
+/// 世界被播种了三十个深渊地牢，每一个都对着 35% 的
+/// 致死概率掷骰，而每一个都被尝试一次：三十天里会有足够多的下探殒命，使
+/// 这个分支能把一次殒命与一次生还作对比。
 #[test]
 fn a_perished_delver_is_dead_and_the_death_is_a_fact() {
     let mut state = exploring_world(8);
@@ -326,8 +331,41 @@ fn a_perished_delver_is_dead_and_the_death_is_a_fact() {
             .any(|dive| dive.outcome == DelveOutcome::Perished),
         "no dive perished in forty days against a thirty-five per cent chance"
     );
-    // Every delver is decided once: a dungeon is delved at most once, so the same being does not
-    // appear twice against the same dungeon.
+    let perished: Vec<EntityId> = dives
+        .iter()
+        .filter(|dive| dive.outcome == DelveOutcome::Perished)
+        .map(|dive| dive.delver)
+        .collect();
+    let causes = decode_all(
+        &state,
+        EXPLORATION_SYSTEM,
+        world_sim::death::EVENT_KIND_DEATH_CAUSE,
+        |event| {
+            Some((
+                event.subject(),
+                world_sim::death::DeathCause::from_code(event.payload().as_bytes()[0]),
+            ))
+        },
+    );
+    assert_eq!(
+        causes.len(),
+        perished.len(),
+        "every perished delver must have exactly one death cause"
+    );
+    for delver in &perished {
+        let entries: Vec<_> = causes
+            .iter()
+            .filter(|(subject, _)| subject == delver)
+            .collect();
+        assert_eq!(entries.len(), 1, "delver {delver:?} has {entries:?}");
+        assert_eq!(
+            entries[0].1,
+            world_sim::death::DeathCause::Exploration,
+            "perished delver must carry the exploration cause"
+        );
+    }
+    // 每个探索者只被裁决一次：一个地牢最多被下探一次，所以同一个 being 不会
+    // 在同一个地牢上出现两次。
     let mut tried: BTreeSet<(u64, EntityId)> = BTreeSet::new();
     for dive in &dives {
         assert!(
@@ -335,7 +373,7 @@ fn a_perished_delver_is_dead_and_the_death_is_a_fact() {
             "the same delver entered the same dungeon twice: {dive:?}"
         );
     }
-    // A being may survive one dungeon and perish in a later one, so what the record has to agree
+    // 一个 being 可能在一个地牢里生还、在之后的地牢里殒命，所以记录必须与之相符的
     // with is the *last* dive of each delver, not every dive they took.
     let mut last: BTreeMap<EntityId, &Delve> = BTreeMap::new();
     for dive in &dives {
@@ -355,7 +393,45 @@ fn a_perished_delver_is_dead_and_the_death_is_a_fact() {
     }
 }
 
-/// A posting names no target, because the old engine chose one from a state this world lacks.
+#[test]
+fn the_default_exploration_system_does_not_send_anyone_to_a_dungeon() {
+    let mut state = exploring_world(8);
+    for index in 0..30u64 {
+        let deep = Dungeon {
+            dungeon_id: index + 1,
+            region: region(1),
+            tier: DungeonTier::Abyssal,
+            day: 0,
+        };
+        plant(
+            &mut state,
+            dungeon::EVENT_KIND_DISCOVERED,
+            region(1),
+            deep.to_payload(),
+        );
+    }
+    let registry = SystemRegistry::new(vec![Box::new(ExplorationSystem::new())])
+        .expect("the single system is a valid registry");
+    run_days(&mut state, &registry, 40);
+
+    let dives = decode_all(
+        &state,
+        EXPLORATION_SYSTEM,
+        dungeon::EVENT_KIND_DELVED,
+        Delve::from_event,
+    );
+    assert!(dives.is_empty(), "默认系统不得替任何人决定下探: {dives:?}");
+    assert!(
+        state.society.beings.values().all(|being| being.alive),
+        "默认系统不得写探险死亡"
+    );
+    let deaths = decode_all(&state, EXPLORATION_SYSTEM, "being.died", |event| {
+        Some(event.subject())
+    });
+    assert!(deaths.is_empty(), "默认系统不得写 being.died: {deaths:?}");
+}
+
+/// 一次委任并不指名目标，因为旧引擎是从这个世界所缺乏的某种状态里挑的。
 #[test]
 fn a_posting_names_no_target() {
     let mut state = exploring_world(4);
@@ -384,7 +460,7 @@ fn a_posting_names_no_target() {
     let _ = QuestKind::ALL;
 }
 
-/// A mission is closed at most once.
+/// 一个任务最多被关闭一次。
 #[test]
 fn a_mission_is_closed_at_most_once() {
     let mut state = exploring_world(4);
@@ -406,10 +482,10 @@ fn a_mission_is_closed_at_most_once() {
     }
 }
 
-/// Nothing written by either system hangs off an entity the kernel would refuse.
+/// 两个系统写的任何东西都不挂在会被内核拒绝的实体上。
 ///
-/// This is the lesson of JOB-0042 §5.2: a faction and a dungeon are not addressable subjects, and a
-/// fact hung on one of them makes the tick fail at the applier rather than in a test.
+/// 这是 JOB-0042 §5.2 的教训：一个派系和一个地牢都不是可寻址的主体，而一条
+/// 挂在它们之一上的事实会让 tick 在应用器处失败，而不是在测试里失败。
 #[test]
 fn every_fact_hangs_off_an_addressable_subject() {
     let mut state = exploring_world(6);
@@ -433,7 +509,7 @@ fn every_fact_hangs_off_an_addressable_subject() {
     }
 }
 
-/// A route joins two different locations, and a colony answers to a region that has people.
+/// 一条路线连接两个不同的地点，而一个聚居地要回应一个住着人的区域。
 #[test]
 fn routes_join_two_places_and_colonies_answer_to_a_region() {
     let mut state = exploring_world(6);
@@ -515,7 +591,7 @@ fn routes_join_two_places_and_colonies_answer_to_a_region() {
     }
 }
 
-/// The same day and the same subject always produce the same identifier.
+/// 同一天和同一主体总是产生同一个标识符。
 #[test]
 fn a_facts_identifier_is_a_pure_function_of_the_day_and_the_subject() {
     let mut state = exploring_world(6);
@@ -542,19 +618,19 @@ fn a_facts_identifier_is_a_pure_function_of_the_day_and_the_subject() {
     }
     let _ = Tick::ZERO;
 }
-/// A dungeon is never delved twice by the same person.
+/// 一个地牢绝不会被同一个人下探两次。
 ///
-/// The guard lives in the system's `delved_by` query rather than on the record, so the only way to
+/// 这道防线活在系统的 `delved_by` 查询里，而不是记录上，所以唯一能
 /// observe it is the committed log: the same `(dungeon_id, delver)` pair must never appear twice.
-/// Without the fold, every dungeon would stay untried and the same explorer would walk back into
-/// the same hole every day.
+/// 没有这个折叠，每个地牢都会保持未被尝试，而同一个探索者会每天
+/// 走回同一个洞里。
 #[test]
 fn a_delve_pair_is_never_recorded_twice() {
     let mut state = exploring_world(4);
     let registry = exploring_registry();
-    // The first dungeon is lethal on purpose: it kills the lowest identifier in the region, so
-    // tomorrow a different being answers the call. If "untried" stopped filtering, that second
-    // being would walk into the same hole and the same dungeon id would appear twice in the log.
+    // 第一个地牢是有意致命的：它杀死区域里标识符最小的那个，这样
+    // 明天就是另一个 being 来应召。如果“未尝试”停止过滤，第二个
+    // being 就会走进同一个洞，同一个地牢 id 就会在日志里出现两次。
     for day in 0..12u32 {
         let payload = Dungeon {
             dungeon_id: exploration::artifact_id(1, day, region(1)),

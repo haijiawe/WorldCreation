@@ -1,28 +1,28 @@
-//! Spawning and supervising the `llama-server` child process.
+//! 启动并监管 `llama-server` 子进程。
 //!
-//! Frozen by `jobs/JOB-0005-model-sidecar/contract.md` §4.4. This module knows
-//! how to *find* a server binary and a model, how to *start* one, how to wait
-//! until it answers `/health`, and how to stop it again. It deliberately does
-//! not know when to start it: that decision belongs to `app-api`'s `AiRuntime`,
-//! which calls [`SidecarHandle::spawn`] and [`SidecarHandle::stop`].
+//! 由 `jobs/JOB-0005-model-sidecar/contract.md` §4.4 冻结。本模块知道
+//! 如何*找到*服务端二进制与模型，如何*启动*它，如何等待
+//! 直到它响应 `/health`，以及如何再次停止它。它有意
+//! 不关心何时启动：该决定属于 `app-api` 的 `AiRuntime`，
+//! 由后者调用 [`SidecarHandle::spawn`] 和 [`SidecarHandle::stop`]。
 //!
-//! # Arguments are passed verbatim, never through a shell
+//! # 参数原样传递，绝不经过 shell
 //!
-//! [`SidecarConfig::to_args`] returns *unquoted* argument-vector elements and
-//! [`SidecarHandle::spawn`] hands that vector straight to
-//! [`std::process::Command::args`]. There is no shell in between, so a model
-//! path containing spaces (e.g. `C:\models\my models\tiny.gguf`) arrives
-//! at the child as exactly one argument. Quoting is only a concern for a human
-//! who copies the printed line into a shell by hand; it is never a concern for
-//! this code.
+//! [`SidecarConfig::to_args`] 返回*未加引号*的参数向量元素，
+//! [`SidecarHandle::spawn`] 将该向量直接交给
+//! [`std::process::Command::args`]。中间没有 shell，因此一个
+//! 含空格的模型路径（例如 `C:\models\my models\tiny.gguf`）到达
+//! 子进程时仍是恰好一个参数。加引号只对把打印出的命令行
+//! 手工复制到 shell 里的人才需要关心；对本代码而言
+//! 从不是问题。
 //!
-//! # Discovery never guesses an absolute path
+//! # 发现过程从不猜测绝对路径
 //!
-//! [`SidecarConfig::discover`] only looks where it is told to look (explicit
-//! arguments, two environment variables, or the caller's `data_dir`). A
-//! machine-specific absolute path (for example a developer's private checkout)
-//! must never appear here: a missing model is a degraded AI, not a compile-time
-//! assumption.
+//! [`SidecarConfig::discover`] 只看它被告知要看的位置（显式
+//! 参数、两个环境变量，或调用方的 `data_dir`）。一个
+//! 特定于某台机器的绝对路径（例如开发者私有的 checkout）
+//! 绝不能出现在这里：缺少模型只是降级的 AI，而不是编译期的
+//! 假设。
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -31,45 +31,45 @@ mod handle;
 
 pub use handle::SidecarHandle;
 
-/// Environment variable that names the `llama-server` executable explicitly.
+/// 显式指定 `llama-server` 可执行文件的环境变量。
 pub const ENV_SERVER_PATH: &str = "WORLDCREATION_LLAMA_SERVER";
 
-/// Environment variable that names the `.gguf` model explicitly.
+/// 显式指定 `.gguf` 模型的环境变量。
 pub const ENV_MODEL_PATH: &str = "WORLDCREATION_MODEL_GGUF";
 
-/// The host the server binds to unless [`SidecarConfig::host`] says otherwise.
+/// 服务端绑定的主机，除非 [`SidecarConfig::host`] 另有指定。
 ///
-/// Loopback only: the model must never be reachable from the network.
+/// 仅限回环地址：模型绝不能从网络上访问到。
 pub const DEFAULT_HOST: &str = "127.0.0.1";
 
-/// The port the server binds to unless [`SidecarConfig::port`] says otherwise.
+/// 服务端绑定的端口，除非 [`SidecarConfig::port`] 另有指定。
 pub const DEFAULT_PORT: u16 = 18080;
 
-/// The context window requested unless [`SidecarConfig::context_tokens`] says otherwise.
+/// 请求的上下文窗口大小，除非 [`SidecarConfig::context_tokens`] 另有指定。
 pub const DEFAULT_CONTEXT_TOKENS: u32 = 4096;
 
-/// How long [`SidecarHandle::wait_until_ready`] waits by default.
+/// [`SidecarHandle::wait_until_ready`] 默认等待的时长。
 pub const DEFAULT_STARTUP_TIMEOUT_MS: u64 = 60_000;
 
-/// The health endpoint polled by [`SidecarHandle::wait_until_ready`].
+/// 由 [`SidecarHandle::wait_until_ready`] 轮询的健康检查端点。
 pub const HEALTH_PATH: &str = "/health";
 
-/// The pause between two health probes.
+/// 两次健康探测之间的间隔。
 ///
-/// The contract pins a 50 ms step: fast enough that a warm server reports ready
-/// almost immediately, slow enough that a 60 s startup costs a thousand tiny
-/// requests rather than a busy loop.
+/// 契约固定为 50 ms 步长：足够快，使已预热的服务端几乎立即报告就绪；
+/// 又足够慢，使一次 60 s 的启动只产生千余次微小请求，
+/// 而不是忙等循环。
 pub const HEALTH_POLL_INTERVAL: Duration = Duration::from_millis(50);
 
-/// The file name the server writes its standard output to inside `log_dir`.
+/// 服务端在 `log_dir` 内写入标准输出的文件名。
 pub const STDOUT_LOG_FILE: &str = "llama-server.stdout.log";
 
-/// The file name the server writes its standard error to inside `log_dir`.
+/// 服务端在 `log_dir` 内写入标准错误的文件名。
 pub const STDERR_LOG_FILE: &str = "llama-server.stderr.log";
-/// The server executable's file name on this platform.
+/// 本平台上的服务端可执行文件名。
 ///
-/// Kept as a function rather than a constant so the Windows/Unix difference is
-/// documented in one place and both arms are checked by the compiler.
+/// 保留为函数而非常量，以便把 Windows/Unix 的差异
+/// 记录在一处，并让两个分支都由编译器检查。
 #[must_use]
 pub fn server_binary_name() -> &'static str {
     if cfg!(windows) {
@@ -79,42 +79,42 @@ pub fn server_binary_name() -> &'static str {
     }
 }
 
-/// Everything needed to launch one `llama-server` process.
+/// 启动一个 `llama-server` 进程所需的全部信息。
 ///
-/// The fields are public because `app-api` builds this from user settings and
-/// from [`SidecarConfig::discover`]; there is nothing to hide in between.
+/// 字段是公开的，因为 `app-api` 会从用户设置和
+/// [`SidecarConfig::discover`] 构建它；两者之间没有什么可隐藏的。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SidecarConfig {
-    /// Absolute or data-dir-relative path to the `llama-server` executable.
+    /// `llama-server` 可执行文件的绝对路径或相对于数据目录的路径。
     pub server_path: PathBuf,
-    /// Path to the `.gguf` weights the server loads.
+    /// 服务端加载的 `.gguf` 权重文件路径。
     pub model_path: PathBuf,
-    /// Interface to bind. Loopback only; see [`DEFAULT_HOST`].
+    /// 要绑定的网络接口。仅限回环地址；见 [`DEFAULT_HOST`]。
     ///
-    /// [`SidecarHandle::spawn`] refuses anything other than `127.0.0.1`, `::1`,
-    /// or `localhost` with [`SidecarError::Spawn`]: this field reaches the child
-    /// as `--host`, and a non-loopback value would publish the model to the
-    /// network, which `sidecars/llama/manifest.json` promises never happens.
+    /// [`SidecarHandle::spawn`] 会以 [`SidecarError::Spawn`] 拒绝除 `127.0.0.1`、`::1`
+    /// 或 `localhost` 之外的任何值：该字段会作为 `--host` 传达到子进程，
+    /// 而非回环值会把模型发布到网络上，
+    /// 这是 `sidecars/llama/manifest.json` 承诺永远不会发生的事。
     pub host: String,
-    /// TCP port to bind. See [`DEFAULT_PORT`].
+    /// 要绑定的 TCP 端口。见 [`DEFAULT_PORT`]。
     pub port: u16,
-    /// Context window in tokens (`-c`).
+    /// 以 token 计的上下文窗口（`-c`）。
     pub context_tokens: u32,
-    /// Layers to offload to the GPU (`-ngl`); `None` passes no flag at all.
+    /// 卸载到 GPU 的层数（`-ngl`）；`None` 表示完全不传该标志。
     pub gpu_layers: Option<u32>,
-    /// Worker threads (`-t`); `None` lets llama.cpp decide.
+    /// 工作线程数（`-t`）；`None` 交由 llama.cpp 决定。
     pub threads: Option<u32>,
-    /// Additional arguments appended verbatim, last.
+    /// 原样追加在最后的额外参数。
     pub extra_args: Vec<String>,
-    /// How long [`SidecarHandle::wait_until_ready`] tolerates a silent server.
+    /// [`SidecarHandle::wait_until_ready`] 容忍服务端无响应的时长。
     pub startup_timeout_ms: u64,
 }
 
 impl SidecarConfig {
-    /// Builds a config from the only two mandatory paths, with every default applied.
+    /// 仅凭两个必填路径构建配置，并应用所有默认值。
     ///
-    /// `server_path` and `model_path` are not checked here; [`SidecarHandle::spawn`]
-    /// checks them when it actually needs them on disk.
+    /// 这里不检查 `server_path` 和 `model_path`；[`SidecarHandle::spawn`]
+    /// 会在真正需要它们落在磁盘上时再检查。
     #[must_use]
     pub fn new(server_path: impl Into<PathBuf>, model_path: impl Into<PathBuf>) -> Self {
         Self {
@@ -130,21 +130,21 @@ impl SidecarConfig {
         }
     }
 
-    /// Finds a usable server + model, or reports `None` when the installation is absent.
+    /// 找到可用的服务端 + 模型，若安装不存在则返回 `None`。
     ///
-    /// The tiers are tried in order and the first *complete* pair wins:
+    /// 依次尝试各层级，第一个*完整*的配对胜出：
     ///
-    /// 1. the explicit `explicit_server` + `explicit_model` arguments;
-    /// 2. the [`ENV_SERVER_PATH`] + [`ENV_MODEL_PATH`] environment variables;
-    /// 3. `<data_dir>/models/llama-server/<server binary>` together with the one
-    ///    and only `*.gguf` directly inside `<data_dir>/models/`.
+    /// 1. 显式的 `explicit_server` + `explicit_model` 参数；
+    /// 2. [`ENV_SERVER_PATH`] + [`ENV_MODEL_PATH`] 环境变量；
+    /// 3. `<data_dir>/models/llama-server/<server binary>`，加上 `<data_dir>/models/`
+    ///    下直接包含的唯一一个 `*.gguf`。
     ///
-    /// A tier only wins when it supplies *both* halves and both files exist;
-    /// otherwise the next tier is tried. That way a stale environment variable
-    /// cannot hide a perfectly good data directory.
+    /// 只有当一个层级同时提供*两半*且两个文件都存在时才会胜出；
+    /// 否则尝试下一层级。这样，一个过期的环境变量
+    /// 就不会掩盖一个完好的数据目录。
     ///
-    /// `None` is not an error. A machine without the model simply runs with the
-    /// AI features degraded, and no absolute path is ever baked into this crate.
+    /// `None` 不是错误。没有模型的机器只是以
+    /// 降级的 AI 功能运行，本 crate 中永不固化任何绝对路径。
     #[must_use]
     pub fn discover(
         explicit_server: Option<PathBuf>,
@@ -156,7 +156,7 @@ impl SidecarConfig {
             .or_else(|| Self::discover_data_dir(data_dir))
     }
 
-    /// Tier 1 of [`Self::discover`]: both explicit paths, and both present on disk.
+    /// [`Self::discover`] 的第 1 层：两个显式路径，且都存在于磁盘上。
     fn discover_explicit(
         explicit_server: Option<PathBuf>,
         explicit_model: Option<PathBuf>,
@@ -170,14 +170,14 @@ impl SidecarConfig {
         }
     }
 
-    /// Tier 2 of [`Self::discover`]: both environment variables, both present on disk.
+    /// [`Self::discover`] 的第 2 层：两个环境变量，且都存在于磁盘上。
     fn discover_env() -> Option<Self> {
         let server = std::env::var_os(ENV_SERVER_PATH).map(PathBuf::from);
         let model = std::env::var_os(ENV_MODEL_PATH).map(PathBuf::from);
         Self::discover_explicit(server, model)
     }
 
-    /// Tier 3 of [`Self::discover`]: the documented layout under `data_dir`.
+    /// [`Self::discover`] 的第 3 层：`data_dir` 下约定的目录布局。
     fn discover_data_dir(data_dir: &Path) -> Option<Self> {
         let models = data_dir.join("models");
         let server = models.join("llama-server").join(server_binary_name());
@@ -188,26 +188,26 @@ impl SidecarConfig {
         Some(Self::new(server, model))
     }
 
-    /// The URL the server answers on, e.g. `http://127.0.0.1:18080`.
+    /// 服务端响应的 URL，例如 `http://127.0.0.1:18080`。
     #[must_use]
     pub fn base_url(&self) -> String {
         format!("http://{}:{}", self.host, self.port)
     }
 
-    /// The complete argument vector, in this exact order:
+    /// 完整的参数向量，按此精确顺序：
     ///
     /// ```text
     /// --model <model_path> --host <host> --port <port> -c <context_tokens>
     /// --no-webui [-ngl <n>] [-t <n>] <extra_args...>
     /// ```
     ///
-    /// Elements are returned unquoted: they are passed to
-    /// [`std::process::Command::args`], which quotes exactly once, for the
-    /// child. A space in `model_path` therefore needs no escaping here. Only a
-    /// human pasting the elements into a shell has to quote them.
+    /// 元素返回时不加引号：它们会被传给
+    /// [`std::process::Command::args`]，由它为子进程恰好加一次引号。
+    /// 因此 `model_path` 中的空格在这里无需转义。只有
+    /// 手工把元素粘贴到 shell 的人才需要给它们加引号。
     ///
-    /// `--no-webui` is always present: the bundled browser UI is never used and
-    /// its static assets are pure startup cost.
+    /// `--no-webui` 始终存在：内置的浏览器 UI 从不使用，
+    /// 其静态资源纯粹是启动开销。
     #[must_use]
     pub fn to_args(&self) -> Vec<String> {
         let mut args = vec![
@@ -234,47 +234,47 @@ impl SidecarConfig {
     }
 }
 
-/// What went wrong while finding, starting, or stopping the sidecar.
+/// 在查找、启动或停止 sidecar 时出了什么错。
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum SidecarError {
-    /// No binary or model could be found.
+    /// 找不到任何二进制或模型。
     #[error("no llama-server could be found; looked at {searched:?}")]
     NotFound {
-        /// Every location that was tried, so the message is actionable.
+        /// 尝试过的每个位置，以便错误信息可据以处理。
         searched: Vec<String>,
     },
 
-    /// The process could not be created, its log files could not be opened, or
-    /// it could not be terminated or reaped again.
+    /// 进程无法创建、日志文件无法打开，
+    /// 或者无法再次终止或回收它。
     ///
-    /// The four variants above are frozen by the contract, which has no separate
-    /// "stop failed" variant; a shutdown that could not complete therefore
-    /// reports here, with a `detail` that names the failed operation. Keeping the
-    /// enum at four variants means every caller's `match` stays exhaustive.
+    /// 上述四个变体由契约冻结，契约没有单独的
+    /// “停止失败”变体；因此一个无法完成的关闭
+    /// 在此处报告，用 `detail` 指明失败的操作。
+    /// 将枚举保持在四个变体，意味着每个调用方的 `match` 仍保持穷尽。
     #[error("could not start llama-server: {detail}")]
     Spawn {
-        /// The underlying error plus what was being attempted.
+        /// 底层错误以及当时尝试进行的操作。
         detail: String,
     },
 
-    /// The server never answered `/health` inside the startup timeout.
+    /// 服务端在启动超时内从未响应 `/health`。
     #[error("llama-server was not ready after {waited_ms} ms: {detail}")]
     NotReady {
-        /// How long [`SidecarHandle::wait_until_ready`] actually waited.
+        /// [`SidecarHandle::wait_until_ready`] 实际等待的时长。
         waited_ms: u64,
-        /// Last probe result and the tail of the server's stderr.
+        /// 最后一次探测结果以及服务端 stderr 的末尾。
         detail: String,
     },
 
-    /// [`SidecarHandle::stop`] was called on a handle that was already stopped.
+    /// 对一个已经停止的句柄调用了 [`SidecarHandle::stop`]。
     #[error("llama-server was already stopped")]
     AlreadyStopped,
 }
-/// Finds the one `.gguf` directly inside `models`, or `None` when there is not exactly one.
+/// 找到 `models` 下直接包含的唯一 `.gguf`；当恰好只有一个不成立时返回 `None`。
 ///
-/// Zero files means "no model installed"; two or more means the choice is
-/// ambiguous and guessing would silently run the wrong model, so the caller is
-/// told to be explicit instead.
+/// 零个文件意味着“未安装模型”；两个或更多意味着选择
+/// 有歧义，随意猜测会静默地运行错误的模型，因此
+/// 改为告知调用方显式指定。
 fn single_gguf(models: &Path) -> Option<PathBuf> {
     let entries = std::fs::read_dir(models).ok()?;
     let mut found: Vec<PathBuf> = entries

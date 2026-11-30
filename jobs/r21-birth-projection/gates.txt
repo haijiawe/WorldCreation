@@ -1,0 +1,90 @@
+r21-birth-projection gates
+日期：2026-11-29
+环境：Windows / PowerShell 7.6.4；当前环境 client:582478:3502424295506746
+Rust：TMP/TEMP 指到 %LOCALAPPDATA%\wc-test-temp（AGENTS.md §4.1）
+前端：corepack pnpm（pnpm 不在 PATH）
+
+[1] cargo test -p app-api --test projection
+    exit 0；25 passed / 0 failed
+    -> projection-test.txt
+
+[2] cargo test --workspace --all-targets --jobs 2 -- --skip the_child_receives_only_the_variables_the_spec_names --test-threads=2
+    exit 0；201 段 / 3,893 passed / 9 ignored / 1 filtered
+    -> test-all.txt
+    说明：1 条 filtered 是 mcp-client 的 SBOX_SHARED_DATA_NAME 宿主环境用例，与本批无关。
+    环境偏差：串行 --jobs 1 --test-threads=1 在第 179 段 rain_seasonality 因宿主 commit/虚拟内存压力 OOM，日志 test-all-serial-oom.txt；低并发复跑完整通过。
+    对比：R20 为 201 段 / 3,892 passed；本批新增 1 条集成测试。
+
+[3] cargo clippy --all-targets --all-features --jobs 2 -- -D warnings
+    exit 0；0 warning
+    -> clippy.txt
+
+[4] cargo fmt --all --check
+    exit 0
+
+[5] just generate
+    exit 0；contracts-gen 重写 packages/contracts/src/generated
+[6] just check-generated
+    exit 0；check-generated: OK
+
+[7] just check-boundaries
+    exit 0；io-free 339 个 .rs 文件扫描 0 命中；database_ownership 0 forbidden；UI 世界写入 251 文件 0 命中；violations=0
+
+[8] just world-golden
+    exit 0；ok: 234 vectors, 33 archetype/seed worlds
+[9] just kernel-vectors
+    exit 0；50 vectors / 4,086 bytes
+[10] node jobs/grid-audit-v2/verify-grid-audit.mjs
+    exit 0；PASS 15 / FAIL 0；project_level D1=79 / D2=21 / N/A=44
+[11] just check-assets
+    exit 0；15 个 JSON / 117,280 bytes verified；violations=0
+[12] just check-ui-classes
+    exit 0；924 css classes / 803 jsx tokens / 0 orphans / 0 dead blocks
+[13] just repo-map
+    exit 0；docs/agent-map.md 158 行
+[14] just check-repo-map
+    exit 0；158 行，与生成器字节一致
+
+[15] corepack pnpm -r lint
+    exit 0；packages/contracts 与 apps/studio 的 tsc --noEmit 均 Done
+    -> pnpm-lint.txt
+[16] corepack pnpm --dir apps/studio typecheck
+    exit 0
+    -> studio-typecheck.txt
+[17] corepack pnpm --dir packages/contracts test
+    exit 0；1 file / 30 tests passed
+    -> contracts-test.txt
+[18] corepack pnpm --dir apps/studio test -- src/pages/world/worldIa.test.tsx src/projection/client.test.ts
+    exit 0；2 files / 68 tests passed
+    -> studio-targeted.txt
+[19] corepack pnpm --dir apps/studio test -- --maxWorkers=1
+    exit 0；84 files / 1,278 tests passed
+    -> studio-test.txt
+    环境偏差：--no-file-parallelism 在 24/25 文件时 worker 崩溃（studio-test-no-file-parallelism.txt）；--shard=1/2 曾 WebAssembly OOM（studio-shard1.txt）；最终 --maxWorkers=1 通过。
+    对比：之前记录为 1,255 条；本批新增/更新的 UI 与解码测试使其变为 1,278 条。
+
+[20] git diff --check
+    exit 0
+
+[21] just lint
+    exit 1；cargo fmt/clippy 已通过，随后 `pnpm -r lint` 报 `pnpm` 不在 PATH（当前 shell 只有 corepack pnpm）
+    -> just-lint.txt
+    等价命令 [15] corepack pnpm -r lint 已 exit 0；这是宿主 PATH 偏差，不是代码 lint 失败。
+
+[22] 真实世界证据
+    worldctl new --seed 20261129 --archetype realistic_earth --beings 28
+      world_id=429e1c5f13a9f22d1caaaa1dce7dd381
+      state_hash=341732772d63dbff6365eefd3b55e104cc42ba828274fa2c5a2f5c0fbb155f63
+      tick=0
+      -> new-28.log
+    worldctl query --view being_list --limit 500
+      rows=28；birth_nonnull=28；birth_null=0
+      first: age_days=1095 / age_years=3 / birth_day=-1095 / 19:9 / male / 丙子庚子癸卯壬戌 / element_counts=[1,1,1,1,4]
+      -> beings-28.json；stderr 空 -> beings-28.err
+
+[未跑 / 未验证]
+- 真实桌面 just test-e2e 与 WebView 点击。
+- 真实 census 的 birth:null 查询；只有 fixture 证据。
+- 500 行投影页性能、1,000 人以上开局的 BirthRow 序列化成本。
+- just test-population 未重跑；R20 debug OOM 偏差仍在 jobs/r20-start-population/verification.md §5。
+- just verify / Python ruff 仍受本机环境阻塞（AGENTS.md §4.1）。

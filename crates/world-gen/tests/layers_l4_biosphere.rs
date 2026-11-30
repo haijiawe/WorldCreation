@@ -1,18 +1,16 @@
-//! L4 (biosphere): eligibility, per-zone counts, the global species cap, sapient
-//! gating, derived sapient traits and determinism.
+//! L4（生物圈）：资格判定、逐区数量、全局物种上限、智慧物种门控，
+//! 以及派生的智慧物种特质与确定性。
 //!
-//! [`world_gen::pipeline::generate`] cannot be used yet — it still stops at L5/L6 —
-//! so every test drives L0 → L4 directly, the way `layers_l2_l3.rs` drives L0 → L3.
+//! [`world_gen::pipeline::generate`] 目前还不能使用——它仍停在 L5/L6——
+//! 所以每个测试都直接驱动 L0 → L4，正如 `layers_l2_l3.rs` 驱动 L0 → L3 那样。
 //!
-//! Two kinds of test appear here:
+//! 这里有两类测试：
 //!
-//! * assertions against the *shipped* content pack (`assets/content/**`), which pin
-//!   the rules the release build actually applies;
-//! * assertions against a *synthetic* pack, built by cloning the shipped
-//!   [`BiosphereRules`] / replacing [`SpeciesTemplate`]s, whenever the invariant
-//!   cannot be observed in the shipped data (for example: the shipped
-//!   `habitat_climate_compat` table has a positive entry in every climate column,
-//!   so no shipped template is ever ineligible for a zone).
+//! * 针对*出货*内容包（`assets/content/**`）的断言，锁定发布构建实际应用的规则；
+//! * 针对*合成*内容包的断言：克隆出货的 [`BiosphereRules`] / 替换 [`SpeciesTemplate`]，
+//!   仅在某个不变量无法在出货数据中观察到时使用（例如：出货的
+//!   `habitat_climate_compat` 表在每个气候列都至少有一个正值项，
+//!   因此没有任何出货模板会在某个区中失去资格）。
 
 mod common;
 
@@ -31,7 +29,7 @@ use world_gen::layers::geology::{self, Geology};
 use world_gen::layers::meta::MetaPhysics;
 use world_gen::{Archetype, Fixed, ResolvedContent};
 
-/// Every layer a biosphere test needs, already built for one `(archetype, seed)`.
+/// 生物圈测试所需的全部层，均已针对一组 `(archetype, seed)` 构建完毕。
 struct World {
     recipe: world_gen::config::ResolvedRecipe,
     content: ResolvedContent<'static>,
@@ -41,7 +39,7 @@ struct World {
     climate: Climate,
 }
 
-/// Runs L0 → L3 and keeps the resolved content, so L4 can be called repeatedly.
+/// 运行 L0 → L3 并保留解析后的内容，以便反复调用 L4。
 fn build_world(archetype: Archetype, raw_seed: u64) -> World {
     let pack = world_content::ContentPack::embedded().expect("embedded content pack");
     let resolved = recipe(archetype, raw_seed);
@@ -61,7 +59,7 @@ fn build_world(archetype: Archetype, raw_seed: u64) -> World {
 }
 
 impl World {
-    /// `biosphere::build` with this world's inputs.
+    /// 用本世界的输入调用 `biosphere::build`。
     fn build(&self) -> Result<world_gen::layers::biosphere::Biosphere, GenError> {
         biosphere::build(
             &self.recipe,
@@ -73,13 +71,13 @@ impl World {
         )
     }
 
-    /// [`plan_roster`] with this world's inputs.
+    /// 用本世界的输入调用 [`plan_roster`]。
     fn roster(&self) -> Result<biosphere::Roster, GenError> {
         plan_roster(&self.recipe, &self.celestial, &self.climate, &self.content)
     }
 
-    /// Replaces the biosphere rules, keeping everything else (`Box::leak` gives the
-    /// `'static` reference the resolved content insists on).
+    /// 替换生物圈规则，其余内容保持不变（`Box::leak` 提供解析内容所要求的
+    /// `'static` 引用）。
     fn with_rules(mut self, rules: BiosphereRules) -> Self {
         self.content = ResolvedContent {
             biosphere: Box::leak(Box::new(rules)),
@@ -88,7 +86,7 @@ impl World {
         self
     }
 
-    /// Replaces the species catalog.
+    /// 替换物种目录。
     fn with_species(mut self, species: Vec<SpeciesTemplate>) -> Self {
         self.content = ResolvedContent {
             species: Box::leak(species.into_boxed_slice()),
@@ -97,30 +95,30 @@ impl World {
         self
     }
 
-    /// Sets a hard species cap without re-running recipe validation.
+    /// 在不重新运行配方校验的前提下设置硬性物种上限。
     fn with_cap(mut self, cap: u16) -> Self {
         self.recipe.species_cap = cap;
         self
     }
 
-    /// Sets whether sapients are allowed at all.
+    /// 设置是否完全允许智慧物种。
     fn with_sapients_allowed(mut self, allowed: bool) -> Self {
         self.recipe.allow_sapient = allowed;
         self
     }
 
-    /// Sets how many sapients the recipe asks for (ignored in random count mode).
+    /// 设置配方要求的智慧物种数量（在随机计数模式下被忽略）。
     fn with_requested_sapients(mut self, count: u16) -> Self {
         self.recipe.sapient_species_count = count;
         self
     }
 
-    /// Overrides how the preset says to read the sapient count.
+    /// 覆盖预设读取智慧物种数量的方式。
     ///
-    /// Every shipped archetype is `CountMode::Fixed` — `custom` used to be
-    /// `Random`, which made an explicitly set `sapient_species_count` on the
-    /// recipe a lie. The `Random` branch still exists for a future author, so it
-    /// is exercised through this setter rather than through the shipped data.
+    /// 每个出货原型都是 `CountMode::Fixed`——`custom` 曾经是 `Random`，
+    /// 这使配方上显式设置的 `sapient_species_count` 变成一句谎言。`Random`
+    /// 分支仍为将来的作者保留，因此通过这个 setter 来演练它，而
+    /// 不借助出货数据。
     fn with_sapient_count_mode(mut self, mode: CountMode) -> Self {
         let mut template = self.content.archetype.clone();
         template.preset.sapient_species_count_mode = mode;
@@ -131,14 +129,14 @@ impl World {
         self
     }
 
-    /// Replaces L3's output with a hand-built climate.
+    /// 用一个手工构建的气候替换 L3 的输出。
     fn with_climate(mut self, climate: Climate) -> Self {
         self.climate = climate;
         self
     }
 }
 
-/// The shipped rules, cloned and mutated.
+/// 出货规则，克隆后加以改动。
 fn mutated_rules(mutate: impl FnOnce(&mut BiosphereRules)) -> BiosphereRules {
     let pack = world_content::ContentPack::embedded().expect("embedded content pack");
     let mut rules = pack.biosphere_rules().clone();
@@ -146,8 +144,8 @@ fn mutated_rules(mutate: impl FnOnce(&mut BiosphereRules)) -> BiosphereRules {
     rules
 }
 
-/// Position of `habitat` in the rules' own `habitat_codes` (the row order of the
-/// compatibility matrices). Read from the data instead of assuming an enum ordinal.
+/// `habitat` 在规则自身 `habitat_codes` 中的位置（即兼容矩阵的行序）。
+/// 从数据中读取，而不是假定某个枚举序号。
 fn habitat_row(rules: &BiosphereRules, habitat: HabitatCode) -> usize {
     rules
         .habitat_codes
@@ -156,10 +154,10 @@ fn habitat_row(rules: &BiosphereRules, habitat: HabitatCode) -> usize {
         .unwrap_or_else(|| panic!("habitat_codes does not list {habitat:?}"))
 }
 
-/// Position of `kind` in the rules' own `climate_codes` (the column order).
+/// `kind` 在规则自身 `climate_codes` 中的位置（即列序）。
 ///
-/// `ClimateKind` has no `as_str`-to-`ClimateCode` conversion, so the two are matched
-/// through their serialised ids — exactly the strings `biosphere.json` spells out.
+/// `ClimateKind` 没有 `as_str` 到 `ClimateCode` 的转换，因此通过它们的序列化 id 来匹配
+/// ——正是 `biosphere.json` 所写出的那些字符串。
 fn climate_column(rules: &BiosphereRules, kind: ClimateKind) -> usize {
     let name = kind.as_str();
     rules
@@ -169,7 +167,7 @@ fn climate_column(rules: &BiosphereRules, kind: ClimateKind) -> usize {
         .unwrap_or_else(|| panic!("climate_codes does not list {name}"))
 }
 
-/// The serde id of a content code (`tropical_rainforest`, `terrestrial`, ...).
+/// 内容代码的 serde id（`tropical_rainforest`、`terrestrial` 等）。
 fn code_name(code: &impl serde::Serialize) -> String {
     serde_json::to_string(code)
         .expect("content codes serialise")
@@ -177,8 +175,8 @@ fn code_name(code: &impl serde::Serialize) -> String {
         .to_owned()
 }
 
-/// The highest `habitat_climate_compat` any of the template's habitats reaches in
-/// the given climate column; `<= 0` means "cannot live there".
+/// 模板的任一栖息地标签在给定气候列上所能达到的最高 `habitat_climate_compat`；
+/// `<= 0` 表示“无法在那里生存”。
 fn best_compat(rules: &BiosphereRules, template: &SpeciesTemplate, column: usize) -> i8 {
     template
         .habitat_tags
@@ -188,7 +186,7 @@ fn best_compat(rules: &BiosphereRules, template: &SpeciesTemplate, column: usize
         .unwrap_or(0)
 }
 
-/// Finds a template by id in the world's catalog.
+/// 按 id 在世界目录中查找模板。
 fn template<'a>(content: &'a ResolvedContent<'_>, id: &str) -> &'a SpeciesTemplate {
     content
         .species
@@ -197,7 +195,7 @@ fn template<'a>(content: &'a ResolvedContent<'_>, id: &str) -> &'a SpeciesTempla
         .unwrap_or_else(|| panic!("catalog has no template {id}"))
 }
 
-/// A synthetic catalog entry: terrestrial, mid-sized, weight `weight`.
+/// 一条合成的目录条目：陆生、中等体型、体重为 `weight`。
 fn synthetic_species(id: &str, weight: i32) -> SpeciesTemplate {
     SpeciesTemplate {
         id: id.to_owned(),
@@ -218,9 +216,8 @@ fn synthetic_species(id: &str, weight: i32) -> SpeciesTemplate {
     }
 }
 
-/// Asserts a generated name obeys the pack's naming contract: the global
-/// character bounds and the validated charset. A blank name fails the lower
-/// bound, so this subsumes a mere "not empty" check.
+/// 断言生成的名称遵守内容包的命名契约：全局字符上下界与经过校验的字符集。
+/// 空名称会不满足下界，因此这里也顺带涵盖了“非空”检查。
 fn assert_naming_bounds(world: &World, name: &str, context: &str) {
     let bounds = world.content.naming.global_bounds;
     let chars = u32::try_from(name.chars().count()).unwrap_or(u32::MAX);
@@ -238,8 +235,7 @@ fn assert_naming_bounds(world: &World, name: &str, context: &str) {
     );
 }
 
-/// A climate with exactly one zone, so a synthetic catalog is tested against a
-/// known set of climate columns.
+/// 恰好只含一个区带的气候，使合成目录针对一组已知的气候列进行测试。
 fn single_zone_climate(kind: ClimateKind, temperature_c: i64, precipitation_mm: i64) -> Climate {
     let zone = ClimateZone {
         kind,
@@ -255,7 +251,7 @@ fn single_zone_climate(kind: ClimateKind, temperature_c: i64, precipitation_mm: 
     }
 }
 
-/// The prey codes a zone offers, derived from the species the layer placed in it.
+/// 某个区带提供的猎物代码，由该层放入其中的物种推导得出。
 fn prey_in_zone(zone: &biosphere::ZoneRoster, content: &ResolvedContent<'_>) -> BTreeSet<PreyCode> {
     zone.species
         .iter()
@@ -263,11 +259,11 @@ fn prey_in_zone(zone: &biosphere::ZoneRoster, content: &ResolvedContent<'_>) -> 
         .collect()
 }
 
-/// Whether `id` can eat something that is actually in `zone`: the legal food web the
-/// layer promises, checked through the author-supplied `diet_prey_matrix`.
+/// `id` 能否吃到确实存在于 `zone` 中的东西：即该层所承诺的合法食物网，
+/// 通过作者提供的 `diet_prey_matrix` 进行检查。
 ///
-/// Producers fix their own carbon and are exempt; every other trophic level needs at
-/// least one prey code present in the same zone for which its diet row is `1`.
+/// 生产者自行固碳，予以豁免；其余每个营养级都需要同区中存在至少一个猎物代码，
+/// 且其食谱行对应位置为 `1`。
 fn feeds_legally(id: &str, zone: &biosphere::ZoneRoster, content: &ResolvedContent<'_>) -> bool {
     let rules = content.biosphere;
     let placed = template(content, id);
@@ -290,11 +286,10 @@ fn feeds_legally(id: &str, zone: &biosphere::ZoneRoster, content: &ResolvedConte
     })
 }
 
-/// Whether `id` at `position` has permitted prey *earlier in the same zone list*.
+/// `position` 处的 `id` 在*同一区带列表更靠前*处是否有被允许的猎物。
 ///
-/// The layer places species one at a time in trophic order, so a consumer can only be
-/// placed after something it eats is already there. Checking the order (not just the
-/// set) is what makes the food web a construction property rather than a coincidence.
+/// 该层按营养级顺序逐个放置物种，因此消费者只能在它所吃的某物已经存在之后
+/// 才被放置。检查顺序（而不只是集合）正是使食物网成为构造性质、而非巧合的关键。
 fn prey_before(
     position: usize,
     zone: &biosphere::ZoneRoster,
@@ -324,9 +319,8 @@ fn prey_before(
 
 #[test]
 fn jungle_worlds_fill_their_rainforest_zone() {
-    // L3 guarantees a tropical rainforest for this archetype, so the rainforest zone
-    // must come back with a non-empty species set — and those species must be real
-    // catalog entries, not placeholders.
+    // L3 保证该原型有一片热带雨林，因此雨林区带必然带着非空的物种集合返回——
+    // 且这些物种必须是真实的目录条目，而非占位符。
     for raw_seed in 1..=12_u64 {
         let world = build_world(Archetype::JungleWorld, raw_seed);
         let roster = world.roster().expect("L4 roster");
@@ -337,10 +331,9 @@ fn jungle_worlds_fill_their_rainforest_zone() {
             .iter()
             .find(|zone| zone.kind == ClimateKind::TropicalRainforest)
             .unwrap_or_else(|| panic!("jungle_world seed {raw_seed} has no rainforest zone"));
-        // The default cap is far above this zone's target and the catalog has
-        // enough jungle-compatible templates, so the zone must be filled *exactly*
-        // to its target, not merely non-empty: a short fill would mean the catalog
-        // is starved again.
+        // 默认上限远高于该区带的目标值，且目录中有足够的丛林兼容模板，
+        // 因此该区带必须*恰好*填满到目标值，而不仅仅是非空：填不满就意味着
+        // 目录再次陷入物种匮乏。
         assert_eq!(
             rainforest.species.len(),
             rainforest.target as usize,
@@ -358,11 +351,10 @@ fn jungle_worlds_fill_their_rainforest_zone() {
 
 #[test]
 fn tropical_only_species_never_cross_into_an_ice_world() {
-    // The shipped compatibility table gives every climate column at least one
-    // positive habitat, so "ineligible" cannot be observed as-is. This synthetic pack
-    // makes it observable: `terrestrial` reaches positive compatibility *only* in the
-    // tropical rainforest column, and the catalog holds a single terrestrial-only
-    // species. That species is therefore a strict tropical specialist.
+    // 出货的兼容表在每个气候列都至少有一个正值栖息地，因此“不合格”无法
+    // 按原样观察到。这个合成内容包使其变得可观察：`terrestrial` *仅*在
+    // 热带雨林列达到正兼容度，而目录中只含一个纯陆生物种。
+    // 因此该物种是严格的热带专一物种。
     let rules = mutated_rules(|rules| {
         let row = habitat_row(rules, HabitatCode::Terrestrial);
         let column = rules
@@ -390,13 +382,13 @@ fn tropical_only_species_never_cross_into_an_ice_world() {
 
     let mut bloom = synthetic_species("tropical_bloom", 20);
     bloom.habitat_tags = vec![HabitatCode::Terrestrial];
-    // A producer: producers are self-feeding, so the food-web rule of the layer
-    // cannot interfere with what this test measures (climate eligibility only).
+    // 一个生产者：生产者可自行取食，所以该层的食物网规则
+    // 不会干扰此测试所衡量的内容（仅气候资格）。
     bloom.trophic_level = TrophicCode::Producer;
     bloom.diet = DietCode::Herbivore;
 
-    // Jungle worlds: a rainforest zone exists, so the specialist is selected there and
-    // nowhere else — it is the world's only species.
+    // 丛林世界：存在雨林区带，因此该专一物种只在雨林中被选中，
+    // 别处皆无——它是这个世界唯一的物种。
     for raw_seed in 1..=6_u64 {
         let world = build_world(Archetype::JungleWorld, raw_seed)
             .with_rules(rules.clone())
@@ -429,8 +421,8 @@ fn tropical_only_species_never_cross_into_an_ice_world() {
         assert!(biosphere.has_life());
     }
 
-    // Ice worlds: no rainforest zone, so every zone has zero eligible templates. That
-    // is a legitimate empty biosphere, not an error.
+    // 冰封世界：没有雨林区带，因此每个区带的可选模板都为零。
+    // 这是一个合理的空生物圈，而非错误。
     for raw_seed in 1..=6_u64 {
         let world = build_world(Archetype::IceWorld, raw_seed)
             .with_rules(rules.clone())
@@ -441,8 +433,8 @@ fn tropical_only_species_never_cross_into_an_ice_world() {
         );
 
         let roster = world.roster().expect("L4 roster");
-        // L4 must mirror L3 zone-for-zone: the roster is never empty and never
-        // adds or drops a zone relative to the climate it was built from.
+        // L4 必须逐区对应 L3：名册永不为空，也不会相对其来源气候
+        // 增加或删除任何区带。
         assert_eq!(
             roster.zones.len(),
             world.climate.zones.len(),
@@ -537,7 +529,7 @@ fn every_zone_stays_inside_its_climate_bounds_and_the_global_cap() {
                 archetype.as_str()
             );
 
-            // One template id at most once per world, including sapients.
+            // 每个世界内每个模板 id 至多出现一次，含智慧物种。
             let ids: Vec<&str> = roster
                 .zones
                 .iter()
@@ -554,15 +546,14 @@ fn every_zone_stays_inside_its_climate_bounds_and_the_global_cap() {
         }
     }
 
-    // Non-vacuity: at the default cap the catalog, not the cap, decides fill, so the
-    // property to prove here is that targets genuinely fill somewhere. Truncation can no
-    // longer arise at the default cap of 64 once the catalog is large enough, so it is
-    // proved separately below with a cap that actually binds — a guard that demands
-    // truncation while the data never truncates would force the data to stay starved.
+    // 非平凡性：在默认上限下，决定填充的是目录而非上限，所以这里要证明的性质是
+    // 目标值确实在某些地方被填满。一旦目录足够大，在默认上限 64 下截断已不会再发生，
+    // 因此其证伪放到下文用一个真正生效的上限单独验证——若某道校验要求发生截断、
+    // 而数据却从不截断，就会迫使数据一直停留在匮乏状态。
     assert!(full_zones > 0, "no zone ever filled its target");
 
-    // A cap that binds must truncate *and* be spent exactly: the cap is one budget shared
-    // across zones, not a per-zone allowance.
+    // 一个真正生效的上限必须既发生截断、又恰好被用尽：上限是跨区带共享的
+    // 单份预算，而非每个区带的额度。
     let capped = build_world(Archetype::RealisticEarth, 5).with_cap(8);
     let capped_roster = capped.roster().expect("L4 roster");
     let placed: usize = capped_roster
@@ -591,7 +582,7 @@ fn every_zone_stays_inside_its_climate_bounds_and_the_global_cap() {
         "with a cap of 1024 the first zone must fill its whole target"
     );
 
-    // A cap of one is spent entirely on the sapient, leaving nothing for a zone.
+    // 上限为一则全部花在智慧物种上，不给任何区带留下份额。
     let world = build_world(Archetype::RealisticEarth, 5).with_cap(1);
     let biosphere = world.build().expect("L4");
     assert_eq!(biosphere.sapient_species.len(), 1);
@@ -601,10 +592,9 @@ fn every_zone_stays_inside_its_climate_bounds_and_the_global_cap() {
 
 #[test]
 fn no_species_lands_in_a_zone_it_cannot_inhabit() {
-    // `habitat_climate_compat[habitat][climate] == 0` means "cannot live there", so a
-    // selected template must always have at least one habitat tag above zero for the
-    // zone it was selected for. In the shipped data the only zero cell is
-    // subterranean × oceanic, which is what makes this test non-vacuous.
+    // `habitat_climate_compat[habitat][climate] == 0` 表示“无法在那里生存”，所以被选中的
+    // 模板对其所在区带必须至少有一个栖息地标签的兼容度大于零。在出货数据中唯一的零值格是
+    // 地下 × 海洋，这正是本测试得以非平凡的原因。
     let mut oceanic_zones = 0_usize;
     let mut zero_cells = 0_usize;
 
@@ -648,15 +638,14 @@ fn no_species_lands_in_a_zone_it_cannot_inhabit() {
         "no oceanic zone was generated, so the subterranean exclusion was never exercised"
     );
 
-    // The one shipped species that is exclusively subterranean.
+    // 唯一一个纯地下的出货物种。
     let world = build_world(Archetype::RealisticEarth, 1);
     let lichen = template(&world.content, "crystal_lichen");
     assert_eq!(lichen.habitat_tags, vec![HabitatCode::Subterranean]);
 
-    // Deterministic version of the same rule: hand L4 an oceanic-only climate and a
-    // catalog holding nothing but that subterranean specialist. Every habitat tag of
-    // `crystal_lichen` has compatibility 0 for `oceanic`, so no zone may select it —
-    // if the eligibility check disappeared, this world would suddenly have life.
+    // 同一条规则的确定性版本：给 L4 一个仅含海洋的气候，以及一个只装有该地下专一
+    // 物种的目录。`crystal_lichen` 的每个栖息地标签对 `oceanic` 的兼容度都是 0，
+    // 因此任何区带都不得选中它——一旦资格检查消失，这个世界就会突然有生命。
     let ocean = Climate {
         zones: vec![world_gen::layers::climate::ClimateZone {
             kind: ClimateKind::Oceanic,
@@ -691,8 +680,7 @@ fn no_species_lands_in_a_zone_it_cannot_inhabit() {
 
 #[test]
 fn sapients_are_gated_by_recipe_diet_trophic_and_mass() {
-    // A recipe that forbids sapients keeps the count at zero even though the shipped
-    // catalog has an eligible candidate.
+    // 一个禁止智慧物种的配方保持数量为零，即便出货目录中存在合格候选。
     for raw_seed in 1..=6_u64 {
         let world = build_world(Archetype::RealisticEarth, raw_seed).with_sapients_allowed(false);
         let roster = world.roster().expect("L4 roster");
@@ -706,7 +694,7 @@ fn sapients_are_gated_by_recipe_diet_trophic_and_mass() {
         assert!(biosphere.first_sapient().is_none());
     }
 
-    // One template breaks each gate exactly once. Only the first two may be chosen.
+    // 每个模板恰好违反一道门控一次。只有前两个可被选中。
     let mut valid = synthetic_species("valid_sapient", 10);
     valid.can_be_sapient = true;
     valid.trophic_level = TrophicCode::SecondaryConsumer;
@@ -720,7 +708,7 @@ fn sapients_are_gated_by_recipe_diet_trophic_and_mass() {
     on_the_boundary.can_be_sapient = true;
     on_the_boundary.trophic_level = TrophicCode::Apex;
     on_the_boundary.diet = DietCode::Carnivore;
-    // Exactly `min_body_mass_g`: the comparison is inclusive on `size_grams.min`.
+    // 恰好等于 `min_body_mass_g`：比较在 `size_grams.min` 上是闭区间的。
     on_the_boundary.size_grams = SizeRange {
         min: 1_000,
         max: 2_000,
@@ -748,7 +736,7 @@ fn sapients_are_gated_by_recipe_diet_trophic_and_mass() {
     too_light.can_be_sapient = true;
     too_light.diet = DietCode::Carnivore;
     too_light.trophic_level = TrophicCode::Apex;
-    // One gram under the inclusive boundary.
+    // 比闭区间边界轻一克。
     too_light.size_grams = SizeRange { min: 999, max: 999 };
 
     let expected: BTreeSet<&str> = ["valid_sapient", "mass_on_the_boundary"]
@@ -773,8 +761,8 @@ fn sapients_are_gated_by_recipe_diet_trophic_and_mass() {
         );
         assert_eq!(roster.sapients.len(), expected.len());
 
-        // Requesting more than the candidates never multiplies them, and the cap
-        // cannot be exceeded.
+        // 请求数量超过候选数也绝不会把候选复制出来，且上限
+        // 不会被突破。
         let biosphere = world.build().expect("L4");
         assert_eq!(biosphere.sapient_species.len(), expected.len());
         for traits in &biosphere.sapient_species {
@@ -786,14 +774,14 @@ fn sapients_are_gated_by_recipe_diet_trophic_and_mass() {
         }
     }
 
-    // The shipped catalog offers three sapient-capable templates, so `high_fantasy`'s
-    // request for two is satisfied exactly.
+    // 出货目录提供三个具备智慧潜力的模板，因此 `high_fantasy` 请求的两个
+    // 恰好得到满足。
     let world = build_world(Archetype::HighFantasy, 1);
     assert_eq!(world.recipe.sapient_species_count, 2);
     assert_eq!(world.build().expect("L4").sapient_species.len(), 2);
 
-    // Requesting eight (the shipped `max_sapient_species`) cannot invent candidates:
-    // the count clamps down to the three that exist, without repeats.
+    // 请求八个（出货的 `max_sapient_species`）也无法凭空创造候选：
+    // 数量被钳制到实际存在的三个，且不重复。
     let world = build_world(Archetype::HighFantasy, 1).with_requested_sapients(8);
     assert_eq!(
         world.content.biosphere.sapience_rules.max_sapient_species,
@@ -823,11 +811,10 @@ fn sapients_are_gated_by_recipe_diet_trophic_and_mass() {
     );
     assert_eq!(world.build().expect("L4").sapient_species.len(), 3);
 
-    // `custom` reads the recipe's count like every other archetype: the preset's
-    // mode is `fixed` in the shipped pack. It used to be `random`, which silently
-    // ignored an explicitly set `sapient_species_count` — the one thing the merge
-    // rule forbids. Two tables disagreeing was the root cause; the content pack no
-    // longer carries the duplicated fields at all.
+    // `custom` 与其他原型一样读取配方的数量：出货包中预设的模式为
+    // `fixed`。它曾经是 `random`，会悄悄忽略显式设置的 `sapient_species_count`
+    // ——而这正是合并规则所禁止的一点。两张表不一致是根本原因；内容包
+    // 现已完全不再携带这些重复字段。
     let world = build_world(Archetype::Custom, 1);
     assert_eq!(
         world.content.archetype.preset.sapient_species_count_mode,
@@ -841,14 +828,12 @@ fn sapients_are_gated_by_recipe_diet_trophic_and_mass() {
         "the shipped custom preset asks for exactly one sapient"
     );
 
-    // The `random` mode is still reachable and still means "uniform in
-    // `1..=max_sapient_species`, ignoring the recipe". It is forced here because no
-    // shipped archetype uses it.
+    // `random` 模式仍可触达，含义仍是“在 `1..=max_sapient_species` 内均匀取值，
+    // 忽略配方”。这里强制使用它，因为没有出货原型用到它。
     //
-    // The shipped catalog has only three sapient-capable templates, and the count is
-    // clamped by that: with three candidates every draw of three or more collapses
-    // to 3, which would hide the draw entirely. So this case widens the catalog to
-    // eight qualifying candidates first, making the drawn number observable.
+    // 出货目录只有三个具备智慧潜力的模板，而数量会被其钳制：三个候选之下，
+    // 任何三次或以上的抽取都会塌缩为 3，从而完全掩盖抽取。因此此例先把目录
+    // 扩展到八个合格候选，使抽到的数量可被观察到。
     let seed_world = build_world(Archetype::Custom, 1);
     let mut species = seed_world.content.species.to_vec();
     let base = template(&seed_world.content, "abyssal_hunter").clone();
@@ -880,8 +865,8 @@ fn sapients_are_gated_by_recipe_diet_trophic_and_mass() {
         "a random count is still deterministic for one seed"
     );
 
-    // The recipe's count must be ignored: two recipes that ask for completely
-    // different counts draw identically for one seed.
+    // 配方中的数量必须被忽略：两个要求完全不同数量的配方
+    // 对同一种子抽到相同结果。
     let asked_zero = wide(3).with_requested_sapients(0);
     let asked_eight = wide(3).with_requested_sapients(8);
     assert_eq!(
@@ -890,8 +875,8 @@ fn sapients_are_gated_by_recipe_diet_trophic_and_mass() {
         "random mode must ignore the recipe's sapient count"
     );
 
-    // And it must actually vary with the seed, staying inside `1..=8`. The seeds
-    // are literal, so this is a stable assertion rather than a flaky one.
+    // 并且它必须真正随种子变化，同时保持在 `1..=8` 之内。种子
+    // 都是字面量，因此这是一条稳定断言，而非偶发断言。
     let counts: BTreeSet<usize> = (1..=8u64)
         .map(|seed| wide(seed).roster().expect("L4 roster").sapients.len())
         .collect();
@@ -907,9 +892,9 @@ fn sapients_are_gated_by_recipe_diet_trophic_and_mass() {
 
 #[test]
 fn sapient_traits_are_derived_from_body_plan_and_chemistry() {
-    // Three one-species catalogs separate the two derived booleans.
+    // 三份单物种目录分别隔离出两个派生布尔值。
     let cases = [
-        // (body plan, chemistries, manipulators, fire_use)
+        // (体型方案, 生化类型, 操作肢, 用火)
         (
             vec![BodyPlanCode::Bilateral],
             vec![BiochemistryCode::CarbonWater],
@@ -996,8 +981,8 @@ fn identical_seeds_encode_identically_and_distinct_seeds_diverge() {
         }
     }
 
-    // Anti-vacuity: the encoding has to depend on the seed, otherwise the equality
-    // check above would pass on a constant output.
+    // 非平凡性：编码必须依赖于种子，否则上面的相等性
+    // 检查就会在一个恒定输出上通过。
     assert!(
         seen.len() > 1,
         "all seed/archetype pairs produced one identical biosphere"
@@ -1069,9 +1054,9 @@ fn two_hundred_seeds_across_every_archetype_stay_bounded() {
 
 #[test]
 fn climate_codes_must_match_the_compiled_climate_order() {
-    // `species_count_by_climate` is indexed by `ClimateKind`, so a pack whose
-    // `climate_codes` list disagrees with the compiled order would silently read the
-    // wrong row. That must be a data error, not a wrong world.
+    // `species_count_by_climate` 按 `ClimateKind` 索引，因此若内容包的
+    // `climate_codes` 列表与编译期顺序不一致，就会悄悄读到错误的行。
+    // 这必须是一个数据错误，而不是一个错误的世界。
     let rules = mutated_rules(|rules| rules.climate_codes.swap(0, 1));
     let world = build_world(Archetype::RealisticEarth, 1).with_rules(rules);
     let error = world
@@ -1082,7 +1067,7 @@ fn climate_codes_must_match_the_compiled_climate_order() {
         "expected a content error about rules/biosphere.json, got {error:?}"
     );
 
-    // A truncated per-climate table is caught the same way.
+    // 按气候的表被截短时，会以同样的方式被捕获。
     let rules = mutated_rules(|rules| {
         rules.species_count_by_climate.truncate(14);
     });
@@ -1095,7 +1080,7 @@ fn climate_codes_must_match_the_compiled_climate_order() {
         "expected a content error about rules/biosphere.json, got {error:?}"
     );
 
-    // So is a matrix with a missing column.
+    // 缺少某一列的矩阵同理。
     let rules = mutated_rules(|rules| {
         rules.habitat_climate_compat[0].pop();
     });
@@ -1108,9 +1093,9 @@ fn climate_codes_must_match_the_compiled_climate_order() {
         "expected a content error about rules/biosphere.json, got {error:?}"
     );
 
-    // And a catalog whose selected id vanished: the roster is planned from the same
-    // slice, so this is only reachable through an inconsistent catalog slice. Guard
-    // the good path explicitly instead: every selected id exists in the catalog.
+    // 还有一种情况：目录中被选中的 id 消失了——名册由同一个切片规划而来，
+    // 因此只能通过不一致的目录切片触达。改为显式守护正常路径：
+    // 每个被选中的 id 都存在于目录中。
     let world = build_world(Archetype::JungleWorld, 2);
     let roster = world.roster().expect("L4 roster");
     for id in roster
@@ -1128,9 +1113,8 @@ fn climate_codes_must_match_the_compiled_climate_order() {
 
 #[test]
 fn a_zone_whose_only_candidates_are_carnivores_stays_empty() {
-    // A secondary consumer can only live where something it may eat already lives. A
-    // zone offering nothing but carnivores therefore degrades to zero species — the
-    // documented degradation, not an error.
+    // 次级消费者只能生活在它可吃的某物已经存在的地方。一个只提供食肉动物的
+    // 区带因此退化为零物种——这是有据可查的降级，而非错误。
     let mut hunter = synthetic_species("lonely_hunter", 10);
     hunter.trophic_level = TrophicCode::SecondaryConsumer;
     hunter.diet = DietCode::Carnivore;
@@ -1146,8 +1130,8 @@ fn a_zone_whose_only_candidates_are_carnivores_stays_empty() {
         .with_sapients_allowed(false);
     let roster = world.roster().expect("L4 roster");
 
-    // Anti-vacuity: the hunter *is* climate-eligible here, so the food web is the only
-    // reason it is absent. Without that rule this zone would hold one species.
+    // 非平凡性：这里的猎手*确实*在气候上合格，因此食物网是它缺席的
+    // 唯一原因。没有那条规则，这个区带本会容纳一个物种。
     let rules = world.content.biosphere;
     let column = climate_column(rules, ClimateKind::TropicalRainforest);
     assert!(
@@ -1179,9 +1163,9 @@ fn a_zone_whose_only_candidates_are_carnivores_stays_empty() {
 
 #[test]
 fn a_zone_is_filled_into_a_legal_food_web() {
-    // One zone, three templates: a producer, a herbivore and a carnivore. All three are
-    // climate-eligible, but only the chain as a whole is legal — the carnivore may only
-    // appear after the herbivore it eats, which may only appear after the producer.
+    // 一个区带、三个模板：生产者、食草动物和食肉动物。三者都在气候上合格，
+    // 但只有整条链才合法——食肉动物只能出现在它所吃的食草动物之后，
+    // 而食草动物只能出现在生产者之后。
     let mut bloom = synthetic_species("chain_bloom", 10);
     bloom.trophic_level = TrophicCode::Producer;
     bloom.diet = DietCode::Herbivore;
@@ -1200,7 +1184,7 @@ fn a_zone_is_filled_into_a_legal_food_web() {
             24,
             2_400,
         ))
-        // Deliberately out of trophic order: the layer must order them itself.
+        // 故意打乱营养级顺序：该层必须自行对其排序。
         .with_species(vec![hunter, grazer, bloom])
         .with_sapients_allowed(false);
     let roster = world.roster().expect("L4 roster");
@@ -1216,8 +1200,8 @@ fn a_zone_is_filled_into_a_legal_food_web() {
         zone.species
     );
 
-    // The carnivore's permitted prey (a herbivore) is present in the same zone, and so
-    // is the herbivore's (the producer).
+    // 食肉动物被允许的猎物（一种食草动物）存在于同一区带，食草动物的
+    // 猎物（生产者）同样如此。
     let prey = prey_in_zone(zone, &world.content);
     assert!(
         prey.contains(&PreyCode::Herbivore),
@@ -1234,7 +1218,7 @@ fn a_zone_is_filled_into_a_legal_food_web() {
             zone.species
         );
     }
-    // ...and it arrives in trophic order: the producer first, the carnivore last.
+    // ……并且它按营养级顺序出现：生产者最前，食肉动物最后。
     for (position, id) in zone.species.iter().enumerate() {
         assert!(
             prey_before(position, zone, &world.content),
@@ -1248,8 +1232,8 @@ fn a_zone_is_filled_into_a_legal_food_web() {
 
 #[test]
 fn shipped_worlds_only_place_species_that_can_eat_something_in_their_zone() {
-    // The same legality check over the shipped catalog: no zone of any archetype may
-    // contain a species whose permitted prey is absent from that zone.
+    // 对出货目录施加同样的合法性检查：任何原型的任何区带都不得
+    // 含有其被允许猎物在该区带缺席的物种。
     let mut zones_checked = 0_usize;
     let mut consumers_checked = 0_usize;
 
@@ -1303,8 +1287,8 @@ fn shipped_worlds_only_place_species_that_can_eat_something_in_their_zone() {
 
 #[test]
 fn biosphere_zones_mirror_the_climate_and_the_roster() {
-    // UPGRADE A: the output carries the per-zone roster, so a consumer can see which
-    // species live in which climate. It must be exactly what `plan_roster` planned.
+    // 升级 A：输出携带逐区名册，消费者因此能看到哪些
+    // 物种生活在哪种气候中。它必须与 `plan_roster` 规划的结果完全一致。
     for archetype in Archetype::ALL {
         for raw_seed in 1..=5_u64 {
             let world = build_world(archetype, raw_seed);

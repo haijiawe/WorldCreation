@@ -1,0 +1,11 @@
+   Compiling world-store v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-store)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.81s
+     Running unittests src\lib.rs (target\debug\deps\world_store-18349c171c6b0e49.exe)
+
+running 3 tests
+test decision_log::tests::a_truncated_record_is_reported_instead_of_silently_ignored ... ok
+test decision_log::tests::append_load_round_trip_and_deduplicates_by_id ... ok
+test decision_log::tests::load_committed_drops_records_at_or_after_the_snapshot ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 118 filtered out; finished in 0.02s
+

@@ -1,67 +1,60 @@
-//! Daily chronicles: bounded, canonically ordered day logs built from caller-supplied facts, for
-//! CAP-078 (`日常编年、日志`, agent side).
+//! 日常编年：由调用方提供的事实构建的有界、规范排序的日度日志，
+//! 用于 CAP-078（`日常编年、日志`，agent 侧）。
 //!
-//! # What this module is
+//! # 本模块是什么
 //!
-//! A [`Fact`] is one thing that happened: a tick, a [`FactKind`], the subject it happened to and a
-//! line of text. A [`DailyChronicle`] merges facts into [`ChronicleEntry`]s, one entry per tick,
-//! and keeps at most [`MAX_CHRONICLE_ENTRIES`] of them. [`DailyChronicle::summary_in`] reports what
-//! one tick window holds.
+//! 一条 [`Fact`] 就是发生过的一件事：一个 tick、一个 [`FactKind`]、它发生在谁身上，以及一行
+//! 文本。[`DailyChronicle`] 把事实合并成 [`ChronicleEntry`]，每个 tick 一条，最多保留
+//! [`MAX_CHRONICLE_ENTRIES`] 条。[`DailyChronicle::summary_in`] 报告某个 tick 窗口内
+//! 装了什么。
 //!
-//! The old implementation (`dailyChronicleService.ts`) kept one buffer of day entries per being and
-//! asked a model to write the day up, falling back to a deterministic template when the model was
-//! unavailable. Only the data decisions move here. Calling a model, choosing a template and
-//! rendering the prose stay with the caller.
+//! 旧实现（`dailyChronicleService.ts`）为每个 being 维护一份当日条目缓冲区，请模型把当天写出来，
+//! 模型不可用时退回到确定性模板。搬到这里来的只有数据决策部分。调用模型、选择模板和
+//! 渲染成文仍留给调用方。
 //!
-//! # The one rule: this module decides, its caller acts
+//! # 唯一一条规则：本模块做决定，调用方执行
 //!
-//! `agent-runtime` is `io_free` (see `docs/dependency-rules.json`), so nothing here reads a clock,
-//! a file or a socket. That is the boundary, not a gap:
+//! `agent-runtime` 是 `io_free` 的（见 `docs/dependency-rules.json`），所以这里不读时钟、
+//! 文件或 socket。这是边界，不是缺陷：
 //!
-//! * **Time is a parameter.** A fact carries the [`Tick`] its caller observed; a window is two
-//!   ticks the caller chose. The chronicle never asks what time it is.
-//! * **The facts are the caller's.** [`DailyChronicle::record`] takes a fact the caller already
-//!   validated (a [`Fact`] cannot exist unvalidated) and stores it. Nothing here invents a fact,
-//!   infers one from a model answer or fills in a missing hour.
-//! * **Rendering is not a decision.** An entry is a list of facts, not a paragraph. Turning it into
-//!   prose — the old `templated()` fallback included — is text work that belongs to the caller.
+//! * **时间是参数。** 事实携带调用方观察到的 [`Tick`]；窗口是调用方选定的两个 tick。
+//!   编年从不问现在几点。
+//! * **事实归调用方所有。** [`DailyChronicle::record`] 接收调用方已经校验过的事实
+//!   （[`Fact`] 不可能未经校验就存在）并存储它。这里不凭空捏造事实、不从模型回答推断事实，
+//!   也不补齐缺失的小时。
+//! * **渲染不是决定。** 一条条目是一串事实，而不是一个段落。把它变成文句——包括旧的
+//!   `templated()` 兜底——属于调用方的文本工作。
 //!
-//! # Canonical order, not arrival order
+//! # 规范顺序，而非到达顺序
 //!
-//! Two properties make a chronicle byte-stable no matter how its facts arrived:
+//! 两条性质让编年无论事实以何种顺序到达都保持字节稳定：
 //!
-//! * entries are ordered by [`Tick`] ascending, one entry per tick;
-//! * inside an entry, facts are ordered by `(kind, subject, text)` — a total order on validated
-//!   facts.
+//! * 条目按 [`Tick`] 升序排列，每个 tick 一条；
+//! * 条目内部，事实按 `(kind, subject, text)` 排序——这是对已校验事实的全序。
 //!
-//! So [`DailyChronicle::from_facts`] of a permuted slice produces the same serde bytes as of the
-//! original slice, and a reader diffing two days sees a change only when the day itself changed.
-//! There is no sort by insertion time, no hash map and no float.
+//! 因此对打乱顺序的切片调用 [`DailyChronicle::from_facts`]，产出的 serde 字节与原切片相同；
+//! 读者对比两天时，只有当天本身变了才会看到变化。没有按插入时间排序，没有哈希表，也没有浮点数。
 //!
-//! # Bounded, and the bound is visible
+//! # 有界，且边界可见
 //!
-//! At most [`MAX_CHRONICLE_ENTRIES`] entries (one per tick) and at most [`MAX_FACTS_PER_ENTRY`]
-//! facts per entry. Both bounds are enforced, never circumvented:
+//! 最多 [`MAX_CHRONICLE_ENTRIES`] 条条目（每个 tick 一条），每条条目最多 [`MAX_FACTS_PER_ENTRY`]
+//! 条事实。两个上限都会被强制执行，绝不绕过：
 //!
-//! * a full chronicle evicts its **earliest tick** and counts the loss in
-//!   [`DailyChronicle::dropped`], because a day log that silently grew would be a leak;
-//! * a full entry **refuses** the fact with [`ChronicleErrorCode::TooManyFacts`] instead of
-//!   dropping an older one, because which of two lines about the same tick matters less is not a
-//!   decision this module may make silently.
+//! * 编年满时淘汰**最早的 tick**，并在 [`DailyChronicle::dropped`] 中计数这次丢失，
+//!   因为悄悄变长的日度日志就是泄漏；
+//! * 条目满时用 [`ChronicleErrorCode::TooManyFacts`] **拒绝**该事实，而不是丢掉一条更旧的，
+//!   因为同属一个 tick 的两行里哪行更次要，不是本模块可以默默决定的事。
 //!
-//! # Deliberate gaps (recorded, not hidden)
+//! # 有意留下的空白（记录在案，不隐瞒）
 //!
-//! * **No day boundaries.** A "day" is a window the caller chooses ([`ChronicleWindow`]); this
-//!   module does not own a calendar. That keeps a 360-day world year and a 1440-tick day in the
-//!   world model where they belong.
-//! * **No persistence.** The serde shape is frozen ([`Fact`], [`ChronicleEntry`],
-//!   [`DailyChronicle`]) so a caller writes the same bytes twice, but reading a chronicle back is
-//!   the caller's job: it re-enters through [`Fact::new`] and [`DailyChronicle::record`], which
-//!   re-validate.
-//! * **No model, no prose, no highlights.** Selecting the twelve interesting lines of a day is a
-//!   presentation decision with no invariant to test.
-//! * **No per-subject registry.** One chronicle covers one subject (or all of them); keeping a map
-//!   of them is the caller's store.
+//! * **没有日界。** “一天”是调用方选定的窗口（[`ChronicleWindow`]）；本模块不持有日历。
+//!   这让 360 天的世界年和 1440 tick 的一天留在世界模型里，待在其应在之处。
+//! * **不做持久化。** serde 结构已冻结（[`Fact`]、[`ChronicleEntry`]、
+//!   [`DailyChronicle`]），以便调用方两次写出相同字节；但把编年读回来是调用方的事：
+//!   它通过 [`Fact::new`] 和 [`DailyChronicle::record`] 重新进入，并重新校验。
+//! * **没有模型、没有散文、没有高亮。** 挑选一天中十二行有趣内容是展示决策，
+//!   没有不变量可测。
+//! * **没有按主体分登记表。** 一个编年覆盖一个主体（或全部）；维护它们的映射是调用方的存储。
 
 use std::cmp::Ordering;
 use std::fmt;
@@ -71,39 +64,38 @@ use world_domain::{EntityId, Tick};
 
 use crate::importer::{ImportFinding, scan};
 
-/// Most entries one chronicle keeps (one per tick) before evicting the earliest.
+/// 一个编年最多保留的条目数（每个 tick 一条），超出的淘汰最早者。
 pub const MAX_CHRONICLE_ENTRIES: usize = 512;
 
-/// Most facts one entry (one tick) may hold.
+/// 一条条目（一个 tick）最多可容纳的事实数。
 pub const MAX_FACTS_PER_ENTRY: usize = 16;
 
-/// Longest fact text, in bytes.
+/// 事实文本的最大长度（字节）。
 pub const MAX_FACT_TEXT_BYTES: usize = 512;
 
-/// What kind of thing happened.
+/// 发生了哪类事情。
 ///
-/// Declaration order is the canonical order, so sorting facts by kind sorts them in this order:
-/// what someone did, what they said, where they went, what they traded, what they fought over and
-/// how they rested.
+/// 声明顺序即规范顺序，因此按 kind 排序事实就按此顺序排列：
+/// 某人做了什么、说了什么、去了哪里、交易了什么、因何争执，以及如何休息。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FactKind {
-    /// A deliberate deed.
+    /// 有意的行为。
     Action,
-    /// Something said.
+    /// 说出口的话。
     Speech,
-    /// A move between places.
+    /// 地点之间的移动。
     Travel,
-    /// A trade or a payment.
+    /// 一笔交易或付款。
     Trade,
-    /// A quarrel or a fight.
+    /// 一场争执或打斗。
     Conflict,
-    /// Rest, sleep or recovery.
+    /// 休息、睡眠或恢复。
     Rest,
 }
 
 impl FactKind {
-    /// Every variant, in canonical order.
+    /// 所有变体，按规范顺序。
     pub const ALL: [Self; 6] = [
         Self::Action,
         Self::Speech,
@@ -113,7 +105,7 @@ impl FactKind {
         Self::Rest,
     ];
 
-    /// The stable lowercase name stored in reports and shown in the UI.
+    /// 存入报告并展示在 UI 中的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -133,31 +125,31 @@ impl fmt::Display for FactKind {
     }
 }
 
-/// The closed set of chronicle failures.
+/// 编年失败的封闭集合。
 ///
-/// Every variant has a stable spelling ([`Self::as_str`]) so a report, an audit filter and a test
-/// assertion can name the same failure, and nothing here is a free-text message.
+/// 每个变体都有稳定的拼写（[`Self::as_str`]），因此报告、审计过滤器和测试断言都能指认同一个
+/// 失败，这里的任何内容都不是自由文本消息。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChronicleErrorCode {
-    /// A fact's text is empty or whitespace.
+    /// 事实的文本为空或只有空白。
     EmptyText,
-    /// A fact's text is longer than [`MAX_FACT_TEXT_BYTES`].
+    /// 事实的文本长于 [`MAX_FACT_TEXT_BYTES`]。
     FieldTooLong,
-    /// A fact's text carries a control character or a bidi override.
+    /// 事实的文本含有控制字符或双向文本覆盖符。
     ControlCharacter,
-    /// A fact's text carries active markup or a suspicious URI shape.
+    /// 事实的文本含有生效的标记或可疑的 URI 形态。
     ForbiddenMarkup,
-    /// The tick already holds [`MAX_FACTS_PER_ENTRY`] facts.
+    /// 该 tick 已容纳 [`MAX_FACTS_PER_ENTRY`] 条事实。
     TooManyFacts,
-    /// The fact is about a subject this chronicle does not cover.
+    /// 该事实涉及的主体不在本编年的覆盖范围内。
     WrongSubject,
-    /// A window ends before it starts.
+    /// 窗口的结束早于开始。
     BackwardsWindow,
 }
 
 impl ChronicleErrorCode {
-    /// Every variant, in declaration order.
+    /// 所有变体，按声明顺序。
     pub const ALL: [Self; 7] = [
         Self::EmptyText,
         Self::FieldTooLong,
@@ -168,7 +160,7 @@ impl ChronicleErrorCode {
         Self::BackwardsWindow,
     ];
 
-    /// The stable lowercase name stored in reports and shown in the UI.
+    /// 存入报告并展示在 UI 中的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -189,10 +181,10 @@ impl fmt::Display for ChronicleErrorCode {
     }
 }
 
-/// One chronicle failure: a closed code and a bounded detail.
+/// 一次编年失败：一个封闭的 code 和一个有界的 detail。
 ///
-/// The detail names the field and the count — never the offending payload, because a chronicle line
-/// is exactly the kind of text an error message must not become a second copy of.
+/// detail 只点名字段和数量——绝不包含出错的内容，因为编年的一行文字正是错误消息绝不能变成
+/// 其第二份副本的那类文本。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChronicleError {
     code: ChronicleErrorCode,
@@ -200,10 +192,10 @@ pub struct ChronicleError {
 }
 
 impl ChronicleError {
-    /// Longest detail kept, in bytes.
+    /// 保留的 detail 最大长度（字节）。
     pub const MAX_DETAIL_BYTES: usize = 160;
 
-    /// Build an error, truncating the detail on a character boundary.
+    /// 构建一个错误，并在字符边界处截断 detail。
     #[must_use]
     pub fn new(code: ChronicleErrorCode, detail: impl Into<String>) -> Self {
         let detail = detail.into();
@@ -222,13 +214,13 @@ impl ChronicleError {
         Self { code, detail }
     }
 
-    /// The code.
+    /// code。
     #[must_use]
     pub const fn code(&self) -> ChronicleErrorCode {
         self.code
     }
 
-    /// The detail.
+    /// detail。
     #[must_use]
     pub fn detail(&self) -> &str {
         &self.detail
@@ -243,7 +235,7 @@ impl fmt::Display for ChronicleError {
 
 impl std::error::Error for ChronicleError {}
 
-/// Validate one fact line: non-blank, bounded, and free of the crate's hard import findings.
+/// 校验一条事实文本：非空白、有界，且不含本 crate 的硬性导入检查发现。
 fn check_text(place: &str, text: &str, limit: usize) -> Result<(), ChronicleError> {
     if text.trim().is_empty() {
         return Err(ChronicleError::new(
@@ -275,11 +267,10 @@ fn check_text(place: &str, text: &str, limit: usize) -> Result<(), ChronicleErro
     Ok(())
 }
 
-/// One thing that happened, already validated.
+/// 一件已经发生过、且已校验的事。
 ///
-/// There is no unchecked constructor, so every `Fact` that exists has a non-blank, bounded line of
-/// text — the chronicle never has to re-check one, and a caller cannot smuggle a payload into a day
-/// log through a fact.
+/// 没有不经校验的构造函数，所以每一个存在的 `Fact` 都有非空白、有界的文本行——编年无需再
+/// 复核，调用方也无法借一条事实把载荷偷偷塞进日度日志。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Fact {
     tick: Tick,
@@ -289,13 +280,13 @@ pub struct Fact {
 }
 
 impl Fact {
-    /// Validate and build one fact.
+    /// 校验并构建一条事实。
     ///
     /// # Errors
     ///
-    /// [`ChronicleErrorCode::EmptyText`], [`ChronicleErrorCode::FieldTooLong`],
-    /// [`ChronicleErrorCode::ControlCharacter`] or [`ChronicleErrorCode::ForbiddenMarkup`] when the
-    /// text does not pass [`check_text`] at [`MAX_FACT_TEXT_BYTES`].
+    /// 当文本无法在 [`MAX_FACT_TEXT_BYTES`] 下通过 [`check_text`] 时，返回
+    /// [`ChronicleErrorCode::EmptyText`]、[`ChronicleErrorCode::FieldTooLong`]、
+    /// [`ChronicleErrorCode::ControlCharacter`] 或 [`ChronicleErrorCode::ForbiddenMarkup`]。
     pub fn new(
         tick: Tick,
         kind: FactKind,
@@ -312,32 +303,32 @@ impl Fact {
         })
     }
 
-    /// The tick this happened at.
+    /// 发生所在的 tick。
     #[must_use]
     pub const fn tick(&self) -> Tick {
         self.tick
     }
 
-    /// What kind of thing happened.
+    /// 发生了哪类事情。
     #[must_use]
     pub const fn kind(&self) -> FactKind {
         self.kind
     }
 
-    /// Who or what it happened to.
+    /// 发生在谁或什么身上。
     #[must_use]
     pub const fn subject(&self) -> EntityId {
         self.subject
     }
 
-    /// The line of text.
+    /// 这一行文本。
     #[must_use]
     pub fn text(&self) -> &str {
         &self.text
     }
 }
 
-/// The canonical order of two facts: kind, then subject, then text.
+/// 两条事实的规范顺序：先 kind，再 subject，最后 text。
 fn canonical_order(left: &Fact, right: &Fact) -> Ordering {
     left.kind
         .cmp(&right.kind)
@@ -345,7 +336,7 @@ fn canonical_order(left: &Fact, right: &Fact) -> Ordering {
         .then_with(|| left.text.cmp(&right.text))
 }
 
-/// One tick of a chronicle: every fact that happened at that tick, in canonical order.
+/// 编年的一个 tick：该 tick 发生的一切事实，按规范顺序排列。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ChronicleEntry {
     tick: Tick,
@@ -353,37 +344,37 @@ pub struct ChronicleEntry {
 }
 
 impl ChronicleEntry {
-    /// The tick this entry covers.
+    /// 本条条目覆盖的 tick。
     #[must_use]
     pub const fn tick(&self) -> Tick {
         self.tick
     }
 
-    /// The facts, in canonical order.
+    /// 事实，按规范顺序。
     #[must_use]
     pub fn facts(&self) -> &[Fact] {
         &self.facts
     }
 
-    /// How many facts the tick holds.
+    /// 该 tick 容纳的事实数。
     #[must_use]
     pub fn len(&self) -> usize {
         self.facts.len()
     }
 
-    /// Whether the tick holds no facts. Never true for a stored entry.
+    /// 该 tick 是否不含事实。对已存储的条目永不为真。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.facts.is_empty()
     }
 
-    /// How many facts of one kind the tick holds.
+    /// 该 tick 中某一类事实的数量。
     #[must_use]
     pub fn count_of(&self, kind: FactKind) -> usize {
         self.facts.iter().filter(|fact| fact.kind == kind).count()
     }
 
-    /// The subjects that appear at this tick, ascending, without duplicates.
+    /// 该 tick 出现的主体，升序、去重。
     #[must_use]
     pub fn subjects(&self) -> Vec<EntityId> {
         let mut subjects: Vec<EntityId> = self.facts.iter().map(Fact::subject).collect();
@@ -393,7 +384,7 @@ impl ChronicleEntry {
     }
 }
 
-/// A half-open tick window: `from <= tick < to`.
+/// 一个半开的 tick 窗口：`from <= tick < to`。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChronicleWindow {
     from: Tick,
@@ -401,12 +392,12 @@ pub struct ChronicleWindow {
 }
 
 impl ChronicleWindow {
-    /// Build a window.
+    /// 构建一个窗口。
     ///
     /// # Errors
     ///
-    /// [`ChronicleErrorCode::BackwardsWindow`] when `to` is before `from`. An empty window
-    /// (`from == to`) is legal and covers no tick.
+    /// 当 `to` 早于 `from` 时返回 [`ChronicleErrorCode::BackwardsWindow`]。空窗口
+    /// （`from == to`）合法，不覆盖任何 tick。
     pub fn new(from: Tick, to: Tick) -> Result<Self, ChronicleError> {
         if to < from {
             return Err(ChronicleError::new(
@@ -421,44 +412,44 @@ impl ChronicleWindow {
         Ok(Self { from, to })
     }
 
-    /// The inclusive start.
+    /// 包含的起点。
     #[must_use]
     pub const fn from(&self) -> Tick {
         self.from
     }
 
-    /// The exclusive end.
+    /// 不含的终点。
     #[must_use]
     pub const fn to(&self) -> Tick {
         self.to
     }
 
-    /// Whether `tick` falls in `from <= tick < to`.
+    /// `tick` 是否落在 `from <= tick < to` 内。
     #[must_use]
     pub fn contains(&self, tick: Tick) -> bool {
         self.from <= tick && tick < self.to
     }
 
-    /// Whether the window covers no tick at all.
+    /// 窗口是否完全不覆盖任何 tick。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.from == self.to
     }
 }
 
-/// What one window of a chronicle holds.
+/// 编年某个窗口内装了什么。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ChronicleSummary {
-    /// How many ticks have an entry in the window.
+    /// 窗口内有条目的 tick 数。
     pub entries: usize,
-    /// How many facts the window holds.
+    /// 窗口内的事实数。
     pub facts: usize,
-    /// How many facts of each kind, in [`FactKind::ALL`] order (zeros included).
+    /// 各类事实的数量，按 [`FactKind::ALL`] 顺序（含零值）。
     pub by_kind: Vec<(FactKind, usize)>,
 }
 
 impl ChronicleSummary {
-    /// A summary of nothing.
+    /// 空无一物的摘要。
     #[must_use]
     pub fn empty() -> Self {
         Self {
@@ -468,13 +459,13 @@ impl ChronicleSummary {
         }
     }
 
-    /// Whether the window held nothing.
+    /// 窗口是否什么都没装。
     #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.entries == 0
     }
 
-    /// How many facts of one kind the window holds.
+    /// 窗口内某一类事实的数量。
     #[must_use]
     pub fn count_of(&self, kind: FactKind) -> usize {
         self.by_kind
@@ -490,11 +481,11 @@ impl Default for ChronicleSummary {
     }
 }
 
-/// A bounded day log: one entry per tick, in tick order, for one subject or for all of them.
+/// 一份有界的日度日志：每个 tick 一条条目，按 tick 顺序，针对一个主体或全部主体。
 ///
-/// Build one with [`DailyChronicle::new`] (every subject) or [`DailyChronicle::for_subject`] (one
-/// being, the way the old per-being buffer worked), then [`DailyChronicle::record`] facts as they
-/// happen. The chronicle is a plain value: the caller owns it and decides how long it lives.
+/// 用 [`DailyChronicle::new`]（全部主体）或 [`DailyChronicle::for_subject`]（一个 being，
+/// 就像旧版按 being 缓冲那样）构建，然后用 [`DailyChronicle::record`] 记录陆续发生的事实。
+/// 编年是一个普通值：调用方拥有它，并决定它存活多久。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DailyChronicle {
     subject: Option<EntityId>,
@@ -509,7 +500,7 @@ impl Default for DailyChronicle {
 }
 
 impl DailyChronicle {
-    /// An empty chronicle that accepts facts about any subject.
+    /// 一个接受任意主体事实的空编年。
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -519,7 +510,7 @@ impl DailyChronicle {
         }
     }
 
-    /// An empty chronicle that accepts facts about `subject` only.
+    /// 一个只接受关于 `subject` 事实的空编年。
     #[must_use]
     pub const fn for_subject(subject: EntityId) -> Self {
         Self {
@@ -529,37 +520,37 @@ impl DailyChronicle {
         }
     }
 
-    /// The subject this chronicle is restricted to, if any.
+    /// 本编年限制在的主体（若有）。
     #[must_use]
     pub const fn subject(&self) -> Option<EntityId> {
         self.subject
     }
 
-    /// Every entry, by tick ascending.
+    /// 全部条目，按 tick 升序。
     #[must_use]
     pub fn entries(&self) -> &[ChronicleEntry] {
         &self.entries
     }
 
-    /// How many ticks the chronicle holds.
+    /// 编年容纳的 tick 数。
     #[must_use]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
-    /// Whether the chronicle holds nothing yet.
+    /// 编年是否还什么都没有。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
-    /// How many entries were evicted to stay inside [`MAX_CHRONICLE_ENTRIES`].
+    /// 为保持在 [`MAX_CHRONICLE_ENTRIES`] 之内而淘汰的条目数。
     #[must_use]
     pub const fn dropped(&self) -> u64 {
         self.dropped
     }
 
-    /// The entry for one tick, if the chronicle still holds it.
+    /// 某个 tick 的条目，前提是编年仍保有它。
     #[must_use]
     pub fn entry(&self, tick: Tick) -> Option<&ChronicleEntry> {
         self.entries
@@ -568,17 +559,17 @@ impl DailyChronicle {
             .map(|index| &self.entries[index])
     }
 
-    /// Record one fact.
+    /// 记录一条事实。
     ///
     /// # Errors
     ///
-    /// * [`ChronicleErrorCode::WrongSubject`] when the chronicle covers one subject and the fact is
-    ///   about another — a fact is never re-attributed.
-    /// * [`ChronicleErrorCode::TooManyFacts`] when the fact's tick already holds
-    ///   [`MAX_FACTS_PER_ENTRY`] facts. The fact is refused, not swapped for an older one.
+    /// * 当编年只覆盖一个主体、而事实涉及另一主体时，返回 [`ChronicleErrorCode::WrongSubject`]
+    ///   ——事实绝不重新归属。
+    /// * 当该事实所在 tick 已容纳 [`MAX_FACTS_PER_ENTRY`] 条事实时，返回
+    ///   [`ChronicleErrorCode::TooManyFacts`]。事实被拒绝，而不是与更旧的一条交换。
     ///
-    /// A full chronicle does not fail: it evicts its earliest tick, counts the loss in
-    /// [`Self::dropped`] and stores the fact. A refused fact leaves the chronicle untouched.
+    /// 编年满时不会失败：它淘汰最早的 tick，在 [`Self::dropped`] 中计入损失，然后存储该事实。
+    /// 被拒绝的事实不会改动编年。
     pub fn record(&mut self, fact: Fact) -> Result<(), ChronicleError> {
         let mismatch = self.subject.filter(|subject| *subject != fact.subject);
         if let Some(subject) = mismatch {
@@ -626,13 +617,13 @@ impl DailyChronicle {
         Ok(())
     }
 
-    /// Build a chronicle from a slice of facts, in any order.
+    /// 从任意顺序的事实切片构建一个编年。
     ///
     /// # Errors
     ///
-    /// The first [`ChronicleError`] [`Self::record`] returns for the slice taken in the given order
-    /// — which is also why the caller should not depend on *which* fact is refused when a slice
-    /// holds more than one conflict: the output is canonical, the refusal is by arrival.
+    /// 按给定顺序处理切片时，[`Self::record`] 返回的第一个 [`ChronicleError`]
+    /// ——这也正是调用方不应依赖 *哪一条* 事实被拒的原因：当切片含有不止一个冲突时，
+    /// 输出是规范的，拒绝则按到达顺序。
     pub fn from_facts(facts: &[Fact]) -> Result<Self, ChronicleError> {
         let mut chronicle = Self::new();
         for fact in facts {
@@ -641,7 +632,7 @@ impl DailyChronicle {
         Ok(chronicle)
     }
 
-    /// The entries inside one window, by tick ascending.
+    /// 某个窗口内的条目，按 tick 升序。
     #[must_use]
     pub fn entries_in(&self, window: ChronicleWindow) -> Vec<&ChronicleEntry> {
         self.entries
@@ -650,7 +641,7 @@ impl DailyChronicle {
             .collect()
     }
 
-    /// Report one window: how many ticks, how many facts, and the split by kind.
+    /// 报告某个窗口：多少个 tick、多少条事实，以及按类别拆分。
     #[must_use]
     pub fn summary_in(&self, window: ChronicleWindow) -> ChronicleSummary {
         let mut summary = ChronicleSummary::empty();

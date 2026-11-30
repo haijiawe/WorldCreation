@@ -1,10 +1,10 @@
-//! CAP-090: importing a novel, a text file or shared material.
+//! CAP-090：导入小说、文本文件或共享素材。
 //!
 //! The acceptance column for CAP-090 is "large files, encodings, malicious content, partial
-//! failure", and the tests below are grouped by exactly those four words. Everything here runs
-//! against the public API only, on `&[u8]` — the importer never learns where the bytes came from,
+//! “失败”]，下面的测试正是按这四个词分组的。这里的一切都
+//! 只针对公开 API，作用于 `&[u8]`——导入器从不知道字节来自哪里，
 //! which is what keeps `agent-runtime` IO-free and makes the decode/scan/chunk logic testable
-//! without a filesystem.
+//! 也不需要文件系统。
 
 use std::collections::BTreeSet;
 
@@ -87,7 +87,7 @@ fn gb18030_is_detected_by_shape_but_refused_rather_than_guessed() {
 
 #[test]
 fn a_four_byte_gb18030_sequence_still_satisfies_the_shape_check() {
-    // 0x81 0x30 0x81 0x30 is the canonical GB18030 four-byte form.
+    // 0x81 0x30 0x81 0x30 是 GB18030 规范的四字节形式。
     let bytes = [0x81, 0x30, 0x81, 0x30];
 
     assert!(looks_like_gb18030(&bytes));
@@ -98,9 +98,9 @@ fn a_four_byte_gb18030_sequence_still_satisfies_the_shape_check() {
 fn valid_utf8_wins_over_the_gb18030_shape_so_cjk_is_never_misread() {
     let bytes = "中文".as_bytes();
 
-    // The GB18030 byte grammar and UTF-8 overlap: these bytes satisfy both shapes. Detection is
+    // GB18030 的字节语法与 UTF-8 有重叠：这些字节同时满足两种形状。检测是
     // deterministic only because it tries strict UTF-8 *first*, which is the ordering this test
-    // pins. GB18030 can therefore never steal a document that UTF-8 already accepts.
+    // 钉住的。因此 GB18030 永远不能抢走一个 UTF-8 已经接受的文档。
     assert!(
         looks_like_gb18030(bytes),
         "the shape check alone is ambiguous for this input — that is the point"
@@ -129,7 +129,7 @@ fn a_truncated_or_unpaired_utf16_body_is_rejected_with_the_utf16_code() {
     let odd_error = decode(&odd).expect_err("an odd UTF-16 body cannot be code units");
     assert_eq!(odd_error.code(), ImportErrorCode::InvalidUtf16);
 
-    // A lone high surrogate: 0xD800 in little-endian order.
+    // 一个孤立的高代理项：小端序下的 0xD800。
     let unpaired = [0xFF, 0xFE, 0x00, 0xD8];
     let unpaired_error = decode(&unpaired).expect_err("an unpaired surrogate is not text");
     assert_eq!(unpaired_error.code(), ImportErrorCode::InvalidUtf16);
@@ -170,7 +170,7 @@ fn control_characters_are_counted_but_tab_newline_and_carriage_return_are_not() 
 
 #[test]
 fn a_utf16_document_without_a_bom_is_a_documented_misjudgement_not_a_guess() {
-    // 0x00 is a legal UTF-8 byte, so BOM-less UTF-16LE satisfies strict UTF-8 and is taken as such.
+    // 0x00 是合法的 UTF-8 字节，所以无 BOM 的 UTF-16LE 满足严格 UTF-8，并被当作 UTF-8。
     let body = [b'h', 0x00, b'i', 0x00];
 
     assert_eq!(detect(&body), DetectedEncoding::Utf8);
@@ -205,7 +205,7 @@ fn the_finding_codes_are_closed_stable_and_ascii() {
             "{spelling} is used by two findings"
         );
     }
-    // Every spelling is pinned: a rename here is a breaking change to every stored report.
+    // 每种拼写都钉住了：这里改名就是对每份已存报告的破坏性变更。
     assert_eq!(
         spellings,
         [
@@ -343,7 +343,7 @@ fn clean_text_has_no_findings_at_all() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Chunking: byte conservation and line boundaries
+// 分块：字节守恒与行边界
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -460,13 +460,13 @@ fn an_empty_document_yields_no_chunks_and_a_newline_only_document_yields_one() {
     assert_eq!(newline[0].text, "\n");
 }
 
-/// A chunk size every test here can use: the default, spelled once.
+/// 这里每个测试都能用的分块大小：默认值，只写一次。
 const DEFAULT: usize = agent_runtime::DEFAULT_CHUNK_BYTES;
 
 #[test]
 fn the_chunk_ceiling_is_a_real_bound_not_a_suggestion() {
-    // MAX_CHUNKS chunks of MIN_CHUNK_BYTES bytes is the smallest volume that exceeds the ceiling;
-    // asking for exactly that many lines must still succeed, so the bound is not off by one.
+    // MAX_CHUNKS 块、每块 MIN_CHUNK_BYTES 字节，是超过上限的最小体量；
+    // 请求恰好这么多行仍然必须成功，所以边界没有差一。
     let line = "x".repeat(MIN_CHUNK_BYTES - 1) + "\n";
     let text = line.repeat(MAX_CHUNKS);
 
@@ -476,8 +476,8 @@ fn the_chunk_ceiling_is_a_real_bound_not_a_suggestion() {
 
 #[test]
 fn the_chunk_ceiling_refuses_the_chunk_after_the_last_one() {
-    // The bound is only half a guarantee unless the other side is real: one chunk past the
-    // ceiling must be refused with its own closed code, not silently dropped.
+    // 除非另一侧是真的，这个边界只有一半保证：超出上限一个
+    // 块必须被拒绝并给出自己的封闭错误码，而不是被静默丢弃。
     let line = "x".repeat(MIN_CHUNK_BYTES - 1) + "\n";
     let text = line.repeat(MAX_CHUNKS + 1);
 
@@ -488,7 +488,7 @@ fn the_chunk_ceiling_refuses_the_chunk_after_the_last_one() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Partial failure
+// 部分失败
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -619,7 +619,7 @@ fn the_rejection_list_is_sorted_and_deduplicated_so_policies_compare_equal() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Closed code tables
+// 封闭错误码表
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -655,7 +655,7 @@ fn the_import_error_codes_are_closed_and_stable() {
         .collect::<BTreeSet<_>>()
     );
 
-    // Only the decoding stage aborts an import; a rejected chunk does not.
+    // 只有解码阶段会中止导入；被拒绝的块不会。
     assert!(ImportErrorCode::InvalidUtf8.is_decoding_failure());
     assert!(ImportErrorCode::UnsupportedEncoding.is_decoding_failure());
     assert!(!ImportErrorCode::RejectedContent.is_decoding_failure());
@@ -690,7 +690,7 @@ fn the_encoding_names_are_closed_and_stable() {
     assert_eq!(DetectedEncoding::Unknown.supported(), None);
 }
 
-/// Assert a scan reports at least one hard finding, with a readable message when it does not.
+/// 断言一次扫描至少报告一条硬发现，如果没有报告则给出可读的消息。
 fn assert_with_hard_finding(findings: &agent_runtime::ImportScan) {
     assert!(
         findings.has_hard_finding(),

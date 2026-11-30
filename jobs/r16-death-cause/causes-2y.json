@@ -1,0 +1,48 @@
+{
+  "format": 3,
+  "world": "cd2a6558ef097276249197751a22a9d7",
+  "through": 96691,
+  "records": 18284,
+  "parsed": 3,
+  "rows": [
+    {
+      "sequence": 54114,
+      "tick": 8640,
+      "kind": "being.death_cause",
+      "actor": {
+        "tag": "system",
+        "id": 46
+      },
+      "subject": "06000000000000000000000000000004",
+      "place": "03000000000000000000000000000009",
+      "payload": "02",
+      "causedBy": null
+    },
+    {
+      "sequence": 54116,
+      "tick": 8640,
+      "kind": "being.death_cause",
+      "actor": {
+        "tag": "system",
+        "id": 46
+      },
+      "subject": "0c000000000000000000000000000004",
+      "place": "06000000000000000000000000000009",
+      "payload": "02",
+      "causedBy": null
+    },
+    {
+      "sequence": 54118,
+      "tick": 8640,
+      "kind": "being.death_cause",
+      "actor": {
+        "tag": "system",
+        "id": 46
+      },
+      "subject": "17000000000000000000000000000004",
+      "place": "0c000000000000000000000000000009",
+      "payload": "02",
+      "causedBy": null
+    }
+  ]
+}

@@ -1,9 +1,9 @@
 /**
- * Error mapping for the layer-view seam.
+ * 分层视图接缝处的错误映射。
  *
- * Two failure modes are ours, not the host's, so they are classified here; every
- * other rejection already travels with a typed `ApiError` and is explained by
- * the shared projection catalogue (same as `cards/errors.ts` does).
+ * 两种失败模式是我们这边的，不是宿主的，所以在这里分类；其他
+ * 拒绝都随带类型的 `ApiError` 一起送进来，并由
+ * 共享的投影错误目录解释（与 `cards/errors.ts` 的做法相同）。
  */
 import { ErrorCode } from '@worldcreation/contracts';
 

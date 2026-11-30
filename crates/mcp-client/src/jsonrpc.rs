@@ -1,19 +1,19 @@
-//! The smallest JSON-RPC 2.0 subset this client needs, and the id-to-waiter table that makes
-//! out-of-order replies safe.
+//! 本客户端所需的最小 JSON-RPC 2.0 子集，以及让乱序回复变得安全的
+//! id → 等待者映射表。
 //!
-//! One frame is one line. Every function here is pure: [`parse_message`] turns a decoded line
-//! into an [`Incoming`] value, [`encode_request`] and friends turn values into lines, and
-//! [`ResponseRouter`] is a plain map with no IO. That is deliberate — the ordering rules (a reply
-//! may arrive for any id, at any time, and the transport may interleave notifications) are the
-//! part most worth testing by construction, so they are tested without a process.
+//! 一帧就是一行。这里每个函数都是纯函数：[`parse_message`] 把解码后的一行变成
+//! 一个 [`Incoming`] 值，[`encode_request`] 及其同伴把值变回行，而
+//! [`ResponseRouter`] 是一张无 IO 的普通映射表。这是有意的 —— 顺序规则（任何 id 的回复
+//! 都可能在任何时刻到达，传输还可能插入通知）正是最值得用构造方式测试的部分，
+//! 因此它们在不涉及进程的情况下被测到。
 //!
-//! # What is deliberately not implemented
+//! # 有意不实现的东西
 //!
-//! * Batching (JSON-RPC 2.0 allows an array of messages): refused as
-//!   [`WireCode::UnexpectedPayload`], because a batch would make "one frame, one reply" untrue.
-//! * `params` positional arrays: sent as objects, accepted as anything.
-//! * Progress notifications, cancellation, and every MCP method beyond `initialize`,
-//!   `tools/list` and `tools/call`.
+//! * 批量（JSON-RPC 2.0 允许消息数组）：一律以
+//!   [`WireCode::UnexpectedPayload`] 拒绝，因为批量会让「一帧一应答」不再成立。
+//! * `params` 位置参数数组：发送时用对象，接收时接受任何形态。
+//! * 进度通知、取消，以及除 `initialize`、
+//!   `tools/list` 和 `tools/call` 之外的一切 MCP 方法。
 
 use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -22,82 +22,81 @@ use serde_json::Value;
 
 use crate::wire::WireCode;
 
-/// The only JSON-RPC version this client speaks.
+/// 本客户端唯一支持的 JSON-RPC 版本。
 pub(crate) const JSONRPC_VERSION: &str = "2.0";
 
-/// The handshake method.
+/// 握手方法。
 pub(crate) const METHOD_INITIALIZE: &str = "initialize";
-/// The notification a client sends once the handshake has been accepted.
+/// 握手被接受之后客户端发送的那条通知。
 pub(crate) const METHOD_INITIALIZED_NOTIFICATION: &str = "notifications/initialized";
-/// Tool discovery.
+/// 工具发现。
 pub(crate) const METHOD_TOOLS_LIST: &str = "tools/list";
-/// Tool invocation.
+/// 工具调用。
 pub(crate) const METHOD_TOOLS_CALL: &str = "tools/call";
 
-/// The JSON-RPC code for "this method does not exist here".
+/// 表示「这里没有这个方法」的 JSON-RPC 代码。
 pub(crate) const JSONRPC_METHOD_NOT_FOUND: i64 = -32601;
 
-/// The payload of a JSON-RPC response that carries an `id`.
+/// 携带 `id` 的 JSON-RPC 应答的载荷。
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum ResponsePayload {
-    /// A successful reply.
+    /// 一次成功的应答。
     Result(Value),
-    /// An error object with the server's own code and message. Neither is interpreted beyond
-    /// `-32601`, which becomes [`WireCode::UnknownMethod`].
+    /// 一个带有服务器自有代码与消息的错误对象。除 `-32601` 之外两者都不作解释，
+    /// 而 `-32601` 会变成 [`WireCode::UnknownMethod`]。
     Error {
-        /// The JSON-RPC error code the server chose.
+        /// 服务器选定的 JSON-RPC 错误代码。
         code: i64,
-        /// The server's message, kept verbatim for the caller to show.
+        /// 服务器给出的消息，原样保留供调用方展示。
         message: String,
     },
 }
 
-/// One decoded frame, classified.
+/// 一帧解码后的结果，已完成分类。
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Incoming {
-    /// A reply to a request this client sent, with our `id` echoed back.
+    /// 对客户端所发某条请求的应答，回显我们自己发出的 `id`。
     Response {
-        /// The id we sent.
+        /// 我们发出的 id。
         id: u64,
-        /// The reply body.
+        /// 应答体。
         payload: ResponsePayload,
     },
-    /// A transport-level failure handed to whichever waiter is blocked.
+    /// 一个交给某个阻塞中等待者的传输层失败。
     Fault {
-        /// The closed code.
+        /// 封闭代码。
         code: WireCode,
-        /// What happened, for the caller's log.
+        /// 发生了什么，供调用方的日志使用。
         detail: String,
     },
-    /// A server-to-client notification. Accepted and counted, then ignored: this client
-    /// subscribes to nothing.
+    /// 一条服务端到客户端的通知。接受并计数，然后忽略：本客户端
+    /// 不订阅任何东西。
     Notification {
-        /// The method name.
+        /// 方法名。
         method: String,
     },
-    /// A server-to-client request. Answered with `-32601` and recorded as
-    /// [`WireCode::UnknownMethod`]; this client offers the server no sampling, no roots and no
-    /// elicitation.
+    /// 一条服务端到客户端的请求。以 `-32601` 应答并记录为
+    /// [`WireCode::UnknownMethod`]；本客户端不向服务器提供 sampling、roots，也不提供 elicitation。
     ServerRequest {
-        /// The id the server chose, echoed back verbatim.
+        /// 服务器选定的 id，原样回显。
         id: Value,
-        /// The method the server wants.
+        /// 服务器想要的方法。
         method: String,
     },
-    /// A response whose `id` is not an unsigned integer, so it cannot name any of our requests.
+    /// 一条 `id` 不是无符号整数的应答，因此它无法指向我们的任何请求。
     UnmatchedId {
-        /// The id as it appeared on the wire.
+        /// 该 id 在传输线上的原貌。
         raw: String,
     },
 }
 
-/// Turns one decoded line into one [`Incoming`] value.
+/// 把解码后的一行变成一个 [`Incoming`] 值。
 ///
-/// # Errors
+/// # 错误
 ///
-/// A `(code, detail)` pair where the code is the closed wire code for the first violated rule:
-/// [`WireCode::MalformedJson`] when the line is not JSON, [`WireCode::UnexpectedPayload`] when it
-/// is JSON but not a frame this client understands.
+/// 一个 `(code, detail)` 对，其中 code 是第一条被违反的规则所对应的封闭传输代码：
+/// 该行不是 JSON 时是 [`WireCode::MalformedJson`]，是 JSON 但不是本客户端理解的帧时
+/// 是 [`WireCode::UnexpectedPayload`]。
 pub(crate) fn parse_message(text: &str) -> Result<Incoming, (WireCode, String)> {
     let value: Value = serde_json::from_str(text).map_err(|error| {
         (
@@ -203,10 +202,10 @@ pub(crate) fn parse_message(text: &str) -> Result<Incoming, (WireCode, String)> 
     }
 }
 
-/// Encodes one request as a single line (no trailing newline).
+/// 把一条请求编码成单行（不带结尾换行符）。
 ///
-/// The result never contains a raw `\n` or `\r`: `serde_json` escapes both inside strings, so the
-/// one-frame-one-line invariant holds even when an argument contains a newline.
+/// 结果中绝不会出现裸的 `\n` 或 `\r`：`serde_json` 会把字符串内部的这两个字符转义，
+/// 因此即使某个参数里含换行符，「一帧一行」的不变量依然成立。
 pub(crate) fn encode_request(id: u64, method: &str, params: &Value) -> String {
     let value = serde_json::json!({
         "jsonrpc": JSONRPC_VERSION,
@@ -219,7 +218,7 @@ pub(crate) fn encode_request(id: u64, method: &str, params: &Value) -> String {
     line
 }
 
-/// Encodes one notification as a single line (no trailing newline).
+/// 把一条通知编码成单行（不带结尾换行符）。
 pub(crate) fn encode_notification(method: &str, params: &Value) -> String {
     let value = serde_json::json!({
         "jsonrpc": JSONRPC_VERSION,
@@ -231,7 +230,7 @@ pub(crate) fn encode_notification(method: &str, params: &Value) -> String {
     line
 }
 
-/// Encodes an error reply to a server-to-client request, echoing its `id` verbatim.
+/// 把对服务端到客户端请求的错误应答编码出来，原样回显其 `id`。
 pub(crate) fn encode_error_response(id: &Value, code: i64, message: &str) -> String {
     let value = serde_json::json!({
         "jsonrpc": JSONRPC_VERSION,
@@ -243,40 +242,40 @@ pub(crate) fn encode_error_response(id: &Value, code: i64, message: &str) -> Str
     line
 }
 
-/// What [`ResponseRouter::route`] decided about one frame.
+/// [`ResponseRouter::route`] 对某一帧的判定结果。
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Routed {
-    /// The frame was handed to the waiter that asked for that id.
+    /// 该帧被交给了请求该 id 的那个等待者。
     Delivered,
-    /// A response whose id names no waiter. Non-fatal: recorded as
-    /// [`WireCode::UnknownResponseId`] and dropped, because a stray reply must not take down a
-    /// healthy connection.
+    /// 一条应答，其 id 不指向任何等待者。非致命：记录为
+    /// [`WireCode::UnknownResponseId`] 并丢弃，因为一条游离应答不得拖垮
+    /// 一条健康的连接。
     Orphan(String),
-    /// A notification, a server request, or a transport fault: not a response at all.
+    /// 一条通知、一条服务器请求，或一次传输故障：根本不是应答。
     Side(Incoming),
 }
 
-/// The `id -> waiter` table.
+/// `id -> waiter` 表。
 ///
-/// Only the reader thread calls [`ResponseRouter::route`]; only the calling thread calls
-/// [`ResponseRouter::expect`] and [`ResponseRouter::abandon`]. Both sides go through the client's
-/// mutex, so the map is never raced on.
+/// 只有读线程会调用 [`ResponseRouter::route`]；只有调用线程会调用
+/// [`ResponseRouter::expect`] 与 [`ResponseRouter::abandon`]。两侧都要经过客户端的
+/// 互斥量，因此这张映射表上不会发生竞态。
 #[derive(Debug, Default)]
 pub(crate) struct ResponseRouter {
     waiters: BTreeMap<u64, Sender<Incoming>>,
 }
 
 impl ResponseRouter {
-    /// An empty table.
+    /// 一张空表。
     pub(crate) fn new() -> Self {
         Self::default()
     }
 
-    /// Registers `id` and returns the channel its reply will arrive on.
+    /// 登记 `id` 并返回其应答将要到达的通道。
     ///
-    /// Reusing an id fails the older waiter rather than leaking it. Ids are monotonically
-    /// increasing in this client, so that branch exists for the test that proves it, not for
-    /// normal traffic.
+    /// 复用 id 会让较旧的等待者失败，而不是把它泄漏掉。本客户端中的 id 单调
+    /// 递增，因此那个分支是为证明它的测试而存在的，不是为了
+    /// 正常流量。
     pub(crate) fn expect(&mut self, id: u64) -> Receiver<Incoming> {
         let (sender, receiver) = channel();
         if let Some(older) = self.waiters.insert(id, sender) {
@@ -288,19 +287,19 @@ impl ResponseRouter {
         receiver
     }
 
-    /// Forgets `id` — called when a caller gives up (timeout) so a late reply cannot be delivered
-    /// to a receiver nobody holds.
+    /// 忘记 `id` —— 调用方放弃（超时）时调用，使迟到的应答无法被投递给
+    /// 一个已经没人持有的接收端。
     pub(crate) fn abandon(&mut self, id: u64) {
         self.waiters.remove(&id);
     }
 
-    /// How many callers are currently waiting.
+    /// 当前有多少调用方在等待。
     #[cfg(test)]
     pub(crate) fn waiting(&self) -> usize {
         self.waiters.len()
     }
 
-    /// Hands `incoming` to the right waiter, or classifies it.
+    /// 把 `incoming` 交给正确的等待者，或对它分类。
     pub(crate) fn route(&mut self, incoming: Incoming) -> Routed {
         match incoming {
             Incoming::Response { id, payload } => match self.waiters.remove(&id) {
@@ -315,10 +314,10 @@ impl ResponseRouter {
         }
     }
 
-    /// Fails every waiter with the same fault, returning how many were waiting.
+    /// 让每个等待者都以同一个故障失败，返回当时有多少个在等待。
     ///
-    /// Used when the transport dies: a caller must never be left blocked on a channel whose
-    /// sender has been dropped by a thread that already exited without telling it why.
+    /// 传输死亡时使用：调用方绝不能被留在一个通道上阻塞，而该通道的
+    /// 发送端已被一个先行退出、又没告诉它原因的线程丢弃。
     pub(crate) fn fail_all(&mut self, code: WireCode, detail: String) -> usize {
         let waiters = std::mem::take(&mut self.waiters);
         let count = waiters.len();
@@ -495,7 +494,7 @@ mod tests {
         let first = router.expect(1);
         let second = router.expect(2);
 
-        // The reply to the second request arrives first.
+        // 第二条请求的应答先到达。
         assert_eq!(
             router.route(Incoming::Response {
                 id: 2,

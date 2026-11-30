@@ -1,77 +1,75 @@
-//! Bounded, deterministic memory: what the agent remembers about the run so far.
+//! 有界、确定性的记忆：agent 对目前为止这次运行的记忆。
 //!
-//! # Bounded by construction
+//! # 构造上即有界
 //!
-//! [`MemoryStore`] holds at most [`MEMORY_CAP`] records and each record's text is at most
-//! [`MEMORY_TEXT_MAX_BYTES`] bytes, so the whole store has a fixed upper bound. When it is full,
-//! [`MemoryStore::push`] drops the *oldest* record. Eviction is not a policy a planner can lobby
-//! for: it depends only on insertion order, which is why a full store cannot be made to grow by
-//! feeding it more interesting text.
+//! [`MemoryStore`] 至多保存 [`MEMORY_CAP`] 条记录，每条记录的文本至多
+//! [`MEMORY_TEXT_MAX_BYTES`] 字节，因此整个存储有固定的上界。当它满时，
+//! [`MemoryStore::push`] 会丢弃*最旧*的记录。淘汰不是规划器可以游说的策略：
+//! 它只依赖插入顺序，这正是为什么无法通过喂给它更有趣的文本让满的存储增长。
 //!
-//! # Why `sequence` never repeats and never has gaps
+//! # 为什么 `sequence` 从不重复、也从不出现空洞
 //!
-//! Each record gets a [`MemoryRecord::sequence`] starting at 1 and incremented on every push —
-//! including pushes that evict something. So the store is a sliding window over a strictly
-//! increasing sequence, and a trace that says "memory 57 was consulted" stays unambiguous after
-//! 57 has been evicted. Sequence numbers are not reused, so "the same number twice" cannot mean
-//! two different records.
+//! 每条记录都会得到一个从 1 开始的 [`MemoryRecord::sequence`]，并在每次 push 时递增——
+//! 包括那些触发了淘汰的 push。因此存储是一个在严格递增序列上的滑动窗口，
+//! 一条写着"查询过 memory 57"的 trace 在 57 被淘汰之后依然无歧义。
+//! 序列号不会被复用，所以"同一个数字出现两次"不可能指两条不同的记录。
 //!
-//! # Why truncation is on a character boundary
+//! # 为什么截断落在字符边界上
 //!
-//! [`MemoryRecord::text`] is always valid UTF-8, because the store truncates by *bytes but never
-//! inside a character*: the cut point walks back to the nearest [`str::is_char_boundary`]. A naive
-//! `&text[..512]` would panic on a multi-byte character straddling the limit (or, with `unsafe`,
-//! produce invalid text); here a 3-byte character that begins at byte 511 is dropped whole, and
-//! the record's text is 511 bytes instead of 512.
+//! [`MemoryRecord::text`] 始终是合法的 UTF-8，因为存储按*字节截断，但绝不截在字符内部*：
+//! 截断点会回退到最近的 [`str::is_char_boundary`]。朴素的 `&text[..512]`
+//! 会在跨越边界的多字节字符上 panic（或者在 `unsafe` 下产出非法文本）；
+//! 在这里，一个从字节 511 开始的 3 字节字符会被整体丢弃，
+//! 记录的文本是 511 字节而不是 512 字节。
 //!
-//! # The digest
+//! # 摘要
 //!
-//! [`MemoryStore::digest`] is BLAKE3 — the crate's own implementation in `crate::hash`, the same
-//! one the trace uses — over the canonical encoding frozen by contract §8.3: for each record in
-//! insertion order, `sequence` (u64 little-endian), `tick` (u64 little-endian), `kind` (one
-//! byte), `text_len` (u32 little-endian) and the text bytes, concatenated. Little-endian and
-//! length-prefixed, so no two different stores can encode to the same bytes by moving a boundary.
-//! This is what a planner receives as
-//! [`PlanRequest::memory_digest`](crate::PlanRequest::memory_digest): a fingerprint that changes
-//! when memory changes, without handing the planner the records themselves.
+//! [`MemoryStore::digest`] 使用 BLAKE3——即本 crate 在 `crate::hash` 中的自有实现，与 trace
+//! 所用的同一个——对契约 §8.3 冻结的规范编码求值：按插入顺序对每条记录依次拼接
+//! `sequence`（u64 小端）、`tick`（u64 小端）、`kind`（一个字节）、
+//! `text_len`（u32 小端）和文本字节。小端且带长度前缀，
+//! 因此不存在两个不同的存储通过挪动边界编码成相同字节的可能。
+//! 这就是规划器接收到的
+//! [`PlanRequest::memory_digest`](crate::PlanRequest::memory_digest)：一个随记忆变化而变化的指纹，
+//! 而无需把记录本身交给规划器。
 //!
-//! # No persistence
+//! # 不做持久化
 //!
-//! Nothing here touches a file or a database; this crate is `io_free`. Loading and saving memory
-//! belong to `app-api`, which owns IO (and the agent database), and reflection/self-improvement
-//! (CAP-119) is a later slice.
+//! 这里不触碰任何文件或数据库；本 crate 是 `io_free`。记忆的加载与保存
+//! 属于 `app-api`，它拥有 IO（以及 agent 数据库）；反思/自我改进
+//! （CAP-119）是后续切片。
 
 use std::collections::VecDeque;
 
 use world_domain::Tick;
 
-/// How many records a store keeps. The oldest record is dropped when a push would exceed this.
+/// 一个存储保留多少条记录。当一次 push 会超过此值时，最旧的记录被丢弃。
 pub const MEMORY_CAP: usize = 64;
 
-/// How many bytes of a record's text are kept. Longer text is truncated on a character boundary.
+/// 一条记录的文本保留多少字节。更长的文本会在字符边界上截断。
 pub const MEMORY_TEXT_MAX_BYTES: usize = 512;
 
-/// What kind of memory a record is. The kind is part of the digest, so re-labelling a record is a
-/// content change, not a cosmetic one.
+/// 记录属于哪种记忆。kind 是摘要的一部分，所以给记录重新贴标签
+/// 是内容变更，而非外观变更。
 ///
-/// The numeric codes are frozen: they are what [`MemoryStore::digest`] encodes, so changing one
-/// would silently invalidate every previously computed digest that someone kept.
+/// 数值编码已冻结：它们正是 [`MemoryStore::digest`] 编码的内容，改动其一
+/// 会悄无声息地让所有此前计算并留存下来的摘要失效。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum MemoryKind {
-    /// Something the agent saw happen.
+    /// agent 看到发生的事情。
     Observation,
-    /// A choice the agent made, and (elsewhere) why.
+    /// agent 做出的选择，以及（在别处记录的）理由。
     Decision,
-    /// A refusal the agent received. On the record so the same plan is not retried blindly.
+    /// agent 收到的拒绝。记在案上，好让同一个计划不会盲目重试。
     Denial,
-    /// Guidance the agent was given.
+    /// 给 agent 的指导。
     Advice,
-    /// The agent's own note about how the run went.
+    /// agent 自己对本次运行情况的记录。
     Reflection,
 }
 
 impl MemoryKind {
-    /// Every kind, in the frozen coding order.
+    /// 所有 kind，按冻结的编码顺序排列。
     pub const ALL: [Self; 5] = [
         Self::Observation,
         Self::Decision,
@@ -80,7 +78,7 @@ impl MemoryKind {
         Self::Reflection,
     ];
 
-    /// The frozen one-byte code used by [`MemoryStore::digest`].
+    /// [`MemoryStore::digest`] 所用的冻结单字节编码。
     #[must_use]
     pub const fn code(self) -> u8 {
         match self {
@@ -92,7 +90,7 @@ impl MemoryKind {
         }
     }
 
-    /// A stable lowercase name, for diagnostics and storage outside this crate.
+    /// 一个稳定的小写名字，用于诊断以及在本 crate 之外的存储。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -105,26 +103,26 @@ impl MemoryKind {
     }
 }
 
-/// One memory, as stored.
+/// 一条记忆，按存储时的样子。
 ///
-/// The contract freezes these four fields (contract §8.2). `text` is the *stored* text: already
-/// truncated to [`MEMORY_TEXT_MAX_BYTES`] on a character boundary, never the caller's full input.
+/// 契约冻结了这四个字段（契约 §8.2）。`text` 是*存储后*的文本：
+/// 已在字符边界上截断到 [`MEMORY_TEXT_MAX_BYTES`]，绝不是调用方的完整输入。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemoryRecord {
-    /// Monotonic, starting at 1. Never reused, not even after eviction.
+    /// 单调递增，从 1 开始。永不复用，即便在被淘汰之后。
     pub sequence: u64,
-    /// The tick the record was pushed at. Taken from the caller; this crate has no clock.
+    /// 记录被 push 时所在的 tick。取自调用方；本 crate 没有时钟。
     pub tick: Tick,
-    /// What kind of memory this is.
+    /// 这是哪种记忆。
     pub kind: MemoryKind,
-    /// The recorded text, at most [`MEMORY_TEXT_MAX_BYTES`] bytes, always valid UTF-8.
+    /// 记录的文本，至多 [`MEMORY_TEXT_MAX_BYTES`] 字节，始终是合法 UTF-8。
     pub text: String,
 }
 
-/// A bounded ring of memories with deterministic eviction.
+/// 一个有界、淘汰行为确定的记忆环。
 ///
-/// The records live in a [`VecDeque`] in insertion order, so "oldest" and "newest" are decided by
-/// push order alone — never by a hash map's iteration order, never by comparing text.
+/// 记录按插入顺序存放在 [`VecDeque`] 中，因此"最旧"与"最新"仅由
+/// push 顺序决定——绝不依赖哈希表的遍历顺序，也绝不靠比较文本。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemoryStore {
     records: VecDeque<MemoryRecord>,
@@ -132,7 +130,7 @@ pub struct MemoryStore {
 }
 
 impl MemoryStore {
-    /// An empty store. The first record pushed gets sequence 1.
+    /// 一个空存储。第一条被 push 的记录得到序列 1。
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -141,24 +139,24 @@ impl MemoryStore {
         }
     }
 
-    /// How many records are stored, `0..=MEMORY_CAP`.
+    /// 已存储多少条记录，`0..=MEMORY_CAP`。
     #[must_use]
     pub fn len(&self) -> usize {
         self.records.len()
     }
 
-    /// Whether the store is empty.
+    /// 存储是否为空。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.records.is_empty()
     }
 
-    /// Record one memory and return a copy of what was stored.
+    /// 记录一条记忆，并返回实际存储内容的副本。
     ///
-    /// `text` is truncated to [`MEMORY_TEXT_MAX_BYTES`] on a character boundary; the returned
-    /// record is the truncated one, so a caller can see exactly what was kept. If the store is
-    /// already at [`MEMORY_CAP`], the oldest record is dropped first. Both the drop and the
-    /// sequence bump happen on every push, so `sequence` is strictly increasing with no gaps.
+    /// `text` 会在字符边界上截断到 [`MEMORY_TEXT_MAX_BYTES`]；返回的记录就是截断后的那条，
+    /// 因此调用方可以准确看到保留了什么。如果存储已达到 [`MEMORY_CAP`]，
+    /// 会先丢弃最旧的记录。丢弃和 sequence 递增在每次 push 时都会发生，
+    /// 所以 `sequence` 严格递增且没有空洞。
     pub fn push(&mut self, tick: Tick, kind: MemoryKind, text: &str) -> MemoryRecord {
         let record = MemoryRecord {
             sequence: self.next_sequence,
@@ -174,11 +172,11 @@ impl MemoryStore {
         record
     }
 
-    /// The newest records that match `kind` (`None` matches every kind), newest first, at most
-    /// `limit` of them.
+    /// 匹配 `kind` 的最新记录（`None` 匹配所有 kind），最新的在前，至多
+    /// `limit` 条。
     ///
-    /// Order is reverse insertion order, so the first element is always the most recent record
-    /// that matches. `limit == 0` returns an empty vector.
+    /// 顺序是插入顺序的逆序，所以第一个元素始终是匹配的最近记录。
+    /// `limit == 0` 返回空向量。
     #[must_use]
     pub fn recent(&self, kind: Option<MemoryKind>, limit: usize) -> Vec<&MemoryRecord> {
         self.records
@@ -189,12 +187,12 @@ impl MemoryStore {
             .collect()
     }
 
-    /// The digest of everything stored, for [`PlanRequest::memory_digest`](crate::PlanRequest::memory_digest).
+    /// 所有已存储内容的摘要，用于 [`PlanRequest::memory_digest`](crate::PlanRequest::memory_digest)。
     ///
-    /// See the module docs for the encoding. Two stores holding the same records in the same order
-    /// digest equally; changing any record's text, kind or tick, or evicting a record, changes the
-    /// digest. An empty store has a fixed digest of its own (the hash of zero bytes), so "no
-    /// memory" is distinguishable from "memory that happens to be blank".
+    /// 编码方式见模块文档。两个以相同顺序持有相同记录的存储会得到相同的摘要；
+    /// 改动任何记录的 text、kind 或 tick，或淘汰一条记录，都会改变摘要。
+    /// 空存储有它自己固定的摘要（零字节的哈希），因此"没有记忆"
+    /// 与"恰好为空的记忆"是可区分的。
     #[must_use]
     pub fn digest(&self) -> [u8; 32] {
         let mut encoded =
@@ -217,10 +215,10 @@ impl Default for MemoryStore {
     }
 }
 
-/// `text`, truncated to at most `max_bytes` bytes without splitting a character.
+/// `text`，截断到至多 `max_bytes` 字节，且不切断字符。
 ///
-/// Returns `text` unchanged when it already fits. Otherwise the cut starts at `max_bytes` and
-/// walks back to the nearest character boundary, which may be up to three bytes earlier.
+/// 当 `text` 本就放得下时原样返回。否则从 `max_bytes` 处开始切，
+/// 并回退到最近的字符边界，最多可能提前三个字节。
 fn truncate_on_char_boundary(text: &str, max_bytes: usize) -> &str {
     if text.len() <= max_bytes {
         return text;

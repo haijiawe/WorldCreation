@@ -1,6 +1,6 @@
-//! Markets: what a good costs here, what the trade was worth, and what the authority takes.
+//! 市场：这里一种货物价格多少、交易值多少、当局抽取多少。
 //!
-//! Every tick, each market does three things in order:
+//! 每个 tick，每个市场按顺序做三件事：
 //!
 //! 1. **报价** — 每种货的价格朝 [`economy::next_price`] 算出的目标走，每 tick 最多移动
 //!    [`economy::MAX_PRICE_STEP_BP`]。
@@ -15,17 +15,17 @@
 //! 现在税在 [`crate::systems::consumption_system`] 里按**真实付款额**抽，货款直接进本地在职
 //! 者的钱包，国库只在没人收得到的时候接住零头。本系统只管报价与结算。
 //!
-//! # Why the price is a function of stock and nothing else
+//! # 为何价格仅是库存的函数
 //!
-//! Price memory is what makes a market interesting in a real economy, and it is exactly what
-//! makes a simulation impossible to check. Here the *target* is a pure function of stock, and
-//! the only history is the rate limit, which bounds how fast the quote can move. Two markets
-//! with the same stock therefore quote the same price after the same number of ticks, no matter
-//! how they got there. The contract's formula is
-//! `clamp(base × target_stock / max(stock, 1), min, max)`; the rate limit is applied on top by
-//! [`crate::economy::step_price`], and the whole of it is integer arithmetic.
+//! 价格记忆正是让真实经济中的市场有趣之处，也正是
+//! 让模拟无法检验的原因。此处*目标*是库存的纯函数，
+//! 唯一的历史是速率限制，它界定报价可以多快移动。两个
+//! 库存相同的市场在相同数量的 tick 之后便报出相同价格，
+//! 无论它们如何到达那里。契约中的公式为
+//! `clamp(base × target_stock / max(stock, 1), min, max)`；速率限制在其上由
+//! [`crate::economy::step_price`] 施加，全部为整数运算。
 //!
-//! # Declared lenses
+//! # 已声明的 lens
 //!
 //! 本系统只写 [`StateLens::Economy`]：报价与结算都在这层。税与工资搬去 consumption 之后，
 //! 它不再碰国库，所以写面只有一层（JOB-0108 前它还要声明 `Polity`）。
@@ -43,13 +43,13 @@ use crate::error::SystemError;
 use crate::state::{GoodId, GoodLedger};
 use crate::system::{System, SystemContext};
 
-/// Identifier of the market system.
+/// 市场系统的标识符。
 pub const SYSTEM_ID: SystemId = SystemId::new(10);
 
-/// Cadence of the market system: prices are quoted every tick.
+/// 市场系统的运行节奏：每个 tick 都报价。
 pub const CADENCE: Cadence = Cadence::EVERY_TICK;
 
-/// Static description of the market system.
+/// 市场系统的静态描述。
 ///
 /// 读面在 CAP-044 之后多了 `Physical` 与 `Society`：开设规则要看一个地点的承载
 /// （[`crate::state::Location::food_capacity`]）和站在那里的人数
@@ -65,12 +65,12 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// Prices goods and collects tax at every market.
+/// 在每个市场为货物定价并征收税。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MarketSystem;
 
 impl MarketSystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -83,7 +83,7 @@ impl System for MarketSystem {
     }
 
     fn run(&self, cx: &SystemContext<'_>, out: &mut ChangeSet) -> Result<(), SystemError> {
-        // Plan phase. Prices first, because the tax is charged at this tick's quote.
+        // 计划阶段。先定价，因为税按本 tick 的报价征收。
         let mut prices: BTreeMap<(EntityId, GoodId), Money> = BTreeMap::new();
         let mut settled: BTreeMap<(EntityId, GoodId), GoodLedger> = BTreeMap::new();
 
@@ -106,7 +106,7 @@ impl System for MarketSystem {
                 }
             }
 
-            // Settle the flows.
+            // 结算流量。
             for (good, ledger) in &market.goods {
                 // 腐坏（JOB-0094）：只有 perish_ticks > 0 的货会掉，而且只在库存非空时掉。
                 // 现在世界里的货都不过期，所以这一步是惰性的；等牧场与鱼汛落地（JOB-0097）
@@ -130,7 +130,7 @@ impl System for MarketSystem {
             }
         }
 
-        // Emit phase, in deterministic order.
+        // 产出阶段，按确定性顺序。
         for ((location, good), price) in prices {
             out.push(Mutation::SetGoodPrice {
                 location,
@@ -201,9 +201,11 @@ mod tests {
     fn state(grain: i64, grain_price: i64) -> WorldState {
         let mut state = WorldState {
             physical: Physical {
+                celestial: Default::default(),
                 primary_planet: None,
                 regions: BTreeMap::new(),
                 locations: BTreeMap::new(),
+                cities: std::collections::BTreeMap::new(),
             },
             ..WorldState::default()
         };
@@ -217,7 +219,7 @@ mod tests {
                 price: Money::new(grain_price),
             },
         );
-        // Meal sits at its target stock so it does not re-quote and confuse the tests that
+        // meal 停在目标库存，因此不会重新报价，也不会扰乱那些测试，它们
         // only care about grain. 价钱取规格表的基准价（JOB-0099 起食物按公斤计价），
         // 写死一个数会在改价时把这条测试一起带红。
         market.goods.insert(

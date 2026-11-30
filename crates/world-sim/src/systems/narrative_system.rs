@@ -1,28 +1,28 @@
-//! Narrative: one digest event per tick summarising what just happened.
+//! 叙事：每个 tick 一个摘要事件，概述刚发生的事。
 //!
-//! The tick's committed facts are already individual events in
-//! [`world_domain::StateLens::Narrative`]; this system adds the sentence that ties them
-//! together. It runs in the last non-projection stage, so `cx.events` already contains
-//! everything the other systems committed this tick, and it reduces them to a single
+//! 该 tick 已提交的事实已经是
+//! [`world_domain::StateLens::Narrative`] 中的独立事件；本系统添加把它们
+//! 串联起来的句子。它运行在最后一个非投影阶段，因此 `cx.events` 已包含
+//! 其他系统本 tick 提交的全部内容，并将其归约为单个
 //! `narrative.tick_digest` event.
 //!
-//! # The payload is the chronicle record
+//! # payload 即编年记录
 //!
-//! The digest carries the **same fixed-width record** [`crate::systems::chronicle_system`]
-//! defines — `tick(8) alive(4) births(4) deaths(4) accepted(4)` — through the same encoder,
-//! so whichever of the two producers wins a given tick the reader sees one layout. This system
-//! wins in the shipped registry (it has the lower id in `CommitFacts`), which is what makes
-//! the chronicle's births and deaths counters observable at all.
+//! 摘要携带与 [`crate::systems::chronicle_system`] **相同的定宽记录**
+//! —— 由它定义 —— `tick(8) alive(4) births(4) deaths(4) accepted(4)`，经由同一编码器，
+//! 因此无论两个生产者中哪个在某个 tick 获胜，读者看到的都是同一布局。本系统
+//! 在出货注册表中获胜（它在 `CommitFacts` 中 id 更小），这正是让
+//! 编年的 births 与 deaths 计数器得以可观测的原因。
 //!
-//! Keeping the digest as an ordinary event means the narrative is self-describing: a
-//! reader can count digests to know how many ticks were simulated, without trusting
+//! 把摘要保持为普通事件意味着叙事是自描述的：
+//! 读者可以数摘要来知道模拟了多少 tick，而无需信任
 //! `meta.tick`.
 //!
-//! # No prose
+//! # 不写散文
 //!
-//! Every field is a little-endian integer. A digest that carried a sentence would need a
-//! model inside the tick, which would break reproducibility; numbers can be rendered into any
-//! language by a projection instead.
+//! 每个字段都是小端整数。若摘要携带一句话，就需要
+//! tick 内部有模型，那会破坏可复现性；数字可由投影渲染成任何
+//! 语言。
 
 use world_domain::{
     Cadence, EntityId, EventActor, KindId, Payload, SchemaVersion, Stage, StateLens, SystemId,
@@ -35,18 +35,18 @@ use crate::state::WorldState;
 use crate::system::{System, SystemContext};
 use crate::systems::chronicle_system::digest_payload;
 
-/// Identifier of the narrative system.
+/// 叙事系统的标识符。
 pub const SYSTEM_ID: SystemId = SystemId::new(6);
 
-/// Event kind emitted once per simulated tick.
+/// 每个模拟 tick 发出一次的事件种类。
 pub const EVENT_KIND_TICK_DIGEST: &str = "narrative.tick_digest";
 
-/// Static description of the narrative system.
+/// 叙事系统的静态描述。
 ///
-/// It reads the tick's committed events (the [`StateLens::Narrative`] content handed over
-/// through [`SystemContext::events`]) plus the entities a digest may be filed under
-/// ([`StateLens::Physical`], [`StateLens::Society`]), and writes [`StateLens::Narrative`]:
-/// a read-modify-write of the narrative it digests.
+/// 它读取该 tick 已提交的事件（[`StateLens::Narrative`] 内容，经由
+/// [`SystemContext::events`] 移交），以及摘要可归档到的实体
+/// （[`StateLens::Physical`]、[`StateLens::Society`]），并写入 [`StateLens::Narrative`]：
+/// 即对它摘要的叙事做读-改-写。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::CommitFacts,
@@ -61,12 +61,12 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// Reduces each tick's events into a digest event.
+/// 把每个 tick 的事件归约为一个摘要事件。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct NarrativeSystem;
 
 impl NarrativeSystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -98,11 +98,11 @@ impl System for NarrativeSystem {
     }
 }
 
-/// Picks the entity a digest event is filed under.
+/// 挑选摘要事件归档到的实体。
 ///
-/// A digest is about the world, not about one being, so it uses the most stable entity the
-/// world has: the primary planet, then the first region, location or being. An entirely
-/// empty world has nothing to file a digest under and gets none.
+/// 摘要关乎世界而非某个 being，因此它使用
+/// 世界最稳定的实体：首先是主行星，然后是第一个 region、location 或 being。完全
+/// 为空的世界没有可归档摘要之处，因而不会得到摘要。
 fn digest_subject(state: &WorldState) -> Option<EntityId> {
     state
         .physical
@@ -139,6 +139,7 @@ mod tests {
         let mut state = WorldState::default();
         state.meta.tick = Tick::new(3);
         state.physical = Physical {
+            celestial: Default::default(),
             primary_planet: None,
             regions: BTreeMap::new(),
             locations: [(
@@ -154,6 +155,7 @@ mod tests {
             )]
             .into_iter()
             .collect(),
+            cities: std::collections::BTreeMap::new(),
         };
         state.society.beings.insert(
             being,
@@ -222,7 +224,7 @@ mod tests {
         let Mutation::AppendEvent { draft } = &changes.as_slice()[0] else {
             panic!("expected an appended event");
         };
-        // The layout is the chronicle's: tick(8) alive(4) births(4) deaths(4) accepted(4).
+        // 布局即编年的：tick(8) alive(4) births(4) deaths(4) accepted(4)。
         let tick = u64::from_le_bytes(
             draft.payload.as_bytes()[0..8]
                 .try_into()

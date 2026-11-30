@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "disease": "symptomatic seasonal influenza",
+  "season": "2016-2017",
+  "country": "United States",
+  "source": "CDC, Estimated influenza disease burden, by age group — United States, 2016-2017 influenza season",
+  "source_url": "https://archive.cdc.gov/www_cdc_gov/flu/about/burden/2016-2017.html",
+  "observed_on": "2026-11-30",
+  "denominator": "symptomatic illnesses",
+  "bands": [
+    {"label": "0-4", "min_age": 0, "max_age": 4, "symptomatic": 2381218, "deaths": 126, "cfr_percent": 0.00529, "cfr_bp": 0.529},
+    {"label": "5-17", "min_age": 5, "max_age": 17, "symptomatic": 6452110, "deaths": 125, "cfr_percent": 0.00194, "cfr_bp": 0.194},
+    {"label": "18-49", "min_age": 18, "max_age": 49, "symptomatic": 9292804, "deaths": 1365, "cfr_percent": 0.01469, "cfr_bp": 1.469},
+    {"label": "50-64", "min_age": 50, "max_age": 64, "symptomatic": 7448184, "deaths": 3780, "cfr_percent": 0.05075, "cfr_bp": 5.075},
+    {"label": "65+", "min_age": 65, "max_age": null, "symptomatic": 3646206, "deaths": 32833, "cfr_percent": 0.90047, "cfr_bp": 90.047}
+  ],
+  "totals": {"symptomatic": 29220522, "deaths": 38229, "cfr_percent": 0.13083, "cfr_bp": 13.083},
+  "rounding": "每个年龄档四舍五入到整基点，最低 1 bp；0.529、0.194 与 1.469 都取 1 bp，5.075 取 5 bp，90.047 取 90 bp。",
+  "notes": [
+    "CDC 的分母是有症状病例，不是全部感染者；模拟把一次 SEIR 感染当作有症状病例，因此这是上界口径。",
+    "美国 2016-2017 季以 A(H3N2) 为主，65+ 的 CFR 明显高于其他季；本表不声称跨季稳定。",
+    "总 CFR 13.08 bp 是 CDC 表按病例加权的结果，不等于五个年龄档的算术平均。"
+  ]
+}

@@ -1,8 +1,8 @@
-//! Contract tests for the exploration read model.
+//! 探索读模型的契约测试。
 //!
-//! Every fact here is built through the layer's own record types and their `to_payload`, so a
-//! payload layout change breaks the crate's tests and these together rather than letting the
-//! view test a shape the crate no longer writes.
+//! 此处的每条事实都通过该层自己的记录类型及其 `to_payload` 构建，因此
+//! payload 布局变化会同时打破 crate 的测试与这些测试，而不会让
+//! 视图去测试 crate 已不再写出的形状。
 
 use app_api::views::exploration::exploration_view;
 use world_domain::{
@@ -265,7 +265,7 @@ fn exploration_facts_are_durable_under_the_retention_policy() {
 fn a_payload_that_decodes_to_the_wrong_entity_kind_is_reported() {
     let mut state = WorldState::default();
     commit(&mut state, discovered(0, 10, region(3)));
-    // A dungeon whose region field carries a being id: the length is right, the kind is not.
+    // 一个地牢，其 region 字段携带了 being id：长度正确，kind 不对。
     let wrong_kind = Dungeon {
         dungeon_id: world_sim::exploration::artifact_id(3, 20, region(4)),
         region: being(4),

@@ -1,0 +1,12 @@
+   Compiling world-domain v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-domain)
+   Compiling world-content v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-content)
+   Compiling world-store v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-store)
+   Compiling fate-engine v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\fate-engine)
+   Compiling world-hydro v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-hydro)
+   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+   Compiling world-gen v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-gen)
+   Compiling world-ai v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-ai)
+   Compiling agent-runtime v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\agent-runtime)
+   Compiling app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
+   Compiling worldctl v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl)
+    Finished `release` profile [optimized] target(s) in 1m 22s

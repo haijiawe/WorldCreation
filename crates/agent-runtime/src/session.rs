@@ -1,7 +1,7 @@
-//! Session identity and the append-only session record.
+//! 会话身份与只追加的会话记录。
 //!
-//! A session is the unit of everything the runtime bounds: one conversation, one budget, one
-//! approval ledger, one slice of the trace. Closing it revokes all three — there is no "reopen".
+//! 会话是运行时所界定的一切的单位：一段对话、一份预算、一份
+//! 审批账本、一段 trace。关闭它即撤销这三者——不存在“重开”。
 
 use core::fmt;
 use std::collections::BTreeSet;
@@ -12,29 +12,29 @@ use world_domain::Tick;
 use crate::error::AgentError;
 use crate::message::{AgentMessage, MAX_MESSAGE_BYTES};
 
-/// Maximum length of a session id in bytes.
+/// 会话 id 的最大字节长度。
 pub const MAX_SESSION_ID_LEN: usize = 64;
 
-/// A validated session identifier.
+/// 一个经过校验的会话标识符。
 ///
-/// # Invariants
+/// # 不变量
 ///
-/// Non-empty, at most [`MAX_SESSION_ID_LEN`] bytes, and only `[A-Za-z0-9_-]`. The restricted
-/// alphabet is not cosmetic: ids reach log lines, trace detail strings and (in later slices)
-/// file names, so allowing `/`, `.`, spaces or control characters there would be a path and
-/// log-injection surface. Validation happens in [`AgentSessionId::try_new`]; there is no
-/// unchecked constructor.
+/// 非空、至多 [`MAX_SESSION_ID_LEN`] 字节，且只含 `[A-Za-z0-9_-]`。这个受限
+/// 字母表并非装饰：id 会进入日志行、trace 详情字符串以及（在后续切片中）
+/// 文件名，因此在其中放行 `/`、`.`、空格或控制字符会形成路径与
+/// 日志注入面。校验发生在 [`AgentSessionId::try_new`]；不存在
+/// 未校验的构造函数。
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct AgentSessionId(String);
 
 impl AgentSessionId {
-    /// Validate and wrap a session id.
+    /// 校验并包装一个会话 id。
     ///
     /// # Errors
     ///
-    /// [`AgentError::InvalidSessionId`] when the id is empty, longer than
-    /// [`MAX_SESSION_ID_LEN`], or contains a byte outside `[A-Za-z0-9_-]`.
+    /// 当 id 为空、长于
+    /// [`MAX_SESSION_ID_LEN`]，或含有 `[A-Za-z0-9_-]` 之外的字节时返回 [`AgentError::InvalidSessionId`]。
     pub fn try_new(id: impl Into<String>) -> Result<Self, AgentError> {
         let id = id.into();
         if id.is_empty() {
@@ -63,7 +63,7 @@ impl AgentSessionId {
         Ok(Self(id))
     }
 
-    /// The id text.
+    /// id 文本。
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -90,23 +90,23 @@ impl From<AgentSessionId> for String {
     }
 }
 
-/// One conversation with one agent, and the record of everything that happened in it.
+/// 与一个 agent 的一段对话，以及其中发生的一切的记录。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentSession {
-    /// The session's validated id.
+    /// 会话经过校验的 id。
     pub id: AgentSessionId,
-    /// The tick at which the session was opened.
+    /// 会话开启时的 tick。
     pub opened_at_tick: Tick,
-    /// The tick at which it was closed, once closed. `None` while open.
+    /// 会话关闭时的 tick（一旦关闭）。开启期间为 `None`。
     pub closed_at_tick: Option<Tick>,
-    /// The transcript, append-only, in sequence order.
+    /// 对话记录，只追加，按序列顺序排列。
     pub messages: Vec<AgentMessage>,
-    /// The sequence number the next appended message will receive.
+    /// 下一条追加消息将获得的序列号。
     pub next_sequence: u64,
 }
 
 impl AgentSession {
-    /// Open a session. Only the runtime should call this; it also records the trace event.
+    /// 开启一个会话。只应由运行时调用；它同时记录 trace 事件。
     pub(crate) fn open(id: AgentSessionId, opened_at_tick: Tick) -> Self {
         Self {
             id,
@@ -117,22 +117,22 @@ impl AgentSession {
         }
     }
 
-    /// Whether the session is closed. A closed session accepts nothing.
+    /// 会话是否已关闭。已关闭的会话不接受任何东西。
     #[must_use]
     pub const fn is_closed(&self) -> bool {
         self.closed_at_tick.is_some()
     }
 
-    /// Append a message and return the sequence number it received.
+    /// 追加一条消息并返回它获得的序列号。
     ///
-    /// Sequences are gapless by construction: the value comes from `next_sequence`, which only
-    /// this method advances. A gap would make "message 7 is missing" indistinguishable from
-    /// "message 7 was never written", which defeats the audit trail.
+    /// 序列按构造无缺口：该值来自 `next_sequence`，只有
+    /// 本方法会推进它。缺口会让“第 7 条消息缺失”与
+    /// “第 7 条消息从未写入”无法区分，从而使审计轨迹失效。
     ///
     /// # Errors
     ///
-    /// [`AgentError::SessionClosed`] when the session is closed, and
-    /// [`AgentError::MessageTooLong`] when `text` exceeds [`MAX_MESSAGE_BYTES`].
+    /// 会话已关闭时返回 [`AgentError::SessionClosed`]，
+    /// `text` 超过 [`MAX_MESSAGE_BYTES`] 时返回 [`AgentError::MessageTooLong`]。
     pub fn append(
         &mut self,
         role: crate::message::AgentRole,
@@ -157,12 +157,12 @@ impl AgentSession {
         Ok(sequence)
     }
 
-    /// Close the session at `tick`.
+    /// 在 `tick` 时关闭会话。
     ///
     /// # Errors
     ///
-    /// [`AgentError::SessionClosed`] when it is already closed: closing twice would leave two
-    /// "closed" events with different ticks and no way to tell which one counts.
+    /// 会话已关闭时返回 [`AgentError::SessionClosed`]：关闭两次会留下两条
+    /// tick 不同的“closed”事件，且无法判断哪一条才算数。
     pub fn close(&mut self, tick: Tick) -> Result<(), AgentError> {
         if self.is_closed() {
             return Err(AgentError::SessionClosed(self.id.clone()));
@@ -171,10 +171,10 @@ impl AgentSession {
         Ok(())
     }
 
-    /// The sequence numbers present in the transcript, as a set, for gap detection.
+    /// 对话记录中出现的序列号，作为集合，用于缺口检测。
     ///
-    /// Exposed so a test (or a later auditor) can assert the record is gapless without
-    /// re-implementing the rule.
+    /// 公开出来，使测试（或日后的审计者）能断言记录无缺口，而无需
+    /// 重新实现该规则。
     #[must_use]
     pub fn sequences(&self) -> BTreeSet<u64> {
         self.messages

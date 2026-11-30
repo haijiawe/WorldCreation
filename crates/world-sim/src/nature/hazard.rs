@@ -1,15 +1,15 @@
-//! Disasters and plagues: what can strike a region, how hard, how long it runs, and — the rule
-//! that makes the whole thing testable — that striking twice is impossible.
+//! 灾害与瘟疫：什么能袭击一个区域、有多重、持续多久，以及——让整件事可测试的那条规则——
+//! 同一场袭击不可能发生两次。
 //!
-//! A disaster's lifetime is not a stored object. It is derived from its own start and recovered
-//! events: a start event without a later recovered event is a running disaster, and its end day
-//! is `start_day + duration_days(magnitude)`. Two consequences follow, and both are enforced by
+//! 灾害的存续时间不是一个被存储的对象。它由自身 start 与 recovered
+//! 事件推导：一个 start 事件若没有更晚的 recovered 事件，就是一场运行中的灾害，其结束日
+//! 为 `start_day + duration_days(magnitude)`。由此产生两个推论，二者都由
 //! tests:
 //!
-//! * **Idempotence.** Before a start is emitted the system asks [`has_active_disaster`], which
-//!   sees the unclosed start and refuses, so a region cannot be hit twice by the same disaster.
-//! * **Lifecycle.** A running event past its end day can be closed exactly once, because the
-//!   recovered event is itself the proof that the close already happened.
+//! * **幂等性。** 在发出 start 之前，系统会查询 [`has_active_disaster`]，它
+//!   看到未闭合的 start 并拒绝，因此一个区域不可能被同一场灾害击中两次。
+//! * **生命周期。** 已过结束日的运行中事件只能被闭合一次，因为
+//!   recovered 事件本身就是“闭合已发生过”的证明。
 
 use std::collections::BTreeMap;
 
@@ -23,25 +23,25 @@ use super::{
     EVENT_KIND_PLAGUE_START, EVENT_SCAN_WINDOW, PayloadReader,
 };
 
-/// One kind of disaster.
+/// 一种灾害类型。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DisasterKind {
-    /// An earthquake: anywhere, no terrain requirement.
+    /// 地震：任何地方，无地形要求。
     Earthquake,
-    /// A volcanic eruption: mountains and volcanic terrain only.
+    /// 火山喷发：仅山地与火山地形。
     Volcano,
-    /// A tsunami: coastal regions only.
+    /// 海啸：仅沿海区域。
     Tsunami,
-    /// A typhoon: coastal regions, summer and autumn.
+    /// 台风：沿海区域，夏季与秋季。
     Typhoon,
-    /// A flood: low, wet terrain, spring and summer.
+    /// 洪水：低洼、潮湿的地形，春季与夏季。
     Flood,
-    /// A meteor strike: anywhere, extremely rare.
+    /// 陨石撞击：任何地方，极其罕见。
     Meteor,
 }
 
 impl DisasterKind {
-    /// Every kind, in code order.
+    /// 所有类型，按 code 顺序。
     pub const ALL: [Self; 6] = [
         Self::Earthquake,
         Self::Volcano,
@@ -51,10 +51,10 @@ impl DisasterKind {
         Self::Meteor,
     ];
 
-    /// How many kinds there are.
+    /// 共有多少种类型。
     pub const COUNT: usize = Self::ALL.len();
 
-    /// The stable code of the kind.
+    /// 该类型的稳定 code。
     #[must_use]
     pub const fn code(self) -> u8 {
         match self {
@@ -67,7 +67,7 @@ impl DisasterKind {
         }
     }
 
-    /// The stable spelling of the kind.
+    /// 该类型的稳定拼写。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -80,7 +80,7 @@ impl DisasterKind {
         }
     }
 
-    /// Looks a kind up by code.
+    /// 按 code 查找一种类型。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -95,113 +95,113 @@ impl DisasterKind {
     }
 }
 
-/// The chance of each disaster kind on a day it is rolled for, in basis points.
+/// 在某一天被掷骰时各灾害类型的概率，单位为基点。
 ///
-/// Indexed by [`DisasterKind::code`]. Typhoons and floods are the common hazards, meteors the
-/// rare one: outer space does not care about terrain, so a meteor is legal anywhere but almost
-/// never happens.
+/// 按 [`DisasterKind::code`] 索引。台风与洪水是常见灾害，陨石是
+/// 罕见的那一个：外太空不在乎地形，因此陨石在任何地方都合法，但几乎
+/// 从不发生。
 pub const DISASTER_PROBABILITY_BP: [i32; DisasterKind::COUNT] = [30, 50, 40, 200, 300, 5];
 
-/// The highest magnitude a disaster can roll.
+/// 灾害能掷出的最高强度。
 pub const MAGNITUDE_MAX: u8 = 10;
 
-/// The magnitude below which a disaster is not even worth a chronicle entry.
+/// 低于该强度，灾害甚至不值得一条编年史记录。
 pub const CHRONICLE_MAGNITUDE_THRESHOLD: u8 = 5;
 
-/// The magnitude at which a disaster becomes a catastrophe.
+/// 灾害达到该强度即成为灾难。
 pub const CATASTROPHE_MAGNITUDE_THRESHOLD: u8 = 7;
 
-/// Active days per magnitude point.
+/// 每个强度点对应的活跃天数。
 pub const DURATION_DAYS_PER_MAGNITUDE: u64 = 10;
 
-/// The days a region spends recovering after a disaster ends.
+/// 灾害结束后一个区域用于恢复的天数。
 pub const RECOVERY_DAYS: u64 = 90;
 
-/// Population loss per magnitude point, in basis points.
+/// 每个强度点造成的人口损失，单位为基点。
 pub const POPULATION_LOSS_PER_MAGNITUDE_BP: i32 = 500;
 
-/// The population loss cap, in basis points: half the beings in a region.
+/// 人口损失上限，单位为基点：一个区域一半的 beings。
 pub const POPULATION_LOSS_CAP_BP: i32 = 5_000;
 
-/// Output loss per magnitude point, in basis points.
+/// 每个强度点造成的产出损失，单位为基点。
 pub const OUTPUT_LOSS_PER_MAGNITUDE_BP: i32 = 500;
 
-/// The floor a disaster leaves on a region's output modifier, in basis points.
+/// 灾害留给区域产出修正量的下限，单位为基点。
 pub const OUTPUT_MODIFIER_FLOOR_BP: i32 = 5_000;
 
-/// Environmental degradation per magnitude point.
+/// 每个强度点造成的环境退化。
 pub const DEGRADATION_PER_MAGNITUDE: u8 = 10;
 
-/// Plague duration, in days.
+/// 瘟疫持续时间，单位为天。
 pub const PLAGUE_DURATION_DAYS: u64 = 6;
 
-/// The chance a plague starts on a rolled day, in basis points.
+/// 在掷骰日瘟疫爆发的概率，单位为基点。
 pub const PLAGUE_BASE_TRIGGER_BP: i32 = 1_500;
 
-/// The chance an exposed being is infected, in basis points.
+/// 暴露的 being 被感染的概率，单位为基点。
 pub const PLAGUE_INFECTION_BP: i32 = 2_500;
 
-/// The chance a plague spreads to a neighbouring region, in basis points.
+/// 瘟疫传播到相邻区域的概率，单位为基点。
 pub const PLAGUE_SPREAD_BP: i32 = 1_200;
 
-/// The death chance multiplier a plague applies to a being, in basis points of the base chance.
+/// 瘟疫施加于某 being 的死亡概率倍数，以基础概率的基点表示。
 pub const PLAGUE_DEATH_MULTIPLIER_BP: i32 = 2_500;
 
-/// The being count above which a plague can take hold at all.
+/// 高于该 being 数量瘟疫才能真正扎根。
 pub const PLAGUE_DENSITY_THRESHOLD: usize = 20;
 
-/// A running disaster, as folded from the event log.
+/// 一场运行中的灾害，由事件日志折叠而来。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DisasterRecord {
-    /// The kind of disaster.
+    /// 灾害的类型。
     pub kind: DisasterKind,
-    /// The region it struck.
+    /// 它袭击的区域。
     pub region: EntityId,
-    /// How hard it hit, `1..=10`.
+    /// 袭击强度，`1..=10`。
     pub magnitude: u8,
-    /// The absolute day it started.
+    /// 开始的绝对日。
     pub start_day: u64,
-    /// The absolute day it stops being active.
+    /// 不再活跃的绝对日。
     pub end_day: u64,
 }
 
 impl DisasterRecord {
-    /// Returns `true` while the disaster is still running on `day`.
+    /// 当该灾害在 `day` 当天仍在运行时返回 `true`。
     #[must_use]
     pub const fn is_active(self, day: u64) -> bool {
         day < self.end_day
     }
 
-    /// Returns `true` while the region is recovering after the disaster.
+    /// 当区域在灾害之后处于恢复期时返回 `true`。
     ///
-    /// Recovery starts when the disaster ends and lasts [`RECOVERY_DAYS`], so the two windows are
-    /// disjoint and there is no day on which a region is both being hit and healing.
+    /// 恢复从灾害结束时开始，持续 [`RECOVERY_DAYS`]，因此两个窗口
+    /// 互不相交，不存在某天区域既被袭击又在恢复。
     #[must_use]
     pub const fn is_recovering(self, day: u64) -> bool {
         day >= self.end_day && day < self.end_day.saturating_add(RECOVERY_DAYS)
     }
 
-    /// Returns `true` when the region is past the recovery window.
+    /// 当区域已过恢复窗口时返回 `true`。
     #[must_use]
     pub const fn is_past(self, day: u64) -> bool {
         day >= self.end_day.saturating_add(RECOVERY_DAYS)
     }
 }
 
-/// Rolls a magnitude from a draw: always `1..=10`, one tenth per step.
+/// 由一次抽样掷出强度：总是 `1..=10`，每档十分之一。
 #[must_use]
 pub fn roll_magnitude(roll: u32) -> u8 {
     let raw = u8::try_from(roll % u32::from(MAGNITUDE_MAX)).unwrap_or(0);
     raw.saturating_add(1).min(MAGNITUDE_MAX)
 }
 
-/// How many days a disaster of this magnitude stays active.
+/// 该强度的灾害持续多少天。
 #[must_use]
 pub fn duration_days(magnitude: u8) -> u64 {
     u64::from(magnitude.clamp(1, MAGNITUDE_MAX)).saturating_mul(DURATION_DAYS_PER_MAGNITUDE)
 }
 
-/// The population fraction lost, in basis points, capped at half.
+/// 损失的人口比例，单位为基点，上限为一半。
 #[must_use]
 pub fn population_loss_bp(magnitude: u8) -> i32 {
     i32::from(magnitude.clamp(0, MAGNITUDE_MAX))
@@ -209,7 +209,7 @@ pub fn population_loss_bp(magnitude: u8) -> i32 {
         .min(POPULATION_LOSS_CAP_BP)
 }
 
-/// The output modifier a region keeps while a disaster runs, in basis points.
+/// 灾害运行期间区域保留的产出修正量，单位为基点。
 #[must_use]
 pub fn output_modifier_bp(magnitude: u8) -> i32 {
     (super::FULL_SCALE_BP
@@ -217,7 +217,7 @@ pub fn output_modifier_bp(magnitude: u8) -> i32 {
     .max(OUTPUT_MODIFIER_FLOOR_BP)
 }
 
-/// The environmental degradation a disaster adds.
+/// 灾害增加的环境退化。
 #[must_use]
 pub fn degradation_delta(magnitude: u8) -> u8 {
     u8::try_from(
@@ -228,22 +228,22 @@ pub fn degradation_delta(magnitude: u8) -> u8 {
     .min(super::environment::DEGRADATION_MAX)
 }
 
-/// Returns `true` when a disaster of this magnitude counts as a catastrophe.
+/// 当该强度的灾害算作灾难时返回 `true`。
 #[must_use]
 pub const fn is_catastrophe(magnitude: u8) -> bool {
     magnitude >= CATASTROPHE_MAGNITUDE_THRESHOLD
 }
 
-/// Returns `true` when a disaster of this magnitude is worth a chronicle entry.
+/// 当该强度的灾害值得一条编年史记录时返回 `true`。
 #[must_use]
 pub const fn is_chronicle_worthy(magnitude: u8) -> bool {
     magnitude >= CHRONICLE_MAGNITUDE_THRESHOLD
 }
 
-/// Returns `true` when a disaster kind is allowed to strike this terrain and season.
+/// 当某种灾害类型被允许袭击该地形与季节时返回 `true`。
 ///
-/// This is the gate that makes geography matter: a volcano in a swamp or a typhoon in winter is
-/// not improbable, it is impossible.
+/// 这是让地理产生意义的闸门：沼泽中的火山或冬季的台风
+/// 不是不太可能，而是不可能。
 #[must_use]
 pub fn gate(kind: DisasterKind, terrain: Terrain, season: usize, has_coast: bool) -> bool {
     let summer_or_autumn = season == 1 || season == 2;
@@ -257,7 +257,7 @@ pub fn gate(kind: DisasterKind, terrain: Terrain, season: usize, has_coast: bool
     }
 }
 
-/// The payload of a disaster start event.
+/// 灾害 start 事件的 payload。
 #[must_use]
 pub fn disaster_payload(
     kind: DisasterKind,
@@ -273,7 +273,7 @@ pub fn disaster_payload(
     payload
 }
 
-/// Reads a disaster start payload back.
+/// 把灾害 start payload 读回来。
 #[must_use]
 pub fn read_disaster_payload(
     payload: &world_domain::Payload,
@@ -293,19 +293,19 @@ pub fn read_disaster_payload(
     })
 }
 
-/// The running disasters in the world, folded from the event log.
+/// 世界中运行中的灾害，由事件日志折叠而来。
 ///
-/// One record per region at most. A start whose streak has been closed by a recovered event is
-/// not running, and a start that arrives while the region is already hit is ignored: the record
-/// that stands is the first start of the open streak.
+/// 每个区域至多一条记录。一个其连续段已被 recovered 事件闭合的 start 不算
+/// 运行中，而在区域已被袭击时到达的 start 会被忽略：站得住的记录
+/// 是开放连续段的第一个 start。
 #[must_use]
 pub fn active_disasters(state: &WorldState) -> Vec<DisasterRecord> {
-    // The log is folded oldest-first as a per-region state machine. Direction matters: a start is
-    // only accepted when the region is idle, so the first start of a streak is the record that
-    // stands and a duplicate cannot change its magnitude, start day or end day. A recovered event
-    // returns the region to idle, which is what lets the *next* disaster begin while keeping the
-    // duplicate start inert. Folding newest-first instead would make the duplicate win, which is
-    // exactly the non-idempotent behaviour this rule exists to prevent.
+    // 日志以每区域状态机的形式从最旧开始折叠。方向很重要：start 仅在区域
+    // 空闲时才被接受，因此一个连续段的第一个 start 才是站得住的记录，
+    // 重复的 start 无法改变其强度、开始日或结束日。recovered 事件
+    // 把区域送回空闲，这正是让 *下一场* 灾害能够开始、同时使
+    // 重复 start 保持惰性的原因。若改为从最新开始折叠，重复的就会胜出，
+    // 而那正是本规则要防止的非幂等行为。
     let events = &state.narrative.events;
     let first = events.len().saturating_sub(EVENT_SCAN_WINDOW);
     let mut running: BTreeMap<EntityId, DisasterRecord> = BTreeMap::new();
@@ -324,10 +324,10 @@ pub fn active_disasters(state: &WorldState) -> Vec<DisasterRecord> {
     running.into_values().collect()
 }
 
-/// Returns `true` when a region is currently being hit by a disaster.
+/// 当某区域当前正被灾害袭击时返回 `true`。
 ///
-/// This is the idempotence gate: a caller that respects it cannot emit a second start, because
-/// the fold above keeps reporting the unclosed start for as long as it stands.
+/// 这是幂等性闸门：遵守它的调用方无法发出第二个 start，因为
+/// 上述折叠在未闭合的 start 存续期间会一直报告它。
 #[must_use]
 pub fn has_active_disaster(state: &WorldState, region: EntityId) -> bool {
     active_disasters(state)
@@ -335,7 +335,7 @@ pub fn has_active_disaster(state: &WorldState, region: EntityId) -> bool {
         .any(|record| record.region == region)
 }
 
-/// The running disaster in a region, if any.
+/// 某区域运行中的灾害（若有）。
 #[must_use]
 pub fn active_disaster_in(state: &WorldState, region: EntityId) -> Option<DisasterRecord> {
     active_disasters(state)
@@ -343,16 +343,16 @@ pub fn active_disaster_in(state: &WorldState, region: EntityId) -> Option<Disast
         .find(|record| record.region == region)
 }
 
-/// Returns `true` when a running disaster has outlived its duration and may be closed.
+/// 当一场运行中的灾害已超过其持续时间、可以被闭合时返回 `true`。
 ///
-/// Closing is separate from being active because the close is a decision (emit a recovered
-/// event) and the active check is a fact.
+/// 闭合与“是否活跃”分开，因为闭合是一个决定（发出 recovered
+/// 事件），而活跃检查是一个事实。
 #[must_use]
 pub fn is_due_for_recovery(record: DisasterRecord, day: u64) -> bool {
     day >= record.end_day
 }
 
-/// The payload of a plague start event: the start day and the end day.
+/// 瘟疫 start 事件的 payload：开始日与结束日。
 #[must_use]
 pub fn plague_payload(start_day: u64, end_day: u64) -> Vec<u8> {
     let mut payload = Vec::with_capacity(16);
@@ -361,7 +361,7 @@ pub fn plague_payload(start_day: u64, end_day: u64) -> Vec<u8> {
     payload
 }
 
-/// Reads a plague payload.
+/// 读取瘟疫 payload。
 #[must_use]
 pub fn read_plague_payload(payload: &world_domain::Payload) -> Option<(u64, u64)> {
     let mut reader = PayloadReader::new(payload);
@@ -370,11 +370,11 @@ pub fn read_plague_payload(payload: &world_domain::Payload) -> Option<(u64, u64)
     Some((start, end))
 }
 
-/// The running plague in a region, if any: its start day and its end day.
+/// 某区域运行中的瘟疫（若有）：其开始日与结束日。
 ///
-/// Folded oldest-first with the same state machine as [`active_disasters`]: a plague that is
-/// already running ignores a duplicate start, and a recovered event returns the region to idle so
-/// the next outbreak can begin.
+/// 以与 [`active_disasters`] 相同的状态机从最旧开始折叠：已在运行的瘟疫
+/// 会忽略重复的 start，而 recovered 事件把区域送回空闲，
+/// 使下一次爆发能够开始。
 #[must_use]
 pub fn plague_record(state: &WorldState, region: EntityId) -> Option<(u64, u64)> {
     let events = &state.narrative.events;
@@ -395,21 +395,21 @@ pub fn plague_record(state: &WorldState, region: EntityId) -> Option<(u64, u64)>
     running
 }
 
-/// Returns `true` when a plague is running in a region.
+/// 当某区域有瘟疫在运行时返回 `true`。
 #[must_use]
 pub fn plague_active(state: &WorldState, region: EntityId) -> bool {
     plague_record(state, region).is_some()
 }
 
-/// Returns `true` when a plague has run its course and may be closed.
+/// 当瘟疫已走完病程、可以被闭合时返回 `true`。
 #[must_use]
 pub fn plague_due_for_recovery(state: &WorldState, region: EntityId, day: u64) -> bool {
     plague_record(state, region).is_some_and(|(_start, end)| day >= end)
 }
-/// The chance a plague starts, given the local density and the day's draw.
+/// 给定当地密度与当日抽样，瘟疫爆发的概率。
 ///
-/// Density gates the event: a plague cannot start in a region with too few beings to sustain it,
-/// which is what stops a plague from being a purely random light show.
+/// 密度为此事件设闸：beings 太少、无法维持的区域不会爆发瘟疫，
+/// 这正是让瘟疫不至于沦为纯随机灯光秀的原因。
 #[must_use]
 pub fn plague_trigger_bp(regional_beings: usize, roll_bp: i32) -> Option<usize> {
     if regional_beings < PLAGUE_DENSITY_THRESHOLD {
@@ -422,7 +422,7 @@ pub fn plague_trigger_bp(regional_beings: usize, roll_bp: i32) -> Option<usize> 
     }
 }
 
-/// The terrain a disaster would strike, for callers that only have a region.
+/// 灾害将要袭击的地形，供只有区域的调用方使用。
 #[must_use]
 pub fn disaster_terrain(state: &WorldState, region: EntityId) -> Terrain {
     terrain(state, region)
@@ -477,7 +477,7 @@ mod tests {
             let magnitude = roll_magnitude(roll);
             assert!((1..=MAGNITUDE_MAX).contains(&magnitude));
         }
-        // Ten consecutive rolls cover the whole range once.
+        // 连续十次掷骰恰好覆盖整个范围一次。
         let mut seen = [false; 11];
         for roll in 0..10u32 {
             seen[usize::from(roll_magnitude(roll))] = true;
@@ -551,7 +551,7 @@ mod tests {
         assert!(!record.is_recovering(220));
         assert!(record.is_past(220));
         assert!(!record.is_past(219));
-        // No day is both active and recovering.
+        // 不存在某天既活跃又在恢复。
         for day in 0..400u64 {
             assert!(!(record.is_active(day) && record.is_recovering(day)));
         }
@@ -568,7 +568,7 @@ mod tests {
             disaster_payload(DisasterKind::Flood, 4, 10, 50),
         );
         assert!(has_active_disaster(&state, region));
-        // A second start is ignored by the fold: the idempotence gate sees the first one.
+        // 第二个 start 被折叠忽略：幂等性闸门看到了第一个。
         push(
             &mut state,
             EVENT_KIND_DISASTER_START,
@@ -578,7 +578,7 @@ mod tests {
         let active = active_disasters(&state);
         assert_eq!(active.len(), 1);
         assert_eq!(active[0].magnitude, 4);
-        // A different region is independent.
+        // 另一个区域相互独立。
         assert!(!has_active_disaster(&state, id(EntityKind::Region, 2)));
     }
 
@@ -601,8 +601,8 @@ mod tests {
         );
         assert!(!has_active_disaster(&state, region));
         assert!(active_disasters(&state).is_empty());
-        // After recovery a new disaster may start: the gate is about the running instance, not
-        // the region forever.
+        // 恢复之后可以开始新灾害：闸门针对的是正在运行的实例，
+        // 而不是该区域永远如此。
         push(
             &mut state,
             EVENT_KIND_DISASTER_START,

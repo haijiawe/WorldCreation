@@ -1,0 +1,1 @@
+{"rows":1000,"pages":10,"household_count":462,"min_household":1,"max_household":462,"members_min":1,"members_max":4,"rows_with_summary":1000,"rows_without_household":0}

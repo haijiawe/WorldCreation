@@ -1,14 +1,14 @@
 /**
- * Explanation tests for advance rejections.
+ * advance 拒绝场景的解释文案测试。
  *
- * The point of this file is that every rejection shape the host can produce ends in a different,
- * truthful sentence — and that the two `reason` words get their own copy, because the shared
- * catalog has no entry for "you asked for more ticks than one call accepts" and would otherwise
- * describe it as a generic invalid argument.
+ * 本文件的重点在于：宿主可能产生的每一种拒绝形态，都落到一句各不相同、
+ * 且如实的句子里——两个 `reason` 词各有自己的文案，因为共享的
+ * 文案目录里没有「你要求的 tick 数超过单次调用上限」这一条，否则会把它
+ * 描述成一条笼统的无效参数。
  *
- * `explainProjectionError` is the fallback for the unreasoned `INTERNAL` answers (a tick failed to
- * apply, or the save that would keep the ticks failed). Those must not be softened: the world in
- * memory moved even when the disk did not.
+ * `explainProjectionError` 是没有给出原因的 `INTERNAL` 应答的兜底（某个 tick 未能
+ * 应用，或本应保住这些 tick 的存盘失败了）。这些不能说得含糊：内存中的世界
+ * 已经推进，即便磁盘没有。
  */
 import { describe, expect, it } from 'vitest';
 
@@ -26,7 +26,7 @@ import {
   readAdvanceReason,
 } from './errors';
 
-/** The shape `tauri::command` actually rejects with: a JSON object encoded into a string. */
+/** `tauri::command` 实际拒绝时给出的形态：一个被编码进字符串的 JSON 对象。 */
 function wireError(payload: Record<string, unknown>): string {
   return JSON.stringify(payload);
 }
@@ -39,7 +39,7 @@ describe('advance errors / the local rejections', () => {
 
     expect(failure.code).toBe(ErrorCode.InvalidArgument);
     expect(failure.reason).toBeNull();
-    // The decisive claim: nothing was advanced, because nothing was sent.
+    // 关键断言：什么都没有推进，因为什么都没有发出。
     expect(failure.explanation).toContain('世界没有被推进');
   });
 
@@ -70,7 +70,7 @@ describe('advance errors / the two reasons the host attaches', () => {
     expect(failure.correlationId).toBe('corr-1');
     expect(failure.explanation).toContain('5000');
     expect(failure.explanation).toContain('1000');
-    // The reassurance a user needs after a refusal: the world did not move.
+    // 被拒绝后用户需要的定心丸：世界没有推进。
     expect(failure.explanation).toContain('世界没有被推进');
     expect(failure.recovery).toContain('分几次');
   });
@@ -101,7 +101,7 @@ describe('advance errors / the two reasons the host attaches', () => {
 
     expect(failure.code).toBe(ErrorCode.InvalidArgument);
     expect(failure.reason).toBeNull();
-    // The host's message survives the fallback: it is the only clue for an unreasoned answer.
+    // 宿主的消息在兜底之后仍然保留：对没有给出原因的应答来说，那是唯一的线索。
     expect(failure.detail).toContain('no world is open');
     expect(failure.correlationId).toBe('corr-3');
   });

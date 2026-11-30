@@ -1,34 +1,32 @@
-//! Tool capability declarations, grants, and the capability audit log (CAP-094 / CAP-095).
+//! 工具能力声明、授权以及能力审计日志（CAP-094 / CAP-095）。
 //!
-//! Two ideas live here. The first is that a tool has to **say** what it needs before it can use
-//! it: [`CapabilitySet`] is the declaration, written in data, validated on construction. The
-//! second is that the runtime holds a separate [`CapabilityGrant`], and a declaration is only
-//! satisfied by what the grant (ultimately the operator) actually allows. How a tool *behaves*
-//! is never consulted; only the declaration is.
+//! 这里有两个要点。第一，工具在能够使用某项能力之前，必须先**声明**它需要什么：
+//! [`CapabilitySet`] 就是这份声明，以数据写成，在构造时校验。第二，运行时持有一份
+//! 独立的 [`CapabilityGrant`]，声明只有被授权（最终由操作者）实际允许的部分才算满足。
+//! 工具的*行为*从不被考虑，只考虑声明本身。
 //!
-//! # Shrink only
+//! # 只会收窄
 //!
-//! A grant is the ceiling. [`CapabilityGrant::permits`] answers "does the ceiling contain this
-//! declaration", and nothing in this module lets a declaration *raise* the ceiling:
-//! [`CapabilityGrant::intersect`] keeps only what both grants already allowed, so narrowing twice
-//! is the same as narrowing to the tighter one. Two plugins registered in the same
-//! [`crate::plugin::PluginRegistry`] get their own declarations checked against the one shared
-//! grant; one plugin's declaration cannot widen another's, and neither can widen the grant.
+//! 授权就是上限。[`CapabilityGrant::permits`] 回答的是「这个上限是否包含该声明」，
+//! 本模块中没有任何东西能让声明*抬高*上限：[`CapabilityGrant::intersect`] 只保留两份
+//! 授权本已允许的部分，所以收窄两次与收窄到更紧的那一份效果相同。注册在同一个
+//! [`crate::plugin::PluginRegistry`] 中的两个插件，各自的声明都对照同一份共享授权校验；
+//! 一个插件的声明无法拓宽另一个插件的声明，两者也都无法拓宽这份授权。
 //!
-//! # Every request is recorded
+//! # 每个请求都有记录
 //!
-//! [`CapabilityRegistry::adjudicate`] turns a declaration into one [`CapabilityOutcome`] per
-//! concrete request (one per host, one per filesystem scope, one for process). The runtime pushes
-//! **all** of them — granted and refused alike — into a [`CapabilityAuditLog`], so "the tool was
-//! allowed" and "the tool was refused" are both on the record. The log is bounded: past
-//! [`MAX_CAPABILITY_AUDIT_EVENTS`] the oldest event is dropped, so a tool cannot exhaust memory by
-//! asking repeatedly, and [`CapabilityAuditLog::hash`] digests what remains.
+//! [`CapabilityRegistry::adjudicate`] 会把一份声明转换成每个具体请求对应一个
+//! [`CapabilityOutcome`]（每个 host 一个、每个文件系统作用域一个、process 一个）。运行时把
+//! **全部**结果——无论授予还是拒绝——都推入 [`CapabilityAuditLog`]，于是「工具被允许」和
+//! 「工具被拒绝」都会留档。日志是有界的：超过 [`MAX_CAPABILITY_AUDIT_EVENTS`] 后最旧的事件
+//! 会被丢弃，因此工具无法通过反复请求耗尽内存，而 [`CapabilityAuditLog::hash`] 对留存的内容
+//! 做摘要。
 //!
-//! This is deliberately *not* the [`crate::trace::TraceLog`]: a trace event has a fixed 512-byte
-//! detail and seven kinds, and a capability audit needs fields (which host, which plugin, which
-//! code) that a trace detail can only carry as prose. The two are joined at the runtime, which
-//! writes a `ToolDenied` trace event *and* these structured events for the same refusal. Both
-//! digests use the crate's own BLAKE3, so neither invents a second hash.
+//! 这里刻意*不*使用 [`crate::trace::TraceLog`]：一条 trace 事件有固定的 512 字节
+//! detail 和七种 kind，而能力审计需要一些字段（哪个 host、哪个插件、哪个 code），
+//! trace detail 只能以散文形式承载。两者在运行时汇合：同一次拒绝，运行时*既*写一条
+//! `ToolDenied` trace 事件，*也*写这些结构化事件。两种摘要都使用本 crate 自己的 BLAKE3，
+//! 因此谁也没有另造一套哈希。
 
 use core::fmt;
 use std::collections::BTreeSet;
@@ -39,33 +37,33 @@ use world_domain::Tick;
 use crate::hash::hash;
 use crate::network::{NetworkPolicy, NetworkRuleError, validate_host};
 
-/// How many distinct capabilities one tool may declare.
+/// 一个工具最多可以声明多少种能力。
 pub const MAX_CAPABILITIES_PER_TOOL: usize = 8;
 
-/// How many hosts one network capability may name.
+/// 一个网络能力最多可以列出多少个 host。
 pub const MAX_CAPABILITY_HOSTS: usize = 8;
 
-/// How many audit events the log retains before dropping the oldest.
+/// 日志在丢弃最旧事件之前保留多少条审计事件。
 pub const MAX_CAPABILITY_AUDIT_EVENTS: usize = 1024;
 
-/// Domain separator for [`encode_capability_audit`], so an audit digest cannot collide with any
-/// other digest this crate produces.
+/// [`encode_capability_audit`] 的域分隔符，确保审计摘要不会与本 crate 产生的
+/// 任何其他摘要发生碰撞。
 pub const CAPABILITY_AUDIT_TAG: &[u8] = b"wc.agent-runtime.capability-audit.v1";
 
-/// Which part of the filesystem a capability reaches.
+/// 某个能力所触及的文件系统部分。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum FsScope {
-    /// The agent's own scratch directory. Writes stay inside it.
+    /// agent 自己的暂存目录。写入都限制在其中。
     Scratch,
-    /// Read-only access to bundled assets.
+    /// 对随附资源的只读访问。
     AssetRead,
 }
 
 impl FsScope {
-    /// Every scope, in declaration order.
+    /// 所有作用域，按声明顺序排列。
     pub const ALL: [Self; 2] = [Self::Scratch, Self::AssetRead];
 
-    /// The stable lowercase name used in audit text and manifests.
+    /// 在审计文本和清单中使用的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -74,7 +72,7 @@ impl FsScope {
         }
     }
 
-    /// Parse a scope name. Exactly `scratch` or `asset_read`; no aliases.
+    /// 解析作用域名称。只接受 `scratch` 或 `asset_read`；不接受别名。
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         match text {
@@ -91,31 +89,30 @@ impl fmt::Display for FsScope {
     }
 }
 
-/// One capability a tool declares.
+/// 工具声明的一项能力。
 ///
-/// The variants are the *kinds* of thing a tool can touch, deliberately coarse: there is no
-/// "network anywhere", and no path — a filesystem capability names a scope the host defines, not
-/// a directory the tool chooses.
+/// 各个变体是工具可以触及的*类别*，刻意保持粗粒度：不存在「任意网络」，
+/// 也没有路径——文件系统能力命名的是宿主定义的作用域，而不是工具自选的目录。
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Capability {
-    /// Outbound network access to named hosts only. No scheme and no port: those are decided per
-    /// request by the [`NetworkPolicy`] in the grant.
+    /// 仅对指定 host 的出站网络访问。不含 scheme 和端口：二者由授权中的
+    /// [`NetworkPolicy`] 逐请求决定。
     Network {
-        /// Host names, validated with [`crate::network`]'s rules. Sorted and de-duplicated.
+        /// 主机名，按 [`crate::network`] 的规则校验。已排序并去重。
         hosts: Vec<String>,
     },
-    /// Filesystem access, limited to one [`FsScope`].
+    /// 文件系统访问，限定在一个 [`FsScope`] 内。
     Filesystem {
-        /// The scope reached.
+        /// 所触及的作用域。
         scope: FsScope,
     },
-    /// Starting a child process.
+    /// 启动子进程。
     Process,
 }
 
 impl Capability {
-    /// The coarse kind name (`network`, `filesystem`, `process`), used as the manifest's
-    /// `capability` field and as the prefix of every audit label.
+    /// 粗粒度的类别名（`network`、`filesystem`、`process`），用作清单的
+    /// `capability` 字段以及每个审计标签的前缀。
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
@@ -125,8 +122,8 @@ impl Capability {
         }
     }
 
-    /// The audit label for this capability as a whole. For network this lists the hosts; the
-    /// registry expands it to one label per host, because a host is the unit of decision.
+    /// 把该能力作为一个整体看待时的审计标签。对网络能力会列出各 host；
+    /// 注册表会将其展开为每个 host 一个标签，因为 host 才是决策的单位。
     #[must_use]
     pub fn audit_name(&self) -> String {
         match self {
@@ -136,8 +133,8 @@ impl Capability {
         }
     }
 
-    /// The concrete requests this capability implies: one per host, one per scope, or one for
-    /// process. Bounded by [`MAX_CAPABILITY_HOSTS`].
+    /// 该能力所蕴含的具体请求：每个 host 一个、每个作用域一个，或 process 一个。
+    /// 受 [`MAX_CAPABILITY_HOSTS`] 约束。
     #[must_use]
     pub fn requests(&self) -> Vec<CapabilityRequest> {
         match self {
@@ -157,19 +154,19 @@ impl fmt::Display for Capability {
     }
 }
 
-/// One concrete permission: the unit a grant is asked about and the unit the audit records.
+/// 一项具体的权限：既是向授权询问的单位，也是审计记录的单位。
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CapabilityRequest {
-    /// One named host.
+    /// 一个具名 host。
     Host(String),
-    /// One filesystem scope.
+    /// 一个文件系统作用域。
     Scope(FsScope),
-    /// Child processes.
+    /// 子进程。
     Process,
 }
 
 impl CapabilityRequest {
-    /// The audit label: `network:api.github.com`, `filesystem:scratch`, `process`.
+    /// 审计标签：`network:api.github.com`、`filesystem:scratch`、`process`。
     #[must_use]
     pub fn label(&self) -> String {
         match self {
@@ -179,7 +176,7 @@ impl CapabilityRequest {
         }
     }
 
-    /// The coarse kind name, matching [`Capability::kind`].
+    /// 粗粒度的类别名，与 [`Capability::kind`] 一致。
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
@@ -196,25 +193,25 @@ impl fmt::Display for CapabilityRequest {
     }
 }
 
-/// Why a [`CapabilitySet`] was refused. Closed and stable.
+/// [`CapabilitySet`] 被拒绝的原因。封闭且稳定。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CapabilityError {
-    /// More than [`MAX_CAPABILITIES_PER_TOOL`] entries.
+    /// 条目数超过 [`MAX_CAPABILITIES_PER_TOOL`]。
     TooManyCapabilities,
-    /// A network capability with no hosts: it would grant nothing, and a declaration that grants
-    /// nothing is a mistake, not a no-op.
+    /// 一个没有任何 host 的网络能力：它不会授予任何东西，而一份什么都不授予的声明
+    /// 是错误，而非无操作。
     EmptyNetworkCapability,
-    /// More than [`MAX_CAPABILITY_HOSTS`] hosts in one network capability.
+    /// 单个网络能力中的 host 数超过 [`MAX_CAPABILITY_HOSTS`]。
     TooManyHosts,
-    /// A host that [`crate::network`] refuses: an IP literal, a local name, a wildcard, a
-    /// non-ASCII name, an over-long name, or a malformed one.
+    /// 被 [`crate::network`] 拒绝的 host：IP 字面量、本地名称、通配符、
+    /// 非 ASCII 名称、过长名称或格式错误的名称。
     InvalidHost,
-    /// The same capability kind (or the same filesystem scope) appeared twice.
+    /// 出现两次相同的能力类别（或相同的文件系统作用域）。
     DuplicateCapability,
 }
 
 impl CapabilityError {
-    /// Every variant, in declaration order.
+    /// 所有变体，按声明顺序排列。
     pub const ALL: [Self; 5] = [
         Self::TooManyCapabilities,
         Self::EmptyNetworkCapability,
@@ -223,7 +220,7 @@ impl CapabilityError {
         Self::DuplicateCapability,
     ];
 
-    /// The stable lowercase name used in audit text.
+    /// 在审计文本中使用的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -244,18 +241,17 @@ impl fmt::Display for CapabilityError {
 
 impl std::error::Error for CapabilityError {}
 
-/// A tool's declared capabilities, validated and normalised on construction.
+/// 工具声明的能力集合，在构造时完成校验与规范化。
 ///
-/// The only constructor is [`Self::try_new`] (and the three helpers that call it), so a
-/// `CapabilitySet` in hand is always internally consistent: hosts are valid, sorted and
-/// de-duplicated, and a kind appears at most once.
+/// 唯一的构造函数是 [`Self::try_new`]（以及调用它的三个辅助函数），因此拿到手的
+/// `CapabilitySet` 内部始终自洽：host 合法、有序且去重，每种类别至多出现一次。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CapabilitySet {
     entries: Vec<Capability>,
 }
 
 impl CapabilitySet {
-    /// An empty declaration: the tool needs nothing beyond what every tool has.
+    /// 一份空声明：除每个工具本就拥有的能力外，该工具不需要任何额外能力。
     #[must_use]
     pub const fn none() -> Self {
         Self {
@@ -263,23 +259,23 @@ impl CapabilitySet {
         }
     }
 
-    /// Validate and normalise a list of capabilities.
+    /// 校验并规范化一组能力。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// - [`CapabilityError::TooManyCapabilities`] past [`MAX_CAPABILITIES_PER_TOOL`];
-    /// - [`CapabilityError::EmptyNetworkCapability`] for a network capability with no hosts;
-    /// - [`CapabilityError::TooManyHosts`] past [`MAX_CAPABILITY_HOSTS`] in one capability;
-    /// - [`CapabilityError::InvalidHost`] for any host `network` refuses (IP literals, local
-    ///   names, wildcards, non-ASCII, over-long, malformed);
-    /// - [`CapabilityError::DuplicateCapability`] when the same capability is declared twice: one
-    ///   network entry per set, one process entry, and one entry per filesystem *scope* (the two
-    ///   scopes are different capabilities, so a tool may hold both).
+    /// - 超过 [`MAX_CAPABILITIES_PER_TOOL`] 时返回 [`CapabilityError::TooManyCapabilities`]；
+    /// - 网络能力没有任何 host 时返回 [`CapabilityError::EmptyNetworkCapability`]；
+    /// - 单个能力中的 host 数超过 [`MAX_CAPABILITY_HOSTS`] 时返回 [`CapabilityError::TooManyHosts`]；
+    /// - 任一被 `network` 拒绝的 host（IP 字面量、本地名称、通配符、非 ASCII、过长、
+    ///   格式错误）返回 [`CapabilityError::InvalidHost`]；
+    /// - 同一能力被声明两次时返回 [`CapabilityError::DuplicateCapability`]：每个集合只能有一个
+    ///   网络条目、一个 process 条目，以及每个文件系统*作用域*一个条目（两个作用域是
+    ///   不同的能力，因此一个工具可以同时持有两者）。
     ///
-    /// Duplicate *hosts* inside one network capability are not an error: they are lowercased, sorted
-    /// and de-duplicated, because "needs api.github.com twice" and "needs it once" are the same
-    /// request and neither is an escalation. Lowercasing is canonicalisation, not permission: host
-    /// names are case-insensitive, so `EXAMPLE.com` and `example.com` are one host.
+    /// 单个网络能力内部重复的 *host* 不算错误：它们会被转为小写、排序并去重，
+    /// 因为「需要 api.github.com 两次」和「需要它一次」是同一个请求，二者都不是提权。
+    /// 转小写是规范化，不是授权：host 名不区分大小写，所以 `EXAMPLE.com` 与 `example.com`
+    /// 是同一个 host。
     pub fn try_new(entries: Vec<Capability>) -> Result<Self, CapabilityError> {
         if entries.len() > MAX_CAPABILITIES_PER_TOOL {
             return Err(CapabilityError::TooManyCapabilities);
@@ -323,63 +319,63 @@ impl CapabilitySet {
         })
     }
 
-    /// A declaration needing network access to `hosts`.
+    /// 一份需要对 `hosts` 进行网络访问的声明。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// As [`Self::try_new`].
+    /// 同 [`Self::try_new`]。
     pub fn network(hosts: Vec<String>) -> Result<Self, CapabilityError> {
         Self::try_new(vec![Capability::Network { hosts }])
     }
 
-    /// A declaration needing one filesystem scope.
+    /// 一份需要一个文件系统作用域的声明。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// As [`Self::try_new`].
+    /// 同 [`Self::try_new`]。
     pub fn filesystem(scope: FsScope) -> Result<Self, CapabilityError> {
         Self::try_new(vec![Capability::Filesystem { scope }])
     }
 
-    /// A declaration needing child processes.
+    /// 一份需要子进程的声明。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// As [`Self::try_new`].
+    /// 同 [`Self::try_new`]。
     pub fn process() -> Result<Self, CapabilityError> {
         Self::try_new(vec![Capability::Process])
     }
 
-    /// This declaration plus `other`.
+    /// 本声明加上 `other`。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`CapabilityError::DuplicateCapability`] if both declare the same kind; a union of two
-    /// network capabilities is *not* silently merged, because the caller should have declared one.
+    /// 若两者声明了同一类别则返回 [`CapabilityError::DuplicateCapability`]；两个网络能力的
+    /// 合并*不会*被静默归并，因为调用方本应只声明一个。
     pub fn union(mut self, other: Self) -> Result<Self, CapabilityError> {
         self.entries.extend(other.entries);
         Self::try_new(self.entries)
     }
 
-    /// The capabilities, sorted.
+    /// 这些能力，已排序。
     #[must_use]
     pub fn entries(&self) -> &[Capability] {
         &self.entries
     }
 
-    /// How many capabilities are declared.
+    /// 声明了多少项能力。
     #[must_use]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
-    /// Whether nothing is declared.
+    /// 是否没有声明任何能力。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
-    /// Every concrete request this declaration implies, in a deterministic order.
+    /// 本声明所蕴含的所有具体请求，按确定性顺序排列。
     #[must_use]
     pub fn requests(&self) -> Vec<CapabilityRequest> {
         let mut requests: Vec<CapabilityRequest> =
@@ -388,8 +384,8 @@ impl CapabilitySet {
         requests
     }
 
-    /// Whether this declaration demands every request `other` demands. Used for isolation checks:
-    /// two plugins declaring different sets cover different requests and neither covers the other.
+    /// 本声明是否涵盖 `other` 所要求的每一个请求。用于隔离检查：
+    /// 两个声明了不同集合的插件涵盖不同的请求，彼此都不涵盖对方。
     #[must_use]
     pub fn covers(&self, other: &Self) -> bool {
         let mine = self.requests();
@@ -399,18 +395,18 @@ impl CapabilitySet {
             .all(|request| mine.contains(request))
     }
 
-    /// Whether this declaration is satisfied entirely by `grant`.
+    /// 本声明是否被 `grant` 完全满足。
     #[must_use]
     pub fn is_covered_by(&self, grant: &CapabilityGrant) -> bool {
         grant.permits(self).is_ok()
     }
 }
 
-/// What the host has handed to the runtime: the ceiling every declaration is measured against.
+/// 宿主交给运行时的东西：每一份声明都以它为上限来衡量。
 ///
-/// Default is deny everything ([`Self::deny_all`]): no network rule, no filesystem scope, no
-/// process. There is no constructor that starts from "allow everything" — a permit has to be
-/// named, one rule or scope or flag at a time.
+/// 默认全部拒绝（[`Self::deny_all`]）：没有网络规则、没有文件系统作用域、没有
+/// process。不存在从「允许一切」出发的构造函数——每一项许可都必须被逐一点名，
+/// 一次一条规则、一个作用域或一个开关。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CapabilityGrant {
     network: NetworkPolicy,
@@ -419,7 +415,7 @@ pub struct CapabilityGrant {
 }
 
 impl CapabilityGrant {
-    /// A grant that permits nothing.
+    /// 一份不许可任何东西的授权。
     #[must_use]
     pub const fn deny_all() -> Self {
         Self {
@@ -429,56 +425,56 @@ impl CapabilityGrant {
         }
     }
 
-    /// Permit exactly the network rules of `policy`.
+    /// 恰好许可 `policy` 中的网络规则。
     #[must_use]
     pub fn with_network_policy(mut self, policy: NetworkPolicy) -> Self {
         self.network = policy;
         self
     }
 
-    /// Add one network allowlist rule.
+    /// 添加一条网络白名单规则。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// As [`NetworkPolicy::with_rule`]: an unparseable rule, a duplicate, or too many rules.
+    /// 同 [`NetworkPolicy::with_rule`]：规则无法解析、重复，或规则过多。
     pub fn allow_host(mut self, rule: &str) -> Result<Self, NetworkRuleError> {
         self.network = self.network.with_rule(rule)?;
         Ok(self)
     }
 
-    /// Permit one filesystem scope.
+    /// 许可一个文件系统作用域。
     #[must_use]
     pub fn allow_scope(mut self, scope: FsScope) -> Self {
         self.filesystem.insert(scope);
         self
     }
 
-    /// Permit child processes.
+    /// 许可子进程。
     #[must_use]
     pub const fn allow_process(mut self) -> Self {
         self.process = true;
         self
     }
 
-    /// The network half of the grant.
+    /// 授权中的网络部分。
     #[must_use]
     pub fn network(&self) -> &NetworkPolicy {
         &self.network
     }
 
-    /// The filesystem scopes the grant permits.
+    /// 授权所许可的文件系统作用域。
     #[must_use]
     pub fn filesystem_scopes(&self) -> &BTreeSet<FsScope> {
         &self.filesystem
     }
 
-    /// Whether the grant permits child processes.
+    /// 该授权是否许可子进程。
     #[must_use]
     pub const fn allows_process(&self) -> bool {
         self.process
     }
 
-    /// Decide one concrete request.
+    /// 裁决一个具体请求。
     #[must_use]
     pub fn evaluate(&self, request: &CapabilityRequest) -> CapabilityVerdict {
         match request {
@@ -515,12 +511,11 @@ impl CapabilityGrant {
         }
     }
 
-    /// Check a whole declaration: `Ok(())` when every request is granted, otherwise the first
-    /// refusal with its label.
+    /// 校验整份声明：当每个请求都被授予时返回 `Ok(())`，否则返回第一处拒绝及其标签。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// The first `(label, verdict)` the grant refuses, in the declaration's deterministic order.
+    /// 按声明的确定性顺序，返回授权拒绝的第一个 `(label, verdict)`。
     pub fn permits(&self, capabilities: &CapabilitySet) -> Result<(), (String, CapabilityVerdict)> {
         for request in capabilities.requests() {
             let verdict = self.evaluate(&request);
@@ -531,11 +526,10 @@ impl CapabilityGrant {
         Ok(())
     }
 
-    /// This grant narrowed to what `other` also permits.
+    /// 本授权收窄为 `other` 也许可的部分。
     ///
-    /// The result permits a request only if **both** inputs did, so `a.intersect(&b)` is never
-    /// wider than `a` or `b`. Narrowing is idempotent and commutative at the level of what it
-    /// permits; the rule list keeps `self`'s order.
+    /// 结果只有在**两个**输入都许可时才许可某请求，因此 `a.intersect(&b)` 绝不会比 `a` 或 `b`
+    /// 更宽。收窄在所许可的范围上是幂等且可交换的；规则列表保持 `self` 的顺序。
     #[must_use]
     pub fn intersect(&self, other: &Self) -> Self {
         Self {
@@ -550,26 +544,26 @@ impl CapabilityGrant {
     }
 }
 
-/// Why a capability request was refused. Closed and stable.
+/// 某个能力请求被拒绝的原因。封闭且稳定。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CapabilityDenyCode {
-    /// The host is not on the grant's network allowlist.
+    /// 该 host 不在授权的网络白名单上。
     NetworkNotAllowlisted,
-    /// The filesystem scope is not in the grant.
+    /// 该文件系统作用域不在授权中。
     FilesystemNotGranted,
-    /// Process execution is not in the grant.
+    /// 进程执行不在授权中。
     ProcessNotGranted,
 }
 
 impl CapabilityDenyCode {
-    /// Every variant, in declaration order.
+    /// 所有变体，按声明顺序排列。
     pub const ALL: [Self; 3] = [
         Self::NetworkNotAllowlisted,
         Self::FilesystemNotGranted,
         Self::ProcessNotGranted,
     ];
 
-    /// The stable lowercase name used in audit text.
+    /// 在审计文本中使用的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -586,28 +580,28 @@ impl fmt::Display for CapabilityDenyCode {
     }
 }
 
-/// The answer to one capability request.
+/// 对一个能力请求的答复。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CapabilityVerdict {
-    /// The grant contains the request.
+    /// 授权包含该请求。
     Granted,
-    /// It does not.
+    /// 授权不包含该请求。
     Denied {
-        /// Which half of the grant is missing.
+        /// 缺少的是授权的哪一部分。
         code: CapabilityDenyCode,
-        /// A short explanation safe for a trace detail.
+        /// 一段可安全放入 trace detail 的简短说明。
         reason: String,
     },
 }
 
 impl CapabilityVerdict {
-    /// A granting verdict.
+    /// 一个授予的裁决。
     #[must_use]
     pub const fn granted() -> Self {
         Self::Granted
     }
 
-    /// A refusing verdict.
+    /// 一个拒绝的裁决。
     #[must_use]
     pub fn denied(code: CapabilityDenyCode, reason: impl Into<String>) -> Self {
         Self::Denied {
@@ -616,13 +610,13 @@ impl CapabilityVerdict {
         }
     }
 
-    /// Whether the request is granted.
+    /// 该请求是否被授予。
     #[must_use]
     pub const fn is_granted(&self) -> bool {
         matches!(self, Self::Granted)
     }
 
-    /// The refusal code, when refused.
+    /// 被拒绝时的拒绝代码。
     #[must_use]
     pub fn code(&self) -> Option<CapabilityDenyCode> {
         match self {
@@ -631,7 +625,7 @@ impl CapabilityVerdict {
         }
     }
 
-    /// The refusal reason, when refused.
+    /// 被拒绝时的拒绝原因。
     #[must_use]
     pub fn reason(&self) -> Option<&str> {
         match self {
@@ -650,7 +644,7 @@ impl fmt::Display for CapabilityVerdict {
     }
 }
 
-/// One request and its verdict: the unit the audit log records.
+/// 一个请求及其裁决：审计日志记录的单位。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CapabilityOutcome {
     label: String,
@@ -658,24 +652,24 @@ pub struct CapabilityOutcome {
 }
 
 impl CapabilityOutcome {
-    /// The audit label of the request.
+    /// 该请求的审计标签。
     #[must_use]
     pub fn capability(&self) -> &str {
         &self.label
     }
 
-    /// The verdict for that request.
+    /// 该请求的裁决。
     #[must_use]
     pub fn verdict(&self) -> &CapabilityVerdict {
         &self.verdict
     }
 }
 
-/// A tool's declarations, held against one grant.
+/// 工具的声明集合，对照同一份授权保存。
 ///
-/// Registration is separate from declaration so that the runtime can refuse to *register* a tool
-/// whose declaration the grant cannot satisfy, instead of discovering it at call time. Calls still
-/// re-adjudicate: a declaration is checked every time a tool runs, not only when it is declared.
+/// 注册与声明相互分离，这样运行时可以拒绝*注册*一个其声明无法被授权满足的工具，
+/// 而不是等到调用时才暴露问题。调用时仍会重新裁决：工具的每次运行都会校验声明，
+/// 而不只是在声明时校验。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CapabilityRegistry {
     grant: CapabilityGrant,
@@ -683,7 +677,7 @@ pub struct CapabilityRegistry {
 }
 
 impl CapabilityRegistry {
-    /// A registry over `grant`. Nothing is declared yet.
+    /// 基于 `grant` 的注册表。此时尚未声明任何东西。
     #[must_use]
     pub fn new(grant: CapabilityGrant) -> Self {
         Self {
@@ -692,47 +686,47 @@ impl CapabilityRegistry {
         }
     }
 
-    /// The grant every declaration is measured against.
+    /// 衡量每份声明所对照的授权。
     #[must_use]
     pub fn grant(&self) -> &CapabilityGrant {
         &self.grant
     }
 
-    /// Replace the grant. Existing declarations are **not** re-validated here; the registry
-    /// reports them as refused at the next adjudication, which is the point of a ceiling.
+    /// 替换授权。现有声明**不会**在此处重新校验；注册表会在下一次裁决时将它们
+    /// 报告为被拒绝，这正是「上限」的意义所在。
     pub fn set_grant(&mut self, grant: CapabilityGrant) {
         self.grant = grant;
     }
 
-    /// Record that `tool` declares `capabilities`.
+    /// 记录 `tool` 声明了 `capabilities`。
     ///
-    /// A declaration the current grant cannot satisfy is still recorded: it is not an error for a
-    /// tool to want more than it has, and refusing to record it would hide the request from the
-    /// audit. What the grant does not permit is refused at adjudication, every time, and recorded.
+    /// 即使某份声明无法被当前授权满足，也仍会被记录：工具想要比它拥有的更多并不算错误，
+    /// 而拒绝记录反而会让该请求从审计中消失。授权不允许的部分会在每次裁决时被拒绝，
+    /// 并记录下来。
     pub fn declare(&mut self, tool: &str, capabilities: CapabilitySet) {
         self.declared.insert(tool.to_owned(), capabilities);
     }
 
-    /// The declaration recorded for `tool`.
+    /// 为 `tool` 记录的声明。
     #[must_use]
     pub fn declared(&self, tool: &str) -> Option<&CapabilitySet> {
         self.declared.get(tool)
     }
 
-    /// How many tools declared capabilities.
+    /// 有多少个工具声明了能力。
     #[must_use]
     pub fn len(&self) -> usize {
         self.declared.len()
     }
 
-    /// Whether no tool declared anything.
+    /// 是否没有任何工具声明过内容。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.declared.is_empty()
     }
 
-    /// Every request `tool` implies, each with its verdict. Empty when `tool` declared nothing,
-    /// which is also the only case where nothing is audited.
+    /// `tool` 所蕴含的每个请求及其裁决。当 `tool` 什么都没声明时为空，
+    /// 这也是唯一不产生任何审计的情形。
     #[must_use]
     pub fn adjudicate(&self, tool: &str) -> Vec<CapabilityOutcome> {
         let Some(capabilities) = self.declared.get(tool) else {
@@ -752,18 +746,18 @@ impl CapabilityRegistry {
     }
 }
 
-/// Whether an audited request was granted.
+/// 某个被审计的请求是否被授予。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CapabilityAuditVerdict {
-    /// The request was granted.
+    /// 该请求被授予。
     Granted,
-    /// The request was refused.
+    /// 该请求被拒绝。
     Denied,
 }
 
 impl CapabilityAuditVerdict {
-    /// The stable lowercase name stored in the record.
+    /// 记录中保存的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -779,57 +773,56 @@ impl fmt::Display for CapabilityAuditVerdict {
     }
 }
 
-/// One capability request, as audited: who asked, what for, and how it ended.
+/// 一次被审计的能力请求：谁发起、为了什么、结果如何。
 ///
-/// Serialisable with `serde`, and also encodable with [`encode_capability_audit`] for hashing.
-/// `tick` is the raw tick number so the record does not depend on a world type having a
-/// particular serde shape.
+/// 可用 `serde` 序列化，也可用 [`encode_capability_audit`] 编码以进行哈希。
+/// `tick` 是原始 tick 数字，因此该记录不依赖某个世界类型具备特定的 serde 形态。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct CapabilityAuditEvent {
-    /// Monotonic within one log, starting at 1.
+    /// 在单个日志内单调递增，从 1 开始。
     pub sequence: u64,
-    /// The world tick the request was made at.
+    /// 发起请求时的世界 tick。
     pub tick: u64,
-    /// The session id text that made the request.
+    /// 发起请求的 session id 文本。
     pub session: String,
-    /// The tool name.
+    /// 工具名称。
     pub tool: String,
-    /// The request label: `network:host`, `filesystem:scope`, or `process`.
+    /// 请求标签：`network:host`、`filesystem:scope` 或 `process`。
     pub capability: String,
-    /// Granted or refused.
+    /// 授予或拒绝。
     pub verdict: CapabilityAuditVerdict,
-    /// A closed code: `granted` for a grant, or the [`CapabilityDenyCode`] name for a refusal.
+    /// 一个封闭的 code：授予时为 `granted`，拒绝时为对应的 [`CapabilityDenyCode`] 名称。
     pub code: &'static str,
 }
 
 impl CapabilityAuditEvent {
-    /// The code for a granted request.
+    /// 授予请求时使用的 code。
     pub const GRANTED_CODE: &str = "granted";
 
-    /// Whether this record is a refusal.
+    /// 该记录是否是一次拒绝。
     #[must_use]
     pub const fn is_denied(&self) -> bool {
         matches!(self.verdict, CapabilityAuditVerdict::Denied)
     }
 
-    /// The stable one-line JSON form, for a log file the host writes later.
+    /// 稳定的单行 JSON 形式，供宿主稍后写日志文件使用。
     ///
-    /// # Panics
+    /// # Panic 情形
     ///
-    /// Never in practice: every field is a `String`, a `u64`, or a `&'static str`, all of which
-    /// `serde_json` always encodes. The `expect` is here because serialisation is infallible for
-    /// this shape and returning a `Result` would push an impossible error into every caller.
+    /// 实际上绝不会 panic：每个字段都是 `String`、`u64` 或 `&'static str`，
+    /// `serde_json` 总能编码它们。这里的 `expect` 之所以存在，是因为这种形态的序列化不会失败，
+    /// 而返回 `Result` 只会把一个不可能发生的错误推给每个调用方。
     #[must_use]
     pub fn to_json_line(&self) -> String {
         serde_json::to_string(self).expect("audit event is always serialisable")
     }
 }
 
-/// A bounded log of capability requests.
+/// 一个有界的能力请求日志。
 ///
-/// The oldest event is dropped once [`MAX_CAPABILITY_AUDIT_EVENTS`] are held, so the log cannot
-/// grow without bound. Dropping is silent to the caller but visible as a non-zero
-/// [`Self::dropped`] count, so "the log is short" and "the log lost entries" are distinguishable.
+/// 一旦持有 [`MAX_CAPABILITY_AUDIT_EVENTS`] 条事件，最旧的事件就会被丢弃，因此日志不会
+/// 无限增长。丢弃对调用方是静默的，但会体现为非零的 [`Self::dropped`] 计数，
+/// 从而能区分「日志本来就短」和「日志丢过条目」。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CapabilityAuditLog {
     events: Vec<CapabilityAuditEvent>,
@@ -838,7 +831,7 @@ pub struct CapabilityAuditLog {
 }
 
 impl CapabilityAuditLog {
-    /// An empty log.
+    /// 一份空日志。
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -848,7 +841,7 @@ impl CapabilityAuditLog {
         }
     }
 
-    /// Append one request. Returns its sequence number.
+    /// 追加一个请求。返回其序列号。
     pub fn push(
         &mut self,
         tick: Tick,
@@ -883,43 +876,43 @@ impl CapabilityAuditLog {
         sequence
     }
 
-    /// The retained events, oldest first.
+    /// 留存的事件，最旧的在前。
     #[must_use]
     pub fn events(&self) -> &[CapabilityAuditEvent] {
         &self.events
     }
 
-    /// How many events are retained.
+    /// 留存了多少条事件。
     #[must_use]
     pub fn len(&self) -> usize {
         self.events.len()
     }
 
-    /// Whether the log is empty.
+    /// 日志是否为空。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.events.is_empty()
     }
 
-    /// How many events were dropped because the log was full.
+    /// 因日志已满而丢弃了多少条事件。
     #[must_use]
     pub const fn dropped(&self) -> u64 {
         self.dropped
     }
 
-    /// The most recent event.
+    /// 最近的一条事件。
     #[must_use]
     pub fn last(&self) -> Option<&CapabilityAuditEvent> {
         self.events.last()
     }
 
-    /// How many retained events are refusals.
+    /// 留存的事件中有多少条是拒绝。
     #[must_use]
     pub fn count_denied(&self) -> usize {
         self.events.iter().filter(|event| event.is_denied()).count()
     }
 
-    /// How many retained events name `capability`.
+    /// 留存的事件中有多少条标明了 `capability`。
     #[must_use]
     pub fn count_of(&self, capability: &str) -> usize {
         self.events
@@ -928,18 +921,18 @@ impl CapabilityAuditLog {
             .count()
     }
 
-    /// The digest of the retained events. Changes when any field changes.
+    /// 留存事件的摘要。任一字段变化时随之改变。
     #[must_use]
     pub fn hash(&self) -> [u8; 32] {
         capability_audit_hash(&self.events)
     }
 }
 
-/// Encode audit events canonically for hashing.
+/// 以规范方式编码审计事件以供哈希使用。
 ///
-/// The encoding is: the tag, the event count as 8 big-endian bytes, then per event the sequence,
-/// the tick, and each string with a 4-byte big-endian length prefix. Length prefixes make the
-/// encoding injective, so two different logs cannot share a byte string.
+/// 编码为：先写入 tag，再把事件数量写成 8 字节大端整数，随后对每条事件依次写入 sequence、
+/// tick，以及每个字符串（各带 4 字节大端长度前缀）。长度前缀使编码成为单射，
+/// 因此两份不同的日志不可能共享同一段字节串。
 #[must_use]
 pub fn encode_capability_audit(events: &[CapabilityAuditEvent]) -> Vec<u8> {
     let mut out = Vec::with_capacity(CAPABILITY_AUDIT_TAG.len() + 8 + events.len() * 128);
@@ -962,7 +955,7 @@ pub fn encode_capability_audit(events: &[CapabilityAuditEvent]) -> Vec<u8> {
     out
 }
 
-/// The BLAKE3 digest of [`encode_capability_audit`].
+/// [`encode_capability_audit`] 的 BLAKE3 摘要。
 #[must_use]
 pub fn capability_audit_hash(events: &[CapabilityAuditEvent]) -> [u8; 32] {
     hash(&encode_capability_audit(events))
@@ -1066,7 +1059,7 @@ mod tests {
             both.permits(&CapabilitySet::filesystem(FsScope::Scratch).expect("declaration"))
                 .is_err()
         );
-        // Idempotent, and never wider than either input.
+        // 幂等，且绝不比任一输入更宽。
         assert_eq!(both.intersect(&both), both);
         assert_eq!(both.intersect(&wide), both);
     }
@@ -1215,8 +1208,8 @@ mod tests {
 
     #[test]
     fn every_network_deny_code_is_reachable() {
-        // A guard on the closed set: if a code is added without a shape that produces it, this
-        // test is the reminder. It also keeps `NetworkDenyCode` honest across the module split.
+        // 对封闭集合的一道守卫：若新增了某个 code 却没有能产生它的形态，
+        // 这个测试就是提醒。它也让 `NetworkDenyCode` 在模块拆分后保持一致。
         let seen = [
             NetworkDenyCode::RequestTooLong,
             NetworkDenyCode::MalformedRequest,

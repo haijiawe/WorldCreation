@@ -114,7 +114,7 @@ pub fn cycle_name(index: usize) -> (&'static str, &'static str) {
 pub fn encode(chart: &FateChart) -> Vec<u8> {
     let mut out = Vec::with_capacity(256);
 
-    // input
+    // 输入
     out.extend_from_slice(format!("{:?}", chart.input.world_id).as_bytes());
     let local = &chart.input.local;
     out.extend_from_slice(&local.year.to_le_bytes());
@@ -137,7 +137,7 @@ pub fn encode(chart: &FateChart) -> Vec<u8> {
     out.extend_from_slice(&chart.input.longitude_east_milli.to_le_bytes());
     out.extend_from_slice(&chart.input.latitude_north_milli.to_le_bytes());
 
-    // bazi
+    // 八字
     for pillar in chart.bazi.pillars() {
         out.push(pillar.stem);
         out.push(pillar.branch);
@@ -146,7 +146,7 @@ pub fn encode(chart: &FateChart) -> Vec<u8> {
         out.extend_from_slice(&count.to_le_bytes());
     }
 
-    // ziwei
+    // 紫微
     match &chart.ziwei {
         None => out.push(0x00),
         Some(ziwei) => {

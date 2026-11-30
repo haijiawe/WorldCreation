@@ -1,15 +1,15 @@
-//! The single path that appends committed events to the narrative.
+//! 把已提交事件追加到叙事的唯一路径。
 //!
-//! Events are facts: once appended they are never edited or removed. A system cannot
-//! append one directly — it emits [`crate::change::Mutation::AppendEvent`], and
-//! [`crate::applier::apply`] calls into this module after the whole change set has been
-//! validated. The kernel owns the two fields that describe the commit itself
-//! ([`world_domain::EventId`] and [`world_domain::EventSequence`]); the system owns only
-//! the intent.
+//! 事件是事实：一旦追加便永不编辑或移除。系统不能
+//! 直接追加——它发出 [`crate::change::Mutation::AppendEvent`]，而
+//! [`crate::applier::apply`] 在整个变更集通过校验后调用本模块。
+//! 内核拥有描述该提交本身的两个字段
+//! （[`world_domain::EventId`] 与 [`world_domain::EventSequence`]）；系统只拥有
+//! 意图。
 //!
-//! [`crate::state::Narrative::next_sequence`] is the high-water mark: it advances by one
-//! per appended event and therefore the sequence is strictly monotonic with no gaps and
-//! no repeats.
+//! [`crate::state::Narrative::next_sequence`] 是高水位标记：它每追加一个事件
+//! 前进一，因此序列严格单调、无空隙，且
+//! 无重复。
 
 use world_domain::{EntityId, EntityKind, EventEnvelope, EventId, EventSequence, Tick};
 
@@ -17,17 +17,17 @@ use crate::change::EventDraft;
 use crate::error::ApplyError;
 use crate::state::WorldState;
 
-/// Prefix of kernel-assigned event identifiers.
+/// 内核分配的事件标识符前缀。
 ///
-/// Identifiers are `evt_<sequence>`, for example `evt_0` for the first event of a world.
+/// 标识符形如 `evt_<sequence>`，例如世界的第一个事件是 `evt_0`。
 pub const EVENT_ID_PREFIX: &str = "evt_";
 
-/// Builds the deterministic identifier for the event at `sequence`.
+/// 为 `sequence` 处的事件构建确定性标识符。
 ///
 /// # Errors
 ///
-/// Returns [`ApplyError::InvalidEvent`] when the generated text is not a legal
-/// [`EventId`], which cannot happen for a `u32` sequence in practice.
+/// 当生成的文本不是合法 `EventId` 时返回 [`ApplyError::InvalidEvent`]，
+/// [`EventId`]，实践中对 `u32` 序列不可能发生。
 pub fn event_id_for(sequence: EventSequence) -> Result<EventId, ApplyError> {
     let text = format!("{EVENT_ID_PREFIX}{}", sequence.get());
     EventId::new(text).map_err(|source| ApplyError::InvalidEvent {
@@ -103,15 +103,15 @@ fn place_of(state: &WorldState, subject: EntityId) -> Option<EntityId> {
     }
 }
 
-/// Appends `draft` as the next committed fact and advances the sequence.
+/// 把 `draft` 作为下一个已提交事实追加，并推进序列。
 ///
-/// This is crate-internal on purpose: [`crate::applier::apply`] is the only caller, which
-/// keeps "append an event" a single, validated operation.
+/// 这刻意限制在 crate 内部：[`crate::applier::apply`] 是唯一调用方，这
+/// 使“追加事件”保持为单一且经校验的操作。
 ///
 /// # Errors
 ///
-/// Returns [`ApplyError::EventSequenceOverflow`] when history is full and
-/// [`ApplyError::InvalidEvent`] when the identifier cannot be built.
+/// 当历史已满时返回 [`ApplyError::EventSequenceOverflow`]，
+/// 当标识符无法构建时返回 [`ApplyError::InvalidEvent`]。
 pub(crate) fn append(
     state: &mut WorldState,
     tick: Tick,
@@ -161,6 +161,7 @@ mod tests {
         let region = id(EntityKind::Region, 1);
         WorldState {
             physical: Physical {
+                celestial: Default::default(),
                 primary_planet: None,
                 regions: std::collections::BTreeMap::from([(
                     region,
@@ -184,6 +185,7 @@ mod tests {
                         regen_per_tick: world_domain::Grams::new(1),
                     },
                 )]),
+                cities: std::collections::BTreeMap::new(),
             },
             ..WorldState::default()
         }

@@ -1,9 +1,9 @@
 /**
- * World export and import (JOB-0053): the round trip CAP-005 promised, reachable from the UI.
+ * 世界导出与导入（JOB-0053）：CAP-005 承诺的往返，可从 UI 触达。
  *
- * The panel is thin on purpose — the host does the verification — so what these tests pin is the
- * part the panel owns: the arguments it sends, the numbers it refuses to summarise, and the two
- * failures that are its own (an empty path) versus the host's (a bad export directory).
+ * 面板刻意做薄——校验由宿主完成——所以这些测试钉住的是
+ * 面板自己那部分：它发出的参数、它拒绝概括的数字，以及两个
+ * 属于它自己的失败（空路径）相对属于宿主的失败（坏的导出目录）。
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -56,12 +56,12 @@ function importReport(overrides: Partial<WorldImportReport> = {}): WorldImportRe
 }
 
 /**
- * A recording client whose recorded call survives an override.
+ * 一个会记录调用的客户端，其记录在覆盖实现后仍然保留。
  *
- * Spreading `overrides` last replaces the recording wrappers, so an arm that overrides
- * `importWorld` and then asserts on the recorded arguments sees `undefined`. That is what happened
- * on the first run of this file: the assertion was right and the double was wrong. The wrappers now
- * record first and delegate to the override second.
+ * 把 `overrides` 放在最后展开会顶掉记录用的包装，于是某个先覆盖
+ * `importWorld` 再断言记录参数的分支会读到 `undefined`。这正是
+ * 本文件第一次运行时的情形：断言是对的，替身错了。现在包装会
+ * 先记录，再委派给覆盖实现。
  */
 function fateReport(overrides: Partial<FateChartExportReport> = {}): FateChartExportReport {
   return {
@@ -121,8 +121,8 @@ function client(overrides: Partial<WorldTransferClient> = {}) {
       calls.chart = options;
       return overrides.exportFateChart ? overrides.exportFateChart(options) : fateReport();
     },
-    // The card commands are not exercised by this panel's arms; they are here so the widened
-    // interface stays honest. A panel that needed them would grow its own block and its own tests.
+    // 卡片命令并未被本面板的分支执行；它们在这里是为了让被扩展的
+    // 接口保持诚实。需要它们的面板会自己长出一个块和自己的一套测试。
     async exportCharacterCard(options) {
       return overrides.exportCharacterCard
         ? overrides.exportCharacterCard(options)
@@ -162,7 +162,7 @@ describe('WorldTransferPanel', () => {
     await waitFor(() => expect(screen.getByTestId('world-export-report')).toBeTruthy());
     expect(calls.export).toEqual({ worldId: WORLD_ID, destination: 'D:/backups/my-world' });
 
-    // The report is the evidence: directory, size and hash all rendered as they arrived.
+    // 报告就是证据：目录、大小与哈希都按它们到达的样子被渲染。
     expect(screen.getByTestId('world-export-directory').textContent).toBe('D:/backups/my-world.wcexport');
     expect(screen.getByTestId('world-export-files').textContent).toContain('52038');
     expect(screen.getByTestId('world-export-hash').textContent).toBe('e'.repeat(64));
@@ -193,11 +193,11 @@ describe('WorldTransferPanel', () => {
     fireEvent.click(screen.getByTestId('world-import-submit'));
 
     await waitFor(() => expect(onImported).toHaveBeenCalledWith(imported));
-    // Trimmed: a path with padding is a typo, not a different directory.
+    // 已修剪：带空白的路径是笔误，而不是另一个目录。
     expect(calls.import).toEqual({ source: 'D:/backups/my-world.wcexport' });
     expect(screen.getByTestId('world-import-world-id').textContent).toBe(WORLD_ID);
     expect(screen.getByTestId('world-import-position').textContent).toContain('48');
-    // The one field a reader must not skim: json and snapshot disagreed, snapshot won.
+    // 读取者不能扫过的那一个字段：json 与 snapshot 不一致时，snapshot 胜出。
     expect(screen.getByTestId('world-import-json').textContent).toContain('以快照为准');
   });
 
@@ -233,10 +233,10 @@ describe('WorldTransferPanel', () => {
     fireEvent.click(screen.getByTestId('fate-chart-submit'));
 
     await waitFor(() => expect(screen.getByTestId('fate-chart-report')).toBeTruthy());
-    // Trimmed: the id is exact base32, so padding is a typo, not a different person.
+    // 已修剪：id 是精确的 base32，因此空白是笔误，而不是另一个人。
     expect(calls.chart).toEqual({ worldId: WORLD_ID, beingId: 'B'.repeat(26) });
-    // Both digests are shown: one binds the file set, one binds chart.json alone, and a support
-    // paste with only one of them cannot tell "the chart changed" from "a file beside it did".
+    // 两个 digest 都会显示：一个绑定文件集，一个只绑定 chart.json，而一份只带其中一个的
+    // 支持粘贴无法分辨「chart 变了」与「它旁边的某个文件变了」。
     expect(screen.getByTestId('fate-chart-hash').textContent).toBe('a'.repeat(64));
     expect(screen.getByTestId('fate-chart-content').textContent).toBe('f'.repeat(64));
     expect(screen.getByTestId('fate-chart-source').textContent).toContain('48');
@@ -256,8 +256,8 @@ describe('WorldTransferPanel', () => {
     const { client: c, calls } = client();
     render(<WorldTransferPanel client={c} worldId={WORLD_ID} />);
 
-    // An empty summary means "none": the host's `Option<String>` with `deny_unknown_fields` reads a
-    // present-but-empty value as a real string, so the client must leave the key out.
+    // 空摘要意味着「没有」：宿主带有 `deny_unknown_fields` 的 `Option<String>` 会把
+    // 存在但为空的值读成真实字符串，因此客户端必须把该键略去。
     fireEvent.change(screen.getByTestId('world-card-summary'), { target: { value: '   ' } });
     fireEvent.click(screen.getByTestId('world-card-submit'));
 
@@ -276,7 +276,7 @@ describe('WorldTransferPanel', () => {
     fireEvent.click(screen.getByTestId('world-card-submit'));
 
     const outcome = await screen.findByTestId('world-card-created');
-    // `created: false` means the content-derived id already existed; claiming a write would be false.
+    // `created: false` 意味着由内容推导的 id 已经存在；声称写入会是假的。
     expect(outcome.textContent).toContain('已经存在');
     expect(outcome.textContent).not.toContain('已写出');
   });
@@ -301,15 +301,15 @@ describe('WorldTransferPanel', () => {
     fireEvent.click(screen.getByTestId('world-card-import-submit'));
 
     await waitFor(() => expect(screen.getByTestId('world-card-import-report')).toBeTruthy());
-    // The target world is the panel's world and the source is the card *directory* the export
-    // wrote: the two frozen snake_case arguments `import_world_card(world_id, source)`.
+    // 目标世界是面板自己的世界，而源是导出生出的卡片*目录*：
+    // 两个冻结的 snake_case 参数 `import_world_card(world_id, source)`。
     expect(calls.worldCardImport).toEqual({
       worldId: WORLD_ID,
       source: 'D:/data/worlds/AAAA/cards/world-card',
     });
     expect(screen.getByTestId('world-card-import-id').textContent).toBe('C'.repeat(32));
-    // `created: false` on import means the card this world already held was re-verified, not
-    // written: claiming a write would be false.
+    // 导入时 `created: false` 意味着该世界已持有的卡片被重新校验过，而
+    // 不是被写入：声称写入会是假的。
     const outcome = screen.getByTestId('world-card-import-created').textContent ?? '';
     expect(outcome).toContain('重新校验通过');
     expect(outcome).not.toContain('已写入');
@@ -347,43 +347,43 @@ describe('WorldTransferPanel', () => {
     fireEvent.click(screen.getByTestId('world-card-import-submit'));
 
     const error = await screen.findByTestId('world-card-import-error');
-    // The frozen reason word travels through unchanged, and the wording says "another world"
-    // rather than the generic INVALID_ARGUMENT text, which would blame the query.
+    // 冻结原因词原样传递，而措辞说的是「另一个世界」
+    // 而不是通用的 INVALID_ARGUMENT 文本，后者会怪罪这次查询。
     expect(error.textContent).toContain('card-world-mismatch');
     expect(error.textContent).toContain('另一个世界');
     expect(screen.queryByTestId('world-card-import-report')).toBeNull();
   });
 
   /**
-   * Fate-chart import: the host registers no such command, so the control is disabled and says
-   * which command is missing. Measured with
+   * 命盘导入：宿主没有注册这条命令，因此该控件被禁用，并说明
+   * 缺的是哪条命令。实测依据是
    * `git grep -n "import_fate_chart\|importFateChart" -- crates apps/studio/src-tauri/src/lib.rs`,
-   * which returns nothing; `lib.rs` registers `export_fate_chart` only.
+   * 它什么都不返回；`lib.rs` 只注册了 `export_fate_chart`。
    */
   it('offers no fate-chart import, and says which command is missing instead of pretending', async () => {
     const { client: c, calls } = client();
     render(<WorldTransferPanel client={c} worldId={WORLD_ID} />);
 
-    // The control is present, so a reader can see the gap, but it can never fire.
+    // 该控件存在，因此读取者能看到这道缺口，但它永远无法触发。
     const button = screen.getByTestId('fate-chart-import-button');
     expect(button).toBeTruthy();
     expect((button as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(button);
-    // Nothing was invoked, and the export arm's record is untouched.
+    // 什么都没有被调用，而导出分支的记录未被触碰。
     expect(calls.chart).toBeUndefined();
 
-    // The reason names the exact missing command, not a vague "not supported".
+    // 原因指明了确切缺失的命令，而不是含糊的「不支持」。
     const reason = screen.getByTestId('fate-chart-import-reason');
     expect(reason.textContent).toContain('import_fate_chart');
     expect(reason.textContent).toContain(IMPORT_FATE_CHART_COMMAND);
 
-    // The workaround is a real path, not a shrug: the artifact directory to copy by hand.
+    // 变通办法是一条真实路径，而不是耸肩：手动复制那个产物目录。
     const workaround = screen.getByTestId('fate-chart-import-workaround');
     expect(workaround.textContent).toContain('exports/fate-');
     expect(workaround.textContent).toContain(WORLD_ID);
   });
 
-  /** The export side still works: the disabled sibling must not have taken its place. */
+  /** 导出侧仍然可用：被禁用的兄弟控件不该已经取代了它。 */
   it('keeps the fate-chart export enabled beside the disabled import', async () => {
     const { client: c } = client();
     render(<WorldTransferPanel client={c} worldId={WORLD_ID} />);

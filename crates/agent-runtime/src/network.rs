@@ -1,89 +1,86 @@
-//! Network capability policy: default deny, a host allowlist, and no URL wildcards (CAP-094).
+//! 网络能力策略：默认拒绝、主机白名单，且不允许 URL 通配符（CAP-094）。
 //!
-//! This crate never opens a socket (it is `io_free`); what lives here is the *decision point* a
-//! host would have to pass before it may hand a request to an HTTP client. The point of the
-//! module is not to fetch anything: it is that "may this request leave the process?" has exactly
-//! one answer, computed from pure data, and that the answer is **deny** unless an operator wrote
-//! a rule for that host.
+//! 本 crate 从不打开套接字（它是 `io_free` 的）；这里存在的只是宿主在把请求交给 HTTP
+//! 客户端之前必须经过的*决策点*。本模块的意义不在抓取任何东西，而在于"这个请求能否离开
+//! 进程？"恰好只有一个答案，由纯数据计算得出，并且除非运维为某个主机写了规则，答案就是
+//! **拒绝**。
 //!
-//! # Shape of a decision
+//! # 决策的形态
 //!
-//! A [`NetworkTarget`] is parsed from text by [`NetworkTarget::parse`] (pure, bounded) or built
-//! directly with [`NetworkTarget::new`]. [`NetworkPolicy::authorize`] then answers
-//! [`NetworkVerdict`]: `Allowed`, or `Denied` with a closed [`NetworkDenyCode`]. There is no
-//! "allow by default" switch and no way to spell "any host": the empty policy denies every
-//! request, and a rule can only name a host (exact, or a suffix introduced by a leading dot).
+//! [`NetworkTarget`] 由 [`NetworkTarget::parse`] 从文本解析（纯函数、有界），或用
+//! [`NetworkTarget::new`] 直接构造。[`NetworkPolicy::authorize`] 随后给出
+//! [`NetworkVerdict`]：`Allowed`，或带封闭 [`NetworkDenyCode`] 的 `Denied`。这里没有
+//! "默认放行"的开关，也无法拼出"任意主机"：空策略拒绝每一个请求，而规则只能指名一个
+//! 主机（精确名，或由前导点引入的后缀）。
 //!
-//! # Rules never contain a URL
+//! # 规则永远不含 URL
 //!
-//! A rule is `host`, `host:port`, `host:any`, `.suffix`, `.suffix:port` or `.suffix:any`. It may
-//! not contain a scheme (`://`), a path (`/`, `?`, `#`), userinfo (`@`) or a wildcard (`*`); each
-//! of those is a specific [`NetworkRuleError`]. `*.example.com` is refused: the suffix form is
-//! `.example.com`, which is deliberate-looking and cannot be mistaken for a glob. The request's
-//! path is carried on [`NetworkTarget`] for the audit record but is **never** consulted when
-//! matching, so "allow one host" cannot silently become "allow one host, every path" or vice
-//! versa. Two requests differing only in path get the same verdict, which is tested.
+//! 一条规则是 `host`、`host:port`、`host:any`、`.suffix`、`.suffix:port` 或 `.suffix:any`。
+//! 它不得包含 scheme（`://`）、路径（`/`、`?`、`#`）、userinfo（`@`）或通配符（`*`）；
+//! 这些各自对应一个具体的 [`NetworkRuleError`]。`*.example.com` 会被拒绝：后缀写法是
+//! `.example.com`，它看起来是有意为之，不会被误认成通配。请求的路径会随 [`NetworkTarget`]
+//! 携带以便审计，但在匹配时**绝不会**被参考，因此"放行一个主机"不会悄悄变成"放行一个主机的
+//! 所有路径"，反之亦然。仅路径不同的两个请求会得到相同裁决，这一点有测试覆盖。
 //!
-//! # Ports
+//! # 端口
 //!
-//! The effective port of a request is its explicit port, or the scheme's default (80 for `http`,
-//! 443 for `https`). A rule without a port admits only the request's **default** port; it never
-//! admits an explicit non-default port. A rule with `:443` admits only 443. `:any` is the only
-//! way to opt out of port pinning, and it must be written out. Port 0 and ports above 65535 are
-//! refused.
+//! 请求的有效端口是它的显式端口，或 scheme 的默认端口（`http` 为 80，`https` 为 443）。不带
+//! 端口的规则只放行请求的**默认**端口；它绝不放行显式的非默认端口。带 `:443` 的规则只放行
+//! 443。`:any` 是唯一能退出端口锁定的方式，且必须显式写出。端口 0 以及大于 65535 的端口
+//! 一律拒绝。
 //!
-//! # Every hostile host shape has an answer
+//! # 每种恶意主机形态都有对应答案
 //!
-//! Each of these is a distinct code, not a fall-through:
+//! 下列每一种都是独立的代码，而非落到兜底分支：
 //!
-//! | input | code |
+//! | 输入 | 代码 |
 //! | --- | --- |
 //! | `file:///etc/passwd`, `ftp://…`, `ws://…` | [`NetworkDenyCode::SchemeNotAllowed`] |
 //! | `https://user@host/` | [`NetworkDenyCode::UserinfoPresent`] |
 //! | `https://127.0.0.1/`, `https://[::1]/`, `0x7f.0.0.1`, `0177.0.0.1` | [`NetworkDenyCode::IpLiteralHost`] |
-//! | `https://localhost/`, `https://intranet/` (single label) | [`NetworkDenyCode::LocalHost`] |
+//! | `https://localhost/`, `https://intranet/`（单标签） | [`NetworkDenyCode::LocalHost`] |
 //! | `https://exämple.com/` | [`NetworkDenyCode::NonAsciiHost`] |
-//! | a host over 253 bytes, or one label over 63 | [`NetworkDenyCode::HostTooLong`] |
-//! | empty host, `..`, a leading/trailing dot or hyphen, `_` | [`NetworkDenyCode::MalformedHost`] |
-//! | a request over [`MAX_REQUEST_BYTES`] | [`NetworkDenyCode::RequestTooLong`] |
-//! | a port that is 0, over 65535, or not a number | [`NetworkDenyCode::PortNotAllowed`] |
-//! | a well-formed host no rule names | [`NetworkDenyCode::NotAllowlisted`] |
+//! | 超过 253 字节的主机名，或单个标签超过 63 | [`NetworkDenyCode::HostTooLong`] |
+//! | 空主机名、`..`、首尾点或连字符、`_` | [`NetworkDenyCode::MalformedHost`] |
+//! | 请求超过 [`MAX_REQUEST_BYTES`] | [`NetworkDenyCode::RequestTooLong`] |
+//! | 端口为 0、超过 65535，或不是数字 | [`NetworkDenyCode::PortNotAllowed`] |
+//! | 格式良好但没有任何规则指名的主机 | [`NetworkDenyCode::NotAllowlisted`] |
 //!
-//! # Known blind spots
+//! # 已知盲区
 //!
-//! The checker is lexical, not a resolver: a public name whose DNS record points at a private
-//! address (rebinding) is decided by the name, as any allowlist would. Trailing-dot absolute
-//! names are refused rather than normalised. Non-ASCII names are refused rather than punycoded.
+//! 该检查器是词法的，不是解析器：一个公有域名即使其 DNS 记录指向私有地址（重绑定攻击），也
+//! 按名字来裁决，正如任何白名单都会如此。带尾点的绝对域名被拒绝而非归一化。非 ASCII 名字被
+//! 拒绝而非转成 punycode。
 
 use core::fmt;
 
-/// Longest host name accepted, in bytes (253 is the DNS limit for the textual form).
+/// 接受的主机名最大长度，以字节计（253 是文本形式下的 DNS 上限）。
 pub const MAX_HOST_BYTES: usize = 253;
 
-/// Longest one label of a host name may be, in bytes.
+/// 主机名单个标签的最大长度，以字节计。
 pub const MAX_LABEL_BYTES: usize = 63;
 
-/// Longest request text [`NetworkTarget::parse`] will look at, in bytes.
+/// [`NetworkTarget::parse`] 会查看的请求文本最大长度，以字节计。
 pub const MAX_REQUEST_BYTES: usize = 2048;
 
-/// Longest one allowlist rule text may be, in bytes.
+/// 单条白名单规则文本的最大长度，以字节计。
 pub const MAX_RULE_BYTES: usize = 300;
 
-/// How many rules one [`NetworkPolicy`] may hold.
+/// 一个 [`NetworkPolicy`] 可容纳的规则数量上限。
 pub const MAX_ALLOWLIST_RULES: usize = 64;
 
-/// The scheme of a request. Only the two schemes a tool could plausibly need are modelled; every
-/// other scheme is refused by [`NetworkTarget::parse`] with [`NetworkDenyCode::SchemeNotAllowed`].
+/// 请求的 scheme。这里只建模工具可能合理需要的两种 scheme；其余任何 scheme 都会被
+/// [`NetworkTarget::parse`] 以 [`NetworkDenyCode::SchemeNotAllowed`] 拒绝。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum NetworkScheme {
-    /// Cleartext HTTP, default port 80.
+    /// 明文 HTTP，默认端口 80。
     Http,
-    /// TLS HTTP, default port 443.
+    /// TLS 加密的 HTTP，默认端口 443。
     Https,
 }
 
 impl NetworkScheme {
-    /// The stable lowercase name used in audit text.
+    /// 用于审计文本的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -92,7 +89,7 @@ impl NetworkScheme {
         }
     }
 
-    /// The port a request without an explicit port uses.
+    /// 未显式指定端口的请求所使用的端口。
     #[must_use]
     pub const fn default_port(self) -> u16 {
         match self {
@@ -101,7 +98,7 @@ impl NetworkScheme {
         }
     }
 
-    /// Parse a scheme name. Exactly `http` or `https`, ASCII case-insensitively.
+    /// 解析 scheme 名称。只能是 `http` 或 `https`，按 ASCII 大小写不敏感。
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         if text.eq_ignore_ascii_case("http") {
@@ -120,27 +117,26 @@ impl fmt::Display for NetworkScheme {
     }
 }
 
-/// A network request the agent wants to make, reduced to the parts a policy decides on.
+/// Agent 想要发起的网络请求，精简为策略据以裁决的若干部分。
 ///
-/// The path is kept for the audit record only. It is never matched against a rule: a policy rule
-/// names a host (and optionally a port), and "which path" is a decision for a later layer that
-/// does not exist in this crate.
+/// 路径仅为审计记录而保留。它从不与规则匹配：策略规则指名一个主机（可附带端口），而"哪条
+/// 路径"属于本 crate 中并不存在的后续层才做的决定。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NetworkTarget<'a> {
-    /// Cleartext or TLS.
+    /// 明文或 TLS。
     pub scheme: NetworkScheme,
-    /// The host text as it will be audited. Case-insensitive; `parse` leaves it as written.
+    /// 将用于审计的主机文本。大小写不敏感；`parse` 保留其书写原样。
     pub host: &'a str,
-    /// The explicit port, or `None` when the scheme's default applies.
+    /// 显式端口；当适用 scheme 默认端口时为 `None`。
     pub port: Option<u16>,
-    /// The path (and query/fragment) text, carried for the audit record only.
+    /// 路径（及 query/fragment）文本，仅为审计记录而携带。
     pub path: &'a str,
 }
 
 impl<'a> NetworkTarget<'a> {
-    /// Build a target from parts. Prefer [`Self::parse`] for text from an untrusted source: this
-    /// constructor performs no validation, and [`NetworkPolicy::authorize`] validates the parts
-    /// it is given anyway, so an invalid target is denied rather than admitted.
+    /// 由各部分构造一个 target。对来自不可信来源的文本，应优先使用 [`Self::parse`]：本构造
+    /// 函数不做任何校验，而 [`NetworkPolicy::authorize`] 无论如何都会校验传入的各部分，因此
+    /// 非法的 target 会被拒绝而非放行。
     #[must_use]
     pub const fn new(
         scheme: NetworkScheme,
@@ -156,16 +152,15 @@ impl<'a> NetworkTarget<'a> {
         }
     }
 
-    /// Parse `scheme://authority/path` into a target, or return the reason it is not a request
-    /// this policy layer will even consider.
+    /// 把 `scheme://authority/path` 解析为一个 target，或返回它并非本策略层会考虑的请求的
+    /// 原因。
     ///
-    /// Pure and bounded: no allocation beyond the returned borrows, no resolution, and the text
-    /// is rejected by length before any scanning.
+    /// 纯函数且有界：除返回的借用外不做分配，不做解析，文本在扫描之前先按长度剔除。
     ///
     /// # Errors
     ///
-    /// A [`NetworkDenyCode`] naming the first hostile feature found. The codes and the shapes
-    /// they cover are listed in the module documentation.
+    /// 返回一个 [`NetworkDenyCode`]，指明最先发现的恶意特征。这些代码及其覆盖的形态列在模块
+    /// 文档中。
     pub fn parse(text: &'a str) -> Result<Self, NetworkDenyCode> {
         if text.len() > MAX_REQUEST_BYTES {
             return Err(NetworkDenyCode::RequestTooLong);
@@ -191,7 +186,7 @@ impl<'a> NetworkTarget<'a> {
         let (host, port) = match authority.rsplit_once(':') {
             Some((host, port_text)) => {
                 if host.contains(':') {
-                    // `::1` and other bare IPv6 spellings.
+                    // `::1` 及其它裸写的 IPv6 形式。
                     return Err(NetworkDenyCode::IpLiteralHost);
                 }
                 (host, Some(parse_port(port_text)?))
@@ -207,14 +202,13 @@ impl<'a> NetworkTarget<'a> {
         })
     }
 
-    /// The port the request will actually use.
+    /// 请求实际会使用的端口。
     #[must_use]
     pub fn effective_port(&self) -> u16 {
         self.port.unwrap_or_else(|| self.scheme.default_port())
     }
 
-    /// `scheme://host[:port]`, the audit form. The path is deliberately not included: it is data,
-    /// and the decision never depended on it.
+    /// `scheme://host[:port]`，审计形式。路径被刻意排除在外：它是数据，裁决从不依赖它。
     #[must_use]
     pub fn authority(&self) -> String {
         match self.port {
@@ -224,38 +218,38 @@ impl<'a> NetworkTarget<'a> {
     }
 }
 
-/// Why a request was refused. A closed, stable set: the spelling of each code is part of the
-/// audit contract and is tested, so an upper layer can branch on it instead of reading prose.
+/// 请求被拒的原因。一个封闭、稳定的集合：每个代码的拼写都属于审计契约的一部分并有测试覆盖，
+/// 因此上层可以据此分支，而不必去读散文式的说明。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum NetworkDenyCode {
-    /// The request text itself exceeded [`MAX_REQUEST_BYTES`].
+    /// 请求文本本身超过了 [`MAX_REQUEST_BYTES`]。
     RequestTooLong,
-    /// No `scheme://` prefix at all, or a port that cannot be read.
+    /// 完全没有 `scheme://` 前缀，或端口无法读取。
     MalformedRequest,
-    /// Not `http` or `https` — `file`, `ftp`, `ws`, `data`, anything else.
+    /// 不是 `http` 或 `https` —— `file`、`ftp`、`ws`、`data` 或其它任何东西。
     SchemeNotAllowed,
-    /// No authority between `://` and the first `/`.
+    /// 在 `://` 与第一个 `/` 之间没有 authority。
     HostMissing,
-    /// `user@host`: userinfo is refused outright, never stripped.
+    /// `user@host`：userinfo 被直接拒绝，绝不剥离。
     UserinfoPresent,
-    /// A dotted-decimal, hex or octal IPv4 literal, or a bracketed/bare IPv6 literal.
+    /// 点分十进制、十六进制或八进制的 IPv4 字面量，或带方括号/裸写的 IPv6 字面量。
     IpLiteralHost,
-    /// A single-label name such as `localhost` or a bare machine name.
+    /// 单标签名称，例如 `localhost` 或裸机器名。
     LocalHost,
-    /// The host has a non-ASCII byte; punycoded names are the host's job, not a silent rewrite.
+    /// 主机含非 ASCII 字节；转为 punycode 是宿主的职责，而非悄悄改写。
     NonAsciiHost,
-    /// The host (or one label) is longer than the DNS limits.
+    /// 主机（或某个标签）超过了 DNS 长度上限。
     HostTooLong,
-    /// Empty label, `..`, a leading/trailing dot, an illegal byte, or a leading/trailing hyphen.
+    /// 空标签、`..`、首尾点、非法字节，或首尾连字符。
     MalformedHost,
-    /// Port 0, a port above 65535, or a non-numeric port.
+    /// 端口为 0、超过 65535，或非数字端口。
     PortNotAllowed,
-    /// A perfectly well-formed host that no rule in the policy names.
+    /// 一个完全格式良好的主机，但策略中没有任何规则指名它。
     NotAllowlisted,
 }
 
 impl NetworkDenyCode {
-    /// Every variant, in declaration order.
+    /// 所有变体，按声明顺序排列。
     pub const ALL: [Self; 11] = [
         Self::RequestTooLong,
         Self::MalformedRequest,
@@ -270,7 +264,7 @@ impl NetworkDenyCode {
         Self::PortNotAllowed,
     ];
 
-    /// The stable lowercase name used in audit text and for cross-layer matching.
+    /// 用于审计文本以及跨层匹配的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -296,28 +290,28 @@ impl fmt::Display for NetworkDenyCode {
     }
 }
 
-/// The answer to "may this request leave the process?".
+/// 对"这个请求能否离开进程？"的回答。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NetworkVerdict {
-    /// The request may proceed. Nothing was fetched here: the host does the fetching.
+    /// 请求可以继续。此处什么都没有抓取：抓取由宿主完成。
     Allowed,
-    /// The request may not proceed.
+    /// 请求不得继续。
     Denied {
-        /// Which rule of the policy refused it.
+        /// 策略中是哪条规则拒绝了它。
         code: NetworkDenyCode,
-        /// A short explanation safe to put in a trace detail.
+        /// 可安全放入 trace 详情的简短说明。
         reason: String,
     },
 }
 
 impl NetworkVerdict {
-    /// An allowing verdict.
+    /// 一个放行的裁决。
     #[must_use]
     pub const fn allow() -> Self {
         Self::Allowed
     }
 
-    /// A refusing verdict.
+    /// 一个拒绝的裁决。
     #[must_use]
     pub fn deny(code: NetworkDenyCode, reason: impl Into<String>) -> Self {
         Self::Denied {
@@ -326,13 +320,13 @@ impl NetworkVerdict {
         }
     }
 
-    /// Whether the request was allowed.
+    /// 请求是否被放行。
     #[must_use]
     pub const fn is_allowed(&self) -> bool {
         matches!(self, Self::Allowed)
     }
 
-    /// The refusal code, when refused.
+    /// 被拒绝时的拒绝代码。
     #[must_use]
     pub fn code(&self) -> Option<NetworkDenyCode> {
         match self {
@@ -341,7 +335,7 @@ impl NetworkVerdict {
         }
     }
 
-    /// The refusal reason, when refused.
+    /// 被拒绝时的拒绝原因。
     #[must_use]
     pub fn reason(&self) -> Option<&str> {
         match self {
@@ -360,18 +354,18 @@ impl fmt::Display for NetworkVerdict {
     }
 }
 
-/// How a rule names its host.
+/// 规则如何指名其主机。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HostPattern {
-    /// One exact name, compared ASCII case-insensitively: `api.github.com`.
+    /// 一个精确名称，按 ASCII 大小写不敏感比较：`api.github.com`。
     Exact(String),
-    /// A dotted suffix *including* the leading dot: `.github.com` admits `api.github.com` and
-    /// `a.api.github.com`, but not `github.com` itself. The bare apex needs its own exact rule.
+    /// 带点的后缀，*包含*前导点：`.github.com` 放行 `api.github.com` 与 `a.api.github.com`，但
+    /// 不含 `github.com` 本身。裸的顶级域本身需要它自己的精确规则。
     Suffix(String),
 }
 
 impl HostPattern {
-    /// The rule text for this pattern (`api.github.com`, `.github.com`).
+    /// 该模式的规则文本（`api.github.com`、`.github.com`）。
     #[must_use]
     pub fn as_str(&self) -> &str {
         match self {
@@ -379,10 +373,10 @@ impl HostPattern {
         }
     }
 
-    /// Whether this pattern admits `host`.
+    /// 该模式是否放行 `host`。
     ///
-    /// Byte-wise, so a non-ASCII `host` (which validation refuses long before matching) cannot
-    /// make this panic on a `str` boundary.
+    /// 按字节比较，因此非 ASCII 的 `host`（校验会早在匹配之前就拒绝它）不会让本函数在 `str`
+    /// 边界上 panic。
     #[must_use]
     pub fn matches(&self, host: &str) -> bool {
         match self {
@@ -397,19 +391,19 @@ impl HostPattern {
     }
 }
 
-/// How a rule pins the port.
+/// 规则如何锁定端口。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PortRule {
-    /// Only the scheme's default port: a bare `host` rule.
+    /// 只认 scheme 的默认端口：裸的 `host` 规则。
     DefaultOnly,
-    /// Only this numeric port.
+    /// 只认这个数字端口。
     Exact(u16),
-    /// Any port: the explicit `host:any` spelling.
+    /// 任意端口：显式的 `host:any` 写法。
     Any,
 }
 
 impl PortRule {
-    /// The rule text suffix, for audit.
+    /// 用于审计的规则文本后缀。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -420,23 +414,23 @@ impl PortRule {
     }
 }
 
-/// One allowlist rule: a host pattern plus a port rule.
+/// 一条白名单规则：一个主机模式加上一条端口规则。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NetworkRule {
     pattern: HostPattern,
     port: PortRule,
-    /// The rule text as written, kept for audit and for `Policy` equality.
+    /// 规则的书写原样文本，保留用于审计以及 `Policy` 相等性比较。
     text: String,
 }
 
 impl NetworkRule {
-    /// Parse a rule.
+    /// 解析一条规则。
     ///
     /// # Errors
     ///
-    /// A [`NetworkRuleError`] for a scheme, path, wildcard, userinfo, IP literal, single-label
-    /// name, an over-broad suffix, an invalid port, or over-long text. A rule can never be
-    /// broadened by accident: the only host forms are one exact name and one dotted suffix.
+    /// 遇到 scheme、路径、通配符、userinfo、IP 字面量、单标签名称、过宽的后缀、非法端口或
+    /// 过长的文本时返回 [`NetworkRuleError`]。规则永远不会被意外放宽：主机形式只有一种精确
+    /// 名称和一种点分后缀。
     pub fn parse(text: &str) -> Result<Self, NetworkRuleError> {
         if text.len() > MAX_RULE_BYTES {
             return Err(NetworkRuleError::RuleTooLong);
@@ -452,15 +446,15 @@ impl NetworkRule {
         if text.contains('@') {
             return Err(NetworkRuleError::RuleHasUserinfo);
         }
-        // The port comes off first, because `:*` is the one legal use of `*`: "any port". A
-        // wildcard left in the host part is still refused below.
+        // 先剥离端口，因为 `:*` 是 `*` 唯一合法的用法："任意端口"。主机部分中残留的通配符
+        // 仍会在下面被拒绝。
         let (host_text, port) = split_rule_port(text)?;
         if host_text.contains('*') {
             return Err(NetworkRuleError::RuleHasWildcard);
         }
         let pattern = if let Some(suffix) = host_text.strip_prefix('.') {
-            // Breadth first: `.com` is refused as too broad rather than reported as a local name,
-            // because "one label" and "a whole TLD" are different mistakes for the operator.
+            // 先判宽度：`.com` 会被当作过宽而拒绝，而不是报成局部名称，因为"单个标签"和"整个
+            // TLD"对运维而言是两种不同的错误。
             if suffix.split('.').count() < 2 {
                 return Err(NetworkRuleError::RuleSuffixTooBroad);
             }
@@ -477,25 +471,25 @@ impl NetworkRule {
         })
     }
 
-    /// The rule text as written.
+    /// 规则的书写原样文本。
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.text
     }
 
-    /// The host pattern.
+    /// 主机模式。
     #[must_use]
     pub fn pattern(&self) -> &HostPattern {
         &self.pattern
     }
 
-    /// The port rule.
+    /// 端口规则。
     #[must_use]
     pub const fn port(&self) -> PortRule {
         self.port
     }
 
-    /// Whether this rule admits `target` (host and effective port).
+    /// 该规则是否放行 `target`（主机与有效端口）。
     #[must_use]
     pub fn matches(&self, target: &NetworkTarget<'_>) -> bool {
         if !self.pattern.matches(target.host) {
@@ -515,37 +509,37 @@ impl fmt::Display for NetworkRule {
     }
 }
 
-/// Why a rule text was refused. Closed and stable like [`NetworkDenyCode`].
+/// 规则文本被拒的原因。像 [`NetworkDenyCode`] 一样封闭且稳定。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum NetworkRuleError {
-    /// The rule text exceeded [`MAX_RULE_BYTES`].
+    /// 规则文本超过了 [`MAX_RULE_BYTES`]。
     RuleTooLong,
-    /// A scheme (`https://`) appeared: rules name hosts, not URLs.
+    /// 出现了 scheme（`https://`）：规则指名主机，而非 URL。
     RuleHasScheme,
-    /// A path, query or fragment separator appeared.
+    /// 出现了路径、query 或 fragment 分隔符。
     RuleHasPath,
-    /// Userinfo (`@`) appeared.
+    /// 出现了 userinfo（`@`）。
     RuleHasUserinfo,
-    /// A wildcard (`*`) appeared; the suffix form is written with a leading dot.
+    /// 出现了通配符（`*`）；后缀形式用前导点书写。
     RuleHasWildcard,
-    /// The host part is not a valid exact host name (see [`NetworkDenyCode`] for the shapes).
+    /// 主机部分不是合法的精确主机名（各形态见 [`NetworkDenyCode`]）。
     RuleHostInvalid,
-    /// An IP literal was given as a rule: literals are never allowlistable.
+    /// 作为规则给出了 IP 字面量：字面量永远不可加入白名单。
     RuleIpLiteral,
-    /// A single-label name was given as a rule.
+    /// 作为规则给出了单标签名称。
     RuleLocalHost,
-    /// A suffix with fewer than two labels (`.com` would allow a whole TLD).
+    /// 标签数少于两个的后缀（`.com` 会放行整个 TLD）。
     RuleSuffixTooBroad,
-    /// Port 0, a port above 65535, or a non-numeric port where a number was expected.
+    /// 端口为 0、超过 65535，或在期望数字处给了非数字端口。
     RulePortInvalid,
-    /// The same rule text was added twice.
+    /// 同一条规则文本被添加了两次。
     RuleDuplicate,
-    /// The policy already holds [`MAX_ALLOWLIST_RULES`] rules.
+    /// 策略已容纳 [`MAX_ALLOWLIST_RULES`] 条规则。
     RuleTooMany,
 }
 
 impl NetworkRuleError {
-    /// The stable lowercase name used in audit text.
+    /// 用于审计文本的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -573,39 +567,38 @@ impl fmt::Display for NetworkRuleError {
 
 impl std::error::Error for NetworkRuleError {}
 
-/// A network policy: **deny everything** unless rules say otherwise.
+/// 网络策略：除非规则另有说明，否则**一律拒绝**。
 ///
-/// The default is the empty rule set, and the empty rule set denies every request. There is no
-/// constructor that starts from "allow"; a policy is built by adding rules one at a time, each of
-/// which has to parse.
+/// 默认是空规则集，而空规则集会拒绝每一个请求。不存在从"放行"起步的构造函数；策略通过一次
+/// 添加一条规则来构建，每一条都必须能通过解析。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NetworkPolicy {
     rules: Vec<NetworkRule>,
 }
 
 impl NetworkPolicy {
-    /// A policy that denies every request: the resting state.
+    /// 一个拒绝所有请求的策略：静息状态。
     #[must_use]
     pub const fn deny() -> Self {
         Self { rules: Vec::new() }
     }
 
-    /// A policy holding exactly `rule`.
+    /// 一个恰好只容纳 `rule` 的策略。
     ///
     /// # Errors
     ///
-    /// Whatever [`NetworkRule::parse`] refuses.
+    /// [`NetworkRule::parse`] 会拒绝的任何情况。
     pub fn allow(rule: &str) -> Result<Self, NetworkRuleError> {
         Self::deny().with_rule(rule)
     }
 
-    /// This policy plus `rule`.
+    /// 本策略再加上 `rule`。
     ///
     /// # Errors
     ///
-    /// [`NetworkRuleError::RuleDuplicate`] if the identical rule is already present,
-    /// [`NetworkRuleError::RuleTooMany`] past [`MAX_ALLOWLIST_RULES`], or whatever
-    /// [`NetworkRule::parse`] refuses.
+    /// 若完全相同的规则已存在，返回 [`NetworkRuleError::RuleDuplicate`]；超过
+    /// [`MAX_ALLOWLIST_RULES`] 时返回 [`NetworkRuleError::RuleTooMany`]；或
+    /// [`NetworkRule::parse`] 拒绝的任何情况。
     pub fn with_rule(mut self, rule: &str) -> Result<Self, NetworkRuleError> {
         let parsed = NetworkRule::parse(rule)?;
         if self.rules.iter().any(|existing| existing == &parsed) {
@@ -618,40 +611,39 @@ impl NetworkPolicy {
         Ok(self)
     }
 
-    /// The rules, in insertion order.
+    /// 规则列表，按插入顺序排列。
     #[must_use]
     pub fn rules(&self) -> &[NetworkRule] {
         &self.rules
     }
 
-    /// How many rules the policy holds. Zero means deny everything.
+    /// 策略容纳了多少条规则。为零表示拒绝一切。
     #[must_use]
     pub fn len(&self) -> usize {
         self.rules.len()
     }
 
-    /// Whether the policy holds no rules and therefore denies everything.
+    /// 策略是否不含任何规则，因而拒绝一切。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.rules.is_empty()
     }
 
-    /// Whether any rule in the policy names `host`, ignoring scheme and port.
+    /// 策略中是否有任何规则指名 `host`，忽略 scheme 与端口。
     ///
-    /// This answers "is this host on the allowlist at all", which is the question a *declared*
-    /// capability asks: a tool declares the hosts it may talk to, not the ports. Whether a
-    /// particular request passes is still decided by [`Self::authorize`], which does consult the
-    /// port and the scheme. An invalid host names nothing.
+    /// 这回答的是"这个主机究竟在不在白名单上"，正是*已声明*能力所问的问题：工具声明它可以
+    /// 对话的主机，而不声明端口。某个具体请求是否放行，仍由 [`Self::authorize`] 决定，它会
+    /// 参考端口与 scheme。非法主机名不匹配任何规则。
     #[must_use]
     pub fn names_host(&self, host: &str) -> bool {
         validate_host(host).is_ok() && self.rules.iter().any(|rule| rule.pattern.matches(host))
     }
 
-    /// This policy reduced to the rules `other` also holds.
+    /// 把本策略收窄为 `other` 也持有的规则。
     ///
-    /// Used when one grant is narrowed by another: only rules present in **both** survive, so the
-    /// result can never admit a request either input refused. A rule is compared by its text, so
-    /// `api.github.com:80` and `api.github.com` stay distinct (they admit different ports).
+    /// 用于一份授权被另一份收窄的情形：只有**两边**都存在的规则才能留下，因此结果绝不会放行
+    /// 任一输入所拒绝的请求。规则按文本比较，故 `api.github.com:80` 与 `api.github.com` 保持
+    /// 区别（它们放行的端口不同）。
     #[must_use]
     pub fn intersect(&self, other: &Self) -> Self {
         Self {
@@ -664,11 +656,11 @@ impl NetworkPolicy {
         }
     }
 
-    /// Decide one request.
+    /// 裁决一个请求。
     ///
-    /// Validates the target's parts first (so a hand-built [`NetworkTarget`] cannot smuggle a
-    /// `user@host` or an IP literal past parsing), then looks for a rule that matches host and
-    /// port. No rule means [`NetworkDenyCode::NotAllowlisted`].
+    /// 先校验 target 的各部分（这样手工构造的 [`NetworkTarget`] 无法把 `user@host` 或 IP 字面量
+    /// 夹带过解析），然后查找一条同时匹配主机与端口的规则。没有规则即
+    /// [`NetworkDenyCode::NotAllowlisted`]。
     #[must_use]
     pub fn authorize(&self, target: &NetworkTarget<'_>) -> NetworkVerdict {
         if let Err(code) = validate_target(target) {
@@ -688,7 +680,7 @@ impl NetworkPolicy {
     }
 }
 
-/// Validate the parts of a hand-built target, in the same order [`NetworkTarget::parse`] uses.
+/// 校验手工构造的 target 的各部分，顺序与 [`NetworkTarget::parse`] 一致。
 fn validate_target(target: &NetworkTarget<'_>) -> Result<(), NetworkDenyCode> {
     if target.host.contains('@') {
         return Err(NetworkDenyCode::UserinfoPresent);
@@ -701,7 +693,7 @@ fn validate_target(target: &NetworkTarget<'_>) -> Result<(), NetworkDenyCode> {
     validate_host(target.host)
 }
 
-/// A one-line explanation for a target refusal.
+/// 给 target 拒绝的一行说明。
 fn describe_target_refusal(code: NetworkDenyCode, target: &NetworkTarget<'_>) -> String {
     match code {
         NetworkDenyCode::UserinfoPresent => "userinfo in the authority is refused".to_owned(),
@@ -719,11 +711,11 @@ fn describe_target_refusal(code: NetworkDenyCode, target: &NetworkTarget<'_>) ->
     }
 }
 
-/// Validate one host name: ASCII, dotted, 1..=253 bytes, labels 1..=63 bytes, no leading or
-/// trailing dot or hyphen, and not an IP literal or a single-label local name.
+/// 校验一个主机名：ASCII、点分、1..=253 字节、每个标签 1..=63 字节、无首尾点或连字符，
+/// 且不是 IP 字面量或单标签的局部名称。
 ///
-/// Shared with [`crate::capability`] (a declared network capability must name a real host) and
-/// [`crate::plugin`] (a manifest may not declare a wildcard or an IP literal).
+/// 与 [`crate::capability`]（已声明的网络能力必须指名真实主机）和 [`crate::plugin`]
+/// （manifest 不得声明通配符或 IP 字面量）共用。
 pub(crate) fn validate_host(host: &str) -> Result<(), NetworkDenyCode> {
     if host.is_empty() {
         return Err(NetworkDenyCode::HostMissing);
@@ -757,9 +749,8 @@ pub(crate) fn validate_host(host: &str) -> Result<(), NetworkDenyCode> {
             all_numeric = false;
         }
     }
-    // Tested before the label count, so the single-label form of an IPv4 literal (`2130706433`,
-    // `127`) is reported as a literal rather than as a local name. Both are refused; the code
-    // that lands in the audit record should name the real reason.
+    // 在标签计数之前判断，这样 IPv4 字面量的单标签形式（`2130706433`、`127`）会被报成字面量
+    // 而非局部名称。两者都会被拒绝；落入审计记录的代码应当指明真正的原因。
     if all_numeric {
         return Err(NetworkDenyCode::IpLiteralHost);
     }
@@ -769,7 +760,7 @@ pub(crate) fn validate_host(host: &str) -> Result<(), NetworkDenyCode> {
     Ok(())
 }
 
-/// Whether a label is an integer in decimal, octal (`0177`) or hex (`0x7f`) form.
+/// 判断一个标签是否为十进制、八进制（`0177`）或十六进制（`0x7f`）形式的整数。
 fn numeric_label(label: &str) -> bool {
     if label.is_empty() {
         return false;
@@ -792,7 +783,7 @@ fn numeric_label(label: &str) -> bool {
         })
 }
 
-/// Read the port of a request authority.
+/// 读取请求 authority 的端口。
 fn parse_port(text: &str) -> Result<u16, NetworkDenyCode> {
     if text.is_empty() || text.len() > 5 || !text.bytes().all(|byte| byte.is_ascii_digit()) {
         return Err(NetworkDenyCode::PortNotAllowed);
@@ -804,7 +795,7 @@ fn parse_port(text: &str) -> Result<u16, NetworkDenyCode> {
     Ok(port as u16)
 }
 
-/// Split `host[:port]` in a rule into the host text and the port rule.
+/// 把规则中的 `host[:port]` 拆成主机文本与端口规则。
 fn split_rule_port(text: &str) -> Result<(&str, PortRule), NetworkRuleError> {
     match text.rsplit_once(':') {
         Some((host, port_text)) => {
@@ -837,7 +828,7 @@ fn split_rule_port(text: &str) -> Result<(&str, PortRule), NetworkRuleError> {
     }
 }
 
-/// Map a host-validation code onto the rule-error vocabulary.
+/// 把主机校验代码映射到规则错误的词汇上。
 fn map_rule_host_error(code: NetworkDenyCode) -> NetworkRuleError {
     match code {
         NetworkDenyCode::IpLiteralHost => NetworkRuleError::RuleIpLiteral,

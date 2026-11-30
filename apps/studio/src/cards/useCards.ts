@@ -1,22 +1,22 @@
 /**
- * The card panel's state machine (JOB-0027, CAP-079).
+ * 卡片面板的状态机（JOB-0027、CAP-079）。
  *
- * Reading cards is two reads, not one, and they fail independently:
+ * 读卡片是两次读取而非一次，且它们独立失败：
  *
  *   * the list (`list_character_cards`) is what the panel says "N 张卡片，其中 M 张读不出来"
- *     about, and it is also where the empty state comes from — an empty list means the
- *     world really has no exported cards, never that a read failed;
- *   * the detail (`get_character_card`) is a second read of one card, so the list can be
- *     older than the detail: a card can disappear between the two, which is why the detail
- *     has its own error state instead of clearing the list.
+ *     的对象，空状态也来自这里——空列表意味着
+ *     世界确实没有导出的卡片，绝不是读取失败了；
+ *   * 详情（`get_character_card`）是对单张卡的第二次读取，因此列表可能
+ *     比详情更旧：卡片可能在两次读取之间消失，所以详情
+ *     有自己的错误状态，而不是清空列表。
  *
- * Both reads follow the five-state contract of `docs/07-studio-ui-and-projection.md` §3.
- * The `backpressure` state is derived from the failure kind rather than decided here: the
- * shared catalog in `projection/errors.ts` owns that verdict.
+ * 两次读取都遵循 `docs/07-studio-ui-and-projection.md` §3 的五状态契约。
+ * `backpressure` 状态是从失败类型派生的，而非在此决定：
+ * `projection/errors.ts` 里的共享目录拥有那个判定。
  *
- * Staleness discipline: each read carries a monotonic token, and a response whose token is
- * no longer the current one is dropped. That keeps a slow first list from overwriting a
- * faster reload, and it makes unmount safe without an "is mounted" flag.
+ * 陈旧性纪律：每次读取都带一个单调令牌，令牌
+ * 不再是当前值的响应会被丢弃。这能防止慢的首次列表覆盖
+ * 更快的重载，也让卸载安全，无需“是否已挂载”标志。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -24,7 +24,7 @@ import type { ProjectionFailure } from '../projection/errors';
 import type { CardsClient, CharacterCardList, CharacterCardView } from './client';
 import { explainCardsError } from './errors';
 
-/** The list read: the five states, with the payload on `ready`. */
+/** 列表读取：五种状态，`ready` 时带 payload。 */
 export type CardsListState =
   | { readonly status: 'loading' }
   | { readonly status: 'empty' }
@@ -32,7 +32,7 @@ export type CardsListState =
   | { readonly status: 'error'; readonly failure: ProjectionFailure }
   | { readonly status: 'backpressure'; readonly failure: ProjectionFailure };
 
-/** The detail read: `idle` until a card is selected. */
+/** * 详情读取：在选中卡片之前为 `idle`。 */
 export type CardDetailState =
   | { readonly status: 'idle' }
   | { readonly status: 'loading' }
@@ -49,15 +49,15 @@ export interface UseCardsResult {
   readonly state: CardsListState;
   readonly selectedCardId: string | null;
   readonly detail: CardDetailState;
-  /** Re-reads the list (the reload button of every non-ready list state). */
+  /** * 重新读取列表（每个非就绪列表状态的重载按钮）。 */
   readonly reload: () => void;
-  /** Re-reads the selected card. */
+  /** * 重新读取选中的卡片。 */
   readonly reloadDetail: () => void;
-  /** Selects a card, or `null` to clear the selection. */
+  /** * 选中一张卡，传 `null` 则清除选择。 */
   readonly selectCard: (cardId: string | null) => void;
 }
 
-/** Maps a rejection to the failure state it belongs in (shared by both reads). */
+/** * 把拒绝映射到它该落入的失败状态（两次读取共用）。 */
 function failureState(
   failure: ProjectionFailure,
 ): { readonly status: 'error'; readonly failure: ProjectionFailure } | {
@@ -70,10 +70,10 @@ function failureState(
 }
 
 /**
- * Reads one world's cards and, on demand, one card's full text.
+ * 读取一个世界的卡片，并按需读取一张卡的全文。
  *
- * `worldId` is required: unlike the narrative query there is no "world on screen" form of
- * this command, and the panel is only mounted once a world is selected.
+ * `worldId` 是必填的：与叙事查询不同，这条 command 没有“屏幕上的世界”形式，
+ * 面板只在选中世界之后才挂载。
  */
 export function useCards({ client, worldId }: UseCardsOptions): UseCardsResult {
   const [state, setState] = useState<CardsListState>({ status: 'loading' });
@@ -106,7 +106,7 @@ export function useCards({ client, worldId }: UseCardsOptions): UseCardsResult {
     })();
 
     return () => {
-      // Any later response for this effect is stale, including after unmount.
+      // 此后该 effect 的任何响应都已过期，卸载之后也一样。
       listTokenRef.current += 1;
     };
   }, [client, worldId, listNonce]);

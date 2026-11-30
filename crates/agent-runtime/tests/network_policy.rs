@@ -1,8 +1,8 @@
-//! CAP-094 acceptance at the public surface: a bare policy refuses everything, an allowlist grants
-//! by host only, and every hostile spelling of an authority has a named refusal.
+//! CAP-094 在公开界面上的验收：空策略拒绝一切，allowlist 则
+//! 只按主机授予，而每一种恶意的 authority 写法都有具名拒绝。
 //!
-//! These tests use only `agent_runtime::` re-exports, so they also pin that the CAP-094 types are
-//! actually reachable from outside the crate — a module that compiles but is not exported would
+//! 这些测试只用 `agent_runtime::` 的再导出，因此也钉住 CAP-094 的类型
+//! 确实能从 crate 外部访问到——一个能编译但未导出的模块会
 //! pass the unit tests in `src/network.rs` and still be unusable.
 
 use agent_runtime::{
@@ -10,7 +10,7 @@ use agent_runtime::{
     NetworkRuleError, NetworkScheme, NetworkTarget,
 };
 
-/// The resting state: a policy nobody configured has no rules, so nothing matches.
+/// 静止状态：无人配置的策略没有任何规则，因此什么都不匹配。
 #[test]
 fn a_bare_policy_refuses_every_request() {
     let policy = NetworkPolicy::default();
@@ -33,8 +33,8 @@ fn a_bare_policy_refuses_every_request() {
     }
 }
 
-/// Allowlisting is per host. A rule for one host never covers a different host, and the decision
-/// is independent of the path, so "allow github.com" cannot be widened by a crafted path.
+/// allowlist 是按主机来的。针对一个主机的规则绝不覆盖另一个主机，而判定
+/// 与路径无关，所以“允许 github.com”不会被构造的路径放宽。
 #[test]
 fn an_allowlisted_host_is_admitted_regardless_of_path_but_not_of_host() {
     let policy = NetworkPolicy::allow("api.github.com").expect("a plain host is a valid rule");
@@ -43,21 +43,21 @@ fn an_allowlisted_host_is_admitted_regardless_of_path_but_not_of_host() {
         NetworkTarget::parse("https://api.github.com/repos/rust-lang/rust").expect("valid target");
     assert!(policy.authorize(&admitted).is_allowed());
 
-    // Same host, hostile path: the path is data, so the host rule still admits it. This documents
-    // that the policy layer is not a request filter — the tool layer must not treat a path as
-    // trusted just because the host was allowlisted.
+    // 同一主机、恶意路径：路径只是数据，所以主机规则仍然放行。这里记录的是
+    // 策略层不是请求过滤器——工具层不得因为
+    // 主机进了 allowlist 就认为路径可信。
     let odd_path =
         NetworkTarget::parse("https://api.github.com/../../etc/passwd").expect("valid target");
     assert!(policy.authorize(&odd_path).is_allowed());
 
-    // A subdomain is a different host.
+    // 子域是另一个主机。
     let subdomain = NetworkTarget::parse("https://evil.api.github.com/x").expect("valid target");
     assert_eq!(
         policy.authorize(&subdomain).code(),
         Some(NetworkDenyCode::NotAllowlisted)
     );
 
-    // A superdomain is a different host too.
+    // 父域同样是另一个主机。
     let superdomain = NetworkTarget::new(NetworkScheme::Https, "github.com", None, "/");
     assert_eq!(
         policy.authorize(&superdomain).code(),
@@ -65,8 +65,8 @@ fn an_allowlisted_host_is_admitted_regardless_of_path_but_not_of_host() {
     );
 }
 
-/// A suffix rule covers subdomains but never the apex. `example.com` and `.example.com` are
-/// therefore not interchangeable, and the operator picks one explicitly.
+/// 后缀规则覆盖子域，但绝不覆盖顶点域。`example.com` 与 `.example.com`
+/// 因此不可互换，运维者要显式选一个。
 #[test]
 fn a_suffix_rule_covers_subdomains_and_never_the_apex() {
     let policy = NetworkPolicy::allow(".example.com").expect("a two-label suffix is allowed");
@@ -96,8 +96,8 @@ fn a_suffix_rule_covers_subdomains_and_never_the_apex() {
     );
 }
 
-/// A rule carries an optional port constraint, and the constraint is interpreted against the
-/// scheme default so `host:443` and a bare `host` over https mean the same thing.
+/// 规则带一个可选的端口约束，该约束是相对于
+/// scheme 默认值解释的，所以 `host:443` 与 https 下的裸 `host` 含义相同。
 #[test]
 fn port_rules_are_checked_against_the_effective_port() {
     let default_only = NetworkPolicy::allow("example.com").expect("valid rule");
@@ -110,7 +110,7 @@ fn port_rules_are_checked_against_the_effective_port() {
     let pinned = NetworkPolicy::allow("example.com:8443").expect("valid rule");
     assert!(pinned.authorize(&on_8443).is_allowed());
 
-    // The same text over http is a different effective port, so the https pin does not admit it.
+    // 同样的文本在 http 下是另一个有效端口，所以 https 的钉定不放行它。
     let over_http = NetworkTarget::new(NetworkScheme::Http, "example.com", Some(8443), "/");
     assert!(
         pinned.authorize(&over_http).is_allowed(),
@@ -124,15 +124,15 @@ fn port_rules_are_checked_against_the_effective_port() {
     }
 
     // The scheme default itself: https://example.com:443 is the default port, so a bare rule
-    // admits it, and the audit form does not pretend the port was pinned.
+    // 放行它，而审计形态不会假装端口被钉定过。
     let explicit_default = NetworkTarget::parse("https://example.com:443/").expect("valid");
     assert_eq!(explicit_default.effective_port(), 443);
     assert!(default_only.authorize(&explicit_default).is_allowed());
 }
 
-/// Every hostile authority spelling has its own named code. A table rather than one example per
-/// test: the point is that none of them falls through to "not allowlisted", which would mean the
-/// parser admitted the text and only the policy stopped it.
+/// 每一种恶意 authority 写法都有自己的具名代码。这里用一张表，而不是每个
+/// 测试一个例子：要点在于它们没有一个落到“not allowlisted”，那将意味着
+/// 解析器接受了文本，只是策略把它拦下了。
 #[test]
 fn hostile_authorities_have_distinct_refusal_codes() {
     let cases: &[(&str, NetworkDenyCode)] = &[
@@ -182,9 +182,9 @@ fn hostile_authorities_have_distinct_refusal_codes() {
     }
 }
 
-/// `NotAllowlisted` is a policy outcome, not a parse failure, so it is deliberately absent from the
-/// parse-failure code list. Pinning that separation keeps a caller from branching on a code the
-/// parser can never return.
+/// `NotAllowlisted` 是策略结果，不是解析失败，因此它被有意排除在
+/// 解析失败代码表之外。钉住这一区分，可让调用方不会去分支一个
+/// 解析器永远不会返回的代码。
 #[test]
 fn the_policy_outcome_is_not_one_of_the_parse_failure_codes() {
     let parse_codes = NetworkDenyCode::ALL;
@@ -192,7 +192,7 @@ fn the_policy_outcome_is_not_one_of_the_parse_failure_codes() {
         !parse_codes.contains(&NetworkDenyCode::NotAllowlisted),
         "NotAllowlisted must not be reported as a parse failure"
     );
-    // Every code, whatever its group, still spells itself uniquely.
+    // 每个代码无论属于哪一组，拼写都唯一。
     let mut spellings: Vec<&'static str> = parse_codes
         .iter()
         .map(|code| code.as_str())
@@ -204,9 +204,9 @@ fn the_policy_outcome_is_not_one_of_the_parse_failure_codes() {
     assert_eq!(spellings.len(), total, "codes must be distinct");
 }
 
-/// Only host-shaped text can become a rule. Anything that would widen a rule past a host — a
+/// 只有主机形态的文本能成为规则。任何会让规则越出主机的东西——一个
 /// scheme, a path, userinfo, a wildcard, a bare TLD, an IP literal, a local name — is refused at
-/// parse time, so a policy cannot be built from a URL by accident.
+/// 解析时点，因此策略不会意外地由 URL 构造出来。
 #[test]
 fn only_host_shaped_rules_can_be_parsed() {
     let refused: &[(&str, NetworkRuleError)] = &[
@@ -234,7 +234,7 @@ fn only_host_shaped_rules_can_be_parsed() {
         assert_eq!(observed, *expected, "for {text:?}");
     }
 
-    // And the accepted shapes, so the refusals are not just "everything fails".
+    // 还有可接受的形态，好让这些拒绝不只是“全都失败”。
     for text in [
         "example.com",
         "api.github.com",
@@ -243,22 +243,22 @@ fn only_host_shaped_rules_can_be_parsed() {
         "example.com:any",
         ".example.com",
         ".a.example.com",
-        // `.co.uk` names a public suffix, so allowing it grants a whole registry's worth of
+        // `.co.uk` 是公共后缀，允许它就等于授予整个注册表范围的
         // hosts. The rule still parses: this crate carries no public-suffix list (that would be
         // data, and reading data is the host's job), so "at least two labels" is the documented
-        // floor and a public suffix wider than that is the operator's explicit choice.
+        // 底线，而比这更宽的公共后缀是运维者的显式选择。
         ".co.uk",
     ] {
         NetworkRule::parse(text).expect(text);
     }
 }
 
-/// The rule set is bounded twice over: how long one rule may be, and how many rules a policy may
-/// hold. Without the second bound an attacker-supplied "config" could turn every request into a
-/// linear scan of unbounded size.
+/// 规则集有双重边界：一条规则可以多长，以及一个策略可以持有多少
+/// 条规则。没有第二重边界，攻击者提供的“配置”就能把每个请求变成一次
+/// 无界规模的线性扫描。
 #[test]
 fn the_allowlist_is_bounded_in_rule_length_and_rule_count() {
-    // A rule longer than MAX_RULE_BYTES is refused before any host work.
+    // 超过 MAX_RULE_BYTES 的规则在任何主机处理之前就被拒绝。
     let long_rule = format!("{}.example.com", "a".repeat(400));
     assert_eq!(
         NetworkRule::parse(&long_rule).expect_err("over-long rule"),
@@ -284,8 +284,8 @@ fn the_allowlist_is_bounded_in_rule_length_and_rule_count() {
     assert_eq!(policy.len(), MAX_ALLOWLIST_RULES);
 }
 
-/// Duplicates are refused, so the rule count cannot be spent on the same rule twice and an
-/// operator cannot believe two identical entries mean two different permissions.
+/// 重复项被拒绝，因此规则数不会被同一条规则花掉两次，运维者
+/// 也不会以为两条相同条目意味着两种不同权限。
 ///
 /// The identity here is the whole rule — host pattern *and* port — so `example.com` and
 /// `example.com:443` are two rules on purpose (the second one pins the default port explicitly
@@ -298,7 +298,7 @@ fn duplicate_rules_are_refused_instead_of_silently_coalescing() {
         .expect_err("the identical rule must be refused");
     assert_eq!(error, NetworkRuleError::RuleDuplicate);
 
-    // A different port is a different rule and is accepted.
+    // 不同端口就是不同规则，会被接受。
     let pinned = NetworkPolicy::allow("example.com")
         .expect("valid")
         .with_rule("example.com:8443")
@@ -306,8 +306,8 @@ fn duplicate_rules_are_refused_instead_of_silently_coalescing() {
     assert_eq!(pinned.len(), 2);
 }
 
-/// The request text is bounded before it is scanned, and the bound is on bytes, so a huge untrusted
-/// string costs one comparison rather than a walk.
+/// 请求文本在被扫描之前就受边界约束，且边界按字节计，所以一个巨大的不可信
+/// 字符串只花一次比较，而不是走一遍。
 #[test]
 fn over_long_request_text_is_refused_before_scanning() {
     let huge = format!("https://example.com/{}", "a".repeat(MAX_REQUEST_BYTES));
@@ -322,8 +322,8 @@ fn over_long_request_text_is_refused_before_scanning() {
     NetworkTarget::parse(&at_limit).expect("a request at the limit is still considered");
 }
 
-/// An over-long host or label is a named refusal rather than a silent truncation: truncating would
-/// mean the audit record names a host the policy never checked.
+/// 过长的主机或标签是具名拒绝，而不是静默截断：截断会
+/// 让审计记录点名一个策略从未检查过的主机。
 #[test]
 fn over_long_hosts_are_refused_not_truncated() {
     let long_label = format!("{}.example.com", "a".repeat(64));
@@ -343,7 +343,7 @@ fn over_long_hosts_are_refused_not_truncated() {
 }
 
 /// The audit form of a target is `scheme://host[:port]` and never contains the path, so a record
-/// cannot carry a payload or a secret out of the request.
+/// 无法把 payload 或秘密带出请求。
 #[test]
 fn the_audit_form_omits_the_path() {
     let target = NetworkTarget::parse("https://api.github.com/repos/o/r?token=secret#frag")
@@ -356,12 +356,12 @@ fn the_audit_form_omits_the_path() {
     let pinned = NetworkTarget::new(NetworkScheme::Http, "example.com", Some(8080), "/x");
     assert_eq!(pinned.authority(), "http://example.com:8080");
 
-    // The path is still available for a tool that needs it, unmodified.
+    // 路径仍然原样提供给需要它的工具。
     assert_eq!(target.path, "/repos/o/r?token=secret#frag");
 }
 
-/// A policy that names a host is asked about a host by name, without a URL and without a port.
-/// This is what a capability grant uses, so the answer must not depend on scheme or port.
+/// 点名主机的策略，按名询问主机，不给 URL，也不给端口。
+/// 能力授权用的就是这个，所以答案不得依赖 scheme 或端口。
 #[test]
 fn names_host_ignores_scheme_and_port() {
     let policy = NetworkPolicy::allow("api.github.com:443").expect("valid");
@@ -379,9 +379,9 @@ fn names_host_ignores_scheme_and_port() {
     assert!(!NetworkPolicy::default().names_host("example.com"));
 }
 
-/// Two policies intersect to their common rules: the result admits nothing either input refused.
-/// Shrinking a grant can only ever remove permission, which is the property the host relies on
-/// when it narrows a plugin's network access.
+/// 两个策略相交得到它们的公共规则：结果不放行任一输入拒绝的东西。
+/// 收缩授权只会移除权限，这正是宿主在收窄插件的
+/// 网络访问时所依赖的性质。
 #[test]
 fn intersection_only_ever_removes_permission() {
     let left = NetworkPolicy::default()
@@ -401,7 +401,7 @@ fn intersection_only_ever_removes_permission() {
     assert!(!both.names_host("a.example.com"));
     assert!(!both.names_host("c.example.com"));
 
-    // Nothing that was refused before becomes admitted.
+    // 之前被拒绝的东西不会变成被放行。
     for host in [
         "a.example.com",
         "b.example.com",
@@ -421,7 +421,7 @@ fn intersection_only_ever_removes_permission() {
         }
     }
 
-    // Intersecting with the denying policy yields the denying policy.
+    // 与拒绝策略相交，得到的就是拒绝策略。
     assert!(NetworkPolicy::default().intersect(&left).is_empty());
     assert!(left.intersect(&NetworkPolicy::default()).is_empty());
 }

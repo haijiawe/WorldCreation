@@ -1,38 +1,36 @@
 //! 权威世界状态的 13 个字段（9 个基础分区 + `material` + `rules` + `world_ruleset` + `hydro`）。
 //!
-//! [`WorldState`] is the single owned value `world-sim` advances. It is deliberately
-//! plain data: every section is `Serialize + Deserialize + Clone + Debug + PartialEq + Eq`,
-//! so the frozen snapshot codec (postcard over the declaration order of these fields)
-//! can round-trip it and [`crate::projection::state_hash`] can fingerprint it.
+//! [`WorldState`] 是 `world-sim` 推进的那一个被拥有的值。它刻意保持为纯数据：
+//! 每个分区都是 `Serialize + Deserialize + Clone + Debug + PartialEq + Eq`，
+//! 所以冻结的快照编解码器（postcard，按这些字段的声明顺序编码）能对它做
+//! 往返编解码，[`crate::projection::state_hash`] 能对它取指纹。
 //!
-//! Rules this module keeps:
+//! 本模块遵守的规则：
 //!
-//! * **Append-only fields.** New fields go at the end of a struct; reordering or
-//!   renaming one changes the postcard layout and therefore breaks replay and snapshot
-//!   compatibility. This is an irreversible boundary (see `docs/10-performance-budgets-and-transport.md`).
-//! * **Deterministic containers.** Every entity collection is a [`BTreeMap`] keyed by
-//!   [`EntityId`] (or by `u16` for system bookkeeping), so iteration and serialization
-//!   order never depend on hashing.
-//! * **Integer units only.** Values use the `world-domain` newtypes
-//!   [`world_domain::Grams`], [`world_domain::BasisPoints`], [`world_domain::Money`] and
-//!   [`world_domain::CentiCelsius`]; no `f64` appears in state.
+//! * **字段只增不改。** 新字段加在结构体末尾；重排或改名会改变 postcard 布局，
+//!   从而破坏重放与快照兼容性。这是不可逆边界（见 `docs/10-performance-budgets-and-transport.md`）。
+//! * **确定性容器。** 每个实体集合都是按 [`EntityId`] 索引的 [`BTreeMap`]
+//!   （系统记账则按 `u16`），所以迭代与序列化顺序永不依赖哈希。
+//! * **只用整数单位。** 数值使用 `world-domain` 的新类型（newtype）
+//!   [`world_domain::Grams`]、[`world_domain::BasisPoints`]、[`world_domain::Money`] 与
+//!   [`world_domain::CentiCelsius`]；状态里不出现 `f64`。
 //!
-//! ## Climate codes
+//! ## 气候代码
 //!
-//! [`Region::climate_code`] is an index into the `climate_codes` array of
-//! `assets/content/rules/biosphere.json`, in file order:
+//! [`Region::climate_code`] 是 `assets/content/rules/biosphere.json` 里
+//! `climate_codes` 数组的下标，按文件顺序：
 //!
-//! `0` `tropical_rainforest`, `1` `tropical_monsoon`, `2` `tropical_savanna`,
-//! `3` `desert_hot`, `4` `desert_cold`, `5` `steppe`, `6` `mediterranean`,
-//! `7` `humid_subtropical`, `8` `oceanic`, `9` `continental_humid`,
-//! `10` `continental_dry`, `11` `subarctic`, `12` `tundra`, `13` `ice_cap`,
-//! `14` `highland`.
+//! `0` `tropical_rainforest`、`1` `tropical_monsoon`、`2` `tropical_savanna`、
+//! `3` `desert_hot`、`4` `desert_cold`、`5` `steppe`、`6` `mediterranean`、
+//! `7` `humid_subtropical`、`8` `oceanic`、`9` `continental_humid`、
+//! `10` `continental_dry`、`11` `subarctic`、`12` `tundra`、`13` `ice_cap`、
+//! `14` `highland`。
 //!
-//! The number is stored as a `u8` rather than an enum so adding a climate code later is
-//! append-only; validating the value against the loaded rules and translating it to a
-//! biome is the content layer's job (`app-api`), not the kernel's.
+//! 该数字存成 `u8` 而不是枚举，这样以后新增气候代码就是纯追加；拿加载的规则校验这个值、
+//! 并把它翻译成生物群系，是内容层（`app-api`）的职责，不是内核的。
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use world_domain::{
@@ -43,64 +41,57 @@ use world_domain::{
 use crate::cognition::{FateAnchor, Mind};
 use crate::society::{CivilizationStage, Faction, TechNode};
 
-/// Version of the [`WorldState`] layout, as frozen by the postcard snapshot codec.
+/// [`WorldState`] 布局的版本号，由 postcard 快照编解码器冻结。
 ///
-/// # Why this is `2` and not `1`
+/// # 为什么是 `2` 而不是 `1`
 ///
-/// The [`Being`] record did not change: every field it has today is field-for-field what
-/// batch 1 shipped, and the twenty-two literal construction sites across the workspace still
-/// compile untouched. What changed is the *layout of the state that contains it*:
-/// [`Society`] gained [`Society::intents`], so the postcard byte stream of a whole
-/// [`WorldState`] is different from the v1 stream even though the two versions agree about
-/// what a being **is**.
+/// [`Being`] 记录没有变：它今天拥有的每个字段都与第 1 批出厂时逐字段相同，
+/// 工作区里二十二处字面量构造点仍能原样编译。变的是*包含它的状态的布局*：
+/// [`Society`] 新增了 [`Society::intents`]，所以整个 [`WorldState`] 的 postcard
+/// 字节流与 v1 流不同，即便两个版本对一个 being **是什么**的看法一致。
 ///
-/// JOB-0008 changed the layout again for the same reason: [`Society`] gained
-/// [`Society::factions`] and [`Civilization`] gained [`Civilization::stage`],
-/// [`Civilization::stage_since`] and [`Civilization::discovered`]. [`Being`] is still
-/// untouched, and the value of this constant still tracks
-/// [`world_domain::SchemaVersion::CURRENT`]: the bump from `3` to `4` belongs to that
-/// constant, not to this one.
+/// JOB-0008 因同样原因再次改变布局：[`Society`] 新增 [`Society::factions`]，
+/// [`Civilization`] 新增 [`Civilization::stage`]、
+/// [`Civilization::stage_since`] 与 [`Civilization::discovered`]。[`Being`] 仍未改动，
+/// 而这个常量的值仍跟随 [`world_domain::SchemaVersion::CURRENT`]：
+/// 从 `3` 到 `4` 的抬升属于那个常量，不属于这个。
 ///
-/// JOB-0009 changed it a third time: [`Narrative`] gained [`Narrative::minds`] and
-/// [`Narrative::anchors`], and [`Society`] gained [`Society::intents_decided_at`]. Again
-/// [`Being`] is untouched — a being's *head* is now in the state, its *record* is not.
+/// JOB-0009 第三次改变它：[`Narrative`] 新增 [`Narrative::minds`] 与
+/// [`Narrative::anchors`]，[`Society`] 新增 [`Society::intents_decided_at`]。同样地
+/// [`Being`] 未被动过——being 的*头脑*现在进了状态，它的*记录*没有。
 ///
-/// `postcard` is a positional format with no field tags: a v1 payload read as v2 does not
-/// fail cleanly, it shifts — the bytes of `civilization.schema_version` would be consumed as
-/// the length prefix of the intents map, and everything after them would be misread. A v1
-/// snapshot must therefore be **rejected**, never best-effort decoded:
-/// [`state_schema_supported`] is the predicate a loader has to consult before handing a
-/// payload to the codec, and it answers `false` for `1`.
+/// `postcard` 是没有字段标签的位置式格式：把 v1 载荷按 v2 读不会干净地失败，而是错位——
+/// `civilization.schema_version` 的字节会被当作 intents 映射的长度前缀消费掉，其后的一切
+/// 都会被误读。因此 v1 快照必须被**拒绝**，绝不尽力而为地解码：
+/// [`state_schema_supported`] 是加载器在把载荷交给编解码器之前必须查询的谓词，
+/// 它对 `1` 返回 `false`。
 ///
-/// # Scope of this constant
+/// # 这个常量的范围
 ///
-/// The kernel owns the *meaning* of the state layout, so the constant lives here. Gate-keeping
-/// the save container (world-store's `SUPPORTED_SCHEMA_VERSIONS`) is the store's job; this
-/// module documents the requirement and provides the predicate, but cannot enforce it inside
-/// a crate it does not own.
+/// 内核拥有状态布局的*含义*，所以常量放在这里。守住保存容器
+/// （world-store 的 `SUPPORTED_SCHEMA_VERSIONS`）是 store 的职责；本模块记录需求并提供
+/// 谓词，但无法在一个它并不拥有的 crate 里强制执行。
 ///
-/// # One home for the number
+/// # 数字只有一个家
 ///
-/// The value is *derived* from [`world_domain::SchemaVersion::CURRENT`] rather than spelled
-/// out again. The content stamp written into every section and the layout version a loader
-/// compares against describe the same fact — the bytes of a saved [`WorldState`] — so a second
-/// literal was a second place to forget to change. A layout change (appending a field anywhere
-/// in this module) must therefore bump `SchemaVersion::CURRENT`, never this constant.
+/// 该值是*派生*自 [`world_domain::SchemaVersion::CURRENT`]，而不是再写一遍。写进每个分区的
+/// 内容戳与加载器比对所用的布局版本描述的是同一个事实——一份保存的 [`WorldState`] 的字节——
+/// 所以第二个字面量就是第二个会忘记同步改动的地方。布局变化（在本模块任意位置追加字段）
+/// 因此必须抬升 `SchemaVersion::CURRENT`，绝不要动这个常量。
 pub const STATE_SCHEMA_VERSION: u32 = world_domain::SchemaVersion::CURRENT.get();
 
-/// Oldest [`WorldState`] layout this kernel can still read.
+/// 本内核仍能读取的最旧 [`WorldState`] 布局。
 ///
-/// Equal to [`STATE_SCHEMA_VERSION`]: the intents map changes the layout, so there is no
-/// compatible older version. A v1 snapshot is rejected rather than migrated, because a
-/// migration would have to invent intents for every being anyway (the default is
-/// [`BeingIntent::Idle`], which is exactly what a missing map means, but *deciding* that is a
-/// content decision the store must make explicitly, not something a decoder may guess).
+/// 等于 [`STATE_SCHEMA_VERSION`]：intents 映射改变了布局，因此没有兼容的旧版本。
+/// v1 快照是被拒绝而不是迁移，因为迁移反正得为每个 being 虚构 intents（默认是
+/// [`BeingIntent::Idle`]，它正好就是缺失映射的含义，但*决定*这一点是 store 必须显式做出的
+/// 内容决定，不是解码器可以猜的东西）。
 pub const MIN_SUPPORTED_STATE_SCHEMA_VERSION: u32 = STATE_SCHEMA_VERSION;
 
-/// Returns `true` when a snapshot declaring `version` may be decoded as a [`WorldState`].
+/// 当声明为 `version` 的快照可以作为 [`WorldState`] 解码时返回 `true`。
 ///
-/// `false` for v1: see [`STATE_SCHEMA_VERSION`] for why reading v1 bytes with the v2 layout
-/// silently corrupts the later sections instead of failing.
+/// v1 为 `false`：见 [`STATE_SCHEMA_VERSION`]，了解为何用 v2 布局读 v1 字节会静默损坏
+/// 后续分区而不是失败。
 #[must_use]
 pub const fn state_schema_supported(version: u32) -> bool {
     version >= MIN_SUPPORTED_STATE_SCHEMA_VERSION && version <= STATE_SCHEMA_VERSION
@@ -112,25 +103,24 @@ pub const CONTENT_ORIGIN_BUILTIN: u8 = 0;
 /// 世界由用户内容包生成。
 pub const CONTENT_ORIGIN_USER: u8 = 1;
 
-/// Highest climate code defined by the v1 biosphere rules (`0..=14`).
+/// v1 生物圈规则定义的最高气候代码（`0..=14`）。
 ///
-/// The kernel does not enforce this bound: it stores whatever the content layer assigns
-/// so that a future content pack with more climates needs no state migration.
+/// 内核不强制这个上界：它存储内容层赋予的任何值，好让未来拥有更多气候的内容包无需状态迁移。
 pub const CLIMATE_CODE_MAX: u8 = 14;
 
-/// Default number of ticks in one local day.
+/// 一个本地日的默认 tick 数。
 pub const DEFAULT_DAY_LENGTH_TICKS: u32 = 24;
 
-/// Default number of ticks in one local hour.
+/// 一个本地小时的默认 tick 数。
 pub const DEFAULT_TICKS_PER_HOUR: u32 = 1;
 
-/// Default number of local days in one local year.
-pub const DEFAULT_DAYS_PER_YEAR: u16 = 360;
+/// 一个本地年的默认本地日数。
+pub const DEFAULT_DAYS_PER_YEAR: u16 = 365;
 
-/// Returns the default v1 world clock.
+/// 返回默认的 v1 世界时钟。
 ///
-/// The default is one tick per local hour and twenty-four hours per day, so a local day
-/// boundary falls every 24 ticks. It satisfies [`WorldClock::validate`].
+/// 默认每个本地小时一个 tick、每天二十四小时，所以每个 24 tick 落一个本地日边界。
+/// 它满足 [`WorldClock::validate`]。
 pub fn default_clock() -> WorldClock {
     WorldClock {
         day_length_ticks: DEFAULT_DAY_LENGTH_TICKS,
@@ -142,28 +132,28 @@ pub fn default_clock() -> WorldClock {
     }
 }
 
-/// The complete authoritative state of one world.
+/// 一个世界的完整权威状态。
 ///
-/// Field order is the wire format: append only.
+/// 字段顺序即线格式：只增不改。
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct WorldState {
-    /// Identity, seed, logical clock and schema versions.
+    /// 身份、种子、逻辑时钟与 schema 版本。
     pub meta: WorldMeta,
-    /// Planets, regions and locations.
+    /// 行星、区域与地点。
     pub physical: Physical,
-    /// Species roster and biomass stock per species.
+    /// 物种名录与各物种的生物量存量。
     pub ecology: Ecology,
-    /// Resource flows and markets, filled by later jobs.
+    /// 资源流与市场，由后续 job 填充。
     pub economy: Economy,
-    /// The beings that inhabit the world.
+    /// 栖居在这个世界里的 being。
     pub society: Society,
-    /// Settlement, culture and technology, filled by later jobs.
+    /// 聚落、文化与技术，由后续 job 填充。
     pub civilization: Civilization,
-    /// Factions and authority, filled by later jobs.
+    /// 派系与权威，由后续 job 填充。
     pub polity: Polity,
-    /// Committed events and the next sequence number to hand out.
+    /// 已提交的事件与下一个要发放的序号。
     pub narrative: Narrative,
-    /// Kernel bookkeeping that is not world content.
+    /// 不是世界内容的内核记账。
     pub system_state: SystemState,
     /// 世界目录与物质层（JOB-0095 起）。目录是这一世界**实际用到**的定义快照，
     /// 编译进状态而不是运行时读文件：重放不受用户改内容包影响、快照自包含、可审计。
@@ -182,8 +172,8 @@ pub struct WorldState {
     /// 就按内容包 `rules` 段（再退到默认值）生成。两种情况规则来自同一个地方，界面
     /// 上也都显示「用内容包默认」。
     ///
-    /// 带 `serde(default)`：缺省的旧 payload 读作 `None`，不过按布局惯例，SchemaVersion
-    /// 已经因为追加这个字段升了一档，旧 payload 仍会被拒绝，不做猜测。
+    /// 带 `serde(default)`：缺省的旧载荷（payload）读作 `None`，不过按布局惯例，SchemaVersion
+    /// 已经因为追加这个字段升了一档，旧载荷仍会被拒绝，不做猜测。
     #[serde(default)]
     pub world_ruleset: Option<String>,
     /// 这一世界的水文状态：10 km² 流域的逐格土壤水（R4）。
@@ -193,7 +183,7 @@ pub struct WorldState {
     /// 错位解析而不是干净地失败。布局变了，`SchemaVersion::CURRENT` 也随之从 21 升到 22。
     ///
     /// 读写面仍声明为 [`world_domain::StateLens::Physical`]（它的定义原文就含
-    /// hydrology），没有新增 lens：lens 是调度与评审用的粗粒度工具，不是字段镜像。
+    /// hydrology），没有新增视角（lens）：视角是调度与评审用的粗粒度工具，不是字段镜像。
     pub hydro: Hydro,
     /// 这一世界的供水账：水源（子流域）→ 水厂 → 管网 → 用户四段（R6）。
     ///
@@ -205,19 +195,32 @@ pub struct WorldState {
     /// `docs/12` 明确排除的「真实流体」，假造一个没人能验的压力场比不做更糟；「容量与压力
     /// 简化」的正解是「供给 ≤ 需求，缺口显式记账」。
     pub water: crate::water::WaterNet,
+    /// 疾病与医疗的可持久化状态（R29）：谁在免疫、免疫到哪一天。
+    ///
+    /// 追加在 `water` 之后，即第 15 个字段；postcard 按声明顺序编码，所以新段只能
+    /// 排在末尾。布局变了，`SchemaVersion::CURRENT` 从 30 升到 31。
+    pub health: crate::health::Health,
+    /// 舆论与审查的可持久化状态（R52）：每个区域的信任、传言、失真与审查级别。
+    ///
+    /// 追加在 `health` 之后，即第 16 个字段；postcard 按声明顺序编码，所以新段只能排在
+    /// 末尾。布局变了，`SchemaVersion::CURRENT` 从 37 升到 38。
+    ///
+    /// 没有登记过的区域读作中性（信任 5,000、传言 0、失真 0、审查 0），所以空段与
+    /// 「全中性」是同一个世界；默认 28 人世界一年不该写任何一条舆论变更。
+    pub public_opinion: crate::opinion::PublicOpinion,
 }
 
 impl WorldState {
-    /// Returns `true` when `id` names an aggregate that exists in any section.
+    /// 当 `id` 命名了一个存在于某个分区中的聚合体时返回 `true`。
     ///
-    /// Event subjects must be one of these: the kernel refuses to commit an event whose
-    /// subject has no home in the state, which keeps the narrative from dangling.
+    /// 事件主语必须是其中之一：内核拒绝提交主语在状态里没有归宿的事件，
+    /// 这能让叙事不会悬空。
     #[must_use]
     pub fn has_entity(&self, id: EntityId) -> bool {
         // JOB-0118：物质六张表里的东西也是这个世界里的实体。
         //
         // 以前这里只认人物、地点、区域、生态与行星，于是 `Mutation::AppendEvent` 会拒掉
-        // 一切以地块、建筑、田块、畜群、矿脉、载具为 subject 的事件——物质层因此在事件
+        // 一切以地块、建筑、田块、畜群、矿脉、载具为对象（subject）的事件——物质层因此在事件
         // 日志里结构上不存在，器物履历永远查不到东西。六张表都在 `WorldState` 里，
         // 都带 `EntityId`，把它们补进来才是「实体」该有的口径。
         self.material.parcels.contains_key(&id)
@@ -234,39 +237,39 @@ impl WorldState {
             || self.physical.primary_planet == Some(id)
     }
 
-    /// Returns the being with `id`, if it exists.
+    /// 返回 id 为 `id` 的 being（若存在）。
     #[must_use]
     pub fn being(&self, id: EntityId) -> Option<&Being> {
         self.society.beings.get(&id)
     }
 
-    /// Returns the location with `id`, if it exists.
+    /// 返回 id 为 `id` 的地点（若存在）。
     #[must_use]
     pub fn location(&self, id: EntityId) -> Option<&Location> {
         self.physical.locations.get(&id)
     }
 }
 
-/// Identity and version metadata for a world.
+/// 一个世界的身份与版本元数据。
 ///
-/// Field order is the wire format: append only.
+/// 字段顺序即线格式：只增不改。
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct WorldMeta {
-    /// Stable world identity; survives snapshots and migrations.
+    /// 稳定的世界身份；在快照与迁移之后依然保留。
     pub world_id: WorldId,
-    /// Root seed of every deterministic random stream in this world.
+    /// 这个世界里每条确定性随机流的根种子。
     pub world_seed: u64,
-    /// Display name of the world.
+    /// 世界的显示名。
     pub name: String,
-    /// Logical time of the last committed tick.
+    /// 最后一次提交 tick 的逻辑时间。
     pub tick: Tick,
-    /// Monotonic counter of committed snapshots.
+    /// 已提交快照的单调计数器。
     pub revision: Revision,
-    /// Version of the generator that produced the initial world.
+    /// 生成初始世界的生成器版本。
     pub generator_version: GeneratorVersion,
-    /// Version of the content dataset the world was generated from.
+    /// 生成这个世界所用内容数据集的版本。
     pub dataset_version: DatasetVersion,
-    /// Calendar used to translate [`Tick`] into local date and time.
+    /// 用于把 [`Tick`] 换算成本地日期与时间的历法。
     pub clock: WorldClock,
     /// 这一世界由哪一份内容包生成：按文档名排序的规范化 JSON 的 blake3 摘要（JOB-0095）。
     ///
@@ -315,89 +318,215 @@ pub fn calibration_digest() -> [u8; 32] {
     *blake3::hash(&world_hydro::calibration::catalog_encoding()).as_bytes()
 }
 
-/// Planets, regions and locations: everything with a place.
+/// 行星、区域与地点：一切有位置的东西。
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Physical {
-    /// The planet this world slice focuses on, once the generator has placed one.
+    /// 这个世界切片聚焦的行星，在生成器放置了一个之后才有值。
     pub primary_planet: Option<EntityId>,
-    /// Regions keyed by id; iteration order equals id order.
+    /// 按 id 索引的区域；迭代顺序即 id 顺序。
     pub regions: BTreeMap<EntityId, Region>,
-    /// Locations keyed by id; iteration order equals id order.
+    /// 按 id 索引的地点；迭代顺序即 id 顺序。
     pub locations: BTreeMap<EntityId, Location>,
+    /// 按 id 索引的城市；迭代顺序即 id 顺序。R28 追加；R35 起 `City.reference`
+    /// 带坐标与时区，可做当地太阳时间投影。
+    pub cities: BTreeMap<EntityId, City>,
+    /// 这个世界的太阳与月球（R38）。`Celestial::default()` 是现实地球：
+    /// 23.439291° 轴倾角 + 29.530588861 天的月亮。
+    pub celestial: crate::celestial::Celestial,
 }
 
-/// A climate region of the primary planet.
+/// 主行星上的一个气候区域。
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Region {
-    /// Stable identity of the region.
+    /// 区域的稳定身份。
     pub id: EntityId,
-    /// Display name.
+    /// 显示名。
     pub name: String,
-    /// Index into `biosphere.json`'s `climate_codes`, `0..=14` for the v1 dataset.
+    /// `biosphere.json` 的 `climate_codes` 下标，v1 数据集为 `0..=14`。
     pub climate_code: u8,
-    /// Upper bound of food this region can host per day, in grams.
+    /// 这个区域每天能供养的食物上限，单位克。
     pub food_capacity: Grams,
-    /// East-west position on the world grid, in cells.
+    /// 在世界网格上的东西向位置，单位格。
     ///
-    /// `x` is the latitude band the region occupies (`0` is the equatorial band,
-    /// counting poleward) and `y` is how far inland it sits (`0` coast, `1`
-    /// interior, `2` highland). Together they are the only spatial information a
-    /// world carries: the transport network is a Manhattan distance over them, and
-    /// no two regions share a point.
+    /// `x` 是区域所在的纬度带（`0` 为赤道带，向极地计数），`y` 是它距内陆多远
+    /// （`0` 海岸、`1` 内陆、`2` 高地）。合起来就是世界携带的唯一空间信息：
+    /// 运输网络是在它们之上的曼哈顿距离，且没有两个区域共享同一点。
     pub x: u16,
-    /// North-south position on the world grid, in cells. See [`Region::x`].
+    /// 在世界网格上的南北向位置，单位格。见 [`Region::x`]。
     pub y: u16,
 }
 
-/// A place beings can occupy and harvest food from.
+/// being 可以占据并从中采集食物的地方。
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Location {
-    /// Stable identity of the location.
+    /// 地点的稳定身份。
     pub id: EntityId,
-    /// The region that contains this location.
+    /// 包含这个地点的区域。
     pub region: EntityId,
-    /// Display name.
+    /// 显示名。
     pub name: String,
-    /// Food currently available here, in grams.
+    /// 此处当前可用的食物，单位克。
     pub food_stock: Grams,
-    /// Upper bound of [`Location::food_stock`], in grams.
+    /// # 这块土地**一年的谷物产量**，单位公斤（R10 起唯一含义）
+    ///
+    /// 从 R10 起这个字段只有这一个含义。R9 之前它同时被当成「产量速率」和「长期容量」两件
+    /// 事读，同一块地一边算得出 1,644 人的口粮、一边只给 82 个座位。消费者各自求派生量：
+    ///
+    /// | 消费者 | 派生 |
+    /// |---|---|
+    /// | [`crate::systems::agriculture_system`] | 年产量 ÷ 730（一个半模拟日） |
+    /// | [`crate::systems::population_system::capacity_for`] | 年产量 ÷ 73（一人一年的口粮） |
+    /// | 文化档位 / 开市门槛 / 医疗档位 | 年产量本身 |
+    ///
+    /// 它在 `app_api::materialise::food_capacity_of` 里由「面积 × 降水 × 水分利用效率」
+    /// 算出，是 1:1 地球尺度下的**一手推算值**，不是调参结果。
     pub food_capacity: Grams,
-    /// Grams of food regenerated per tick, before harvesting.
+    /// 每个 tick 再生的食物克数，在采集之前。
     pub regen_per_tick: Grams,
 }
 
-/// Species roster and standing biomass.
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
-pub struct Ecology {
-    /// Number of species recorded in [`Ecology::species`].
-    pub species_count: u32,
-    /// Species in insertion order; the generator owns the order and never reshuffles it.
-    pub species: Vec<SpeciesRecord>,
-    /// Standing biomass per species, keyed by the species entity id.
-    pub biomass: BTreeMap<EntityId, Grams>,
+/// 一个城市：区域内的一组地点，带一个可选现实参照（R28）。
+///
+/// 这不是完整行政区划：没有边界、政府、人口普查或独立财政；`locations` 是城市
+/// 覆盖的地点集合，地点本身仍只保留 `region` 一个上级。城市 id 用
+/// [`EntityKind::Settlement`](world_domain::EntityKind::Settlement) 编码，与聚落
+/// 共用实体种类；`name` 是作者命名，不是现实地名。
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct City {
+    /// 城市的稳定身份。
+    pub id: EntityId,
+    /// 城市所在的区域；城市不跨区域。
+    pub region: EntityId,
+    /// 显示名；由生成器按区域名派生，不是现实地名。
+    pub name: String,
+    /// 城市成立的 tick；开局城市为 0。
+    pub founded_tick: Tick,
+    /// 城市覆盖的地点；同一地点只能属于一个城市。
+    pub locations: BTreeSet<EntityId>,
+    /// 可选的现实参照城市：既是「这个城市像哪座真实城市」的标签，也是
+    /// [`crate::astro::city_solar`] 的坐标与时区来源。R35 起参与太阳投影，
+    /// 但仍是 SEEDED 的作者参照（15 个气候代表城市），不是导航坐标，不参与裁决。
+    pub reference: Option<crate::geo::CityReference>,
 }
 
-/// One species entry.
+/// 物种名录与现存生物量。
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Ecology {
+    /// [`Ecology::species`] 中记录的物种数量。
+    pub species_count: u32,
+    /// 按插入顺序排列的物种；顺序由生成器拥有，永不重排。
+    pub species: Vec<SpeciesRecord>,
+    /// 各物种的现存生物量，按物种实体 id 索引。
+    pub biomass: BTreeMap<EntityId, Grams>,
+    /// 各物种的三龄级细分（R49）。**不是权威**：总量永远以 [`Ecology::biomass`] 为准，
+    /// 这里只是最近一次生命通路写下的拆分，缺省读作「全部是成体」。
+    pub cohorts: BTreeMap<EntityId, Cohorts>,
+    /// 各区域的演替成熟度（R49），按区域实体 id 索引。缺省读作 `10_000`（顶极群落），
+    /// 所以没有登记的区域承载能力与 R48 逐位相同。
+    pub succession: BTreeMap<EntityId, Succession>,
+}
+
+/// 一个物种的三龄级生物量（R49）。
+///
+/// 三项之和**允许**与 [`Ecology::biomass`] 相差一次通路的残留：生命通路每 12 tick 用当次
+/// 账本整体重写三条，而 `biomass` 由同一条通路以绝对值写出。任何「把三项相加当作总量」
+/// 的读取都是错的，总量只读 [`Ecology::biomass`]。
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cohorts {
+    /// 幼体：还不能繁殖，捕食优先吃它们。
+    pub juvenile: Grams,
+    /// 成体：唯一能繁殖的一档。
+    pub adult: Grams,
+    /// 老体：不再繁殖，按日自然死亡。
+    pub elder: Grams,
+}
+
+impl Cohorts {
+    /// 把一份生物量整体读作成体。
+    ///
+    /// 这是没有登记时的缺省语义：生成期物种与旧状态都不需要初始化，且「登记前」与
+    /// 「全成体」在世界行为上等价。
+    #[must_use]
+    pub const fn all_adult(biomass: Grams) -> Self {
+        Self {
+            juvenile: Grams::ZERO,
+            adult: biomass,
+            elder: Grams::ZERO,
+        }
+    }
+
+    /// 三项之和。只用于诊断与测试，不作为总量。
+    #[must_use]
+    pub fn total(&self) -> Grams {
+        Grams::new(
+            self.juvenile
+                .get()
+                .saturating_add(self.adult.get())
+                .saturating_add(self.elder.get()),
+        )
+    }
+
+    /// 把三龄级按比例缩放到 `target` 总量，余数给成体。
+    ///
+    /// 生命通路用它把细分重新对齐到权威总量：通路中间可能有出生、杂交与捕食
+    /// 各自改动总量，而细分只在通路末尾统一写一次；不对齐的话误差会一轮一轮累积。
+    /// `target` 为负按 0 处理；三项原本全为 0 时读作「全是成体」。
+    #[must_use]
+    pub fn rescaled(&self, target: Grams) -> Self {
+        let target = target.get().max(0);
+        let total = self.total().get();
+        if total <= 0 {
+            return Self::all_adult(Grams::new(target));
+        }
+        let juvenile = self.juvenile.get().max(0) * target / total;
+        let elder = self.elder.get().max(0) * target / total;
+        // 余数给成体：两次向下取整漏掉的克数都在这里，三项之和因此精确等于 `target`。
+        let adult = (target - juvenile - elder).max(0);
+        Self {
+            juvenile: Grams::new(juvenile),
+            adult: Grams::new(adult),
+            elder: Grams::new(elder),
+        }
+    }
+}
+
+/// 一个区域的演替成熟度（R49）。
+///
+/// 成熟度是慢变量：退化把它**立刻**压到退化允许的上限，恢复按日推进（每天
+/// [`crate::nature::ecology::SUCCESSION_PER_DAY_BP`]）。
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Succession {
+    /// 成熟度，`0..=10_000`，10,000 是顶极群落。
+    pub maturity_bp: i32,
+}
+
+impl Default for Succession {
+    fn default() -> Self {
+        Self {
+            maturity_bp: 10_000,
+        }
+    }
+}
+
+/// 一条物种条目。
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct SpeciesRecord {
-    /// Species entity id.
+    /// 物种实体 id。
     pub id: EntityId,
-    /// Display name.
+    /// 显示名。
     pub name: String,
-    /// Trophic level code assigned by the content layer (`0` producer, `1` herbivore, `2` carnivore).
+    /// 由内容层赋予的营养级代码（`0` 生产者、`1` 食草动物、`2` 食肉动物）。
     pub trophic_code: u8,
 }
 
-/// Stable identifier of a tradeable good.
+/// 一种可交易货物的稳定标识符。
 ///
-/// The code is a small integer, not a string: `postcard` can round-trip a `u16` but a
-/// `&'static str` cannot be *deserialised* into the `'static` lifetime a state field would
-/// need, and a `String` per ledger row would put a heap allocation in the hot path of every
-/// snapshot. The integer is therefore the persisted identity and
-/// [`crate::economy::GoodSpec::code`] is the stable name — `0` is `grain`, `1` is `meal`.
+/// 代码是一个小整数而不是字符串：`postcard` 能往返一个 `u16`，但 `&'static str` 无法被
+/// *反序列化*成状态字段所需的 `'static` 生命周期，而每条账本行一个 `String` 会把一次堆分配
+/// 放进每次快照的热路径里。因此整数是持久身份，[`crate::economy::GoodSpec::code`] 是稳定
+/// 名称——`0` 是 `grain`，`1` 是 `meal`。
 ///
-/// Codes are append-only for the same reason state fields are: `0` and `1` keep their meaning
-/// forever, new goods take new numbers.
+/// 代码与状态字段同理只增不改：`0` 与 `1` 永远保持其含义，新货物取新数字。
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[serde(transparent)]
 pub struct GoodId(u16);
@@ -456,34 +585,34 @@ impl GoodId {
     /// 木炭（code `25`）。
     pub const CHARCOAL: Self = Self(25);
 
-    /// Clay dug out of a riverbank or a field (JOB-0098).
+    /// 从河岸或田里挖出的黏土（JOB-0098）。
     pub const CLAY: Self = Self(26);
 
-    /// Straw and reeds for thatch (JOB-0098).
+    /// 用于茅草顶的稻草与芦苇（JOB-0098）。
     pub const THATCH: Self = Self(27);
-    /// Number of goods the kernel itself defines; every other code is either a user-defined
-    /// good (code `>= BUILTIN_LIMIT`) or unknown to the kernel.
+    /// 内核自身定义的货物数量；其它任何代码要么是用户自定义货物
+    /// （代码 `>= BUILTIN_LIMIT`），要么是内核未知的货物。
     ///
     /// JOB-0094（CAP-040）：`2` → `26`。内置货语义永不变，用户自定义的货从
     /// [`GoodId::USER_LIMIT`] 起另开一段区间，所以“内置扩充”与“用户自定义”两件事互不干扰。
     pub const COUNT: u16 = 28;
 
-    /// First code reserved for user-defined goods (content packs, JOB-0095 起）。
+    /// 保留给用户自定义货物的第一个代码（内容包，JOB-0095 起）。
     pub const USER_LIMIT: u16 = 1_000;
 
-    /// Builds a good id from its persisted code.
+    /// 从持久代码构造一个货物 id。
     #[must_use]
     pub const fn new(code: u16) -> Self {
         Self(code)
     }
 
-    /// The persisted code.
+    /// 持久代码。
     #[must_use]
     pub const fn code(self) -> u16 {
         self.0
     }
 
-    /// Returns `true` when [`crate::economy`] has a specification for this code.
+    /// 当 [`crate::economy`] 拥有此代码的规格时返回 `true`。
     ///
     /// 内置货与用户货都算「已知」；内核规格表 [`crate::economy::GOODS`] 只覆盖内置那 26 条，
     /// 用户货的规格来自世界目录（JOB-0095）。
@@ -492,16 +621,16 @@ impl GoodId {
         self.0 < Self::COUNT || self.0 >= Self::USER_LIMIT
     }
 
-    /// Returns `true` when this code belongs to the built-in range (`0 .. COUNT`).
+    /// 当此代码属于内置区间（`0 .. COUNT`）时返回 `true`。
     #[must_use]
     pub const fn is_builtin(self) -> bool {
         self.0 < Self::COUNT
     }
 }
 
-/// Stable identifier of a transformation rule.
+/// 一条转化规则的稳定标识符。
 ///
-/// Persisted as an integer for the same reason as [`GoodId`]; see that type.
+/// 出于与 [`GoodId`] 相同的原因以整数持久化；见那个类型。
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[serde(transparent)]
 pub struct RecipeId(u16);
@@ -540,46 +669,43 @@ impl RecipeId {
     /// 烧炭（code `15`）。
     pub const CHARCOAL_BURNING: Self = Self(15);
 
-    /// Builds a recipe id from its persisted code.
+    /// 从持久代码构造一个配方 id。
     #[must_use]
     pub const fn new(code: u16) -> Self {
         Self(code)
     }
 
-    /// The persisted code.
+    /// 持久代码。
     #[must_use]
     pub const fn code(self) -> u16 {
         self.0
     }
 }
 
-/// One location's ledger for one good.
+/// 某个地点对某一种货物的账本。
 ///
-/// `produced_last` and `consumed_last` are the flows **since the last settlement**, not running
-/// totals. Several systems write the same ledger inside one tick — agriculture adds grain,
-/// production mills it, consumption eats it — and each of them *adds* to the flow it owns
-/// rather than overwriting the other's. [`crate::systems::MarketSystem`] then taxes the window
-/// and zeroes both flows once it has priced them, which is what makes the pair a settlement
-/// window instead of a per-writer scratch value: a reporter can say "this location ate 40 g
-/// since the last price tick" without diffing snapshots.
+/// `produced_last` 与 `consumed_last` 是**自上次结算以来**的流量，不是累计总量。
+/// 一个 tick 内有多个系统写同一本账——农业加粮、生产磨粉、消费吃掉——每个系统都*累加*
+/// 自己那笔流量，而不是覆盖别人的。随后 [`crate::systems::MarketSystem`] 对这个窗口征税，
+/// 一旦定价就把两笔流量清零，正是这一点让这一对值成为一个结算窗口，而不是每个写者各留的
+/// 临时值：报告者可以说「自上次定价 tick 以来这个地点吃掉了 40 克」，而无需比对快照。
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GoodLedger {
-    /// Grams on hand.
+    /// 手上的克数。
     pub stock: Grams,
-    /// Grams produced into this ledger since the last settlement.
+    /// 自上次结算以来产出进这本账的克数。
     pub produced_last: Grams,
-    /// Grams taken out of this ledger since the last settlement.
+    /// 自上次结算以来从这本账取出的克数。
     pub consumed_last: Grams,
-    /// Last quoted price of one gram, in [`Money`] minor units.
+    /// 一克的上次报价，以 [`Money`] 最小单位计。
     pub price: Money,
 }
 
 impl Default for GoodLedger {
-    /// An empty ledger with no stock, no flows and no quote. The absent quote is deliberately
-    /// `Money::ZERO` rather than a band member: zero means "never quoted", and
-    /// [`crate::economy::next_price`] prices a never-quoted good at the outright target instead
-    /// of stepping it, so the first tick a good appears it is priced correctly rather than
-    /// creeping up from a floor that was never a real price.
+    /// 一本空账：无库存、无流量、无报价。缺省报价刻意取 `Money::ZERO` 而不是价格带内的
+    /// 某个成员：零表示「从未报价」，而 [`crate::economy::next_price`] 会直接把从未报价的
+    /// 货物定到目标价，而不是逐步爬升，所以一种货物出现的第一个 tick 就被正确定价，
+    /// 而不是从一个从来不是真实价格的地板价慢慢往上爬。
     fn default() -> Self {
         Self {
             stock: Grams::ZERO,
@@ -590,22 +716,22 @@ impl Default for GoodLedger {
     }
 }
 
-/// A place where goods are held and priced.
+/// 一个保管货物并为其定价的地方。
 ///
-/// The map key in [`Economy::markets`] is the market's [`Market::location`], so a market is
-/// exactly "the trade post of one location" and needs no id of its own.
+/// [`Economy::markets`] 中的映射键就是市场的 [`Market::location`]，所以一个市场恰好是
+/// 「某个地点的交易站」，无需自己的 id。
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Market {
-    /// The location this market sits on; equal to its key in [`Economy::markets`].
+    /// 这个市场所在的地点；等于它在 [`Economy::markets`] 中的键。
     pub location: EntityId,
-    /// Ledger per good held here.
+    /// 此处持有的每种货物的账本。
     pub goods: BTreeMap<GoodId, GoodLedger>,
-    /// Tax levied on trade value, in basis points of the transaction.
+    /// 对交易价值征收的税，以交易额的基点计。
     pub tax_bp: BasisPoints,
     /// 这个市场是哪一刻由开设规则正式挂牌的，`None` 表示账本已经存在但还没挂牌。
     ///
     /// [`STATE_SCHEMA_VERSION`] `8` 追加（CAP-044）。在它之前，市场是"某条流量第一次落到
-    /// 某个 location"的副作用：`SetGoodStock` 落库时 applier 顺手 `or_insert_with` 出一个
+    /// 某个地点（location）"的副作用：`SetGoodStock` 落库时应用方顺手 `or_insert_with` 出一个
     /// [`Market`]，于是"有没有市场"这件事从来没有被任何规则决定过。
     ///
     /// 现在两个事实分开记：账本可以在挂牌之前就存在（粮仓先有粮），而"这是一个市场"
@@ -616,7 +742,7 @@ pub struct Market {
 }
 
 impl Market {
-    /// Creates an empty market at `location` paying [`crate::economy::DEFAULT_TAX_BP`] tax.
+    /// 在 `location` 创建一个按 [`crate::economy::DEFAULT_TAX_BP`] 征税的空市场。
     ///
     /// 建出来的市场**没有挂牌**（[`Market::chartered_at`] 是 `None`）：账本先有，制度后到。
     #[must_use]
@@ -624,9 +750,9 @@ impl Market {
         Self::with_tax(location, crate::economy::DEFAULT_TAX_BP)
     }
 
-    /// Creates an empty market at `location` paying `tax_bp`.
+    /// 在 `location` 创建一个按 `tax_bp` 征税的空市场。
     ///
-    /// 世界自己的税率在 [`WorldState::rules`] 里（JOB-0114）：applier 用这条入口把内容包
+    /// 世界自己的税率在 [`WorldState::rules`] 里（JOB-0114）：应用方用这条入口把内容包
     /// 给的税率写进新市场，而不是永远写死默认税率。
     #[must_use]
     pub fn with_tax(location: EntityId, tax_bp: BasisPoints) -> Self {
@@ -639,33 +765,32 @@ impl Market {
     }
 }
 
-/// A transformation rule: grams in, grams out, some labour, some time.
+/// 一条转化规则：克进、克出，一些工时，一些时间。
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Recipe {
-    /// Stable identity of the rule.
+    /// 规则的稳定身份。
     pub id: RecipeId,
-    /// Goods consumed per batch.
+    /// 每批消耗的货物。
     pub inputs: Vec<(GoodId, Grams)>,
-    /// The good produced per batch, and how much of it.
+    /// 每批产出的货物，以及多少量。
     pub output: (GoodId, Grams),
-    /// Workers one batch occupies.
+    /// 一批占用的工人数。
     pub labour: u32,
-    /// Ticks one batch takes; [`crate::systems::production_system`] runs batches that fit in
-    /// its own cadence.
+    /// 一批所需的 tick 数；[`crate::systems::production_system`] 只运行能契合自身节奏的一批。
     pub per_ticks: u32,
 }
 
-/// Resource flows and markets.
+/// 资源流与市场。
 ///
-/// `schema_version` stays the first field (it was the only one), and the new fields are
-/// appended, so a v2-v2 byte stream keeps its prefix.
+/// `schema_version` 仍是第一个字段（它曾是唯一的字段），新字段追加在后，
+/// 所以 v2-v2 字节流保持它的前缀。
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Economy {
-    /// Schema version of this section.
+    /// 本分区的 schema 版本。
     pub schema_version: SchemaVersion,
-    /// Every market in the world, keyed by the location it sits on.
+    /// 世界里的每个市场，按其所在地点索引。
     pub markets: BTreeMap<EntityId, Market>,
-    /// The transformation rules this world runs.
+    /// 这个世界运行的转化规则。
     pub recipes: Vec<Recipe>,
     /// 每个人的钱包，键是 being id，值是他手头还剩下的货币。
     ///
@@ -684,13 +809,12 @@ pub struct Economy {
 }
 
 impl Default for Economy {
-    /// Seeds [`Economy::recipes`] from [`crate::economy::default_recipes`].
+    /// 从 [`crate::economy::default_recipes`] 播种 [`Economy::recipes`]。
     ///
-    /// The recipe table is content, but there is no mutation that inserts a recipe, so the
-    /// table has to arrive with the state rather than be written into it by a system. A state
-    /// built by a loader that yields an empty `recipes` vector is a world with no industry, and
-    /// [`crate::systems::production_system`] then produces nothing — a deliberate, silent
-    /// non-failure rather than a panic.
+    /// 配方表是内容，但没有任何变更能插入一条配方，所以这张表必须随状态一起到来，而不是
+    /// 由某个系统写进去。一个由产出空 `recipes` 向量的加载器建出来的状态，是一个没有工业的
+    /// 世界，[`crate::systems::production_system`] 于是什么也不生产——这是一次刻意、静默的
+    /// 非失败，而不是恐慌（panic）。
     fn default() -> Self {
         Self {
             schema_version: SchemaVersion::CURRENT,
@@ -701,19 +825,17 @@ impl Default for Economy {
     }
 }
 
-/// The intelligent inhabitants of the world.
+/// 世界上的智慧居民。
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Society {
-    /// Beings keyed by id; iteration order equals id order.
+    /// 按 id 索引的 being；迭代顺序即 id 顺序。
     ///
-    /// # Records are never removed
+    /// # 记录永不删除
     ///
-    /// A being's record stays in this map for the life of the world. Death is
-    /// [`Being::alive`]` = false`, never a `remove`. That is what lets the next birth id be
-    /// *derived* instead of stored: the highest key in the map is the highest id ever issued,
-    /// so [`crate::society::next_being_id`] can read it straight off the map. Removing a record
-    /// would let its id be handed out a second time and a replay would diverge from the run it
-    /// repeats.
+    /// 一个 being 的记录会在这个映射里待一辈子。死亡是 [`Being::alive`]` = false`，
+    /// 从不 `remove`。正因如此，下一个出生 id 才能被*派生*而不是存储：映射里最大的键就是
+    /// 曾经发放过的最大 id，于是 [`crate::society::next_being_id`] 能直接从映射读出它。
+    /// 删除记录会让它的 id 被第二次发放，重放就会偏离它所重复的那次运行。
     ///
     /// # 谁可以写 `alive`
     ///
@@ -723,79 +845,72 @@ pub struct Society {
     /// | 系统 | 死法 |
     /// |---|---|
     /// | [`crate::systems::needs_system`] | 饥饿 |
-    /// | [`crate::systems::aging_system`] | 寿终 |
+    /// | [`crate::systems::aging_system`] | 寿终、SEIR 病死（`Disease`，消费 `seir.died`） |
     /// | [`crate::systems::war_system`] | 战死 |
     /// | [`crate::systems::exploration_system`] | 探险 |
     ///
     /// 这段注释此前写着「needs_system 独占该写入，别的系统不得杀死 being」，那是错的：
-    /// 后三处都在各自 `#[cfg(test)]` 之上，是真生产路径。要加新的死法（例如 R7a 的
-    /// SEIR 病死），照这四处的样子发同一条变更即可，不需要新通道。
+    /// 后三处都在各自 `#[cfg(test)]` 之上，是真生产路径。R23 没有把 SEIR 变成第五个
+    /// 死亡写者，而是让已有的 `AgingSystem` 在下一个日界消费 `seir.died`；这样
+    /// `seir` 仍然是 facts-only。要加新的死法，照这四处的样子发同一条变更即可，
+    /// 不需要新通道。
     pub beings: BTreeMap<EntityId, Being>,
-    /// What each being is trying to do, keyed by being id.
+    /// 每个 being 想做什么，按 being id 索引。
     ///
-    /// Added in [`STATE_SCHEMA_VERSION`] `2`; the field is *appended*, which is why the
-    /// [`Being`] record itself needed no change. A missing entry means
-    /// [`BeingIntent::Idle`]: intent is an input to the systems, and "no intent submitted"
-    /// is indistinguishable from "standing still", so absent and idle are the same value and
-    /// the map only ever stores intents that were actually written.
+    /// 于 [`STATE_SCHEMA_VERSION`] `2` 追加；该字段是*追加*的，所以 [`Being`] 记录本身
+    /// 无需改动。缺席条目表示 [`BeingIntent::Idle`]：意图是系统的输入，而「没有提交意图」
+    /// 与「原地不动」无法区分，所以缺席与空闲是同一个值，映射只存真正写过的意图。
     ///
-    /// Only two channels may write this map: the proposal intake
-    /// ([`crate::proposal::SYSTEM_PROPOSAL_INTAKE`]) and the cognition system
-    /// ([`crate::systems::cognition_system::SYSTEM_ID`]). Simulation systems only read it. See
-    /// [`crate::change::Mutation::SetBeingIntent`].
+    /// 只有两条通道可以写这个映射：proposal 接收端
+    /// （[`crate::proposal::SYSTEM_PROPOSAL_INTAKE`]）与认知系统
+    /// （[`crate::systems::cognition_system::SYSTEM_ID`]）。模拟系统只读它。见
+    /// [`crate::change::Mutation::SetBeingIntent`]。
     ///
-    /// Both writers exist because a world has to work with and without a model: the
-    /// intake lands what `world-ai` proposed, and cognition fills in for every being the
-    /// model did not speak for. The rule that keeps them from fighting — "whoever writes
-    /// first this tick wins, and [`Society::intents_decided_at`] records that" — is
-    /// enforced by both writers, not by the type of this map.
+    /// 两个写者都存在，是因为世界必须在有模型和无模型时都能运转：接收端落地 `world-ai`
+    /// 提出的内容，认知系统为模型没有发声的每个 being 补齐。让它们不打架的规则——
+    /// 「本 tick 先写者赢，[`Society::intents_decided_at`] 记录这一点」——由两个写者
+    /// 共同执行，而不是靠这个映射的类型。
     ///
-    /// # Wire format
+    /// # 线格式
     ///
-    /// [`BeingIntent`] deliberately has no serde implementation in `world-domain` (that crate
-    /// has no serializer dependency), so this field is encoded as a
-    /// `BTreeMap<EntityId, u8>` of [`BeingIntent::code`] values — the *same* code the frozen
-    /// 18-byte `being_action` payload uses, so intent numbers have exactly one definition.
-    /// The `with` functions below do that mapping and nothing else.
+    /// [`BeingIntent`] 刻意在 `world-domain` 里没有 serde 实现（那个 crate 没有序列化依赖），
+    /// 所以这个字段被编码成 [`BeingIntent::code`] 值的 `BTreeMap<EntityId, u8>`——
+    /// 就是冻结的 18 字节 `being_action` 载荷所用的*同一个* code，于是意图编号只有一个定义。
+    /// 下面的 `with` 函数只做这个映射，别的什么都不做。
     #[serde(
         serialize_with = "serialize_intents",
         deserialize_with = "deserialize_intents"
     )]
     pub intents: BTreeMap<EntityId, BeingIntent>,
-    /// Factions keyed by id; iteration order equals id order.
+    /// 按 id 索引的派系；迭代顺序即 id 顺序。
     ///
-    /// Added in [`STATE_SCHEMA_VERSION`] `4`. The map is *appended* after [`Society::intents`]
-    /// so the postcard layout of a world that has no factions is the old layout plus one
-    /// zero-length map.
+    /// 于 [`STATE_SCHEMA_VERSION`] `4` 追加。这个映射*追加*在 [`Society::intents`] 之后，
+    /// 所以一个没有派系的世界，其 postcard 布局就是旧布局加一个零长度映射。
     ///
-    /// Membership has no table of its own: a being's faction is a pure function of the two
-    /// ids (see [`crate::society::partition_members`]), which is what keeps [`Being`]
-    /// untouched. Writing this map is reserved to
-    /// [`crate::change::Mutation::AddFaction`].
+    /// 成员关系没有自己的表：一个 being 的派系是两个 id 的纯函数
+    /// （见 [`crate::society::partition_members`]），这正是让 [`Being`] 保持不改的原因。
+    /// 写这个映射保留给 [`crate::change::Mutation::AddFaction`]。
     pub factions: BTreeMap<EntityId, Faction>,
-    /// The last tick on which a written intent was chosen for each being.
+    /// 每个 being 的已写意图最后一次被选定的 tick。
     ///
-    /// Added in [`STATE_SCHEMA_VERSION`] `5`. This is the *who already spoke this tick*
-    /// ledger, and it is what makes two intent authors safe in one tick:
+    /// 于 [`STATE_SCHEMA_VERSION`] `5` 追加。这是*本 tick 谁已经发过声*的账本，
+    /// 正是它让两个意图作者在同一个 tick 里安全共存：
     ///
-    /// * [`crate::systems::cognition_system`] decides only for a being whose entry is not
-    ///   already the current tick, so a model proposal that landed earlier the same tick is
-    ///   never overwritten;
-    /// * an entry from an *earlier* tick does not protect anything, so a stale intent from
-    ///   tick `N` is replaced on tick `N + 1` instead of living forever.
+    /// * [`crate::systems::cognition_system`] 只为一个条目还不是当前 tick 的 being 做决定，
+    ///   所以同一个 tick 里更早落地的模型 proposal 永远不会被覆盖；
+    /// * 来自*更早*tick 的条目不保护任何东西，所以 tick `N` 的陈旧意图会在 tick `N + 1`
+    ///   被替换，而不是永远存活下去。
     ///
-    /// Both halves are load-bearing and both have a regression test in
-    /// `tests/cognition.rs`. The map is written by
-    /// [`crate::change::Mutation::SetBeingIntent`] whenever that mutation lands — by either
-    /// channel — so "an intent was written this tick" is one fact in one place rather than
-    /// an agreement between two systems.
+    /// 两半都承重，且都在 `tests/cognition.rs` 里有回归测试。这个映射由
+    /// [`crate::change::Mutation::SetBeingIntent`] 在每次该变更落地时写入——无论哪条通道——
+    /// 所以「本 tick 写过意图」是一个地方的一个事实，而不是两个系统之间的约定。
     ///
-    /// Missing entry means "never decided" (`Tick::ZERO` is not used as a sentinel: a being
-    /// decided on tick `0` must be distinguishable from one never decided).
+    /// 缺席条目表示「从未决定」（`Tick::ZERO` 不被用作哨兵：在 tick `0` 决定过的 being
+    /// 必须能与从未决定过的区分开）。
     pub intents_decided_at: BTreeMap<EntityId, Tick>,
     /// 每个人的职业、工作地点、住所与手艺，按人 id 索引。
     ///
-    /// Added in [`STATE_SCHEMA_VERSION`] `12`（JOB-0097）。和 [`Society::intents`] 同一个
+    /// [`STATE_SCHEMA_VERSION`] `12` 追加（JOB-0097）。和 [`Society::intents`] 同一个
     /// 做法：**不往 [`Being`] 上加字段**，而是把新事实放成一张同位表。缺席等于
     /// [`crate::labour::Role::default`]，也就是没职业、没工作地点、没住所、技能为零，
     /// 所以旧世界的表是空的，读出来就是所有人都在待业。
@@ -805,7 +920,7 @@ pub struct Society {
     pub roles: BTreeMap<EntityId, crate::labour::Role>,
     /// 每个人的年龄与寿数，按人 id 索引。
     ///
-    /// Added in [`STATE_SCHEMA_VERSION`] `14`（JOB-0101）。和 [`Society::roles`] 同一个做法：
+    /// [`STATE_SCHEMA_VERSION`] `14` 追加（JOB-0101）。和 [`Society::roles`] 同一个做法：
     /// 不往 [`Being`] 上加字段，而是放一张同位表。缺席等于没登记过年龄，读出来是
     /// [`crate::aging::Life::default`]（零岁、寿数取上限），而「算不算育龄、能不能上工」
     /// 对缺席的人是按成年人算的，免得一开局谁都不能生育。
@@ -813,30 +928,63 @@ pub struct Society {
     /// 写这个表的只有 [`crate::systems::aging_system`]，通道见
     /// [`crate::change::Mutation::SetBeingLife`]。
     pub lives: BTreeMap<EntityId, crate::aging::Life>,
+    /// 每个人的出生事实：出生日、时、分、四柱、性别、父母与祖德，按人 id 索引。
+    ///
+    /// [`STATE_SCHEMA_VERSION`] `26` 追加（R19）；R22（`27`）给同一张表的 `BirthRecord`
+    /// 末尾追加了 `household_id`（出生户号）。和 [`Society::lives`] 同一个做法：
+    /// 不往 [`Being`] 上加字段，而是放一张同位表。缺席表示没有出生记录——旧世界、
+    /// 旧测试或尚未登记的路径；生产世界在物化/出生时写入，缺席不再被当作“先天”。
+    ///
+    /// 写这个表的只有 [`crate::systems::population_system`]（新生儿，同 tick 与
+    /// `AddBeing` 一起提交）和 `app-api` 的物化（开局既有居民）。通道见
+    /// [`crate::change::Mutation::SetBeingBirth`]。
+    pub births: BTreeMap<EntityId, crate::birth::BirthRecord>,
+    /// 出生户实体 v1，按户号索引。
+    ///
+    /// [`STATE_SCHEMA_VERSION`] `28` 追加（R26）。R22/R24 的户只存在
+    /// `BirthRecord.household_id` 与只读摘要里；R26 把户变成真实成员表：
+    /// [`crate::birth::Household`] 记录成立 tick 与成员（含死者）。它仍不是
+    /// `Household` 的完整家庭模型——户主、住址、婚姻、抚养与继承仍是 OPEN-45。
+    ///
+    /// 写这个表的只有 `app-api` 的开局分户与 [`crate::change::Mutation::SetBeingBirth`]
+    /// 落地时的新生儿入籍；不新增户命令。
+    pub households: BTreeMap<u32, crate::birth::Household>,
+    /// 异性婚姻 v1，按婚姻号索引。
+    ///
+    /// [`STATE_SCHEMA_VERSION`] `29` 追加（R27）。只有
+    /// [`crate::systems::family_system`] 形成婚姻、[`crate::systems::aging_system`]
+    /// 在配偶死亡时结束婚姻；没有离婚、再婚或一夫多妻。`Marriage` 不是
+    /// `politics::diplomacy` 的派系联姻。
+    pub marriages: BTreeMap<u32, crate::family::Marriage>,
+    /// 未成年人监护关系：被监护人 → 监护人。
+    ///
+    /// [`STATE_SCHEMA_VERSION`] `29` 追加（R27）。由 `family_system` 指定与清理，
+    /// 只指向同户成年人；缺席表示没有监护人，不表示没有父母。
+    pub guardians: BTreeMap<EntityId, EntityId>,
 }
 
 impl Society {
-    /// Returns the intent of `id`, defaulting to [`BeingIntent::Idle`] when none was written.
+    /// 返回 `id` 的意图，未写过时默认 [`BeingIntent::Idle`]。
     ///
-    /// Systems must go through this accessor rather than the map directly, so that "no
-    /// intent" and "explicitly idle" can never diverge in behaviour.
+    /// 系统必须走这个访问器而不是直接读映射，好让「没有意图」与「显式空闲」在行为上
+    /// 永不出现分歧。
     #[must_use]
     pub fn intent_of(&self, id: EntityId) -> BeingIntent {
         self.intents.get(&id).copied().unwrap_or(BeingIntent::Idle)
     }
 
-    /// Returns the tick on which `id`'s current intent was chosen, or `None` if never.
+    /// 返回 `id` 当前意图被选定的 tick，若从未则返回 `None`。
     ///
-    /// [`crate::systems::cognition_system`] compares this against the tick it is running
-    /// for: equal means "somebody already decided for this being this tick", so it must not
-    /// decide again. See [`Society::intents_decided_at`].
+    /// [`crate::systems::cognition_system`] 拿它和正在运行的 tick 比较：相等意味着
+    /// 「本 tick 已经有人为这个 being 做过决定」，于是不得再次决定。
+    /// 见 [`Society::intents_decided_at`]。
     #[must_use]
     pub fn intent_decided_at(&self, id: EntityId) -> Option<Tick> {
         self.intents_decided_at.get(&id).copied()
     }
 }
 
-/// Serializes [`Society::intents`] as a map of raw intent codes.
+/// 把 [`Society::intents`] 序列化为原始意图代码的映射。
 fn serialize_intents<S: serde::Serializer>(
     intents: &BTreeMap<EntityId, BeingIntent>,
     serializer: S,
@@ -848,7 +996,7 @@ fn serialize_intents<S: serde::Serializer>(
     Serialize::serialize(&codes, serializer)
 }
 
-/// Deserializes [`Society::intents`] from raw intent codes, rejecting unregistered ones.
+/// 从原始意图代码反序列化 [`Society::intents`]，拒绝未登记的代码。
 fn deserialize_intents<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> Result<BTreeMap<EntityId, BeingIntent>, D::Error> {
@@ -865,46 +1013,45 @@ fn deserialize_intents<'de, D: serde::Deserializer<'de>>(
         .collect()
 }
 
-/// One being: the unit a player can talk to and a system can starve.
+/// 一个 being：玩家可以对话、系统可以饿死的单位。
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Being {
-    /// Stable identity of the being.
+    /// being 的稳定身份。
     pub id: EntityId,
-    /// Display name.
+    /// 显示名。
     pub name: String,
-    /// The location the being currently occupies.
+    /// being 当前占据的地点。
     pub location: EntityId,
-    /// Hunger in basis points, `0` fed … `10_000` starving.
+    /// 饥饿度，以基点计，`0` 吃饱 … `10_000` 濒死。
     pub hunger: BasisPoints,
-    /// Energy in basis points, `0` exhausted … `10_000` rested.
+    /// 精力，以基点计，`0` 精疲力竭 … `10_000` 休整充足。
     pub energy: BasisPoints,
-    /// Whether the being is still alive; dead beings are kept for history.
+    /// being 是否仍活着；死者保留作历史。
     pub alive: bool,
 }
 
-/// Settlements, culture and technology.
+/// 聚落、文化与技术。
 ///
-/// Minimal in this slice; later jobs append fields (never reorder them).
+/// 在这个切片里是最小实现；后续 job 追加字段（绝不重排它们）。
 ///
-/// Added in [`STATE_SCHEMA_VERSION`] `4`: the section stopped being "just a version" and
-/// gained the three facts this batch makes load-bearing. Field order *is* postcard order, so
-/// the new fields are appended after `schema_version` and never reordered.
+/// 于 [`STATE_SCHEMA_VERSION`] `4` 追加：这个分区不再「只是一个版本」，而获得了本批
+/// 使其承重的三个事实。字段顺序*就是* postcard 顺序，所以新字段追加在 `schema_version`
+/// 之后，且绝不重排。
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Civilization {
-    /// Schema version of this section.
+    /// 本分区的 schema 版本。
     pub schema_version: SchemaVersion,
-    /// The stage the civilization has reached; only ever moves forward.
+    /// 文明已达到的阶段；只前进，不后退。
     ///
-    /// See [`crate::society::CivilizationStage`] and
-    /// [`crate::change::Mutation::SetCivilizationStage`].
+    /// 见 [`crate::society::CivilizationStage`] 与
+    /// [`crate::change::Mutation::SetCivilizationStage`]。
     pub stage: CivilizationStage,
-    /// The tick the current `stage` was entered at.
+    /// 进入当前 `stage` 的 tick。
     pub stage_since: Tick,
-    /// Every technology the world has discovered.
+    /// 世界已发现的每一项技术。
     ///
-    /// A [`BTreeSet`], not a list: "is it known" is the only question anyone asks, and
-    /// duplicate or reordered entries would make the state hash unstable. The set is
-    /// prefix-closed over [`TechNode::ALL`] by construction — the applier rejects a jump.
+    /// 是 [`BTreeSet`] 而不是列表：「是否已知」是唯一会被问到的问题，而重复或重排的条目
+    /// 会让状态哈希不稳定。这个集合在构造上对 [`TechNode::ALL`] 前缀封闭——应用方拒绝跳跃。
     pub discovered: BTreeSet<TechNode>,
 }
 
@@ -919,97 +1066,171 @@ impl Default for Civilization {
     }
 }
 
-/// Factions, offices and authority.
+/// 派系、官职与权威。
 ///
-/// `schema_version` stays first; later jobs append fields (never reorder them).
+/// `schema_version` 保持在最前；后续 job 追加字段（绝不重排它们）。
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Polity {
-    /// Schema version of this section.
+    /// 本分区的 schema 版本。
     pub schema_version: SchemaVersion,
-    /// Money the authority has collected and not yet spent.
+    /// 权威已征收但尚未花掉的货币。
     ///
-    /// Filled by [`crate::systems::market_system`] out of the tax it levies on trade value;
+    /// 由 [`crate::systems::market_system`] 从它对交易价值征收的税里填充；
     /// 从 CAP-044 起它也不再是只进不出：同一个系统会把税金的一部分作为工资发还给市场所在
     /// 地的居民（进 [`Economy::purses`]），买粮的人再把货款付回这里。
     ///
     /// 所以国库不再是唯一持有货币的地方，但仍是唯一的公共账户：一笔买卖在这个切片里是
     /// "粮换钱"，买方付货款、市场按成交额抽税，两者都记在这里。
     pub treasury: Money,
+    /// 政权的合法性，以基点计，`0` 完全失去正当性 … `10_000` 完全正当。
+    ///
+    /// R51 追加。由 `PolitySystem` 每日更新：向 5,000 回归，饥饿率、税负与财政余力各扣/
+    /// 加一部分；`treasury_grant` 落地时 +100。这是作者设定的刻度，不是民调或选举结果。
+    pub legitimacy_bp: u32,
+    /// 税收遵从率，以基点计：市场抽税时乘它。
+    ///
+    /// R51 追加。由合法性派生（`5_000 + legitimacy/2`）：合法性 0 时只收得上一半的税，
+    /// 10,000 时全额征收。
+    pub tax_compliance_bp: u32,
+    /// 动荡度，以基点计，`0` 平静 … `10_000` 全面失控。
+    ///
+    /// R51 追加。由合法性派生（`(10_000 - legitimacy) * 3 / 5`），是本轮唯一的纯观测量：
+    /// 没有系统读它，只给人看。
+    pub unrest_bp: u32,
+    /// 上一个世界日界时的国库余额。
+    ///
+    /// R51 追加。`PolitySystem` 每个世界日跑一次：读当前 `treasury` 与这个基准相减，得到
+    /// 「昨天国库净变化」——它既是税入与其它公共收入的合计，也已经扣掉了当天的支出。
+    /// 这个差值只用来判断「国库还能撑几天」，不是第二个账本；每天结束时基准被更新成
+    /// 当时的 `treasury`。
+    pub treasury_at_last_day: Money,
 }
 
 impl Default for Polity {
     fn default() -> Self {
+        let legitimacy_bp = crate::politics::legitimacy::NEUTRAL_LEGITIMACY_BP;
         Self {
             schema_version: SchemaVersion::CURRENT,
             treasury: Money::ZERO,
+            legitimacy_bp,
+            tax_compliance_bp: crate::politics::legitimacy::compliance_for(legitimacy_bp),
+            unrest_bp: crate::politics::legitimacy::unrest_for(legitimacy_bp),
+            treasury_at_last_day: Money::ZERO,
         }
     }
 }
 
-/// Committed events and the next sequence number.
+/// 已提交的事件与下一个序号。
 ///
-/// Events are append-only facts: nothing may rewrite or remove an entry, and the only
-/// supported way to add one is [`crate::change::Mutation::AppendEvent`] through
-/// [`crate::applier::apply`].
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+/// 事件是只增不改的事实：任何东西都不得重写或删除条目，唯一受支持的添加方式是通过
+/// [`crate::applier::apply`] 发 [`crate::change::Mutation::AppendEvent`]。
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Narrative {
-    /// Committed events in ascending [`EventSequence`] order.
+    /// 按 [`EventSequence`] 升序排列的已提交事件。
     pub events: Vec<EventEnvelope>,
-    /// Sequence number the next appended event will receive.
+    /// 下一个被追加事件将获得的序号。
     pub next_sequence: EventSequence,
-    /// One mind per being: memories, mood and goal.
+    /// 每个 being 一个心智：记忆、情绪与目标。
     ///
-    /// Added in [`STATE_SCHEMA_VERSION`] `5`, appended after [`Narrative::next_sequence`].
-    /// Keyed by being id, so iteration order is id order like every other entity map here.
+    /// 于 [`STATE_SCHEMA_VERSION`] `5` 追加，排在 [`Narrative::next_sequence`] 之后。
+    /// 按 being id 索引，所以迭代顺序是 id 顺序，和这里其它每个实体映射一样。
     ///
-    /// The invariant is `minds.keys()` `⊆` [`Society::beings`]`.keys(): a mind is created
-    /// for a being that exists and is never removed, because death is
-    /// [`Being::alive`]` = false`, not a deletion. See [`crate::cognition::Mind`] for why
-    /// a dead being keeps its memories.
+    /// 不变量是 `minds.keys()` `⊆` [`Society::beings`]`.keys()：心智只为存在的 being 创建，
+    /// 且永不删除，因为死亡是 [`Being::alive`]` = false`，不是删除。至于为什么一个死去的
+    /// being 保留它的记忆，见 [`crate::cognition::Mind`]。
     pub minds: BTreeMap<EntityId, Mind>,
-    /// Fate anchors filed per tick, in authoring order.
+    /// 按 tick 归档的命运锚点，按作者顺序排列。
     ///
-    /// Added in [`STATE_SCHEMA_VERSION`] `5`, appended after [`Narrative::minds`]. An anchor
-    /// is a story-level fact about a being ("this is where its story turns"), and it is
-    /// stored on the tick it applies to so
-    /// [`crate::cognition::decide_intent`] can find it with one lookup instead of scanning
-    /// every anchor ever filed.
+    /// 于 [`STATE_SCHEMA_VERSION`] `5` 追加，排在 [`Narrative::minds`] 之后。锚点是一条
+    /// 关于 being 的故事级事实（「这里就是它故事的转折点」），它被存在其生效的那个 tick 上，
+    /// 好让 [`crate::cognition::decide_intent`] 用一次查找就能找到它，而不用扫描曾经归档的
+    /// 每一个锚点。
     ///
-    /// The inner [`Vec`] preserves authoring order and is deliberately **not** sorted:
-    /// when two anchors for one being share a tick the first one written wins, which makes
-    /// the outcome depend on the author's order rather than on an id. Reading never mutates
-    /// this map; there is no mutation that appends to it yet (the fate engine will own
-    /// that write).
+    /// 内层 [`Vec`] 保留作者顺序，刻意**不**排序：当一个 being 的两个锚点共享同一 tick 时，
+    /// 先写的那个赢，这让结果取决于作者顺序而不是某个 id。读取永不改变这个映射；目前还没有
+    /// 任何变更会往它追加（命运引擎将拥有那项写入）。
     pub anchors: BTreeMap<Tick, Vec<FateAnchor>>,
-    /// Sequence of the last event moved out of [`Narrative::events`] into the archive.
+    /// 最后一个从 [`Narrative::events`] 移入归档的事件的序号。
     ///
-    /// Added in [`STATE_SCHEMA_VERSION`] `7` (JOB-0073), appended after
-    /// [`Narrative::anchors`] so the postcard layout stays append-only.
+    /// 于 [`STATE_SCHEMA_VERSION`] `7`（JOB-0073）追加，排在 [`Narrative::anchors`] 之后，
+    /// 好让 postcard 布局保持只增不改。
     ///
-    /// The boundary exists because the live log must not grow forever and durable events
-    /// must not be thrown away (OPEN-25): the oldest durable prefix is written to
-    /// `<world>/narrative-archive.bin` and this field records how far it got. Two rules
-    /// make it readable without consulting the file:
+    /// 这个边界之所以存在，是因为活日志不能无限增长，而持久事件又不能被丢弃（OPEN-25）：
+    /// 最旧的持久前缀被写入 `<world>/narrative-archive.bin`，这个字段记录它写到了哪里。
+    /// 两条规则让它无需查阅文件就能读懂：
     ///
-    /// * **The boundary only moves forward.** Nothing ever puts an event back into the live
-    ///   log, so `archived_through` is monotonic for the life of a world.
-    /// * **The sentinel is `EventSequence::FIRST` with a zero digest.** Sequence `0` is the
-    ///   world's first event (`evt_0`), so a bare `FIRST` cannot mean "event 0 was
-    ///   archived"; the pair is what distinguishes the two cases. When
-    ///   [`Narrative::archive_digest`] is all zero, nothing has been archived and this
-    ///   field is ignored. When the digest is non-zero, this field is the last archived
-    ///   sequence — which *may* legitimately be `0`, meaning "the very first event".
+    /// * **边界只向前移动。** 任何东西都不会把事件放回活日志，所以 `archived_through`
+    ///   在世界的一生中单调不减。
+    /// * **哨兵是零摘要下的 `EventSequence::FIRST`。** 序号 `0` 是世界的第一个事件
+    ///   （`evt_0`），所以光一个 `FIRST` 不能表示「事件 0 已归档」；这一对值才能区分两种
+    ///   情况。当 [`Narrative::archive_digest`] 全为零时，什么也没归档，这个字段被忽略。
+    ///   当摘要非零时，这个字段就是最后归档的序号——它*可以*合法地是 `0`，表示「就是第一个事件」。
     pub archived_through: EventSequence,
-    /// The chain digest of every archived event, or all zero when nothing is archived.
+    /// 每个已归档事件的链式摘要，未归档时全为零。
     ///
-    /// Added in [`STATE_SCHEMA_VERSION`] `7` (JOB-0073), after
-    /// [`Narrative::archived_through`]. It is
-    /// `blake3(digest[i-1] || record[i])` folded over the archive in sequence order
-    /// ([`world_store::archive::chain_step`]), so it commits to every archived byte without
-    /// storing them. A non-zero value always describes the archived prefix and nothing
-    /// else: replay recomputes the chain from the file and refuses a mismatch rather than
-    /// skipping the check.
+    /// 于 [`STATE_SCHEMA_VERSION`] `7`（JOB-0073）追加，排在
+    /// [`Narrative::archived_through`] 之后。它是 `blake3(digest[i-1] || record[i])`
+    /// 按序号顺序在归档上折叠的结果（[`world_store::archive::chain_step`]），所以它无需
+    /// 存储那些字节就承诺了每一个已归档字节。非零值永远只描述已归档前缀，别的什么都不描述：
+    /// 重放会从文件重新计算这条链，并在不匹配时拒绝，而不是跳过检查。
     pub archive_digest: [u8; 32],
+    /// 已归档事件的内存镜像，供需要完整历史的折叠读取。
+    ///
+    /// 保存时移出 [`Narrative::events`] 的持久事件会追加到这里；加载时由
+    /// [`crate::session::WorldSession`] 从 `narrative-archive.bin` 重建。它**不进入
+    /// postcard 快照**，因此不改变线格式，也不进入状态哈希：快照里的
+    /// [`Narrative::archive_digest`] 与 `archived_through` 已经承诺了这份镜像的内容，
+    /// 重放会先校验归档再填充它。
+    ///
+    /// 它是 [`std::sync::Arc`]，因为每个 tick 的 `WorldState` 克隆只应复制一个指针；
+    /// 只有保存归档时 `Arc::make_mut` 才复制一次。
+    ///
+    /// 没有它，`DungeonLedger`、`AnchorLedger`、`LifeLedger` 等每个从
+    /// [`Narrative::events`] 折叠账本的读取者，都会因为一次分块保存而忘记旧的持久事实，
+    /// 于是同一个历史会因为跑法不同而得到不同的人口与事件（OPEN-43）。
+    #[serde(skip)]
+    pub history: Arc<Vec<EventEnvelope>>,
+}
+
+impl PartialEq for Narrative {
+    fn eq(&self, other: &Self) -> bool {
+        self.events == other.events
+            && self.next_sequence == other.next_sequence
+            && self.minds == other.minds
+            && self.anchors == other.anchors
+            && self.archived_through == other.archived_through
+            && self.archive_digest == other.archive_digest
+    }
+}
+
+impl Eq for Narrative {}
+
+impl Narrative {
+    /// 归档镜像加活日志，按序号升序。折叠读取者应使用它而不是 `&events`。
+    pub fn folded_events(&self) -> impl Iterator<Item = &EventEnvelope> {
+        self.history.iter().chain(self.events.iter())
+    }
+
+    /// 自 `since` 起的折叠事件，按序号升序。
+    ///
+    /// `history` 与 `events` 都按序号升序，而序号随 tick 单调，所以两段都可以用二分
+    /// 跳过 `tick < since` 的前缀。返回的迭代器只遍历窗口内的事件；如果以后允许把
+    /// 旧 tick 的事件回填到任一数组，这个前提就被破坏，必须改回全量过滤。
+    pub fn folded_events_since(&self, since: Tick) -> impl Iterator<Item = &EventEnvelope> {
+        let archived_start = self.history.partition_point(|event| event.tick() < since);
+        let live_start = self.events.partition_point(|event| event.tick() < since);
+        self.history[archived_start..]
+            .iter()
+            .chain(self.events[live_start..].iter())
+    }
+
+    /// 把刚归档的事件追加进内存镜像；调用方必须保证它们按序号接在已有镜像之后。
+    pub fn remember_archive(&mut self, archived: &[EventEnvelope]) {
+        if archived.is_empty() {
+            return;
+        }
+        Arc::make_mut(&mut self.history).extend_from_slice(archived);
+    }
 }
 
 impl Default for Narrative {
@@ -1021,28 +1242,28 @@ impl Default for Narrative {
             anchors: BTreeMap::new(),
             archived_through: EventSequence::FIRST,
             archive_digest: [0u8; 32],
+            history: Arc::new(Vec::new()),
         }
     }
 }
 
-/// Kernel bookkeeping that is not world content.
+/// 不是世界内容的内核记账。
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct SystemState {
-    /// Last tick each system actually ran, keyed by the raw [`SystemId`] value.
+    /// 每个系统实际运行的最后 tick，按原始 [`SystemId`] 值索引。
     pub last_run: BTreeMap<u16, Tick>,
 }
 
 impl SystemState {
-    /// Returns the last tick `system` ran, or `None` when it never ran.
+    /// 返回 `system` 运行的最后 tick，若从未运行则返回 `None`。
     #[must_use]
     pub fn last_run(&self, system: SystemId) -> Option<Tick> {
         self.last_run.get(&system.get()).copied()
     }
 
-    /// Records that `system` ran at `tick`.
+    /// 记录 `system` 在 `tick` 运行过。
     ///
-    /// Recording an earlier tick than the stored one is ignored: the bookkeeping must
-    /// never move backwards, even if a driver applies changes out of order.
+    /// 记录一个早于已存值的 tick 会被忽略：这份记账绝不能倒退，即便驱动器乱序应用变更。
     pub fn record_run(&mut self, system: SystemId, tick: Tick) {
         let entry = self.last_run.entry(system.get()).or_insert(tick);
         if tick > *entry {
@@ -1154,8 +1375,8 @@ impl Hydro {
 mod tests {
     use super::*;
 
-    /// [`STATE_SCHEMA_VERSION`] is derived, not spelled out — this test is what keeps the
-    /// derivation honest, by failing if a future edit reintroduces a literal on one side only.
+    /// [`STATE_SCHEMA_VERSION`] 是推导出来的，而不是写死的 —— 正是这条测试让推导保持
+    /// 诚实：将来若有改动只在一边重新引入字面量，它就会失败。
     #[test]
     fn the_state_layout_version_is_the_domain_schema_version() {
         assert_eq!(STATE_SCHEMA_VERSION, SchemaVersion::CURRENT.get());
@@ -1166,8 +1387,8 @@ mod tests {
         assert!(state_schema_supported(SchemaVersion::CURRENT.get()));
     }
 
-    /// A v1 payload must stay rejected: `postcard` is positional, so reading v2 bytes as v1
-    /// (or the other way round) shifts every later section instead of failing.
+    /// v1 载荷必须继续被拒绝：`postcard` 是按位置编码的，因此把 v2 字节当 v1 读
+    /// （或者反过来）会让后面每一段都错位，而不是直接失败。
     #[test]
     fn an_older_layout_version_is_refused() {
         for version in [0, 1] {
@@ -1203,7 +1424,7 @@ mod tests {
             changed_digest, current,
             "改一个校准常数必须换一个摘要，否则它就是假门禁"
         );
-        // 证据行：本批 verification §3 第 1 条引用的就是这一对值。
+        // 证据行：本批验证记录 §3 第 1 条引用的就是这一对值。
         println!(
             "EVIDENCE digest_current={} digest_GRID_COLUMNS_+1={}",
             blake3::Hash::from(current).to_hex(),
@@ -1211,8 +1432,8 @@ mod tests {
         );
     }
 
-    /// The default economy arrives with the slice's recipe table, because no mutation can
-    /// insert a recipe; an empty table would silently disable industry.
+    /// 默认经济随切片自带的配方表一起到达，因为没有任何变更（mutation）能插入一条
+    /// 配方；空表则会悄悄让工业失效。
     #[test]
     fn the_default_economy_carries_the_recipe_table() {
         let economy = Economy::default();
@@ -1223,7 +1444,7 @@ mod tests {
         assert_eq!(Polity::default().treasury, Money::ZERO);
     }
 
-    /// Goods and recipes are persisted as bare integers, so the codec must treat them as such.
+    /// 商品与配方以裸整数形式持久化，因此编解码器必须按整数对待它们。
     #[test]
     fn good_and_recipe_ids_round_trip_as_their_codes() {
         assert_eq!(GoodId::new(1), GoodId::MEAL);

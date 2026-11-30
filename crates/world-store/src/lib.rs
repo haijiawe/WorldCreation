@@ -45,8 +45,10 @@ pub mod agent;
 pub mod archive;
 mod bits;
 mod codec;
+pub mod decision_log;
 mod error;
 mod header;
+pub mod input_log;
 pub mod layout;
 pub mod narrative;
 pub mod saves;
@@ -63,10 +65,17 @@ pub use archive::{
 };
 pub use bits::{F32Bits, F64Bits, FloatError};
 pub use codec::{BincodeCodec, Codec, CodecError, PayloadCodec, PostcardCodec};
+pub use decision_log::{
+    DECISION_LOG_FILE, DECISION_LOG_MAGIC, DECISION_LOG_VERSION, DecisionLog, DecisionLogError,
+};
 pub use error::{Field, IoFailure, SnapshotError};
 pub use header::{
     FORMAT_VERSION, FORMAT_VERSIONS, HEADER_LEN, MAGIC, SnapshotHeader, decode_header,
     encode_header,
+};
+pub use input_log::{
+    COMMAND_LOG_FILE, COMMAND_LOG_MAGIC, COMMAND_LOG_VERSION, CommandLog, CommandLogReport,
+    CommandLogStatus, InputLogError,
 };
 pub use layout::{
     AGENT_DB_FILE, AGENT_DIR, ARTIFACT_DIR, AgentPaths, CONTENT_PACKS_DIR, EXPORT_DIR, GROWTH_DIR,
@@ -87,7 +96,7 @@ pub use synthetic::{
     WorldSnapshotV1,
 };
 
-/// Codec frozen for snapshot format v1 — re-exported at the crate root because every caller needs it.
+/// 快照格式 v1 冻结的编解码器——在 crate 根部重新导出，因为每个调用方都需要它。
 pub const DEFAULT_CODEC: Codec = Codec::DEFAULT;
 
 #[cfg(test)]

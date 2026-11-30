@@ -1,0 +1,50 @@
+[
+  {
+    "seed": 1,
+    "female": 5,
+    "male": 4,
+    "hash": "924edac0ce5164d4a1563dc35bb80a71ccafb285976a273a1a8913e88ba4b245"
+  },
+  {
+    "seed": 2,
+    "female": 3,
+    "male": 3,
+    "hash": "ec60f6dedfdabdb8a4f3ddf5b784f50796b118964ed794fbc8269a1ef0128ed4"
+  },
+  {
+    "seed": 3,
+    "female": 8,
+    "male": 4,
+    "hash": "7340c8febf941ff42d149d4fd8ba98fef71e6696ed78486004d435d923716ca8"
+  },
+  {
+    "seed": 4,
+    "female": 4,
+    "male": 1,
+    "hash": "481ee0811d161e1fcd2555169dd0b5d1ccfbef84fe7ef2cd01438b82e7ef95f9"
+  },
+  {
+    "seed": 5,
+    "female": 2,
+    "male": 8,
+    "hash": "9cc2575e6b5367db16ddafb1fd21d57a42674d71cf64f69a8ba7373a6c3e59c2"
+  },
+  {
+    "seed": 6,
+    "female": 4,
+    "male": 4,
+    "hash": "e8b6a29238ec0bd42f1eeda5c938f6454e92dd16211fbb838c1c8d95010a7854"
+  },
+  {
+    "seed": 7,
+    "female": 4,
+    "male": 3,
+    "hash": "4e5bb119a9b00d0fe3b5b18621bacc71d13f8ce68b85eebb8eea41b4fe09a2b5"
+  },
+  {
+    "seed": 8,
+    "female": 4,
+    "male": 6,
+    "hash": "3300c691188c3d77a70c09b9781dbe4d56731b9b57ae5a45bde737bcaccf62d0"
+  }
+]

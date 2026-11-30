@@ -24,12 +24,13 @@ use world_domain::{
     BasisPoints, EntityId, EntityKind, EventActor, EventEnvelope, EventId, EventSequence, Grams,
     KindId, Money, Payload, Revision, SystemId, Tick, WorldId,
 };
+use world_sim::geo::reference_city_for_climate;
 use world_sim::material::{Deposit, Field, Herd, Parcel, ParcelKind, Structure, Vehicle};
 use world_sim::nature::EVENT_KIND_MIGRATION;
 use world_sim::nature::race::migration_payload;
 use world_sim::society::{CivilizationStage, TechNode};
 use world_sim::state::{
-    Being, GoodId, GoodLedger, Location, Market, Region, SpeciesRecord, WorldState,
+    Being, City, GoodId, GoodLedger, Location, Market, Region, SpeciesRecord, WorldState,
 };
 use world_sim::systems::movement_system::{
     EVENT_KIND_MOVES, MovedStep, movement_payload, read_movement_payload,
@@ -306,17 +307,21 @@ fn location_rows_carry_their_region_name_and_their_seats() {
     assert_eq!(kaifeng.regen_per_tick_g, 5);
     assert_eq!(kaifeng.alive_beings, 2);
     assert_eq!(kaifeng.seats, capacity_for(Grams::new(2_600)));
-    assert_eq!(kaifeng.seats, 162);
+    // R10：`food_capacity` 改成一年产量、每人常备 73 公斤，2,600 公斤的年产量
+    // 折成 35 个座位（旧口径下同一块地是 325 座，那是「两天产量」的读法）。
+    assert_eq!(kaifeng.seats, 35);
 
     let linan = &geography.locations[1];
     assert_eq!(linan.region_name, "Northern Reach");
     assert_eq!(linan.alive_beings, 1, "Lin'an 的死者不该被算进来");
-    assert_eq!(linan.seats, 100);
+    // 1,600 公斤年产量 ÷ 73 公斤/人 = 21 座（旧口径是 200 座）。
+    assert_eq!(linan.seats, 21);
 
     let quanzhou = &geography.locations[2];
     assert_eq!(quanzhou.region_name, "Southern Shore");
     assert_eq!(quanzhou.alive_beings, 0);
-    assert_eq!(quanzhou.seats, 22);
+    // 352 公斤年产量 ÷ 73 公斤/人 = 4 座（旧口径是 44 座）。
+    assert_eq!(quanzhou.seats, 4);
 
     let ids: Vec<&str> = geography
         .locations
@@ -348,6 +353,104 @@ fn geography_totals_sum_the_state_and_size_the_grid() {
 
     assert_eq!(geography.grid_columns, 3, "max(x)=2，所以三列");
     assert_eq!(geography.grid_rows, 2, "max(y)=1，所以两行");
+}
+
+/// 城市是状态里的独立实体：城市行回显覆盖地点、活人与现实参照，地点行回显所属城市；
+/// 没有城市的旧状态地点仍是 `None`，不编造归属。
+#[test]
+fn cities_are_real_entities_and_locations_echo_their_city() {
+    let mut state = two_regions();
+    let north = entity(EntityKind::Region, 1);
+    let south = entity(EntityKind::Region, 2);
+    let quanzhou = entity(EntityKind::Location, 3);
+
+    let north_city = entity(EntityKind::Settlement, 1);
+    state.physical.cities.insert(
+        north_city,
+        City {
+            id: north_city,
+            region: north,
+            name: "Northern Reach城".to_string(),
+            founded_tick: Tick::new(0),
+            locations: [
+                entity(EntityKind::Location, 1),
+                entity(EntityKind::Location, 2),
+            ]
+            .into_iter()
+            .collect(),
+            reference: reference_city_for_climate(3),
+        },
+    );
+    let south_city = entity(EntityKind::Settlement, 2);
+    state.physical.cities.insert(
+        south_city,
+        City {
+            id: south_city,
+            region: south,
+            name: "Southern Shore城".to_string(),
+            founded_tick: Tick::new(42),
+            locations: [quanzhou].into_iter().collect(),
+            reference: None,
+        },
+    );
+
+    let geography = geography(&state);
+    assert_eq!(geography.cities.len(), 2, "两座城市都要出现在投影里");
+    let first = &geography.cities[0];
+    assert_eq!(first.id, north_city.to_base32(), "城市按 id 升序");
+    assert_eq!(first.region_name, "Northern Reach");
+    assert_eq!(first.name, "Northern Reach城");
+    assert_eq!(first.founded_tick, "0");
+    assert_eq!(first.location_count, 2);
+    assert_eq!(first.alive_beings, 3, "Kaifeng 两人 + Lin'an 一个活人");
+    let reference = reference_city_for_climate(3).expect("climate 3 has a reference");
+    assert_eq!(
+        first.reference_name.as_deref(),
+        Some(reference.name.as_str())
+    );
+    assert_eq!(
+        first.reference_country_code.as_deref(),
+        Some(reference.country_code.as_str())
+    );
+    assert_eq!(
+        first.reference_latitude_micro_deg,
+        Some(reference.latitude_micro_deg)
+    );
+    assert_eq!(
+        first.reference_longitude_micro_deg,
+        Some(reference.longitude_micro_deg)
+    );
+
+    let second = &geography.cities[1];
+    assert_eq!(second.founded_tick, "42");
+    assert_eq!(second.location_count, 1);
+    assert_eq!(second.alive_beings, 0, "Quanzhou 没有活人");
+    assert!(second.reference_name.is_none(), "没有参照就明说没有");
+
+    let north_locations: Vec<&app_api::state_view::LocationRow> = geography
+        .locations
+        .iter()
+        .filter(|row| row.region_name == "Northern Reach")
+        .collect();
+    assert_eq!(
+        north_locations.len(),
+        2,
+        "Northern Reach 的两个地点都在地点表"
+    );
+    for row in north_locations {
+        assert_eq!(row.city.as_deref(), Some(north_city.to_base32().as_str()));
+        assert_eq!(row.city_name.as_deref(), Some("Northern Reach城"));
+    }
+    let quanzhou_row = geography
+        .locations
+        .iter()
+        .find(|row| row.name == "Quanzhou")
+        .expect("Quanzhou 在地点表");
+    assert_eq!(
+        quanzhou_row.city.as_deref(),
+        Some(south_city.to_base32().as_str())
+    );
+    assert_eq!(quanzhou_row.city_name.as_deref(), Some("Southern Shore城"));
 }
 
 /// 账本先于挂牌：`chartered_at` 还是 `None` 时，地点照样算「有市场」。

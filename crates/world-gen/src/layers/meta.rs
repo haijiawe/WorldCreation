@@ -1,27 +1,27 @@
-//! L0 — meta-physics: the ground rules the rest of the world is simulated under.
+//! L0 —— 元物理：世界其余部分在其下被模拟的基础规则。
 //!
-//! # Provenance
+//! # 来源
 //!
-//! Ported from `packages/fate-core/src/world/virtual/MetaPhysicsLayer.ts`
-//! (`D:\NPC`, read-only): `DEFAULT_META_PHYSICS` / `FANTASY_META_PHYSICS`, the
-//! per-archetype adjustments in `getArchetypeMetaPhysics`, and the field-by-field
-//! overlay in `buildMetaPhysics`. The TypeScript structure (a `Record<string, ...>`
-//! overlay merged with spread) is *not* copied: the overlay here is the typed
-//! [`MetaPhysicsOverrides`] and the merge is explicit per field.
+//! 移植自 `packages/fate-core/src/world/virtual/MetaPhysicsLayer.ts`
+//! （`D:\NPC`，只读）：`DEFAULT_META_PHYSICS` / `FANTASY_META_PHYSICS`、
+//! `getArchetypeMetaPhysics` 中按原型做的调整，以及
+//! `buildMetaPhysics` 中逐字段的覆盖。TypeScript 的结构（一个 `Record<string, ...>`
+//! 覆盖层用 spread 合并）*没有*被照抄：这里的覆盖层是带类型的
+//! [`MetaPhysicsOverrides`]，合并是逐字段显式的。
 //!
-//! # Deliberate deviation
+//! # 有意的偏离
 //!
-//! The old code reset `randomnessSeed` to the constant `42` for the fantasy
-//! archetypes. Here [`Causality::randomness_seed`] is always the world seed unless
-//! the recipe overrides it: the same constant across worlds would make observable
-//! randomness correlated between worlds, which is the opposite of what the field
-//! is for. L0 output is otherwise a faithful port.
+//! 旧代码把奇幻原型的 `randomnessSeed` 重置为常量 `42`。
+//! 这里 [`Causality::randomness_seed`] 始终是世界种子，除非
+//! recipe 覆盖它：跨世界使用同一常量会让可观测的
+//! 随机性在世界之间相关，而这正是该字段所要避免的。
+//! 除此之外 L0 的输出是忠实的移植。
 //!
 //! # Draws
 //!
-//! All L0 randomness uses one stream, `(seed, system 1, Universe#1, tick 0,
-//! Purpose::Fate)`, and each archetype consumes a fixed number of draws in a fixed
-//! order, so the stream stays reproducible if the recipe changes a non-RNG field.
+//! L0 的全部随机性使用一条流，`(seed, system 1, Universe#1, tick 0,
+//! Purpose::Fate)`，且每个原型按固定顺序消耗固定数量的抽取，
+//! 因此即使 recipe 改动某个非 RNG 字段，该流仍可复现。
 
 use serde::{Deserialize, Serialize};
 use world_rng::Purpose;
@@ -31,83 +31,83 @@ use crate::error::GenError;
 use crate::layers::{Draws, universe_entity};
 use crate::types::{Fixed, Layer};
 
-/// Spatial dimensions of the simulated universe. One of `3`, `4`, `5`
-/// (`DimensionCount` in the old types).
+/// 被模拟 universe 的空间维数。取 `3`、`4`、`5` 之一
+/// （旧类型中的 `DimensionCount`）。
 pub type DimensionCount = u8;
 
-/// L0 output: the cosmic ground rules.
+/// L0 输出：宇宙的基础规则。
 ///
-/// Field order is the encoding order: append, never reorder.
+/// 字段顺序即编码顺序：只追加，绝不重排。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MetaPhysics {
-    /// Spacetime geometry and the two headline constants.
+    /// 时空几何与两个首要常量。
     pub spacetime: Spacetime,
-    /// Matter content and the optional magic essence.
+    /// 物质内容与可选的魔力本质。
     pub matter: Matter,
-    /// How causality binds and how randomness is seeded.
+    /// 因果如何约束，以及随机性如何播种。
     pub causality: Causality,
-    /// The three dimensionless physical constants.
+    /// 三个无量纲物理常量。
     pub constants: PhysicalConstants,
 }
 
-/// Spacetime geometry.
+/// 时空几何。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Spacetime {
-    /// Number of spatial dimensions: `3`, `4` or `5`.
+    /// 空间维数：`3`、`4` 或 `5`。
     pub dimensions: DimensionCount,
-    /// Direction of time.
+    /// 时间的方向。
     pub time_direction: TimeDirection,
-    /// Speed of light in world units (`1.0` = Earth).
+    /// 以世界单位表示的光速（`1.0` = 地球）。
     pub light_speed: Fixed,
-    /// Surface gravity in g (`1.0` = Earth). L1 does not use it (planetary gravity
-    /// is derived from mass and radius), but later layers may.
+    /// 以 g 表示的地表重力（`1.0` = 地球）。L1 不使用它（行星重力
+    /// 由质量与半径推导），但更后面的层可能使用。
     pub gravity_strength: Fixed,
 }
 
-/// Matter content.
+/// 物质内容。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Matter {
-    /// Number of stable elements.
+    /// 稳定元素的数量。
     pub element_count: u16,
-    /// Fraction of elements that have a stable isotope.
+    /// 具有稳定同位素的元素所占比例。
     pub stable_isotope_ratio: Fixed,
-    /// Dark-matter density multiplier. Scales stellar luminosity in L1.
+    /// 暗物质密度乘数。在 L1 中缩放恒星光度。
     pub dark_matter_density: Fixed,
-    /// Whether a magic essence exists.
+    /// 是否存在魔力本质。
     pub has_magic_essence: bool,
-    /// How well the magic essence conducts.
+    /// 魔力本质的传导性如何。
     pub mana_conductivity: Fixed,
-    /// How fast the magic essence decays per tick.
+    /// 魔力本质每 tick 衰减多快。
     pub mana_decay_rate: Fixed,
 }
 
-/// Causality and observable randomness.
+/// 因果与可观测随机性。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Causality {
-    /// How strictly causality binds.
+    /// 因果约束的严格程度。
     pub determinism: Determinism,
-    /// Seed for *observable* randomness (weather-like variation inside the world).
-    /// Distinct from the world seed, which drives generation itself.
+    /// 用于*可观测*随机性的种子（世界内部类似天气的变化）。
+    /// 它与驱动生成本身的世界种子不同。
     pub randomness_seed: u64,
-    /// Whether fate anchors exist (consumed by L6).
+    /// 是否存在命运锚点（由 L6 消费）。
     pub fate_anchors: bool,
-    /// Deepest causally tolerated paradox.
+    /// 因果可容忍的最深悖论。
     pub max_paradox_depth: u8,
 }
 
-/// The dimensionless physical constants, all in world units (`1.0` = Earth).
+/// 无量纲物理常量，全部以世界单位表示（`1.0` = 地球）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PhysicalConstants {
-    /// Planck constant.
+    /// 普朗克常量。
     pub planck_constant: Fixed,
-    /// Fine-structure constant.
+    /// 精细结构常量。
     pub fine_structure: Fixed,
-    /// Strong-force coupling.
+    /// 强相互作用耦合。
     pub strong_force: Fixed,
 }
 
 impl MetaPhysics {
-    /// The neutral, Earth-like ground rules (`DEFAULT_META_PHYSICS`).
+    /// 中性、类地球的基础规则（`DEFAULT_META_PHYSICS`）。
     #[must_use]
     pub const fn neutral() -> Self {
         Self {
@@ -139,8 +139,8 @@ impl MetaPhysics {
         }
     }
 
-    /// The high-fantasy ground rules (`FANTASY_META_PHYSICS`): magic exists, fate
-    /// anchors bind, paradoxes are tolerated two deep.
+    /// 高奇幻的基础规则（`FANTASY_META_PHYSICS`）：魔力存在、命运
+    /// 锚点约束、悖论可容忍两层深。
     #[must_use]
     pub const fn fantasy() -> Self {
         let mut physics = Self::neutral();
@@ -153,11 +153,11 @@ impl MetaPhysics {
         physics
     }
 
-    /// The archetype's base ground rules, before per-archetype draws.
+    /// 该原型的基础规则，在按原型抽取之前。
     ///
-    /// Only the two fantasy archetypes start from [`Self::fantasy`]; every other
-    /// archetype (including `custom`) starts from [`Self::neutral`] — the old
-    /// `getArchetypeMetaPhysics` switch does exactly this.
+    /// 只有两个奇幻原型从 [`Self::fantasy`] 起步；其余每个
+    /// 原型（包括 `custom`）都从 [`Self::neutral`] 起步 —— 旧的
+    /// `getArchetypeMetaPhysics` switch 正是这么做的。
     #[must_use]
     pub const fn defaults(archetype: Archetype) -> Self {
         match archetype {
@@ -166,26 +166,26 @@ impl MetaPhysics {
         }
     }
 
-    /// Builds L0 for `recipe`.
+    /// 为 `recipe` 构建 L0。
     ///
-    /// # Determinism
+    /// # 确定性
     ///
-    /// Draw order per archetype (one stream, `Purpose::Fate`):
+    /// 按原型的抽取顺序（一条流，`Purpose::Fate`）：
     ///
-    /// | archetype | draws, in order |
+    /// | 原型 | 抽取次数与顺序 |
     /// |-----------|-----------------|
-    /// | `high_fantasy` | 1: mana conductivity `0.6 + u*0.35` |
-    /// | `low_fantasy` | 1: mana conductivity `0.05 + u*0.15` |
-    /// | `science_fiction` | 1: `below(50)` for element count, 2: fine structure `0.98 + u*0.04` |
-    /// | `dying_earth` | 1: mana conductivity `u*0.3`, 2: magic exists with p=0.5 |
-    /// | `binary_star` | 1: gravity `1.0 + u*0.5` |
-    /// | everything else | none |
+    /// | `high_fantasy` | 1：魔力传导性 `0.6 + u*0.35` |
+    /// | `low_fantasy` | 1：魔力传导性 `0.05 + u*0.15` |
+    /// | `science_fiction` | 1：元素数量的 `below(50)`，2：精细结构 `0.98 + u*0.04` |
+    /// | `dying_earth` | 1：魔力传导性 `u*0.3`，2：魔力存在 p=0.5 |
+    /// | `binary_star` | 1：重力 `1.0 + u*0.5` |
+    /// | 其他一切 | 无 |
     ///
     /// # Errors
     ///
-    /// [`GenError::Rng`] if the stream cannot supply a draw, and
-    /// [`GenError::Quantise`] if a computed value cannot be represented in Q20
-    /// (only possible for a pathological override).
+    /// 当流无法提供抽取时为 [`GenError::Rng`]，当计算出的值无法在 Q20
+    /// 中表示时为 [`GenError::Quantise`]
+    /// （只有病态的覆盖值才可能出现）。
     pub fn build(recipe: &ResolvedRecipe) -> Result<Self, GenError> {
         let mut physics = Self::defaults(recipe.archetype);
         // L0 开的是 S0 宇宙背景的流，不是根种子：这样改 S0 派生路径，L0 的输出必变。
@@ -245,13 +245,13 @@ impl MetaPhysics {
         Ok(physics)
     }
 
-    /// Applies the caller's overrides field by field. `Some` always wins; this is
-    /// the old `overlay?.x ?? base.x` in typed form.
+    /// 逐字段应用调用方的覆盖。`Some` 总是胜出；这就是
+    /// 旧 `overlay?.x ?? base.x` 的带类型形式。
     ///
     /// # Errors
     ///
-    /// [`GenError::Quantise`] if an override cannot be represented in Q20. Config
-    /// validation already bounds every override, so in practice this cannot fire.
+    /// 当某个覆盖值无法在 Q20 中表示时为 [`GenError::Quantise`]。配置
+    /// 校验已经限定了每个覆盖值，因此实际上它不会触发。
     fn apply_overrides(&mut self, overrides: &MetaPhysicsOverrides) -> Result<(), GenError> {
         if let Some(value) = overrides.dimensions {
             self.spacetime.dimensions = value;
@@ -307,14 +307,14 @@ impl MetaPhysics {
         Ok(())
     }
 
-    /// Whether magic exists **and** can conduct, i.e. whether magic can have any
-    /// effect at all.
+    /// 魔力是否**存在**且能传导，即魔力是否可能有任何
+    /// 作用。
     #[must_use]
     pub fn magic_is_live(&self) -> bool {
         self.matter.has_magic_essence && self.matter.mana_conductivity > Fixed::ZERO
     }
 
-    /// A one-sentence Chinese description, for logs and UI. Never part of state.
+    /// 一句话中文描述，供日志与 UI 使用。绝不进入状态。
     #[must_use]
     pub fn describe(&self) -> String {
         let magic = if self.magic_is_live() {

@@ -1,18 +1,18 @@
-//! Dungeons in the wild: the discovery, the rating and the delve (CAP-069).
+//! 野外的地牢：发现、评级与深入（CAP-069）。
 //!
-//! The old `AdventureExplorationEngine` kept a `dungeons: DungeonRecord[]` with a generated string
-//! id, a free-form `difficulty`, an `explored` flag and an optional explorer. Here a dungeon is
-//! two facts — it was found, and somebody went into it — and every question about it is a fold.
+//! 旧的 `AdventureExplorationEngine` 保存一个 `dungeons: DungeonRecord[]`，其中带生成的字符串
+//! id、自由形式的 `difficulty`、一个 `explored` 标志与一个可选探索者。这里一个地牢是
+//! 两条事实——它被发现了，以及有人进去了——关于它的每个问题都是一次折叠。
 //!
-//! The practical consequence: **a dungeon is not an entity.** Nothing can walk into it, because
-//! `WorldState::has_entity` knows nothing about it. What a delve records is that a being went
-//! somewhere dangerous and came back (or did not); the effects of that are the delving being's
-//! energy and, at the worst rating, their life.
+//! 实际后果是：**地牢不是实体。** 没有东西能走进它，因为
+//! `WorldState::has_entity` 对它一无所知。一次深入所记录的是某个 being 去过
+//! 某种危险之处并回来了（或没有回来）；其后果是深入那个 being 的
+//! 能量，以及在最糟评级下，它的生命。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no `HashMap`. Identifiers are [`crate::exploration::artifact_id`] outputs,
-//! so two replays of one world reach the same dungeon, and records are capped by
+//! 无时钟、无浮点、无 `HashMap`。标识符是 [`crate::exploration::artifact_id`] 的输出，
+//! 因此同一个世界的两次回放会到达同一个地牢，且记录按
 //! [`MAX_DUNGEONS`].
 
 use std::collections::BTreeMap;
@@ -21,60 +21,60 @@ use world_domain::{EntityId, EntityKind, EventEnvelope, KindId, Tick};
 
 use crate::state::WorldState;
 
-/// Fact kind: a dungeon was discovered in a region.
+/// 事实种类：在一个地区发现了一个地牢。
 pub const EVENT_KIND_DISCOVERED: &str = "exploration.dungeon_discovered";
-/// Fact kind: a dungeon was delved.
+/// 事实种类：一个地牢被深入过。
 pub const EVENT_KIND_DELVED: &str = "exploration.dungeon_delved";
 
-/// Payload length of a discovery: id(8) + region(16) + tier(1) + day(4).
+/// 一次发现的 payload 长度：id(8) + region(16) + tier(1) + day(4)。
 pub const DUNGEON_LEN: usize = 8 + 16 + 1 + 4;
-/// Payload length of a delve: id(8) + delver(16) + outcome(1) + day(4).
+/// 一次深入的 payload 长度：id(8) + delver(16) + outcome(1) + day(4)。
 pub const DELVE_LEN: usize = 8 + 16 + 1 + 4;
 
-/// Alias kept for symmetry with the other fact modules.
+/// 为与其他事实模块对称而保留的别名。
 pub const MAX_DISCOVERY_PAYLOAD_LEN: usize = DUNGEON_LEN;
-/// Alias kept for symmetry with the other fact modules.
+/// 为与其他事实模块对称而保留的别名。
 pub const MAX_DELVE_PAYLOAD_LEN: usize = DELVE_LEN;
 
-/// The fact kind of a discovery.
+/// 发现的事实种类。
 ///
 /// # Errors
 ///
-/// Returns a [`world_domain::DomainError`] when the kind string is not a valid
+/// 当种类字符串不是合法的
 /// [`world_domain::KindId`].
 pub fn discovered_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_DISCOVERED)
 }
 
-/// The fact kind of a delve.
+/// 深入的事实种类。
 ///
 /// # Errors
 ///
-/// See [`discovered_kind`].
+/// 见 [`discovered_kind`]。
 pub fn delved_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_DELVED)
 }
 
-/// How dangerous the old engine's free-form `difficulty` is allowed to read here.
+/// 旧引擎自由形式的 `difficulty` 在这里允许读到多危险。
 ///
-/// The tier is a closed set so that a fold can validate a replay: a record outside it is refused
-/// by the decoder rather than clamped, because a decoder that clamps hides a corrupt log.
+/// 层级是封闭集合，以便折叠能校验回放：集合之外的记录会被
+/// 解码器拒绝而不是钳制，因为会钳制的解码器会掩盖损坏的日志。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DungeonTier {
-    /// Tier 1 — a shallow hollow.
+    /// 1 级 —— 一处浅坑。
     Shallow = 1,
-    /// Tier 2 — a modest cave system.
+    /// 2 级 —— 一处不大的洞穴系统。
     Modest = 2,
-    /// Tier 3 — a deep ruin.
+    /// 3 级 —— 一片深埋的废墟。
     Deep = 3,
-    /// Tier 4 — a vast complex.
+    /// 4 级 —— 一座庞大的建筑群。
     Vast = 4,
-    /// Tier 5 — an abyssal place.
+    /// 5 级 —— 一处深渊之地。
     Abyssal = 5,
 }
 
 impl DungeonTier {
-    /// Every tier, shallowest first.
+    /// 全部层级，最浅的在前。
     pub const ALL: [Self; 5] = [
         Self::Shallow,
         Self::Modest,
@@ -83,13 +83,13 @@ impl DungeonTier {
         Self::Abyssal,
     ];
 
-    /// The wire code, `1..=5`.
+    /// 线上编码，`1..=5`。
     #[must_use]
     pub const fn code(self) -> u8 {
         self as u8
     }
 
-    /// Decode a wire code, or `None` outside `1..=5`.
+    /// 解码线上编码，超出 `1..=5` 时返回 `None`。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -102,7 +102,7 @@ impl DungeonTier {
         }
     }
 
-    /// The stable English name used in projections and tests.
+    /// 投影与测试中使用的稳定英文名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -114,7 +114,7 @@ impl DungeonTier {
         }
     }
 
-    /// The energy a delver spends getting in, in basis points of the whole pool.
+    /// 深入者在进入时耗费的能量，以整池的基点计。
     #[must_use]
     pub const fn cost_bp(self) -> i32 {
         match self {
@@ -126,7 +126,7 @@ impl DungeonTier {
         }
     }
 
-    /// The chance (basis points) that the delve kills the delver.
+    /// 深入会杀死深入者的几率（以基点计）。
     #[must_use]
     pub const fn lethal_bp(self) -> i32 {
         match self {
@@ -139,28 +139,28 @@ impl DungeonTier {
     }
 }
 
-/// How a delve ended.
+/// 一次深入是如何结束的。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DelveOutcome {
-    /// The delver reached the bottom and came back.
+    /// 深入者抵达了底部并回来了。
     Claimed = 0,
-    /// The delver turned back, alive.
+    /// 深入者活着折返。
     Repelled = 1,
-    /// The delver did not come back.
+    /// 深入者没有回来。
     Perished = 2,
 }
 
 impl DelveOutcome {
-    /// Every outcome.
+    /// 全部结局。
     pub const ALL: [Self; 3] = [Self::Claimed, Self::Repelled, Self::Perished];
 
-    /// The wire code.
+    /// 线上编码。
     #[must_use]
     pub const fn code(self) -> u8 {
         self as u8
     }
 
-    /// Decode a wire code, or `None` outside `0..=2`.
+    /// 解码线上编码，超出 `0..=2` 时返回 `None`。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -171,7 +171,7 @@ impl DelveOutcome {
         }
     }
 
-    /// The stable English name.
+    /// 稳定的英文名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -181,28 +181,28 @@ impl DelveOutcome {
         }
     }
 
-    /// Whether the delver is still alive afterwards.
+    /// 深入者事后是否仍然存活。
     #[must_use]
     pub const fn survives(self) -> bool {
         !matches!(self, Self::Perished)
     }
 }
 
-/// A dungeon that was found in `region` on `day`, rated `tier` and identified by `dungeon_id`.
+/// 一个在 `day` 于 `region` 被发现、评级为 `tier`、标识符为 `dungeon_id` 的地牢。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Dungeon {
-    /// The stable identifier ([`crate::exploration::artifact_id`] of the day and the region).
+    /// 稳定的标识符（对日子与地区做 [`crate::exploration::artifact_id`]）。
     pub dungeon_id: u64,
-    /// The region it was found in.
+    /// 它被发现于哪个地区。
     pub region: EntityId,
-    /// How dangerous it is rated.
+    /// 它的危险评级。
     pub tier: DungeonTier,
-    /// The local day it was found.
+    /// 它被发现的本地日。
     pub day: u32,
 }
 
 impl Dungeon {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为 payload 字节。
     #[must_use]
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(DUNGEON_LEN);
@@ -213,7 +213,7 @@ impl Dungeon {
         payload
     }
 
-    /// Decode a discovery fact, or `None` when the kind, length or a value is wrong.
+    /// 解码一条发现事实，当种类、长度或某个值不对时返回 `None`。
     #[must_use]
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_DISCOVERED {
@@ -236,21 +236,21 @@ impl Dungeon {
     }
 }
 
-/// A delve into `dungeon_id` by `delver` on `day`, with `outcome`.
+/// `delver` 在 `day` 对 `dungeon_id` 的一次深入，结局为 `outcome`。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Delve {
-    /// The dungeon that was entered.
+    /// 被进入的地牢。
     pub dungeon_id: u64,
-    /// The being that went in.
+    /// 进去的那个 being。
     pub delver: EntityId,
-    /// How it ended.
+    /// 它是如何结束的。
     pub outcome: DelveOutcome,
-    /// The local day it happened.
+    /// 事情发生的本地日。
     pub day: u32,
 }
 
 impl Delve {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为 payload 字节。
     #[must_use]
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(DELVE_LEN);
@@ -261,7 +261,7 @@ impl Delve {
         payload
     }
 
-    /// Decode a delve fact, or `None` when the kind, length or a value is wrong.
+    /// 解码一条深入事实，当种类、长度或某个值不对时返回 `None`。
     #[must_use]
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_DELVED {
@@ -284,7 +284,7 @@ impl Delve {
     }
 }
 
-/// Every dungeon a world has found, and every delve into them.
+/// 一个世界找到的每个地牢，以及对它们的每次深入。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DungeonLedger {
     dungeons: BTreeMap<u64, Dungeon>,
@@ -292,16 +292,16 @@ pub struct DungeonLedger {
 }
 
 impl DungeonLedger {
-    /// Fold the ledger from a committed log.
+    /// 从已提交日志折叠出账本。
     ///
-    /// Both fact kinds are permanent: a dungeon does not stop having been found, so the fold reads
-    /// the whole log. Records beyond [`MAX_DUNGEONS`] are not re-folded — the system refuses to
-    /// write them, so a log that holds more came from outside this crate and is reported as full
-    /// rather than silently merged.
+    /// 两种事实种类都是永久的：一个地牢不会停止曾经被发现过，因此折叠读取
+    /// 整个日志。超出 [`MAX_DUNGEONS`] 的记录不会再被折叠——系统拒绝
+    /// 写入它们，因此持有更多的日志来自本 crate 之外，并会按已满上报，
+    /// 而不是被静默合并。
     #[must_use]
     pub fn fold(state: &WorldState) -> Self {
         let mut ledger = Self::default();
-        for event in &state.narrative.events {
+        for event in state.narrative.folded_events() {
             if let Some(dungeon) = Dungeon::from_event(event) {
                 ledger.discover(dungeon);
             } else if let Some(delve) = Delve::from_event(event) {
@@ -311,9 +311,9 @@ impl DungeonLedger {
         ledger
     }
 
-    /// Fold the ledger from an explicit event slice.
+    /// 从一段显式事件切片折叠出账本。
     #[must_use]
-    pub fn from_events(events: &[EventEnvelope]) -> Self {
+    pub fn from_events<'a>(events: impl IntoIterator<Item = &'a EventEnvelope>) -> Self {
         let mut ledger = Self::default();
         for event in events {
             if let Some(dungeon) = Dungeon::from_event(event) {
@@ -333,7 +333,7 @@ impl DungeonLedger {
         }
     }
 
-    /// Record a delve. Returns `false` when the dungeon was never discovered here.
+    /// 记录一次深入。当地牢从未在此被发现过时返回 `false`。
     pub fn delve(&mut self, delve: Delve) -> bool {
         if !self.dungeons.contains_key(&delve.dungeon_id) {
             return false;
@@ -342,31 +342,31 @@ impl DungeonLedger {
         true
     }
 
-    /// The dungeons, in identifier order.
+    /// 地牢，按标识符顺序。
     #[must_use]
     pub fn dungeons(&self) -> Vec<Dungeon> {
         self.dungeons.values().copied().collect()
     }
 
-    /// How many dungeons were found.
+    /// 发现过多少个地牢。
     #[must_use]
     pub fn count(&self) -> usize {
         self.dungeons.len()
     }
 
-    /// Whether the world is at its dungeon ceiling.
+    /// 这个世界是否已达到其地牢上限。
     #[must_use]
     pub fn is_full(&self) -> bool {
         self.dungeons.len() >= crate::exploration::MAX_DUNGEONS
     }
 
-    /// The dungeon with that identifier, if it was found.
+    /// 那个标识符对应的地牢，若曾被找到。
     #[must_use]
     pub fn dungeon(&self, dungeon_id: u64) -> Option<Dungeon> {
         self.dungeons.get(&dungeon_id).copied()
     }
 
-    /// The dungeons of one tier, in identifier order.
+    /// 某一层级的全部地牢，按标识符顺序。
     #[must_use]
     pub fn by_tier(&self, tier: DungeonTier) -> Vec<Dungeon> {
         self.dungeons
@@ -376,7 +376,7 @@ impl DungeonLedger {
             .collect()
     }
 
-    /// The delver that first entered a dungeon, if anybody did.
+    /// 最先进入某个地牢的深入者，若有人进去过。
     #[must_use]
     pub fn first_delver(&self, dungeon_id: u64) -> Option<EntityId> {
         self.delves
@@ -385,7 +385,7 @@ impl DungeonLedger {
             .map(|delve| delve.delver)
     }
 
-    /// The dungeon that ended a being's life, if one did.
+    /// 结束了某个 being 生命的那个地牢，若存在。
     #[must_use]
     pub fn death(&self, being: EntityId) -> Option<Delve> {
         self.delves
@@ -394,7 +394,7 @@ impl DungeonLedger {
             .copied()
     }
 
-    /// The identifiers a being has delved, in log order.
+    /// 一个 being 深入过的标识符，按日志顺序。
     #[must_use]
     pub fn delved_by(&self, being: EntityId) -> Vec<u64> {
         self.delves
@@ -404,7 +404,7 @@ impl DungeonLedger {
             .collect()
     }
 
-    /// The dungeons still untouched.
+    /// 尚无人涉足的地牢。
     #[must_use]
     pub fn untried(&self) -> Vec<Dungeon> {
         self.dungeons
@@ -419,7 +419,7 @@ impl DungeonLedger {
             .collect()
     }
 
-    /// The dungeons somebody reached the bottom of.
+    /// 有人抵达了底部的地牢。
     #[must_use]
     pub fn claimed(&self) -> Vec<Dungeon> {
         self.dungeons
@@ -433,13 +433,13 @@ impl DungeonLedger {
             .collect()
     }
 
-    /// How many delves have been recorded.
+    /// 已记录多少次深入。
     #[must_use]
     pub fn delve_count(&self) -> usize {
         self.delves.len()
     }
 
-    /// The most dangerous tier still untouched, if any.
+    /// 仍然无人涉足的最危险层级，若存在。
     #[must_use]
     pub fn hardest_untried(&self) -> Option<Dungeon> {
         self.untried()
@@ -448,7 +448,7 @@ impl DungeonLedger {
     }
 }
 
-/// The tick a fact was committed at, for callers that need to bucket by day.
+/// 一条事实提交时的 tick，供需要按日分桶的调用方使用。
 #[must_use]
 pub fn day_of(state: &WorldState, now: Tick) -> u32 {
     crate::culture::day_of(state, now)
@@ -715,11 +715,11 @@ mod tests {
         }
         assert!(ledger.is_full());
         assert_eq!(ledger.count(), crate::exploration::MAX_DUNGEONS);
-        // Re-folding a record that is already known is idempotent even at the ceiling.
+        // 重新折叠一条已知记录即便在上限处也是幂等的。
         let known = discovery(1, region(1), DungeonTier::Shallow);
         ledger.discover(known);
         assert_eq!(ledger.count(), crate::exploration::MAX_DUNGEONS);
-        // A new one is refused.
+        // 新的记录会被拒绝。
         ledger.discover(discovery(999, region(999), DungeonTier::Shallow));
         assert_eq!(ledger.count(), crate::exploration::MAX_DUNGEONS);
     }

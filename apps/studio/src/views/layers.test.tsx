@@ -1,9 +1,9 @@
 /**
- * The six layers render on a synthetic payload, and the coverage verdict is
- * visibly different when the host cannot see its own history.
+ * 六个层在合成 payload 上渲染，而宿主看不到自身历史时，覆盖结论会有
+ * 肉眼可见的差别。
  *
- * These tests are about what the player sees, not about the transport: they
- * pass the view objects straight in, the way the container does after a decode.
+ * 这些测试关心的是玩家看到什么，而不是传输：它们
+ * 把视图对象直接传入，正如容器解码之后所做的那样。
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -42,7 +42,7 @@ describe('layer panels', () => {
     render(<MilitaryLayer view={militaryView()} />);
     expect(screen.getByTestId('layer-military')).toBeTruthy();
     expect(screen.getByTestId('layer-military-battles-row-0')).toBeTruthy();
-    // 1250 bp is 12.5%, not "1250" and not a fraction.
+    // 1250 bp 是 12.5%，不是「1250」，也不是小数。
     expect(screen.getByTestId('layer-military-facts').textContent).toContain('12.5%');
   });
 
@@ -146,7 +146,7 @@ describe('values the wire did not carry', () => {
   });
 
   it('prints 未测量 for an absent field instead of 0', () => {
-    // An older host may omit a field entirely; `undefined` must not become 0.
+    // 较旧的宿主可能整个省略某个字段；`undefined` 不得变成 0。
     const view = { ...politicsView(), window_start_day: undefined } as unknown as PoliticsView;
     render(<PoliticsLayer view={view} />);
     expect(screen.getByTestId('layer-politics-facts').textContent).toContain(NOT_MEASURED);

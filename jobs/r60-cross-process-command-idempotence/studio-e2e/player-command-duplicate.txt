@@ -1,0 +1,1 @@
+{"command_id":"e2e-r59-1","kind":"order_being","code":"DUPLICATE_COMMAND","accepted":false,"detail":"command id e2e-r59-1 was already decided before this process opened the world; it was not applied again","tick":2,"revision":2,"commands_applied":0,"commands_rejected":0}

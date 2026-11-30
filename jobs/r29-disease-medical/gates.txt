@@ -1,0 +1,35 @@
+# R29 疾病与医疗 门禁记录
+
+- 日期：2026-11-29
+- 环境：Windows / PowerShell 7.6.4，仓库 `E:\GitHub\我的项目\WorldCreation-main`；Rust 门禁前设 `TMP=TEMP=%LOCALAPPDATA%\wc-test-temp`；本机无 `pnpm`。
+- 结论：下表命令全部 exit 0；全量 Rust **201 段 / 3,933 passed / 0 failed / 9 ignored / 1 filtered**；人口六臂 170.4 秒；144 格审计 PASS 15 / FAIL 0。
+
+| 命令 / 入口 | 退出码 | 关键输出 | 证据文件 |
+|---|---:|---|---|
+| `cargo check --workspace --all-targets` | 0 | 全工作区编译通过 | `check.txt` |
+| `cargo fmt --all --check`（最终） | 0 | 无 diff | `fmt-check-final.txt` |
+| `cargo clippy --workspace --all-targets --all-features --jobs 2 -- -D warnings`（最终） | 0 | `Finished dev profile ... in 25.81s`，无 warning | `clippy-final.txt` |
+| `cargo test --workspace --all-targets --jobs 2 -- --skip the_child_receives_only_the_variables_the_spec_names --test-threads=2`（最终） | 0 | 201 段 / 3,933 passed / 0 failed / 9 ignored / 1 filtered | `test-all-final.txt`、`test-all-final.exit.txt` |
+| `just test-population` | 0 | `test-population: 170.4 s wall, exit 0`；六臂计数不变，重钉六条 hash | `test-population.txt` |
+| `just check-generated` | 0 | `check-generated: OK` | `check-generated.txt` |
+| `just check-boundaries` | 0 | 28 模块 / 25 包 / 856 文件 / 0 violation；9 io-free 模块 343 `.rs` / 0 io | `check-boundaries.txt` |
+| `just check-assets` | 0 | 15 JSON / 117,280 字节 / 0 violation | `check-assets.txt` |
+| `cargo run --quiet -p kernel-vectors -- --check` | 0 | 50 向量 / 4,086 字节 / schema 31 | `kernel-check.txt` |
+| `cargo run --quiet -p world-golden -- --check` | 0 | 234 向量 / 33 世界，未重钉 | `world-golden.txt` |
+| `cargo run --quiet -p repo-map -- --check docs/agent-map.md` | 0 | `159 行, 与生成器字节一致` | `check-repo-map.txt` |
+| `node .tmp/verify-grid-audit.mjs` | 0 | PASS 15 / FAIL 0；D1 77 / D2 23 / N/A 44 | `grid-audit.txt` |
+| `apps/studio/node_modules/.bin/tsc.cmd --noEmit` | 未运行 | contract forbid `apps/studio/**`；沿用 R28 实测 | 无（见 `verification.md` §7） |
+| `apps/studio/node_modules/.bin/vitest.cmd run` | 未运行 | 同上；R28 为 84 文件 / 1,280 tests | 无 |
+| `just verify` | 未运行 | 本机 ruff/pnpm 环境可能阻塞；用上表逐条门禁替代 | 无 |
+
+## 说明
+
+1. `fmt-check.txt` 是未格式化时的真实 diff（`health.rs`、`aging_system.rs`、`seir_system.rs` 与 `archive_kinds.rs` 的换行/排序），`fmt-check-final.txt` 是格式化后的最终复检。`archive_kinds.rs` 是取归档计数用的一次性诊断例程，取完即删，因此最终格式化后它的 diff 不再存在。
+2. `clippy.txt` 是早期通过日志（18 行、无 warning），`clippy-final.txt` 是删除诊断例程后的最终复跑；两次都 exit 0。中途 clippy 曾报 `field_reassign_with_default`，由 `HealthView` 测试改用结构体更新语法修掉。
+3. `test-all-pre.txt` 是早期全量（`world-store` 支持集仍写 30 时 2 条失败），`test-all-final.txt` 是删除诊断例程后的最终全量；`test-all-final.exit.txt` 单独落盘退出码。
+4. `test-population` 第一次跑因六条基线 hash 仍是 R28 值而 exit 101，原始输出保留在 `test-population-pre.txt`；重钉后复跑 exit 0（170.4 秒），才是本表记录。两次 diff 为 9 insertions / 9 deletions，`tolerance` 与各臂 band 一条未改。
+5. `kernel-vectors` 因 schema 31 重生成，只有 `domain.envelope.command` 换值；`world-golden` 未重钉（生成器未动，234 向量逐字节匹配）。
+6. 网格审计脚本 `.tmp/verify-grid-audit.mjs` 的 `0-spec-line` 原先硬编码“docs/14 第 144 行是表头”，R29 在 §1 插入段落导致表头下移；已改为按前缀查找表头（第 174 行），断言本身没有放宽。`S6-E7`/`S7-E7` 的 code/test/data/calibration/replay 五列已补 R29 证据并带行号，`S6-E7` 仍 D2、`S7-E7` 仍 D1。
+7. Studio 与 `just verify` 未跑的原因写在 `verification.md` §7：本批 contract 明确 forbid `apps/studio/**`，且本机 `just verify` 长期卡在 ruff 缓存与 `pnpm` 缺失，不用它冒充绿。
+8. 同一天第三次跑全量时出现过 2 条失败：`world-store` 的 `agent::tests::a_foreign_database_is_refused_rather_than_adopted`（`table saves already exists`）与 `narrative::tests::an_on_disk_store_survives_reopening`（`Duplicate { tick: 7, sequence: 0 }`）。根因是这两个测试的临时目录名只有 `进程 id + 进程内计数器`，Windows 复用了 12:23 那次运行的进程 id（11176），旧目录里的 `agent.sqlite`/`narrative.sqlite` 被再次打开；`archive.rs` 的同类夹具早已有 `remove_dir_all`，这两处漏了。已在 `agent.rs`、`narrative.rs` 的 `scratch` 里补同一句（断言一条未动），并清空 `%LOCALAPPDATA%\wc-test-temp`、重跑 `fmt`/`clippy`/全量：`test-all-final.txt` 为 201 段 / 3,933 passed / 0 failed，`test-all-final.exit.txt` 为 `exit=0`。失败那次的日志已被最终日志覆盖，过程记在这里与 `verification.md` §7。
+9. 全量命令用 `>` 把 stdout/stderr 一起落盘（不再用 `*>`），避免 PowerShell 把输出格式化成对象；`test-all-final.exit.txt` 是命令结束后单独写的 `$LASTEXITCODE`。

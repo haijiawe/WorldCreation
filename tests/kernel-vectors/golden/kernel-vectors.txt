@@ -38,10 +38,10 @@ domain.entity.kind_15 = deposit         raw=0f000000000000000000000000000001 tex
 domain.entity.kind_16 = vehicle         raw=10000000000000000000000000000001 text=AQAAAAAAAAAAAAAAAAAAAAAAAB
 domain.allocator.sequence = AEAAAAAAAAAAAAAAAAAAAAAAAB ACAAAAAAAAAAAAAAAAAAAAAAAB AEAAAAAAAAAAAAAAAAAAAAAAAC AIAAAAAAAAAAAAAAAAAAAAAAAB
 domain.allocator.json = [0,0,1,0,2,0,0,0,1,0,0,0,0,0,0,0,0]
-domain.envelope.command.json = {"schema_version":25,"command_id":"cmd-0001","world_id":"000102030405060708090a0b0c0d0e0f","expected_revision":41,"issued_at_tick":7,"source":"user","kind":"set_view_mode","payload":"7b22766965775f6d6f6465223a2273747564696f227d"}
-domain.envelope.command.blake3 = 3a228f15b85e366d5cdba3a420512c9e6472b4bf7ef0295bd2598e61053bd2dc
-domain.envelope.proposal.json = {"schema_version":25,"proposal_id":"prop-0001","world_id":"000102030405060708090a0b0c0d0e0f","base_tick":7,"expires_at_tick":67,"context_hash":"blake3:1111111111111111111111111111111111111111111111111111111111111111","source":"local_fallback","subject_id":"AEAAAAAAAAAAAAAAAAAAAAAAAH","kind":"narrative_beat","payload":"7b7d"}
-domain.envelope.proposal.blake3 = 40c26837ffd610f426a45460ce17f7e0fc5f6438b84e3d77d5e83122affcf767
+domain.envelope.command.json = {"schema_version":38,"command_id":"cmd-0001","world_id":"000102030405060708090a0b0c0d0e0f","expected_revision":41,"issued_at_tick":7,"source":"user","kind":"set_view_mode","payload":"7b22766965775f6d6f6465223a2273747564696f227d"}
+domain.envelope.command.blake3 = a71518ed5a9e488dcce34022a64347674586693c423f2c083fd6e4e1be213d1a
+domain.envelope.proposal.json = {"schema_version":38,"proposal_id":"prop-0001","world_id":"000102030405060708090a0b0c0d0e0f","base_tick":7,"expires_at_tick":67,"context_hash":"blake3:1111111111111111111111111111111111111111111111111111111111111111","source":"local_fallback","subject_id":"AEAAAAAAAAAAAAAAAAAAAAAAAH","kind":"narrative_beat","payload":"7b7d"}
+domain.envelope.proposal.blake3 = 5959f72343f985d4522010de81a37828cc9c0f48b245d503a9a60fb840e8571c
 domain.system_meta = id=1 stage=Sense cadence=4 parallel_safe=false
 store.snapshot.codec = Postcard
 store.snapshot.header_len = 55

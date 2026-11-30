@@ -102,7 +102,7 @@ const OTHER_CODE_ENTRIES = {
   CatalogEntry
 >;
 
-/** The only place a wire code becomes display copy. */
+/** 传输错误码变成展示文案的唯一位置。 */
 export function explainStateViewError(value: unknown): StateViewFailure {
   // 先认本模块自己的解码失败：它是一条 Error，但没有宿主码，容易被下面的
   // 「网络错误」分支误吞，所以必须排在 readWire 之前。
@@ -220,10 +220,10 @@ function entryFor(code: string): CatalogEntry | null {
 }
 
 /**
- * Normalizes the three shapes a rejection can take into wire facts: a typed
- * `ApiError` object, a JSON string / an `Error` carrying JSON (some transports
- * stringify), and the client's own `StateViewError`. Anything else is not a host
- * answer and returns null.
+ * 把拒绝可能呈现的三种形态归一成线上事实：带类型的
+ * `ApiError` 对象、JSON 字符串，或携带 JSON 的 `Error`（有些传输层会
+ * 做字符串化），以及客户端自己的 `StateViewError`。其余一切都不是宿主
+ * 的应答，返回 null。
  */
 function readWire(value: unknown): WireFacts | null {
   if (value instanceof StateViewError) {
@@ -255,7 +255,7 @@ function fromJsonText(text: string): WireFacts | null {
       return fromRecord(parsed);
     }
   } catch {
-    // Not JSON after all; treat it as a transport message.
+    // 终究不是 JSON；把它当作传输消息处理。
   }
   return null;
 }
@@ -305,10 +305,10 @@ function unknownFailure(value: unknown, code: string | null): StateViewFailure {
 }
 
 /**
- * Renders the fallback for values that are not a recognizable host answer.
- * `String(value)` alone turns any object into `[object Object]`, which tells a
- * support engineer nothing, so objects get a JSON attempt — but the text is
- * never allowed to be empty.
+ * 为无法识别为宿主应答的值渲染兜底文案。
+ * 只用 `String(value)` 会把任何对象变成 `[object Object]`，这对
+ * 支持工程师什么也说明不了，所以对对象再试一次 JSON——但文本
+ * 绝不允许为空。
  */
 function describeUnknown(value: unknown): string {
   if (typeof value === 'string') {

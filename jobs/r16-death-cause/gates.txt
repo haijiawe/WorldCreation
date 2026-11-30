@@ -1,0 +1,46 @@
+# R16 门禁摘要（2026-11-28）
+
+cargo build --release -p worldctl --bin worldctl                 0
+cargo build --release -p worldctl --bin census                   0
+cargo check -p world-sim --lib                                   0
+cargo test -p world-sim --lib                                    0  (863 passed)
+cargo test -p world-sim --lib death::tests                        0  (3 passed)
+cargo test -p world-sim --lib needs_system::tests::a_starving_being_emits_a_death_event
+                                                                 0  (1 passed)
+cargo test -p world-sim --lib aging_system::tests                 0  (12 passed)
+cargo test -p world-sim --test exploration --test military        0  (10 + 6 passed)
+cargo test --all-targets -- --skip the_child_receives_only_the_variables_the_spec_names
+                                                                 0  (201 segments / 3,858 passed / 9 ignored / 1 filtered)
+cargo test -p mcp-client --test permission                       101 (6 passed / 1 failed: child sees host-injected SBOX_SHARED_DATA_NAME)
+cargo clippy --workspace --all-targets -- -D warnings             0
+cargo fmt --all -- --check                                        0
+cargo run -p boundary-check -- --rules docs/dependency-rules.json 0  (848 files / 0 violations)
+cargo run -p world-golden -- --check                              0  (234 vectors / 33 worlds)
+node jobs/grid-audit-v2/verify-grid-audit.mjs                     0  (15 PASS / 0 FAIL)
+cargo test --manifest-path tests/population/Cargo.toml            0  (baseline 8 passed; other population segments passed)
+python -m ruff check services/training --select E4,E7,E9,F --no-cache
+                                                                  1  (No module named ruff; not installed, R16 has no Python change)
+
+默认年 release:
+  worldctl new seed 1 realistic_earth                            0  (28 beings, initial state_hash 0877c991...)
+  worldctl tick 8640                                             0  20.86 s
+  info                                                            28 alive / 28 being / 4,069 live events / 8,536 archive
+                                                                  state_hash cd118a8bd316bf92e9cc3b537fdf7101f60a57e01fa28908090a87f958b74bd8
+  12x720 chunk                                                    0  same state_hash; 8,536 archive; mismatches 0
+  replay --to 8640                                                0  41.85 s; first_divergence null
+
+第二年:
+  worldctl tick 8640 from tick 8640                                0  30.80 s
+  info                                                            25 alive / 28 being / 4,072 live events / 18,284 archive
+                                                                  state_hash a04b71124ea97ef303f02d2870acd49b74d42d76c85b646588dcf884fad77fa4
+  being.died parsed                                                 3  tick 8640, actor 46, payload 12 B
+  being.death_cause parsed                                          3  payload 02 (OldAge), subject paired with each death
+
+六臂（seed 1 / 1,000 beings / 1,000 ticks, release census）:
+  trade_off      752 alive / 0 births / 248 deaths   state_hash 4e05c1495a7b1715ada15f60b1245b88a7f2b3170b50edf30206bcc4bef5e1d4
+                 events_by_kind being.died=248 / being.death_cause=248
+  trade_on       1000 / 0 / 0                        83e6195e4e9c9916c644afed28eea97fdda54f6f19d7c3553e107c5f2c438f67 (died/cause 0/0)
+  movement_on    1000 / 0 / 0                        0d5e751ece911619c861f769724e71362ff5668b718e0cab7b3a776b327ed14c (0/0)
+  world_live     1000 / 0 / 0                        ba43d67bbbdf2ad64b0389c2a2a1294be14dc7b42beb98e8d6065b4f6a9cbccc (0/0)
+  forage_only    1000 / 0 / 0                        2a52c588aab961541e2b166d17eba617d1c2adc2e70f1e22f6daefb55f3a6835 (0/0)
+  nature_live    1000 / 0 / 0                        e5ad34d9a8dfdc6ba5a916cd1efe64a38c659dc9f824f2c7200b3d9a8cc8c751 (0/0)

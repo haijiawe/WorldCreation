@@ -1,15 +1,15 @@
 /**
- * One card's full text (JOB-0027, CAP-079).
+ * 一张卡片的全文（JOB-0027，CAP-079）。
  *
- * The rule this component exists to keep: **the text is shown verbatim**. Every text field
- * is rendered exactly as `card.json` holds it — no trimming, no ellipsis, no re-wrapping
- * into a summary, no "beautifying" the epithet or the tags. The description keeps its
- * newlines (`white-space: pre-wrap`). If a field is absent the panel says so instead of
- * inventing a value, because an invented value would look like card text and stop being
- * distinguishable from it.
+ * 本组件存在就是为了守住这条规则：**文本原样展示**。每个文本字段
+ * 都严格按 `card.json` 里的内容渲染——不裁剪、不加省略号、不重新折行
+ * 成摘要，也不去“美化”称号或标签。description 保留
+ * 换行（`white-space: pre-wrap`）。字段缺失时面板直说，而不是
+ * 编造一个值，因为编造的值会看起来像卡片文本，也就不再
+ * 能和卡片文本区分开来。
  *
- * The metadata block under the text is *about* the artifact (directory, hash, whether this
- * read created it), which is why it is separated from the card's own fields.
+ * 文本下方的元数据块是*关于*产物本身的（目录、哈希、本次读取是否
+ * 创建了它），正因如此它与卡片自身的字段分开。
  */
 import type { ReactNode } from 'react';
 
@@ -189,11 +189,11 @@ function FactRow({ label, children }: { readonly label: string; readonly childre
 }
 
 /**
- * One-line summary of a card.
+ * 卡片的一行摘要。
  *
- * Only fields the card actually holds are joined: a missing epithet is left out rather than filled
- * with a placeholder, because a placeholder in a summary would look like card text — the exact
- * confusion the verbatim rule exists to prevent.
+ * 只拼接卡片实际持有的字段：缺失的称号直接略去，而不是填
+ * 一个占位符，因为摘要里的占位符会看起来像卡片文本——正是
+ * 原样规则要防止的那种混淆。
  */
 function summaryLine(card: CharacterCard): string {
   const parts: string[] = [card.name];
@@ -206,12 +206,12 @@ function summaryLine(card: CharacterCard): string {
 }
 
 /**
- * Size of the body, for the drawer's summary.
+ * 正文的大小，供抽屉摘要使用。
  *
- * Paragraphs are counted by blank-line separation and characters are counted after trimming: leading
- * and trailing whitespace is layout, not content, and counting it would make two cards that read
- * identically report different sizes. Code points (`[...text]`) rather than UTF-16 units, so one
- * Chinese character is one character.
+ * 段落按空行分隔计数，字符在裁剪后计数：首尾
+ * 空白属于排版而非内容，把它算进去会让两张读起来
+ * 完全一样的卡片报出不同的大小。按码点（`[...text]`）而非 UTF-16 单元计数，这样一个
+ * 汉字就是一个字符。
  */
 export function summarySize(description: string): string {
   const paragraphs = description.split(/\n\s*\n/).filter((part) => part.trim() !== '').length;

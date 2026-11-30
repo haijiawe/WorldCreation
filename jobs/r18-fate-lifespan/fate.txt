@@ -1,0 +1,252 @@
+   Compiling fate-engine v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\fate-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.94s
+     Running unittests src\lib.rs (target\debug\deps\fate_engine-3b39e4a1ddf2ea46.exe)
+
+running 6 tests
+test luck::tests::a_cycle_and_a_year_can_be_looked_up ... ok
+test luck::tests::annual_pillars_are_consecutive_and_bounded ... ok
+test luck::tests::cycles_start_at_ten_and_step_by_ten ... ok
+test luck::tests::first_cycle_is_one_step_from_the_month_pillar ... ok
+test luck::tests::same_input_is_repeatable ... ok
+test luck::tests::yang_year_goes_forward_and_yin_year_backward ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\api_elements.rs (target\debug\deps\api_elements-aaa609d6c5d5369a.exe)
+
+running 9 tests
+test constant_tables_have_the_contract_shape ... ok
+test all_pillars_use_valid_codes ... ok
+test invalid_input_never_yields_a_chart ... ok
+test element_counts_match_hand_counted_case ... ok
+test element_counts_match_second_hand_counted_case ... ok
+test fate_chart_is_comparable_and_clonable ... ok
+test pillar_accessors_agree_with_constant_tables ... ok
+test day_pillar_names_are_in_the_sixty_cycle ... ok
+test element_counts_always_sum_to_eight ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\bazi_cases.rs (target\debug\deps\bazi_cases-7e3c130d167b16ef.exe)
+
+running 10 tests
+test day_pillar_anchor_1900_01_01_is_jia_xu ... ok
+test external_almanac_mao_1893 ... ok
+test external_almanac_qianlong_1711 ... ok
+test late_zi_standard_sect_keeps_day_pillar_on_next_day ... ok
+test external_almanac_chiang_1887 ... ok
+test invalid_longitude_is_an_error_not_a_clamp ... ok
+test hour_pillar_follows_five_rat_rule ... ok
+test hour_branch_boundaries ... ok
+test library_derived_cases_are_stable ... ok
+test day_pillar_advances_one_step_per_day ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\boundaries.rs (target\debug\deps\boundaries-d47add9ade1208cb.exe)
+
+running 17 tests
+test day_of_year_beyond_calendar_is_not_representable ... ok
+test january_before_lichun_uses_previous_year_pillar ... ok
+test late_zi_hour_rolls_the_day_pillar ... ok
+test non_earth_year_length_is_not_implemented ... ok
+test month_end_in_leap_year_advances_day_pillar ... ok
+test unrepresentable_local_fields_are_reported ... ok
+test leap_lunar_month_falls_back_to_base_month ... ok
+test longitude_is_checked_before_latitude ... ok
+test late_zi_hour_crosses_month_boundary ... ok
+test non_24_hour_clock_is_not_implemented ... ok
+test invalid_clock_is_reported ... ok
+test range_boundaries_are_inclusive ... ok
+test latitude_out_of_range_is_rejected ... ok
+test year_end_2023_to_2024_advances_day_pillar ... ok
+test longitude_out_of_range_is_rejected ... ok
+test oversized_time_zone_is_rejected ... ok
+test lichun_boundary_switches_year_and_month ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\determinism.rs (target\debug\deps\determinism-14019b04693666dc.exe)
+
+running 5 tests
+test chart_echoes_its_input ... ok
+test distinct_inputs_yield_distinct_bytes ... ok
+test determinism_across_reconstructed_inputs ... ok
+test determinism_100_calls_structurally_equal ... ok
+test determinism_100_calls_byte_identical ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\mystic_backlash.rs (target\debug\deps\mystic_backlash-8a90ee05f2ac5d00.exe)
+
+running 10 tests
+test cooldown_blocks_every_reroll_inside_the_window ... ok
+test every_backlash_error_code_is_reachable ... ok
+test rule_constructor_rejects_out_of_range_fields ... ok
+test record_rejects_forged_events_inside_cooldown ... ok
+test cooldown_expires_exactly_at_cooldown_ticks ... ok
+test trigger_polarity ... ok
+test severity_decays_to_baseline ... ok
+test standard_rule_is_within_bounds ... ok
+test tick_regression_is_rejected ... ok
+test same_seed_is_repeatable_over_100_rounds ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\mystic_cultivation.rs (target\debug\deps\mystic_cultivation-ca843444732e61ec.exe)
+
+running 12 tests
+test breakthrough_advances_exactly_one_realm_and_keeps_units ... ok
+test every_cultivation_error_code_is_reachable ... ok
+test every_breakthrough_cost_stays_within_its_ceiling ... ok
+test every_fall_cause_can_drive_a_fall ... ok
+test realm_of_is_repeatable_over_100_calls ... ok
+test fall_must_be_downward_and_costed ... ok
+test realm_cannot_be_dragged_down_by_shrinking_units ... ok
+test realm_ladder_is_closed_and_strictly_increasing ... ok
+test breakthrough_gates_reject_in_order ... ok
+test state_constructor_rejects_impossible_combinations ... ok
+test tribulations_only_guard_the_top_three_steps ... ok
+test realm_of_never_decreases_as_units_grow ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\mystic_divination.rs (target\debug\deps\mystic_divination-e1a2f5f7821968c7.exe)
+
+running 8 tests
+test canonical_bytes_are_fixed_length_and_echo_the_inputs ... ok
+test invalid_moments_and_questions_are_rejected ... ok
+test every_input_component_changes_the_derived_seed ... ok
+test element_relation_follows_the_wuxing_cycle ... ok
+test every_question_kind_maps_to_a_valid_element ... ok
+test reading_fields_agree_with_each_other ... ok
+test omen_and_odds_are_a_pure_lookup_on_the_relation ... ok
+test same_inputs_are_byte_identical_over_100_rounds ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\mystic_history.rs (target\debug\deps\mystic_history-6c3895cb1ef0a0a7.exe)
+
+running 8 tests
+test apotheosize_and_prophesy_gates ... ok
+test audit_detects_a_rewritten_fact ... ok
+test facts_are_append_only_and_myths_never_touch_them ... ok
+test record_fact_rejects_duplicate_ids_and_backwards_ticks ... ok
+test myth_records_echo_the_fact_at_creation_time ... ok
+test from_parts_rejects_every_persistence_defect ... ok
+test every_history_error_code_is_reachable ... ok
+test caps_are_enforced_when_appending ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\mystic_karma.rs (target\debug\deps\mystic_karma-6e4e601aa6eacf21.exe)
+
+running 8 tests
+test every_karma_error_code_is_reachable ... ok
+test from_entries_catches_tampered_books ... ok
+test ledger_overflow_is_rejected_and_nothing_is_dropped ... ok
+test ledger_reports_rebirth_realm_from_its_own_books ... ok
+test party_nets_sum_to_zero ... ok
+test post_validates_amount_parties_and_order ... ok
+test rebirth_realm_follows_net_karma_deterministically ... ok
+test two_sides_stay_equal_across_a_busy_ledger ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\ported_vectors.rs (target\debug\deps\ported_vectors-01a538cf319749ae.exe)
+
+running 3 tests
+test mulberry32_truncates_seed_to_32_bits_like_javascript ... ok
+test mulberry32_matches_legacy_bit_for_bit ... ok
+test ported_vectors_match_legacy_oracle ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\yijing_change.rs (target\debug\deps\yijing_change-39627396af0f6139.exe)
+
+running 8 tests
+test era_hexagram_at_clamps_both_ends ... ok
+test change_chain_flips_one_line_per_link ... ok
+test pinned_samples_cover_every_changing_count ... ok
+test quiet_reading_has_a_single_link ... ok
+test transformed_equals_flip_of_all_changing_lines ... ok
+test same_input_yields_the_same_bytes ... ok
+test situation_verdict_covers_all_four_kinds ... ok
+test chain_max_is_reachable_and_bounded ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\yijing_contract.rs (target\debug\deps\yijing_contract-997963147c1943ff.exe)
+
+running 15 tests
+test boundary_seeds_do_not_panic ... ok
+test seed_is_truncated_to_32_bits_like_the_legacy_mulberry32 ... ok
+test hexagram_index_is_a_bijection_over_six_lines ... ok
+test mulberry32_repeats_the_legacy_sequence_shape ... ok
+test name_tables_cover_the_whole_domain_and_fall_back_quietly ... ok
+test reading_echoes_its_input ... ok
+test primary_element_is_in_the_documented_five_element_order ... ok
+test six_lines_are_numbered_one_to_six ... ok
+test cast_can_reach_all_sixty_four_hexagrams ... ok
+test primary_index_always_agrees_with_the_lines ... ok
+test every_hexagram_has_a_stable_element ... ok
+test same_seed_and_method_are_byte_identical_over_100_calls ... ok
+test coins_distribution_is_one_two_two_one_eighths ... ok
+test changing_lines_are_a_quarter_of_yarrow_lines ... ok
+test yarrow_distribution_is_three_five_seven_one_sixteenths ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests\yijing_meihua.rs (target\debug\deps\yijing_meihua-857d32dfbb76ca7a.exe)
+
+running 9 tests
+test integer_sums_do_not_overflow_on_extreme_moments ... ok
+test ordinals_follow_the_xiantian_table ... ok
+test pinned_number_casts ... ok
+test meihua_readings_always_have_exactly_one_changing_line ... ok
+test same_input_yields_the_same_bytes ... ok
+test meihua_lines_are_the_two_trigrams_stacked ... ok
+test pinned_time_cast ... ok
+test time_cast_is_set_by_the_moment_not_by_the_seed ... ok
+test seed_drives_the_from_seed_form ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\yijing_old_engine_vectors.rs (target\debug\deps\yijing_old_engine_vectors-232abde2d764b2a9.exe)
+
+running 15 tests
+test casts_match_the_old_engine ... ok
+test era_clamp_matches_the_old_engine ... ok
+test every_hexagram_pair_reproduces_the_old_engine_table ... ok
+test mulberry32_stream_matches_the_old_engine ... ok
+test era_beyond_the_chain_clamps_to_its_tail ... ok
+test the_verdict_fixtures_cover_every_kind ... ok
+test evolution_chain_matches_the_old_engine ... ok
+test hexagram_table_matches_the_old_engine ... ok
+test meihua_time_casts_match_the_old_engine ... ok
+test flipping_the_changed_lines_returns_the_primary ... ok
+test variation_chain_tail_is_the_transformed_hexagram ... ok
+test situation_verdicts_match_the_old_engine ... ok
+test the_primary_is_always_harmonious_with_itself ... ok
+test seed_sweep_matches_the_old_engine ... ok
+test meihua_sweep_matches_the_old_engine ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\ziwei.rs (target\debug\deps\ziwei-79f3c8535c095eeb.exe)
+
+running 12 tests
+test body_palace_follows_published_rule ... ok
+test destiny_palace_follows_published_rule ... ok
+test body_palace_index_agrees_with_formula ... ok
+test five_element_bureau_matches_bureau_table ... ok
+test tianfu_mirrors_ziwei ... ok
+test palaces_are_always_twelve_with_canonical_names ... ok
+test ziwei_from_lunar_is_pure_and_clamps ... ok
+test main_stars_are_unique_and_complete ... ok
+test ziwei_star_first_day_anchors_per_bureau ... ok
+test ziwei_division_days_count_from_yin ... ok
+test ziwei_proxy_lunar_day_follows_solar_term_table ... ok
+test forward_and_backward_palaces_are_mirrored ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

@@ -1,0 +1,11 @@
+{
+  "format_version": 1,
+  "world_id": "421177beb0fec07906f9ee0d66527956",
+  "world_seed": 20261129,
+  "archetype": "realistic_earth",
+  "world_name": "类地世界",
+  "generator_version": 4,
+  "dataset_version": 1,
+  "output_blake3": "421177beb0fec07906f9ee0d6652795697e11ed47f083e347f510ee76dabe2e2",
+  "initial_generation": 1
+}

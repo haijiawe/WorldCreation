@@ -1,34 +1,34 @@
-//! `frontier` (id 34): sea routes are charted, colonies are founded, species are met, and
-//! expeditions depart.
+//! `frontier`（id 34）：绘制海路、建立殖民地、接触物种，并
+//! 派出远征队。
 //!
-//! # What this system is, and what it is not
+//! # 本系统是什么，以及不是什么
 //!
-//! This is the shell around [`crate::exploration::frontier`]. That module owns the record model,
-//! the closed sets and the ceilings; this system decides *which* record gets written on a day.
+//! 这是 [`crate::exploration::frontier`] 的外壳。那个模块拥有记录模型、
+//! 封闭集合与上限；本系统决定某一天写下*哪条*记录。
 //!
-//! It does not give a being an ambition score or a world a galaxy map. A route is a fact about
-//! two locations, a colony a fact about a region, a contact a fact about the world, and an
-//! expedition a fact about a region and a being. Everything else the old engine kept on the
-//! record — planet names, species names, the list of colony resources as free text — is prose, and
-//! prose belongs to the narrative bypass (D-NARR-1), not to the causal log.
+//! 它不给 being 一个野心分数，也不给世界一张星系图。路线是关于
+//! 两个地点的事实，殖民地是关于一个区域的事实，接触是关于整个世界的事实，
+//! 远征则是关于一个区域和一个 being 的事实。旧引擎存在记录上的其他内容 ——
+//! 行星名、物种名、以自由文本表示的殖民地资源清单 —— 都是散文，
+//! 而散文属于叙事旁路（D-NARR-1），不属于因果日志。
 //!
-//! # Order of business in one day
+//! # 一天之内的办事顺序
 //!
-//! 1. **Chart** — two locations may gain a route, at most one a day. A treaty route is charted
-//!    while an alliance stands; otherwise a voyage is charted on its own odds.
-//! 2. **Contact** — the world may meet a species, at most one a day.
-//! 3. **Colony** — a region may found a colony, at most one a day.
-//! 4. **Expedition** — a being may depart for another region, at most one a day.
+//! 1. **绘图** —— 两个地点可能获得一条路线，每天至多一条。同盟存续期间
+//!    绘制的是条约路线；否则按自身概率绘制一次航行。
+//! 2. **接触** —— 该世界可能遇见一个物种，每天至多一次。
+//! 3. **殖民地** —— 一个区域可能建立一块殖民地，每天至多一块。
+//! 4. **远征** —— 一个 being 可能前往另一个区域，每天至多一次。
 //!
-//! Charting comes first because a route is what makes the rest of the frontier reachable; the
-//! expedition comes last because it is the only record that names a person and so the only one
-//! whose actor can be gone by the end of the day.
+//! 绘图排在最先，因为路线让 frontier 的其余部分可达；
+//! 远征排在最后，因为它是唯一点名某个人的记录，也是唯一
+//! 其行动者在当天结束时可能已经不在的记录。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no `HashMap`. Locations, regions and beings are visited in ascending
-//! identifier order, and the only randomness is the system's own [`world_rng`] stream. Every loop
-//! is capped, and the whole rule set is gated on the first tick of a local day.
+//! 没有时钟、没有浮点、没有 `HashMap`。地点、区域与 being 按标识符
+//! 升序访问，唯一的随机性来自本系统自己的 [`world_rng`] 流。每个循环
+//! 都有上限，整套规则以本地日的第一 tick 为门槛。
 
 use world_domain::{
     Cadence, EntityId, EventActor, KindId, Payload, SchemaVersion, Stage, StateLens, SystemId,
@@ -41,32 +41,32 @@ use crate::error::SystemError;
 use crate::exploration::{self, FrontierLedger, frontier};
 use crate::system::{System, SystemContext};
 
-/// The registry id of the frontier system.
+/// frontier 系统的注册 id。
 pub const SYSTEM_ID: SystemId = SystemId::new(34);
 
-/// How often the frontier is looked at: every tick, so the day gate can hold the rules to once a
+/// 查看 frontier 的频率：每个 tick，以便日门禁把规则限制为每天一次。
 /// day.
 pub const CADENCE: Cadence = Cadence::EVERY_TICK;
 
-/// The most routes one day may chart.
+/// 一天最多绘制多少条路线。
 pub const MAX_ROUTES_PER_DAY: usize = 1;
 
-/// The most species one day may meet.
+/// 一天最多遇见多少物种。
 pub const MAX_CONTACTS_PER_DAY: usize = 1;
 
-/// The most colonies one day may found.
+/// 一天最多建立多少块殖民地。
 pub const MAX_COLONIES_PER_DAY: usize = 1;
 
-/// The most expeditions one day may launch.
+/// 一天最多派出多少支远征队。
 pub const MAX_EXPEDITIONS_PER_DAY: usize = 1;
 
-/// How likely a treaty already in force is to become a route, in basis points.
+/// 已生效的条约变成路线的概率，以基点表示。
 ///
-/// The old engine's `TREATY_ROUTE_PROBABILITY = 0.4`, kept: an alliance that cannot be sailed is
-/// only a promise.
+/// 保留旧引擎的 `TREATY_ROUTE_PROBABILITY = 0.4`：无法航行的同盟
+/// 只是一句承诺。
 pub const TREATY_ROUTE_PROBABILITY_BP: i32 = 4_000;
 
-/// The declared metadata, kept in step with `docs/05-domain-runtime-contracts.md`.
+/// 已声明的元数据，与 `docs/05-domain-runtime-contracts.md` 保持同步。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -81,30 +81,30 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// One full basis-point scale, for rolls compared against a `*_BP` probability.
+/// 一个完整的基点刻度，用于与 `*_BP` 概率比较的掷骰。
 const BP_SCALE: u32 = 10_000;
 
-/// The identifier class of a charted route.
+/// 已绘制路线的标识符类别。
 const ARTIFACT_ROUTE: u8 = 3;
 
-/// The identifier class of a colony.
+/// 殖民地的标识符类别。
 const ARTIFACT_COLONY: u8 = 4;
 
-/// The identifier class of a species contact.
+/// 物种接触的标识符类别。
 const ARTIFACT_CONTACT: u8 = 5;
 
-/// The identifier class of an expedition.
+/// 远征的标识符类别。
 const ARTIFACT_EXPEDITION: u8 = 6;
 
-/// How many settlers a colony starts with, added to the roll's spread.
+/// 一块殖民地初始的定居者人数，加在掷骰的分布之上。
 pub const COLONY_SETTLERS_BASE: u32 = 20;
 
-/// The frontier system.
+/// frontier 系统。
 #[derive(Debug, Default, Clone, Copy)]
 pub struct FrontierSystem;
 
 impl FrontierSystem {
-    /// A new frontier system.
+    /// 一个新的 frontier 系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -121,10 +121,10 @@ impl System for FrontierSystem {
         let kinds = kinds()?;
 
         if u32::try_from(crate::culture::days_per_year(cx.state)).unwrap_or(0) == 0 {
-            // Without a calendar there is no "once a day" to quote.
+            // 没有日历，就没有「每天一次」可引用。
             return Ok(());
         }
-        // A world with no region has no frontier to reach: inert, not broken (JOB-0042 §5.2).
+        // 没有区域的世界没有 frontier 可及：它是惰性的，而非损坏（JOB-0042 §5.2）。
         let Some(world) = crate::politics::world_subject(cx.state) else {
             return Ok(());
         };
@@ -144,7 +144,7 @@ impl System for FrontierSystem {
     }
 }
 
-/// The fact kinds this system needs, resolved once.
+/// 本系统所需的事实 kind，一次性解析。
 struct Kinds {
     route: KindId,
     colony: KindId,
@@ -152,7 +152,7 @@ struct Kinds {
     expedition: KindId,
 }
 
-/// Resolve every kind, turning a naming failure into a system error.
+/// 解析所有 kind，把命名失败转成系统错误。
 fn kinds() -> Result<Kinds, SystemError> {
     Ok(Kinds {
         route: resolve(frontier::route_kind())?,
@@ -162,7 +162,7 @@ fn kinds() -> Result<Kinds, SystemError> {
     })
 }
 
-/// Resolve a fact kind, turning a naming failure into a system error.
+/// 解析一个事实 kind，把命名失败转成系统错误。
 fn resolve(source: Result<KindId, world_domain::DomainError>) -> Result<KindId, SystemError> {
     source.map_err(|source| SystemError::InvalidChange {
         system: SYSTEM_ID,
@@ -170,7 +170,7 @@ fn resolve(source: Result<KindId, world_domain::DomainError>) -> Result<KindId, 
     })
 }
 
-/// Push one fact carrying `payload` about `subject`.
+/// 推送一条关于 `subject`、携带 `payload` 的事实。
 fn push(out: &mut ChangeSet, kind: &KindId, subject: EntityId, payload: Vec<u8>) {
     out.push(Mutation::AppendEvent {
         draft: EventDraft::new(kind.clone(), EventActor::System(SYSTEM_ID), subject)
@@ -178,7 +178,7 @@ fn push(out: &mut ChangeSet, kind: &KindId, subject: EntityId, payload: Vec<u8>)
     });
 }
 
-/// Draw one basis-point roll from `stream`, as the `i32` the rules take.
+/// 从 `stream` 抽取一次基点掷骰，以规则所取的 `i32` 形式。
 fn draw(stream: &mut world_rng::RngStream) -> Result<i32, SystemError> {
     let roll = stream
         .next_u32_below(BP_SCALE)
@@ -189,7 +189,7 @@ fn draw(stream: &mut world_rng::RngStream) -> Result<i32, SystemError> {
     Ok(i32::try_from(roll).unwrap_or(i32::MAX))
 }
 
-/// The lowest living identifier of `region`.
+/// `region` 的最低存活标识符。
 fn lowest_living(state: &crate::state::WorldState, region: EntityId) -> Option<EntityId> {
     state
         .society
@@ -201,7 +201,7 @@ fn lowest_living(state: &crate::state::WorldState, region: EntityId) -> Option<E
         .min()
 }
 
-/// The lowest living identifier anywhere.
+/// 任意位置最低的存活标识符。
 fn lowest_living_anywhere(state: &crate::state::WorldState) -> Option<EntityId> {
     state
         .society
@@ -212,7 +212,7 @@ fn lowest_living_anywhere(state: &crate::state::WorldState) -> Option<EntityId> 
         .min()
 }
 
-/// Chart a route between two locations, at most once a day.
+/// 在两个地点之间绘制一条路线，每天至多一次。
 fn write_routes(
     cx: &SystemContext<'_>,
     frontier: &mut FrontierLedger,
@@ -232,8 +232,8 @@ fn write_routes(
         return Ok(());
     }
     let mut written = 0usize;
-    // The pair is walked in ascending identifier order, so the same world always tries the same
-    // pair first and no pair is offered twice a day.
+    // 按标识符升序遍历配对，因此同一个世界总是先尝试同一对，
+    // 且每天不会有配对被尝试两次。
     for index in 0..locations.len().saturating_sub(1) {
         if written >= MAX_ROUTES_PER_DAY {
             break;
@@ -243,8 +243,8 @@ fn write_routes(
         if frontier.route_between(first, second).is_some() {
             continue;
         }
-        // A treaty route only exists while an alliance stands between the two locations' houses,
-        // so the alliance is what the roll is against.
+        // 条约路线只在两地家族之间的同盟存续期间存在，
+        // 因此掷骰针对的是同盟。
         let allied = match (
             crate::society::faction_of(cx.state, first),
             crate::society::faction_of(cx.state, second),
@@ -282,8 +282,8 @@ fn write_routes(
             },
             day,
         };
-        // A route hangs off the world's seat region: it connects two places, so neither of them
-        // is the subject and both of them are mentioned.
+        // 路线挂在世界的驻地所在区域上：它连接两个地方，所以两者都
+        // 不是主体，但两者都被提及。
         push(out, &kinds.route, world, route.to_payload());
         frontier.chart(route);
         written = written.saturating_add(1);
@@ -291,7 +291,7 @@ fn write_routes(
     Ok(())
 }
 
-/// Let the world meet a species, at most once a day.
+/// 让该世界遇见一个物种，每天至多一次。
 fn write_contacts(
     cx: &SystemContext<'_>,
     frontier: &FrontierLedger,
@@ -329,7 +329,7 @@ fn write_contacts(
     Ok(())
 }
 
-/// Let a region with people found a colony, at most once a day.
+/// 让一个有人的区域建立一块殖民地，每天至多一块。
 fn write_colonies(
     cx: &SystemContext<'_>,
     frontier: &mut FrontierLedger,
@@ -368,7 +368,7 @@ fn write_colonies(
             population: settlers,
             day,
         };
-        // A colony hangs off its mother region: it is founded by that region and it answers to it.
+        // 殖民地挂在它的母区域上：由该区域建立，也向它负责。
         push(out, &kinds.colony, region, colony.to_payload());
         frontier.settle(colony);
         written = written.saturating_add(1);
@@ -376,7 +376,7 @@ fn write_colonies(
     Ok(())
 }
 
-/// Let a being depart for another region, at most once a day.
+/// 让一个 being 前往另一个区域，每天至多一次。
 fn write_expeditions(
     cx: &SystemContext<'_>,
     frontier: &mut FrontierLedger,
@@ -431,13 +431,13 @@ fn write_expeditions(
 mod tests {
     use super::*;
 
-    /// The system identifier is the one the registry expects.
+    /// 系统标识符就是注册表所期望的那个。
     #[test]
     fn the_system_id_is_the_declared_one() {
         assert_eq!(META.id.get(), 34);
     }
 
-    /// The frontier writes facts only: it never moves a being or a settlement.
+    /// frontier 只写事实：它从不移动 being 或定居点。
     #[test]
     fn the_system_writes_only_the_narrative_lens() {
         let writes = META.writes;
@@ -445,7 +445,7 @@ mod tests {
         assert!(writes.contains(&StateLens::Narrative));
     }
 
-    /// The old engine's treaty probability is kept, and it stays inside the scale.
+    /// 保留旧引擎的条约概率，并且它保持在刻度之内。
     #[test]
     fn the_treaty_route_probability_is_the_ported_one() {
         let ported = TREATY_ROUTE_PROBABILITY_BP;

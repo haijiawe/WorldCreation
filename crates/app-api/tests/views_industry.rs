@@ -1,8 +1,8 @@
-//! Contract tests for the industry read model.
+//! 工业读模型的契约测试。
 //!
-//! The interesting assertion here is not "the row appeared" but "the view can be told apart
-//! from an empty world": a folded ledger and a pruned log look identical from the outside, and
-//! these tests pin the difference.
+//! 这里值得注意的断言不是「这一行出现了」，而是「这个视图能被区分于
+//! 一个空世界」：折叠后的账本与被裁剪的日志从外面看完全相同，而
+//! 这些测试钉住它们的差别。
 
 use app_api::views::industry::industry_view;
 use world_domain::{
@@ -42,7 +42,7 @@ fn envelope(kind: &str, sequence: u32, subject: EntityId, payload: Vec<u8>) -> E
     )
 }
 
-/// Pushes `event` and advances the committed counter, exactly as an applier would.
+/// 推入 `event` 并推进已提交计数器，与 applier 的做法完全一致。
 fn commit(state: &mut WorldState, event: EventEnvelope) {
     let next = u32::try_from(state.narrative.events.len()).expect("small log");
     state.narrative.next_sequence = EventSequence::new(next.saturating_add(1));
@@ -129,7 +129,7 @@ fn a_synthetic_log_folds_into_workshops_inventions_and_a_power_ladder() {
 
     let view = industry_view(&state);
 
-    // Two workshops: the foundry expanded rather than being founded twice.
+    // 两个工坊：铸造厂是扩张出来的，而不是被创建了两次。
     assert_eq!(view.workshops.len(), 2, "expansion must not add a workshop");
     let foundry_row = view
         .workshops
@@ -208,7 +208,7 @@ fn a_log_that_lost_its_events_reports_a_prune_instead_of_a_quiet_world() {
     );
     commit(&mut state, invented(1, 20, being(1), 4_000));
 
-    // History is gone, but the world still remembers committing it.
+    // 历史已经不在，但世界仍记得提交过它。
     state.narrative.events.clear();
 
     let view = industry_view(&state);
@@ -252,15 +252,15 @@ fn an_unreadable_payload_is_reported_rather_than_silently_dropped() {
         &mut state,
         founded(0, 10, location(3), WorkshopScale::Bench),
     );
-    // A truncated founding: the kind is right, the payload is short.
+    // 一次被截断的创建：kind 正确，payload 偏短。
     let truncated = envelope(EVENT_KIND_WORKSHOP_FOUNDED, 1, location(4), vec![0u8; 4]);
     commit(&mut state, truncated);
 
     let view = industry_view(&state);
 
-    // The crate's ledger keeps only what decoded — this is the silent drop.
+    // crate 的账本只保留解码成功的内容——这就是静默丢弃。
     assert_eq!(view.workshops.len(), 1);
-    // The coverage is the part that refuses to be silent about it.
+    // 覆盖度就是那个拒绝对此保持沉默的部分。
     assert_eq!(view.coverage.facts_matched, 2);
     assert_eq!(view.coverage.facts_decoded, 1);
     assert_eq!(view.coverage.undecodable_facts, 1);
@@ -289,11 +289,11 @@ fn a_sequence_skipped_inside_the_log_is_reported_as_a_gap() {
         &mut state,
         founded(0, 10, location(3), WorkshopScale::Bench),
     );
-    // A second founding carrying the sequence the first one should have had plus one: nothing
-    // was removed from the front, so this is a hole in the middle of the log.
+    // 第二次创建携带的序号是第一次本应拥有的序号加一：前面什么都没
+    // 被从头删掉，所以这是日志中间的一个空洞。
     commit(&mut state, invented(2, 20, being(1), 4_000));
-    // The world believes it committed two events, so "pruned" is zero and the gap is the only
-    // thing left to explain.
+    // 世界认为自己提交了两个事件，所以「已裁剪」为零，而这个缺口是唯一
+    // 还需要解释的东西。
     state.narrative.next_sequence = EventSequence::new(2);
 
     let view = industry_view(&state);

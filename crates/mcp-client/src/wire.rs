@@ -1,58 +1,58 @@
-//! The closed vocabulary of runtime failures this client can report.
+//! 本客户端能够报告的运行时失败的封闭词汇表。
 //!
-//! One code per failure *mode*, not per call site: "the child died", "the frame was cut in half",
-//! "the call outlived its budget" are four different operational facts and a caller (an audit
-//! log, a retry policy, a test) must be able to tell them apart without parsing a message.
+//! 一个失败*模式*一个代码，而不是一个调用点一个代码：「子进程死了」「帧被截成两半」、
+//! 「调用超出了它的预算」是四个不同的运维事实，调用方（审计日志、重试策略、测试）
+//! 必须能在不解析消息文本的前提下把它们区分开。
 //!
-//! The set is closed and stable. [`WireCode::ALL`] is the single source of truth, every code has
-//! exactly one lower-snake spelling, and `the_wire_codes_are_stable` pins the spellings so a
-//! rename cannot silently change what a log line or a downstream match means.
+//! 该集合是封闭且稳定的。[`WireCode::ALL`] 是唯一的真值来源，每个代码都有
+//! 恰好一个小写下划线写法，而 `the_wire_codes_are_stable` 把这些写法钉住，
+//! 使重命名无法悄悄改变一行日志或下游 `match` 的含义。
 
 use std::fmt;
 
-/// A closed set of wire-level failure modes.
+/// 一组封闭的传输层失败模式。
 ///
-/// Spec *shape* violations have their own vocabulary ([`crate::spec::SpecError`]); these are the
-/// things that can only go wrong once a child process exists or is about to.
+/// Spec *形状*违规有自己的词汇表（[`crate::spec::SpecError`]）；这里列的是
+/// 只有在子进程存在之后、或即将存在时才会出错的那些。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum WireCode {
-    /// `Command::spawn` failed, or the child could not be put into the job object.
+    /// `Command::spawn` 失败，或子进程无法被放进 job 对象。
     SpawnFailed,
-    /// The `initialize` handshake did not finish inside the startup budget.
+    /// `initialize` 握手未能在启动预算内完成。
     StartTimeout,
-    /// A single request did not finish inside the per-call budget.
+    /// 单个请求未能在单次调用预算内完成。
     CallTimeout,
-    /// The connection was silent for longer than the idle budget, so it was torn down.
+    /// 连接静默的时间超过空闲预算，因此被拆除。
     IdleTimeout,
-    /// The child exited (or closed its stdout) while the client was still using it.
+    /// 客户端仍在使用时，子进程就退出了（或关闭了它的 stdout）。
     ProcessExited,
-    /// A frame ended without its newline, or stdout ended mid-frame, or a frame was not UTF-8.
+    /// 一帧没有以换行符结束，或 stdout 在帧中途结束，或某帧不是 UTF-8。
     BrokenFrame,
-    /// A single frame exceeded the configured byte cap.
+    /// 单个帧超出了配置的字节上限。
     FrameTooLarge,
-    /// A complete frame was not JSON.
+    /// 完整的一帧不是 JSON。
     MalformedJson,
-    /// A complete, well-formed JSON-RPC message had the wrong shape for its kind.
+    /// 一条完整且格式良好的 JSON-RPC 消息，其形状与该类消息不符。
     UnexpectedPayload,
-    /// The `initialize` result did not carry a usable `protocolVersion`.
+    /// `initialize` 结果没有携带可用的 `protocolVersion`。
     HandshakeRefused,
-    /// The server chose a `protocolVersion` this client does not speak.
+    /// 服务器选择了一个本客户端不支持的 `protocolVersion`。
     ProtocolVersionMismatch,
-    /// The server answered a request with a JSON-RPC `error` object.
+    /// 服务器用 JSON-RPC `error` 对象应答了一个请求。
     JsonRpcError,
-    /// The server sent a *request* whose method this client does not serve; it is answered with
-    /// `-32601` and recorded as a [`crate::client::Notice`]. Not fatal.
+    /// 服务器发来一个本客户端不予服务的*请求*方法；它以
+    /// `-32601` 应答，并记录为一条 [`crate::client::Notice`]。非致命。
     UnknownMethod,
-    /// A response carried an `id` that no waiter was registered for. Not fatal.
+    /// 一条应答携带的 `id` 没有对应的等待者。非致命。
     UnknownResponseId,
-    /// The connection is already dead; further calls are refused without touching the pipe.
+    /// 连接已经死亡；后续调用不触碰管道直接拒绝。
     AlreadyDead,
-    /// Reading or writing the pipes failed at the operating-system level.
+    /// 管道的读写在操作系统层面失败。
     IoError,
 }
 
 impl WireCode {
-    /// Every code, in declaration order.
+    /// 每个代码，按声明顺序排列。
     pub const ALL: [Self; 16] = [
         Self::SpawnFailed,
         Self::StartTimeout,
@@ -72,7 +72,7 @@ impl WireCode {
         Self::IoError,
     ];
 
-    /// The stable lower-snake spelling used in logs and audit records.
+    /// 日志与审计记录中使用的稳定小写下划线写法。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::SpawnFailed => "spawn_failed",
@@ -94,13 +94,13 @@ impl WireCode {
         }
     }
 
-    /// Whether observing this code means the connection can never be used again.
+    /// 观察到该代码是否意味着连接再也无法使用。
     ///
-    /// Three codes are *message-level*: the pipe is still good, one exchange was not. A server that
-    /// answers a call with a JSON-RPC error is behaving, so `json_rpc_error` must not kill the
-    /// connection; a server that asks the client for a capability it does not have is answered
-    /// `-32601` and the connection stays up (`unknown_method`); a stale response `id` is dropped
-    /// (`unknown_response_id`). Everything else is a decision that the pipe is finished.
+    /// 有三个代码是*消息级*的：管道仍然完好，只是一次交换失败了。一个用 JSON-RPC 错误
+    /// 应答调用的服务器是在正常行事，因此 `json_rpc_error` 不得杀掉连接；
+    /// 一个向客户端索要它并不具备的能力的服务器会收到 `-32601` 应答，连接照旧
+    /// 维持（`unknown_method`）；一条过期应答的 `id` 会被丢弃
+    /// （`unknown_response_id`）。其余一切都是「管道已完结」的判定。
     pub const fn ends_connection(self) -> bool {
         !matches!(
             self,
@@ -120,8 +120,8 @@ mod tests {
     use super::WireCode;
     use std::collections::BTreeSet;
 
-    /// Frozen spellings. Changing one of these changes a log line, an audit record or a
-    /// downstream `match`, so it is a breaking change and must be a visible edit to this test.
+    /// 冻结的写法。改动其中任何一个都会改变一行日志、一条审计记录或
+    /// 下游的 `match`，因此这是破坏性变更，必须是对本测试的一次可见修改。
     #[test]
     fn the_wire_codes_are_stable() {
         let expected = [

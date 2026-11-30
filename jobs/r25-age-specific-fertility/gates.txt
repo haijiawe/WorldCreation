@@ -1,0 +1,34 @@
+# r25-age-specific-fertility 门禁记录
+
+日期：2026-11-29。环境：Windows / PowerShell 7.6.4，`TMP`/`TEMP` 均指向 `%LOCALAPPDATA%\wc-test-temp`。
+
+| # | 命令 | 退出码 | 关键输出 | 日志 |
+|---|---|---|---|---|
+| 1 | `cargo test -p world-sim aging --jobs 2` | 0 | lib 38 passed；集成段另 1 passed；0 failed | `test-aging.txt` |
+| 2 | `cargo test -p world-sim population --jobs 2` | 0 | lib 29 passed；集成段 2/1/1 passed；0 failed | `test-population-targeted.txt` |
+| 3 | `cargo test -p world-sim --test demography_calibration --jobs 2` | 0 | 10 passed / 0 failed | `test-demography.txt` |
+| 4 | `cargo test --workspace --all-targets --jobs 2 -- --skip the_child_receives_only_the_variables_the_spec_names --test-threads=2` | 0 | **201 段 / 3,904 passed / 9 ignored / 1 filtered / 0 failed** | `test-all-final.txt` |
+| 5 | `just test-population` | 0 | **179.7 秒**；8 条 baseline + 13 条 budget/coverage/migration/money/movement/stages = 21 passed；六臂 `state_hash` 与 R24 逐位一致 | `test-population.txt` |
+| 6 | `cargo clippy --all-targets --all-features --jobs 2 -- -D warnings` | 0 | Finished，无 warning/error | `clippy.txt` |
+| 7 | `cargo fmt --all --check` | 0 | 无输出 | `fmt.txt` |
+| 8 | `just check-generated` | 0 | `check-generated: OK` | `check-generated.txt` |
+| 9 | `just check-boundaries` | 0 | io-free 9 modules / 339 files / 0 IO sites；0 violations | `check-boundaries.txt` |
+| 10 | `just check-assets` | 0 | 15 JSON / 117,280 bytes / 0 violations | `check-assets.txt` |
+| 11 | `just kernel-vectors` | 0 | 50 vectors / 4,086 bytes | `kernel-vectors.txt` |
+| 12 | `just world-golden` | 0 | 234 vectors / 33 archetype-seed worlds | `world-golden.txt` |
+| 13 | `just check-repo-map` | 0 | 158 行，与生成器字节一致 | `check-repo-map.txt` |
+| 14 | `node jobs/grid-audit-v2/verify-grid-audit.mjs` | 0 | PASS 15 / FAIL 0；D1=79 / D2=21 / N/A=44 / D3=0 | `grid-audit.txt` |
+| 15 | `corepack pnpm --filter studio test` / `typecheck` | N/A | R25 未改 `apps/studio/**` 或 `packages/contracts/**`；R24 的 1,279 passed / typecheck 仍适用，未在本批复跑 | R24 证据 |
+
+六臂与 R24 对照（逐位相同）：
+
+```text
+trade_off  alive=746 births=0 deaths=254 de364d9ddfe200de2b6fafaae83a7abed7e00018eeab76b77276639788e76224
+trade_on   alive=988 births=0 deaths=12  db299f83666b154ee18a7643c89f5043f6edd82b062c7cce43039f0e5d9973e3
+movement_on alive=988 births=0 deaths=12 ac753d7628e7597e69d0349fe73fe58b541f2e55189913ab07a69a5c9f4ba336
+world_live alive=988 births=0 deaths=12  c3d4036565b4b850f1bdaa7357adc30dea39af05fa929a76e56360452c2f47b2
+forage_only alive=988 births=0 deaths=12 775cb8d86ba85cb99037535d940c60ed5253ab9e1896acef79107d969c885a91
+nature_live alive=988 births=0 deaths=12 2457aaa97668d57229e776a1a15a70bf3f5b59533cd0667ccee027d671f829e0
+```
+
+未跑：完整 `just verify`（本机 `pnpm` 不在 PATH，`ruff` 缓存初始化受限）；Studio/Contracts 测试（无 UI/线缆改动）；5–10 年 replay 与真实人口率校准（不在本批范围）。

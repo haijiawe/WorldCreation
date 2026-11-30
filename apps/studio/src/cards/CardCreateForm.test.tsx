@@ -1,17 +1,17 @@
 /**
- * The create form (JOB-0052): the entry point CAP-079 was missing.
+ * 创建表单（JOB-0052）：CAP-079 缺失的入口点。
  *
- * These tests pin the four things that make the form worth having rather than a text box:
+ * 这些测试钉住四件使这张表单值得存在、而不只是一个文本框的事：
  *
- *   * it sends the frozen wire shape, with absent optionals omitted rather than sent as `null` —
- *     the host's `CharacterCardDraft` uses `deny_unknown_fields` and `#[serde(default)]`, so a
- *     `null` where an `Option` belongs is a decode error;
- *   * it refuses locally what the host refuses, counted in UTF-8 bytes (the Chinese-name case);
- *   * a success reports the content-derived card id and tells the parent to re-read the list;
- *   * a refusal from the host is explained as a *card* problem, not as a bad query.
+ *   * 它发送冻结的 wire 形状，缺席的可选项被省略而不是作为 `null` 发送——
+ *     host 的 `CharacterCardDraft` 使用 `deny_unknown_fields` 和 `#[serde(default)]`，所以在
+ *     本该是 `Option` 的位置写 `null` 是解码错误；
+ *   * 它按 UTF-8 字节数在本地拒绝 host 会拒绝的东西（中文名这一情形）；
+ *   * 成功时报告内容派生的卡片 id，并通知父级重读列表；
+ *   * host 的拒绝被解释为*卡片*问题，而不是坏查询。
  *
- * Interaction uses `fireEvent`, the helper the rest of this suite already uses; adding
- * `@testing-library/user-event` for one file would be a dependency bought with a style split.
+ * 交互使用本套件其余部分已在用的辅助函数 `fireEvent`；为单个文件引入
+ * `@testing-library/user-event`，等于用一次风格分裂换回一个依赖。
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -39,7 +39,7 @@ function report(overrides: Partial<CharacterCardReport> = {}): CharacterCardRepo
   };
 }
 
-/** A client that records the draft it was handed. */
+/** 一个会记录交给它的草稿的客户端。 */
 function recordingClient(answer: CharacterCardReport | unknown) {
   const calls: CharacterCardDraft[] = [];
   const base = createStubCardsClient(
@@ -52,10 +52,10 @@ function recordingClient(answer: CharacterCardReport | unknown) {
   const client: CardsClient = {
     ...base,
     async createCard(options) {
-      // Record only what actually got through: the stub runs the same request validation the
-      // production client runs, so a draft refused before the wire must not appear here. Pushing
-      // first would have made the two "refused locally" arms pass against a form that sent
-      // everything, which is the one thing they exist to rule out.
+      // 只记录真正通过的内容：桩运行与
+      // 生产 client 相同的请求校验，所以在线路之前就被拒绝的 draft 绝不能出现在这里。若先
+      // push，两个“本地拒绝”分支就会在一个什么都发送的表单上通过，
+      // 而这正是它们存在所要排除的那件事。
       const answered = await base.createCard(options);
       calls.push(options.draft);
       return answered;
@@ -121,9 +121,9 @@ describe('CardCreateForm', () => {
       tags: ['旧神', '边镇'],
       created_by: 'manual',
     });
-    // The card id is content-derived, so it is the first readable name for what was just made.
+    // 卡片 id 由内容派生，所以它是刚生成之物第一个可读的名字。
     expect(screen.getByTestId('card-create-done-id').textContent).toBe(created.card_id);
-    // And the form is cleared: leaving the text invites a second, identical submit.
+    // 而表单被清空：留着文本会招来第二次完全相同的提交。
     expect((screen.getByTestId('card-create-name') as HTMLInputElement).value).toBe('');
   });
 
@@ -144,8 +144,8 @@ describe('CardCreateForm', () => {
     const { client, calls } = recordingClient(report());
     render(<CardCreateForm client={client} worldId={WORLD_ID} onCreated={() => {}} />);
 
-    // Whitespace rather than an empty value: the host treats it as empty (`name.trim().is_empty()`),
-    // and `fireEvent.submit` bypasses the browser's own `required` check on purpose.
+    // 用空白而不是空值：host 把它当作空（`name.trim().is_empty()`），
+    // 而 `fireEvent.submit` 是故意绕过浏览器自带的 `required` 检查的。
     type('card-create-name', '   ');
     fireEvent.submit(screen.getByTestId('card-create-form'));
 
@@ -158,7 +158,7 @@ describe('CardCreateForm', () => {
     render(<CardCreateForm client={client} worldId={WORLD_ID} onCreated={() => {}} />);
 
     // 128 bytes is the limit; '守' is three bytes in UTF-8, so 43 of them is 129 bytes and only 43
-    // *characters*. A character count would have let this through.
+    // *字符*。如果按字符数计，这里就会漏过去。
     const name = '守'.repeat(43);
     type('card-create-name', name);
     fireEvent.submit(screen.getByTestId('card-create-form'));
@@ -169,11 +169,11 @@ describe('CardCreateForm', () => {
   });
 
   /**
-   * The card id is derived from the draft's content, so the host answers a repeated create with
-   * `created: false` instead of writing a second directory. The client must accept that: an earlier
-   * version of it threw a decode error on `created: false`, which turned the second press of a
+   * 卡片 id 由 draft 的内容派生，所以对重复创建，host 会以
+   * `created: false` 作答，而不是再写一个目录。client 必须接受这一点：它更早的
+   * 一个版本在 `created: false` 上抛出解码错误，使第二次按下按钮变成
    * button into "卡片数据无法解析". This arm pins the host's idempotence rather than my assumption
-   * about it.
+   * 按钮变成“卡片数据无法解析”。这一分支钉住的是宿主的幂等性，而非我对它的假设。
    */
   it('accepts created:false from a repeated create and says the card already existed', async () => {
     const existing = report({ created: false });
@@ -211,7 +211,7 @@ describe('CardCreateForm', () => {
     const error = await screen.findByTestId('card-create-error');
     expect(error.textContent).toContain('card-control-character');
     expect(error.textContent).toContain('控制字符');
-    // The list-read wording would be wrong here and is explicitly not used.
+    // 列表读取的措辞在这里会出错，因此明确不使用。
     expect(error.textContent).not.toContain('卡片查询参数无效');
   });
 });

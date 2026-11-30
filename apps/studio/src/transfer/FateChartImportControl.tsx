@@ -1,29 +1,29 @@
 /**
- * Fate-chart import — a disabled button with an honest reason, because the host has no such command.
+ * 命盘导入——一个带诚实理由的禁用按钮，因为宿主没有这条 command。
  *
- * The check came first, against the only place that can answer it: the Tauri command registry is a
- * static list compiled into the binary (`apps/studio/src-tauri/src/lib.rs`, `tauri::generate_handler!`).
+ * 先做的是核查，查的是唯一能回答它的地方：Tauri command 注册表是
+ * 一份编进二进制的静态列表（`apps/studio/src-tauri/src/lib.rs`、`tauri::generate_handler!`）。
  *
  *   * `git grep -n "import_fate_chart\|importFateChart" -- crates apps/studio/src-tauri/src/lib.rs`
- *     returns nothing.
- *   * `lib.rs` registers `export_fate_chart`; the only `import_*` commands it registers are
- *     `import_world`, `import_character_card` and `import_world_card`.
- *   * `crates/app-api/src/export/fate.rs` defines `export_fate_chart` only — there is no import
- *     function to register either.
+ *     什么也没返回。
+ *   * `lib.rs` 注册了 `export_fate_chart`；它注册的 `import_*` command 只有
+ *     `import_world`、`import_character_card` 和 `import_world_card`。
+ *   * `crates/app-api/src/export/fate.rs` 只定义了 `export_fate_chart`——也没有可注册的
+ *     import 函数。
  *
- * So the export side above has a sibling control here with no handler, and pretending otherwise
- * would mean `invoke(IMPORT_FATE_CHART_COMMAND)` → "command not found", which reads to a user as a
- * broken app rather than a missing feature. Same reasoning and the same shape as
- * `apps/studio/src/cards/CardDeleteControl.tsx`: a control that silently does nothing is worse than
- * a disabled one that says why.
+ * 所以上面导出一侧在这里有一个没有处理器的同族控件，而假装不是这样
+ * 就意味着 `invoke(IMPORT_FATE_CHART_COMMAND)` →“command not found”，在用户读来是
+ * 应用坏了，而不是缺了一个功能。理由与形状都与
+ * `apps/studio/src/cards/CardDeleteControl.tsx` 相同：悄悄什么都不做的控件，比
+ * 一个说明原因的禁用控件更糟。
  *
- * The workaround is real, not a shrug. A fate chart is *derived*, not stored: `export_fate_chart`
- * takes the world's own state (`crates/app-api/src/export/fate.rs:513`, `derive_birth_input(&state,
- * being_id)`) and writes `<data_dir>/worlds/<world-hex>/exports/fate-<being-base32>/{chart.json,
- * manifest.json}` (`ARTIFACT_PREFIX` is `"fate-"`, `fate.rs:92`). Re-exporting from the same world
- * therefore reproduces the same chart — there is nothing an import would restore that the world does
- * not already carry — and moving the directory by hand is safe because it is an export artifact, not
- * save state.
+ * 替代做法是真实可行的，不是摊手。命盘是*派生*的，不是存储的：`export_fate_chart`
+ * 取世界自己的状态（`crates/app-api/src/export/fate.rs:513`、`derive_birth_input(&state,
+ * being_id)`）并写入 `<data_dir>/worlds/<世界-hex>/exports/fate-<being-base32>/{chart.json,
+ * manifest.json}`（`ARTIFACT_PREFIX` 是 `"fate-"`，`fate.rs:92`）。从同一个世界再导出
+ * 因此会再现同一份命盘——导入没有什么可恢复的东西是这个世界
+ * 本来不携带的——手动搬目录也安全，因为它是导出产物，不是
+ * 存档状态。
  *
  * 中文补充：这条「诚实禁用」是**不许伪造数据**原则的具体落点。宿主没有 `import_fate_chart`，
  * 所以这里既不能假装成功、也不能把按钮藏起来装作没这个功能：说明为什么 + 给替代做法，

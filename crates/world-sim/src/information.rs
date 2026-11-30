@@ -1,56 +1,56 @@
-//! Information: how a fact becomes a message, how far it travels, and who believes it.
+//! 信息：一项事实如何变成一条消息、它能走多远，以及谁相信它。
 //!
-//! This module is the *derivation* half of CAP-054 (information spread, rumour, influence).
-//! [`crate::systems::information_system`] is the half that walks the contact graph; everything
-//! here is a pure function of [`WorldState`] and a [`Tick`], so the rules can be unit tested
-//! without a registry or a running world.
+//! 本模块是 CAP-054（信息传播、流言、影响力）的*推导*一半。
+//! [`crate::systems::information_system`] 是遍历接触图的那一半；这里的一切
+//! 都是 [`WorldState`] 与 [`Tick`] 的纯函数，因此这些规则可以单元测试，
+//! 无需注册表或运行中的世界。
 //!
-//! # No new state
+//! # 不新增状态
 //!
-//! A message is a **fact**, not a counter. [`WorldState`] carries no `messages` field: a message
-//! is born as an `info.message` event that records its [origin](Message::origin), the tick it
-//! was born on, what kind of thing it is, and the witnesses who were standing there. Every hop
-//! after that is one `info.spread` event naming at most
-//! [`MAX_RECIPIENTS_PER_TICK`] recipients. The set of people who know a message, the highest
-//! hop it has reached and the influence it carries are all *derived* by scanning that log.
+//! 消息是**事实**，不是计数器。[`WorldState`] 没有 `messages` 字段：消息
+//! 以一条 `info.message` 事件诞生，记录其[来源](Message::origin)、诞生所在的 tick、
+//! 它属于什么种类，以及当时在场的见证者。此后每一跳都是一条 `info.spread` 事件，
+//! 此后每一跳都是一条 `info.spread` 事件，点名至多
+//! [`MAX_RECIPIENTS_PER_TICK`] 个接收者。知道某条消息的人集合、所达到的最高
+//! 跳数以及它携带的影响力，全部通过对该日志的扫描*推导*得出。
 //!
-//! Keeping the message out of the state is what lets CAP-054 ship without touching the world
-//! schema: the postcard layout of every snapshot stays as it is, and the kernel vectors, the
-//! golden worlds and the population baselines stay valid.
+//! 把消息留在状态之外，正是 CAP-054 得以不动世界 schema 就上线的原因：
+//! 每份快照的 postcard 布局保持原样，内核向量、
+//! golden 世界与人口基线也仍然有效。
 //!
-//! # The three bounds the acceptance criterion asks for
+//! # 验收标准要求的三项界限
 //!
 //! "传播路径有界" — the path is bounded in four independent ways, and every one of them is a
-//! constant a reader can check:
+//! 供读者核对的常量：
 //!
-//! 1. [`MAX_HOPS`]: a message is forgotten after four hops. The fifth hop is never written, so
-//!    no message can reach the whole world.
-//! 2. [`MAX_HOPS_PER_TICK`]: one hop per tick. A rumour crosses the settlement at walking pace,
-//!    not instantly.
-//! 3. [`MAX_RECIPIENTS_PER_TICK`]: at most four new believers per message per tick, and one
-//!    `info.spread` event carries all of them.
-//! 4. **The contact graph**: a hop is only possible along an edge some
-//!    [`crate::systems::contact_system`] event recorded this tick. Two beings who never met
-//!    never share a rumour, so the reach of a message is a subset of the reachable component of
-//!    its witnesses in the contact graph.
+//! 1. [`MAX_HOPS`]：消息在四跳之后被遗忘。第五跳永不写入，因此
+//!    没有消息能抵达整个世界。
+//! 2. [`MAX_HOPS_PER_TICK`]：每 tick 一跳。流言以步行速度穿过聚落，
+//!    而不是瞬间传遍。
+//! 3. [`MAX_RECIPIENTS_PER_TICK`]：每条消息每 tick 至多新增四名相信者，一条
+//!    `info.spread` 事件承载他们全部。
+//! 4. **接触图**：只有当本 tick 某条
+//!    [`crate::systems::contact_system`] 事件记录了一条边时，才可能发生一跳。从未相遇的两个 being
+//!    永远不会共享流言，因此消息的可达范围是其见证者在接触图中所属
+//!    连通分量的子集。
 //!
 //! "重复不刷屏" — the same `(message_id, being)` pair is recorded once and never again: the
-//! [`Ledger`] keeps the first hop it saw for each believer, and a believer is not a candidate
-//! for delivery a second time. One message also produces at most one event per tick, because
-//! all of a tick's recipients are packed into a single `info.spread`.
+//! [`Ledger`] 为每个相信者保留它所见的第一跳，且一个相信者不会第二次成为投递候选。
+//! 一条消息每 tick 也至多产生一条事件，因为一个 tick 的全部接收者都被打包进
+//! 单条 `info.spread`。
 //!
 //! # Influence
 //!
-//! Influence is a property of distance, not of the believer: [`influence_at`] starts at
-//! [`INFLUENCE_BASE_BP`] and halves with every hop, so a first-hand account is worth 10 000 bp
-//! and a fourth-hand one 625 bp. That number travels in the spread event, so a consumer can
-//! tell a witness from somebody who heard it from somebody.
+//! 影响力是距离的属性，而不是相信者的属性：[`influence_at`] 从
+//! [`INFLUENCE_BASE_BP`] 起每跳减半，因此第一手说法值 10 000 bp，
+//! 第四手的只值 625 bp。该数值随传播事件一同传递，因此消费者可以
+//! 区分亲历见证者与从别人那里听说的人。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No RNG, no clock, no float, no [`std::collections::HashMap`]. Messages are visited in
-//! ascending id order, believers and neighbours in ascending [`EntityId`] order, so the same
-//! world state always produces the same spread bytes.
+//! 无 RNG、无时钟、无浮点、无 [`std::collections::HashMap`]。消息按
+//! id 升序访问，相信者与邻居按 [`EntityId`] 升序访问，因此同一世界
+//! 状态总是产出相同的传播字节。
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -58,81 +58,81 @@ use world_domain::{BasisPoints, EntityId, EventEnvelope, EventSequence, KindId, 
 
 use crate::state::{GoodId, WorldState};
 
-/// Event kind of a message being born.
+/// 消息诞生的事件种类。
 pub const EVENT_KIND_MESSAGE: &str = "info.message";
 
-/// Event kind of one hop of a message.
+/// 消息一跳的事件种类。
 pub const EVENT_KIND_SPREAD: &str = "info.spread";
 
-/// Fixed part of an `info.message` payload:
+/// `info.message` payload 的固定部分：
 /// `message_id (u64) | origin (u128) | origin_tick (u64) | kind (u8) | witnesses (u16)`.
 pub const MESSAGE_HEADER_LEN: usize = 8 + 16 + 8 + 1 + 2;
 
-/// Longest `info.message` payload, with every witness slot used.
+/// `info.message` payload 的最长长度，所有见证者槽位都用满时。
 pub const MAX_MESSAGE_PAYLOAD_LEN: usize = MESSAGE_HEADER_LEN + 16 * MAX_WITNESSES;
 
-/// Fixed part of an `info.spread` payload:
+/// `info.spread` payload 的固定部分：
 /// `message_id (u64) | hops (u8) | influence (i32) | count (u16)`.
 pub const SPREAD_HEADER_LEN: usize = 8 + 1 + 4 + 2;
 
-/// Longest `info.spread` payload, with every recipient slot used.
+/// `info.spread` payload 的最长长度，所有接收者槽位都用满时。
 pub const MAX_SPREAD_PAYLOAD_LEN: usize = SPREAD_HEADER_LEN + 16 * MAX_RECIPIENTS_PER_TICK;
 
-/// Code of [`MessageKind::Death`].
+/// [`MessageKind::Death`] 的代码。
 pub const MESSAGE_DEATH: u8 = 0;
 
-/// Code of [`MessageKind::Verdict`].
+/// [`MessageKind::Verdict`] 的代码。
 pub const MESSAGE_VERDICT: u8 = 1;
 
-/// Code of [`MessageKind::Rumour`].
+/// [`MessageKind::Rumour`] 的代码。
 pub const MESSAGE_RUMOUR: u8 = 2;
 
-/// How far a message can travel from its witnesses.
+/// 消息从其见证者出发能走多远。
 pub const MAX_HOPS: u8 = 4;
 
-/// How many hops one tick may add.
+/// 一个 tick 可以增加多少跳。
 pub const MAX_HOPS_PER_TICK: u8 = 1;
 
-/// How many new believers one message may gain in one tick.
+/// 一条消息在一个 tick 内可以新增多少名相信者。
 pub const MAX_RECIPIENTS_PER_TICK: usize = 4;
 
-/// How many witnesses a message is born with.
+/// 一条消息诞生时带多少名见证者。
 pub const MAX_WITNESSES: usize = 8;
 
-/// How many messages may be in flight at once.
+/// 同时可以有多少条消息在传播中。
 pub const MAX_ACTIVE_MESSAGES: usize = 8;
 
-/// How many messages one tick may create.
+/// 一个 tick 可以创建多少条消息。
 pub const MAX_NEW_MESSAGES_PER_TICK: usize = 1;
 
-/// Influence of a first-hand account.
+/// 第一手说法的影响力。
 pub const INFLUENCE_BASE_BP: BasisPoints = BasisPoints::new(10_000);
 
-/// Fraction of influence kept per hop.
+/// 每跳保留的影响力比例。
 pub const INFLUENCE_DECAY_BP: BasisPoints = BasisPoints::new(5_000);
 
-/// Grain stock below which a crowded market starts a rumour of scarcity.
+/// 粮食存量低于多少时，拥挤的市场会开始流传缺粮的流言。
 pub const RUMOUR_SHORTAGE_GRAIN: i64 = 100;
 
-/// How many living beings must share a location before scarcity becomes a rumour.
+/// 多少个存活的 being 共处一处才会让短缺变成流言。
 pub const RUMOUR_MIN_WITNESSES: usize = 2;
 
-/// How far back a message can still be in flight.
+/// 一条消息最多能追溯多久仍在途。
 pub const MESSAGE_WINDOW_TICKS: u64 = MAX_HOPS as u64 + 1;
 
-/// What kind of thing a message is about.
+/// 一条消息讲的是什么事。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum MessageKind {
-    /// Somebody died here.
+    /// 这里有人死了。
     Death,
-    /// The court decided something here.
+    /// 朝廷在这里做出了裁决。
     Verdict,
-    /// The larder looks empty and nobody has said so officially.
+    /// 储藏室看起来空了，而没有人正式说过此事。
     Rumour,
 }
 
 impl MessageKind {
-    /// The stable numeric code written into a message payload.
+    /// 写入消息 payload 的稳定数字代码。
     #[must_use]
     pub const fn code(self) -> u8 {
         match self {
@@ -142,7 +142,7 @@ impl MessageKind {
         }
     }
 
-    /// The kind for a numeric code, or `None` when the code is not one of ours.
+    /// 数字代码对应的种类；代码不属于我们时返回 `None`。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -153,7 +153,7 @@ impl MessageKind {
         }
     }
 
-    /// The kind's stable text name.
+    /// 该种类的稳定文本名。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -164,23 +164,23 @@ impl MessageKind {
     }
 }
 
-/// A message as it is born.
+/// 消息诞生时的样子。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Message {
-    /// The identity of this message.
+    /// 这条消息的身份。
     pub id: u64,
-    /// The being the message is about.
+    /// 消息所讲的 being。
     pub origin: EntityId,
-    /// The tick the message was born on.
+    /// 消息诞生所在的 tick。
     pub origin_tick: Tick,
-    /// What the message is about.
+    /// 消息讲的是什么。
     pub kind: MessageKind,
-    /// The beings who were there when it was born; they are its first believers.
+    /// 诞生时在场的 being；他们是消息的首批相信者。
     pub witnesses: Vec<EntityId>,
 }
 
 impl Message {
-    /// The payload this message is committed with.
+    /// 这条消息提交时所带的 payload。
     #[must_use]
     pub fn to_payload(&self) -> Vec<u8> {
         let witnesses: Vec<EntityId> = self.witnesses.iter().take(MAX_WITNESSES).copied().collect();
@@ -196,7 +196,7 @@ impl Message {
         payload
     }
 
-    /// Decodes a message from an event, or `None` when it is not a well-formed message.
+    /// 从事件中解码一条消息；不是格式良好的消息时返回 `None`。
     #[must_use]
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_MESSAGE {
@@ -229,21 +229,21 @@ impl Message {
     }
 }
 
-/// One hop of a message.
+/// 消息的一跳。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Delivery {
-    /// The message being carried.
+    /// 被携带的消息。
     pub message_id: u64,
-    /// The hop this delivery is: 0 for the witnesses, 1..=[`MAX_HOPS`] after that.
+    /// 本次投递属于第几跳：0 表示见证者，之后为 1..=[`MAX_HOPS`]。
     pub hops: u8,
-    /// How much the recipients are expected to believe it.
+    /// 接收者预期会多大程度相信它。
     pub influence: BasisPoints,
-    /// Who heard it.
+    /// 谁听到了它。
     pub recipients: Vec<EntityId>,
 }
 
 impl Delivery {
-    /// The payload this hop is committed with.
+    /// 这一跳提交时所带的 payload。
     #[must_use]
     pub fn to_payload(&self) -> Vec<u8> {
         let recipients: Vec<EntityId> = self
@@ -263,7 +263,7 @@ impl Delivery {
         payload
     }
 
-    /// Decodes a hop from an event, or `None` when it is not a well-formed delivery.
+    /// 从事件中解码一跳；不是格式良好的投递时返回 `None`。
     #[must_use]
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_SPREAD {
@@ -299,19 +299,19 @@ impl Delivery {
     }
 }
 
-/// A message in flight, with what the log says about it so far.
+/// 一条在途消息，以及日志迄今关于它的记录。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MessageState {
-    /// The message itself.
+    /// 消息本身。
     pub message: Message,
-    /// The highest hop any believer is at.
+    /// 任何相信者所处的最深一跳。
     pub max_hop: u8,
-    /// Every believer, mapped to the hop they heard it at.
+    /// 每位相信者，映射到其听到该消息的跳数。
     pub believers: BTreeMap<EntityId, u8>,
 }
 
 impl MessageState {
-    /// The next hop this message would be delivered at, or `None` when it is spent.
+    /// 该消息下一次将被投递的跳数；已用尽时返回 `None`。
     #[must_use]
     pub const fn next_hop(&self) -> Option<u8> {
         match self.max_hop.checked_add(1) {
@@ -320,34 +320,34 @@ impl MessageState {
         }
     }
 
-    /// Whether the message still has a hop left to give.
+    /// 该消息是否还有一跳可给。
     #[must_use]
     pub const fn is_in_flight(&self) -> bool {
         self.next_hop().is_some()
     }
 
-    /// The influence the next hop would carry.
+    /// 下一跳将携带的影响力。
     #[must_use]
     pub fn next_influence(&self) -> BasisPoints {
         self.next_hop().map_or(BasisPoints::ZERO, influence_at)
     }
 }
 
-/// Everything the log says about messages in flight at `now`.
+/// 日志在 `now` 时关于在途消息的全部记录。
 ///
-/// The scan is windowed to [`MESSAGE_WINDOW_TICKS`], which is exact rather than approximate: a
-/// message older than its hop budget cannot gain another believer, so nothing outside the
-/// window can change an answer.
+/// 扫描被限制在 [`MESSAGE_WINDOW_TICKS`] 窗口内，这是精确而非近似的：
+/// 比其跳数预算更旧的消息无法再获得相信者，因此窗口之外没有东西
+/// 能改变答案。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Ledger {
-    /// Messages in flight, in ascending id order.
+    /// 在途消息，按 id 升序。
     pub messages: BTreeMap<u64, MessageState>,
-    /// Every `(message, being)` pair the log records, with the hop it was recorded at.
+    /// 日志记录的每个 `(消息, being)` 对，以及记录时的跳数。
     pub believers: BTreeMap<(u64, EntityId), u8>,
 }
 
 impl Ledger {
-    /// The messages that still have a hop left, in ascending id order.
+    /// 仍有跳可走的那些消息，按 id 升序。
     #[must_use]
     pub fn in_flight(&self) -> Vec<&MessageState> {
         self.messages
@@ -356,23 +356,23 @@ impl Ledger {
             .collect()
     }
 
-    /// Whether `being` has already heard `message_id`.
+    /// `being` 是否已听说过 `message_id`。
     #[must_use]
     pub fn knows(&self, message_id: u64, being: EntityId) -> bool {
         self.believers.contains_key(&(message_id, being))
     }
 
-    /// The hop `being` heard `message_id` at, if they heard it at all.
+    /// `being` 听到 `message_id` 时的跳数（若有）。
     #[must_use]
     pub fn hop_of(&self, message_id: u64, being: EntityId) -> Option<u8> {
         self.believers.get(&(message_id, being)).copied()
     }
 }
 
-/// The influence a message carries after `hops` hops.
+/// 一条消息经过 `hops` 跳后携带的影响力。
 ///
-/// Halves at every hop: 10 000, 5 000, 2 500, 1 250, 625. Integer arithmetic only, so the value
-/// is identical on every machine.
+/// 每跳减半：10 000、5 000、2 500、1 250、625。只用整数运算，因此该值
+/// 在每台机器上都相同。
 #[must_use]
 pub fn influence_at(hops: u8) -> BasisPoints {
     let mut value = i64::from(INFLUENCE_BASE_BP.get());
@@ -383,10 +383,10 @@ pub fn influence_at(hops: u8) -> BasisPoints {
     BasisPoints::new(i32::try_from(value.max(0)).unwrap_or(i32::MAX))
 }
 
-/// The identity of the message born from the event at `sequence`.
+/// 由 `sequence` 处的事件所诞生的消息的身份。
 ///
-/// Mixing the sequence rather than a free counter means the id is a pure function of the log,
-/// so a replayed world produces the same message ids.
+/// 对序号做混算而不是用自由计数器，意味着该 id 是日志的纯函数，
+/// 因此回放的世界会产出相同的消息 id。
 #[must_use]
 pub const fn message_id_for(sequence: EventSequence, kind: MessageKind) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
@@ -396,17 +396,12 @@ pub const fn message_id_for(sequence: EventSequence, kind: MessageKind) -> u64 {
     hash.wrapping_mul(0x0000_0100_0000_01b3)
 }
 
-/// Every message event and every hop at or after `since`, in log order.
-#[must_use]
-fn events_since(state: &WorldState, since: Tick) -> &[EventEnvelope] {
-    let start = state
-        .narrative
-        .events
-        .partition_point(|event| event.tick() < since);
-    &state.narrative.events[start..]
+/// `since` 及之后的每一条消息事件与每一次跳，按日志顺序。
+fn events_since(state: &WorldState, since: Tick) -> impl Iterator<Item = &EventEnvelope> {
+    state.narrative.folded_events_since(since)
 }
 
-/// The ledger of messages still in flight at `now`.
+/// `now` 时仍在途消息的账本。
 #[must_use]
 pub fn ledger(state: &WorldState, now: Tick) -> Ledger {
     let since = Tick::new(now.get().saturating_sub(MESSAGE_WINDOW_TICKS));
@@ -414,7 +409,7 @@ pub fn ledger(state: &WorldState, now: Tick) -> Ledger {
 
     for event in events_since(state, since) {
         if let Some(message) = Message::from_event(event) {
-            // A message is only in flight while its hop budget lasts.
+            // 一条消息只在其跳数预算存续期间处于在途状态。
             if message
                 .origin_tick
                 .get()
@@ -459,23 +454,23 @@ pub fn ledger(state: &WorldState, now: Tick) -> Ledger {
     ledger
 }
 
-/// Every message still in flight at `now`, in ascending id order.
+/// `now` 时仍在途的每条消息，按 id 升序。
 #[must_use]
 pub fn active_messages(state: &WorldState, now: Tick) -> Vec<MessageState> {
     ledger(state, now).messages.into_values().collect()
 }
 
-/// Whether `being` has heard `message_id` at `now`.
+/// `being` 在 `now` 时是否听说过 `message_id`。
 #[must_use]
 pub fn knows(state: &WorldState, now: Tick, message_id: u64, being: EntityId) -> bool {
     ledger(state, now).knows(message_id, being)
 }
 
-/// The witness list a message born from `event` would start with.
+/// 由 `event` 诞生的消息将起始于的见证者列表。
 ///
-/// The witnesses are the living beings standing where the fact happened, in ascending id order
-/// and capped at [`MAX_WITNESSES`]. When nobody is there the list is empty and the message dies
-/// with its first tick, which is the honest outcome: a rumour with no witness does not spread.
+/// 见证者是站在事实发生地的存活的 being，按 id 升序，
+/// 并封顶为 [`MAX_WITNESSES`]。无人在场时列表为空，消息
+/// 在其第一个 tick 就死亡，这是诚实的结局：没有见证者的流言不会传播。
 #[must_use]
 pub fn witnesses_for(state: &WorldState, event: &EventEnvelope) -> Vec<EntityId> {
     let Some(subject) = state.society.beings.get(&event.subject()) else {
@@ -492,17 +487,17 @@ pub fn witnesses_for(state: &WorldState, event: &EventEnvelope) -> Vec<EntityId>
         .collect()
 }
 
-/// The message a fact of this tick still has to become, if any.
+/// 本 tick 的事实仍然需要变成的消息（若有）。
 ///
-/// Seeds, in this order of preference:
+/// 种子，按以下优先顺序：
 ///
-/// * a `being.died` event — the most urgent news in any settlement;
-/// * a `law.verdict` event — the court's business is public business;
-/// * scarcity at a crowded market — a rumour, which is what people say when the facts are
-///   thin and the larder looks empty.
+/// * 一条 `being.died` 事件——任何聚落里最紧急的消息；
+/// * 一条 `law.verdict` 事件——朝廷的事务就是公众事务；
+/// * 拥挤市场上的短缺——一条流言，也就是事实稀薄、储藏室看似见底时
+///   人们所说的话。
 ///
-/// At most one message is born per tick, and none at all while
-/// [`MAX_ACTIVE_MESSAGES`] are still in flight.
+/// 每 tick 至多诞生一条消息；而在
+/// [`MAX_ACTIVE_MESSAGES`] 条仍在途时，一条也不诞生。
 #[must_use]
 pub fn seed_message(state: &WorldState, now: Tick) -> Option<Message> {
     let ledger = ledger(state, now);
@@ -510,7 +505,7 @@ pub fn seed_message(state: &WorldState, now: Tick) -> Option<Message> {
         return None;
     }
 
-    // Facts born this tick, in log order.
+    // 本 tick 诞生的事实，按日志顺序。
     let today = events_since(state, now);
     for event in today {
         let kind = match event.kind().as_str() {
@@ -535,7 +530,7 @@ pub fn seed_message(state: &WorldState, now: Tick) -> Option<Message> {
         });
     }
 
-    // No fact: a rumour of scarcity at the first crowded, empty market.
+    // 无事实：首个拥挤且空荡市场的短缺流言。
     for (location, market) in &state.economy.markets {
         let grain = market
             .goods
@@ -556,7 +551,7 @@ pub fn seed_message(state: &WorldState, now: Tick) -> Option<Message> {
             continue;
         }
         let origin = witnesses[0];
-        // A rumour's identity is the tick it started on, so one scarcity produces one rumour.
+        // 一条流言的标识就是它起始的 tick，因此一次短缺只产出一条流言。
         let id = message_id_for(
             EventSequence::new(u32::try_from(now.get()).unwrap_or(u32::MAX)),
             MessageKind::Rumour,
@@ -576,10 +571,10 @@ pub fn seed_message(state: &WorldState, now: Tick) -> Option<Message> {
     None
 }
 
-/// The contact edges recorded by this tick's contact events, as an undirected adjacency map.
+/// 本 tick 接触事件记录的接触边，作为无向邻接映射。
 ///
-/// Only beings that actually met this tick can pass a message, so a message's reach is bounded
-/// by the contact graph — a being who never meets anybody never learns anything.
+/// 只有本 tick 真正相遇过的 being 才能传递消息，因此消息的可达范围受
+/// 接触图约束——从不与人相遇的 being 什么也学不到。
 #[must_use]
 pub fn contact_graph(events: &[EventEnvelope]) -> BTreeMap<EntityId, BTreeSet<EntityId>> {
     let mut graph: BTreeMap<EntityId, BTreeSet<EntityId>> = BTreeMap::new();
@@ -603,10 +598,10 @@ pub fn contact_graph(events: &[EventEnvelope]) -> BTreeMap<EntityId, BTreeSet<En
     graph
 }
 
-/// The recipients `message` gains from `graph` at `now`, in ascending id order.
+/// `message` 在 `now` 从 `graph` 获得的接收者，按 id 升序。
 ///
-/// A believer of any hop can pass the message on, but a being who already knows it is never a
-/// recipient again, so the same `(message_id, being)` pair is recorded exactly once.
+/// 任何跳数的相信者都能把消息继续传下去，但已知晓它的 being 永远不会再次
+/// 成为接收者，因此同一个 `(message_id, being)` 对只被记录一次。
 #[must_use]
 pub fn recipients_for(
     message: &MessageState,
@@ -632,39 +627,39 @@ pub fn recipients_for(
     candidates
 }
 
-/// Reads the last eight bytes at `offset` as one word.
+/// 把 `offset` 处的最后八个字节读作一个 word。
 fn word(payload: &[u8], offset: usize) -> [u8; 8] {
     let mut bytes = [0_u8; 8];
     bytes.copy_from_slice(&payload[offset..offset + 8]);
     bytes
 }
 
-/// Reads the sixteen bytes at `offset` as one block.
+/// 把 `offset` 处的十六个字节读作一个块。
 fn block(payload: &[u8], offset: usize) -> [u8; 16] {
     let mut bytes = [0_u8; 16];
     bytes.copy_from_slice(&payload[offset..offset + 16]);
     bytes
 }
 
-/// The kind id of a message event.
+/// 消息事件的种类 id。
 ///
 /// # Errors
 ///
-/// Returns the [`world_domain::DomainError`] when the constant stops being a valid [`KindId`].
+/// 当该常量不再是合法 [`KindId`] 时返回 [`world_domain::DomainError`]。
 pub fn message_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_MESSAGE)
 }
 
-/// The kind id of a spread event.
+/// 传播事件的种类 id。
 ///
 /// # Errors
 ///
-/// Returns the [`world_domain::DomainError`] when the constant stops being a valid [`KindId`].
+/// 当该常量不再是合法 [`KindId`] 时返回 [`world_domain::DomainError`]。
 pub fn spread_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_SPREAD)
 }
-// The declared metadata of the information system lives in
-// `crate::systems::information_system::META`; this module only owns the payloads and rules.
+// 信息系统的声明元数据位于
+// `crate::systems::information_system::META`；本模块只拥有 payload 与规则。
 
 #[cfg(test)]
 mod tests {

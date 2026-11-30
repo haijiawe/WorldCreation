@@ -1,24 +1,21 @@
-//! Read model for the politics layer — systems 28/29/30.
+//! 政治层（politics）的读模型 —— 系统 28/29/30。
 //!
-//! Three ledgers make up this layer: bureaucracy (appointments, removals, exams, reviews,
-//! corruption, factionalism), diplomacy (envoys, marriages, treaties) and dynasty (ascensions,
-//! turns, mandates, falls, successions, civil wars). All three are built by their own
-//! `ledger(state, now)` entry point and all three expose their records as public fields, so
-//! this view is a wire-shaping pass over published data.
+//! 本层由三本账组成：官僚（bureaucracy：任命、革职、科举、考课、贪腐、党争）、外交
+//! （diplomacy：使节、联姻、条约）与王朝（dynasty：登基、轮替、天命、倾覆、继承、内战）。
+//! 三者都由各自的 `ledger(state, now)` 入口构建，且都把记录暴露为公开字段，因此本视图只是
+//! 对已发布数据做一次面向传输格式的整理。
 //!
-//! # The twelve-year window is the crate's, and it is reported
+//! # 十二年窗口属于本 crate，并且会被如实报告
 //!
-//! Each ledger keeps permanent facts (an appointment, a treaty, an ascension) for the whole
-//! log but keeps *flow* facts (an exam, an envoy, a mandate) only inside a
-//! [`LEDGER_WINDOW_YEARS`] window measured from `now`. That policy is invisible in the ledger
-//! itself, so [`PoliticsView`] carries `window_start_day` and `window_days`: a caller that
-//! sees no exams can tell "none were taken" from "none inside the window" without guessing.
+//! 每本账都对整份日志保留永久性事实（一次任命、一份条约、一次登基），但只对从 `now` 起算、
+//! 位于 [`LEDGER_WINDOW_YEARS`] 窗口内的 *流量* 事实（一次科举、一名使节、一次天命）予以保留。
+//! 该策略在账本身中不可见，因此 [`PoliticsView`] 携带 `window_start_day` 与 `window_days`：
+//! 调用方看到“没有科举”时，无需猜测就能区分“一场都没考过”与“窗口内没有”。
 //!
-//! # Dynasty phase is read from the turns, not recomputed
+//! # 王朝阶段从轮替记录读取，而非重新推算
 //!
-//! A turn already records the phase it moved `from` and `to`, so the latest turn per faction
-//! *is* the current phase. The view reports it that way rather than calling a predicate that
-//! might disagree with the ledger about what "current" means.
+//! 一次轮替已经记录了它 `from` 与 `to` 所移动的阶段，因此每个阵营最新的轮替 *就是* 当前阶段。
+//! 视图照此报告，而不是调用某个可能与账在“当前”含义上产生分歧的谓词。
 
 use std::collections::BTreeMap;
 
@@ -47,301 +44,301 @@ use world_sim::state::WorldState;
 use super::coverage::{Coverage, FactDecoder, coverage_of};
 use super::display_name;
 
-/// One office held, as the UI shows it.
+/// 一个在任职位，按 UI 展示的形式。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct OfficeRow {
-    /// The office holder.
+    /// 该职位的持有者。
     pub being: String,
-    /// That being's name, when the world knows it.
+    /// 该 being 的名字（当世界知晓时）。
     pub being_name: Option<String>,
-    /// Grade, `1..=9`.
+    /// 品级，`1..=9`。
     pub grade: u8,
-    /// How the office was entered, as a wire name.
+    /// 以何种途径入仕，用 wire 名称表示。
     pub path: String,
-    /// Day of appointment.
+    /// 任命之日。
     pub day: u32,
 }
 
-/// One removal, as the UI shows it.
+/// 一次革职，按 UI 展示的形式。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct RemovalRow {
-    /// The official removed.
+    /// 被革职的官员。
     pub being: String,
-    /// That being's name, when the world knows it.
+    /// 该 being 的名字（当世界知晓时）。
     pub being_name: Option<String>,
-    /// Cause wire name.
+    /// 原因 wire 名称。
     pub cause: String,
-    /// Day of removal.
+    /// 革职之日。
     pub day: u32,
 }
 
-/// One exam, as the UI shows it.
+/// 一场科举，按 UI 展示的形式。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ExamRow {
-    /// The candidate.
+    /// 应试的考生。
     pub being: String,
-    /// That candidate's name, when the world knows it.
+    /// 该考生的名字（当世界知晓时）。
     pub being_name: Option<String>,
-    /// Grade the exam was for.
+    /// 这场科举所对应的品级。
     pub grade: u8,
-    /// Score achieved.
+    /// 取得的成绩。
     pub score: u16,
-    /// Day it was sat.
+    /// 应考之日。
     pub day: u32,
 }
 
-/// One review, as the UI shows it.
+/// 一次考课，按 UI 展示的形式。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ReviewRow {
-    /// The official reviewed.
+    /// 被考课的官员。
     pub being: String,
-    /// That official's name, when the world knows it.
+    /// 该官员的名字（当世界知晓时）。
     pub being_name: Option<String>,
-    /// Grade before the review.
+    /// 考课前的品级。
     pub before: u8,
-    /// Grade after the review.
+    /// 考课后的品级。
     pub after: u8,
-    /// Whether the grade did not move.
+    /// 品级是否未发生变动。
     pub unchanged: bool,
-    /// Day of review.
+    /// 考课之日。
     pub day: u32,
 }
 
-/// One corruption case, as the UI shows it.
+/// 一起贪腐案件，按 UI 展示的形式。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CorruptionRow {
-    /// The official involved.
+    /// 涉案的官员。
     pub being: String,
-    /// That official's name, when the world knows it.
+    /// 该官员的名字（当世界知晓时）。
     pub being_name: Option<String>,
-    /// Amount embezzled, in the layer's own units.
+    /// 侵吞的数额，采用本层自己的单位。
     pub amount: i64,
-    /// Whether it was caught.
+    /// 是否被查获。
     pub caught: bool,
-    /// Day it happened.
+    /// 事发之日。
     pub day: u32,
 }
 
-/// One factionalist episode, as the UI shows it.
+/// 一次党争事件，按 UI 展示的形式。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct FactionalismRow {
-    /// The faction involved.
+    /// 涉事的阵营。
     pub faction: String,
-    /// That faction's name, when the world knows it.
+    /// 该阵营的名字（当世界知晓时）。
     pub faction_name: Option<String>,
-    /// Casualties it cost.
+    /// 造成的伤亡人数。
     pub casualties: u16,
-    /// Day it happened.
+    /// 事发之日。
     pub day: u32,
 }
 
-/// One envoy sent, as the UI shows it.
+/// 一名被派出的使节，按 UI 展示的形式。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct EnvoyRow {
-    /// Sending side.
+    /// 派出方。
     pub from: String,
-    /// Receiving side.
+    /// 接收方。
     pub to: String,
-    /// Action wire name.
+    /// 动作 wire 名称。
     pub action: String,
-    /// Day it was sent.
+    /// 派出之日。
     pub day: u32,
 }
 
-/// One envoy's result, as the UI shows it.
+/// 一名使节的结果，按 UI 展示的形式。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct EnvoyOutcomeRow {
-    /// First side, in the layer's canonical pair order.
+    /// 第一方，按本层规范的配对顺序排列。
     pub first: String,
-    /// Second side.
+    /// 第二方。
     pub second: String,
-    /// Result wire name.
+    /// 结果 wire 名称。
     pub result: String,
-    /// Day the result landed.
+    /// 结果落定之日。
     pub day: u32,
 }
 
-/// One marriage, as the UI shows it.
+/// 一桩联姻，按 UI 展示的形式。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct MarriageRow {
-    /// First side, in the layer's canonical pair order.
+    /// 第一方，按本层规范的配对顺序排列。
     pub first: String,
-    /// Second side.
+    /// 第二方。
     pub second: String,
-    /// Day it was made.
+    /// 缔结之日。
     pub day: u32,
 }
 
-/// One treaty act, as the UI shows it.
+/// 一起条约行为，按 UI 展示的形式。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct TreatyRow {
-    /// First side, in the layer's canonical pair order.
+    /// 第一方，按本层规范的配对顺序排列。
     pub first: String,
-    /// Second side.
+    /// 第二方。
     pub second: String,
-    /// Action wire name.
+    /// 动作 wire 名称。
     pub action: String,
-    /// Day it was signed.
+    /// 签署之日。
     pub day: u32,
 }
 
-/// One dynasty's ascendancy, as the UI shows it.
+/// 一个王朝的登基，按 UI 展示的形式。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct AscensionRow {
-    /// The faction that ascended.
+    /// 登基的阵营。
     pub faction: String,
-    /// That faction's name, when the world knows it.
+    /// 该阵营的名字（当世界知晓时）。
     pub faction_name: Option<String>,
-    /// Era code, as the layer numbers them.
+    /// 纪元代号，按本层的编号方式。
     pub era: u8,
-    /// The era's name.
+    /// 纪元的名称。
     pub era_name: String,
-    /// Power at ascension, `0..=100`.
+    /// 登基时的权力值，`0..=100`。
     pub power: u8,
-    /// Day of ascension.
+    /// 登基之日。
     pub day: u32,
 }
 
-/// One dynastic turn, as the UI shows it.
+/// 一次王朝轮替，按 UI 展示的形式。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct TurnRow {
-    /// The faction turning.
+    /// 发生轮替的阵营。
     pub faction: String,
-    /// That faction's name, when the world knows it.
+    /// 该阵营的名字（当世界知晓时）。
     pub faction_name: Option<String>,
-    /// Phase before, as a wire name.
+    /// 之前的阶段，用 wire 名称表示。
     pub from: String,
-    /// Phase after, as a wire name.
+    /// 之后的阶段，用 wire 名称表示。
     pub to: String,
-    /// Power at the turn.
+    /// 轮替时的权力值。
     pub power: u8,
-    /// Day of the turn.
+    /// 轮替之日。
     pub day: u32,
 }
 
-/// One mandate, as the UI shows it.
+/// 一次天命，按 UI 展示的形式。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct MandateRow {
-    /// The faction mandated.
+    /// 获得天命的阵营。
     pub faction: String,
-    /// Points granted.
+    /// 授予的点数。
     pub points: u16,
-    /// Cause wire name.
+    /// 原因 wire 名称。
     pub cause: String,
-    /// Day it was granted.
+    /// 授予之日。
     pub day: u32,
 }
 
-/// One dynastic fall, as the UI shows it.
+/// 一次王朝倾覆，按 UI 展示的形式。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct FallRow {
-    /// The faction that fell.
+    /// 倾覆的阵营。
     pub faction: String,
-    /// Cause wire name.
+    /// 原因 wire 名称。
     pub cause: String,
-    /// Day it fell.
+    /// 倾覆之日。
     pub day: u32,
 }
 
-/// One succession, as the UI shows it.
+/// 一次继承，按 UI 展示的形式。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SuccessionRow {
-    /// The faction handing over.
+    /// 移交的阵营。
     pub from: String,
-    /// The faction taking over.
+    /// 接掌的阵营。
     pub to: String,
-    /// Day of succession.
+    /// 继承之日。
     pub day: u32,
 }
 
-/// One civil war, as the UI shows it.
+/// 一场内战，按 UI 展示的形式。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CivilWarRow {
-    /// The winning faction.
+    /// 获胜的阵营。
     pub winner: String,
-    /// The losing faction.
+    /// 落败的阵营。
     pub loser: String,
-    /// Day it ended.
+    /// 结束之日。
     pub day: u32,
 }
 
-/// One faction's political standing.
+/// 一个阵营的政治地位。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct StandingRow {
-    /// The faction.
+    /// 该阵营。
     pub faction: String,
-    /// That faction's name, when the world knows it.
+    /// 该阵营的名字（当世界知晓时）。
     pub faction_name: Option<String>,
-    /// Power score, `0..=100`.
+    /// 权力评分，`0..=100`。
     pub power_score: u8,
 }
 
-/// One pair's diplomatic relation.
+/// 一对阵营的外交关系。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct RelationRow {
-    /// First side, in the layer's canonical pair order.
+    /// 第一方，按本层规范的配对顺序排列。
     pub first: String,
-    /// Second side.
+    /// 第二方。
     pub second: String,
-    /// Relation points, negative for hostility.
+    /// 关系点数，为负表示敌对。
     pub points: i16,
-    /// A label derived from the crate's own predicates: `alliance_ready`, `friendly`,
-    /// `hostile` or `neutral`.
+    /// 由本 crate 自身谓词导出的标签：`alliance_ready`、`friendly`、
+    /// `hostile` 或 `neutral`。
     pub standing: String,
 }
 
-/// Everything the politics layer has done, folded out of the fact log.
+/// 政治层所做的一切，从事实日志中折叠而来。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PoliticsView {
-    /// What the log held and what could be read of it.
+    /// 日志持有什么，以及能从中读出什么。
     pub coverage: Coverage,
-    /// First day the flow-fact window covers.
+    /// 流量事实窗口覆盖的第一天。
     pub window_start_day: u32,
-    /// Width of that window, in days.
+    /// 该窗口的宽度，以天计。
     pub window_days: u32,
-    /// Offices currently held, in being id order.
+    /// 当前在任的职位，按 being id 顺序。
     pub offices: Vec<OfficeRow>,
-    /// Removals, oldest first.
+    /// 革职记录，最早的在前。
     pub removals: Vec<RemovalRow>,
-    /// Exams inside the window, oldest first.
+    /// 窗口内的科举，最早的在前。
     pub exams: Vec<ExamRow>,
-    /// Reviews inside the window, oldest first.
+    /// 窗口内的考课，最早的在前。
     pub reviews: Vec<ReviewRow>,
-    /// Corruption cases inside the window, oldest first.
+    /// 窗口内的贪腐案件，最早的在前。
     pub corruption: Vec<CorruptionRow>,
-    /// Factionalist episodes inside the window, oldest first.
+    /// 窗口内的党争事件，最早的在前。
     pub factionalism: Vec<FactionalismRow>,
-    /// Envoys sent inside the window, oldest first.
+    /// 窗口内派出的使节，最早的在前。
     pub envoys: Vec<EnvoyRow>,
-    /// Envoy results inside the window, oldest first.
+    /// 窗口内的使节结果，最早的在前。
     pub envoy_outcomes: Vec<EnvoyOutcomeRow>,
-    /// Marriages, oldest first.
+    /// 联姻记录，最早的在前。
     pub marriages: Vec<MarriageRow>,
-    /// Treaties, oldest first.
+    /// 条约记录，最早的在前。
     pub treaties: Vec<TreatyRow>,
-    /// The faction currently holding the dynasty, if any.
+    /// 当前执掌王朝的阵营（若有）。
     pub current_dynasty: Option<String>,
-    /// Current dynasty faction's name, when known.
+    /// 当前王朝阵营的名字（当知晓时）。
     pub current_dynasty_name: Option<String>,
-    /// Ascensions, oldest first.
+    /// 登基记录，最早的在前。
     pub ascensions: Vec<AscensionRow>,
-    /// Dynastic turns, oldest first.
+    /// 王朝轮替记录，最早的在前。
     pub turns: Vec<TurnRow>,
-    /// Mandates inside the window, oldest first.
+    /// 窗口内的天命，最早的在前。
     pub mandates: Vec<MandateRow>,
-    /// Falls, oldest first.
+    /// 倾覆记录，最早的在前。
     pub falls: Vec<FallRow>,
-    /// Successions, oldest first.
+    /// 继承记录，最早的在前。
     pub successions: Vec<SuccessionRow>,
-    /// Civil wars, oldest first.
+    /// 内战记录，最早的在前。
     pub civil_wars: Vec<CivilWarRow>,
-    /// Every faction's power score, in faction id order.
+    /// 每个阵营的权力评分，按阵营 id 顺序。
     pub standings: Vec<StandingRow>,
-    /// Every faction pair's relation, in faction id order.
+    /// 每一对阵营的关系，按阵营 id 顺序。
     pub relations: Vec<RelationRow>,
 }
 
-/// The kinds this view folds, each with the crate's own decoder.
+/// 本视图折叠的事件种类，每一种都配以本 crate 自己的解码器。
 const POLITICS_KINDS: &[(&str, FactDecoder)] = &[
     (EVENT_KIND_APPOINTMENT, decodes_appointment),
     (EVENT_KIND_REMOVAL, decodes_removal),
@@ -425,11 +422,10 @@ fn decodes_civil_war(event: &EventEnvelope) -> bool {
     CivilWar::from_event(event).is_some()
 }
 
-/// Folds the politics layer out of `state`'s fact log, as of `now`.
+/// 把政治层从 `state` 的事实日志中折叠出来，以 `now` 为基准。
 ///
-/// `now` matters here in a way it does not for the other four layers: the ledger keeps flow
-/// facts only for [`LEDGER_WINDOW_YEARS`] years back from `now`, so the same log read at two
-/// different ticks legitimately disagrees about exams, envoys and mandates.
+/// `now` 在这里的重要性不同于另外四层：账对流量事实只保留从 `now` 起算的 [`LEDGER_WINDOW_YEARS`]
+/// 年内的部分，因此同一份日志在两个不同 tick 读取时，对科举、使节与天命的结论可以合理地不一致。
 #[must_use]
 pub fn politics_view(state: &WorldState, now: Tick) -> PoliticsView {
     let bureaucracy = bureaucracy::ledger(state, now);
@@ -629,7 +625,7 @@ pub fn politics_view(state: &WorldState, now: Tick) -> PoliticsView {
     }
 }
 
-/// Every unordered faction pair's relation, labelled by the crate's own predicates.
+/// 每一对无序阵营之间的关系，用本 crate 自身的谓词加以标注。
 fn relations_of(
     state: &WorldState,
     diplomacy: &diplomacy::DiplomacyLedger,
@@ -651,7 +647,7 @@ fn relations_of(
     rows
 }
 
-/// Names a relation using the crate's predicates, most binding first.
+/// 用本 crate 的谓词为一个关系命名，约束力最强者优先。
 fn standing_of(relation: &Relation) -> &'static str {
     if relation.alliance_ready() {
         "alliance_ready"
@@ -664,7 +660,7 @@ fn standing_of(relation: &Relation) -> &'static str {
     }
 }
 
-/// The relations a caller has already keyed by pair, when it wants a lookup rather than a list.
+/// 调用方已按配对键好的关系，适用于它想要查表而非列表的场景。
 #[must_use]
 pub fn relations_by_pair(view: &PoliticsView) -> BTreeMap<(String, String), i16> {
     view.relations

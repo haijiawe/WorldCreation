@@ -1,4 +1,4 @@
-//! The applier validates the whole change set before it mutates anything.
+//! applier 在改动任何东西之前先校验整个变更集。
 
 mod common;
 
@@ -18,8 +18,8 @@ fn applier_validates_before_mutating() {
     let state = common::sample_state(11);
     let before = state_hash(&state);
 
-    // 11 000 basis points is above 100 %: `BasisPoints::new` accepts it, so the applier is
-    // the only thing standing between a buggy system and an impossible world.
+    // 11 000 个基点超过 100 %：`BasisPoints::new` 会接受它，因此 applier 是
+    // 有缺陷的系统与不可能存在的世界之间唯一的一道关。
     let mut changes = ChangeSet::new();
     changes.push(Mutation::SetBeingHunger {
         id: common::beings()[0],
@@ -44,7 +44,7 @@ fn applier_validates_before_mutating() {
     );
 
     // The same must hold when a *later* mutation in the set is invalid: validation is not
-    // allowed to land the earlier ones first.
+    // 允许先落地较早的那些。
     let mut mixed = ChangeSet::new();
     mixed.push(Mutation::SetBeingEnergy {
         id: common::beings()[1],
@@ -69,7 +69,7 @@ fn applier_validates_before_mutating() {
         "a partially invalid change set must not be applied at all"
     );
 
-    // And an unknown entity is rejected before anything lands either.
+    // 而且未知实体会在任何东西落地之前就被拒绝。
     let mut missing = ChangeSet::new();
     missing.push(Mutation::SetBeingHunger {
         id: EntityId::from_parts(EntityKind::Being, 999).expect("valid id"),
@@ -85,7 +85,7 @@ fn applier_validates_before_mutating() {
     ));
     assert_eq!(state_hash(&target), before);
 
-    // Sanity: the happy path really does mutate, otherwise the assertions above are vacuous.
+    // 健全性检查：顺利路径确实发生改动，否则上面的断言就是空谈。
     let mut ok = ChangeSet::new();
     ok.push(Mutation::SetBeingHunger {
         id: common::beings()[0],
@@ -122,7 +122,7 @@ fn applier_rejects_a_tick_that_does_not_match() {
     );
     assert_eq!(state_hash(&target), before);
 
-    // A system may only record its own run.
+    // 一个系统只能记录它自己的运行。
     let mut foreign = ChangeSet::new();
     foreign.push(Mutation::SetLastRun {
         system: SystemId::new(99),
@@ -141,10 +141,10 @@ fn applier_rejects_a_tick_that_does_not_match() {
 
 #[test]
 fn applier_refuses_a_repeated_identical_write_and_leaves_state_identical() {
-    // Two systems touching the same field in one change set is a scheduling bug, not a
+    // 两个系统在同一个变更集里触碰同一字段是调度缺陷，而不是
     // victory of the last writer — even when both write the *same* value. The applier is
-    // not idempotent in the "second write is a no-op" sense: it refuses the change set, so
-    // the world is left byte-identical instead of being written twice.
+    // 在“第二次写入为空操作”意义上并不幂等：它拒绝整个变更集，因此
+    // 世界保持字节完全相同，而不是被写两次。
     let state = common::sample_state(13);
     let before = state_hash(&state);
     let before_hunger = common::hunger(&state, common::beings()[0]);
@@ -169,7 +169,7 @@ fn applier_refuses_a_repeated_identical_write_and_leaves_state_identical() {
         "expected a duplicate write, got {error:?}"
     );
 
-    // The refusal is what makes the retry safe: the state did not move at all.
+    // 正是这次拒绝让重试变得安全：状态完全没有移动。
     assert_eq!(
         common::hunger(&target, common::beings()[0]),
         before_hunger,
@@ -185,7 +185,7 @@ fn applier_refuses_a_repeated_identical_write_and_leaves_state_identical() {
 #[test]
 fn applier_rejects_two_conflicting_writes_to_the_same_field() {
     // The same subject written with two *different* values in one change set: also a
-    // scheduling bug, and the applier must not let the last writer win.
+    // 调度缺陷，而 applier 绝不能让最后写入者获胜。
     let state = common::sample_state(14);
     let before = state_hash(&state);
     let mut target = state.clone();
@@ -491,4 +491,49 @@ fn a_departure_keeps_the_cart_where_it_left() {
     assert_eq!(transit.origin, origin);
     assert_eq!(transit.destination, common::locations()[1]);
     assert_eq!(transit.arrive_tick, arrive_tick);
+}
+
+#[test]
+fn immunity_is_written_cleared_and_rejected_for_unknown_beings() {
+    let state = common::sample_state(11);
+    let mut target = state.clone();
+    let being = common::beings()[0];
+
+    let mut changes = ChangeSet::new();
+    changes.push(Mutation::SetImmunity {
+        id: being,
+        until_day: Some(180),
+    });
+    apply(&mut target, &changes, &context(&state)).expect("写到未来");
+    assert_eq!(target.health.immunity_until.get(&being), Some(&180));
+
+    let mut clear = ChangeSet::new();
+    clear.push(Mutation::SetImmunity {
+        id: being,
+        until_day: None,
+    });
+    apply(&mut target, &clear, &context(&state)).expect("清除");
+    assert!(!target.health.immunity_until.contains_key(&being));
+
+    let mut missing = ChangeSet::new();
+    missing.push(Mutation::SetImmunity {
+        id: EntityId::from_parts(EntityKind::Being, 999).expect("valid id"),
+        until_day: Some(180),
+    });
+    let error = apply(&mut target, &missing, &context(&state)).expect_err("未知人");
+    assert!(matches!(error, ApplyError::UnknownEntity { .. }));
+
+    let mut past = ChangeSet::new();
+    past.push(Mutation::SetImmunity {
+        id: being,
+        until_day: Some(0),
+    });
+    let error = apply(&mut target, &past, &context(&state)).expect_err("今天到期等于没写");
+    assert!(matches!(
+        error,
+        ApplyError::ValueOutOfRange {
+            field: "immunity_until",
+            ..
+        }
+    ));
 }

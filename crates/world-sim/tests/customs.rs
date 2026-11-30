@@ -1,19 +1,19 @@
-//! CAP-063: language, script, customs and taboos.
+//! CAP-063：语言、文字、习俗与禁忌。
 //!
-//! The fact module [`world_sim::customs`] holds the rules and its unit tests pin one decision at a
-//! time. This file pins the two promises the capability matrix makes, at the scale of a log built
-//! by real runs:
+//! 事实模块 [`world_sim::customs`] 持有规则，其单元测试一次只钉住一个
+//! 决策。本文件钉住能力矩阵给出的两项承诺，尺度是一个由真实运行
+//! 构建的日志：
 //!
-//! * **区域/族群映射完整** — every region in the world has customs and a language, every being is
+//! * **区域/族群映射完整** — every region in the 世界 has customs and a language, every being is
 //!   mapped to the region it stands in, and a customs record is *the* record its region's identity
 //!   implies (`is_authentic`), so the map cannot drift from the world it describes;
 //! * **违反事件有界** — a taboo violation is narrated at most once per being per local year, the
-//!   number of violations written per tick is capped, and the ledger that answers "has this being
-//!   already broken a taboo this year" is a read over the log, not a remembered flag.
+//!   每个 tick 写入的违规数量有上限，而回答“这个 being
+//!   今年是否已经破过禁忌”的账本是对日志的读取，而不是记住的标志。
 //!
-//! The systems are driven directly rather than through [`world_sim::advance_once`], so each test
+//! 这些系统被直接驱动，而不是通过 [`world_sim::advance_once`]，因此每个测试
 //! plants the exact fact it needs (a death, an old customs record) and asserts on the log the
-//! system grows from it.
+//! 系统由它生长出来。
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -32,10 +32,10 @@ use world_sim::system::RngScope;
 use world_sim::systems::CustomsSystem;
 use world_sim::{System, SystemContext};
 
-/// The registry id of the customs system, repeated so this file reads on its own.
+/// 习俗系统的注册表 id，重复写出，好让本文件单独可读。
 const CUSTOMS: u16 = 26;
 
-/// The clock of every test world: one day is 24 ticks, one year 360 days, one season 90.
+/// 每个测试世界的时钟：一天 24 个 tick，一年 360 天，一季 90 天。
 const TICKS_PER_DAY: u64 = 24;
 const DAYS_PER_YEAR: u32 = 360;
 
@@ -55,7 +55,7 @@ fn being_id(counter: u128) -> EntityId {
     entity(EntityKind::Being, counter)
 }
 
-/// A world with `regions` regions, one place each, and `beings` beings per region.
+/// 一个有 `regions` 个区域（每区一个地点）、每区 `beings` 个 being 的世界。
 fn world(regions: u128, beings: u128) -> WorldState {
     let mut state = WorldState::default();
     state.meta.world_seed = 63;
@@ -104,19 +104,21 @@ fn world(regions: u128, beings: u128) -> WorldState {
         }
     }
     state.physical = Physical {
+        celestial: Default::default(),
         primary_planet: None,
         regions: map,
         locations: places,
+        cities: std::collections::BTreeMap::new(),
     };
     state
 }
 
-/// The tick that starts local day `day`.
+/// 开启本地第 `day` 天的那个 tick。
 fn tick_of_day(day: u32) -> Tick {
     Tick::new(u64::from(day) * TICKS_PER_DAY)
 }
 
-/// Run the customs system once on local day `day`, telling it about `events`, and commit.
+/// 在本地第 `day` 天运行一次习俗系统，把 `events` 告诉它，然后提交。
 fn run_on_day(state: &mut WorldState, day: u32, events: &[EventEnvelope]) {
     let system = CustomsSystem::new();
     state.meta.tick = tick_of_day(day);
@@ -141,7 +143,7 @@ fn run_on_day(state: &mut WorldState, day: u32, events: &[EventEnvelope]) {
     .expect("the kernel must accept every mutation the system wrote");
 }
 
-/// A `being.died` envelope for `subject` at local day `day`.
+/// 本地第 `day` 天、针对 `subject` 的一个 `being.died` 信封。
 fn death_event(subject: EntityId, day: u32) -> EventEnvelope {
     EventEnvelope::new(
         EventId::new(format!("evt_died_{}", subject.raw())).expect("test event id"),
@@ -156,7 +158,7 @@ fn death_event(subject: EntityId, day: u32) -> EventEnvelope {
     )
 }
 
-/// Append a fact to the log as if the system had written it, and advance the sequence counter.
+/// 像系统自己写过一样把一条事实追加进日志，并推进序列计数器。
 fn plant(state: &mut WorldState, kind: &str, subject: EntityId, payload: Vec<u8>) {
     let sequence = state.narrative.next_sequence;
     let event = EventEnvelope::new(
@@ -174,7 +176,7 @@ fn plant(state: &mut WorldState, kind: &str, subject: EntityId, payload: Vec<u8>
     state.narrative.next_sequence = sequence.checked_next().expect("a next sequence");
 }
 
-/// Every fact of `kind` in the log, oldest first.
+/// 日志中所有 `kind` 类型的事实，最旧的在前。
 fn facts<'a>(state: &'a WorldState, kind: &str) -> Vec<&'a EventEnvelope> {
     state
         .narrative
@@ -188,16 +190,16 @@ fn facts<'a>(state: &'a WorldState, kind: &str) -> Vec<&'a EventEnvelope> {
 // CAP-063: 区域/族群映射完整
 // ---------------------------------------------------------------------------------------------
 
-/// Every region of the world ends up with customs and a language, and every one of them is the
-/// record its own identity implies.
+/// 世界的每个区域最终都有习俗和语言，而且每一个都是
+/// 它自身身份所蕴含的记录。
 ///
-/// This is the completeness half of the acceptance criterion: nothing in `physical.regions` may be
-/// left undescribed, and what is described must be what `customs_for` derives, not an arbitrary
+/// 这是验收标准的完整性那一半：`physical.regions` 中没有任何一项可以
+/// 未被描述，而描述出来的必须正是 `customs_for` 推导的结果，而不是任意
 /// draw.
 #[test]
 fn every_region_gets_customs_and_a_language_it_implies() {
     let mut state = world(6, 2);
-    // The arms write one region a tick, so a run of days covers every region many times over.
+    // 各分支每个 tick 写一个区域，所以跑上几天就能把每个区域覆盖很多遍。
     for day in 0..12 {
         run_on_day(&mut state, day, &[]);
     }
@@ -266,8 +268,8 @@ fn every_region_gets_customs_and_a_language_it_implies() {
     }
 }
 
-/// Every being is mapped to the region it stands in, and a being whose place is unknown maps
-/// nowhere — the mapping is a read over the state, never a guess.
+/// 每个 being 都映射到它所站的区域，而地点未知的 being 映射到
+/// 空——映射是对状态的读取，绝不是猜测。
 #[test]
 fn every_being_maps_to_the_region_it_stands_in() {
     let state = world(3, 2);
@@ -288,14 +290,14 @@ fn every_being_maps_to_the_region_it_stands_in() {
             "the fixture places every being in a known location"
         );
     }
-    // A being standing nowhere is not mapped to an arbitrary region.
+    // 站在任何地方的 being 不会被映射到任意区域。
     assert_eq!(
         customs::region_of_being(&state, being_id(9_999)),
         None,
         "an unknown being must not be mapped to a region"
     );
 
-    // A place outside every region maps its beings nowhere rather than to the first region.
+    // 不在任何区域内的地点，其 being 映射到空，而不是映射到第一个区域。
     let mut orphan = world(1, 1);
     let orphan_region = region_id(77);
     if let Some(place) = orphan.physical.locations.values_mut().next() {
@@ -308,8 +310,8 @@ fn every_being_maps_to_the_region_it_stands_in() {
     );
 }
 
-/// The customs of a region are a pure function of its identity: two worlds that never ran agree,
-/// and a record that claims otherwise is not authentic.
+/// 一个区域的习俗是其身份的纯函数：两个从未运行过的世界结果一致，
+/// 而声称相反结果的记录不是真品。
 #[test]
 fn customs_are_a_pure_function_of_the_region() {
     let north = region_id(1);
@@ -334,7 +336,7 @@ fn customs_are_a_pure_function_of_the_region() {
         "a customs record that disagrees with its region's identity must be refused"
     );
 
-    // The eight rites are the whole table and each one is decoded by its own code.
+    // 八种仪式就是整张表，每一种都由自己的代码解码。
     for rite in FuneralRite::ALL {
         assert_eq!(
             FuneralRite::from_code(rite.code()),
@@ -353,15 +355,15 @@ fn customs_are_a_pure_function_of_the_region() {
 // CAP-063: 违反事件有界
 // ---------------------------------------------------------------------------------------------
 
-/// A being breaks at most one taboo per local year, however many seasons pass.
+/// 一个 being 每个本地年最多破一次禁忌，无论过去多少个季节。
 ///
-/// The duplicate check is the log: the arm asks the ledger whether this being already broke a
-/// taboo in this local year, so a replay cannot produce a second violation.
+/// 查重就是查日志：该分支向账本询问这个 being 是否已经
+/// 在本本地年破了禁忌，因此重放不可能产生第二次违规。
 #[test]
 fn a_being_breaks_at_most_one_taboo_a_year() {
     let mut state = world(1, 6);
-    // Four seasons a year, so a whole year is four hundred and eighty day-boundaries: a
-    // five-per-cent roll per season would fire roughly once per being per year if unbounded.
+    // 一年四季，所以整年有四百八十个日边界：
+    // 每季 5% 的掷骰若不设限，大约会让每个 being 每年触发一次。
     for day in 0..(4 * DAYS_PER_YEAR) {
         run_on_day(&mut state, day, &[]);
     }
@@ -393,7 +395,7 @@ fn a_being_breaks_at_most_one_taboo_a_year() {
         "six beings over four years at a five-per-cent seasonal chance must break something"
     );
 
-    // The ledger agrees with the log on every year a violation was written.
+    // 在每一个写过违规的年份上，账本都与日志一致。
     let ledger = customs::ledger(&state, state.meta.tick);
     for year in 0..4u32 {
         let start = year * DAYS_PER_YEAR;
@@ -407,13 +409,13 @@ fn a_being_breaks_at_most_one_taboo_a_year() {
     }
 }
 
-/// The number of violations written per tick is capped, and the cap is what a crowded season
-/// actually hits: twelve times the cap worth of candidates never produces more than four facts in
-/// one tick, and at least one tick writes exactly the cap.
+/// 每个 tick 写入的违规数量有上限，而这个上限正是拥挤季节
+/// 真正撞到的：十二倍于上限的候选者，在
+/// 一个 tick 里也绝不多于四条事实，并且至少有一个 tick 恰好写满上限。
 #[test]
 fn a_crowded_season_is_capped_not_silently_truncated() {
-    // Far more candidates than the cap: two hundred beings in one region, each with a five per
-    // cent chance a season, is ten expected breaks against a cap of four.
+    // 候选者远超上限：一个区域里两百个 being，每个每季有 5
+    // % 的概率，期望十次违规，而上限是四次。
     let mut state = world(1, 200);
     let kind = customs::taboo_violated_kind()
         .expect("a violation kind")
@@ -453,8 +455,8 @@ fn a_crowded_season_is_capped_not_silently_truncated() {
     );
 }
 
-/// A death is honoured with the rite its region prescribes, exactly once, and the mourning period
-/// is the one the rite prescribes — the record cannot disagree with the table.
+/// 一次死亡按其区域规定的仪式被纪念，恰好一次，而哀悼期
+/// 正是仪式规定的那一个——记录不能与表相矛盾。
 #[test]
 fn a_death_gets_the_rite_its_region_prescribes_once() {
     let mut state = world(1, 3);
@@ -485,7 +487,7 @@ fn a_death_gets_the_rite_its_region_prescribes_once() {
         "the mourning period must be the table's"
     );
 
-    // The same death told twice does not bury the same being twice.
+    // 同一次死亡被告知两次，不会把同一个 being 埋两次。
     run_on_day(&mut state, 2, std::slice::from_ref(&death));
     let kind = customs::rite_kind().expect("a rite kind");
     assert_eq!(
@@ -495,12 +497,12 @@ fn a_death_gets_the_rite_its_region_prescribes_once() {
     );
 }
 
-/// A language only ever rises: every `language.region_shift` after the first is one step above
-/// the state before it, and a region already at the top script stops evolving.
+/// 语言只会上升：第一个之后的每个 `language.region_shift` 都高出
+/// 它之前的状态一步，而已在最高文字的区域停止演化。
 #[test]
 fn a_language_only_ever_rises_and_stops_at_the_top() {
     let mut state = world(2, 1);
-    // A whole local year of reviews reaches every region's own roll day several times over.
+    // 整整一个本地年的评审，会把每个区域自己的掷骰日覆盖好几遍。
     for day in 0..DAYS_PER_YEAR {
         run_on_day(&mut state, day, &[]);
     }
@@ -555,7 +557,7 @@ fn a_language_only_ever_rises_and_stops_at_the_top() {
         walked.insert(record.region.raw(), record.script);
     }
 
-    // A region held at the top script never writes another reform.
+    // 保持在最高文字的区域不会再写出任何改革。
     let mut capped = world(1, 1);
     let north = region_id(1);
     let top = customs::LanguageShift {
@@ -582,11 +584,11 @@ fn a_language_only_ever_rises_and_stops_at_the_top() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The bounds, and the interface
+// 边界，以及接口
 // ---------------------------------------------------------------------------------------------
 
-/// A fact is either the whole record or none of it: a customs payload one byte long, one byte
-/// short, carrying a code outside the table, or hiding a sixth taboo is refused — never trimmed.
+/// 事实要么是整条记录，要么一条都没有：习俗 payload 长一个字节、短一个字节、
+/// 带有表外代码，或藏了第六种禁忌，都会被拒绝——绝不被裁剪。
 #[test]
 fn an_over_long_customs_payload_is_refused_not_truncated() {
     let north = region_id(1);
@@ -613,7 +615,7 @@ fn an_over_long_customs_payload_is_refused_not_truncated() {
     let mut bad_code = payload.clone();
     bad_code[16] = customs::MARRIAGE_CODE_MAX + 1;
     plant(&mut state, &kind, north, bad_code);
-    // A mask with six taboos is past the per-region maximum.
+    // 含六种禁忌的掩码超出了每区域上限。
     let mut too_many = payload.clone();
     too_many[20] = 0b0011_1111;
     too_many[21] = 0;
@@ -626,8 +628,8 @@ fn an_over_long_customs_payload_is_refused_not_truncated() {
         ledger.customs_of(north)
     );
 
-    // The authentic payload, planted by itself, is accepted — the refusals above are not a
-    // blanket rejection.
+    // 单独植入的真品 payload 会被接受——上面的拒绝并不是
+    // 一概拒绝。
     plant(&mut state, &kind, north, payload);
     let ledger = customs::ledger(&state, state.meta.tick);
     assert_eq!(
@@ -637,11 +639,11 @@ fn an_over_long_customs_payload_is_refused_not_truncated() {
     );
 }
 
-/// The three systems of this slice write the narrative log and nothing else, and they declare the
-/// current schema, the resolving stage and a serial schedule.
+/// 这一片的三个系统只写叙事日志、不写别的，它们声明
+/// 当前 schema、解析阶段和串行调度。
 ///
 /// This repeats `tests/social.rs::the_social_systems_write_only_facts` for the customs system so
-/// the older assertion keeps guarding exactly the three systems it names.
+/// 旧断言仍恰好守着它点名的三个系统。
 #[test]
 fn the_customs_system_writes_only_facts() {
     let registry = world_sim::default_registry().expect("the shipped registry builds");
@@ -675,8 +677,8 @@ fn the_customs_system_writes_only_facts() {
     assert_eq!(checked, 1, "the customs system must be in the registry");
 }
 
-/// A whole world runs the customs slice through the real registry, and every fact it grows hangs
-/// off a real entity.
+/// 一个完整世界通过真实注册表跑习俗这一片，它长出的每条事实都
+/// 挂在真实实体上。
 #[test]
 fn a_world_runs_the_customs_slice() {
     let mut state = world(3, 3);

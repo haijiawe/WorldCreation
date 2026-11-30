@@ -1,0 +1,3 @@
+
+> studio@0.1.0 typecheck E:\GitHub\我的项目\WorldCreation-main\apps\studio
+> tsc --noEmit

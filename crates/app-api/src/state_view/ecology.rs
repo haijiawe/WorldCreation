@@ -11,7 +11,7 @@ use ts_rs::TS;
 use world_domain::Grams;
 use world_sim::state::WorldState;
 
-/// 一个物种：id、名字、营养级、当前生物量。
+/// 一个物种：id、名字、营养级、当前生物量，以及三龄级细分。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SpeciesRow {
     /// 物种的 base32 id。
@@ -22,6 +22,23 @@ pub struct SpeciesRow {
     pub trophic_code: u8,
     /// 该物种当前生物量，单位克；生物量表里没有它时是 `0`。
     pub biomass_g: i64,
+    /// 幼体生物量，单位克（R49）；没有登记细分时是 `0`。
+    pub juvenile_g: i64,
+    /// 成体生物量，单位克（R49）；没有登记细分时等于 [`SpeciesRow::biomass_g`]。
+    pub adult_g: i64,
+    /// 老体生物量，单位克（R49）；没有登记细分时是 `0`。
+    pub elder_g: i64,
+}
+
+/// 一个区域的演替成熟度（R49）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SuccessionRow {
+    /// 区域的 base32 id。
+    pub region: String,
+    /// 成熟度，`0..=10_000`，10,000 是顶极群落。
+    pub maturity_bp: i32,
+    /// 成熟度折算出的承载能力系数（`2_000..=10_000`）。
+    pub coefficient_bp: i32,
 }
 
 /// 一个营养级的汇总。
@@ -46,6 +63,8 @@ pub struct EcologyView {
     pub total_biomass_g: i64,
     /// 按营养级汇总，`trophic_code` 升序。
     pub biomass_by_trophic: Vec<TrophicRow>,
+    /// 已登记演替成熟度的区域（R49），按区域 id 升序；没有登记的区域不在表里。
+    pub succession: Vec<SuccessionRow>,
 }
 
 /// 构造生态层视图。
@@ -64,11 +83,17 @@ pub(super) fn build(state: &WorldState) -> EcologyView {
             .get(&record.id)
             .copied()
             .unwrap_or(Grams::ZERO);
+        // R49：三龄级细分是只读投影。没有登记细分时 `cohorts_of` 读作「全部是成体」，
+        // 所以这一列对 R48 及以前的世界也说得通。
+        let cohorts = world_sim::nature::ecology::cohorts_of(state, record.id);
         species.push(SpeciesRow {
             id: record.id.to_base32(),
             name: record.name.clone(),
             trophic_code: record.trophic_code,
             biomass_g: biomass.get(),
+            juvenile_g: cohorts.juvenile.get(),
+            adult_g: cohorts.adult.get(),
+            elder_g: cohorts.elder.get(),
         });
         let row = trophic.entry(record.trophic_code).or_insert(TrophicRow {
             trophic_code: record.trophic_code,
@@ -79,10 +104,25 @@ pub(super) fn build(state: &WorldState) -> EcologyView {
         row.biomass_g = row.biomass_g.saturating_add(biomass.get());
     }
 
+    // BTreeMap 已经按区域 id 升序，这里不重排；系数由同一份纯函数算出，与承载能力的用法一致。
+    let succession = state
+        .ecology
+        .succession
+        .iter()
+        .map(|(region, record)| SuccessionRow {
+            region: region.to_base32(),
+            maturity_bp: record.maturity_bp,
+            coefficient_bp: world_sim::nature::ecology::succession_coefficient_bp(
+                record.maturity_bp,
+            ),
+        })
+        .collect();
+
     EcologyView {
         species_count: state.ecology.species_count,
         species,
         total_biomass_g,
         biomass_by_trophic: trophic.into_values().collect(),
+        succession,
     }
 }

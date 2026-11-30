@@ -46,6 +46,8 @@ import { NarrativePanel } from '../narrative/NarrativePanel';
 import { createTauriNarrativeClient, type NarrativeClient } from '../narrative/client';
 import type { ProjectionQueryOptions, WorldProjectionClient } from '../projection/client';
 import { MapSection } from '../map/MapSection';
+import { SkyStrip } from '../sky/SkyStrip';
+import { createTauriSkyClient, type SkyClient } from '../sky/client';
 import { StateViewPanel } from '../state/StateViewPanel';
 import { createTauriStateViewClient, type StateViewClient } from '../state/client';
 import { CivilizationPanel } from '../state/civilization/CivilizationPanel';
@@ -87,54 +89,54 @@ export interface WorldOverviewSummary {
 export interface WorldPageProps {
   readonly client: WorldProjectionClient;
   /**
-   * World the page should start on. `undefined`/`null` means "no preference":
-   * the page selects the first world returned by `list_worlds`. A preferred id
-   * that is no longer listed falls back to the first world as well.
+   * 页面应起始于哪个世界。`undefined`/`null` 表示「无偏好」：
+   * 页面选择 `list_worlds` 返回的第一个世界。一个已不再被列出
+   * 的偏好 id 同样会回退到第一个世界。
    *
-   * This is a preference, not an override: the value is only applied after the
-   * world list has been loaded, and the user can change it in the selector.
+   * 这是一种偏好，不是覆盖：该值只在世界列表加载完成之后
+   * 才被应用，且用户可以在选择器中更改它。
    */
   readonly worldId?: string | null;
   readonly pageLimit?: number;
   /**
-   * AI sidecar client for the AI panel (§4.7). Optional so tests and stories can
-   * inject a stub; production falls back to the Tauri client. It is a separate
-   * seam from the projection client on purpose: the AI panel is an independent
-   * panel, so its transport, its failures and its five states are its own.
+   * 供 AI 面板使用的 AI sidecar 客户端（§4.7）。可选，使测试与故事可以
+   * 注入一个 stub；生产环境回退到 Tauri 客户端。它刻意与投影客户端
+   * 是不同的接缝：AI 面板是一个独立的
+   * 面板，因此它的传输、它的失败以及它的五种状态都属于它自己。
    */
   readonly aiClient?: AiStatusClient;
   /**
-   * Narrative read-path client (JOB-0025, §9.6). A separate seam for the same
-   * reason as `aiClient`: the side channel may be missing, closed or corrupt
-   * while the three projection panels stay fully usable, so its failure and its
-   * five states are its own. Tests inject a stub so no desktop runtime is needed.
+   * 叙事读取路径客户端（JOB-0025，§9.6）。出于与
+   * `aiClient` 相同的原因，这是一个独立的接缝：侧信道可能缺失、关闭或损坏，
+   * 而三个投影面板仍然完全可用，因此它的失败与它的
+   * 五种状态都属于它自己。测试注入 stub，因此无需桌面运行时。
    */
   readonly narrativeClient?: NarrativeClient;
   /**
-   * Card read-path client (JOB-0027, CAP-079). Its own seam for the same reason as
-   * the two above: the `cards/` directory is an export artifact beside the world,
-   * so a missing, corrupt or unreadable card directory must leave the world, event
-   * and narrative panels untouched. Tests inject a stub so no desktop runtime and
-   * no real filesystem are involved.
+   * 卡片读取路径客户端（JOB-0027，CAP-079）。出于与
+   * 上面两个相同的原因，它有自己的接缝：`cards/` 目录是世界旁边的导出产物，
+   * 因此一个缺失、损坏或不可读的卡片目录必须让世界、事件
+   * 与叙事面板不受影响。测试注入 stub，因此不涉及桌面运行时，
+   * 也不涉及真实文件系统。
    */
   readonly cardsClient?: CardsClient;
   /**
-   * Diagnostics client (JOB-0030, CAP-114). Its own seam for the same reason as
-   * the three above: the diagnostics panel reads process-wide counters and a
-   * process sample, so its failures are its own and a broken sample must not
-   * touch the world, narrative or card panels. Tests inject a stub so no desktop
-   * runtime is needed.
+   * 诊断客户端（JOB-0030，CAP-114）。出于与
+   * 上面三个相同的原因，它有自己的接缝：诊断面板读取进程级计数器与
+   * 一个进程采样，因此它的失败属于它自己，而一个损坏的采样绝不能
+   * 影响世界、叙事或卡片面板。测试注入 stub，因此无需桌面
+   * 运行时。
    */
   readonly diagnosticsClient?: DiagnosticsClient;
-  /** Import/export client seam (JOB-0053). Optional so tests need not construct one. */
+  /** 导入/导出客户端接缝（JOB-0053）。可选，这样测试不必构造它。 */
   readonly transferClient?: WorldTransferClient;
-  /** Model download seam (JOB-0055). Optional for the same reason. */
+  /** 模型下载接缝（JOB-0055）。出于同样原因为可选。 */
   readonly modelClient?: ModelDownloadClient;
   /**
-   * Layer-view transport (`world_layer_view`, the five read models). Its own
-   * seam for the same reason as the clients above: these answers are windowed
-   * and carry their own coverage verdict, so a layer that cannot be read must
-   * not disturb the projection panels.
+   * 图层视图传输（`world_layer_view`，五个读取模型）。出于与
+   * 上面各客户端相同的原因，它有自己的接缝：这些答案是有窗口的，
+   * 并携带自己的覆盖率判定，因此一个读不到的图层绝不能
+   * 干扰投影面板。
    */
   readonly layerViewClient?: LayerViewClient;
   /**
@@ -146,11 +148,18 @@ export interface WorldPageProps {
    */
   readonly stateViewClient?: StateViewClient;
   /**
-   * Growth-journal export seam (JOB-0063). Optional for the same reason as the other
-   * seams: a panel test must not need a desktop runtime or a writable data dir.
+   * 天空投影（`sky_view`，R37）：公历、节气、月相与各城日照。
    *
-   * The panel never calls this on mount — an export writes files — so a test that
-   * renders the page without injecting one still observes no IPC traffic.
+   * 与 `stateViewClient` 分成两个口：那一族读的是世界状态本身，这一条读的是同一份
+   * 状态的现实投影（历法 + 天文），且失败不拖垮任何一层。
+   */
+  readonly skyClient?: SkyClient;
+  /**
+   * 成长日志导出接缝（JOB-0063）。出于与其他接缝相同的原因可选：
+   * 面板测试不应需要桌面运行时或可写数据目录。
+   *
+   * 面板在挂载时从不调用它——导出会写文件——因此一个未注入它而
+   * 渲染该页面的测试仍然观察不到任何 IPC 流量。
    */
   readonly growthClient?: GrowthClient;
   /**
@@ -170,50 +179,50 @@ export interface WorldPageProps {
   readonly onOverview?: (summary: WorldOverviewSummary | null) => void;
 }
 
-/** Production AI transport; only touched when the AI panel actually reads. */
+/** 生产 AI transport；只在 AI 面板真正读取时才触碰。 */
 const DEFAULT_AI_CLIENT: AiStatusClient = createTauriAiClient();
 
 /**
- * Production narrative transport. Created once per module for the same reason as
- * the other defaults: a new client identity on every render would re-run the
- * panel's read effect and re-query the side channel forever.
+ * 生产环境的叙事传输。出于与其他默认值相同的原因，在模块范围内只创建一次：
+ * 每次渲染都新建客户端身份会反复重跑面板的读取 effect，并
+ * 永久地重复查询侧信道。
  */
 const DEFAULT_NARRATIVE_CLIENT: NarrativeClient = createTauriNarrativeClient();
 
 /**
- * Production card transport. Module scope for the same reason as the others: a new
- * client identity each render would re-run the card panel's list effect forever.
+ * 生产环境的卡片传输。出于与其他几个相同的原因放在模块作用域：每次渲染
+ * 都新建客户端身份会永久重跑卡片面板的列表 effect。
  */
 const DEFAULT_CARDS_CLIENT: CardsClient = createTauriCardsClient();
 
 /**
- * Production diagnostics transport. Module scope for the same reason as the
- * others: a new client identity each render would re-run the panel's read effect
- * and re-sample the process forever.
+ * 生产环境的诊断传输。出于与
+ * 其他几个相同的原因放在模块作用域：每次渲染都新建客户端身份会重跑面板的读取 effect，
+ * 并永久地重新采样进程。
  */
 const DEFAULT_DIAGNOSTICS_CLIENT: DiagnosticsClient = createTauriDiagnosticsClient();
 
 /**
- * Production import/export transport. Module scope for the same reason as the others, though this
- * one holds no effect: the panel only calls it on a button press.
+ * 生产环境的导入/导出传输。出于与其他几个相同的原因放在模块作用域，不过这一个
+ * 不持有任何 effect：面板只在按钮按下时调用它。
  */
 const DEFAULT_TRANSFER_CLIENT: WorldTransferClient = createTauriWorldTransferClient();
 
 /**
- * Production model-download transport. Module scope like the rest: a new identity each render
- * would restart the panel's poll.
+ * 生产环境的模型下载传输。与其他几个一样放在模块作用域：每次渲染新建身份
+ * 会重启面板的轮询。
  */
 const DEFAULT_MODEL_CLIENT: ModelDownloadClient = createTauriModelDownloadClient();
 
 /**
- * Production layer-view transport. Module scope like the rest: a new identity each
- * render would re-run the panel's layer effect and re-read the same layer forever.
+ * 生产环境的图层视图传输。与其他几个一样放在模块作用域：每次渲染新建
+ * 身份都会重跑面板的图层 effect，并永久重新读取同一图层。
  */
 const DEFAULT_LAYER_VIEW_CLIENT: LayerViewClient = createTauriLayerViewClient();
 
 /**
- * Production growth-journal transport (JOB-0063). Module scope like the rest; this one holds no
- * effect, since the panel only calls it on a button press.
+ * 生产环境的成长日志传输（JOB-0063）。与其他几个一样放在模块作用域；这一个
+ * 不持有 effect，因为面板只在按钮按下时调用它。
  */
 const DEFAULT_GROWTH_CLIENT: GrowthClient = createTauriGrowthClient();
 
@@ -226,6 +235,12 @@ const DEFAULT_GROWTH_CLIENT: GrowthClient = createTauriGrowthClient();
  * 是两件事，混进同一个封套只会让面板分不清「没有」和「看不到」。
  */
 const DEFAULT_STATE_VIEW_CLIENT: StateViewClient = createTauriStateViewClient();
+
+/**
+ * 生产用的天空投影传输（`sky_view`，R37）。模块级理由与其余默认一致；
+ * 它读的是同一 tick 的公历与天文投影，不改变世界。
+ */
+const DEFAULT_SKY_CLIENT: SkyClient = createTauriSkyClient();
 
 export function WorldPage({
   client,
@@ -240,6 +255,7 @@ export function WorldPage({
   layerViewClient = DEFAULT_LAYER_VIEW_CLIENT,
   growthClient = DEFAULT_GROWTH_CLIENT,
   stateViewClient = DEFAULT_STATE_VIEW_CLIENT,
+  skyClient = DEFAULT_SKY_CLIENT,
   advanceSlot,
   onOverview,
 }: WorldPageProps) {
@@ -268,7 +284,6 @@ export function WorldPage({
           selectedId={null}
           onSelect={worldList.select}
           onReloadList={worldList.reload}
-          advanceSlot={advanceSlot?.(null)}
         />
       ) : (
         /*
@@ -292,6 +307,7 @@ export function WorldPage({
           layerViewClient={layerViewClient}
           growthClient={growthClient}
           stateViewClient={stateViewClient}
+          skyClient={skyClient}
           listState={worldList.state}
           worlds={worldList.worlds}
           onSelectWorld={worldList.select}
@@ -318,12 +334,14 @@ interface WorldFrameProps {
   readonly layerViewClient: LayerViewClient;
   readonly growthClient: GrowthClient;
   readonly stateViewClient: StateViewClient;
+  /** 天空投影（`sky_view`，R37）：常驻在世界条之后的一条。 */
+  readonly skyClient: SkyClient;
   /** 世界列表状态：世界条里的选择器要用它渲染 list_worlds 的五态。 */
   readonly listState: StatusView;
   readonly worlds: readonly WorldSummary[];
   readonly onSelectWorld: (worldId: string) => void;
   readonly onReloadWorlds: () => void;
-  /** Called after a successful world import, so the page can re-read the world list. */
+  /** 在世界导入成功后调用，让页面可以重新读取世界列表。 */
   readonly onWorldImported: () => void;
   readonly advanceSlot?: (worldId: string | null) => ReactNode;
   readonly onOverview?: (summary: WorldOverviewSummary | null) => void;
@@ -350,6 +368,7 @@ function WorldFrame({
   layerViewClient,
   growthClient,
   stateViewClient,
+  skyClient,
   listState,
   worlds,
   onSelectWorld,
@@ -417,8 +436,8 @@ function WorldFrame({
     onOverview(overviewRow === null ? null : { name: overviewRow.name, tick: overviewRow.tick });
   }, [onOverview, overviewRow]);
 
-  // The rejection list is derived from the event feed projection (§4.2), so the
-  // source is rebuilt only when the world or the projection client changes.
+  // 拒绝清单派生自事件 feed 投影（§4.2），因此只有在世界或
+  // 投影客户端发生变化时才重建数据源。
   const rejections = useMemo(
     () => createEventFeedRejectionSource(client, worldId),
     [client, worldId],
@@ -435,18 +454,26 @@ function WorldFrame({
    */
   const contents: Record<WorldSectionId, ReactNode> = {
     pulse: (
-      /*
-       * 首屏只组合已经取到的数据：判词读 overview、最近事件读 events，
-       * 两处都由本组件持有，所以「此刻」不新增任何查询。
-       */
-      <WorldPulse
-        overview={overview.state}
-        onReloadOverview={overview.reload}
-        events={events.state}
-        onReloadEvents={events.reload}
-        onOpenSection={openSection}
-        advanceConfigured={advanceSlot !== undefined}
-      />
+      <>
+        {/*
+         * 首屏只组合已经取到的数据：判词读 overview、最近事件读 events，
+         * 两处都由本组件持有，所以「此刻」不新增任何查询。
+         */}
+        <WorldPulse
+          overview={overview.state}
+          onReloadOverview={overview.reload}
+          events={events.state}
+          onReloadEvents={events.reload}
+          onOpenSection={openSection}
+          advanceConfigured={advanceSlot !== undefined}
+        />
+        {/*
+         * 推进单元挂在这里，不挂世界条（2026-11-30）：它 608px 高，挂进世界条会把
+         * 世界条撑到 921px、把「此刻的天空」挤出首屏，也让 sticky 条盖掉整页。
+         * 放在判词与概览之后就位：先看「现在是什么时刻」，再决定要不要往前走。
+         */}
+        {advanceSlot === undefined ? null : advanceSlot(worldId)}
+      </>
     ),
     map: (
       /*
@@ -527,15 +554,15 @@ function WorldFrame({
     outputs: (
       <>
         {/*
-         * The side channel's read path (JOB-0025, §9.6): model prose about accepted
-         * proposals, not world state. Its own panel keeps a missing or corrupt narrative
-         * store from touching what the world actually is.
+         * 侧信道的读取路径（JOB-0025，§9.6）：关于已接受 proposal 的模型散文，
+         * 而非世界状态。它自己的面板让缺失或损坏的叙事
+         * 存储不影响世界实际上是什么。
          */}
         <NarrativePanel client={narrativeClient} worldId={worldId} />
         {/*
-         * CAP-079's cards (JOB-0027): an exported artifact beside the world, not world
-         * state. Its own seam because a corrupt `cards/` directory must not affect the
-         * projection panels or the narrative store.
+         * CAP-079 的卡片（JOB-0027）：世界旁边的导出产物，不是世界
+         * 状态。它有自己的接缝，因为损坏的 `cards/` 目录绝不能影响
+         * 投影面板或叙事存储。
          */}
         <CardsPanel client={cardsClient} worldId={worldId} />
       </>
@@ -543,31 +570,31 @@ function WorldFrame({
     ops: (
       <>
         {/*
-         * CAP-112's missing caller (JOB-0063): the growth journal is per-world, and the
-         * panel only writes files on a button press, so an idle page still produces no IPC.
+         * CAP-112 缺失的调用方（JOB-0063）：成长日志是按世界的，而
+         * 面板只在按钮按下时写文件，因此空闲页面仍然不产生任何 IPC。
          */}
         <GrowthPanel client={growthClient} worldId={worldId} />
         {/*
-         * CAP-005's round trip (JOB-0053): export/import move artifacts rather than world
-         * state, which is why they live with the other "write this world out as files"
-         * panel instead of with the read paths.
+         * CAP-005 的往返（JOB-0053）：导出/导入搬运的是产物而非世界
+         * 状态，这正是它们与其他「把这个世界写成文件」的面板
+         * 放在一起、而不是与读取路径放在一起的原因。
          */}
         <WorldTransferPanel client={transferClient} worldId={worldId} onImported={onWorldImported} />
         {/*
-         * CAP-111's missing caller (JOB-0055): process-wide rather than world-scoped — a
-         * model is not per-world — which is why it takes no world id.
+         * CAP-111 缺失的调用方（JOB-0055）：它按进程而非按世界作用——
+         * 模型不是按世界的——这正是它不接受世界 id 的原因。
          */}
         <ModelDownloadPanel client={modelClient} />
         {/*
-         * A side panel, not a fourth world panel: it reads the sidecar's own status and
-         * renders its own five states, so a model outage leaves the projection panels
-         * fully usable (§4.7).
+         * 一个侧面板，而不是第四个世界面板：它读取 sidecar 自身的状态并
+         * 渲染它自己的五种状态，因此模型故障不会让投影面板
+         * 失去可用性（§4.7）。
          */}
         <AiPanel client={aiClient} rejections={rejections} />
         {/*
-         * CAP-114/115's diagnostics (JOB-0030): a support surface, not a world panel. It
-         * reads this process's own counters and samples and takes no world id, so a broken
-         * sample cannot touch the panels in the other sections.
+         * CAP-114/115 的诊断（JOB-0030）：一个支持界面，不是世界面板。它
+         * 读取本进程自己的计数器与采样，不接受世界 id，因此一个损坏的
+         * 采样无法影响其他分区中的面板。
          */}
         <DiagnosticsPanel client={diagnosticsClient} />
       </>
@@ -583,6 +610,11 @@ function WorldFrame({
 
   return (
     <>
+      {/*
+       * 「此刻的天空」（R37）挂在世界条**内部**：世界条是 sticky 的，挂在它后面
+       * 会被整条盖住（实测天空条落在文档 1189px 处，滚动时永远在世界条底下）。
+       * tick 取自同一份概览行：没有概览就没有可读的时刻，面板自己显示加载态。
+       */}
       <WorldBar
         listState={listState}
         worlds={worlds}
@@ -590,7 +622,7 @@ function WorldFrame({
         onSelect={onSelectWorld}
         onReloadList={onReloadWorlds}
         overview={overview.state}
-        advanceSlot={advanceSlot?.(worldId ?? null)}
+        skySlot={<SkyStrip client={skyClient} worldId={worldId} tick={overviewRow?.tick ?? null} />}
       />
       {/*
        * 概览卡网格不再固定挂在页签区上方：世界条已经常驻显示 tick / 日历 / 生灵数 /

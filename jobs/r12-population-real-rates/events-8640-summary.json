@@ -1,0 +1,23 @@
+{
+  "total": 4070,
+  "pages": 9,
+  "counts": {
+    "narrative.tick_digest": 1000,
+    "being.contact": 1000,
+    "water.shortage": 690,
+    "nature.herbivory": 420,
+    "nature.species.born": 278,
+    "nature.weather.extreme": 231,
+    "life.medical": 140,
+    "calendar.day_boundary": 70,
+    "seir.census": 70,
+    "stage.ambiance": 69,
+    "material.field_harvested": 56,
+    "nature.environment.degrade": 22,
+    "underworld.gang_hit": 16,
+    "exploration.quest_closed": 3,
+    "nature.disaster.start": 2,
+    "exploration.quest_posted": 2,
+    "exploration.first_contact": 1
+  }
+}

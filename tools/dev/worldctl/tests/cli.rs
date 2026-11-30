@@ -6,9 +6,11 @@
 //! against the live state, and `replay` really re-simulates history rather than echoing a
 //! save back.
 
-use world_domain::{BasisPoints, Tick, WorldId};
+use world_domain::{
+    BasisPoints, CommandEnvelope, CommandId, KindId, Payload, Revision, Source, Tick, WorldId,
+};
 use world_sim::state::WorldState;
-use world_store::{Codec, SaveMeta, SaveSink, SqliteSaveSink};
+use world_store::{Codec, CommandLog, SaveMeta, SaveSink, SqliteSaveSink};
 
 mod support;
 
@@ -209,6 +211,7 @@ fn info_reports_the_contract_fields_for_a_fresh_world() {
     assert_eq!(info["tick"], "0");
     assert_eq!(info["revision"], "0");
     assert!(info["being_count"].as_u64().unwrap_or(0) > 0);
+    assert!(info["city_count"].as_u64().unwrap_or(0) > 0);
     assert!(info["location_count"].as_u64().unwrap_or(0) > 0);
     assert_eq!(info["calendar"]["year"], 1);
 }
@@ -583,4 +586,117 @@ fn a_tick_past_the_first_day_advances_the_calendar() {
     assert_eq!(info["calendar"]["day_of_year"], 1);
     assert_eq!(info["calendar"]["hour"], 1);
     let _ = Tick::ZERO;
+}
+
+fn command_envelope(id: &str, tick: u64) -> CommandEnvelope {
+    CommandEnvelope::new(
+        CommandId::new(id).expect("命令 id"),
+        WorldId::from_bytes([7u8; 16]),
+        Revision::new(0),
+        Tick::new(tick),
+        Source::User,
+        KindId::new("order_being").expect("命令种类"),
+        Payload::new(vec![1, 2, 3]),
+    )
+}
+
+#[test]
+fn info_reports_missing_and_valid_command_log() {
+    let sandbox = Sandbox::new("command-log-valid");
+    let world = sandbox.world_arg();
+    assert_eq!(new_world(&sandbox, "1", "realistic_earth").code, 0);
+
+    let before = worldctl(&["info", "--world-dir", &world]);
+    assert_eq!(before.code, 0, "{}", before.stderr);
+    let before = before.single();
+    assert_eq!(before["command_log"]["exists"], false);
+    assert_eq!(before["command_log"]["status"], "missing");
+    assert_eq!(before["command_log"]["records"], 0);
+    assert_eq!(before["command_log"]["bytes"], 0);
+    assert_eq!(
+        before["command_log"]["first_issued_at_tick"],
+        serde_json::Value::Null
+    );
+    assert_eq!(
+        before["command_log"]["last_issued_at_tick"],
+        serde_json::Value::Null
+    );
+    let before_hash = before["state_hash"].as_str().expect("hash").to_owned();
+    let before_tick = before["tick"].as_str().expect("tick").to_owned();
+
+    let log = CommandLog::new(std::path::Path::new(&world));
+    log.append(&[command_envelope("r61-a", 0), command_envelope("r61-b", 2)])
+        .expect("写命令日志");
+
+    let after = worldctl(&["info", "--world-dir", &world]);
+    assert_eq!(after.code, 0, "{}", after.stderr);
+    let after = after.single();
+    assert_eq!(after["tick"], before_tick);
+    assert_eq!(after["state_hash"], before_hash);
+    assert_eq!(after["command_log"]["exists"], true);
+    assert_eq!(after["command_log"]["status"], "ok");
+    assert_eq!(after["command_log"]["header_ok"], true);
+    assert_eq!(after["command_log"]["version"], 1);
+    assert_eq!(after["command_log"]["records"], 2);
+    assert_eq!(after["command_log"]["unique_command_ids"], 2);
+    assert_eq!(after["command_log"]["duplicate_command_id_count"], 0);
+    assert_eq!(
+        after["command_log"]["duplicate_command_ids"]
+            .as_array()
+            .expect("duplicates")
+            .len(),
+        0
+    );
+    assert_eq!(after["command_log"]["first_issued_at_tick"], "0");
+    assert_eq!(after["command_log"]["last_issued_at_tick"], "2");
+    assert_eq!(after["command_log"]["unparsed_bytes"], 0);
+    assert_eq!(after["command_log"]["error"], serde_json::Value::Null);
+}
+
+#[test]
+fn info_reports_truncated_and_invalid_logs_without_failing() {
+    let sandbox = Sandbox::new("command-log-broken");
+    let world = sandbox.world_arg();
+    assert_eq!(new_world(&sandbox, "1", "realistic_earth").code, 0);
+    let baseline = worldctl(&["info", "--world-dir", &world]).single();
+    let baseline_hash = baseline["state_hash"].as_str().expect("hash").to_owned();
+    let baseline_tick = baseline["tick"].as_str().expect("tick").to_owned();
+
+    let log = CommandLog::new(std::path::Path::new(&world));
+    log.append(&[command_envelope("r61-truncated", 0)])
+        .expect("写命令日志");
+    let mut bytes = std::fs::read(log.path()).expect("读日志");
+    bytes.extend_from_slice(&[0x10, 0x00]);
+    std::fs::write(log.path(), bytes).expect("写截断尾巴");
+
+    let truncated = worldctl(&["info", "--world-dir", &world]);
+    assert_eq!(truncated.code, 0, "{}", truncated.stderr);
+    let truncated = truncated.single();
+    assert_eq!(truncated["tick"], baseline_tick);
+    assert_eq!(truncated["state_hash"], baseline_hash);
+    assert_eq!(truncated["command_log"]["status"], "truncated");
+    assert_eq!(truncated["command_log"]["records"], 1);
+    assert_eq!(truncated["command_log"]["unparsed_bytes"], 2);
+    assert!(
+        truncated["command_log"]["error"]
+            .as_str()
+            .expect("error")
+            .contains("记录长度字段被截断")
+    );
+
+    std::fs::write(log.path(), b"NOTMAGI\0\x01\x00").expect("写坏魔数");
+    let invalid = worldctl(&["info", "--world-dir", &world]);
+    assert_eq!(invalid.code, 0, "{}", invalid.stderr);
+    let invalid = invalid.single();
+    assert_eq!(invalid["tick"], baseline_tick);
+    assert_eq!(invalid["state_hash"], baseline_hash);
+    assert_eq!(invalid["command_log"]["status"], "invalid");
+    assert_eq!(invalid["command_log"]["header_ok"], false);
+    assert_eq!(invalid["command_log"]["records"], 0);
+    assert!(
+        invalid["command_log"]["error"]
+            .as_str()
+            .expect("error")
+            .contains("魔数不匹配")
+    );
 }

@@ -1,9 +1,9 @@
-//! Tests for [`world_ai::proposal`]: which replies may become proposals, and the
-//! exact envelope they produce.
+//! [`world_ai::proposal`] 的测试：哪些应答可以成为 proposal，以及它们
+//! 产出的确切信封。
 //!
-//! Covers contract §4.5 requirements 3 (availability is decided from the bytes, not
-//! from `FinishReason`), 4 (kind), 5 (tick arithmetic), 6 (`context_hash`) and the
-//! "no `String` errors, named variants" rule.
+//! 覆盖契约 §4.5 第 3 条（可用性由字节决定，而不是
+//! 由 `FinishReason` 决定）、第 4 条（种类）、第 5 条（tick 算术）、第 6 条（`context_hash`），
+//! 以及「错误不用 `String`、只用具名变体」这条规则。
 
 mod common;
 
@@ -28,7 +28,7 @@ fn legal_intent_is_accepted() {
 
 #[test]
 fn intent_outside_the_legal_set_is_rejected() {
-    // `rest` is a perfectly good word; it is simply not on this tick's menu.
+    // `rest` 是个完全正当的词；它只是不在这一个 tick 的菜单上。
     let reply = response("{\"intent\":\"rest\"}");
     let view = context_allowing(&[BeingIntent::Idle, BeingIntent::Forage]);
     let error = proposal_from_response(&view, &reply, BeingIntent::Rest, Tick::new(7))
@@ -100,8 +100,8 @@ fn empty_text_is_rejected() {
 
 #[test]
 fn zero_completion_tokens_is_rejected() {
-    // Text present, but the backend says it generated nothing: a transport artefact,
-    // not a decision.
+    // 有文本，但后端说它什么都没生成：这是传输层的
+    // 副产物，不是一个决策。
     let mut reply = response("{\"intent\":\"idle\"}");
     reply.usage.completion_tokens = 0;
     let error = proposal_from_response(&context(), &reply, BeingIntent::Idle, Tick::new(7))
@@ -128,7 +128,7 @@ fn non_string_intent_is_rejected() {
 
 #[test]
 fn caller_intent_must_match_the_reply() {
-    // The caller decoded `forage`; the reply says `rest`. Refuse rather than pick one.
+    // 调用方解码出的是 `forage`；应答说的是 `rest`。拒绝，而不是二选一。
     let reply = response("{\"intent\":\"rest\"}");
     let error = proposal_from_response(&context(), &reply, BeingIntent::Forage, Tick::new(7))
         .expect_err("a disagreement between caller and reply must not be resolved silently");
@@ -143,7 +143,7 @@ fn caller_intent_must_match_the_reply() {
 
 #[test]
 fn finish_reason_unknown_still_produces_a_proposal() {
-    // Every reply from the gateway reports `Unknown`; it must not be read as failure.
+    // 网关的每条应答都报 `Unknown`；这绝不能被读成失败。
     let reply = response_with_intent(BeingIntent::Socialize, FinishReason::Unknown);
     let envelope = proposal_from_response(&context(), &reply, BeingIntent::Socialize, Tick::new(7))
         .expect("Unknown is the normal case");
@@ -152,7 +152,7 @@ fn finish_reason_unknown_still_produces_a_proposal() {
 
 #[test]
 fn finish_reason_stop_does_not_rescue_a_bad_reply() {
-    // `Stop` is not a promise about content either.
+    // `Stop` 同样不是关于内容的承诺。
     let reply = response_with_intent(BeingIntent::Rest, FinishReason::Stop);
     let bad = model_client::ModelResponse {
         text: "{\"intent\":\"dance\"}".to_owned(),
@@ -356,15 +356,15 @@ fn every_error_has_a_distinct_code() {
 
 #[test]
 fn the_envelope_hash_comes_from_the_caller_not_the_view() {
-    // Regression guard: the envelope used to be stamped with
-    // `ContextBeingView::fingerprint()`, which the simulation recomputes from a
-    // different byte source and therefore rejected as stale every single time. The
-    // only correct source is the fingerprint the caller passes in.
+    // 回归护栏：信封过去被打上
+    // `ContextBeingView::fingerprint()`，而模拟从不同的字节来源重算它，
+    // 因此每一次都被当作过期拒绝。
+    // 唯一正确的来源是调用方传入的那个指纹。
     let reply = response("{\"intent\":\"rest\"}");
     let now = Tick::new(7);
 
-    // (a) Two views identical except the caller's fingerprint must produce
-    // envelopes with different context hashes.
+    // (a) 除调用方指纹外完全相同的两个视图，必须产生
+    // context hash 不同的信封。
     let base = context();
     let mut other_fingerprint = base.clone();
     other_fingerprint.subject_state_hash = [0x33; 32];
@@ -383,11 +383,11 @@ fn the_envelope_hash_comes_from_the_caller_not_the_view() {
         "the envelope copies the caller's fingerprint verbatim"
     );
 
-    // (b) Two views that differ in the prompt-side summary but share the caller's
-    // fingerprint must produce equal context hashes, while the view-side
-    // fingerprint moves. This is the exact shape of the original bug: a renamed or
-    // busier being used to rewrite the envelope hash, so the simulation's
-    // recomputation could never match.
+    // (b) 在 prompt 一侧摘要上不同、但共享调用方
+    // 指纹的两个视图，必须产生相同的 context hash，而视图一侧的
+    // 指纹会变化。这正是原始 bug 的形状：一个改过名或更繁忙的
+    // being 过去会改写信封哈希，导致模拟的重算
+    // 永远对不上。
     let mut renamed = base.clone();
     renamed.subject.name = "Grace".to_owned();
     renamed.subject.nearby_beings = base.subject.nearby_beings.wrapping_add(1);
@@ -405,7 +405,7 @@ fn the_envelope_hash_comes_from_the_caller_not_the_view() {
         "a display-name or neighbour change must not move the causal fingerprint"
     );
 
-    // The fallback shares `assemble`, so it must obey the same rule.
+    // 回退共享 `assemble`，因此它必须遵守同一条规则。
     let fallback_base = world_ai::fallback::fallback_proposal(&base, 3, now);
     let fallback_renamed = world_ai::fallback::fallback_proposal(&renamed, 3, now);
     assert_eq!(

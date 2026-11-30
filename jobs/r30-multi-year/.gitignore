@@ -1,0 +1,7 @@
+# world-28-oneshot/ 不入库
+# 理由：它是「一次进程内 9 批 advance、只保存一次」的十年对照世界，
+# 其 narrative-archive.bin 与终态快照与 world-28/ 逐字节相同
+# （SHA256 均为 1D4E2A11… 与 BC91EDA6…），入库只是重复 8.7 MB 二进制。
+# 它的 generation=2 与分块 generation=11 的差异记录在 verification.md §3.2
+# 与 info-10y-oneshot.txt，需要复现时按 §3.2 的命令重跑即可。
+world-28-oneshot/

@@ -1,35 +1,35 @@
-//! Information: whether a message travels a bounded path and is recorded once per tick.
+//! 信息：消息是否沿有界路径传播，并且每 tick 只被记录一次。
 //!
-//! [`world_sim::information`] owns the payloads and the rules;
-//! [`world_sim::systems::information_system`] is the system that seeds and carries. This file
-//! pins the two promises the capability matrix makes, at the scale of driven ticks:
+//! [`world_sim::information`] 拥有 payload 与规则；
+//! [`world_sim::systems::information_system`] 是播种并携带的系统。本文件
+//! 在被驱动 tick 的尺度上钉住能力矩阵给出的两项承诺：
 //!
 //! * **the path is bounded** — a message is born with its witnesses, spends at most
-//!   [`information::MAX_HOPS`] hops, gains at most [`information::MAX_RECIPIENTS_PER_TICK`]
-//!   recipients per hop, and then stops. A message never reaches the whole town;
+//!   [`information::MAX_HOPS`] 跳，每跳至多获得 [`information::MAX_RECIPIENTS_PER_TICK`]
+//!   个接收者，然后停止。消息永远不会抵达整座城镇；
 //! * **repetition does not spam the log** — one hop fact per `(message, tick)`, and one record
 //!   per `(message, being)`. A reader of the fact log never sees the same news twice in a tick,
-//!   and never sees the same being learn the same news twice at all.
+//!   而且绝不会看到同一个 being 两次得知同一条消息。
 //!
-//! # Why the meetings are scripted here
+//! # 为什么这里的会面是脚本化的
 //!
-//! A message travels along `being.contact` facts, so the test needs a meeting schedule it can
-//! state. The real [`world_sim::systems::ContactSystem`] pairs the first eight beings of a
-//! location with each other, four pairs a tick, and those eight are exactly the first eight
-//! witnesses a death in that location is signed by — so on a single-location fixture the real
+//! 消息沿 `being.contact` 事实传播，因此测试需要一份它能陈述的会面日程。
+//! 真实的 [`world_sim::systems::ContactSystem`] 会把某地点的前八个 being
+//! 两两配对，每 tick 四对，而这八个恰好就是该地点一次死亡的
+//! 前八位见证者——因此在单地点夹具上，真实
 //! contact system can only ever pass news *inside* the block of people who already know it.
-//! That is a property of the contact system, not of the information system, and it makes the
-//! information system look bounded for the wrong reason.
+//! 那是接触系统的性质，不是信息系统的性质，它会让
+//! 信息系统看起来有界，但理由不对。
 //!
-//! So the fixture keeps the real contact system and adds [`TownCrier`], a [`System`] that files
-//! one `being.contact` fact a tick along a stated chain: the ninth being meets the tenth at tick
-//! one, the tenth meets the eleventh at tick two, and so on. That is a town where people meet a
-//! different neighbour every day, which is the only shape in which "how far can news travel?"
-//! has an answer. The chain is longer than the hop budget on purpose: the edge that would carry
-//! a fifth hop is in the log at tick five, and the assertion is that nothing travels it.
+//! 所以夹具保留真实接触系统，并添加 [`TownCrier`]，一个 [`System`]，它每 tick
+//! 沿既定链条提交一条 `being.contact` 事实：第九个 being 在 tick
+//! 一遇见第十个，第十个在 tick 二遇见第十一个，依此类推。那是一个
+//! 人们每天遇见不同邻居的城镇，也是唯一让“消息能传多远？”
+//! 有答案的形态。链条故意比跳数预算更长：那条本应承载
+//! 第五跳的边在 tick 五已进日志，而断言是没有任何东西走它。
 //!
-//! There is no market in this town, so the scarcity rumour — the other way a message can be born
-//! — can never fire, and every message in the log is a death. Two beings starve at different
+//! 这座镇里没有市场，因此稀缺传言——消息的另一条诞生途径
+//! ——永远不会触发，日志里每条消息都是死亡。两个 being 在不同时间点
 //! speeds, so the test gets two messages at two different ticks: one at tick zero (hunger
 //! 10 000 dies at once) and one at tick nine (hunger 9 500 climbs fifty basis points a tick).
 
@@ -47,27 +47,27 @@ use world_sim::{
     advance_once,
 };
 
-/// How long the arms run. Both messages are born inside it and the hop budget is spent long
+/// 手臂运行多久。两条消息都在其中诞生，而跳数预算早在
 /// before the end, so a budget that has stopped binding shows up as *nothing happening*.
 const TICKS: u64 = 24;
 
-/// The documented hop budget. A literal on purpose: a test that compared against the constant
-/// would silently agree with a widened constant and stop proving anything.
+/// 文档化的跳数预算。故意写成字面量：与常量比较的测试
+/// 会悄悄赞同被放宽的常量，从此不再证明任何东西。
 const HOP_BUDGET: u8 = 4;
 
-/// The documented per-hop recipient budget, also literal.
+/// 文档化的每跳接收者预算，同样是字面量。
 const RECIPIENTS_PER_HOP: usize = 4;
 
-/// The documented witness budget.
+/// 文档化的见证者预算。
 const WITNESSES: usize = 8;
 
 /// The crier's id. It sits in [`Stage::Sense`], after the contact system (id 5), so its facts
-/// land in the same tick as the real meetings and before the information system reads them.
+/// 与真实会面落在同一 tick，且在信息系统读取它们之前。
 const SYSTEM_TOWN_CRIER: SystemId = SystemId::new(30);
 
-/// The meeting schedule, one pair a tick, starting at tick one. The first pair joins a witness of
-/// the tick-zero death to a stranger; the rest walk the news outward one being at a time. The
-/// last pairs exist only to prove that the ceiling holds when an edge is offered past it.
+/// 会面日程，每 tick 一对，从 tick 一开始。第一对把 tick 零那次死亡的见证者
+/// 与一个陌生人连起来；其余各对让消息一次一个 being 地向外走。
+/// 最后几对只是为了证明：当边被递到上限之外时，天花板仍然成立。
 const MEETINGS: [(u128, u128); 12] = [
     (9, 10),
     (10, 11),
@@ -100,11 +100,12 @@ fn being_id(counter: u128) -> EntityId {
 }
 
 /// One location, no market, forty beings: two of them starve on schedule, the rest outlive the
-/// window and provide the strangers the news walks toward.
+/// 窗口，并提供消息走向的那些陌生人。
 fn town_world() -> WorldState {
     let mut state = WorldState::default();
     state.meta.world_seed = 54;
     state.physical = Physical {
+        celestial: Default::default(),
         primary_planet: None,
         regions: BTreeMap::from([(
             region(),
@@ -128,9 +129,10 @@ fn town_world() -> WorldState {
                 regen_per_tick: Grams::ZERO,
             },
         )]),
+        cities: std::collections::BTreeMap::new(),
     };
     for counter in 1..=40 {
-        // One starves on the first tick, one on the ninth, the rest survive the window.
+        // 一个在第一个 tick 饿死，一个在第九个，其余熬过窗口。
         let hunger = match counter {
             1 => 10_000,
             2 => 9_500,
@@ -152,7 +154,7 @@ fn town_world() -> WorldState {
     state
 }
 
-/// Files one meeting a tick, so the news has a path to walk.
+/// 每 tick 提交一次会面，于是消息有了可走的路径。
 #[derive(Clone, Copy, Debug, Default)]
 struct TownCrier;
 
@@ -213,7 +215,7 @@ fn registry() -> SystemRegistry {
     .expect("the information set is a valid registry")
 }
 
-/// Everything the log says about messages, hops and meetings, decoded.
+/// 日志中关于消息、跳与会面的一切，已解码。
 struct Log {
     messages: Vec<Message>,
     deliveries: Vec<(Tick, Delivery)>,
@@ -262,7 +264,7 @@ fn drive(ticks: u64) -> WorldState {
     state
 }
 
-/// The hop facts of one message, oldest first.
+/// 一条消息的跳事实，最旧在前。
 fn hops_of(state: &WorldState, message_id: u64) -> Vec<(Tick, u8)> {
     log(state)
         .deliveries
@@ -272,7 +274,7 @@ fn hops_of(state: &WorldState, message_id: u64) -> Vec<(Tick, u8)> {
         .collect()
 }
 
-// ------------------------------------------------------------------------------ the birth
+// ------------------------------------------------------------------------------ 诞生
 
 #[test]
 fn a_death_becomes_one_message_signed_by_the_survivors() {
@@ -344,7 +346,7 @@ fn a_death_on_the_first_tick_is_news_on_the_first_tick() {
     );
 }
 
-// ------------------------------------------------------------------------ the bounded path
+// ------------------------------------------------------------------------ 有界路径
 
 #[test]
 fn the_budgets_are_the_documented_ones() {
@@ -371,8 +373,8 @@ fn news_walks_exactly_one_being_per_hop_and_stops_at_the_budget() {
          the budget runs out: {hops:?}"
     );
 
-    // The fifth edge is in the log — the thirteenth being met the fourteenth at tick five — and
-    // nothing travels it. This is the ceiling, stated as a fact rather than as a constant.
+    // 第五条边已在日志中——第十三个 being 在 tick 五遇见了第十四个——而
+    // 没有任何东西走它。这是以事实而非常量陈述的天花板。
     let fifth = log
         .meetings
         .iter()
@@ -462,7 +464,7 @@ fn reach_is_bounded_by_the_witnesses_and_the_hop_budget() {
             .extend(delivery.recipients.iter().copied());
     }
 
-    // The bound the design promises: eight witnesses and four recipients at each of four hops.
+    // 设计承诺的上界：八个见证者，以及四跳各四个接收者。
     let ceiling = WITNESSES + RECIPIENTS_PER_HOP * HOP_BUDGET as usize;
     for (message_id, set) in &believers {
         assert!(
@@ -472,8 +474,8 @@ fn reach_is_bounded_by_the_witnesses_and_the_hop_budget() {
         );
     }
 
-    // And the fixture shows the bound is exact, not merely satisfied: eight witnesses of the
-    // tick-zero death, then one stranger at each of four hops — twelve beings out of forty.
+    // 而夹具显示该上界是精确的，而非仅仅被满足：tick 零死亡的八个见证者，
+    // 然后四跳各一个陌生人——四十个 being 中的十二个。
     let first = log.messages.first().expect("a message must exist").id;
     let reached = believers
         .get(&first)
@@ -491,7 +493,7 @@ fn reach_is_bounded_by_the_witnesses_and_the_hop_budget() {
     );
 }
 
-// ------------------------------------------------------------------- no repetition, no spam
+// ------------------------------------------------------------------- 无重复，无刷屏
 
 #[test]
 fn the_same_message_is_recorded_at_most_once_per_tick() {
@@ -507,7 +509,7 @@ fn the_same_message_is_recorded_at_most_once_per_tick() {
         );
     }
 
-    // And the birth is once per message, too.
+    // 诞生也是每条消息一次。
     let mut births: BTreeSet<u64> = BTreeSet::new();
     for message in &log.messages {
         assert!(
@@ -544,7 +546,7 @@ fn nobody_hears_the_same_message_twice() {
     }
 }
 
-// ------------------------------------------------------------------------- the decay of reach
+// ------------------------------------------------------------------------- 触及的衰减
 
 #[test]
 fn influence_halves_with_every_hop() {
@@ -570,7 +572,7 @@ fn influence_halves_with_every_hop() {
         );
     }
 
-    // And the log agrees with the table: every hop fact carries the influence of its distance.
+    // 日志与表格一致：每一条跳事实都携带其距离的影响。
     let state = drive(TICKS);
     let log = log(&state);
     assert!(
@@ -586,7 +588,7 @@ fn influence_halves_with_every_hop() {
         );
     }
 
-    // A longer path is strictly weaker: the last hop is always the quietest.
+    // 更长的路径严格更弱：最后一跳总是最安静的。
     let deepest = log
         .deliveries
         .iter()

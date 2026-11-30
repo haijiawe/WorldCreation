@@ -1,0 +1,11 @@
+{
+  "event": "A",
+  "datetime_start": "2016-10-02T00:00:00",
+  "datetime_end": "2016-10-03T12:00:00",
+  "rain_mm": 7.8,
+  "baseflow_mm_h": 0.178,
+  "direct_runoff_mm": 5.89,
+  "runoff_coeff": 0.7551,
+  "peak_mm_h": 0.715,
+  "source": "EnviDat 10.16904/envidat.310"
+}

@@ -106,7 +106,7 @@ pub enum AudioFormat {
     Mp3,
     /// 未压缩，面板里做波形最省事。
     Wav,
-    /// Ogg Opus。
+    /// Ogg Opus 格式。
     Opus,
     /// 无损。
     Flac,
@@ -347,7 +347,7 @@ impl MediaHealth {
 pub trait MediaPort: Send + Sync {
     /// 生成一样东西。
     ///
-    /// # Errors
+    /// # 错误
     ///
     /// 端点未配置、超时、被取消、对端非 2xx、回包不合协议、回包过大、认不出格式。
     async fn generate(

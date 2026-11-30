@@ -1,0 +1,31 @@
+# R30 多年回放、档案上限与性能 门禁记录
+
+- 日期：2026-11-29
+- 环境：Windows / PowerShell 7.6.4，仓库 `E:\GitHub\我的项目\WorldCreation-main`；Rust 门禁前设 `TMP=TEMP=%LOCALAPPDATA%\wc-test-temp`；本机无 `pnpm`。
+- 结论：下表命令全部 exit 0；全量 Rust **201 段 / 3,934 passed / 0 failed / 9 ignored / 1 filtered**；144 格审计 PASS 15 / FAIL 0（D1 77 / D2 23 / N/A 44）；R30 不改模拟裁决，人口六臂沿用 R29 的 170.4 秒结果，本批未复跑。
+
+| 命令 / 入口 | 退出码 | 关键输出 | 证据文件 |
+|---|---:|---|---|
+| `cargo fmt --all -- --check`（最终） | 0 | 无 diff | `fmt-check-final.txt` |
+| `cargo clippy --workspace --all-targets --all-features -D warnings` | 0 | 无 warning | `clippy.txt` |
+| `cargo test --workspace --all-targets --jobs 2 -- --skip the_child_receives_only_the_variables_the_spec_names --test-threads=2` | 0 | 201 段 / 3,934 passed / 0 failed / 9 ignored / 1 filtered | `test-all-final.txt`、`test-all-final.exit.txt` |
+| `just check-generated` | 0 | `check-generated: OK` | `check-generated.txt` |
+| `just check-boundaries` | 0 | 856 文件 / 0 violation | `check-boundaries.txt` |
+| `just check-assets` | 0 | 15 JSON / 117,280 字节 / 0 violation | `check-assets.txt` |
+| `cargo run --quiet -p kernel-vectors -- --check` | 0 | 8 passed | `kernel-check.txt` |
+| `cargo run --quiet -p world-golden -- --check` | 0 | 14 passed，未重钉 | `world-golden.txt` |
+| `cargo run --quiet -p repo-map -- --check docs/agent-map.md` | 0 | `159 行, 与生成器字节一致` | `check-repo-map.txt` |
+| `node .tmp/verify-grid-audit.mjs` | 0 | PASS 15 / FAIL 0；D1 77 / D2 23 / N/A 44 | `grid-audit.txt` |
+| `just test-population` | 未运行 | R30 不改模拟裁决（只加读取护栏与 info 字段），沿用 R29 的 `170.4 s wall, exit 0` | 无（见 `verification.md` §6） |
+| `apps/studio/node_modules/.bin/tsc.cmd --noEmit` | 未运行 | contract forbid `apps/studio/**`；沿用 R28 实测 84 文件 / 1,280 条 | 无（见 `verification.md` §7） |
+| `just verify` | 未运行 | 本机 ruff/pnpm 环境可能阻塞；用上表逐条门禁替代 | 无 |
+
+## 说明
+
+1. `fmt-check.txt` 是第一次 `cargo fmt --all -- --check` 的真实 diff：`tools/dev/worldctl/src/commands.rs` 新增的三行 `info` 字段超宽被 rustfmt 要求折行。`cargo fmt --all` 后 `fmt-check-final.txt` 为 exit 0、无 diff。
+2. 全量只跑了一次（`test-all-final.txt`），没有出现 R29 那种 `world-store` 夹具 PID 复用失败；R29 已给 `agent.rs`、`narrative.rs` 的 `scratch` 补 `remove_dir_all`，本批新增的归档上限测试用同一个 `scratch` 辅助函数。
+3. R30 只加了一条 `world-store` 测试（`a_reader_limit_refuses_an_oversized_archive_before_allocating_it`），passed 从 R29 的 3,933 变成 3,934，段数仍 201。
+4. `kernel-vectors`、`world-golden` 未重钉：本批不改 schema、不改生成器、不改任何 `change`，`FORMAT_VERSION` 与归档头部格式不变。
+5. 网格审计：`docs/15-144-grid-audit.csv` 的 `S6-E13`、`S7-E13` 两行从 D1 升 D2 并补 R30 证据列。中途把 gap 写成 `87,600`（英文逗号）导致该行 16 列、审计报 `[FAIL] 1b-field-count 15/16`，去掉逗号后 PASS；判定标准未放宽。
+6. 十年端到端与 replay 不是 `just` 门禁，是手工跑的真实世界，命令、墙钟与哈希在 `verification.md` §3、§4，原始输出在同目录 `tick-year1.txt`…`tick-year10.txt`、`tick-10y-oneshot.txt`、`segments.csv`、`replay-10y-chunked.txt`。
+7. Studio 与 `just verify` 未跑的原因同 R29：contract 明确 forbid `apps/studio/**`，本机 `just verify` 长期卡在 ruff/pnpm 环境，不用它冒充绿。

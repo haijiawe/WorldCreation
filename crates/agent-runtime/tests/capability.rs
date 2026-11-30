@@ -1,10 +1,10 @@
-//! CAP-095's permission half: what a tool declares, what the host grants, and the rule that a
-//! declaration outside the grant is refused rather than narrowed silently.
+//! CAP-095 的权限那一半：工具声明什么、宿主授予什么，以及这样一条规则——
+//! 声明超出授权范围时会被拒绝，而不是被静默收窄。
 //!
 //! The isolation property this file pins is *per-plugin independence*: two declarations are
-//! adjudicated against the same grant but never against each other, so registering a greedy tool
-//! cannot change what a modest tool is allowed to do. There is no runtime sandbox here — see the
-//! job verification notes for what that leaves unproven.
+//! 都针对同一份 grant 裁决，但彼此之间从不互相裁决，因此注册一个贪婪的工具
+//! 无法改变一个克制的工具被允许做什么。这里没有运行时沙箱——
+//! 关于由此留下什么未被证明，见 job 的验证记录。
 
 use agent_runtime::{
     Capability, CapabilityDenyCode, CapabilityError, CapabilityGrant, CapabilityRegistry,
@@ -12,7 +12,7 @@ use agent_runtime::{
     NetworkPolicy, NetworkRuleError,
 };
 
-/// Reads the hosts of a set that holds exactly one network capability.
+/// 读取一个只含一个 network 能力的集合中的 hosts。
 fn network_hosts(set: &CapabilitySet) -> Vec<String> {
     assert_eq!(set.len(), 1, "expected exactly one capability: {set:?}");
     match &set.entries()[0] {
@@ -21,7 +21,7 @@ fn network_hosts(set: &CapabilitySet) -> Vec<String> {
     }
 }
 
-/// A grant is deny-by-default in every dimension: no host, no scope, no process.
+/// grant 在每个维度上都默认拒绝：无 host、无 scope、无 process。
 #[test]
 fn a_bare_grant_grants_nothing() {
     let grant = CapabilityGrant::deny_all();
@@ -49,8 +49,8 @@ fn a_bare_grant_grants_nothing() {
     }
 }
 
-/// Each dimension is granted independently: allowing a scope does not allow the network, and
-/// allowing process does not allow a filesystem scope.
+/// 每个维度独立授予：允许一个 scope 并不等于允许网络，
+/// 允许 process 也不等于允许文件系统 scope。
 #[test]
 fn the_dimensions_are_granted_separately() {
     let grant = CapabilityGrant::deny_all().allow_scope(FsScope::Scratch);
@@ -68,7 +68,7 @@ fn the_dimensions_are_granted_separately() {
     assert!(grant.permits(&process).is_err(), "process was not granted");
 }
 
-/// A network capability must name a real host, using the same host rules the CAP-094 policy uses.
+/// network 能力必须指明真实 host，沿用 CAP-094 策略所用的同一套 host 规则。
 /// A tool therefore cannot declare "all of the internet" (`*`), an IP literal, or a local name.
 #[test]
 fn a_declared_network_capability_must_name_a_plain_host() {
@@ -90,13 +90,13 @@ fn a_declared_network_capability_must_name_a_plain_host() {
         assert_eq!(observed, *expected, "for {host:?}");
     }
 
-    // And the plain forms are accepted.
+    // 并且朴素形式也被接受。
     for host in ["example.com", "api.github.com", "a-b.example.co.uk"] {
         CapabilitySet::network(vec![host.to_owned()]).expect(host);
     }
 }
 
-/// An empty network capability is refused: declaring "network" with no hosts would otherwise be
+/// 空的 network 能力会被拒绝：否则声明「network」却不带任何 host 就会
 /// a capability that either grants nothing (misleading) or everything (a bypass).
 #[test]
 fn a_network_capability_with_no_hosts_is_refused() {
@@ -106,12 +106,12 @@ fn a_network_capability_with_no_hosts_is_refused() {
     );
 }
 
-/// The declaration is bounded: a tool may not declare an unbounded list of capabilities or hosts,
-/// so the adjudication of one call has a fixed upper cost.
+/// 声明是有界的：工具不得声明无界的 capabilities 或 hosts 列表，
+/// 因此单次调用的裁决具有固定的成本上限。
 #[test]
 fn declarations_are_bounded_in_capabilities_and_hosts() {
-    // One over the capability bound. The count is checked before anything else, so this is the
-    // error a caller sees rather than a duplicate-kind complaint about the middle of the list.
+    // 超出 capability 上界一个。计数先于其他一切被检查，所以这是
+    // 调用方看到的错误，而不是针对列表中段的重复 kind 报错。
     let mut too_many: Vec<Capability> = Vec::new();
     for index in 0..=MAX_CAPABILITIES_PER_TOOL {
         too_many.push(Capability::Network {
@@ -137,7 +137,7 @@ fn declarations_are_bounded_in_capabilities_and_hosts() {
     .expect("three capabilities is within the bound");
     assert_eq!(at_bound.len(), 3);
 
-    // The host bound, reached within a single network capability.
+    // host 上界，在单个 network 能力内部被触及。
     let hosts: Vec<String> = (0..=MAX_CAPABILITY_HOSTS)
         .map(|index| format!("h{index}.example.com"))
         .collect();
@@ -146,7 +146,7 @@ fn declarations_are_bounded_in_capabilities_and_hosts() {
         CapabilityError::TooManyHosts
     );
 
-    // Exactly at the bound is accepted.
+    // 恰好等于上界时被接受。
     let at_bound: Vec<String> = (0..MAX_CAPABILITY_HOSTS)
         .map(|index| format!("h{index}.example.com"))
         .collect();
@@ -182,7 +182,7 @@ fn duplicate_hosts_coalesce_and_identical_capabilities_are_refused() {
     .expect_err("the same scope twice is the same capability");
     assert_eq!(repeated, CapabilityError::DuplicateCapability);
 
-    // Two different scopes are two capabilities, and holding both is a normal request.
+    // 两个不同的 scope 就是两个能力，同时持有两者是正常的请求。
     let both_scopes = CapabilitySet::try_new(vec![
         Capability::Filesystem {
             scope: FsScope::Scratch,
@@ -194,8 +194,8 @@ fn duplicate_hosts_coalesce_and_identical_capabilities_are_refused() {
     .expect("different scopes are different capabilities");
     assert_eq!(both_scopes.len(), 2);
 
-    // `union` merges two declarations by the same rule, so the two scopes survive as two entries
-    // and an overlap is refused rather than silently doubled.
+    // `union` 按同一规则合并两份声明，因此两个 scope 作为两条记录保留，
+    // 重叠会被拒绝，而不是被静默叠加。
     let merged = CapabilitySet::filesystem(FsScope::Scratch)
         .expect("valid")
         .union(CapabilitySet::filesystem(FsScope::AssetRead).expect("valid"))
@@ -210,9 +210,9 @@ fn duplicate_hosts_coalesce_and_identical_capabilities_are_refused() {
     );
 }
 
-/// The core isolation rule: a declaration is checked against the grant as a whole, and one
-/// ungranted element refuses the whole declaration — it is never silently narrowed to the part
-/// that happens to be allowed.
+/// 核心隔离规则：声明针对整体 grant 检查，只要有一个
+/// 未授权的元素，整份声明就被拒绝——它绝不会被静默收窄到恰好
+/// 被允许的那一部分。
 #[test]
 fn a_partly_granted_declaration_is_refused_whole_not_narrowed() {
     let grant = CapabilityGrant::deny_all()
@@ -234,8 +234,8 @@ fn a_partly_granted_declaration_is_refused_whole_not_narrowed() {
         Some(CapabilityDenyCode::NetworkNotAllowlisted)
     );
 
-    // The allowed half alone is fine, which shows the refusal was about the declaration, not the
-    // grant: the same grant admits a narrower claim.
+    // 单看被允许的那一半没问题，说明拒绝针对的是声明，而不是
+    // grant：同一份 grant 接受更窄的主张。
     let allowed_only =
         CapabilitySet::network(vec!["api.github.com".to_owned()]).expect("valid declaration");
     grant
@@ -243,7 +243,7 @@ fn a_partly_granted_declaration_is_refused_whole_not_narrowed() {
         .expect("api.github.com was granted");
 }
 
-/// A suffix rule in the grant covers subdomains a tool declares, but not the apex.
+/// grant 中的后缀规则覆盖工具声明的子域，但不覆盖顶点域。
 #[test]
 fn the_grant_uses_the_same_host_matching_as_the_policy() {
     let grant = CapabilityGrant::deny_all()
@@ -265,9 +265,9 @@ fn the_grant_uses_the_same_host_matching_as_the_policy() {
     );
 }
 
-/// Two tools declaring different capabilities do not affect each other: adjudication reads the
-/// grant and the tool's own declaration, nothing else. This is the per-plugin isolation the
-/// feature matrix asks for, at the decision layer.
+/// 两个声明不同能力的工具互不影响：裁决只读取
+/// grant 与工具自己的声明，别的都不读。这就是特性矩阵所要求的
+/// 按插件隔离，落在决策层。
 #[test]
 fn two_tools_are_adjudicated_independently() {
     let grant = CapabilityGrant::deny_all()
@@ -284,7 +284,7 @@ fn two_tools_are_adjudicated_independently() {
         "write_note",
         CapabilitySet::filesystem(FsScope::Scratch).expect("valid"),
     );
-    // A third tool asking for something the grant refuses, declared alongside the others.
+    // 第三个工具请求 grant 拒绝的东西，与其他工具并列声明。
     registry.declare("run_shell", CapabilitySet::process().expect("valid"));
     assert_eq!(registry.len(), 3);
 
@@ -304,7 +304,7 @@ fn two_tools_are_adjudicated_independently() {
         Some(CapabilityDenyCode::ProcessNotGranted)
     );
 
-    // The refused tool did not poison the others: they still adjudicate clean afterwards.
+    // 被拒绝的工具没有污染其他工具：它们之后仍然干净地通过裁决。
     assert!(
         registry
             .adjudicate("fetch_issue")
@@ -318,13 +318,13 @@ fn two_tools_are_adjudicated_independently() {
             .all(|outcome| outcome.verdict().is_granted())
     );
 
-    // A tool that declared nothing asks for nothing, so it is never refused by this gate.
+    // 什么都没声明的工具什么也不请求，因此从不会被这道门拒绝。
     assert!(registry.adjudicate("tool_that_never_declared").is_empty());
     assert!(registry.declared("tool_that_never_declared").is_none());
 }
 
-/// Re-declaring for a tool replaces its declaration rather than accumulating: two declarations
-/// cannot be added together to exceed the grant.
+/// 为工具重新声明会替换其声明而不是累加：两份声明
+/// 无法相加来超出 grant。
 #[test]
 fn redeclaring_replaces_instead_of_accumulating() {
     let grant = CapabilityGrant::deny_all()
@@ -348,8 +348,8 @@ fn redeclaring_replaces_instead_of_accumulating() {
     assert!(!format!("{declared:?}").contains("a.example.com"));
 }
 
-/// Narrowing the grant narrows an existing declaration: adjudication is recomputed per call, so
-/// there is no "was allowed once" cache. This is the shrink-only property at the registry level.
+/// 收窄 grant 会收窄已存在的声明：裁决按调用重新计算，因此
+/// 不存在「曾被允许过一次」的缓存。这是 registry 层面的只减性质。
 #[test]
 fn narrowing_the_grant_retroactively_narrows_a_declaration() {
     let wide = CapabilityGrant::deny_all()
@@ -371,9 +371,9 @@ fn narrowing_the_grant_retroactively_narrows_a_declaration() {
     );
 }
 
-/// `intersect` is the only way to combine two grants, and it can only remove permission: anything
-/// the intersection admits, both inputs admitted. A host in one grant and a scope in the other do
-/// not combine into a grant of both.
+/// `intersect` 是合并两份 grant 的唯一方式，且它只能移除权限：
+/// 交集接受的东西，两个输入都曾接受。一份 grant 中的 host 与另一份中的 scope 不会
+/// 合并成同时授予二者的 grant。
 #[test]
 fn intersecting_grants_only_ever_removes_permission() {
     let left = CapabilityGrant::deny_all()
@@ -393,22 +393,22 @@ fn intersecting_grants_only_ever_removes_permission() {
     );
     assert!(!both.allows_process(), "right-only process dropped");
 
-    // With a shared element, the intersection keeps exactly it.
+    // 有共享元素时，交集恰好保留它。
     let overlapping = right.clone().allow_host("a.example.com").expect("valid");
     let shared = left.intersect(&overlapping);
     assert!(shared.network().names_host("a.example.com"));
     assert!(!shared.network().names_host("b.example.com"));
     assert!(!shared.allows_process());
 
-    // Intersecting with deny-all yields deny-all.
+    // 与「全部拒绝」求交得到「全部拒绝」。
     let denied = left.intersect(&CapabilityGrant::deny_all());
     assert!(denied.network().is_empty());
     assert!(denied.filesystem_scopes().is_empty());
     assert!(!denied.allows_process());
 }
 
-/// A grant whose network policy is narrowed through `with_network_policy` still refuses hosts the
-/// narrower policy dropped — the builder cannot be used to smuggle permission in.
+/// 通过 `with_network_policy` 收窄网络策略的 grant，仍会拒绝
+/// 更窄策略所丢弃的 host——builder 不能被用来夹带权限。
 #[test]
 fn replacing_the_network_policy_cannot_widen_the_grant() {
     let grant = CapabilityGrant::deny_all()
@@ -425,8 +425,8 @@ fn replacing_the_network_policy_cannot_widen_the_grant() {
     grant.permits(&set).expect("the original still admits it");
 }
 
-/// Every deny code is a distinct stable spelling, so an operator can tell a network refusal from a
-/// filesystem one without parsing prose.
+/// 每个拒绝码都是不同的稳定拼写，运维人员无需解析文字就能区分网络拒绝与
+/// 文件系统拒绝。
 #[test]
 fn capability_deny_codes_are_distinct_and_stable() {
     let codes = CapabilityDenyCode::ALL;
@@ -449,7 +449,7 @@ fn capability_deny_codes_are_distinct_and_stable() {
         "process_not_granted"
     );
 
-    // The declaration errors are a separate closed set with its own spellings.
+    // 声明错误是另一个封闭集合，有它自己的拼写。
     let mut declaration: Vec<&'static str> = CapabilityError::ALL
         .iter()
         .map(|code| code.as_str())
@@ -474,8 +474,8 @@ fn capability_deny_codes_are_distinct_and_stable() {
     }
 }
 
-/// A capability's audit name is the stable string that lands in the audit record: it must not vary
-/// with which dictionary happened to hold the hosts.
+/// 能力的审计名是落入审计记录的稳定字符串：它不得随
+/// 恰好持有这些 host 的是哪个字典而变化。
 #[test]
 fn audit_names_are_stable_and_do_not_leak_paths() {
     let set = CapabilitySet::try_new(vec![
@@ -503,7 +503,7 @@ fn audit_names_are_stable_and_do_not_leak_paths() {
         ]
     );
 
-    // Each request is one audit line of its own.
+    // 每个请求各自占一行审计记录。
     let labels: Vec<String> = set
         .requests()
         .iter()
@@ -520,8 +520,8 @@ fn audit_names_are_stable_and_do_not_leak_paths() {
     );
 }
 
-/// A verdict carries the code and a reason, and the reason never decides anything: a caller that
-/// wants to branch must use the code.
+/// 裁决带有 code 与 reason，而 reason 从不决定任何事：想分支的
+/// 调用方必须使用 code。
 #[test]
 fn verdicts_carry_a_closed_code_and_a_human_reason() {
     let grant = CapabilityGrant::deny_all();
@@ -537,8 +537,8 @@ fn verdicts_carry_a_closed_code_and_a_human_reason() {
     assert!(granted.code().is_none());
 }
 
-/// A rule the grant cannot even parse is reported as a rule error, not as a silent denial, so a
-/// misconfigured host list is visible at setup time.
+/// grant 根本无法解析的规则会报告为规则错误，而不是静默拒绝，因此
+/// 配置错误的 host 列表在配置阶段就能被发现。
 #[test]
 fn an_invalid_grant_rule_is_a_configured_error_not_a_silent_deny() {
     assert_eq!(

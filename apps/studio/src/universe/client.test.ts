@@ -1,25 +1,25 @@
 /**
- * Contract guard for the star-map adapter (JOB-0006 §4.3).
+ * 星图适配器的契约守卫（JOB-0006 §4.3）。
  *
- * Three things are pinned here:
+ * 这里钉住三件事：
  *
- * 1. the WIRE SHAPE — `invoke('universe_map', { universe_seed, cursor, limit })`
- *    in snake_case, with `null` for an absent cursor/limit, and the page echoed
- *    back for the requested seed;
- * 2. the DECODER — every rule §4.3.1 freezes is enforced against a payload that is
- *    wrong in exactly one way, including the one that matters most for this view:
- *    `mean_temperature_milli_c` must arrive as the exact `Fixed` Q20 integer, not
- *    as a rounded float, and no `detail` is ever expected;
- * 3. the REQUEST GUARD — "0", blanks, a `+`, a leading zero, an unknown cursor and
- *    an out-of-range limit never reach the transport.
+ * 1. 线上形状（WIRE SHAPE）—— `invoke('universe_map', { universe_seed, cursor, limit })`
+ *    以 snake_case 传入，缺失的 cursor/limit 用 `null`，并按请求的 seed 把那一页
+ *    原样回传；
+ * 2. 解码器（DECODER）—— §4.3.1 冻结的每条规则都会在一份 payload 上被验证，该 payload
+ *    恰好只错一处，其中包括对本视图最关键的那一条：
+ *    `mean_temperature_milli_c` 必须以精确的 `Fixed` Q20 整数到达，而不是
+ *    取整后的浮点数，且从不期望出现 `detail`；
+ * 3. 请求守卫（REQUEST GUARD）—— "0"、空白、`+`、前导零、未知 cursor 与
+ *    越界的 limit 都不会到达传输层。
  *
- * The mock client is covered too, because the page tests page through it: it must
- * page exactly like the backend (cursor `s<index>`, `null` on the last page even
- * when it is exactly full).
+ * mock 客户端同样在覆盖范围内，因为分页测试要经由它翻页：它必须
+ * 与后端以完全相同的方式分页（cursor 为 `s<index>`，最后一页即使恰好
+ * 填满也返回 `null`）。
  *
- * Fixtures are built by hand on purpose — this directory's DTOs are a documented
- * hand-written copy (§4.3.3), so a fixture that imported the generator's types
- * would not prove the copy is right.
+ * 测试夹具是刻意手写的——本目录的 DTO 是一份有据可查的
+ * 手写副本（§4.3.3），所以若夹具导入了生成器的类型，
+ * 就证明不了这份副本是对的。
  */
 import { invoke } from '@tauri-apps/api/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -154,7 +154,7 @@ describe('universe_map decoding (§4.3.1)', () => {
   });
 
   it('keeps the Q20 raw temperature as an exact integer', () => {
-    // 3.5 °C in Q20: 3.5 × 2^20 = 3670016. A float conversion would send 3.5.
+    // Q20 下的 3.5 °C：3.5 × 2^20 = 3670016。浮点转换会发出 3.5。
     const raw = 3_670_016;
     const decoded = parseUniverseMapPage(page({ systems: [system(0, [planet({ mean_temperature_milli_c: raw })])] }));
 

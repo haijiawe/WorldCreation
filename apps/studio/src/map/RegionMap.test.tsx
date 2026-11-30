@@ -45,6 +45,8 @@ function location(overrides: Partial<LocationRow> = {}): LocationRow {
     seats: 6,
     has_market: false,
     chartered_at: null,
+    city: null,
+    city_name: null,
     ...overrides,
   };
 }

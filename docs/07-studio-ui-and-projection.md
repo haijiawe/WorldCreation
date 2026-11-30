@@ -75,6 +75,13 @@ UI 路由只负责组合和导航；能力权限、参数 schema 和业务校验
 - 世界页的一级分区是「此刻 / 地图 / 生灵 / 事件 / 分层 / 输出 / 运维」七项，语义分四组
   （`now` / `world` / `structure` / `artifacts`）。新增分区等于改信息架构：页签全等清单、
   `data-group-start`、方向键落点三处断言必须同批更新，不许用「包含」式弱断言绕过。
+- 「此刻的天空」条（R37）常驻在世界条**内部**（事实行之后，世界条最后一行），**不进一级分区**，
+  也不能挂在世界条之后——世界条是 sticky 且含推进单元，挂在后面会被整条永久盖住（实测落在文档
+  1189px 处）。它读 `sky_view`（公历日期时刻、
+  星期、节气、月相，外加每座参照城市的日出/正午/日落/昼长），与世界条的「日历」并列——后者是
+  世界历（第 N 年第 D 天），前者是同一 tick 的现实公历投影。`tick` 取自同一份 `world_overview`
+  行，tick 变了才重取；没有概览时显示加载态，不把「还没读到」当成「空天空」。城市行缺参照坐标时
+  显示 `unknown` 与原因，极昼/极夜照实标，绝不画一个假日出。
 - 地图分区只发一条查询（`world_state_view(layer='geography')`），`being_list` 与 `event_feed`
   由世界页容器持有并传入——同一份数据不该有两个订阅者，也不该在分区后台空跑 IPC。
 - 地图是三级，不是一个平面：世界 → 区域 → 地点。世界级是栅格图（region 自带 `(x, y)`），
@@ -127,6 +134,9 @@ query(world_id, view, cursor?, limit?) -> ProjectionPage {
 
 - `view` 是封闭枚举，JOB-0004 冻结的是三个：`world_overview`（单行，`rows` 恒为 1 行，钳到 1 行、不接受游标）、`being_list`（按 `being_id` 升序，页 100 上限 500）、`event_feed`（按 `(tick desc, sequence desc)`，页 100 上限 500）。后续批次（0006 星图、0007 经济、0011 Agent）按同一信封追加 view，**不得改动已有 view 的字段语义**。
 - 每个 view 定义字段、最大页大小、排序、支持的筛选和 revision 语义；`limit` 超出上限报 `INVALID_ARGUMENT` 而不是静默截断。
+- R21 起 `being_list` 的每个 `BeingRow` 在末尾追加 `birth: BirthRow | null`（additive，已有字段语义不变；见 `jobs/r21-birth-projection/contract.md`）。`BirthRow` 只读展开出生日/时/分、性别、父母、祖德、四柱与五行计数，并派生 `age_days`/`age_years`；没有出生台账的 `census`/诊断状态必须是 `null`，界面显示“未登记”，不得用默认八字冒充。`birth_day` 是 JSON number（世界日远小于 2^53），不是 u64 字符串。
+- R22 起 `BirthRow` 末尾再追加 `household_id` / `household_size`（都是 JSON number）：前者是出生户号，`0` 表示未立户；后者是投影时统计的同户存活人数，不是历史峰值。Studio 出生列显示“户 7（2 人）”，户号 0 显示“未立户”，`title` 标明“出生户，不是当前住址”。这是出生事实标签，不是 `Household` 实体、户主或住址；没有台账仍为 `null`。
+- R24 起 `BirthRow` 末尾追加 `household: HouseholdSummary | null`（additive，已有字段语义不变）：摘要由同一批 `BirthRecord` 派生，`member_count` 含已死成员、`alive_count` 只算存活；`head_*` 是“同户存活成员中出生日最早者”的推定户主，`current_location_*` 是存活成员当前最常见地点，不是住址。`alive_count=0` 时两者全 `null`。Studio 出生列在摘要存在时显示“户 N（A 存活 / M 出生）”并另起一行“推定户主 X · 当前多住 Y”；词面必须保留“推定/当前多住”，不得称为真实户主或住址。仍有户号 0/无台账的 `null` 分支。真实 28 人世界 28 行全部有摘要、14 户各 2 人、每户一名推定户主；`being_list` 响应 19,826 字节，同 seed 一年 `state_hash=8e8aa361…` 与 R23 一致。
 - `event_feed` 的下界是**世界的第一条事件**，不只是活日志的第一条：保留策略会把老事件裁进归档（`narrative-archive.bin`，见 `docs/09` OPEN-25），投影在活日志翻完后继续向归档要页（JOB-0090）。归档行由归档记录里存的 actor / subject / place 渲染，`place_name` 仍是「现在的名字」而不是事发时的名字。请求形状不变——游标 `Continuation::Event{tick, sequence}` 本来就够表达「从哪一条往下翻」。
 - 不把 SQL 或任意字段选择器暴露给 UI。
 
@@ -283,3 +293,4 @@ ProjectionEvent {
 7. Agent run → 工具审批 → 取消/失败 → trace 可查。
 8. 导入一个坏文件 → 部分失败报告，不覆盖原实体。
 9. 世界 A/B 切换 → 页面数据不串、保存归属正确。
+

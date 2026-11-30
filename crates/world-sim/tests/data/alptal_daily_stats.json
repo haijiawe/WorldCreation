@@ -1,0 +1,373 @@
+{
+  "source": "EnviDat 10.16904/envidat.380, Meteo Alptal daily precipitation",
+  "years": [
+    1978,
+    2025
+  ],
+  "n_years": 48,
+  "n_days": 17521,
+  "wet_threshold_mm": 0.0,
+  "wet_days": 9898,
+  "dry_days": 7623,
+  "wet_fraction": 0.564922,
+  "annual_rain_mm_mean": 2297.73,
+  "annual_rain_mm_min": 1777.3,
+  "annual_rain_mm_max": 2934.7,
+  "wet_day_rain_mm_mean": 11.1428,
+  "wet_day_rain_mm_median": 6.42,
+  "wet_day_rain_mm_p90": 28.4754,
+  "wet_day_rain_mm_p99": 59.903,
+  "wet_day_rain_mm_max": 160.356,
+  "model_uniform": {
+    "chance_per_mille": 572,
+    "max_daily_rain_mm": 21,
+    "annual_rain_mm": 2296.58,
+    "annual_error_percent": -0.05,
+    "wet_fraction_error_points": 0.708
+  },
+  "monthly": {
+    "1": {
+      "rain_mm_mean": 5.15,
+      "wet_fraction": 0.5215,
+      "wet_day_rain_mm_mean": 9.8782,
+      "initial_wet_per_mille": 522,
+      "transitions_per_mille": {
+        "wet_to_wet": 731,
+        "dry_to_wet": 296
+      }
+    },
+    "2": {
+      "rain_mm_mean": 4.9,
+      "wet_fraction": 0.4978,
+      "wet_day_rain_mm_mean": 9.8508,
+      "initial_wet_per_mille": 498,
+      "transitions_per_mille": {
+        "wet_to_wet": 717,
+        "dry_to_wet": 283
+      }
+    },
+    "3": {
+      "rain_mm_mean": 5.56,
+      "wet_fraction": 0.5383,
+      "wet_day_rain_mm_mean": 10.3238,
+      "initial_wet_per_mille": 538,
+      "transitions_per_mille": {
+        "wet_to_wet": 739,
+        "dry_to_wet": 297
+      }
+    },
+    "4": {
+      "rain_mm_mean": 5.32,
+      "wet_fraction": 0.5486,
+      "wet_day_rain_mm_mean": 9.6899,
+      "initial_wet_per_mille": 549,
+      "transitions_per_mille": {
+        "wet_to_wet": 732,
+        "dry_to_wet": 338
+      }
+    },
+    "5": {
+      "rain_mm_mean": 7.14,
+      "wet_fraction": 0.6351,
+      "wet_day_rain_mm_mean": 11.2453,
+      "initial_wet_per_mille": 635,
+      "transitions_per_mille": {
+        "wet_to_wet": 770,
+        "dry_to_wet": 396
+      }
+    },
+    "6": {
+      "rain_mm_mean": 8.32,
+      "wet_fraction": 0.6806,
+      "wet_day_rain_mm_mean": 12.2238,
+      "initial_wet_per_mille": 681,
+      "transitions_per_mille": {
+        "wet_to_wet": 798,
+        "dry_to_wet": 439
+      }
+    },
+    "7": {
+      "rain_mm_mean": 8.41,
+      "wet_fraction": 0.6388,
+      "wet_day_rain_mm_mean": 13.1726,
+      "initial_wet_per_mille": 639,
+      "transitions_per_mille": {
+        "wet_to_wet": 765,
+        "dry_to_wet": 412
+      }
+    },
+    "8": {
+      "rain_mm_mean": 8.04,
+      "wet_fraction": 0.6395,
+      "wet_day_rain_mm_mean": 12.5782,
+      "initial_wet_per_mille": 639,
+      "transitions_per_mille": {
+        "wet_to_wet": 771,
+        "dry_to_wet": 413
+      }
+    },
+    "9": {
+      "rain_mm_mean": 6.43,
+      "wet_fraction": 0.5819,
+      "wet_day_rain_mm_mean": 11.0575,
+      "initial_wet_per_mille": 582,
+      "transitions_per_mille": {
+        "wet_to_wet": 727,
+        "dry_to_wet": 374
+      }
+    },
+    "10": {
+      "rain_mm_mean": 5.04,
+      "wet_fraction": 0.496,
+      "wet_day_rain_mm_mean": 10.1585,
+      "initial_wet_per_mille": 496,
+      "transitions_per_mille": {
+        "wet_to_wet": 684,
+        "dry_to_wet": 295
+      }
+    },
+    "11": {
+      "rain_mm_mean": 5.41,
+      "wet_fraction": 0.4826,
+      "wet_day_rain_mm_mean": 11.1997,
+      "initial_wet_per_mille": 483,
+      "transitions_per_mille": {
+        "wet_to_wet": 712,
+        "dry_to_wet": 271
+      }
+    },
+    "12": {
+      "rain_mm_mean": 5.71,
+      "wet_fraction": 0.5141,
+      "wet_day_rain_mm_mean": 11.1124,
+      "initial_wet_per_mille": 514,
+      "transitions_per_mille": {
+        "wet_to_wet": 736,
+        "dry_to_wet": 284
+      }
+    }
+  },
+  "consecutive_dry_days": {
+    "mean": 3.0,
+    "max": 36,
+    "p90": 6.0
+  },
+  "dry_run_hazard_per_mille": {
+    "tail_start": 15,
+    "max_run": 36,
+    "per_mille": [
+      308,
+      222,
+      143,
+      167,
+      100,
+      333,
+      0,
+      333,
+      250,
+      333,
+      500,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1000
+    ]
+  },
+  "consecutive_wet_days": {
+    "mean": 3.9,
+    "max": 30,
+    "p90": 8.0
+  },
+  "transitions_per_mille": {
+    "wet_to_wet": 743,
+    "dry_to_wet": 333,
+    "wet_to_dry": 257,
+    "dry_to_dry": 667
+  },
+  "rain_bins": {
+    "0": 7623,
+    "0-1": 2162,
+    "1-5": 2263,
+    "5-10": 1585,
+    "10-20": 2020,
+    "20-30": 972,
+    "30-40": 466,
+    "40+": 430
+  },
+  "rain_histogram_mm": {
+    "min_mm": 1,
+    "max_mm": 160,
+    "counts": [
+      2586,
+      701,
+      496,
+      482,
+      327,
+      389,
+      302,
+      300,
+      284,
+      300,
+      224,
+      267,
+      196,
+      240,
+      203,
+      220,
+      127,
+      167,
+      147,
+      159,
+      120,
+      145,
+      101,
+      95,
+      96,
+      88,
+      71,
+      81,
+      48,
+      82,
+      55,
+      71,
+      44,
+      50,
+      38,
+      54,
+      30,
+      35,
+      30,
+      36,
+      37,
+      35,
+      23,
+      24,
+      15,
+      21,
+      16,
+      23,
+      11,
+      15,
+      13,
+      11,
+      8,
+      12,
+      18,
+      8,
+      6,
+      5,
+      5,
+      11,
+      2,
+      7,
+      1,
+      4,
+      8,
+      7,
+      4,
+      6,
+      1,
+      3,
+      4,
+      3,
+      1,
+      3,
+      2,
+      1,
+      1,
+      1,
+      1,
+      1,
+      3,
+      0,
+      2,
+      5,
+      2,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      1,
+      0,
+      3,
+      0,
+      1,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      1,
+      0,
+      1,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+    ],
+    "total_days": 9898,
+    "mean_mm": 11.2902
+  },
+  "area_km2": 0.73
+}

@@ -1,0 +1,12 @@
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl\src\commands.rs:354:
+     // 文件不存在时两处都为 0，而不是报错——新世界还没写过任何批次。
+     let archive_path = world_dir.join(world_store::archive::ARCHIVE_FILE);
+     let archive_bytes = std::fs::metadata(&archive_path).map_or(0, |meta| meta.len());
+[31m-    let archive_records = world_store::archive::ArchiveFile::open(&archive_path, state.meta.world_id)
+[0m[31m-        .map_or(0, |archive| archive.header().records);
+[0m[32m+    let archive_records =
+[0m[32m+        world_store::archive::ArchiveFile::open(&archive_path, state.meta.world_id)
+[0m[32m+            .map_or(0, |archive| archive.header().records);
+[0m 
+     emit(&json!({
+         "kind": "info",

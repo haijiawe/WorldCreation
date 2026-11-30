@@ -1,16 +1,16 @@
-//! Calendar: turns ticks into local dates and announces day boundaries.
+//! 日历：把 tick 转换为本地日期并宣告日边界。
 //!
-//! This system owns the *content* of the calendar (which local day a tick falls on) but
-//! not the *advance* of logical time: [`crate::tick::advance_once`] moves
-//! `meta.tick`/`meta.revision` for every system, and the driver records each system's
-//! `SystemState.last_run`. What is left for this system is the observable effect a
-//! calendar has on the world: a `calendar.day_boundary` event whenever a new local day
-//! starts, so the narrative has a clock the inhabitants can point at.
+//! 本系统拥有日历的*内容*（某个 tick 落在哪个本地日），但
+//! 不拥有逻辑时间的*推进*：[`crate::tick::advance_once`] 为每个系统移动
+//! `meta.tick`/`meta.revision`，驱动则记录每个系统的
+//! `SystemState.last_run`。留给本系统的是日历对世界产生的
+//! 可观测效果：每当新的本地日开始时产生一个 `calendar.day_boundary` 事件，
+//! 从而叙事拥有居民可以指认的时钟。
 //!
-//! The system reads [`world_domain::StateLens::Meta`] (the clock and tick) and
-//! [`world_domain::StateLens::Physical`] plus [`world_domain::StateLens::Society`] to pick
-//! the entity the event is filed under, and writes only
-//! [`world_domain::StateLens::Narrative`], so it never mutates a world aggregate.
+//! 本系统读取 [`world_domain::StateLens::Meta`]（时钟与 tick）以及
+//! [`world_domain::StateLens::Physical`] 与 [`world_domain::StateLens::Society`] 来挑选
+//! 事件归档到的实体，并且只写入
+//! [`world_domain::StateLens::Narrative`]，因此它从不修改世界聚合。
 
 use world_domain::{
     Cadence, EntityId, EventActor, KindId, Payload, SchemaVersion, Stage, StateLens, SystemId,
@@ -22,16 +22,16 @@ use crate::error::SystemError;
 use crate::state::WorldState;
 use crate::system::{System, SystemContext};
 
-/// Identifier of the calendar system.
+/// 日历系统的标识符。
 pub const SYSTEM_ID: SystemId = SystemId::new(1);
 
-/// Event kind emitted at the start of every local day.
+/// 每个本地日开始处发出的事件种类。
 pub const EVENT_KIND_DAY_BOUNDARY: &str = "calendar.day_boundary";
 
-/// Static description of the calendar system.
+/// 日历系统的静态描述。
 ///
-/// It reads the clock ([`StateLens::Meta`]) and the entities a day-boundary event may be
-/// filed under ([`StateLens::Physical`], [`StateLens::Society`]), and writes only
+/// 它读取时钟（[`StateLens::Meta`]）以及日边界事件可能归档到的
+/// 实体（[`StateLens::Physical`]、[`StateLens::Society`]），并且只写入
 /// [`StateLens::Narrative`].
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
@@ -43,12 +43,12 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// Announces local day boundaries.
+/// 宣告本地日边界。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CalendarSystem;
 
 impl CalendarSystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -100,11 +100,11 @@ impl System for CalendarSystem {
     }
 }
 
-/// Picks the entity a day-boundary event is filed under.
+/// 挑选日边界事件归档到的实体。
 ///
-/// The primary planet is the natural subject; a world that has not been generated yet
-/// falls back through regions, locations and beings, and a completely empty world simply
-/// gets no event.
+/// 主行星是自然主体；尚未生成的世界
+/// 依次回退到 region、location 与 being，而完全为空的世界就是
+/// 不会得到事件。
 fn boundary_subject(state: &WorldState) -> Option<EntityId> {
     state
         .physical

@@ -1,15 +1,15 @@
 /**
- * Panel tests for the approval queue.
+ * 批准队列的面板测试。
  *
- * The two families worth reading first:
+ * 值得先读的两族：
  *
- *   * `empty is not unreadable` — the same screen must tell "there is nothing waiting" and "the
- *     queue could not be read" differently. A panel that showed an empty list for a broken store
- *     would pass a happy-path test and still be the defect this whole job exists to remove.
- *   * `queued is not granted` — a pending row must not render like permission, and a denial must
- *     never produce the "already approved" sentence.
+ *   * `empty is not unreadable`——同一屏必须把“没有东西在等待”与“队列
+ *     无法读取”说成两回事。对坏掉的 store 显示空列表的面板
+ *     能通过快乐路径测试，却仍然是这整个 job 要消除的缺陷。
+ *   * `queued is not granted`——待决行绝不能渲染得像许可，而一次拒绝
+ *     绝不能产生“已批准”那句话。
  *
- * The double records every call, so each test also pins what would have crossed the IPC boundary.
+ * 替身记录每一次调用，因此每个测试也钉住了本该跨越 IPC 边界的东西。
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi, type Mock } from 'vitest';
@@ -34,10 +34,10 @@ interface Double {
 }
 
 /**
- * A recording double.
+ * 一个带记录的替身。
  *
- * Each method is a `vi.fn` with a default answer, so a test only spells out the one behaviour it
- * is about and the assertions can still name the exact arguments that were sent.
+ * 每个方法都是一个带默认应答的 `vi.fn`，因此测试只需写出它关乎的那一个行为，
+ * 而断言仍能指明实际发出去的确切参数。
  */
 function double(options: {
   batch?: ApprovalBatch;
@@ -68,7 +68,7 @@ function double(options: {
   return { client: { list, submit, decide }, list, submit, decide };
 }
 
-/** The four states at once, with counters that agree with the rows. */
+/** 四种状态同时出现，计数与行一致。 */
 function mixedBatch(): ApprovalBatch {
   const rows = [pendingRow(), approvedRow(), deniedRow(), expiredRow()];
   return batch({
@@ -80,7 +80,7 @@ function mixedBatch(): ApprovalBatch {
   });
 }
 
-/** A rejection shaped like the strings Tauri hands back. */
+/** 一个形如 Tauri 所交回字符串的拒绝。 */
 function storeRejection(reason: string, code = 'INTERNAL'): string {
   return JSON.stringify({
     code,
@@ -108,8 +108,8 @@ describe('ApprovalsPanel / reading the queue', () => {
     render(<ApprovalsPanel client={client} />);
 
     expect(screen.getByTestId('approvals-loading')).toBeTruthy();
-    // The first read always names the page size it asked for, because "no limit" would have made
-    // the host pick 200 invisibly.
+    // 首次读取总会写明它请求的页大小，因为“不设上限”会让
+    // 宿主不声不响地选 200。
     expect(list).toHaveBeenCalledWith({ limit: 50 });
 
     resolve(emptyBatch());
@@ -138,7 +138,7 @@ describe('ApprovalsPanel / reading the queue', () => {
   });
 
   it('says how many rows a truncated page hid', async () => {
-    // Two rows visible out of forty: without this line the page would read as "there are two".
+    // 四十行里只看见两行：没有这一行，页面会被读成“只有两行”。
     const { client } = double({
       batch: batch({
         rows: [pendingRow(), approvedRow()],
@@ -163,7 +163,7 @@ describe('ApprovalsPanel / empty is not unreadable', () => {
 
     expect(await screen.findByTestId('approvals-empty')).toBeTruthy();
     expect(screen.getByTestId('approvals-empty-hint').textContent).toContain('不是读取失败');
-    // Nothing about this screen may look like a failure.
+    // 这个屏幕的任何部分都不能看起来像失败。
     expect(screen.queryByTestId('approvals-error')).toBeNull();
     expect(screen.queryByTestId('approvals-rows')).toBeNull();
   });
@@ -177,7 +177,7 @@ describe('ApprovalsPanel / empty is not unreadable', () => {
     expect(screen.getByTestId('approvals-error-code').textContent).toBe('INTERNAL');
     expect(screen.getByTestId('approvals-error-reason').textContent).toBe('AGENT_STORE_UNAVAILABLE');
     expect(screen.getByTestId('approvals-error-not-empty').textContent).toContain('读不出来');
-    // The two branches are mutually exclusive: the empty state must not be on screen too.
+    // 两个分支互斥：空状态不能同时出现在屏幕上。
     expect(screen.queryByTestId('approvals-empty')).toBeNull();
     expect(screen.queryByTestId('approvals-rows')).toBeNull();
   });
@@ -243,15 +243,15 @@ describe('ApprovalsPanel / queued is not granted', () => {
     render(<ApprovalsPanel client={client} />);
     await screen.findByTestId('approvals-rows');
 
-    // Only a pending row can be decided from here: an approved row has no buttons at all.
+    // 这里只能裁决待决行：已批准的行根本没有按钮。
     expect(screen.queryByTestId('approvals-row-2-approve')).toBeNull();
     expect(screen.queryByTestId('approvals-row-4-approve')).toBeNull();
     expect(screen.getByTestId('approvals-row-2-decision').textContent).toContain('tick 7');
-    // The approval note must not read as a live capability.
+    // 批准附注绝不能读起来像一项已生效的能力。
     expect(screen.getByTestId('approvals-row-2-grant-scope').textContent).toContain(
       'granted_approval',
     );
-    // And the expired row says the clock decided it, not an operator.
+    // 而过期行说的是时钟裁决了它，不是操作员。
     expect(screen.getByTestId('approvals-row-4-expired-note').textContent).toContain('时钟');
   });
 
@@ -358,8 +358,8 @@ describe('ApprovalsPanel / submitting a request', () => {
 
     expect(await screen.findByTestId('approvals-action-error')).toBeTruthy();
     expect(screen.getByTestId('approvals-action-error-reason').textContent).toBe('empty-window');
-    // The request did reach the client (which relayed the host's refusal); what must not appear is
-    // a receipt that reads like a queued row.
+    // 请求确实到达了客户端（它转达了宿主的拒绝）；绝不能出现的是
+    // 一张读起来像已入队行的回执。
     expect(submit).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('approvals-answer')).toBeNull();
   });
@@ -377,7 +377,7 @@ describe('ApprovalsPanel / submitting a request', () => {
     expect(counter.textContent).toContain('513');
     expect(counter.textContent).toContain('512');
     expect(counter.className).toContain('approvals__bytes--over');
-    // The double was never asked: the warning is the only thing this gesture produced.
+    // 替身从未被询问：这次手势唯一产生的就是那条警告。
     expect(screen.queryByTestId('approvals-answer')).toBeNull();
   });
 });

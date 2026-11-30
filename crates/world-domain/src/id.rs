@@ -1,54 +1,50 @@
-//! Identifiers: world, entity (with a deterministic allocator) and opaque
-//! externally supplied identifiers.
+//! 标识符：世界、实体（带确定性分配器）以及不透明的外部提供标识符。
 //!
-//! Invariants (`docs/05-domain-runtime-contracts.md` §2.1, §11):
+//! 不变量（`docs/05-domain-runtime-contracts.md` §2.1、§11）：
 //!
-//! - entity ids come from a stable counter plus a kind, never from a UUID, the wall
-//!   clock, a pointer address or a hash of anything;
-//! - an [`EntityId`] is unique within its kind and is never reused;
-//! - `WorldId` may be created from a generic UUID at world creation, but once created
-//!   it is frozen into the snapshot and never participates in simulation decisions.
+//! - 实体 id 来自稳定的计数器加种类，绝不来自 UUID、墙钟、指针地址或任何哈希；
+//! - [`EntityId`] 在其种类内唯一，且永不复用；
+//! - `WorldId` 可以在世界创建时由通用 UUID 产生，但一旦创建就冻结进快照，
+//!   永不参与模拟决策。
 
 use core::fmt;
 
 use crate::{DomainError, InvalidEntityIdReason};
 
 closed_enum! {
-    /// Stable entity kind discriminator.
+    /// 稳定的实体种类判别符。
     ///
-    /// The numeric code is part of the frozen id layout: it occupies the top eight
-    /// bits of every [`EntityId`] (eight bits remain free above
-    /// [`ENTITY_ID_COUNTER_BITS`]). Codes never change; new kinds are appended with the
-    /// next unused code, up to 255.
+    /// 数字编码属于冻结的 id 布局：它占据每个 [`EntityId`] 的最高 8 位
+    /// （[`ENTITY_ID_COUNTER_BITS`] 之上还有 8 位空闲）。编码永不改变；
+    /// 新种类以下一个未用编码追加，最多 255 个。
     pub enum EntityKind {
-        /// The root universe aggregate above any single world.
+        /// 位于任何单一世界之上的根宇宙聚合体。
         Universe = 0 => "universe",
-        /// A star in the universe index.
+        /// 宇宙索引中的一颗恒星。
         Star = 1 => "star",
-        /// A planet inside a star system.
+        /// 恒星系统中的一颗行星。
         Planet = 2 => "planet",
-        /// A non-sapient individual or population of a species.
+        /// 非智慧生物的个体或种群。
         Creature = 3 => "creature",
-        /// A sapient individual with cognition and narrative fields.
+        /// 具有认知与叙事字段的智慧个体。
         Being = 4 => "being",
-        /// An organised faction: polity, guild, religion, movement.
+        /// 有组织的派系：政体、行会、宗教、运动。
         Faction = 5 => "faction",
-        /// A settlement or built-up location.
+        /// 聚落或建成区。
         Settlement = 6 => "settlement",
-        /// A manufactured or recovered object with persistent identity.
+        /// 具有持久身份的制造物或出土物。
         Artifact = 7 => "artifact",
-        /// A named geographic region on a planet: biome, basin, range, ocean.
+        /// 行星上有名称的地理区域：生物群系、盆地、山脉、海洋。
         Region = 8 => "region",
-        /// A specific place inside a region or settlement: a building, a site.
+        /// 区域或聚落内的具体地点：建筑、遗址。
         Location = 9 => "location",
-        /// A species-level population aggregate, as opposed to one [`Self::Creature`].
+        /// 物种层级的种群聚合体，区别于单个 [`Self::Creature`]。
         CreatureSpecies = 10 => "creature_species",
-        /// A share of the land inside one location: who holds it, what it may be used for
-        /// (JOB-0096).
+        /// 某一地点内的一份土地：由谁持有、可作何用途（JOB-0096）。
         Parcel = 11 => "parcel",
-        /// A built work standing on a parcel: a house, a granary, a workshop (JOB-0096).
+        /// 建在地块上的工程：房屋、粮仓、工坊（JOB-0096）。
         Structure = 12 => "structure",
-        /// A sown field on an arable parcel: one crop growing on one parcel (JOB-0102).
+        /// 耕地地块上播种的田：一块地上生长的一种作物（JOB-0102）。
         Field = 13 => "field",
         /// 一群家畜：一个品种的一份存栏，养在牧场地块上（JOB-0103）。
         Herd = 14 => "herd",
@@ -59,36 +55,35 @@ closed_enum! {
     }
 }
 
-/// Number of low bits of an [`EntityId`] reserved for the per-kind counter.
+/// [`EntityId`] 中保留给每种计数器使用的低位比特数。
 pub const ENTITY_ID_COUNTER_BITS: u32 = 120;
 
-/// Largest counter value that fits in an [`EntityId`].
+/// 能放进 [`EntityId`] 的最大计数器值。
 pub const ENTITY_ID_MAX_COUNTER: u128 = (1u128 << ENTITY_ID_COUNTER_BITS) - 1;
 
-/// Length in characters of the fixed base32 text form of an [`EntityId`].
+/// [`EntityId`] 定宽 base32 文本形式的字符长度。
 pub const ENTITY_ID_TEXT_LEN: usize = 26;
 
-/// RFC 4648 base32 alphabet, uppercase, without padding.
+/// RFC 4648 base32 字母表，大写，无填充。
 const BASE32_ALPHABET: &[u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
-/// A stable entity identifier.
+/// 稳定的实体标识符。
 ///
-/// Frozen 128-bit layout: the top eight bits hold [`EntityKind::code`], the low
-/// [`ENTITY_ID_COUNTER_BITS`] bits hold a per-kind counter that starts at 1 and never
-/// repeats. Because kinds are disjoint bit patterns and each counter is issued once,
-/// ids are collision free by construction.
+/// 冻结的 128 位布局：最高 8 位保存 [`EntityKind::code`]，低
+/// [`ENTITY_ID_COUNTER_BITS`] 位保存从 1 开始、永不重复的每种计数器。
+/// 由于各占不同的位模式、每个计数器只发放一次，因此 id 在构造上就不会冲突。
 ///
-/// Text form: exactly [`ENTITY_ID_TEXT_LEN`] uppercase RFC 4648 base32 characters
-/// (130 bits, of which the top two are always zero for ids produced by this crate).
+/// 文本形式：恰好 [`ENTITY_ID_TEXT_LEN`] 个大写 RFC 4648 base32 字符
+/// （130 位，其中本 crate 产生的 id 最高两位恒为 0）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EntityId(u128);
 
 impl EntityId {
-    /// Build an id from a kind and a counter.
+    /// 由种类与计数器构造一个 id。
     ///
     /// # Errors
     ///
-    /// Rejects counter `0` and counters beyond [`ENTITY_ID_MAX_COUNTER`].
+    /// 拒绝计数器 `0` 以及超出 [`ENTITY_ID_MAX_COUNTER`] 的计数器。
     pub fn from_parts(kind: EntityKind, counter: u128) -> Result<Self, DomainError> {
         if counter == 0 {
             return Err(DomainError::InvalidEntityId {
@@ -107,11 +102,11 @@ impl EntityId {
         ))
     }
 
-    /// Validate and wrap a raw 128-bit identifier, for example one read from a snapshot.
+    /// 校验并包装一个原始 128 位标识符，例如从快照读出的标识符。
     ///
     /// # Errors
     ///
-    /// Rejects a zero counter and an unknown kind code instead of guessing.
+    /// 拒绝计数器为零和未知种类编码，不做猜测。
     pub fn from_raw(raw: u128) -> Result<Self, DomainError> {
         let counter = raw & ENTITY_ID_MAX_COUNTER;
         if counter == 0 {
@@ -130,30 +125,30 @@ impl EntityId {
         Ok(Self(raw))
     }
 
-    /// The raw 128-bit identifier.
+    /// 原始 128 位标识符。
     pub const fn raw(self) -> u128 {
         self.0
     }
 
-    /// The kind encoded in this id.
+    /// 该 id 中编码的种类。
     ///
-    /// Infallible because every constructed id validated its kind code.
+    /// 不会失败，因为每个构造出的 id 都已校验过种类编码。
     pub fn kind(self) -> EntityKind {
         EntityKind::from_code(self.kind_code())
             .expect("EntityId invariant: kind code was validated on construction")
     }
 
-    /// The raw kind code encoded in this id.
+    /// 该 id 中编码的原始种类编码。
     pub const fn kind_code(self) -> u8 {
         (self.0 >> ENTITY_ID_COUNTER_BITS) as u8
     }
 
-    /// The per-kind counter encoded in this id.
+    /// 该 id 中编码的每种计数器。
     pub const fn counter(self) -> u128 {
         self.0 & ENTITY_ID_MAX_COUNTER
     }
 
-    /// The fixed-width base32 text form.
+    /// 定宽 base32 文本形式。
     pub fn to_base32(self) -> String {
         let mut text = String::with_capacity(ENTITY_ID_TEXT_LEN);
         for index in 0..ENTITY_ID_TEXT_LEN {
@@ -164,15 +159,14 @@ impl EntityId {
         text
     }
 
-    /// Parse the fixed-width base32 text form.
+    /// 解析定宽 base32 文本形式。
     ///
-    /// Accepts uppercase or lowercase input. Rejects wrong lengths, characters outside
-    /// the alphabet, ids whose leading bits overflow the 128-bit space, a zero counter
-    /// and unknown kind codes.
+    /// 接受大写或小写输入。拒绝长度错误、字母表外字符、高位溢出 128 位空间的 id、
+    /// 零计数器以及未知种类编码。
     ///
     /// # Errors
     ///
-    /// Returns [`DomainError::InvalidIdentifier`] or [`DomainError::InvalidEntityId`].
+    /// 返回 [`DomainError::InvalidIdentifier`] 或 [`DomainError::InvalidEntityId`]。
     pub fn from_base32(text: &str) -> Result<Self, DomainError> {
         let bytes = text.as_bytes();
         if bytes.len() != ENTITY_ID_TEXT_LEN {
@@ -238,29 +232,28 @@ fn decode_base32(byte: u8) -> Option<u8> {
     }
 }
 
-/// Deterministic entity id allocator.
+/// 确定性实体 id 分配器。
 ///
-/// Holds one counter per [`EntityKind`]. Allocation is a pure function of the
-/// allocator state and the kind, so two runs that replay the same allocation sequence
-/// produce identical ids. There is no global state, no clock and no randomness.
+/// 每个 [`EntityKind`] 持有一个计数器。分配是分配器状态与种类的纯函数，
+/// 因此重放相同分配序列的两次运行会产生相同的 id。没有全局状态、没有时钟、也没有随机性。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EntityIdAllocator {
     counters: [u128; EntityKind::COUNT],
 }
 
 impl EntityIdAllocator {
-    /// An allocator that has issued nothing yet.
+    /// 尚未发放任何 id 的分配器。
     pub const fn new() -> Self {
         Self {
             counters: [0; EntityKind::COUNT],
         }
     }
 
-    /// Restore an allocator from persisted per-kind counters (snapshot load path).
+    /// 从持久化的各类计数器恢复分配器（快照加载路径）。
     ///
     /// # Errors
     ///
-    /// Rejects a counter beyond [`ENTITY_ID_MAX_COUNTER`].
+    /// 拒绝超出 [`ENTITY_ID_MAX_COUNTER`] 的计数器。
     pub fn from_counters(counters: [u128; EntityKind::COUNT]) -> Result<Self, DomainError> {
         for (index, counter) in counters.iter().enumerate() {
             if *counter > ENTITY_ID_MAX_COUNTER {
@@ -274,14 +267,14 @@ impl EntityIdAllocator {
         Ok(Self { counters })
     }
 
-    /// The per-kind counters, in [`EntityKind`] code order.
+    /// 按 [`EntityKind`] 编码顺序排列的各类计数器。
     pub const fn counters(&self) -> [u128; EntityKind::COUNT] {
         self.counters
     }
 
-    /// The next id of `kind`, or `None` when that kind's counter is exhausted.
+    /// `kind` 的下一个 id；该种类计数器耗尽时为 `None`。
     ///
-    /// Exhaustion returns `None` instead of wrapping, panicking or reusing an id.
+    /// 耗尽时返回 `None`，而不是回绕、panic 或复用 id。
     pub fn allocate(&mut self, kind: EntityKind) -> Option<EntityId> {
         let index = kind.code() as usize;
         let next = self.counters[index].checked_add(1)?;
@@ -293,12 +286,12 @@ impl EntityIdAllocator {
         Some(id)
     }
 
-    /// How many ids of `kind` this allocator has issued.
+    /// 该分配器已为 `kind` 发放了多少 id。
     pub const fn issued_count(&self, kind: EntityKind) -> u128 {
         self.counters[kind.code() as usize]
     }
 
-    /// The counter that the next [`Self::allocate`] call would consume.
+    /// 下一次 [`Self::allocate`] 调用将消耗的计数器值。
     pub const fn next_counter(&self, kind: EntityKind) -> u128 {
         self.counters[kind.code() as usize].saturating_add(1)
     }
@@ -324,28 +317,27 @@ impl<'de> serde::Deserialize<'de> for EntityIdAllocator {
     }
 }
 
-/// A world identifier: 16 opaque bytes, frozen at world creation.
+/// 世界标识符：16 个不透明字节，在世界创建时冻结。
 ///
-/// Text form: exactly 32 lowercase hexadecimal characters.
+/// 文本形式：恰好 32 个小写十六进制字符。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct WorldId([u8; 16]);
 
 impl WorldId {
-    /// Length of the text form in characters.
+    /// 文本形式的字符长度。
     pub const TEXT_LEN: usize = 32;
 
-    /// Wrap raw bytes. This is the only construction path; it never derives bytes
-    /// from a clock, a random source or a hash.
+    /// 包装原始字节。这是唯一的构造路径；绝不从时钟、随机源或哈希推导字节。
     pub const fn from_bytes(bytes: [u8; 16]) -> Self {
         Self(bytes)
     }
 
-    /// The raw bytes.
+    /// 原始字节。
     pub const fn as_bytes(&self) -> &[u8; 16] {
         &self.0
     }
 
-    /// The lowercase hexadecimal text form.
+    /// 小写十六进制文本形式。
     pub fn to_hex(self) -> String {
         let mut text = String::with_capacity(Self::TEXT_LEN);
         for byte in self.0 {
@@ -355,11 +347,11 @@ impl WorldId {
         text
     }
 
-    /// Parse the lower- or uppercase hexadecimal text form.
+    /// 解析小写或大写十六进制文本形式。
     ///
     /// # Errors
     ///
-    /// Returns [`DomainError::InvalidIdentifier`] for wrong lengths or non-hex input.
+    /// 长度错误或非十六进制输入时返回 [`DomainError::InvalidIdentifier`]。
     pub fn from_hex(text: &str) -> Result<Self, DomainError> {
         let bytes = text.as_bytes();
         if bytes.len() != Self::TEXT_LEN {
@@ -429,11 +421,10 @@ pub(crate) fn decode_hex(byte: u8) -> Option<u8> {
     }
 }
 
-/// Shared validation for opaque, externally supplied identifiers.
+/// 对不透明的外部提供标识符进行统一校验。
 ///
-/// Accepts 1 to 64 printable ASCII bytes without spaces or control characters.
-/// Leading and trailing whitespace is therefore rejected rather than trimmed: silently
-/// repairing an id would break snapshot and replay identity.
+/// 接受 1 到 64 个可打印 ASCII 字节，不含空格或控制字符。
+/// 因此首尾空白是被拒绝而不是被裁剪：静默修复 id 会破坏快照与重放的身份一致性。
 fn validate_opaque_identifier(field: &'static str, value: &str) -> Result<(), DomainError> {
     let bytes = value.as_bytes();
     if bytes.is_empty() {
@@ -458,25 +449,25 @@ fn validate_opaque_identifier(field: &'static str, value: &str) -> Result<(), Do
 }
 
 opaque_identifier! {
-    /// Identifier of a single command submitted to a world (idempotency key).
+    /// 提交给世界的单个命令的标识符（幂等键）。
     pub struct CommandId,
     "CommandId",
 }
 
 opaque_identifier! {
-    /// Identifier of a single proposal submitted by a model, fallback or user.
+    /// 由模型、降级逻辑或用户提交的单个提案的标识符。
     pub struct ProposalId,
     "ProposalId",
 }
 
 opaque_identifier! {
-    /// Identifier of a long-running operation (save, load, replay, export, model run).
+    /// 长时运行操作的标识符（保存、加载、重放、导出、模型运行）。
     pub struct OperationId,
     "OperationId",
 }
 
 opaque_identifier! {
-    /// Identifier of a committed world fact, unique within its world.
+    /// 已提交世界事实的标识符，在其世界内唯一。
     pub struct EventId,
     "EventId",
 }
@@ -486,11 +477,10 @@ mod tests {
     use super::*;
     use std::collections::BTreeSet;
 
-    /// A minimal non human readable deserialiser.
+    /// 一个最小的非人类可读反序列化器。
     ///
-    /// The real binary codec (postcard or bincode, see `docs/09-open-decisions.md` OPEN-19)
-    /// is not a dependency of this crate, so the binary branch of the `serde` impls is
-    /// exercised with this stand-in instead.
+    /// 真正的二进制编解码器（postcard 或 bincode，见 `docs/09-open-decisions.md` OPEN-19）
+    /// 不是本 crate 的依赖，因此用这个替代物来覆盖 `serde` 实现的二进制分支。
     struct RawNumber {
         wide: Option<u128>,
         narrow: Option<u8>,
@@ -650,9 +640,9 @@ mod tests {
         assert!(EntityId::from_base32(&text[..25]).is_err());
         assert!(EntityId::from_base32(&format!("{text}A")).is_err());
         assert!(EntityId::from_base32(&text.replace('A', "0")).is_err());
-        // Leading digit above 'H' sets bits outside the 128-bit id space.
+        // 首位数字大于 'H' 会设置 128 位 id 空间之外的比特。
         assert!(EntityId::from_base32(&format!("Z{}", &text[1..])).is_err());
-        // Valid characters but a zero counter and an unknown kind code.
+        // 字符合法，但计数器为零且种类编码未知。
         assert!(EntityId::from_base32(&"A".repeat(ENTITY_ID_TEXT_LEN)).is_err());
         assert!(EntityId::from_base32(&format!("I{}", "A".repeat(25))).is_err());
     }
@@ -827,9 +817,9 @@ mod tests {
             id
         );
 
-        // Binary branch: a non human readable deserialiser must read the numeric form. A
-        // minimal stand-in is used because the real binary codec (postcard/bincode) is not a
-        // dependency of this crate (see OPEN-19 in docs/09-open-decisions.md).
+        // 二进制分支：非人类可读反序列化器必须读取数值形式。
+        // 这里使用最小替代物，因为真正的二进制编解码器（postcard/bincode）不是本 crate 的依赖
+        // （见 docs/09-open-decisions.md 的 OPEN-19）。
         let raw: u128 = id.raw();
         let binary = <EntityId as serde::Deserialize>::deserialize(RawNumber::wide(raw));
         assert_eq!(binary.expect("binary id"), id);
@@ -843,7 +833,7 @@ mod tests {
         let unknown = <EntityKind as serde::Deserialize>::deserialize(RawNumber::narrow(17));
         assert!(unknown.is_err(), "unknown kind code must be rejected");
 
-        // A human readable deserialiser must not accept the numeric form.
+        // 人类可读反序列化器不得接受数值形式。
         assert!(serde_json::from_str::<EntityId>("5316911983139663491615228241121378305").is_err());
         assert!(serde_json::from_str::<EntityKind>("4").is_err());
     }

@@ -1,54 +1,54 @@
-//! Wars, battles, casualties and peace: the fact layer behind [`crate::systems::war_system`]
+//! 战争、战役、伤亡与和平：[`crate::systems::war_system`] 背后的事实层
 //! (CAP-068).
 //!
-//! # The old engine, ported
+//! # 移植自旧引擎
 //!
-//! `military/WarEngine.ts` kept an `activeWars` array, rolled a battle per war per game day
-//! (`BATTLE_TRIGGER_PROB = 0.3`), graded the war by the sum of both powers
-//! (`>= 140` total, `>= 80` limited, else a border clash), rolled two strengths at
-//! `0.7..=1.3`, moved `power` by `+2..5` / `-5..15`, killed 10–20% of both sides' soldier NPCs,
-//! gave the loser's places a 30% chance to change hands, sent long wars toward a negotiated peace
-//! (`WAR_FATIGUE_MIN_DAYS = 30`, `WAR_FATIGUE_PEACE_PROB = 0.08`), and wrote every step through
+//! `military/WarEngine.ts` 持有一个 `activeWars` 数组，每场战争每个游戏日掷一次战役
+//! （`BATTLE_TRIGGER_PROB = 0.3`），按双方实力之和给战争定级
+//! （总计 `>= 140`、`>= 80` 为有限战争，否则为边境冲突），掷出两个强度
+//! `0.7..=1.3`，让 `power` 变动 `+2..5` / `-5..15`，杀死双方士兵 NPC 的 10–20%，
+//! 给败方的地点 30% 的易手概率，让长期战争走向和谈
+//! （`WAR_FATIGUE_MIN_DAYS = 30`、`WAR_FATIGUE_PEACE_PROB = 0.08`），并把每一步都
 //! `recordNarrative`.
 //!
-//! # What this port keeps, and what it had to drop
+//! # 本移植保留了什么，又不得不舍弃什么
 //!
-//! Kept: the per-day trigger, the three intensity grades, the rolled strengths, the casualty
-//! probability, the war-fatigue peace, and the two records (a war and a battle) with fixed-width
+//! 保留：按日触发、三档强度、掷出的强度、伤亡
+//! 概率、战争疲劳带来的和平，以及两条记录（一场战争与一场战役），采用定宽
 //! payloads.
 //!
-//! Dropped, with the reason stated rather than invented:
+//! 舍弃之处均写明理由，而非凭空编造：
 //!
-//! * **`power` as a field.** There is no `faction.power`. Standing is
-//!   [`crate::politics::power_score`], so a war's intensity is the sum of two derived standings
-//!   ([`crate::military::combined_power`]) and a battle's strengths are
-//!   [`crate::military::army_strength`]. Nothing adjusts `power` after a battle — that would need a
+//! * **作为字段的 `power`。** 不存在 `faction.power`。实力地位是
+//!   [`crate::politics::power_score`]，因此战争强度是两个推导出的实力地位之和
+//!   （[`crate::military::combined_power`]），战役的强度则是
+//!   [`crate::military::army_strength`]。战役之后不会调整 `power`——那需要一个新的
 //!   field.
-//! * **`controlledByFaction`.** [`crate::state::Location`] has no owner, so `TERRITORY_CHANGE_PROB`
-//!   has nowhere to write. A siege is recorded as a battle at a place with `siege: true` and its
-//!   outcome, which is what a reader can act on.
-//! * **`loc.population` war losses.** Population is [`crate::state::Society::beings`], so a battle
-//!   kills named beings (the lowest identifiers of the loser's faction, up to
-//!   [`crate::military::MAX_CASUALTIES_PER_BATTLE`]) instead of scaling a number. The dead are killed
-//!   with [`crate::change::Mutation::SetBeingAlive`] and get their own `being.died` fact, so the
-//!   death count in the tick digest still agrees with the alive count.
-//! * **`military.totalStrength`.** [`crate::military::army_strength`] is the census multiplied by
-//!   the world's equipment level.
+//! * **`controlledByFaction`。** [`crate::state::Location`] 没有归属，因此 `TERRITORY_CHANGE_PROB`
+//!   无处可写。围城被记录为该地点上 `siege: true` 的一场战役及其
+//!   结果，这才是读者能据以行动的东西。
+//! * **`loc.population` 的战争损失。** 人口即 [`crate::state::Society::beings`]，因此一场战役
+//!   杀死具名的 being（败方阵营中 id 最小者，最多
+//!   [`crate::military::MAX_CASUALTIES_PER_BATTLE`]），而不是去缩放一个数字。死者由
+//!   [`crate::change::Mutation::SetBeingAlive`] 杀死，并获得各自的 `being.died` 事实，因此
+//!   tick 摘要中的死亡数仍与存活数一致。
+//! * **`military.totalStrength`。** [`crate::military::army_strength`] 即人口普查数乘以
+//!   该世界的装备水平。
 //!
-//! # Two invariants the fold carries
+//! # fold 承载的两条不变量
 //!
-//! * **A war's pair is ordered.** [`crate::military::pair_key`] puts the lower identifier first, so
-//!   "is there a war between these two" is one lookup and a declaration cannot be made twice under
-//!   two spellings.
-//! * **A battle needs a war.** [`WarLedger::is_at_war`] gates every battle write, so a battle fact
-//!   without a live war cannot be folded into history — [`Battle::from_event`] cannot prove it,
-//!   but the system cannot produce it.
+//! * **战争的一对阵营是有序的。** [`crate::military::pair_key`] 把较小的标识符放在前面，因此
+//!   “这两者之间是否存在战争”只需一次查询，宣战也不会以
+//!   两种写法重复作出。
+//! * **战役必须先有战争。** [`WarLedger::is_at_war`] 把关每一次战役写入，因此没有
+//!   存活战争的战役事实无法 fold 进历史——[`Battle::from_event`] 无法证明它，
+//!   但系统也产生不了它。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no [`std::collections::HashMap`]. Pairs are visited in `(low, high)` order,
-//! every loop is capped, and every roll comes from the owning system's stream keyed on the pair's
-//! lower identifier.
+//! 没有时钟、没有浮点、没有 [`std::collections::HashMap`]。阵营对按 `(low, high)` 顺序遍历，
+//! 每个循环都有上界，每次掷骰都来自所属系统的流，以该对中
+//! 较小的标识符为键。
 
 use std::collections::BTreeMap;
 
@@ -57,97 +57,97 @@ use world_domain::{EntityId, EventEnvelope};
 use crate::military::{half, pairing_at, word4};
 use crate::state::WorldState;
 
-/// Fact kind: two factions are at war.
+/// 事实类型：两个阵营处于战争状态。
 pub const EVENT_KIND_WAR: &str = "military.war";
-/// Fact kind: a battle was fought.
+/// 事实类型：发生过一场战役。
 pub const EVENT_KIND_BATTLE: &str = "military.battle";
-/// Fact kind: a war ended.
+/// 事实类型：一场战争结束了。
 pub const EVENT_KIND_PEACE: &str = "military.peace";
 
-/// `military.war` payload: `pair.low(16) pair.high(16) day(4) cause(1) = 37`.
+/// `military.war` payload 布局：`pair.low(16) pair.high(16) day(4) cause(1) = 37`。
 pub const WAR_LEN: usize = 16 + 16 + 4 + 1;
 
-/// `military.battle` payload:
+/// `military.battle` payload 布局：
 /// `pair.low(16) pair.high(16) day(4) intensity(1) winner(1) siege(1) attacker(4) defender(4) casualties(1) = 48`.
 pub const BATTLE_LEN: usize = 16 + 16 + 4 + 1 + 1 + 1 + 4 + 4 + 1;
 
-/// `military.peace` payload: `pair.low(16) pair.high(16) day(4) days(2) = 38`.
+/// `military.peace` payload 布局：`pair.low(16) pair.high(16) day(4) days(2) = 38`。
 pub const PEACE_LEN: usize = 16 + 16 + 4 + 2;
 
-/// The chance one active war fights a battle on a game day, in basis points (`3_000` = 30%).
+/// 一场进行中的战争在一个游戏日打一仗的概率，以 basis points 计（`3_000` = 30%）。
 pub const BATTLE_TRIGGER_PROBABILITY_BP: i32 = 3_000;
 
-/// The combined standing at or above which a war is total (`140` in the old engine).
+/// 合计实力地位达到或高于此值时，战争为全面战争（旧引擎中为 `140`）。
 pub const TOTAL_WAR_THRESHOLD: u16 = 140;
 
-/// The combined standing at or above which a war is limited (`80` in the old engine).
+/// 合计实力地位达到或高于此值时，战争为有限战争（旧引擎中为 `80`）。
 pub const LIMITED_WAR_THRESHOLD: u16 = 80;
 
-/// A war older than this many local days may end in a negotiated peace.
+/// 战争超过这么多本地日后，可能以和谈结束。
 pub const WAR_FATIGUE_MIN_DAYS: u32 = 30;
 
-/// The daily chance a fatigued war ends in peace, in basis points (`800` = 8%).
+/// 疲惫的战争每日以和平结束的概率，以 basis points 计（`800` = 8%）。
 pub const WAR_FATIGUE_PEACE_PROBABILITY_BP: i32 = 800;
 
-/// The soldier death probability band, in basis points (`1_000..=2_000` = 10–20%).
+/// 士兵死亡概率区间，以 basis points 计（`1_000..=2_000` = 10–20%）。
 pub const SOLDIER_DEATH_PROBABILITY_MIN_BP: i32 = 1_000;
 
-/// The top of the soldier death probability band.
+/// 士兵死亡概率区间的上限。
 pub const SOLDIER_DEATH_PROBABILITY_MAX_BP: i32 = 2_000;
 
-/// The attacker-to-defender strength ratio a siege requires (`1.5` in the old engine).
+/// 发起围城所需的攻守强度比（旧引擎中为 `1.5`）。
 pub const SIEGE_ATTACKER_RATIO_BP: i32 = 15_000;
 
-/// The fact kind of a war declaration.
+/// 宣战的事实类型。
 ///
 /// # Errors
 ///
-/// See [`EVENT_KIND_WAR`].
+/// 参见 [`EVENT_KIND_WAR`]。
 pub fn war_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_WAR)
 }
 
-/// The fact kind of a battle.
+/// 战役的事实类型。
 ///
 /// # Errors
 ///
-/// See [`EVENT_KIND_BATTLE`].
+/// 参见 [`EVENT_KIND_BATTLE`]。
 pub fn battle_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_BATTLE)
 }
 
-/// The fact kind of a peace.
+/// 和平的事实类型。
 ///
 /// # Errors
 ///
-/// See [`EVENT_KIND_PEACE`].
+/// 参见 [`EVENT_KIND_PEACE`]。
 pub fn peace_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_PEACE)
 }
 
-/// The share of a faction that actually fields, in basis points: a tenth.
+/// 一个阵营实际出战的份额，以 basis points 计：十分之一。
 ///
-/// The old engine kept `soldier` NPCs apart from the population and killed 10–20% of the
-/// *soldiers*. This world has no soldiers, so the same intent is expressed as a share of the
-/// faction's members: a tenth fights, and a fraction of that tenth dies. Without this share a
-/// battle between two hundred-member factions would kill near a hundred beings, which is not what
-/// "10–20% of the soldier NPCs" ever meant.
+/// 旧引擎把 `soldier` NPC 与人口分列，并杀死其中 10–20% 的
+/// *士兵*。本世界没有士兵，因此同样的意图表达为阵营成员的
+/// 一个份额：十分之一出战，其中一部分死亡。没有这个份额，
+/// 两个各两百人的阵营之间的一场战役会杀死近百个 being，这从来不是
+/// “士兵 NPC 的 10–20%”的意思。
 pub const FIELDED_SHARE_BP: i32 = 1_000;
 
-/// The fewest living members a faction needs to keep fighting.
+/// 一个阵营继续作战所需的最少存活成员数。
 ///
-/// A house with one member left cannot field an army, so a war it is in ends in a peace. This is
-/// the port's only war ending that does not need a `power` field: the census is the army, and a
-/// census of one is not an army.
+/// 只剩一名成员的家族无法拉起军队，因此它所参与的战争以和平结束。这是
+/// 本移植中唯一不依赖 `power` 字段的战争终结方式：人口普查就是军队，而
+/// 普查数为一时并不算军队。
 pub const WAR_MIN_MEMBERS: u32 = 2;
 
-/// How many beings one battle kills, from the loser's census, its intensity and a rolled share.
+/// 一场战役杀死多少 being，取决于败方人口普查数、其强度与掷出的份额。
 ///
-/// Three factors, exactly like the old engine: the fielded tenth
-/// ([`FIELDED_SHARE_BP`]), the intensity multiplier ([`WarIntensity::casualty_scale_bp`]), and the
-/// rolled 10–20% death rate. A battle that rounds to nothing still kills one being — a battle with
-/// no casualty is not a battle, it is a parade — and no battle kills more than
-/// [`crate::military::MAX_CASUALTIES_PER_BATTLE`], which is what keeps one afternoon from emptying a
+/// 三个因子，与旧引擎完全一致：出战的十分之一
+/// （[`FIELDED_SHARE_BP`]）、强度倍率（[`WarIntensity::casualty_scale_bp`]），以及
+/// 掷出的 10–20% 死亡率。折算后为零的战役仍会杀死一个 being——
+/// 没有伤亡的战役不是战役，而是阅兵——并且任何战役杀死的数量不得超过
+/// [`crate::military::MAX_CASUALTIES_PER_BATTLE`]，这正是防止一个下午就清空
 /// world.
 #[must_use]
 pub fn casualties_for(members: u32, scale_bp: i32, share_bp: i32) -> u8 {
@@ -165,22 +165,22 @@ pub fn casualties_for(members: u32, scale_bp: i32, share_bp: i32) -> u8 {
     u8::try_from(killed).unwrap_or(1)
 }
 
-/// Why a war started.
+/// 战争为何开始。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum WarCause {
-    /// Neither side had a reason beyond proximity — the old engine's default.
+    /// 双方除相邻之外别无理由——旧引擎的默认值。
     #[default]
     Border = 0,
-    /// One side's standing had grown past the other's patience.
+    /// 一方的实力地位增长超出了另一方的容忍。
     Ambition = 1,
-    /// The two sides were already hostile on the relation curve.
+    /// 双方在关系曲线上本已敌对。
     Grievance = 2,
-    /// A dynasty that fell left a successor with a war to finish.
+    /// 一个覆灭的王朝留下了有待结束战争的继承者。
     Succession = 3,
 }
 
 impl WarCause {
-    /// Every cause, in code order.
+    /// 全部成因，按编码顺序。
     pub const ALL: [Self; 4] = [
         Self::Border,
         Self::Ambition,
@@ -188,13 +188,13 @@ impl WarCause {
         Self::Succession,
     ];
 
-    /// The stable numeric code.
+    /// 稳定的数字编码。
     #[must_use]
     pub const fn code(self) -> u8 {
         self as u8
     }
 
-    /// The cause for a code, or `None` when the code is not one of the four.
+    /// 编码对应的成因；若该编码不属于这四种则返回 `None`。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -206,7 +206,7 @@ impl WarCause {
         }
     }
 
-    /// The stable text name.
+    /// 稳定的文本名。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -218,29 +218,29 @@ impl WarCause {
     }
 }
 
-/// How hard a war is fought: the old engine's three grades by combined power.
+/// 战争的激烈程度：旧引擎按合计实力划分的三档。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum WarIntensity {
-    /// Under eighty combined points: a clash at the border.
+    /// 合计八十分以下：边境上的一场冲突。
     #[default]
     Border = 0,
-    /// Eighty or more: a regional war.
+    /// 八十分及以上：一场区域战争。
     Limited = 1,
-    /// A hundred and forty or more: everything both sides have.
+    /// 一百四十分及以上：双方倾其所有。
     Total = 2,
 }
 
 impl WarIntensity {
-    /// Every intensity, in code order.
+    /// 全部强度，按编码顺序。
     pub const ALL: [Self; 3] = [Self::Border, Self::Limited, Self::Total];
 
-    /// The stable numeric code.
+    /// 稳定的数字编码。
     #[must_use]
     pub const fn code(self) -> u8 {
         self as u8
     }
 
-    /// The intensity for a code, or `None` when the code is not one of the three.
+    /// 编码对应的强度；若该编码不属于这三种则返回 `None`。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -251,7 +251,7 @@ impl WarIntensity {
         }
     }
 
-    /// The stable text name.
+    /// 稳定的文本名。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -261,7 +261,7 @@ impl WarIntensity {
         }
     }
 
-    /// The grade of a combined standing: the old `classifyWarIntensity` rule, unchanged.
+    /// 合计实力地位的档位：旧 `classifyWarIntensity` 规则，原样不变。
     #[must_use]
     pub const fn of(combined: u16) -> Self {
         if combined >= TOTAL_WAR_THRESHOLD {
@@ -273,7 +273,7 @@ impl WarIntensity {
         }
     }
 
-    /// The casualty multiplier as a fraction of `BP_SCALE`: 0.6 / 1.0 / 1.5, in integers.
+    /// 伤亡倍率，以 `BP_SCALE` 的比例表示：0.6 / 1.0 / 1.5，均为整数。
     #[must_use]
     pub const fn casualty_scale_bp(self) -> i32 {
         match self {
@@ -284,22 +284,22 @@ impl WarIntensity {
     }
 }
 
-/// The two factions of a war, in `(lower, higher)` identifier order.
+/// 一场战争的两个阵营，按标识符 `(lower, higher)` 顺序排列。
 pub type WarPair = (EntityId, EntityId);
 
-/// The declaration of a war that has not ended.
+/// 一场尚未结束的战争的宣战记录。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct War {
-    /// The pair, in identifier order.
+    /// 按标识符顺序排列的阵营对。
     pub pair: WarPair,
-    /// The local day the war started.
+    /// 战争开始的本地日。
     pub day: u32,
-    /// Why it started.
+    /// 它为何开始。
     pub cause: WarCause,
 }
 
 impl War {
-    /// Encode the declaration as its fixed-width payload.
+    /// 把宣战记录编码为其定宽 payload。
     #[must_use]
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(WAR_LEN);
@@ -310,11 +310,11 @@ impl War {
         payload
     }
 
-    /// Decode a declaration from a committed fact, or `None` when it is not one.
+    /// 从已提交事实解码宣战记录；若不是则返回 `None`。
     ///
-    /// Refuses a self-pair, a non-faction identifier, an unknown cause and a payload of the wrong
-    /// length: a war between a faction and itself is not a war, and a fact that cannot be folded
-    /// must not enter the fold.
+    /// 拒绝自配对、非阵营标识符、未知成因以及长度错误的
+    /// payload：一个阵营与自身之间的战争不是战争，无法 fold 的
+    /// 事实也绝不能进入 fold。
     #[must_use]
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if !crate::military::event_matches(event, EVENT_KIND_WAR, WAR_LEN) {
@@ -326,36 +326,36 @@ impl War {
         Some(Self { pair, day, cause })
     }
 
-    /// Whether the war involves `faction`.
+    /// 该战争是否涉及 `faction`。
     #[must_use]
     pub fn involves(&self, faction: EntityId) -> bool {
         self.pair.0 == faction || self.pair.1 == faction
     }
 }
 
-/// One battle fought between two factions.
+/// 两个阵营之间打过的一场战役。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Battle {
-    /// The pair, in identifier order.
+    /// 按标识符顺序排列的阵营对。
     pub pair: WarPair,
-    /// The local day the battle was fought.
+    /// 战役发生的本地日。
     pub day: u32,
-    /// How hard it was fought.
+    /// 战斗的激烈程度。
     pub intensity: WarIntensity,
-    /// Whether the lower-identifier faction won.
+    /// 标识符较小的阵营是否获胜。
     pub low_won: bool,
-    /// Whether the fight was an assault on a defended place.
+    /// 这场战斗是否是对设防地点的进攻。
     pub siege: bool,
-    /// The attacker's rolled strength.
+    /// 攻方掷出的强度。
     pub attacker: u32,
-    /// The defender's rolled strength.
+    /// 守方掷出的强度。
     pub defender: u32,
-    /// How many beings the battle killed.
+    /// 战役杀死了多少 being。
     pub casualties: u8,
 }
 
 impl Battle {
-    /// Encode the battle as its fixed-width payload.
+    /// 把战役编码为其定宽 payload。
     #[must_use]
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(BATTLE_LEN);
@@ -371,10 +371,10 @@ impl Battle {
         payload
     }
 
-    /// Decode a battle from a committed fact, or `None` when it is not one.
+    /// 从已提交事实解码战役；若不是则返回 `None`。
     ///
-    /// Refuses a self-pair, an unknown intensity, a flag that is neither `0` nor `1`, a casualty
-    /// count outside `0..=255` — which the byte cannot express — and a payload of the wrong length.
+    /// 拒绝自配对、未知强度、既非 `0` 也非 `1` 的标志位，以及
+    /// 超出 `0..=255` 的伤亡计数——字节本身无法表达——还有长度错误的 payload。
     #[must_use]
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if !crate::military::event_matches(event, EVENT_KIND_BATTLE, BATTLE_LEN) {
@@ -401,7 +401,7 @@ impl Battle {
         })
     }
 
-    /// The faction that won.
+    /// 获胜的阵营。
     #[must_use]
     pub fn winner(&self) -> EntityId {
         if self.low_won {
@@ -411,7 +411,7 @@ impl Battle {
         }
     }
 
-    /// The faction that lost.
+    /// 落败的阵营。
     #[must_use]
     pub fn loser(&self) -> EntityId {
         if self.low_won {
@@ -421,13 +421,13 @@ impl Battle {
         }
     }
 
-    /// Whether the defeat was overwhelming: the loser fielded less than half the winner.
+    /// 这次失败是否具有压倒性：败方投入的不到胜方的一半。
     ///
-    /// This is the old engine's `isCataclysmic`, restated because the original compared the loser's
-    /// *remaining* strength against its losses and so could never cross a half. There are no soldier
-    /// counts here, so the ratio is taken between the two rolled strengths: a battle where the loser
-    /// brought less than half of what the winner brought is a rout, and one where both sides were
-    /// evenly matched is not, whatever the final casualty count.
+    /// 这是旧引擎的 `isCataclysmic`，之所以重述，是因为原版拿败方的
+    /// *剩余*实力与其损失相比，因而永远跨不过一半。这里没有士兵
+    /// 计数，所以比例取两次掷出的强度之比：败方
+    /// 败方带来的不足胜方带来的一半即为溃败，而双方势均力敌的战役则不是，
+    /// 无论最终伤亡数如何。
     #[must_use]
     pub fn is_cataclysmic(&self) -> bool {
         let (winner, loser) = if self.low_won {
@@ -442,19 +442,19 @@ impl Battle {
     }
 }
 
-/// The end of a war.
+/// 一场战争的结束。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Peace {
-    /// The pair, in identifier order.
+    /// 按标识符顺序排列的阵营对。
     pub pair: WarPair,
-    /// The local day the war ended.
+    /// 战争结束的本地日。
     pub day: u32,
-    /// How many local days the war lasted.
+    /// 战争持续了多少本地日。
     pub days: u16,
 }
 
 impl Peace {
-    /// Encode the end of a war as its fixed-width payload.
+    /// 把战争的结束编码为其定宽 payload。
     #[must_use]
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(PEACE_LEN);
@@ -465,7 +465,7 @@ impl Peace {
         payload
     }
 
-    /// Decode the end of a war from a committed fact, or `None` when it is not one.
+    /// 从已提交事实解码战争的结束；若不是则返回 `None`。
     #[must_use]
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if !crate::military::event_matches(event, EVENT_KIND_PEACE, PEACE_LEN) {
@@ -479,7 +479,7 @@ impl Peace {
     }
 }
 
-/// Decode a `0`/`1` byte as a flag, refusing anything else.
+/// 把 `0`/`1` 字节解码为标志位，拒绝任何其他取值。
 fn flag(byte: u8) -> Option<bool> {
     match byte {
         0 => Some(false),
@@ -488,59 +488,59 @@ fn flag(byte: u8) -> Option<bool> {
     }
 }
 
-/// How many live-war facts a ledger keeps. Wars that ended keep their history for this long.
+/// 一个账本保留多少条存活战争事实。已结束的战争按此长度保留其历史。
 pub const MAX_WARS: usize = 64;
 
-/// How many battle facts a ledger keeps, newest first.
+/// 一个账本保留多少条战役事实，最新在前。
 pub const MAX_BATTLES: usize = 512;
 
-/// How many peace facts a ledger keeps, newest first.
+/// 一个账本保留多少条和平事实，最新在前。
 pub const MAX_PEACES: usize = 128;
 
-/// Wars, battles and peaces folded out of the committed log.
+/// 从已提交日志 fold 出的战争、战役与和平。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct WarLedger {
     wars: Vec<War>,
     battles: Vec<Battle>,
     peaces: Vec<Peace>,
-    /// Every pair that has declared a war, whether or not it has ended.
+    /// 所有已宣战过的阵营对，无论是否已经结束。
     declared: BTreeMap<WarPair, u32>,
 }
 
 impl WarLedger {
-    /// Every live war, in declaration order.
+    /// 全部进行中的战争，按宣战顺序排列。
     #[must_use]
     pub fn wars(&self) -> &[War] {
         &self.wars
     }
 
-    /// Every battle the log still carries, newest last.
+    /// 日志仍保留的全部战役，最新的在最后。
     #[must_use]
     pub fn battles(&self) -> &[Battle] {
         &self.battles
     }
 
-    /// Every peace the log still carries, newest last.
+    /// 日志仍保留的全部和平，最新的在最后。
     #[must_use]
     pub fn peaces(&self) -> &[Peace] {
         &self.peaces
     }
 
-    /// Whether the pair is at war today.
+    /// 该阵营对今天是否处于战争状态。
     #[must_use]
     pub fn is_at_war(&self, low: EntityId, high: EntityId) -> bool {
         let pair = crate::military::pair_key(low, high);
         self.wars.iter().any(|war| war.pair == pair)
     }
 
-    /// The live war between the pair, if any.
+    /// 该阵营对之间进行中的战争（若有）。
     #[must_use]
     pub fn war_between(&self, low: EntityId, high: EntityId) -> Option<&War> {
         let pair = crate::military::pair_key(low, high);
         self.wars.iter().find(|war| war.pair == pair)
     }
 
-    /// Every live war one faction is fighting, in declaration order.
+    /// 一个阵营正在进行的全部战争，按宣战顺序排列。
     #[must_use]
     pub fn wars_of(&self, faction: EntityId) -> Vec<&War> {
         self.wars
@@ -549,14 +549,14 @@ impl WarLedger {
             .collect()
     }
 
-    /// Whether the pair has ever declared a war.
+    /// 该阵营对是否曾经宣战过。
     #[must_use]
     pub fn ever_declared(&self, low: EntityId, high: EntityId) -> bool {
         self.declared
             .contains_key(&crate::military::pair_key(low, high))
     }
 
-    /// The day the pair first declared war, if it ever did.
+    /// 该阵营对首次宣战的日期（若曾有）。
     #[must_use]
     pub fn first_declaration_day(&self, low: EntityId, high: EntityId) -> Option<u32> {
         self.declared
@@ -564,7 +564,7 @@ impl WarLedger {
             .copied()
     }
 
-    /// The battles one faction has won since `since_day` (inclusive).
+    /// 该阵营自 `since_day`（含）以来赢得的战役。
     #[must_use]
     pub fn victories_of(&self, faction: EntityId, since_day: u32) -> usize {
         self.battles
@@ -573,7 +573,7 @@ impl WarLedger {
             .count()
     }
 
-    /// The battles one faction has lost since `since_day` (inclusive).
+    /// 该阵营自 `since_day`（含）以来输掉的战役。
     #[must_use]
     pub fn defeats_of(&self, faction: EntityId, since_day: u32) -> usize {
         self.battles
@@ -582,7 +582,7 @@ impl WarLedger {
             .count()
     }
 
-    /// How many beings the faction has lost to battles since `since_day` (inclusive).
+    /// 该阵营自 `since_day`（含）以来在战役中损失了多少 being。
     #[must_use]
     pub fn casualties_of(&self, faction: EntityId, since_day: u32) -> u32 {
         self.battles
@@ -592,17 +592,17 @@ impl WarLedger {
             .sum()
     }
 
-    /// How many sieges the faction has taken part in.
+    /// 该阵营参与过多少次围城。
     #[must_use]
     pub fn sieges(&self) -> usize {
         self.battles.iter().filter(|battle| battle.siege).count()
     }
 
-    /// Fold the ledger out of the committed log.
+    /// 从已提交日志 fold 出该账本。
     #[must_use]
     pub fn fold(state: &WorldState) -> Self {
         let mut ledger = Self::default();
-        for event in &state.narrative.events {
+        for event in state.narrative.folded_events() {
             if let Some(war) = War::from_event(event) {
                 ledger.declared.entry(war.pair).or_insert(war.day);
                 ledger.push_war(war);
@@ -709,7 +709,7 @@ mod tests {
         assert!(war.involves(faction(1)));
         assert!(!war.involves(faction(3)));
 
-        // A faction cannot declare war on itself.
+        // 一个阵营不能对自己宣战。
         let mut same = war.to_payload();
         let low = same[0..16].to_vec();
         same[16..32].copy_from_slice(&low);
@@ -736,7 +736,7 @@ mod tests {
         assert_eq!(Battle::from_event(&event), Some(battle));
         assert_eq!(battle.winner(), pair.0);
         assert_eq!(battle.loser(), pair.1);
-        // The loser brought less than half: a rout.
+        // 败方带来的不到一半：一场溃败。
         assert!(battle.is_cataclysmic());
 
         let even = Battle {
@@ -844,7 +844,7 @@ mod tests {
         assert_eq!(ledger.first_declaration_day(low, high), Some(40));
         assert_eq!(ledger.wars_of(low).len(), 1);
 
-        // A peace ends the war but leaves the history.
+        // 和平结束战争，但留下历史。
         state.narrative.events.push(envelope(
             EVENT_KIND_PEACE,
             3,
@@ -893,12 +893,12 @@ mod tests {
 
     #[test]
     fn a_battle_kills_a_fraction_of_a_tenth_of_the_loser() {
-        // Fifty beings field five, of whom a border battle kills one: the floor, not zero.
+        // 五十个 being 出战五个，其中一场边境战役杀死一个：是下限，不是零。
         assert_eq!(
             casualties_for(50, WarIntensity::Border.casualty_scale_bp(), 1_500),
             1
         );
-        // A total war over five hundred beings kills the cap and no more.
+        // 五百多个 being 的全面战争杀死上限数，不会更多。
         assert_eq!(
             usize::from(casualties_for(
                 500,
@@ -907,12 +907,12 @@ mod tests {
             )),
             crate::military::MAX_CASUALTIES_PER_BATTLE
         );
-        // No census, no casualties.
+        // 没有普查，就没有伤亡。
         assert_eq!(
             casualties_for(0, WarIntensity::Total.casualty_scale_bp(), 2_000),
             0
         );
-        // The result is monotone in the census, so a bigger faction never loses fewer.
+        // 结果随普查数单调，因此更大的阵营绝不会损失更少。
         let mut previous = 0;
         for members in [0u32, 1, 10, 50, 100, 200, 500] {
             let killed = casualties_for(members, WarIntensity::Limited.casualty_scale_bp(), 1_500);
@@ -926,8 +926,8 @@ mod tests {
 
     #[test]
     fn a_tie_goes_to_the_defender_because_low_won_is_strictly_greater() {
-        // The system computes `low_won` as `attacker > defender`, so an even roll leaves the flag
-        // false and the higher identifier — the defender — is the winner.
+        // 系统把 `low_won` 算作 `attacker > defender`，因此平手掷骰会让标志位
+        // 为假，标识符较大的一方——即守方——成为胜者。
         let battle = Battle {
             pair: pair_key(faction(1), faction(2)),
             day: 3,

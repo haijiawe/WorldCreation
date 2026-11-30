@@ -1,52 +1,52 @@
 /**
- * Model download — the caller the fetch path never had.
+ * 模型下载——取回路径从未拥有过的调用方。
  *
- * `crates/model-client` already downloads, resumes, verifies and installs model
- * files, and every one of those steps is tested. What did not exist was a way for
- * a person to *start* one from the studio: no IPC command, no panel, nothing in
- * `apps/studio` touching `ModelFetcher::fetch`. This file is the panel half of
- * that missing caller. The command half (`model_download`, `model_download_status`,
- * `model_download_cancel`) is wired by whoever owns `src-tauri/src/lib.rs`.
+ * `crates/model-client` 已经能下载、续传、校验并安装模型
+ * 文件，且其中每一步都有测试。原本缺的是让人能从 studio
+ * *启动*其中一次的方式：没有 IPC 命令、没有面板，`apps/studio` 里也没有
+ * 任何东西碰 `ModelFetcher::fetch`。本文件就是那个缺失调用方的面板部分。
+ * 命令部分（`model_download`、`model_download_status`、
+ * `model_download_cancel`）由 `src-tauri/src/lib.rs` 的拥有者接线。
  *
- * # Why progress is polled and not pushed as an event
+ * # 为何进度是轮询而非作为事件推送
  *
- * The obvious shape is `model_download_progress` events: the host emits, the
- * webview listens. Both alternatives were considered, and polling won for three
- * reasons that are all about failure modes, not taste.
+ * 显而易见的形式是 `model_download_progress` 事件：宿主发出，
+ * webview 监听。两种替代方案都考虑过，轮询因三个
+ * 与失败模式（而非口味）有关的理由胜出。
  *
- * 1. **One seam.** Every other panel in this app talks to the host through one
- *    injected `*Client` interface built on `invoke` (`transfer`, `ai`, `cards`).
- *    `listen()` is a different module from `@tauri-apps/api` and needs an event
- *    capability in `capabilities/*.json`; a polled status needs neither, so this
- *    panel's test seam stays a single interface and the test never fakes a
- *    webview event bus.
- * 2. **A poll is state, an event is a delta.** A missed event — the listener
- *    registered after the first emits, the webview reloaded mid-transfer, a
- *    queue that dropped a sample under load — leaves an event-driven bar frozen
- *    forever, and nothing in the UI can tell. A polled status is the whole
- *    truth at the moment it is read, so the next tick repairs any gap by itself.
- *    `FetchProgress` is documented as monotonically non-decreasing within a run,
- *    which is exactly the property that makes re-reading it safe.
- * 3. **Nothing blocks.** A single `invoke` that only resolved when several
- *    gigabytes had landed would leave the webview with no progress at all, and
- *    the cancel button would have nothing to cancel. Every IPC call this panel
- *    makes is short: `model_download` starts the transfer and returns, the poll
- *    reads a snapshot, `model_download_cancel` asks the transfer to stop.
+ * 1. **只有一道接缝。** 本应用的其他每个面板都通过一个注入的
+ *    `*Client` 接口与宿主交流，该接口建立在 `invoke` 上（`transfer`、`ai`、`cards`）。
+ *    `listen()` 是 `@tauri-apps/api` 中的另一个模块，还需要 `capabilities/*.json`
+ *    中的事件能力；轮询状态两者都不需要，因此本
+ *    面板的测试接缝仍是单一接口，测试也从不伪造
+ *    webview 事件总线。
+ * 2. **轮询是状态，事件是增量。** 一次漏掉的事件——监听器
+ *    在首次发出之后才注册、webview 在传输中途被重载、队列在高负载下丢掉一个
+ *    样本——会让事件驱动的进度条永远冻结，而 UI 里没有任何东西能察觉。
+ *    轮询状态在被读取的那一刻就是全部真相，因此下一个 tick 会自行修补任何缺口。
+ *    `FetchProgress` 的文档说明它在一次运行内单调不减，
+ *    这正是让反复读取它变得安全的性质。
+ *    这正是让反复读取它变得安全的性质。
+ * 3. **没有任何东西阻塞。** 一个只在数 GB 数据落地后才
+ *    兑现的 `invoke` 会让 webview 完全看不到进度，
+ *    取消按钮也无物可取消。本面板发出的每次 IPC 调用
+ *    都很短：`model_download` 启动传输后即返回，轮询
+ *    读取一次快照，`model_download_cancel` 请求传输停止。
  *
- * The interval (400 ms) is the cheap end of the trade: fast enough that a
- * percentage counter moves the way a person expects, slow enough that a
- * multi-minute download costs a few hundred small reads rather than a stream.
+ * 间隔（400 ms）是权衡中便宜的一端：快到让进度
+ * 百分比按人们预期的方式移动，慢到让一次多分钟的下载
+ * 只花几百次小读取，而不是一条流。
  *
- * # Why every failure shows a wire code
+ * # 为何每次失败都显示一个 wire code
  *
- * `FetchError::wire_code` and the `CODE_*` constants in `fetch.rs`/`integrity.rs`
- * are this crate's published vocabulary and are pinned by Rust tests, so the
- * panel renders the code the backend sent — `hash_mismatch`, `insufficient_space`,
+ * `FetchError::wire_code` 与 `fetch.rs`/`integrity.rs` 中的 `CODE_*` 常量
+ * 是本 crate 公开的词汇表，并由 Rust 测试钉住，因此
+ * 面板原样渲染后端发来的编码——`hash_mismatch`、`insufficient_space`、
  * `truncated`, `http_status` — instead of flattening all of them into "下载失败".
- * The difference matters: `truncated` is worth retrying, `hash_mismatch` is a
- * refusal and must not be retried blindly, and `insufficient_space` is not a
- * network problem at all. A panel that printed one word for all three would be
- * hiding the one fact the user needs.
+ * 这种差别很要紧：`truncated` 值得重试，`hash_mismatch` 是
+ * 拒绝，绝不能盲目重试，而 `insufficient_space` 根本不是
+ * 网络问题。把三者都印成一个词的面板，会
+ * 藏起用户最需要的那条事实。
  *
  * ---
  *
@@ -99,8 +99,8 @@ export { STALL_SAMPLES } from './useModelDownload';
 export interface ModelDownloadPanelProps {
   readonly client: ModelDownloadClient;
   /**
-   * Poll cadence. Tests pass a small value so a transfer finishes inside a
-   * `waitFor` without fake timers; production leaves the default.
+   * 轮询节奏。测试传入一个小值，使传输在一个
+   * `waitFor` 内完成而无需假定时器；生产环境保留默认值。
    */
   readonly pollIntervalMs?: number;
 }

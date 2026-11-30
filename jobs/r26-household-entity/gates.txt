@@ -1,0 +1,43 @@
+# R26 门禁记录（2026-11-29）
+
+| # | 检查 | 结果 | 证据 |
+|---|---|---|---|
+| 1 | `cargo test -p world-sim birth --jobs 2` | exit 0；lib 26 passed，集成 2/2/6 passed | `test-birth.txt` |
+| 2 | `cargo test -p world-sim applier --jobs 2` | exit 0；4/1/1 passed | `test-applier.txt` |
+| 3 | `cargo test -p world-store --jobs 2` | exit 0；100 lib + 13 + 17 + 2 passed | `test-store.txt` |
+| 4 | `cargo test -p app-api --test projection --jobs 2` | exit 0；26 passed | `test-projection.txt` |
+| 5 | `cargo test -p world-sim --jobs 2` | exit 0；全部段通过 | `test-world-sim.txt` |
+| 6 | `cargo test -p app-api --jobs 2` | exit 0；全部段通过 | `test-app-api.txt` |
+| 7 | 全量 `cargo test --workspace --all-targets --jobs 2 -- --skip the_child_receives_only_the_variables_the_spec_names --test-threads=2` | exit 0；**201 段 / 3,905 passed / 9 ignored / 1 filtered** | `test-all.txt` |
+| 8 | `cargo fmt --all --check` | exit 0 | `fmt.txt`（空输出） |
+| 9 | `cargo clippy --all-targets --all-features --jobs 2 -- -D warnings` | exit 0 | `clippy.txt` |
+| 10 | `just kernel-vectors` | exit 0；50 vectors，schema 28 | `kernel-vectors.txt` |
+| 11 | `just world-golden` | exit 0；234 vectors / 33 worlds | `world-golden.txt` |
+| 12 | `just check-generated`（先 `just generate`） | exit 0；OK | `check-generated.txt`、`generate-contracts.txt` |
+| 13 | `just check-boundaries` / `check-assets` / `check-repo-map` | 三项 exit 0 | `check-boundaries.txt`、`check-assets.txt`、`check-repo-map.txt` |
+| 14 | `just test-population` | exit 0；**165.0 秒**，21 passed；六臂计数/逐地点/粮食/运输不变，只重钉 hash | `test-population.txt` |
+| 15 | `node jobs/grid-audit-v2/verify-grid-audit.mjs` | PASS 15 / FAIL 0；D1=79 / D2=21 / N/A=44 / D3=0 | `grid-audit.txt` |
+
+## 真实世界
+
+| 世界 | 初始 | 一年/1,000 tick | 计数 | 证据 |
+|---|---|---|---|---|
+| 28 人 seed 1 | `926e947b…` / 28 alive / 14 户各 2 人 | `9c5e244b…`（23.21 秒） | 28 alive / 28 being / 0 出生 / 0 死；replay `ticks_compared=8760`、`first_divergence=null` | `world-28/`、`info-28-initial.txt`、`info-28-year1.txt`、`replay-28-year1.txt`、`beings-28.json` |
+| 1000 人 seed 20261129 | `18eaa3c8…` / 1000 alive / 462 户 | `8f11bf47…`（6.46 秒） | 1001 being / 986 alive / 462 户 / 1001 行有摘要 / 0 行户号 0 | `world-1000/`、`info-1000-initial.txt`、`info-1000-1000ticks.txt`、`households-1000.json`、`households-1000-after-1000ticks.txt` |
+
+## 六臂哈希
+
+| 臂 | state_hash | alive / births / deaths |
+|---|---|---|
+| trade_off | `1193e4f1b0964483cb65baac39dd5884a553ebdd95991c39d0a094559c6ac599` | 746 / 0 / 254 |
+| trade_on | `962dfc4c924c90d7765a8b236e0d64334e385d9c12cc027bdec40b3573f1c4ea` | 988 / 0 / 12 |
+| movement_on | `791d0af5dfa3ac2fc2feb32955d10c8a459716769e308bc020c8ff3f0602028f` | 988 / 0 / 12 |
+| world_live | `42d4807ca94f041419e34a97dfccee2ea995ad67760627beb952d7824a155c4d` | 988 / 0 / 12 |
+| forage_only | `ea2a9a3f894d4492a26da176ac503bf1702d914d6dcf7eb000dab57c7fe47cc9` | 988 / 0 / 12 |
+| nature_live | `d000c8ceccb277234319ef0351eb7e5db70b17ffcefe0b9e811602b2a3658eda` | 988 / 0 / 12 |
+
+## 未跑
+
+- `just verify` 全链路：本机 ruff/pnpm 环境限制，未跑。
+- Studio UI：R26 未改 UI，沿用 R24 实测，未在本批复跑。
+- Python 测试：本批未触碰 Python。

@@ -84,6 +84,7 @@ const FROZEN_EXPORTED_TYPES = [
   'AscensionRow',
   'BattleRow',
   'BeingRow',
+  'BirthRow',
   'BuildingRow',
   'CalendarFields',
   'CivilWarRow',
@@ -126,6 +127,7 @@ const FROZEN_EXPORTED_TYPES = [
   'GoodRow',
   'HerdBreedRow',
   'HistoryRequest',
+  'HouseholdSummary',
   'ImportReport',
   'IndustryView',
   'InventionRow',
@@ -345,6 +347,23 @@ describe("generated projection surface (contract §5.3)", () => {
     expect(
       fieldTypesOf("WorldOverviewRow", ["being_count", "alive_count", "location_count"]),
     ).toEqual(["number", "number", "number"]);
+  });
+
+  it("types the R21/R22 birth ledger as a nullable nested row with numeric ages and household", () => {
+    expect(fieldTypesOf("BeingRow", ["birth"])).toEqual(["BirthRow | null"]);
+    expect(fieldTypesOf("BirthRow", ["birth_day", "age_days", "age_years"])).toEqual([
+      "number",
+      "number",
+      "number",
+    ]);
+    expect(fieldTypesOf("BirthRow", ["household_id", "household_size"])).toEqual([
+      "number",
+      "number",
+    ]);
+    expect(fieldTypesOf("BirthRow", ["pillars", "element_counts"])).toEqual([
+      "[string, string, string, string]",
+      "[number, number, number, number, number]",
+    ]);
   });
 
   it("declares next_cursor and projection_hash as explicitly nullable", () => {

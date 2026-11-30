@@ -1,0 +1,10 @@
+    Checking world-store v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-store)
+    Checking world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+    Checking kernel-vectors v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\kernel-vectors)
+    Checking app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
+    Checking perf-baseline v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\performance)
+    Checking fault-harness v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\fault-injection\harness)
+    Checking repo-map v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\repo-map)
+    Checking worldctl v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl)
+    Checking contracts-gen v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\contracts-gen)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 28.15s

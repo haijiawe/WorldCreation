@@ -1,27 +1,27 @@
 /**
- * Batch export of selected character cards.
+ * 对选中角色卡片的批量导出。
  *
- * The panel already renders the card list, so the boxes are ticked there and this
- * block only owns the destination plus the report. That split keeps a batch from
- * inventing a second list of cards: what gets exported is exactly what the list
- * shows as selected.
+ * 面板已经渲染卡片列表，勾选就在那里完成，而本块
+ * 只负责目标位置加报告。这种切分让一次批量不会
+ * 另造一份卡片列表：被导出的恰好就是列表
+ * 显示为已选中的那些。
  *
- * The destination is a **directory**, and the note below says why in the user's
- * words: `export_character_card` publishes a card artifact directory
- * (`card.json` + `manifest.json`), not a single file, and the Rust side refuses
- * to create the parent for you (`crates/app-api/src/export.rs:424`). Each card
- * therefore lands in `<destination>/character-<card_id>/`, the same name the
- * canonical layout uses.
+ * 目标位置是一个**目录**，下面的说明用用户的
+ * 话说清缘由：`export_character_card` 发布的是一个卡片产物目录
+ * （`card.json` + `manifest.json`），而不是单个文件，且 Rust 侧拒绝
+ * 替你创建父目录（`crates/app-api/src/export.rs:424`）。因此每张卡片
+ * 落在 `<destination>/character-<card_id>/`，与规范布局
+ * 所用的名字一致。
  *
- * Nothing here renders a batch as success unless every card exported. A partial
- * batch gets a distinct summary with `data-partial="true"`, an alert naming the
- * cards that did not go, and per-card reasons — never the success line.
+ * 除非每张卡片都导出成功，这里不会把一次批量渲染成成功。部分
+ * 批次会得到带 `data-partial="true"` 的独立摘要、一个点名的警示
+ * 指出哪些卡片没走，以及逐卡原因——绝不给成功行。
  */
 import type { CharacterCardSummary } from './client';
 import { batchSummaryText, failedCardLabels, type CardBatchOutcome } from './cardBatchRunner';
 import type { CardBatchController, CardBatchRefusal } from './useCardBatchExport';
 
-/** The two local refusals, worded for the person looking at the panel. */
+/** 两种本地拒绝，措辞面向正在看面板的人。 */
 export const CARD_BATCH_REFUSAL_TEXT: Readonly<Record<CardBatchRefusal, string>> = {
   'no-selection': '还没勾选任何卡片：先在列表里勾上要导出的卡，一次至少一张。',
   'no-destination':
@@ -30,7 +30,7 @@ export const CARD_BATCH_REFUSAL_TEXT: Readonly<Record<CardBatchRefusal, string>>
 
 export interface CardBatchExportProps {
   readonly batch: CardBatchController;
-  /** The listed cards, for the "how many are readable" count. */
+  /*已列出的卡片，用于“有多少可读”的计数。 */
   readonly cards: readonly CharacterCardSummary[];
 }
 

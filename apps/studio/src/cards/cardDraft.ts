@@ -1,33 +1,33 @@
 /**
- * The draft a card form edits, and the two directions between it and a card.
+ * 卡片表单所编辑的 draft，以及它与卡片之间的两个方向。
  *
- * Why this is its own module: there are two forms now — create (`CardCreateForm`) and forge
- * (`CardEditForm`) — and they are the same form with a different starting point and a different
- * sentence above the button. The values shape, the tag splitting and the draft projection must
- * therefore exist once, or the two forms will drift in exactly the way that makes a forged card
- * differ from a created one for no reason the user can see.
+ * 为什么这是独立模块：现在有两种表单——创建（`CardCreateForm`）与 forge
+ * （`CardEditForm`）——它们是同一张表单，只是起点不同、按钮上方那句话也不同。
+ * 因此取值结构、标签拆分与 draft 投影必须只存在一份，否则
+ * 两种表单就会漂移，使 forge 出的卡片
+ * 与创建出的卡片产生用户看不出理由的差异。
  *
- * Why "forge" rather than "edit": a card id is derived from the card's content
- * (`CharacterCard` is content-addressed), so there is no in-place edit to offer. Changing one
- * character produces a different id, which means a *second* directory next to the first. The UI
- * says that out loud instead of pretending the old card changed.
+ * 为什么叫“forge”而不是“edit”：卡片 id 由卡片内容派生
+ * （`CharacterCard` 是内容寻址的），所以没有就地编辑可提供。改动一个
+ * 字符就会产生不同的 id，也就是在第一个目录旁边又多出*第二个*目录。UI
+ * 把这一点直接说出来，而不是假装旧卡片被改了。
  */
 import type { CharacterCard, CharacterCardDraft } from './client';
 
-/** The two `created_by` words a draft may carry; `values` is derived by the world, never sent. */
+/** 草稿可以携带的两个 `created_by` 词；`values` 由世界派生，从不发送。 */
 export type CreatedBy = 'manual' | 'ai';
 
-/** The form's state: every field as text, including the comma-separated tag line. */
+/** * 表单状态：每个字段都是文本，包括逗号分隔的标签行。 */
 export interface CardCreateValues {
   readonly name: string;
   readonly epithet: string;
   readonly description: string;
-  /** Comma-separated in the field; split, trimmed and de-duplicated before sending. */
+  /** * 字段里用逗号分隔；发送前拆分、去空白并去重。 */
   readonly tags: string;
   readonly createdBy: CreatedBy;
 }
 
-/** A blank form, and the state the create form returns to after a successful write. */
+/** * 空表单，以及创建表单在写入成功后回到的状态。 */
 export const EMPTY_VALUES: CardCreateValues = {
   name: '',
   epithet: '',
@@ -37,11 +37,11 @@ export const EMPTY_VALUES: CardCreateValues = {
 };
 
 /**
- * Splits the tag field the way the host will see it.
+ * 按 host 将看到的样子拆分标签字段。
  *
- * Empty pieces are dropped rather than sent: the host refuses an empty tag
- * (`REASON_CARD_TAG_EMPTY`), and a trailing comma is a typo, not a request. Duplicates are removed
- * because `REASON_CARD_DUPLICATE_TAG` is a refusal the user cannot act on — the field made them.
+ * 空片段会被丢弃而不是发送：host 拒绝空标签
+ * （`REASON_CARD_TAG_EMPTY`），而结尾的逗号是笔误，不是请求。重复项会被去掉，
+ * 因为 `REASON_CARD_DUPLICATE_TAG` 是用户无法应对的拒绝——重复是这个字段造成的。
  */
 export function splitTags(text: string): string[] {
   const seen = new Set<string>();
@@ -58,10 +58,10 @@ export function splitTags(text: string): string[] {
 }
 
 /**
- * Builds the draft, omitting empty optionals rather than sending empty strings.
+ * 构建 draft，空的可选项省略而不是发送空字符串。
  *
- * The host's `CharacterCardDraft` uses `#[serde(default)]` on the optionals and `deny_unknown_fields`
- * on the struct, so a `null` where an `Option` belongs is a decode error rather than "no value".
+ * host 的 `CharacterCardDraft` 对可选项使用 `#[serde(default)]`，对结构体使用 `deny_unknown_fields`，
+ * 所以在本该是 `Option` 的位置写 `null` 是解码错误，而不是“无值”。
  */
 export function draftFrom(values: CardCreateValues, beingId?: string): CharacterCardDraft {
   const tags = splitTags(values.tags);
@@ -76,15 +76,15 @@ export function draftFrom(values: CardCreateValues, beingId?: string): Character
 }
 
 /**
- * The inverse: an existing card's text, loaded into the form.
+ * 反向：把已有卡片的文本载入表单。
  *
- * `created_by` is narrowed to the two words a draft may carry. A `values` card (provenance derived
- * from the world's numbers) has no draft equivalent, so it starts as `manual` and the form says
- * so — silently writing `values` would send a word the host refuses, and silently writing `manual`
- * without a word would misattribute the new card's provenance.
+ * `created_by` 被收窄到 draft 能携带的那两个词。`values` 卡片（provenance 由世界数值派生）
+ * 在 draft 里没有对应项，所以从 `manual` 起步，并让表单说明这一点——
+ * 悄悄写 `values` 会发送 host 拒绝的词，而悄悄写 `manual` 又不作说明，
+ * 会把新卡片的 provenance 归错。
  *
- * Tags are joined with `', '` because that is what `splitTags` trims back off, so loading and
- * saving without changes reproduces the same tag list.
+ * 标签以 `', '` 连接，因为 `splitTags` 拆回来时正是去掉这个分隔，所以载入后
+ * 不改动地保存会还原出同样的标签列表。
  */
 export function valuesFromCard(card: CharacterCard): CardCreateValues {
   return {
@@ -97,10 +97,10 @@ export function valuesFromCard(card: CharacterCard): CardCreateValues {
 }
 
 /**
- * Is this card's provenance one the draft vocabulary can carry?
+ * 这张卡片的 provenance 是否属于 draft 词汇能够携带的那一种？
  *
- * When it is not (`values`), the edit form must say that the choice it shows is a new decision
- * about the *new* card rather than a copy of the old one's provenance.
+ * 当不属于时（`values`），edit 表单必须说明它所显示的选择是对*新*卡片的新决定，
+ * 而不是对旧卡片 provenance 的拷贝。
  */
 export function provenanceIsCarryable(createdBy: string): boolean {
   return createdBy === 'manual' || createdBy === 'ai';

@@ -19,9 +19,9 @@ import { PanelStatus, type StatusView } from './panelStates';
 
 export interface WorldSelectorProps {
   readonly state: StatusView;
-  /** Worlds from the last successful listing. */
+  /** 上一次成功列举得到的世界列表。 */
   readonly worlds: readonly WorldSummary[];
-  /** Currently selected world id, or `null` when none is selectable. */
+  /*当前选中的世界 id；没有可选世界时为 `null`。 */
   readonly selectedId: string | null;
   readonly onSelect: (worldId: string) => void;
   readonly onReload: () => void;

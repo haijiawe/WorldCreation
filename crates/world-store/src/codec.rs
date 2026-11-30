@@ -1,15 +1,15 @@
-//! Payload codecs: the abstraction, its two real implementations, and the frozen default.
+//! 载荷编解码器：抽象接口、两个真实实现，以及冻结的默认实现。
 //!
-//! The snapshot container stores an already-encoded payload plus a codec tag, so the codec only
-//! has to turn `T <-> Vec<u8>` deterministically. Two implementations exist for real
-//! (not for show): both are exercised by the benchmark in `benches/snapshot_bench.rs` and by the
-//! integration tests in `tests/snapshot_container.rs`.
+//! 快照容器保存已编码的载荷加一个编解码器标签，因此编解码器只需
+//! 确定性地完成 `T <-> Vec<u8>` 的转换。有两个真实存在的实现
+//! （不是摆设）：两者都由 `benches/snapshot_bench.rs` 的基准测试和
+//! `tests/snapshot_container.rs` 的集成测试覆盖。
 //!
-//! * [`PostcardCodec`] — `postcard`, schema-driven, no self-describing metadata. **Frozen as the
-//!   snapshot v1 default** (`Codec::DEFAULT`), see `README.md` for the measurement table.
-//! * [`BincodeCodec`] — `bincode`, kept for the **debug/measurement path only**
-//!   ([`Codec::is_debug_only`]). `bincode` is unmaintained upstream (see README), which is one of
-//!   the reasons it is not the default.
+//! * [`PostcardCodec`]——`postcard`，由 schema 驱动，无自描述元数据。**冻结为
+//!   快照 v1 默认实现**（`Codec::DEFAULT`），测量表见 `README.md`。
+//! * [`BincodeCodec`]——`bincode`，仅保留用于**调试/测量路径**
+//!   （[`Codec::is_debug_only`]）。`bincode` 在上游已停止维护（见 README），这也是
+//!   它不作为默认实现的原因之一。
 
 use std::error::Error;
 use std::fmt;
@@ -17,39 +17,39 @@ use std::fmt;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-/// A payload serializer that maps values to deterministic bytes and back.
+/// 把值映射为确定性字节并可反向还原的载荷序列化器。
 ///
-/// The trait is intentionally not object-safe (the methods are generic): callers dispatch through
-/// [`Codec`], which is the runtime tag that actually appears in the file header.
+/// 该 trait 刻意不是对象安全的（方法是泛型的）：调用方通过
+/// [`Codec`] 分发，那才是真正写进文件头的运行时标签。
 pub trait PayloadCodec {
-    /// The tag this implementation writes into the file header.
+    /// 该实现写入文件头的标签。
     fn codec(&self) -> Codec;
 
-    /// Serialize `value` into a fresh byte buffer.
+    /// 把 `value` 序列化到一个新的字节缓冲区。
     fn serialize<T>(&self, value: &T) -> Result<Vec<u8>, CodecError>
     where
         T: Serialize;
 
-    /// Deserialize a complete payload, rejecting trailing bytes.
+    /// 反序列化一个完整载荷，拒绝尾部多余字节。
     fn deserialize<T>(&self, bytes: &[u8]) -> Result<T, CodecError>
     where
         T: DeserializeOwned;
 }
 
-/// `postcard` — schema-driven, compact, no self-describing framing.
+/// `postcard`——schema 驱动、紧凑、无自描述帧。
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PostcardCodec;
 
-/// `bincode` (2.x serde API) — fixed little-endian + variable-int configuration.
+/// `bincode`（2.x serde API）——固定小端 + 变长整数配置。
 #[derive(Debug, Clone, Copy, Default)]
 pub struct BincodeCodec;
 
-/// The bincode configuration this crate pins for measurement.
+/// 本 crate 为测量而固定的 bincode 配置。
 ///
-/// `bincode::config::standard()` is, source-verified in bincode 2.0.1, LittleEndian + Varint +
-/// NoLimit (`Configuration<LittleEndian, Varint, NoLimit>`, see the crate's `src/config.rs`). The
-/// exact byte layout it produces is additionally locked by the golden-byte tests in this module, so
-/// a future bincode release cannot silently change the encoding under us.
+/// 经 bincode 2.0.1 源码核实，`bincode::config::standard()` 是 LittleEndian + Varint +
+/// NoLimit（`Configuration<LittleEndian, Varint, NoLimit>`，见该 crate 的 `src/config.rs`）。其
+/// 产生的精确字节布局还被本模块的 golden 字节测试锁定，因此
+/// 未来的 bincode 版本无法在我们不知情的情况下改变编码。
 const BINCODE_CONFIG: bincode::config::Configuration = bincode::config::standard();
 
 impl PayloadCodec for PostcardCodec {
@@ -123,32 +123,32 @@ impl PayloadCodec for BincodeCodec {
     }
 }
 
-/// Runtime codec tag as stored in the snapshot header (`codec`, one byte).
+/// 快照文件头中保存的运行时编解码器标签（`codec`，一字节）。
 ///
-/// The tag values are part of the on-disk format: never renumber them.
+/// 标签值属于磁盘格式的一部分：绝不要重新编号。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Codec {
-    /// `postcard` — the frozen snapshot v1 default.
+    /// `postcard`——冻结的快照 v1 默认实现。
     Postcard = 1,
-    /// `bincode` — debug/measurement path only.
+    /// `bincode`——仅用于调试/测量路径。
     Bincode = 2,
 }
 
 impl Codec {
-    /// The codec frozen for snapshot format v1. Changing this requires a format decision, not a
-    /// code edit: existing snapshots carry the old tag and must stay readable.
+    /// 为快照格式 v1 冻结的编解码器。改动它需要一次格式决策，而不是一次
+    /// 代码修改：已有快照携带旧标签，必须保持可读。
     pub const DEFAULT: Self = Self::Postcard;
 
-    /// Every codec this build can encode and decode.
+    /// 本构建能编码和解码的所有编解码器。
     pub const ALL: &'static [Self] = &[Self::Postcard, Self::Bincode];
 
-    /// Codec tag written into the header.
+    /// 写入文件头的编解码器标签。
     #[must_use]
     pub fn tag(self) -> u8 {
         self as u8
     }
 
-    /// Decode a header codec tag. Unknown tags are a classified error, not a guess.
+    /// 解码文件头中的编解码器标签。未知标签是已分类错误，而非猜测。
     pub fn from_tag(tag: u8) -> Result<Self, crate::SnapshotError> {
         match tag {
             1 => Ok(Self::Postcard),
@@ -157,7 +157,7 @@ impl Codec {
         }
     }
 
-    /// Stable lowercase name, used in logs, benchmarks and the README table.
+    /// 稳定的小写名称，用于日志、基准测试和 README 表格。
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
@@ -166,13 +166,13 @@ impl Codec {
         }
     }
 
-    /// `true` for codecs that exist only for debugging/measurement, never for committed saves.
+    /// 对仅用于调试/测量、绝不用于已提交保存的编解码器返回 `true`。
     #[must_use]
     pub fn is_debug_only(self) -> bool {
         self != Self::DEFAULT
     }
 
-    /// Serialize `value` with this codec.
+    /// 用该编解码器序列化 `value`。
     pub fn serialize<T>(self, value: &T) -> Result<Vec<u8>, CodecError>
     where
         T: Serialize,
@@ -183,7 +183,7 @@ impl Codec {
         }
     }
 
-    /// Deserialize a complete payload with this codec, rejecting trailing bytes.
+    /// 用该编解码器反序列化完整载荷，拒绝尾部多余字节。
     pub fn deserialize<T>(self, bytes: &[u8]) -> Result<T, CodecError>
     where
         T: DeserializeOwned,
@@ -201,31 +201,31 @@ impl fmt::Display for Codec {
     }
 }
 
-/// Codec-level (de)serialisation failure.
+/// 编解码器层面的（反）序列化失败。
 ///
-/// Kept separate from [`crate::SnapshotError`] because it describes a *value* not fitting the
-/// codec, not a snapshot file being wrong. The container maps decode failures onto `Corrupt`
-/// when it needs to.
+/// 与 [`crate::SnapshotError`] 分开，因为它描述的是某个*值*无法适配
+/// 编解码器，而不是快照文件出错。容器在需要时把解码失败映射为 `Corrupt`
+/// 错误。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CodecError {
-    /// The value could not be turned into bytes.
+    /// 该值无法转换为字节。
     Encode {
-        /// Codec that failed.
+        /// 失败的编解码器。
         codec: Codec,
-        /// Underlying message.
+        /// 底层错误信息。
         detail: String,
     },
-    /// The bytes could not be turned back into a value (or had trailing bytes).
+    /// 这些字节无法还原为值（或带有尾部多余字节）。
     Decode {
-        /// Codec that failed.
+        /// 失败的编解码器。
         codec: Codec,
-        /// Underlying message.
+        /// 底层错误信息。
         detail: String,
     },
 }
 
 impl CodecError {
-    /// Codec that reported the failure.
+    /// 报告该失败的编解码器。
     #[must_use]
     pub fn codec(&self) -> Codec {
         match self {
@@ -262,7 +262,7 @@ mod tests {
         tag: Small,
     }
 
-    /// Declaration order is the encoding order; the variant indices below are the frozen tags.
+    /// 声明顺序即编码顺序；下面的变体索引就是冻结的标签。
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
     enum Small {
         Zero,
@@ -318,7 +318,7 @@ mod tests {
         }
     }
 
-    /// Locks the postcard byte layout: explicit Option tag, explicit enum tag, declaration order.
+    /// 锁定 postcard 字节布局：显式的 Option 标签、显式的枚举标签、声明顺序。
     #[test]
     fn postcard_byte_layout_is_explicit_and_locked() {
         let value = Golden {
@@ -335,7 +335,7 @@ mod tests {
         );
     }
 
-    /// Locks the bincode byte layout under the pinned `standard()` configuration.
+    /// 在固定的 `standard()` 配置下锁定 bincode 字节布局。
     #[test]
     fn bincode_byte_layout_is_explicit_and_locked() {
         let value = Golden {

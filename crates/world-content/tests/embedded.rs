@@ -1,7 +1,6 @@
-//! The pack as committed must load, and must describe the eleven archetypes the
-//! generator knows about. These tests are the build-time guarantee behind
-//! [`world_content::ContentPack::embedded`]: if content is edited without updating
-//! the code (or the reverse), this file fails.
+//! 已提交的内容包必须能载入，而且必须描述生成器认识的那十一个原型。这些测试是
+//! [`world_content::ContentPack::embedded`] 背后的构建期保证：内容改了却没同步改代码（或反过来），
+//! 本文件就会失败。
 
 use std::path::{Path, PathBuf};
 
@@ -10,12 +9,12 @@ use world_content::{
     RULESETS_DOCUMENT, TrophicCode,
 };
 
-/// Directory of the checked-in pack.
+/// 随仓提交的内容包所在目录。
 fn pack_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/content")
 }
 
-/// Reads one document from the checked-in pack.
+/// 从随仓内容包里读一份文档。
 fn read_doc(path: &str) -> Result<String, ContentError> {
     std::fs::read_to_string(pack_root().join(path)).map_err(|error| ContentError::Io {
         path: path.to_owned(),
@@ -32,8 +31,8 @@ fn the_embedded_pack_loads() {
 
 #[test]
 fn the_manifest_matches_the_files_on_disk() {
-    // The loader deliberately does not hash (CI does); this pins that the two
-    // independent checks agree about which files exist and how large they are.
+    // 载入方刻意不做哈希（那是 CI 的事）；这里钉住的是两套独立检查对
+    // 「存在哪些文件、各有多大」的判断一致。
     let manifest: Manifest =
         serde_json::from_str(&read_doc("manifest.json").expect("manifest")).expect("parses");
     assert_eq!(manifest.dataset_version, 1);
@@ -78,15 +77,13 @@ fn the_pack_declares_the_eleven_archetypes() {
 #[test]
 fn the_pack_carries_the_species_and_naming_tables() {
     let pack = ContentPack::embedded().expect("loads");
-    // The catalog size is a data decision, not an implementation detail: it is
-    // pinned so that dropping templates (which starves climate zones) is a
-    // visible change, not a silent one. Expanding it is fine — update the pin
-    // and regenerate `tests/world-golden` in the same commit.
+    // 目录规模是数据决策，不是实现细节：把它钉住，删模板（会让某些气候带没内容可抽）
+    // 才是看得见的变化而不是悄悄发生。扩容没问题 —— 同一次提交里更新这个钉值
+    // 并重新生成 `tests/world-golden`。
     assert_eq!(pack.species_templates().len(), 47);
     assert_eq!(pack.patterns().len(), 13);
 
-    // Ids are referenced by tests and by the world golden; they must be unique
-    // and the original sixteen must survive any expansion.
+    // id 被测试与 `tests/world-golden` 里的世界基准引用；它们必须唯一，且扩容时原来的十六个必须原样保留。
     let mut ids: Vec<&str> = pack
         .species_templates()
         .iter()
@@ -215,8 +212,7 @@ fn the_pack_rejects_a_dataset_version_disagreement() {
 
 #[test]
 fn the_pack_rejects_a_matrix_with_the_wrong_width() {
-    // Dropping one column from the first diet/prey row must be caught, because the
-    // generator indexes that row by prey code.
+    // 从食性/猎物矩阵的第一行删掉一列必须被抓住，因为生成器是按猎物代码索引该行的。
     let error = ContentPack::parse(|path| {
         let text = read_doc(path)?;
         if path == "rules/biosphere.json" {
@@ -239,7 +235,7 @@ fn the_pack_rejects_a_matrix_with_the_wrong_width() {
 
 #[test]
 fn the_pack_rejects_an_unknown_key() {
-    // `deny_unknown_fields` is what makes a content typo a build failure.
+    // 正是 `deny_unknown_fields` 让内容里的笔误变成构建失败。
     let world = read_doc("templates/world.json").expect("world").replacen(
         "\"archetypes\": [",
         "\"archetypes_typo\": [],\n  \"archetypes\": [",
@@ -260,9 +256,8 @@ fn the_pack_rejects_an_unknown_key() {
 fn load_from_dir_agrees_with_the_embedded_pack() {
     let pack = ContentPack::load_from_dir(&pack_root()).expect("the checked-in pack loads");
     let embedded = ContentPack::embedded().expect("loads");
-    // The only field the two loaders are allowed to disagree on is where the bytes came
-    // from: the same documents through a directory are a user pack, through the binary
-    // are the built-in one. Everything the simulator reads must be identical (JOB-0095).
+    // 两个载入方唯一允许意见不一致的字段，是字节从哪来：同样的文档走目录就是用户内容包，
+    // 走二进制就是内置那一份。模拟器读到的其余一切都必须逐位相同（JOB-0095）。
     assert_eq!(pack.content_origin(), world_content::ContentOrigin::User);
     assert_eq!(
         embedded.content_origin(),
@@ -291,8 +286,8 @@ fn a_missing_document_is_an_io_error_not_a_panic() {
 fn the_pack_exposes_the_codes_the_generator_maps() {
     let pack = ContentPack::embedded().expect("loads");
     let rules = pack.biosphere_rules();
-    // The generator maps these code lists onto its own enums positionally, and the
-    // matrices are indexed by that position, so the orders are part of the contract.
+    // 生成器按位置把这几张代码表映射到自己的枚举，矩阵也按这个位置索引，
+    // 所以顺序是契约的一部分。
     assert_eq!(
         rules.habitat_codes,
         vec![
@@ -318,20 +313,16 @@ fn the_pack_exposes_the_codes_the_generator_maps() {
     );
 }
 
-/// Every archetype must be able to name every channel.
+/// 每个原型都必须能点名每一条通道。
 ///
-/// This is the check the pack shipped without, and it caught a real defect: eight
-/// of the eleven archetypes listed no pattern that the faction channel allowed
-/// (`binary_star`, `jungle_world`, `ocean_world`, `realistic_earth`,
-/// `science_fiction` had no faction style at all, and `desert_world`,
-/// `dying_earth`, `ice_world` had no personal-name style), so world generation
-/// refused those worlds with `NoUsablePattern` the first time a layer asked for a
-/// name. The rule is the intersection, not the union: a pattern is usable only
-/// when the channel offers it *and* the archetype allows it.
+/// 这正是内容包当初漏掉的检查，而它抓到过一个真实缺陷：十一个原型里有八个没有列出
+/// 阵营通道允许的任何模式（`binary_star`、`jungle_world`、`ocean_world`、`realistic_earth`、
+/// `science_fiction` 完全没有阵营风格，`desert_world`、`dying_earth`、`ice_world` 没有
+/// 人名风格），于是世界生成在某一层第一次要名字时以 `NoUsablePattern` 拒绝了那些世界。
+/// 规则取交集而不是并集：一个模式只有在通道提供它**并且**原型允许它时才可用。
 ///
-/// Kept as a test rather than a loader check because the loader cannot know the
-/// generator's channel set — but the pack's own channel list is the authority, so
-/// the matrix is checked here, where both sides are visible.
+/// 留作测试而不是载入方检查，是因为载入方无从知道生成器的通道集合 —— 但内容包自己的
+/// 通道列表才是权威，所以这张矩阵在这里检查，此处两边都看得见。
 #[test]
 fn every_archetype_can_name_every_channel() {
     let pack = ContentPack::embedded().expect("loads");
@@ -360,9 +351,8 @@ fn every_archetype_can_name_every_channel() {
     }
 }
 
-/// Every pattern named by the pack must exist, and `used_for` must agree with the
-/// channel lists that name it — a pattern listed for a channel it does not serve
-/// would be silently unreachable.
+/// 内容包点名的每个模式都必须存在，且 `used_for` 必须与点名它的通道列表一致 ——
+/// 某个模式若被列在它并不服务的通道下，就会悄悄变得不可达。
 #[test]
 fn naming_references_are_closed_and_consistent() {
     let pack = ContentPack::embedded().expect("loads");
@@ -395,9 +385,8 @@ fn naming_references_are_closed_and_consistent() {
     }
 }
 
-/// The material-layer tables are part of the pack, and the simulator now reads the
-/// catalogue out of the world instead of out of the binary, so their size and order are
-/// part of the contract: `GoodId` numbers are what a saved world stores.
+/// 物质层的那几张表是内容包的一部分，而模拟器现在是从世界里读目录、而不是从二进制里读，
+/// 所以它们的规模与顺序属于契约：`GoodId` 编号正是存档世界所存的东西。
 #[test]
 fn the_pack_carries_the_material_tables_in_id_order() {
     let pack = ContentPack::embedded().expect("loads");
@@ -458,8 +447,8 @@ fn the_pack_carries_the_material_tables_in_id_order() {
     assert!(material.parcel_area_cap_bp <= 10_000);
 }
 
-/// A crop names the climates it grows in, and those names have to be the climate codes
-/// the biosphere already uses, otherwise a field could be sown where nothing can grow.
+/// 一种作物会点名自己能生长的气候，而这些名字必须是生物圈已经在用的气候代码，
+/// 否则一块地可能被播种到什么都长不出来的地方。
 #[test]
 fn crops_only_name_climates_the_biosphere_knows() {
     let pack = ContentPack::embedded().expect("loads");
@@ -482,8 +471,8 @@ fn crops_only_name_climates_the_biosphere_knows() {
     }
 }
 
-/// Builds the pack from disk with one document rewritten, so a bad table can be fed to the
-/// validator without a second copy of the content on disk.
+/// 从磁盘构建内容包并改写其中一份文档，好把一张坏表喂给校验器，
+/// 而不必在磁盘上放第二份内容。
 fn parse_with(
     path: &str,
     edit: impl Fn(&mut serde_json::Value),
@@ -500,7 +489,7 @@ fn parse_with(
     })
 }
 
-/// A recipe that consumes a good nobody defined would run forever against a missing ledger.
+/// 一条配方若消耗了没人定义过的货物，就会对着不存在的账本永远跑下去。
 #[test]
 fn a_recipe_that_names_a_missing_good_is_refused() {
     let error = parse_with("templates/recipes.json", |document| {
@@ -519,12 +508,11 @@ fn a_recipe_that_names_a_missing_good_is_refused() {
     }
 }
 
-/// A chain that produces a good out of itself would violate conservation, so it is refused
-/// at load time rather than discovered as an infinite run.
+/// 一条自己产出自己的链会违反守恒，所以在载入时就拒绝，而不是等它跑成死循环才发现。
 #[test]
 fn a_recipe_that_feeds_itself_is_refused() {
     let error = parse_with("templates/recipes.json", |document| {
-        // Milling becomes grain -> grain: the grain good is now produced from itself.
+        // 把「磨粉」改成 grain -> grain：谷物现在由它自己产出。
         document["recipes"][0]["inputs"][0]["good"] = serde_json::json!(0);
         document["recipes"][0]["output"]["good"] = serde_json::json!(0);
     })

@@ -1,21 +1,21 @@
 /**
- * Behaviour of the AI sidecar panel (JOB-0005 §4.7) on top of the five-state
- * contract from `docs/07-studio-ui-and-projection.md` §3.
+ * AI sidecar 面板的行为（JOB-0005 §4.7），建立在
+ * `docs/07-studio-ui-and-projection.md` §3 的五状态契约之上。
  *
- * Two rules get most of the attention here:
+ * 这里最受关注的是两条规则：
  *
- * 1. HONEST DEGRADATION — an unavailable model is not a spinner and not a sixth
- *    state: the panel shows the ready status plus an explicit
- *    "AI 不可用，世界仍在推进" banner, because the world genuinely keeps ticking.
+ * 1. 诚实降级——模型不可用既不是转圈，也不是第六种
+ *    状态：面板显示就绪状态，外加一条显式的
+ *    "AI 不可用，世界仍在推进" banner, because the 世界 genuinely keeps ticking.
  *    A number the frozen DTO does not carry is shown as "契约未提供" rather than
  *    invented.
- * 2. ISOLATION — an `ai_status` failure stays inside this panel (its own failure
- *    card), and a failed switch does not even leave the ready state: it rolls
- *    back and shows the code inline. The world page's own panels are asserted to
- *    be untouched in `WorldPage.test.tsx`.
+ * 2. 隔离——`ai_status` 的失败留在这个面板内部（它自己的失败
+ *    卡片），而失败的开关甚至不会离开就绪状态：它回
+ *    滚，并把 code 就地显示。世界页面自己的面板被断言
+ *    在 `WorldPage.test.tsx` 中保持不变。
  *
- * Every test injects an `AiStatusClient`; nothing mocks Tauri and nothing talks
- * to a real IPC bridge.
+ * 每个测试都注入 `AiStatusClient`；没有东西 mock Tauri，也没有东西
+ * 与真实 IPC 桥通信。
  */
 import type { AiStatus } from './status';
 import { AiDecodeError } from './status';
@@ -26,7 +26,7 @@ import { AiPanel } from './AiPanel';
 import type { AiStatusClient } from './client';
 import type { AiRejectionSource, RejectedProposal } from './rejections';
 
-/** A complete status; tests override only what they are about. */
+/** 一份完整的 status；测试只覆盖自己关心的部分。 */
 function status(overrides: Partial<AiStatus> = {}): AiStatus {
   return {
     enabled: true,
@@ -112,7 +112,7 @@ describe('AiPanel / five states', () => {
     const empty = await screen.findByTestId('ai-panel-empty');
     expect(empty.textContent).toContain('AI 已关闭');
     expect(screen.getByTestId('ai-panel-toggle').textContent).toBe('启用 AI');
-    // The empty state is not a degraded one: nothing is claimed about the model.
+    // 空状态不是降级状态：对模型没有任何断言。
     expect(screen.queryByTestId('ai-panel-degraded-banner')).toBeNull();
     expect(screen.queryByTestId('ai-panel-queued')).toBeNull();
     expect(screen.queryByTestId('ai-panel-rejections-section')).toBeNull();
@@ -128,7 +128,7 @@ describe('AiPanel / five states', () => {
     );
     expect(screen.getByTestId('ai-panel-model-id').textContent).toContain('未配置模型');
     expect(screen.getByTestId('ai-panel-health').textContent).toContain('AI 不可用');
-    // Degraded is a banner over ready, not a sixth state: the counters still show.
+    // 降级是叠在就绪状态上的横幅，不是第六种状态：计数仍会显示。
     expect(screen.getByTestId('ai-panel-queued').textContent).toBe('2');
     expect(screen.getByTestId('ai-panel-mode').getAttribute('data-mode')).toBe('no_model');
   });
@@ -165,7 +165,7 @@ describe('AiPanel / five states', () => {
     expect(screen.getByTestId('ai-panel-expired').textContent).toBe('1');
     expect(screen.getByTestId('ai-panel-dropped').textContent).toBe('0');
     expect(screen.getByTestId('ai-panel-latency').textContent).toBe('320 ms');
-    // §4.6 has no per-tick request counter: say so instead of inventing one.
+    // §4.6 没有逐 tick 请求计数：照实说，而不是编一个。
     expect(screen.getByTestId('ai-panel-tick-requests').textContent).toContain('契约未提供');
     expect(screen.getByTestId('ai-panel-tick-requests-note').textContent).toContain('AiPumpReport');
   });
@@ -233,7 +233,7 @@ describe('AiPanel / failures', () => {
     expect(failure.textContent).toContain('AI 状态无法解析');
     expect(screen.getByTestId('ai-panel-error-code').textContent).toBe('INTERNAL');
     expect(screen.getByTestId('ai-panel-not-retryable')).toBeTruthy();
-    // No half-rendered status leaks through.
+    // 没有半渲染的状态泄漏出来。
     expect(screen.queryByTestId('ai-panel-queued')).toBeNull();
     expect(screen.queryByTestId('ai-panel-mode')).toBeNull();
   });
@@ -289,7 +289,7 @@ describe('AiPanel / the AI switch', () => {
       'capability ai.toggle missing',
     );
 
-    // Rollback: the panel is still in ready, showing the last known real status.
+    // 回滚：面板仍处于就绪状态，显示最后已知的真实状态。
     expect(screen.queryByTestId('ai-panel-error')).toBeNull();
     expect(screen.getByTestId('ai-panel-mode').textContent).toBe('就绪');
     expect(screen.getByTestId('ai-panel-enabled').textContent).toBe('AI 已启用');
@@ -337,7 +337,7 @@ describe('AiPanel / recently rejected proposals', () => {
     expect(screen.getByTestId('ai-panel-rejections-error-code').textContent).toBe('BACKPRESSURE');
     expect(screen.getByTestId('ai-panel-rejections-retry')).toBeTruthy();
 
-    // The AI panel's own status is untouched by the failed sub-list.
+    // AI 面板自己的状态不受失败的子列表影响。
     expect(screen.getByTestId('ai-panel-mode').textContent).toBe('就绪');
     expect(screen.getByTestId('ai-panel-queued').textContent).toBe('2');
     expect(screen.queryByTestId('ai-panel-error')).toBeNull();

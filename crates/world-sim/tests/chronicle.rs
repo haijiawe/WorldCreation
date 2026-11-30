@@ -1,17 +1,17 @@
-//! The chronicle: one structured digest per tick, and never two.
+//! 编年史：每 tick 一条结构化摘要，且从不超过一条。
 //!
-//! JOB-0004 already appends a `narrative.tick_digest` event every tick from
-//! [`world_sim::systems::NarrativeSystem`]. JOB-0009's chronicle joins it in `CommitFacts` and
+//! JOB-0004 已经每 tick 追加一个 `narrative.tick_digest` 事件，来自
+//! [`world_sim::systems::NarrativeSystem`]。JOB-0009 的编年史在 `CommitFacts` 中加入它，
 //! must not double-book the摘要: the contract allows **at most one** digest event per tick, so
-//! the chronicle reads the events that already landed this tick and steps aside when a digest
-//! is among them.
+//! 编年史读取本 tick 已经落地的事件，并在其中已有摘要时
+//! 让位。
 //!
 //! That rule is only free because the registry sorts by `(stage, system id)`: both systems run
-//! in `CommitFacts`, narrative is id 6 and the chronicle is id 16, so the narrative digest is
-//! always landed before the chronicle looks. With the narrative system absent, the chronicle is
-//! the one that supplies the digest, which is what makes the fallback worth testing at all.
+//! 在 `CommitFacts` 中，narrative 是 id 6，编年史是 id 16，因此叙事摘要
+//! 总是在编年史查看之前落地。在叙事系统缺席时，编年史
+//! 就是提供摘要的那一个，这正是这条兜底值得测试的原因。
 //!
-//! The digest is four counters and a tick, little-endian, with no prose and no random source:
+//! 摘要是四个计数器加一个 tick，小端，没有散文、没有随机源：
 //! `tick(8) | alive(4) | births(4) | deaths(4) | accepted proposals(4)`.
 
 use std::collections::BTreeMap;
@@ -20,15 +20,17 @@ use world_domain::{
     BasisPoints, EntityId, EntityKind, EventEnvelope, Grams, Stage, SystemId, Tick,
 };
 use world_sim::applier::{ApplyContext, apply};
+use world_sim::birth;
 use world_sim::change::{ChangeSet, EventDraft, Mutation};
 use world_sim::projection::state_hash;
 use world_sim::proposal::EVENT_PROPOSAL_ACCEPTED;
 use world_sim::state::{Being, Location, Physical, Region, WorldState};
 use world_sim::system::{RngScope, SystemContext};
+use world_sim::systems::PopulationSystem;
 use world_sim::systems::chronicle_system::{
     ChronicleSystem, DIGEST_PAYLOAD_LEN, EVENT_KIND_BEING_BORN, EVENT_KIND_BEING_DIED, SYSTEM_ID,
 };
-use world_sim::systems::narrative_system::EVENT_KIND_TICK_DIGEST;
+use world_sim::systems::narrative_system::{EVENT_KIND_TICK_DIGEST, NarrativeSystem};
 use world_sim::{System, SystemRegistry, advance_once, default_registry};
 
 // ------------------------------------------------------------------------ fixtures
@@ -53,6 +55,7 @@ fn world() -> WorldState {
     let mut state = WorldState::default();
     state.meta.world_seed = 3;
     state.physical = Physical {
+        celestial: Default::default(),
         primary_planet: Some(region()),
         regions: BTreeMap::from([(
             region(),
@@ -76,6 +79,7 @@ fn world() -> WorldState {
                 regen_per_tick: Grams::new(1),
             },
         )]),
+        cities: std::collections::BTreeMap::new(),
     };
     state
 }
@@ -139,7 +143,7 @@ fn decode(payload: &[u8]) -> (u64, u32, u32, u32, u32) {
     (tick, word(8..12), word(12..16), word(16..20), word(20..24))
 }
 
-/// The one digest event a tick carries, if it carries one.
+/// 一个 tick 所携带的那一条摘要事件，如果它携带的话。
 fn digest_of(state: &WorldState, tick: Tick) -> Option<&EventEnvelope> {
     state
         .narrative
@@ -157,20 +161,20 @@ fn digests_at(state: &WorldState, tick: Tick) -> usize {
         .count()
 }
 
-// ------------------------------------------------------------- one digest per tick
+// ------------------------------------------------------------- 每 tick 一条摘要
 
 #[test]
 fn the_shipped_registry_appends_exactly_one_digest_per_tick() {
     // Twenty ticks is enough for the calendar's day boundary (24) not to fire yet, so this also
-    // proves the chronicle does not confuse "some event happened" with "a digest happened".
+    // 证明编年史不会把“发生了某个事件”与“发生了一条摘要”混为一谈。
     let mut state = world();
     add_being(&mut state, 1);
     add_being(&mut state, 2);
     let registry = default_registry().expect("the shipped registry builds");
 
     for _ in 0..20u64 {
-        // `advance_once` stamps every event with the tick that was current when it ran, then
-        // advances the clock, so the digest for tick N is looked up under N, not N + 1.
+        // `advance_once` 给每个事件盖上运行当时 tick 的戳，然后
+        // 推进时钟，因此 tick N 的摘要是在 N 下查找，而不是 N + 1。
         let now = state.meta.tick;
         advance_once(&mut state, &registry).expect("a tick");
         assert_eq!(
@@ -219,7 +223,7 @@ fn an_empty_world_has_nothing_to_digest() {
     );
 }
 
-// ------------------------------------------------------- the counters in the digest
+// ------------------------------------------------------- 摘要中的计数器
 
 #[test]
 fn the_digest_counts_the_living_births_deaths_and_accepted_proposals() {
@@ -281,9 +285,9 @@ fn the_digest_records_the_tick_it_belongs_to() {
 
 // ------------------------------------------------------------------ producers
 //
-// The digest is only worth a byte if the events it counts are produced by the systems that
-// own them. These two tests run whole ticks through the shipped registry, so they fail if
-// `being.died` or `being.born` ever loses its producer — which is exactly the regression that
+// 只有当摘要所计数的事件由拥有它们的系统产出时，摘要才值得一提。
+// 这两个测试通过出货注册表跑完整 tick，因此若
+// `being.died` 或 `being.born` 失去了生产者，它们就会失败——那正是所担心的回归。
 // JOB-0014 fixed (the two kinds existed with no producer at all, so the digest's births and
 // deaths columns were structurally zero).
 
@@ -291,7 +295,7 @@ fn the_digest_records_the_tick_it_belongs_to() {
 fn a_being_that_starves_through_a_whole_tick_reaches_the_digest() {
     let mut state = world();
     // A barren farm: no standing crop, no regeneration, no capacity to harvest, and no market
-    // stock. Nothing on this world can feed the being, so the tick must starve it.
+    // 库存。这个世界上没有任何东西能供养该 being，因此 tick 必须让它饿死。
     let barren = state.physical.locations.get_mut(&farm()).expect("the farm");
     barren.food_stock = Grams::ZERO;
     barren.food_capacity = Grams::ZERO;
@@ -302,7 +306,8 @@ fn a_being_that_starves_through_a_whole_tick_reaches_the_digest() {
         .beings
         .get_mut(&starving)
         .expect("the being")
-        .hunger = BasisPoints::new(9_990);
+        // 9,999 + 5（HUNGER_PER_TICK，R9 第二阶段从 50 收到 5）越过满格，这一 tick 必死。
+        .hunger = BasisPoints::new(9_999);
 
     let registry = default_registry().expect("the shipped registry builds");
     advance_once(&mut state, &registry).expect("a tick runs");
@@ -335,10 +340,10 @@ fn a_being_that_starves_through_a_whole_tick_reaches_the_digest() {
 #[test]
 fn a_birth_through_a_whole_tick_reaches_the_digest() {
     let mut state = world();
-    // A granary with room for more people. The population system runs on its daily cadence, so
-    // ticks 0 and 24 are the due ones. Two residents stand on the land because a location grows
+    // 一个还有余量容纳更多人的粮仓。人口系统按日节律运行，因此
+    // tick 0 和 24 是到期的那两个。两名居民站在这片土地上，因为一个地点会增长
     // only from the people already living there (JOB-0023: `BREEDING_RESIDENTS`), and one
-    // resident is not a breeding pair.
+    // 居民并不等于一对繁殖配偶。
     state.economy.markets.insert(
         farm(),
         world_sim::state::Market {
@@ -369,9 +374,29 @@ fn a_birth_through_a_whole_tick_reaches_the_digest() {
                 70 * world_sim::aging::DAYS_PER_YEAR,
             ),
         );
+        // R19：没有出生台账就没有性别，也就不能当父母。测试里固定一男一女。
+        let mut record = birth::founder_record(
+            &state,
+            being_id(counter),
+            24 * world_sim::aging::DAYS_PER_YEAR,
+        )
+        .expect("founder chart");
+        record.sex = if counter == 1 {
+            birth::Sex::Male
+        } else {
+            birth::Sex::Female
+        };
+        state.society.births.insert(being_id(counter), record);
     }
 
-    let registry = default_registry().expect("the shipped registry builds");
+    // 现实出生率下两个成年人一年只有约 0.018 个孩子，这个测试要的是“出生会进摘要”，
+    // 不是“概率会发生”；所以只换人口系统的率，保留叙事与编年史的真实顺序。
+    let registry = SystemRegistry::new(vec![
+        Box::new(PopulationSystem::with_birth_rate_per_mille(1_000_000)),
+        Box::new(NarrativeSystem::new()),
+        Box::new(ChronicleSystem::new()),
+    ])
+    .expect("the birth-digest registry builds");
     for _ in 0..25 {
         advance_once(&mut state, &registry).expect("a tick runs");
     }
@@ -440,8 +465,8 @@ fn the_chronicle_is_deterministic() {
 
 #[test]
 fn the_digest_carries_no_prose() {
-    // The contract forbids prose in the digest: the payload is a fixed-width record and any
-    // text would have to arrive out of band. A four-counter record is 24 bytes exactly.
+    // 契约禁止摘要中出现散文：payload 是定宽记录，任何
+    // 文本都必须带外到达。四计数器记录恰好是 24 字节。
     let mut state = world();
     add_being(&mut state, 1);
     let changes = run_chronicle(&state, &[]);

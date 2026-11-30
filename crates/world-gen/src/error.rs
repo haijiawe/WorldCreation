@@ -1,13 +1,13 @@
-//! The two error types a caller of this crate can observe.
+//! 本 crate 调用方能观察到的两种错误类型。
 //!
-//! [`ConfigError`] is produced by [`crate::config`] when a [`crate::WorldRecipe`]
-//! is malformed: it is the "the caller described a world that cannot exist"
-//! error and is always raised *before* any layer runs.
+//! [`ConfigError`] 在 [`crate::WorldRecipe`] 格式错误时由 [`crate::config`] 产生：
+//! 它就是“调用方描述了一个不可能存在的世界”的错误，并且总是在
+//! 任何层运行*之前*抛出。
 //!
-//! [`GenError`] is produced by the pipeline. It wraps [`ConfigError`], adds the
-//! layer that failed, and carries the version-gate refusal. Every variant is a
-//! deterministic function of the input: none of them can depend on the machine,
-//! the clock, thread scheduling or file system state.
+//! [`GenError`] 由流水线产生。它包装 [`ConfigError`]，加上失败的
+//! 层，并携带版本门拒绝。每个变体都是输入的确定性函数：
+//! 没有任何一个能依赖机器、
+//! 时钟、线程调度或文件系统状态。
 
 use thiserror::Error;
 use world_math::QuantiseError;
@@ -16,186 +16,186 @@ use world_rng::RngError;
 use crate::types::Layer;
 use crate::version::GeneratorVersion;
 
-/// Why a [`crate::WorldRecipe`] cannot be turned into a world.
+/// 为什么一个 [`crate::WorldRecipe`] 无法被变成世界。
 ///
-/// Ranges are stated in the units the field is written in, so a UI can show the
-/// same numbers it validated against. `value`/`min`/`max` are `f64` because
-/// fixed-point recipe quantities are authored and displayed as decimals.
+/// 范围以该字段书写所用的单位陈述，所以 UI 能显示与它
+/// 校验时相同的数字。`value`/`min`/`max` 是 `f64`，因为
+/// 定点配方量是按十进制书写与展示的。
 #[derive(Debug, Clone, PartialEq, Error)]
 pub enum ConfigError {
-    /// A zero seed was requested.
+    /// 请求了零种子。
     ///
-    /// `0` is reserved: it is the "unset" value of a Java-style `long` seed and
-    /// every derived seed would be indistinguishable from the default world.
+    /// `0` 保留：它是 Java 风格 `long` 种子的“未设置”值，
+    /// 否则每个派生种子都会与默认世界无法区分。
     #[error("world seed 0 is reserved and never describes a world (use a non-zero u64)")]
     ZeroSeed,
 
-    /// A numeric field is outside its declared range.
+    /// 某个数值字段超出其声明范围。
     #[error("`{field}` is out of range: {value} is not in [{min}, {max}]")]
     OutOfRange {
-        /// Name of the offending recipe field, as written in the spec.
+        /// 出错配方字段的名字，按规范中的写法。
         field: &'static str,
-        /// The rejected value.
+        /// 被拒绝的值。
         value: f64,
-        /// Inclusive lower bound.
+        /// 闭下界。
         min: f64,
-        /// Inclusive upper bound.
+        /// 闭上界。
         max: f64,
     },
 
-    /// A numeric field is not finite, or could not be quantised to Q20.
+    /// 某个数值字段不是有限值，或无法量化到 Q20。
     #[error("`{field}` must be a finite decimal that fits Q20 fixed-point")]
     NotQuantisable {
-        /// Name of the offending recipe field.
+        /// 出错配方字段的名字。
         field: &'static str,
     },
 
-    /// A text field is empty where the spec requires content.
+    /// 某文本字段为空，而规范要求有内容。
     #[error("`{field}` must not be empty")]
     EmptyField {
-        /// Name of the offending recipe field.
+        /// 出错配方字段的名字。
         field: &'static str,
     },
 
-    /// A text field exceeds its maximum length in bytes.
+    /// 某文本字段超过其最大字节长度。
     #[error("`{field}` is {len} bytes, above the limit of {max}")]
     TooLong {
-        /// Name of the offending recipe field.
+        /// 出错配方字段的名字。
         field: &'static str,
-        /// Actual length in UTF-8 bytes.
+        /// 实际的 UTF-8 字节长度。
         len: usize,
-        /// Maximum allowed length in UTF-8 bytes.
+        /// 允许的最大 UTF-8 字节长度。
         max: usize,
     },
 
-    /// A text field contains an ASCII control character.
+    /// 某文本字段含 ASCII 控制字符。
     ///
-    /// Names reach logs, file names and the UI; control characters would let a
-    /// recipe smuggle a terminal escape sequence into an otherwise plain name.
+    /// 名字会进入日志、文件名与 UI；控制字符会让一份
+    /// 配方把终端转义序列走私进一个本来普通的名字。
     #[error("`{field}` contains a control character")]
     ControlCharacter {
-        /// Name of the offending recipe field.
+        /// 出错配方字段的名字。
         field: &'static str,
     },
 
-    /// `species_cap` was set below `sapient_species_count`, which leaves no room
-    /// for the requested sapients plus any non-sapient species at all.
+    /// `species_cap` 被设得低于 `sapient_species_count`，这使
+    /// 请求的智慧物种之外完全没有为非智慧物种留空间。
     #[error(
         "`species_cap` ({species_cap}) is smaller than `sapient_species_count` ({sapient_species_count})"
     )]
     SpeciesCapTooSmall {
-        /// The configured cap.
+        /// 配置的上限。
         species_cap: u16,
-        /// The configured number of sapient species.
+        /// 配置的智慧物种数量。
         sapient_species_count: u16,
     },
 }
 
-/// Why world generation failed.
+/// 世界生成为何失败。
 ///
-/// The pipeline is total or nothing: any `Err` means the caller gets no world at
-/// all, never a half-populated one.
+/// 流水线是全有或全无：任何 `Err` 都意味着调用方拿不到
+/// 任何世界，永不得到半填充的世界。
 #[derive(Debug, Clone, PartialEq, Error)]
 pub enum GenError {
-    /// The recipe was rejected before any layer ran.
+    /// 配方在任何层运行之前就被拒绝。
     #[error("invalid world config: {source}")]
     InvalidConfig {
-        /// The failing recipe check.
+        /// 失败的配方检查。
         #[source]
         source: ConfigError,
     },
 
-    /// The caller expected a generator version this build does not implement.
+    /// 调用方期望一个本构建未实现的生成器版本。
     ///
-    /// Recomputing would silently produce a *different* world from the same
-    /// seed, so the request is refused instead
+    /// 重算会悄悄从同一种子产出*不同的*世界，
+    /// 所以请求被拒绝。
     /// (`VirtualWorldEngine.ts:241-248`).
     #[error("generator version mismatch: found {found}, expected {expected}")]
     GeneratorVersionMismatch {
-        /// Version the caller asked for (e.g. read from a stored snapshot).
+        /// 调用方请求的版本（例如从存储的快照中读取）。
         found: GeneratorVersion,
-        /// Version this build implements ([`crate::CURRENT_GENERATOR_VERSION`]).
+        /// 本构建实现的版本（[`crate::CURRENT_GENERATOR_VERSION`]）。
         expected: GeneratorVersion,
     },
 
-    /// The layer exists in the pipeline but its generator is not written yet.
+    /// 该层存在于流水线中，但其生成器尚未编写。
     ///
-    /// This is the placeholder contract: L2..L6 return it until their owner
-    /// implements them, and the pipeline converts it into a hard failure.
+    /// 这是占位契约：L2..L6 在它们的归属者
+    /// 实现之前都返回它，而流水线把它转成硬失败。
     #[error("layer {layer} is not implemented yet")]
     NotImplemented {
-        /// The layer that has no implementation.
+        /// 没有实现的层。
         layer: Layer,
     },
 
-    /// A layer failed; the inner error says why.
+    /// 某层失败；内部错误说明原因。
     ///
-    /// The layer is recorded here so the caller can report *where* generation
-    /// stopped without parsing the message.
+    /// 层记录在这里，好让调用方能报告生成*在何处*
+    /// 停止，而无需解析消息。
     #[error("layer {layer} failed: {source}")]
     LayerFailed {
-        /// The failing layer.
+        /// 失败的层。
         layer: Layer,
-        /// The underlying cause.
+        /// 底层原因。
         #[source]
         source: Box<GenError>,
     },
 
-    /// A layer broke one of its own output invariants.
+    /// 某层破坏了它自己的某条输出不变量。
     ///
-    /// This is a bug in the generator, not in the recipe, so it is a separate
-    /// variant rather than [`Self::InvalidConfig`].
+    /// 这是生成器的 bug，不是配方的，所以它是单独的
+    /// 变体，而不是 [`Self::InvalidConfig`]。
     #[error("layer {layer} broke invariant `{rule}`")]
     Invariant {
-        /// The layer that produced the invalid output.
+        /// 产出无效输出的层。
         layer: Layer,
-        /// Stable identifier of the violated rule.
+        /// 被违反规则的稳定标识符。
         rule: &'static str,
     },
 
-    /// A random draw failed (an empty bound, an empty range, a consumed stream).
+    /// 一次随机抽取失败（空上界、空范围、已耗尽的流）。
     ///
-    /// Every one of these is a generator bug: the keys and bounds are constants
-    /// of this crate, so a failure can only mean the code asked for something
+    /// 这里的每一种都是生成器 bug：键与边界是本 crate 的常量，
+    /// 所以失败只可能意味着代码请求了不该请求的东西。
     /// impossible.
     #[error("random draw failed: {source}")]
     Rng {
-        /// The underlying RNG refusal.
+        /// 底层 RNG 的拒绝。
         #[source]
         source: RngError,
     },
 
-    /// The content data pack could not be used, or does not describe this world.
+    /// 内容数据包无法使用，或并不描述这个世界。
     ///
-    /// The pack is compiled into the binary (`world-content`), so this is an
-    /// authoring bug or a corrupted build, never a recipe problem: it is separate
-    /// from [`Self::InvalidConfig`] for that reason.
+    /// 该包被编译进二进制（`world-content`），所以这是
+    /// 创作 bug 或损坏的构建，永不是配方问题：正因此它与
+    /// [`Self::InvalidConfig`] 分开。
     #[error("content: {path}: {reason}")]
     Content {
-        /// Document inside the pack that is at fault.
+        /// 包内有问题的文档。
         path: String,
-        /// What is wrong with it.
+        /// 它有什么问题。
         reason: String,
     },
 
-    /// A computed value could not be quantised to Q20 (`NaN`, `±∞`, or too
-    /// large for the fixed-point range).
+    /// 某个计算值无法量化到 Q20（`NaN`、`±∞`，或超出
+    /// 定点范围）。
     ///
-    /// Reaching this means a generator formula produced a non-finite or absurd
-    /// intermediate value; it is never a recipe problem.
+    /// 到达这里意味着某个生成器公式产出了非有限或荒谬的
+    /// 中间值；它永不是配方问题。
     #[error("quantisation failed: {source}")]
     Quantise {
-        /// The underlying quantisation refusal.
+        /// 底层量化拒绝。
         #[source]
         source: QuantiseError,
     },
 }
 
 impl GenError {
-    /// Attribute a failure to `layer` if it is not attributed yet.
+    /// 若失败尚未归属，把它归属到 `layer`。
     ///
-    /// Nested attribution is a no-op, so wrapping at every level of the pipeline
-    /// does not build `L2 failed: L2 failed: ...` chains.
+    /// 嵌套归属是空操作，所以在流水线每一层包装
+    /// 都不会造出 `L2 failed: L2 failed: ...` 的链。
     #[must_use]
     pub fn in_layer(self, layer: Layer) -> Self {
         match self {
@@ -207,7 +207,7 @@ impl GenError {
         }
     }
 
-    /// The layer this error is attributed to, if any.
+    /// 这条错误被归属到的层，若有。
     #[must_use]
     pub fn layer(&self) -> Option<Layer> {
         match self {
@@ -219,11 +219,11 @@ impl GenError {
 }
 
 impl GenError {
-    /// A content-pack failure, attributed to the document at fault.
+    /// 一次内容包失败，归属到有问题的文档。
     ///
-    /// A constructor rather than `From<world_content::ContentError>` so the pack
-    /// path is always recorded: `ContentError` carries its own path for load
-    /// failures, but resolution failures (an archetype the pack lacks) have none.
+    /// 用构造器而不是 `From<world_content::ContentError>`，好让包
+    /// 路径总被记录：`ContentError` 对加载失败携带自己的路径，但
+    /// 解析失败（包缺少某个原型）没有。
     #[must_use]
     pub fn content(path: impl Into<String>, reason: impl Into<String>) -> Self {
         Self::Content {

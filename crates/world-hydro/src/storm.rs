@@ -106,7 +106,7 @@ pub const fn storm_evapotranspiration(rain: Micrometres) -> Micrometres {
 
 /// 用全部设计默认值跑一场 80 mm 暴雨，返回完整读数。
 ///
-/// # Errors
+/// # 错误
 ///
 /// 任一换算溢出或几何非法时返回对应错误。设计默认值本身必然自洽（有测试钉住）。
 pub fn run_design_storm() -> Result<StormReport, HydroError> {
@@ -126,7 +126,7 @@ pub fn run_design_storm() -> Result<StormReport, HydroError> {
 
 /// 跑一场暴雨：给定土壤、雨量、蒸散、系数与河道几何。
 ///
-/// # Errors
+/// # 错误
 ///
 /// 输入非法或整数换算溢出时返回对应错误。
 pub fn run_storm(
@@ -223,7 +223,7 @@ pub struct Channel {
 impl Channel {
     /// 由分量构造并校验。
     ///
-    /// # Errors
+    /// # 错误
     ///
     /// 任一参数不为正时返回 [`HydroError::InvalidChannelGeometry`]。
     pub const fn new(

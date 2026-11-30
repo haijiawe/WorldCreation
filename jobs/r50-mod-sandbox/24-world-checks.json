@@ -1,0 +1,20 @@
+{
+  "expected": {
+    "initial_hash": "51f7f29c6b63502962d0b777514a92985e8de959a456eee3925e56dad5d84323",
+    "year_hash": "d21fb3d11b268aa2c04b8f736f9c003c4c8b4408e47508126724e6295755fd51",
+    "events": "4106",
+    "treasury": "1758",
+    "archive_records": "6212",
+    "archive_bytes": "572669"
+  },
+  "checks": {
+    "initial_matches_r49": true,
+    "year_matches_r49": true,
+    "events_match_r49": true,
+    "treasury_matches_r49": true,
+    "archive_records_match_r49": true,
+    "archive_bytes_match_r49": true,
+    "replay_first_divergence_null": true
+  },
+  "all_pass": true
+}

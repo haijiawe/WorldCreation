@@ -1,24 +1,22 @@
-//! L5 (civilisation) and L6 (narrative).
+//! L5（文明）与 L6（叙事）。
 //!
-//! [`world_gen::pipeline::generate`] still stops at the L4 placeholder, so almost
-//! every test here drives [`civilization::build`] / [`narrative::build`] directly
-//! with real L0..L3 and a **synthetic** L4 [`Biosphere`]. That is deliberate: L5
-//! and L6 must be testable on their own, and the two interesting L4 inputs
-//! ("has sapients" / "has none") do not need a real biosphere simulation. The one
-//! end-to-end test tolerates the L4 placeholder and skips, but fails loudly on any
-//! other error, so it starts covering the full pipeline the moment L4 lands.
+//! [`world_gen::pipeline::generate`] 仍停在 L4 占位实现上，所以这里的测试几乎都
+//! 直接用真实的 L0..L3 加一个**合成的** L4 [`Biosphere`] 来驱动
+//! [`civilization::build`] / [`narrative::build`]。这是有意为之：L5 与 L6 必须能独立
+//! 测试，而两个有意思的 L4 输入（“有智慧种”/“没有”）并不需要真实的生物圈模拟。
+//! 唯一的端到端测试容忍 L4 占位并跳过，但对任何其它错误都会明确失败，因此 L4 一旦
+//! 落地它就开始覆盖完整流水线。
 //!
-//! ## A content inconsistency this file works around
+//! ## 本文件绕开的一处内容不一致
 //!
-//! `assets/content/templates/world.json` ships `civilization_expected: false` for
-//! `ice_world`, `desert_world`, `ocean_world`, `dying_earth`, `binary_star` and
-//! `custom` even though all of them set `allow_sapient: true`. Under the L5
-//! predicate (sapients ∧ `civilization_expected`) those archetypes have sapients
-//! but no society, so their [`Civilization::population`] is `0`. The mandated
-//! "life-rich beats harsh, both having sapients" comparison is therefore made
-//! against a **patched** `ice_world` template whose only change is
-//! `preset.civilization_expected = true`; the archetype's climate bias — the thing
-//! under test — is untouched. See the report for the same note.
+//! `assets/content/templates/world.json` 为 `ice_world`、`desert_world`、`ocean_world`、
+//! `dying_earth`、`binary_star` 和 `custom` 都写了 `civilization_expected: false`，
+//! 尽管它们全都设置了 `allow_sapient: true`。按 L5 的判据
+//! （有智慧种 ∧ `civilization_expected`），这些原型有智慧种却没有社会，因此它们的
+//! [`Civilization::population`] 为 `0`。于是那条被要求的
+//! “生命丰富胜过严酷、两者都有智慧种”的对比，改用一个**打过补丁**的 `ice_world`
+//! 模板来做，其唯一改动就是 `preset.civilization_expected = true`；该原型的气候偏向
+//! ——也就是被测之物——保持不动。详见报告中的同一说明。
 
 mod common;
 
@@ -46,7 +44,7 @@ use world_gen::{
 /// 与四个智慧种（4.0）得 3.5e10；上界取 1e11，仍然只是抓算术爆炸，不钉任何调过的值。
 const POPULATION_SANITY_CEILING: u64 = 100_000_000_000;
 
-/// L0..L5, kept together so a test can hand the same world to L6.
+/// L0..L5，放在一起，好让测试把同一个世界交给 L6。
 struct L5World {
     meta: MetaPhysics,
     celestial: CelestialSystem,
@@ -63,14 +61,14 @@ fn resolve<'a>(pack: &'a ContentPack, archetype: Archetype) -> ResolvedContent<'
     ResolvedContent::resolve(pack, archetype).expect("every Archetype has a template")
 }
 
-/// Clones one archetype template so a test can patch it.
+/// 克隆一个原型模板，好让测试对它打补丁。
 fn template(pack: &ContentPack, archetype: Archetype) -> ArchetypeTemplate {
     pack.archetype(archetype.as_str())
         .expect("every Archetype has a template")
         .clone()
 }
 
-/// Rebuilds a [`ResolvedContent`] around a patched template.
+/// 围绕一个打过补丁的模板重建 [`ResolvedContent`]。
 fn content_for<'a>(
     pack: &'a ContentPack,
     archetype_template: &'a ArchetypeTemplate,
@@ -87,11 +85,10 @@ fn content_for<'a>(
     }
 }
 
-/// A synthetic L4: `species_count` species in total, the first `sapient_count` of
-/// them sapient and able to use fire.
+/// 一个合成的 L4：共 `species_count` 个物种，其中前 `sapient_count` 个为智慧种且会使用火。
 ///
-/// Written as `..Biosphere::default()` plus a field write rather than a full
-/// literal so that a fourth field added by the L4 owner does not break this file.
+/// 写成 `..Biosphere::default()` 再加一次字段写入，而不是完整的字面量，这样 L4 负责人
+/// 新增的第四个字段就不会弄坏本文件。
 fn biosphere_with(species_count: u32, sapient_count: usize) -> Biosphere {
     let sapients = (0..sapient_count)
         .map(|index| SapientTraits {
@@ -109,7 +106,7 @@ fn biosphere_with(species_count: u32, sapient_count: usize) -> Biosphere {
     biosphere
 }
 
-/// A synthetic L4 whose sapients cannot act on their world (no fire, no hands).
+/// 一个合成的 L4，其智慧种无法对世界施加行动（没有火、没有手）。
 fn helpless_biosphere(species_count: u32) -> Biosphere {
     let mut biosphere = Biosphere {
         species_count,
@@ -122,9 +119,8 @@ fn helpless_biosphere(species_count: u32) -> Biosphere {
     biosphere
 }
 
-/// A generated name must sit inside the pack's global character bounds and use
-/// only the validated charset; a blank name fails the lower bound, so this
-/// subsumes a bare "not empty" check.
+/// 生成的名字必须落在内容包的全局字符长度界限之内，并且只使用校验过的字符集；
+/// 空名字会触犯下界，所以这项检查已涵盖单纯的“非空”判断。
 fn assert_name_bounds(content: &ResolvedContent<'_>, name: &str, context: &str) {
     let bounds = content.naming.global_bounds;
     let chars = u32::try_from(name.chars().count()).unwrap_or(u32::MAX);
@@ -142,7 +138,7 @@ fn assert_name_bounds(content: &ResolvedContent<'_>, name: &str, context: &str) 
     );
 }
 
-/// Runs L0 → L5.
+/// 运行 L0 → L5。
 fn l5_world(
     resolved: &ResolvedRecipe,
     content: &ResolvedContent<'_>,
@@ -165,7 +161,7 @@ fn l5_world(
     }
 }
 
-/// Runs L6 on an already-built L5 world.
+/// 在已建好的 L5 世界上运行 L6。
 fn narrative_of(world: &L5World, resolved: &ResolvedRecipe, biosphere: &Biosphere) -> Narrative {
     narrative::build(
         resolved,
@@ -179,7 +175,7 @@ fn narrative_of(world: &L5World, resolved: &ResolvedRecipe, biosphere: &Biospher
     .expect("L6")
 }
 
-/// The society of a world that definitely has one, with a readable failure.
+/// 取一个必定有社会的世界的那个社会，失败时给出可读信息。
 fn society_of(world: &L5World, expected: bool) -> &Society {
     match (&world.civilization.society, expected) {
         (Some(society), true) => society,
@@ -245,8 +241,8 @@ fn realistic_earth_has_a_society() {
 
 #[test]
 fn culture_needs_a_mind() {
-    // Same archetype, same recipe: only L4 differs. Habitability alone must not
-    // conjure a society — a world of plants and animals has no polity.
+    // 同原型、同配方：只有 L4 不同。光有宜居性不能凭空造出社会——一个只有动植物
+    // 的世界没有政体。
     let pack = embedded();
     let content = resolve(pack, Archetype::RealisticEarth);
     let resolved = recipe(Archetype::RealisticEarth, 3);
@@ -294,19 +290,18 @@ fn binary_star_has_sapients_but_no_society() {
         narrative.event_count, 0,
         "a world with no society has no recorded historical beats"
     );
-    // binary_star ships `fate_anchors_count: 0` and statistical causality, so the
-    // fate-anchor rule gives zero for two independent reasons.
+    // binary_star 自带 `fate_anchors_count: 0` 且是统计因果，所以命运锚规则因两个独立
+    // 原因都给出零。
     assert_eq!(resolved.fate_anchors_count, 0);
     assert_eq!(narrative.fate_anchor_count, 0);
 
-    // Anti-vacuity for the *technology* half: the same world still discovers the
-    // technologies its recipe asks for. L6's zero is about the society, not about L5.
+    // 为*技术*这一半做反空转：同一个世界仍会发现其配方要求的技术。L6 的零是关于社会
+    // 的，而不是关于 L5 的。
     assert_eq!(
         world.civilization.technology.max_level as usize,
         world.civilization.technology.discovered.len()
     );
-    // The default tech level is exactly the shipped ladder's first five rungs:
-    // an empty or differently-ordered list would break the prefix contract.
+    // 默认技术等级恰好是随包阶梯的前五级：空列表或顺序不同的列表会破坏前缀约定。
     assert_eq!(
         world.civilization.technology.discovered,
         TECH_TABLE[..DEFAULT_DISCOVERED_COUNT].to_vec(),
@@ -327,7 +322,7 @@ fn technology_is_a_prefix_ladder() {
     let biosphere = biosphere_with(8, 1);
     let mut previous_count = 0_usize;
 
-    // 0.0 .. 10.0 in tenths: enough to walk every threshold on the ladder.
+    // 0.0 .. 10.0，以十分之一为步长：足以走遍阶梯上的每个阈值。
     for tenths in 0_u32..=100 {
         let mut resolved = recipe(Archetype::RealisticEarth, 11);
         resolved.tech_level = f64::from(tenths) / 10.0;
@@ -346,8 +341,7 @@ fn technology_is_a_prefix_ladder() {
         .technology;
 
         let level = f64::from(tenths) / 10.0;
-        // Each entry k unlocks at whole level k + 1, so the count is the floor of
-        // the level, capped at the ladder's length.
+        // 第 k 项在整级 k + 1 处解锁，所以数量是等级的向下取整，并以阶梯长度为上限。
         let expected = usize::try_from(tenths / 10)
             .unwrap_or(usize::MAX)
             .min(TECH_TABLE.len());
@@ -417,7 +411,7 @@ fn tech_level_outside_the_representable_range_is_refused() {
     let geology = geology::build(&meta_recipe, &meta, &celestial).expect("L2");
     let climate = climate::build(&meta_recipe, &meta, &celestial, &geology, &content).expect("L3");
 
-    // NaN / ±∞ cannot be quantised at all.
+    // NaN / ±∞ 根本无法量化。
     for impossible in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         let mut resolved = recipe(Archetype::RealisticEarth, 13);
         resolved.tech_level = impossible;
@@ -435,8 +429,8 @@ fn tech_level_outside_the_representable_range_is_refused() {
         );
     }
 
-    // Representable but outside the contract range: an inconsistent recipe, not a
-    // harsh world. This path already names its layer, so it is not re-wrapped.
+    // 可表示但超出契约范围：这是一个不一致的配方，而不是一个严酷的世界。这条路径
+    // 已经标明了所在层，所以不再重新包装。
     for out_of_range in [-0.5_f64, 10.5] {
         let mut resolved = recipe(Archetype::RealisticEarth, 13);
         resolved.tech_level = out_of_range;
@@ -497,8 +491,7 @@ fn fate_anchors_require_fate_anchored_causality() {
         );
     }
 
-    // The statistically-determined archetype gets none, even though L5 derives a
-    // perfectly good society from it.
+    // 那个统计决定论的原型一个也没有，尽管 L5 从中推导出了一个完全正常的社会。
     let content = resolve(pack, Archetype::RealisticEarth);
     let resolved = recipe(Archetype::RealisticEarth, 21);
     assert_eq!(resolved.fate_anchors_count, 0);
@@ -521,10 +514,9 @@ fn fate_anchors_require_fate_anchored_causality() {
 
 #[test]
 fn fate_anchors_ignore_a_statistical_world_that_asks_for_them() {
-    // Guards the `determinism == FateAnchored` conjunct: a recipe can be given a
-    // non-zero `fate_anchors_count` (the field is public), and a world with
-    // statistical causality must still emit zero anchors. Drop the guard and this
-    // test fails with 9 anchors on a statistical world.
+    // 守护 `determinism == FateAnchored` 这一合取项：配方可以被赋予非零的
+    // `fate_anchors_count`（该字段是公开的），而统计因果的世界仍必须产出零锚。
+    // 去掉这道守卫，本测试就会在一个统计世界上以 9 个锚失败。
     let pack = embedded();
     let content = resolve(pack, Archetype::RealisticEarth);
     let biosphere = biosphere_with(9, 1);
@@ -602,8 +594,8 @@ fn recipe_override_wins_the_society_name() {
         "the override path is not reproducible"
     );
 
-    // Anti-vacuity: the same seed without the override draws a different name, so
-    // the assertion above really is about the override and not about a constant.
+    // 反空转：同一 seed 不加覆盖会抽到不同的名字，所以上面的断言确实是在检验覆盖，
+    // 而不是在检验一个常量。
     let generated = l5_world(&recipe(Archetype::RealisticEarth, 17), &content, &biosphere);
     assert_ne!(
         society_of(&generated, true).name,
@@ -611,7 +603,7 @@ fn recipe_override_wins_the_society_name() {
         "the generated name happened to equal the override"
     );
 
-    // Surrounding whitespace is not part of a name; the trimmed text is stored.
+    // 首尾空白不属于名字；存下来的是裁剪后的文本。
     let mut padded = recipe(Archetype::RealisticEarth, 17);
     padded.civilization_name = Some("  \tSigil of the Long Dawn \r\n".to_owned());
     assert_eq!(
@@ -630,9 +622,8 @@ fn blank_override_falls_back_to_the_generated_name() {
     let generated = l5_world(&recipe(Archetype::RealisticEarth, 23), &content, &biosphere);
     let expected = society_of(&generated, true).name.clone();
 
-    // An empty override means "not set", not "a nameless people": recipe validation
-    // already refuses blank names, so a blank one can only reach here from a
-    // hand-built `ResolvedRecipe`, and falling back is friendlier than failing.
+    // 空覆盖表示“未设置”，而不是“一个无名的民族”：配方校验本就拒绝空白名字，所以
+    // 空名字只能从手工构造的 `ResolvedRecipe` 走到这里，回退比报错更友好。
     for blank in ["", " ", "\t", " \n\r\t "] {
         let mut resolved = recipe(Archetype::RealisticEarth, 23);
         resolved.civilization_name = Some(blank.to_owned());
@@ -673,7 +664,7 @@ fn overlong_override_is_refused() {
         "an oversized override is an invariant violation, got {error:?}"
     );
 
-    // Exactly at the limit is accepted: the bound is inclusive, as in `WorldRecipe`.
+    // 恰好等于上限会被接受：这个界限是闭区间，与 `WorldRecipe` 中一致。
     let mut at_limit = recipe(Archetype::RealisticEarth, 29);
     at_limit.civilization_name = Some("b".repeat(world_gen::config::MAX_NAME_BYTES));
     let accepted = civilization::build(
@@ -688,10 +679,9 @@ fn overlong_override_is_refused() {
 
 #[test]
 fn pre_civilisational_archetypes_have_sapients_but_no_society() {
-    // Content ships these five with `civilization_expected: false` on purpose: they
-    // are the pre-civilisational state — minds exist, an organised society does not
-    // yet. This pins the distinction the L5 predicate is built on, so "no society"
-    // can never be confused with "no sapients".
+    // 内容包有意为这五个原型设置 `civilization_expected: false`：它们处于前文明状态
+    // ——心智已存在，但尚无有组织的社会。这里钉住 L5 判据所依赖的这一区分，
+    // 使“没有社会”永远不会与“没有智慧种”混淆。
     let pack = embedded();
     let biosphere = biosphere_with(12, 2);
     assert_eq!(
@@ -741,14 +731,11 @@ fn pre_civilisational_archetypes_have_sapients_but_no_society() {
 
 #[test]
 fn population_is_larger_on_a_life_rich_world() {
-    // `ice_world` ships `civilization_expected: false` on purpose: it is the
-    // pre-civilisational state, sapients present but no organised society, and such
-    // a world has population 0 by definition. This test is about the *carrying
-    // capacity* formula, so the harsh side's preset flag is switched on to let a
-    // society exist at all; nothing else is patched, and in particular the climate
-    // bias the population formula reads is the one the content pack ships. The
-    // pre-civilisational archetypes themselves are pinned separately by
-    // `pre_civilisational_archetypes_have_sapients_but_no_society`.
+    // `ice_world` 有意自带 `civilization_expected: false`：它处于前文明状态，有智慧种
+    // 但没有有组织的社会，按定义这样的世界人口为 0。本测试针对的是*承载量*公式，
+    // 所以把严酷一侧的预设标志打开，好让社会能存在；除此之外不做任何补丁，尤其人口
+    // 公式所读的气候偏向就是内容包自带的那一份。前文明原型本身由
+    // `pre_civilisational_archetypes_have_sapients_but_no_society` 单独钉住。
     let pack = embedded();
     let jungle_content = resolve(pack, Archetype::JungleWorld);
     let mut ice_template = template(pack, Archetype::IceWorld);
@@ -825,16 +812,14 @@ fn narrative_counts_grow_with_capability() {
 
     let capable = l5_world(&resolved, &content, &with_hands);
     let passive = l5_world(&resolved, &content, &without_hands);
-    // The two worlds differ only in whether the sapients can act, so the L4→L5
-    // feedback beat is the only difference in the count.
+    // 两个世界只在智慧种能否行动上不同，所以 L4→L5 的反馈节拍是计数上唯一的差异。
     assert_eq!(
         narrative_of(&capable, &resolved, &with_hands).event_count,
         narrative_of(&passive, &resolved, &without_hands).event_count + 1,
         "the L4→L5 mind beat is missing or double-counted"
     );
 
-    // More technology must mean more beats: it is the most direct civilisational
-    // driver in the formula.
+    // 更多技术必须意味着更多节拍：它是公式中最直接的文明驱动因素。
     let mut industrial = recipe(Archetype::RealisticEarth, 37);
     industrial.tech_level = 9.0;
     let industrial_world = l5_world(&industrial, &content, &with_hands);
@@ -847,8 +832,8 @@ fn narrative_counts_grow_with_capability() {
 
 #[test]
 fn society_with_zero_population_is_refused() {
-    // L5 guarantees at least one member, so this can only come from a hand-built
-    // value — but L6 must not silently narrate a polity of nobody.
+    // L5 保证至少有一名成员，所以这只能来自手工构造的值——但 L6 绝不能默默叙述一个
+    // 无人的政体。
     let pack = embedded();
     let content = resolve(pack, Archetype::RealisticEarth);
     let resolved = recipe(Archetype::RealisticEarth, 41);
@@ -917,8 +902,8 @@ fn determinism_two_runs_are_byte_identical() {
         }
     }
 
-    // Anti-vacuity: the encoding must depend on the seed's drawn name, otherwise
-    // the comparisons above could pass on a constant output.
+    // 反空转：编码必须依赖该 seed 抽到的名字，否则上面的比较可能在一个常量输出上
+    // 通过。
     let content = resolve(pack, Archetype::RealisticEarth);
     let low = l5_world(
         &recipe(Archetype::RealisticEarth, 1000),
@@ -1024,7 +1009,7 @@ fn hundred_seeds_and_eleven_archetypes_stay_sane() {
         100 * Archetype::ALL.len(),
         "the sweep must visit every (seed, archetype) pair exactly once"
     );
-    // Both branches must be exercised, otherwise the match above is half-vacuous.
+    // 两个分支都必须被走到，否则上面的 match 就是半空转的。
     assert!(with_society > 0, "no world in the sweep had a society");
     assert!(
         without_society > 0,
@@ -1034,18 +1019,14 @@ fn hundred_seeds_and_eleven_archetypes_stay_sane() {
         max_population > 1_000_000,
         "no world in the sweep cleared the industrialisation threshold"
     );
-    // Spread, not just sanity. Every assertion above would still pass if the
-    // population and event-count formulas collapsed to a single constant for all
-    // 1100 (seed, archetype) pairs — `population > 0` and `event_count > 0` are
-    // shape checks, not distribution checks. A formula that stopped reading its
-    // inputs is exactly the silent regression a golden file cannot catch (the
-    // golden only compares three seeds), so pin a floor on the variety here.
+    // 要看分布，而不只是合理性。若人口与事件计数公式对全部 1100 个 (seed, 原型) 组合
+    // 都塌缩成一个常量，上面每条断言仍会通过——`population > 0` 与 `event_count > 0`
+    // 只是形状检查，不是分布检查。一个不再读取其输入的公式，正是 golden 文件抓不到的
+    // 那种静默回归（golden 只比较三个 seed），所以这里给多样性钉一个下限。
     //
-    // Thresholds are measured, not guessed. On the shipped content pack this sweep
-    // yields 600 societies over 247 distinct populations and 7 distinct event
-    // counts, with a 2,236,800 .. 7,084,800 span (3.17x). The floors below sit far
-    // under those numbers so an intentional tuning change does not trip them, while
-    // a collapse to one or two values still does.
+    // 阈值是实测的，不是猜的。在随包内容上，这一轮扫掠产出 600 个社会，覆盖 247 个
+    // 不同人口值与 7 个不同事件计数，跨度 2,236,800 .. 7,084,800（3.17 倍）。下面的
+    // 下限远低于这些数字，使有意的调参改动不会触发它们，而塌缩成一两个值仍会触发。
     assert!(
         populations.len() >= 100,
         "the sweep produced only {} distinct population(s) across {} societies; \
@@ -1070,8 +1051,8 @@ fn hundred_seeds_and_eleven_archetypes_stay_sane() {
 
 #[test]
 fn civilization_guard_is_load_bearing() {
-    // The three signals that must all agree for a society to exist. This test fails
-    // if the `civilization_expected` conjunct is dropped from the predicate.
+    // 必须三者一致社会才会存在的三个信号。若从判据中去掉 `civilization_expected`
+    // 这一合取项，本测试就会失败。
     let pack = embedded();
     let biosphere = biosphere_with(12, 1);
 
@@ -1100,8 +1081,8 @@ fn civilization_guard_is_load_bearing() {
         "an archetype that does expect a civilisation produced an empty one"
     );
 
-    // And the recipe side: a world that forbids sapients gets no society even when
-    // L4 hands it one and the archetype expects a civilisation.
+    // 再看配方一侧：一个禁止智慧种的世界，即使 L4 交给它智慧种、原型也期望有文明，
+    // 也得不到社会。
     let mut no_sapients = recipe(Archetype::RealisticEarth, 51);
     no_sapients.allow_sapient = false;
     let content = resolve(pack, Archetype::RealisticEarth);
@@ -1116,10 +1097,9 @@ fn civilization_guard_is_load_bearing() {
 
 #[test]
 fn end_to_end_pipeline_reaches_l5_and_l6() {
-    // While L4 was a placeholder this test tolerated exactly that error and nothing
-    // else; now that it builds, the `Ok` arm below carries the real assertions. The
-    // tolerant arm stays so the test still reports a useful skip if a later change
-    // reinstates a placeholder upstream of L5.
+    // 当 L4 还是占位实现时，本测试只容忍那一个错误、别的都不容忍；如今 L4 已能构建，
+    // 下面 `Ok` 分支承载了真正的断言。容忍分支保留下来，这样若日后有改动在 L5 上游
+    // 重新引入占位，测试仍会给出一个有意义的跳过。
     let mut request = WorldRecipe::new(common::seed(9));
     request.archetype = Archetype::RealisticEarth;
 
@@ -1128,8 +1108,8 @@ fn end_to_end_pipeline_reaches_l5_and_l6() {
 
     match (first, second) {
         (Ok(first), Ok(second)) => {
-            // Rule 8: the whole assembled world, not just L5/L6, must serialise to
-            // the same bytes for the same recipe and seed.
+            // 规则 8：整个装配好的世界（不只是 L5/L6）在同一配方与 seed 下必须序列化
+            // 成相同的字节。
             assert_eq!(
                 encode(&first),
                 encode(&second),
@@ -1137,8 +1117,8 @@ fn end_to_end_pipeline_reaches_l5_and_l6() {
             );
 
             let has_society = first.civilization.society.is_some();
-            // RealisticEarth expects a civilisation, so a sapient out of L4 must
-            // become a society here — the predicate is a derivation, not a default.
+            // RealisticEarth 期望有文明，所以从 L4 出来的智慧种必须在这里变成社会
+            // ——该判据是一种推导，而不是一个默认值。
             assert_eq!(
                 has_society,
                 first.biosphere.first_sapient().is_some(),
@@ -1167,7 +1147,7 @@ fn end_to_end_pipeline_reaches_l5_and_l6() {
                 layer: Layer::Biosphere,
             }),
         ) => {
-            // Tolerated until L4 stops being a placeholder.
+            // 在 L4 不再是占位实现之前一直容忍。
         }
         (Err(other), _) | (_, Err(other)) => {
             panic!("the pipeline failed below L5 with {other:?}");

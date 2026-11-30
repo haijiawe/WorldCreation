@@ -17,7 +17,8 @@ const specLines = readFileSync(`${ROOT}/docs/14-execution-spec-v2.md`, "utf8").s
 const specIndex = specLines.findIndex((l) => l.startsWith("cell_id,scale_id,scale,"));
 const specHeader = specIndex >= 0 ? specLines[specIndex] : "";
 const specCols = specHeader.split(",");
-check("0-spec-line", specCols.length === 15 && specHeader.startsWith("cell_id,scale_id,scale,"),
+const subcellsIndex = specCols.indexOf("subcells");
+check("0-spec-line", specCols.length === 16 && subcellsIndex === 15 && specHeader.startsWith("cell_id,scale_id,scale,"),
   `docs/14 §5.1 的 CSV 列定义 = "${specHeader}"（${specCols.length} 列，第 ${specIndex + 1} 行）`);
 
 // --- 1. CSV 表头逐字等于原文 ---
@@ -27,8 +28,44 @@ const header = lines[0];
 check("1-header-verbatim", header === specHeader, header === specHeader ? "表头与 §5.1 原文逐字一致" : `不一致：${header}`);
 
 const rows = lines.slice(1).map((l) => l.split(","));
-check("1b-field-count", rows.every((r) => r.length === 15),
-  `每行字段数：${[...new Set(rows.map((r) => r.length))].join("/")}（应为 15）`);
+check("1b-field-count", rows.every((r) => r.length === 16),
+  `每行字段数：${[...new Set(rows.map((r) => r.length))].join("/")}（应为 16）`);
+
+// --- 1c. subcells：只有 S6-E7 非空，格式 id 名称:等级，整格取最低子格 ---
+const levelOrder = { D1: 1, D2: 2, D3: 3 };
+const subBad = [];
+let subRow = null;
+for (const r of rows) {
+  const value = r[subcellsIndex] ?? "";
+  if (value === "") continue;
+  if (r[0] !== "S6-E7") {
+    subBad.push(`${r[0]} 不应有 subcells`);
+    continue;
+  }
+  subRow = r;
+  const parts = value.split(";");
+  const ids = [];
+  const levels = [];
+  for (const part of parts) {
+    const m = part.match(/^(E7[a-e]) ([^:]+):(D1|D2|D3)$/);
+    if (!m) { subBad.push(`格式错误：${part}`); continue; }
+    ids.push(m[1]);
+    levels.push(levelOrder[m[3]]);
+    if (m[1] === "E7a" && m[2] !== "人口率") subBad.push(`E7a 名称=${m[2]}`);
+    if (m[1] === "E7b" && m[2] !== "命理寿命") subBad.push(`E7b 名称=${m[2]}`);
+    if (m[1] === "E7c" && m[2] !== "性别与祖德") subBad.push(`E7c 名称=${m[2]}`);
+    if (m[1] === "E7d" && m[2] !== "婚姻与家庭") subBad.push(`E7d 名称=${m[2]}`);
+    if (m[1] === "E7e" && m[2] !== "疾病与健康") subBad.push(`E7e 名称=${m[2]}`);
+  }
+  const expectedIds = ["E7a", "E7b", "E7c", "E7d", "E7e"];
+  if (ids.join(",") !== expectedIds.join(",")) subBad.push(`子格 id 应为 ${expectedIds.join(",")}，实得 ${ids.join(",")}`);
+  if (levels.length && levelOrder[r[6]] !== Math.min(...levels)) {
+    subBad.push(`整格 ${r[6]} 不是最低子格等级（子格 ${levels.map((n) => Object.keys(levelOrder).find((k) => levelOrder[k] === n)).join("/")}）`);
+  }
+}
+if (!subRow) subBad.push("S6-E7 缺 subcells");
+check("1c-subcells", subBad.length === 0,
+  subBad.length ? subBad.slice(0, 8).join(" / ") : "只有 S6-E7 有 5 个子格，格式正确且整格 D2 = 最低子格等级");
 
 // --- 2. 144 行，cell_id 覆盖 S0-E0 … S7-E17 ---
 const expected = [];
@@ -102,9 +139,21 @@ for (const r of rows) {
 check("6-evidence-paths", badRefs.length === 0,
   badRefs.length ? badRefs.slice(0, 6).join(" / ") : `${refCount} 处 文件:行 全部存在且行号在范围内`);
 
-// --- 7. D3 = 0 ---
-const d3 = levels.filter((l) => l === "D3").length;
-check("7-d3-zero", d3 === 0, `D3 格数 = ${d3}`);
+// --- 7. D3 证据包（R41 起 D3 允许 >0；旧「D3=0」口径已废，改成更严格的证据检查）---
+// 旧检查要求 D3 格数必须为 0，这与 R41 正式把 S6-E3 判 D3 的裁定冲突；但也不能简单删掉。
+// 新检查要求每个 D3 格的 code/test/data/calibration/replay 五列都不得为 none，
+// 即「升 D3 必须带全证据包」，比旧断言更严格。
+const d3Rows = rows.filter((r) => r[6] === "D3");
+const d3Bad = [];
+for (const r of d3Rows) {
+  for (const [colName, idx] of [["code", 7], ["test", 8], ["data", 9], ["calibration", 10], ["replay", 11]]) {
+    if (!r[idx] || r[idx].trim() === "none") d3Bad.push(`${r[0]} 缺 ${colName}`);
+  }
+}
+check("7-d3-evidence", d3Bad.length === 0,
+  d3Bad.length
+    ? d3Bad.slice(0, 8).join(" / ")
+    : `D3 格 ${d3Rows.length} 个（${d3Rows.map((r) => r[0]).join(",") || "无"}），五列证据均非 none`);
 
 // --- 8. gap 无空话 ---
 const EMPTY_TALK = ["待完善", "待补充", "TBD", "tbd", "待定", "暂无", "TODO"];

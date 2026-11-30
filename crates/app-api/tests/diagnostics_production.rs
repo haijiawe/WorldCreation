@@ -1,18 +1,18 @@
 //! Production counter proofs (JOB-0030 §6.1).
 //!
-//! The point of these tests is the one a structural test cannot make: after a real call
-//! through a public entry point, the counter a user sees in the diagnostics panel is no
+//! 这些测试的要点是结构性测试无法给出的那一个：在一次经公开入口的真实调用
+//! 之后，用户在诊断面板里看到的计数器不再是
 //! longer zero. Every assertion here is a *delta* measured around one real call — a
 //! projection query, a world open, an export, an import, a narrative read, a world list —
 //! so a `record()` that silently became a no-op turns these red instead of leaving a green
-//! test that only pins the shape of a struct.
+//! 只钉住结构体形状的那种测试。
 //!
-//! # Why one mutex
+//! # 为什么只用一个互斥锁
 //!
-//! The counters are process-wide `AtomicU64`s, and `cargo test` runs the tests in one
-//! binary on several threads. Two tests reading "before" and "after" around the same
-//! counter would race. [`SERIAL`] makes each test that measures a delta the only test in
-//! this file doing so; the cost is well under a second of serialisation.
+//! 计数器是进程级的 `AtomicU64`，而 `cargo test` 会在多个线程上运行同一个
+//! 二进制里的测试。两个测试围绕同一个计数器读「之前」与「之后」
+//! 就会竞争。[`SERIAL`] 让每个测量增量的测试成为本文件中
+//! 唯一这样做的那一个；代价远不到一秒的串行化。
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -32,7 +32,7 @@ use world_domain::{Revision, Tick, WorldId};
 use world_sim::{WorldSession, default_registry, state::WorldState};
 use world_store::{NarrativeStore, SqliteSaveSink, WorldPaths};
 
-/// Serialises the delta measurements in this file; see the module docs.
+/// 串行化本文件中的增量测量；见模块文档。
 static SERIAL: Mutex<()> = Mutex::new(());
 
 fn serial() -> MutexGuard<'static, ()> {
@@ -69,7 +69,7 @@ fn request(world_hex: &str, view: &str) -> ProjectionRequest {
     }
 }
 
-/// A unique scratch directory that deletes itself.
+/// 一个唯一的临时目录，会自行删除。
 struct Scratch {
     root: PathBuf,
 }
@@ -102,7 +102,7 @@ impl Drop for Scratch {
     }
 }
 
-/// Creates a world the way the studio does: a fresh world directory, one committed save.
+/// 按 Studio 的方式创建世界：一个全新的世界目录，一份已提交的存档。
 fn seed_world(data_dir: &Path, id: WorldId, name: &str, tick: u64, revision: u64) {
     let paths = WorldPaths::under_data_dir(data_dir, &id.to_hex());
     paths.create_save_dirs().expect("create world directories");
@@ -119,8 +119,8 @@ fn seed_world(data_dir: &Path, id: WorldId, name: &str, tick: u64, revision: u64
     session.save().expect("commit the seed save");
 }
 
-/// A catalog with no storage behind it: `list_worlds` only validates and sorts, so an
-/// empty fake is a real call to the real function.
+/// 背后没有任何存储的目录：`list_worlds` 只做校验与排序，因此一个
+/// 空的假实现就是对真实函数的一次真实调用。
 struct FakeCatalog {
     worlds: Vec<WorldSummary>,
 }
@@ -134,8 +134,8 @@ impl WorldCatalog for FakeCatalog {
 #[test]
 fn the_default_switch_is_on_when_nothing_turned_it_off() {
     // Runs in its own process (one integration-test binary), and nothing in this file
-    // disables the switch before restoring it, so the default is observable here. The
-    // in-crate unit tests cannot assert this: they share a process with a test that flips it.
+    // 先关闭开关再恢复它，因此默认值在这里可观察。
+    // crate 内的单元测试无法断言这一点：它们与一个会翻转开关的测试共享同一个进程。
     let _guard = serial();
     assert!(enabled(), "diagnostics.enabled defaults to on");
 }
@@ -262,7 +262,7 @@ fn export_and_import_move_their_counters() {
     .expect("the seeded world exports");
     assert_eq!(op(DiagnosticsOp::WorldExport), export_before + 1);
 
-    // Import into a second, empty data directory: the same artifact a user would hand over.
+    // 导入到第二个空的数据目录：用户交过来的正是同一份产物。
     let target = Scratch::new("import");
     let import_before = op(DiagnosticsOp::WorldImport);
     import_world(target.path(), &destination, "diag-prod-import")
@@ -279,9 +279,9 @@ fn a_list_worlds_call_moves_the_list_counter() {
     assert_eq!(op(DiagnosticsOp::WorldList), before + 1);
 }
 
-/// The headline proof of §6.1: one real session through every public entry point leaves
+/// §6.1 的核心证明：一次真实会话经每个公开入口走过，会让
 /// every lifecycle counter non-zero. Mutation (c) — making `record_op` a no-op — turns
-/// this test red, which is the whole point of it existing.
+/// 这个测试变红，而它存在的全部意义就在于此。
 #[test]
 fn every_lifecycle_counter_is_non_zero_after_one_real_session() {
     let _guard = serial();
@@ -333,8 +333,8 @@ fn every_lifecycle_counter_is_non_zero_after_one_real_session() {
     );
 }
 
-/// The switch is the difference between "the panel is empty" and "the app is not counting":
-/// with it off the counters must freeze, and with it on again they must move.
+/// 这个开关区分「面板是空的」与「应用没在计数」：
+/// 关掉它计数器必须冻结，再打开它们必须移动。
 #[test]
 fn a_disabled_switch_freezes_the_counters() {
     let _guard = serial();

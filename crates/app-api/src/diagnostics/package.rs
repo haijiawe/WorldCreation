@@ -1,12 +1,12 @@
-//! The `.wcdiag` diagnostics package (CAP-114 remainder).
+//! `.wcdiag` 诊断包（CAP-114 剩余部分）。
 //!
-//! A diagnostics package is what a user attaches to a bug report: counters, the recent
-//! error ring, one process sample, the app version, the platform, and the switch state. It
-//! is **local evidence**, so it must be safe to hand over: everything textual passes through
-//! [`Redactor`] on the way in, and the finished document is scrubbed once more and re-parsed
-//! to prove the scrub did not corrupt it.
+//! 诊断包是用户随缺陷报告附上的东西：计数器、最近的
+//! 错误环、一份进程采样、应用版本、平台以及开关状态。它
+//! 是**本地证据**，因此必须可以安全交付：所有文本内容都会经过
+//! [`Redactor`] 处理，成品文档还会再清洗一次并重新解析，
+//! 以证明清洗没有破坏它。
 //!
-//! # Layout
+//! # 布局
 //!
 //! ```text
 //! <destination>.wcdiag/
@@ -14,13 +14,13 @@
 //! └── manifest.json      # per-file sha256 + a hash binding this manifest's own `files[]`
 //! ```
 //!
-//! The manifest has **no timestamp, no tick and no world id** — the same decision the
-//! `.wcexport` family made: a package must be reproducible byte-for-byte from its inputs, so
-//! neither exporting twice nor moving the file changes its identity.
+//! 清单**没有时间戳、没有 tick、没有 world id**——与
+//! `.wcexport` 家族做出的决定相同：包必须能从其输入逐字节复现，因此
+//! 无论导出两次还是移动文件，都不会改变它的身份。
 //!
-//! Writing reuses the export staging path (`export::write_artifact`): a sibling staging
-//! directory is filled payload-first and `manifest.json`-last, then renamed into place, so a
-//! directory under the `.wcdiag` name is always complete.
+//! 写入复用导出暂存路径（`export::write_artifact`）：一个同级暂存
+//! 目录先填 payload、最后填 `manifest.json`，然后重命名到位，因此
+//! 以 `.wcdiag` 命名的目录总是完整的。
 
 use std::fs;
 use std::io;
@@ -39,42 +39,42 @@ use super::redact::{RedactionReport, Redactor};
 use super::sample::{ProcessSample, sample_session};
 use super::switch;
 
-/// Version of the package layout (the two files and their meaning).
+/// 包布局的版本（这两个文件及其含义）。
 pub const PACKAGE_SCHEMA_VERSION: u32 = 1;
 
-/// Version of the `diagnostics.json` document inside the package.
+/// 包内 `diagnostics.json` 文档的版本。
 pub const DIAGNOSTICS_SCHEMA_VERSION: u32 = 1;
 
-/// The `package_kind` of a diagnostics package.
+/// 诊断包的 `package_kind`。
 pub const PACKAGE_KIND: &str = "diagnostics";
 
-/// The payload file name.
+/// payload 文件名。
 pub const DIAGNOSTICS_FILE: &str = "diagnostics.json";
 
-/// The manifest file name (shared with the export family).
+/// 清单文件名（与导出家族共用）。
 pub const MANIFEST_FILE: &str = "manifest.json";
 
-/// The suffix a diagnostics package directory carries.
+/// 诊断包目录携带的后缀。
 pub const PACKAGE_SUFFIX: &str = ".wcdiag";
 
-/// Prefix of the text `content_hash` is computed over.
+/// 计算 `content_hash` 所依据文本的前缀。
 ///
-/// Distinct from `wcexport/1` on purpose: a hash from one family must never validate as a
-/// hash from the other, or a manifest copied between package kinds would go unnoticed.
+/// 有意与 `wcexport/1` 区分：一个家族的哈希绝不能通过另一个家族的校验，
+/// 否则在包种类之间拷贝的清单就不会被发现。
 const CONTENT_HASH_PREFIX: &str = "wcdiag/1";
 
-/// Refusal: the destination already exists.
+/// 拒绝原因：目标已存在。
 pub const REASON_DESTINATION_EXISTS: &str = "destination-exists";
 
-/// Refusal: `diagnostics.enabled` is false.
+/// 拒绝原因：`diagnostics.enabled` 为 false。
 pub const REASON_DISABLED: &str = "diagnostics-disabled";
 
-/// Every reason [`export_diagnostics`] can refuse with, plus the five path-safety reasons it
-/// reuses from the export family.
+/// [`export_diagnostics`] 可能用以拒绝的每个原因，外加它从导出家族
+/// 复用的五个路径安全原因。
 ///
-/// The five path-safety strings are not re-spelled here: they come from
-/// [`paths::RejectReason::as_str`], so a rename there fails this list instead of silently
-/// forking the vocabulary.
+/// 这五个路径安全字符串不在这里重复拼写：它们来自
+/// [`paths::RejectReason::as_str`]，因此那里的重命名会让这个列表失败，
+/// 而不是悄悄分叉出两套词汇。
 pub fn package_reasons() -> [&'static str; 7] {
     [
         paths::RejectReason::CaseCollision.as_str(),
@@ -87,58 +87,58 @@ pub fn package_reasons() -> [&'static str; 7] {
     ]
 }
 
-/// The version string written into the package.
+/// 写入包中的版本字符串。
 pub fn app_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
-/// The `redaction` block of the payload.
+/// payload 的 `redaction` 块。
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RedactionSummary {
-    /// How many spans were replaced across the whole document.
+    /// 整个文档中替换了多少处文本片段。
     pub applied: u64,
-    /// Which rules fired, in application order, de-duplicated.
+    /// 触发了哪些规则，按应用顺序、已去重。
     pub rules: Vec<String>,
 }
 
-/// The payload of a `.wcdiag` package: everything a maintainer needs to see what the process
-/// was doing, and nothing the user typed.
+/// `.wcdiag` 包的 payload：维护者了解进程当时在做什么所需的全部信息，
+/// 且不含用户输入的任何内容。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DiagnosticsReport {
-    /// Layout version of this document.
+    /// 本文档的布局版本。
     pub schema_version: u32,
-    /// Always [`PACKAGE_KIND`].
+    /// 恒为 [`PACKAGE_KIND`]。
     pub package_kind: String,
-    /// App version that produced the package.
+    /// 生成该包的应用版本。
     pub app_version: String,
-    /// Wire version of the counters, the ring and the sample.
+    /// 计数器、错误环和采样的传输版本。
     pub diagnostics_schema_version: u32,
-    /// Whether counting was on when the report was built.
+    /// 构建报告时计数是否开启。
     pub enabled: bool,
-    /// The platform string from the process sample.
+    /// 来自进程采样的平台字符串。
     pub platform: String,
-    /// Exactly [`super::metrics::Metric::ALL`] rows, sorted by name.
+    /// 恰好 [`super::metrics::Metric::ALL`] 行，按名称排序。
     pub metrics: Vec<MetricCount>,
-    /// Exactly [`super::ops::DiagnosticsOp::ALL`] rows, sorted by name.
+    /// 恰好 [`super::ops::DiagnosticsOp::ALL`] 行，按名称排序。
     pub operations: Vec<MetricCount>,
-    /// One point-in-time process sample.
+    /// 一份时间点进程采样。
     pub sample: ProcessSample,
-    /// The recent error ring, oldest first, at most [`super::MAX_RECENT_ERRORS`] rows.
+    /// 最近的错误环，最早的在前，最多 [`super::MAX_RECENT_ERRORS`] 行。
     pub errors: Vec<RecentErrorDto>,
-    /// The resource readings this process has taken, oldest first.
+    /// 本进程采集到的资源读数，最早的在前。
     ///
-    /// Empty when nothing has been sampled yet, which is the honest answer rather than a fabricated
-    /// zero: a support paste that says "no readings" points at the sampler, while one that says
-    /// "0 bytes resident" points at nothing.
+    /// 尚未采样任何内容时为空，这是诚实的答案，而不是编造的
+    /// 零：说“没有读数”的支持粘贴仍指向采样器，而说
+    /// “0 字节常驻”的则什么都指不出。
     pub resource_samples: Vec<super::sampling::Sample>,
-    /// What redaction did to this document.
+    /// 清洗对本文档做了什么。
     pub redaction: RedactionSummary,
 }
 
 impl DiagnosticsReport {
-    /// Reads one counter value by name (from either block).
+    /// 按名称读取一个计数器值（来自任一区块）。
     pub fn counter(&self, name: &str) -> Option<&str> {
         self.metrics
             .iter()
@@ -148,41 +148,41 @@ impl DiagnosticsReport {
     }
 }
 
-/// One file recorded in a package manifest.
+/// 包清单中记录的一个文件。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PackageFile {
-    /// Path relative to the package directory.
+    /// 相对于包目录的路径。
     pub path: String,
-    /// Lowercase hex SHA-256 of the file's bytes.
+    /// 文件字节的小写十六进制 SHA-256。
     pub sha256: String,
-    /// Length of the file in bytes.
+    /// 文件长度（字节）。
     pub bytes: u64,
 }
 
-/// The manifest of a `.wcdiag` package.
+/// `.wcdiag` 包的清单。
 ///
-/// Deliberately free of time: no `exported_at`, no `exported_at_tick`, no host name. Two
-/// packages built from the same inputs describe themselves identically.
+/// 有意不含时间：没有 `exported_at`、没有 `exported_at_tick`、没有主机名。两个
+/// 由相同输入构建的包会如出一辙地描述自身。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PackageManifest {
-    /// Layout version of the manifest.
+    /// 清单的布局版本。
     pub schema_version: u32,
-    /// Always [`PACKAGE_KIND`].
+    /// 恒为 [`PACKAGE_KIND`]。
     pub package_kind: String,
-    /// App version that produced the package.
+    /// 生成该包的应用版本。
     pub app_version: String,
-    /// Wire version of the payload document.
+    /// payload 文档的传输版本。
     pub diagnostics_schema_version: u32,
-    /// SHA-256 binding this manifest's own `files[]`.
+    /// 绑定本清单自身 `files[]` 的 SHA-256。
     pub content_hash: String,
-    /// Payload files, sorted by path (never the manifest itself).
+    /// payload 文件，按路径排序（绝不包括清单自身）。
     pub files: Vec<PackageFile>,
 }
 
 impl PackageManifest {
-    /// Builds a manifest and computes its `content_hash`.
+    /// 构建清单并计算其 `content_hash`。
     pub fn new(
         package_kind: &str,
         app_version: &str,
@@ -205,10 +205,10 @@ impl PackageManifest {
         }
     }
 
-    /// Hashes the identity of a package: kind, version, payload schema and every file.
+    /// 对包的身份做哈希：种类、版本、payload schema 以及每个文件。
     ///
-    /// Rows are sorted by path so file order cannot change the hash, and the leading prefix
-    /// keeps this family distinct from `wcexport/1`.
+    /// 各行按路径排序，因此文件顺序无法改变哈希，而前导前缀
+    /// 使本家族与 `wcexport/1` 保持区分。
     pub fn compute_content_hash(
         package_kind: &str,
         app_version: &str,
@@ -237,7 +237,7 @@ impl PackageManifest {
         crate::sha256_hex(text.as_bytes())
     }
 
-    /// The hash this manifest *should* carry, recomputed from its own fields.
+    /// 本清单*应当*携带的哈希，由它自身的字段重新计算。
     pub fn expected_content_hash(&self) -> String {
         Self::compute_content_hash(
             &self.package_kind,
@@ -247,14 +247,14 @@ impl PackageManifest {
         )
     }
 
-    /// Serializes the manifest as pretty JSON with a trailing newline.
+    /// 将清单序列化为带结尾换行的美化 JSON。
     pub fn to_bytes(&self) -> Result<Vec<u8>, serde_json::Error> {
         let mut bytes = serde_json::to_vec_pretty(self)?;
         bytes.push(b'\n');
         Ok(bytes)
     }
 
-    /// Parses and validates a manifest.
+    /// 解析并校验清单。
     pub fn parse(bytes: &[u8]) -> Result<Self, String> {
         let document: Self = serde_json::from_slice(bytes)
             .map_err(|error| format!("manifest.json does not parse: {error}"))?;
@@ -262,7 +262,7 @@ impl PackageManifest {
         Ok(document)
     }
 
-    /// Checks the invariants a manifest must satisfy to be believed.
+    /// 检查清单可被采信前必须满足的不变量。
     pub fn validate(&self) -> Result<(), String> {
         if self.schema_version != PACKAGE_SCHEMA_VERSION {
             return Err(format!(
@@ -309,44 +309,44 @@ impl PackageManifest {
     }
 }
 
-/// What one export produced, for the host and the panel.
+/// 一次导出产生的结果，供宿主与面板使用。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DiagnosticsExportReport {
-    /// Layout version of the manifest.
+    /// 清单的布局版本。
     pub schema_version: u32,
-    /// Always [`PACKAGE_KIND`].
+    /// 恒为 [`PACKAGE_KIND`]。
     pub package_kind: String,
-    /// App version written into the package.
+    /// 写入包中的应用版本。
     pub app_version: String,
-    /// Directory of the finished package, as the host spelled it.
+    /// 成品包的目录，按宿主书写的原样。
     pub directory: String,
-    /// `content_hash` from the manifest.
+    /// 来自清单的 `content_hash`。
     pub content_hash: String,
-    /// Files in the package directory, including `manifest.json`.
+    /// 包目录中的文件，包含 `manifest.json`。
     pub file_count: u32,
-    /// Total bytes of those files, as a decimal string.
+    /// 这些文件的总字节数，以十进制字符串表示。
     pub bytes_written: String,
-    /// Whether counting was on when the package was built.
+    /// 构建包时计数是否开启。
     pub enabled: bool,
-    /// How many spans redaction replaced.
+    /// 清洗替换了多少处文本片段。
     pub redactions: u64,
-    /// Correlation id of the call that produced the package.
+    /// 生成该包的那次调用的关联 id。
     pub correlation_id: String,
 }
 
-/// Running totals of one redaction pass.
+/// 一次清洗过程的累计总量。
 #[derive(Debug, Default)]
 struct RedactionTally {
     applied: u64,
     rules: Vec<&'static str>,
 }
 
-/// **The single redaction choke point.**
+/// **唯一的清洗收口点。**
 ///
-/// Every textual field of the payload and the finished document pass through here. Keeping
-/// it to one function is what makes "the package is redacted" a property of one line instead
-/// of a property of fifteen call sites that can each be forgotten.
+/// payload 和成品文档的每个文本字段都经过这里。只留这一个
+/// 函数，就让“包已清洗”只需在一行处保证，而不必依赖十五个
+/// 可能各自被遗忘的调用点。
 fn scrub(redactor: &Redactor, text: &str, tally: &mut RedactionTally) -> String {
     let (scrubbed, report) = redactor.redact(text);
     tally.absorb(&report);
@@ -371,22 +371,22 @@ impl RedactionTally {
     }
 }
 
-/// Builds a report from the process-wide state, using the environment's redactor.
+/// 从进程级状态构建报告，使用环境提供的清洗器。
 pub fn build_report() -> DiagnosticsReport {
     build_report_with(app_version(), &Redactor::from_environment())
 }
 
-/// Builds a report, letting the caller supply the version and the redactor.
+/// 构建报告，由调用方提供版本和清洗器。
 ///
-/// The redactor is a parameter because the package filter must be testable without depending
-/// on the machine's real profile path.
+/// 清洗器作为参数传入，因为包过滤器必须能在不依赖
+/// 机器真实 profile 路径的情况下被测试。
 pub fn build_report_with(version: &str, redactor: &Redactor) -> DiagnosticsReport {
     let mut tally = RedactionTally::default();
     let sample = sample_session();
-    // One resource reading per report, taken here rather than on a timer: a background thread that
-    // sampled forever would be process activity nobody asked for, and a support paste only ever
-    // needs the window that existed while the user was using the app. Building the report IS the
-    // sampling point, so the number in the package is the number at the moment it was asked for.
+    // 每份报告取一次资源读数，就在这里取，而不是用定时器：一个永远
+    // 采样的后台线程是没人要求的进程活动，而支持粘贴只需要
+    // 用户使用应用期间存在的那段窗口。构建报告本身就是采样点，
+    // 因此包中的数字就是被请求那一刻的数字。
     let _ = super::sampling::record_sample();
 
     let mut report = DiagnosticsReport {
@@ -409,7 +409,7 @@ pub fn build_report_with(version: &str, redactor: &Redactor) -> DiagnosticsRepor
     report
 }
 
-/// Scrub every free-text field of a report through [`scrub`].
+/// 通过 [`scrub`] 清洗报告的每个自由文本字段。
 fn scrub_report(report: &mut DiagnosticsReport, redactor: &Redactor, tally: &mut RedactionTally) {
     report.package_kind = scrub(redactor, &report.package_kind, tally);
     report.app_version = scrub(redactor, &report.app_version, tally);
@@ -448,11 +448,11 @@ fn scrub_sample(sample: &mut ProcessSample, redactor: &Redactor, tally: &mut Red
     }
 }
 
-/// Serializes a report to the bytes that go into `diagnostics.json`.
+/// 将报告序列化为写入 `diagnostics.json` 的字节。
 ///
-/// The finished document is scrubbed once more as **bytes** and re-parsed, so the file on
-/// disk is redacted even if a field-level pass missed something, and a scrub that broke the
-/// JSON is caught here instead of by the user.
+/// 成品文档还会作为**字节**再清洗一次并重新解析，因此即使字段级
+/// 处理漏掉了什么，磁盘上的文件也是已清洗的，而破坏 JSON 的清洗
+/// 会在这里被捕获，而不是由用户捕获。
 fn payload_bytes(
     report: &DiagnosticsReport,
     redactor: &Redactor,
@@ -473,14 +473,14 @@ fn payload_bytes(
 
     let mut tally = RedactionTally::default();
     let mut scrubbed = scrub(redactor, &text, &mut tally);
-    // One trailing newline, like the manifest: a text file in a package should end like a
-    // text file, and the extra byte is outside every JSON token so it cannot be redacted.
+    // 结尾一个换行，和清单一样：包中的文本文件应该像文本文件那样结尾，
+    // 而且这个额外字节位于所有 JSON token 之外，因此不会被清洗。
     if !scrubbed.ends_with('\n') {
         scrubbed.push('\n');
     }
     bytes = scrubbed.into_bytes();
 
-    // Re-parsing is the proof that the byte-level scrub only replaced text *inside* strings.
+    // 重新解析是证明字节级清洗只替换了字符串*内部*文本的依据。
     serde_json::from_slice::<DiagnosticsReport>(&bytes).map_err(|error| {
         ApiError::internal(
             format!("the redacted diagnostics report no longer parses as JSON: {error}"),
@@ -490,12 +490,12 @@ fn payload_bytes(
     Ok(bytes)
 }
 
-/// Builds the refusal for one of the closed reason codes.
+/// 为某个封闭原因码构建拒绝错误。
 fn reason_error(reason: &str, message: String, correlation_id: &str) -> ApiError {
     ApiError::invalid_argument(message, correlation_id).with_details(json!({ "reason": reason }))
 }
 
-/// Refuses a destination that exists, is a symlink, or is not inside a real directory.
+/// 拒绝已存在、是符号链接、或不在真实目录内的目标。
 fn check_destination(destination: &Path, correlation_id: &str) -> Result<(), ApiError> {
     match fs::symlink_metadata(destination) {
         Ok(metadata) => {
@@ -555,7 +555,7 @@ fn check_destination(destination: &Path, correlation_id: &str) -> Result<(), Api
     }
 }
 
-/// Validates the names and sizes of the files that will be written.
+/// 校验将要写入的文件名和大小。
 fn check_payload(payload: &[(&str, &[u8])], correlation_id: &str) -> Result<(), ApiError> {
     let names: Vec<&str> = payload.iter().map(|(name, _)| *name).collect();
     for name in &names {
@@ -597,17 +597,17 @@ fn check_payload(payload: &[(&str, &[u8])], correlation_id: &str) -> Result<(), 
     Ok(())
 }
 
-/// Exports a diagnostics package to `destination`, using the environment's redactor.
+/// 将诊断包导出到 `destination`，使用环境提供的清洗器。
 ///
-/// `destination` must end in `.wcdiag` by convention, not by enforcement: the host decides
-/// the name, and a caller that writes `foo.wcdiag` and `foo` gets the same bytes.
+/// `destination` 按约定须以 `.wcdiag` 结尾，但这并非强制：名字由宿主决定，
+/// 而一个写 `foo.wcdiag` 和一个写 `foo` 的调用方会得到相同的字节。
 ///
-/// # Errors
+/// # 错误
 ///
-/// - [`crate::error::ErrorCode::InvalidArgument`] with `details.reason` = one of
-///   [`package_reasons`] when diagnostics are disabled, the destination exists, or the
-///   package fails a path-safety check;
-/// - [`crate::error::ErrorCode::Internal`] when the write or the self-verification fails.
+/// - [`crate::error::ErrorCode::InvalidArgument`]，其 `details.reason` 为
+///   [`package_reasons`] 之一，当诊断被禁用、目标存在、或包
+///   未通过路径安全检查时；
+/// - [`crate::error::ErrorCode::Internal`]，当写入或自校验失败时。
 pub fn export_diagnostics(
     destination: &Path,
     correlation_id: &str,
@@ -620,7 +620,7 @@ pub fn export_diagnostics(
     )
 }
 
-/// Exports a diagnostics package with an explicit version and redactor.
+/// 以显式版本和清洗器导出诊断包。
 pub fn export_diagnostics_with(
     destination: &Path,
     version: &str,
@@ -677,7 +677,7 @@ pub fn export_diagnostics_with(
     })
 }
 
-/// Re-reads a finished package and proves its manifest describes it exactly.
+/// 重新读取成品包，并证明其清单准确描述了它。
 fn verify_package(destination: &Path, correlation_id: &str) -> Result<(), ApiError> {
     let manifest_path = destination.join(MANIFEST_FILE);
     let bytes = fs::read(&manifest_path).map_err(|error| {
@@ -728,14 +728,14 @@ fn verify_package(destination: &Path, correlation_id: &str) -> Result<(), ApiErr
     Ok(())
 }
 
-/// Reads a written package back into its two parts, for tests and for support tooling.
+/// 将写好的包读回为它的两个部分，供测试与支持工具使用。
 pub fn read_package(destination: &Path) -> Result<(DiagnosticsReport, PackageManifest), String> {
     let manifest_bytes = fs::read(destination.join(MANIFEST_FILE))
         .map_err(|error| format!("cannot read manifest.json: {error}"))?;
     let manifest = PackageManifest::parse(&manifest_bytes)?;
     manifest.validate()?;
-    // The manifest has to describe the bytes on disk, not just itself: a package a user
-    // mailed in is only trustworthy if each listed digest still matches its file.
+    // 清单必须描述磁盘上的字节，而不仅仅是它自身：用户寄来的包，
+    // 只有当每个列出的摘要仍与其文件匹配时才可信。
     for file in &manifest.files {
         let path = destination.join(&file.path);
         let bytes =
@@ -887,9 +887,9 @@ mod tests {
 
     #[test]
     fn a_report_reads_counters_from_both_blocks() {
-        // The registries are process-wide and other tests in this binary record into them,
-        // so this test pins the *shape* (both blocks present, in the frozen order) instead
-        // of the values, which `tests/diagnostics_production.rs` measures as deltas.
+        // 这些注册表是进程级的，且此二进制中的其他测试会向它们记录，
+        // 因此本测试固定的是*形状*（两个区块都在，且为冻结顺序）而非
+        // 具体值，后者由 `tests/diagnostics_production.rs` 按增量测量。
         let report = build_report_with("0.1.0", &Redactor::new());
         let metric_names: Vec<&str> = report.metrics.iter().map(|row| row.name.as_str()).collect();
         assert_eq!(

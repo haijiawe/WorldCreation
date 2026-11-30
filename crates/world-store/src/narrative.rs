@@ -1,33 +1,33 @@
-//! Side-channel storage for model-authored prose.
+//! 模型生成散文的旁路存储。
 //!
-//! # Why this is not in `WorldState`
+//! # 为何不放在 `WorldState` 中
 //!
-//! `state_hash` is `blake3(postcard(WorldState))` (`docs/04` S1, `jobs/JOB-0009` §5). Free
-//! text produced by a model is not a function of the seed: two runs of the same world with
-//! the same seed would hash differently the moment prose entered the state, and replay
-//! verification would collapse. So narrative text is stored here instead — in its own
-//! database file, keyed `(world_id, tick, sequence)`, with a `blake3` hash of the text.
+//! `state_hash` 是 `blake3(postcard(WorldState))`（`docs/04` S1、`jobs/JOB-0009` §5）。模型产生的
+//! 自由文本不是种子的函数：同一个世界用同一种子跑两次，
+//! 一旦散文进入状态，哈希就会不同，重放校验随之失效。
+//! 因此叙事文本改为存在这里——放在独立的
+//! 数据库文件中，以 `(world_id, tick, sequence)` 为键，并带文本的 `blake3` 哈希。
 //!
-//! Three consequences, all deliberate:
+//! 三个后果，全是有意为之：
 //!
-//! - **Additive only.** This module adds a file and a table. It does not touch the snapshot
-//!   container ([`crate::snapshot`]), the save index ([`crate::saves`]) or any codec, so
-//!   `SUPPORTED_SCHEMA_VERSIONS` and `SchemaVersion` are unchanged and an old world keeps
-//!   loading byte for byte.
-//! - **Never read by the simulation.** Nothing in the tick path opens this file; the only
-//!   caller is the application layer, outside the tick (`docs/05` §4.6).
-//! - **Refuses twice.** The primary key is `(world_id, tick, sequence)` and there is a
-//!   second unique key on `(world_id, proposal_id)`, so both "the same slot was written
-//!   twice" and "the same accepted proposal was narrated twice" are refused by the store
-//!   rather than by the caller remembering to check.
+//! - **仅增量的。** 本模块新增一个文件和一张表。它不触碰快照
+//!   容器（[`crate::snapshot`]）、存档索引（[`crate::saves`]）或任何编解码器，因此
+//!   `SUPPORTED_SCHEMA_VERSIONS` 与 `SchemaVersion` 不变，旧世界仍能逐字节
+//!   加载。
+//! - **模拟永不读取。** tick 路径上没有任何代码打开这个文件；唯一的
+//!   调用方是应用层，在 tick 之外（`docs/05` §4.6）。
+//! - **双重拒绝。** 主键是 `(world_id, tick, sequence)`，另有
+//!   第二个唯一键 `(world_id, proposal_id)`，因此“同一槽位被写了
+//!   两次”和“同一已接受提案被叙述了两次”都由存储层拒绝，
+//!   而不依赖调用方记得去检查。
 //!
-//! # Why a separate file and not a table beside `saves`
+//! # 为何用单独文件而不是 `saves` 旁边的一张表
 //!
-//! The save index is a durability protocol with a schema checksum; adding a table to it
-//! would mean describing prose in the same migration story as the save pointer. A separate
-//! `narrative.sqlite` in the same world directory keeps the two lifecycles apart: losing the
-//! side channel loses prose, never a save, and a world restored from a snapshot imports no
-//! text at all.
+//! 存档索引是带 schema 校验和的持久化协议；往里加一张表
+//! 意味着要把散文和存档指针写进同一段迁移历史。同一世界目录下的独立
+//! `narrative.sqlite` 让两者生命周期分离：丢失
+//! 旁路只会丢散文，绝不丢存档；从快照恢复的世界完全不导入
+//! 文本。
 
 use std::path::{Path, PathBuf};
 
@@ -37,17 +37,17 @@ use world_domain::{Tick, WorldId};
 use crate::layout::WorldPaths;
 use crate::saves::SaveError;
 
-/// Schema version of the side-channel table.
+/// 旁路表的 schema 版本。
 ///
-/// Independent of [`crate::SUPPORTED_SCHEMA_VERSIONS`] on purpose: the snapshot payload
-/// schema describes `WorldState`, and prose never enters `WorldState`, so the two version
-/// numbers must never be read as one.
+/// 刻意独立于 [`crate::SUPPORTED_SCHEMA_VERSIONS`]：快照载荷
+/// schema 描述的是 `WorldState`，而散文从不进入 `WorldState`，因此这两个版本
+/// 号绝不能被当作同一个。
 pub const NARRATIVE_SCHEMA_VERSION: u64 = 1;
 
-/// The side-channel table.
+/// 旁路表。
 ///
-/// `text_hash` is `blake3(text)`, so a row can be verified without the model, and a later
-/// reader can tell prose that was rewritten by hand from prose that came back from a model.
+/// `text_hash` 是 `blake3(text)`，因此无需模型即可校验一行，后来的
+/// 读取者能分辨手工改写的散文与模型返回的散文。
 const SCHEMA_DDL: &str = "CREATE TABLE IF NOT EXISTS narrative (
     world_id    BLOB    NOT NULL CHECK (length(world_id) = 16),
     tick        INTEGER NOT NULL CHECK (tick >= 0),
@@ -62,32 +62,32 @@ const SCHEMA_DDL: &str = "CREATE TABLE IF NOT EXISTS narrative (
 );
 ";
 
-/// Column order every reader below relies on.
+/// 下面每个读取器都依赖的列顺序。
 const ROW_COLUMNS: &str = "world_id, tick, sequence, proposal_id, subject, kind, text, text_hash";
 
-/// One stored piece of prose.
+/// 一条存储的散文。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NarrativeRow {
-    /// The world the prose belongs to.
+    /// 散文所属的世界。
     pub world_id: WorldId,
-    /// The tick the situation was observed at, i.e. the accepted proposal's `base_tick`.
+    /// 观察到该情境的 tick，即已接受提案的 `base_tick`。
     pub tick: Tick,
-    /// Position within that tick, counting from zero per tick.
+    /// 该 tick 内的位置，每个 tick 从 0 计数。
     pub sequence: u64,
-    /// The proposal whose acceptance justified this text.
+    /// 其接受为此文本提供依据的提案。
     pub proposal_id: String,
-    /// The subject the prose is about, hex-encoded.
+    /// 散文所描述主体，十六进制编码。
     pub subject: String,
-    /// The proposal kind, so a future kind can narrate into the same table.
+    /// 提案种类，便于未来新种类写入同一张表。
     pub kind: String,
-    /// The prose itself.
+    /// 散文正文。
     pub text: String,
-    /// `blake3(text.as_bytes())`.
+    /// `blake3(text.as_bytes())`。
     pub text_hash: [u8; 32],
 }
 
 impl NarrativeRow {
-    /// Builds a row for `text`, hashing it.
+    /// 为 `text` 构造一行并计算其哈希。
     #[must_use]
     pub fn new(
         world_id: WorldId,
@@ -112,41 +112,41 @@ impl NarrativeRow {
         }
     }
 
-    /// `true` when the stored hash matches the stored text.
+    /// 存储哈希与存储文本一致时返回 `true`。
     #[must_use]
     pub fn is_intact(&self) -> bool {
         *blake3::hash(self.text.as_bytes()).as_bytes() == self.text_hash
     }
 }
 
-/// Everything that can go wrong in the side channel.
+/// 旁路中可能出错的一切。
 #[derive(Debug, thiserror::Error)]
 pub enum NarrativeError {
-    /// A row already exists for this `(world_id, tick, sequence)` or this `(world_id,
-    /// proposal_id)`.
+    /// 该 `(world_id, tick, sequence)` 或 `(world_id,
+    /// proposal_id)` 已有一行。
     ///
-    /// One variant for both keys because the remedy is the same: the text was already
-    /// attached where it belongs, and a second row would duplicate it.
+    /// 两种键共用一个变体，因为补救方式相同：文本已经
+    /// 附加在它该在的位置，第二行只会造成重复。
     #[error(
         "narrative already stored for world {world_id:?} at tick {tick:?} slot {sequence} (proposal {proposal_id})"
     )]
     Duplicate {
-        /// The world involved.
+        /// 涉及的世界。
         world_id: WorldId,
-        /// The tick of the refused row.
+        /// 被拒绝行的 tick。
         tick: Tick,
-        /// The sequence of the refused row.
+        /// 被拒绝行的序号。
         sequence: u64,
-        /// The proposal that was already narrated.
+        /// 已被叙述的提案。
         proposal_id: String,
     },
-    /// The database itself failed.
+    /// 数据库本身失败。
     #[error(transparent)]
     Store(#[from] SaveError),
 }
 
 impl NarrativeError {
-    /// A stable, greppable code for logs, counters and error assertions.
+    /// 用于日志、计数器和错误断言的稳定、可 grep 的编码。
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
@@ -156,7 +156,7 @@ impl NarrativeError {
     }
 }
 
-/// A SQLite table of model-authored prose, one database per world directory.
+/// 模型生成散文的 SQLite 表，每个世界目录一个数据库。
 pub struct NarrativeStore {
     conn: Connection,
     path: Option<PathBuf>,
@@ -171,12 +171,12 @@ impl std::fmt::Debug for NarrativeStore {
 }
 
 impl NarrativeStore {
-    /// Opens (or creates) the side channel at `db_path` and applies the schema.
+    /// 在 `db_path` 打开（或创建）旁路并应用 schema。
     ///
     /// # Errors
     ///
-    /// [`SaveError::Index`] when the database cannot be opened or configured;
-    /// [`SaveError::Io`] when the parent directory cannot be created.
+    /// 数据库无法打开或配置时返回 [`SaveError::Index`]；
+    /// 父目录无法创建时返回 [`SaveError::Io`]。
     pub fn open(db_path: &Path) -> Result<Self, SaveError> {
         if let Some(parent) = db_path.parent()
             && !parent.as_os_str().is_empty()
@@ -195,20 +195,20 @@ impl NarrativeStore {
         })
     }
 
-    /// Opens the side channel that belongs to `paths` (`<world_dir>/narrative.sqlite`).
+    /// 打开属于 `paths` 的旁路（`<world_dir>/narrative.sqlite`）。
     ///
     /// # Errors
     ///
-    /// As [`NarrativeStore::open`].
+    /// 同 [`NarrativeStore::open`]。
     pub fn open_for(paths: &WorldPaths) -> Result<Self, SaveError> {
         Self::open(&paths.narratives())
     }
 
-    /// An in-memory store, for tests that only care about the table's behaviour.
+    /// 内存存储，供只关心表行为的测试使用。
     ///
     /// # Errors
     ///
-    /// [`SaveError::Index`] when the schema cannot be applied.
+    /// schema 无法应用时返回 [`SaveError::Index`]。
     pub fn open_in_memory() -> Result<Self, SaveError> {
         let conn = Connection::open_in_memory().map_err(index_error)?;
         configure(&conn, false)?;
@@ -216,18 +216,18 @@ impl NarrativeStore {
         Ok(Self { conn, path: None })
     }
 
-    /// Where this store lives, when it is on disk.
+    /// 该存储在磁盘上时的位置。
     #[must_use]
     pub fn path(&self) -> Option<&Path> {
         self.path.as_deref()
     }
 
-    /// Stores one row, refusing a slot or a proposal that already has text.
+    /// 存储一行，拒绝已有文本的槽位或提案。
     ///
     /// # Errors
     ///
-    /// [`NarrativeError::Duplicate`] when either unique key is already taken;
-    /// [`NarrativeError::Store`] when the write fails.
+    /// 任一唯一键已被占用时返回 [`NarrativeError::Duplicate`]；
+    /// 写入失败时返回 [`NarrativeError::Store`]。
     pub fn append(&mut self, row: &NarrativeRow) -> Result<(), NarrativeError> {
         let written = self.conn.execute(
             "INSERT INTO narrative (world_id, tick, sequence, proposal_id, subject, kind, text, text_hash)
@@ -258,11 +258,11 @@ impl NarrativeStore {
         }
     }
 
-    /// The next free sequence for `(world, tick)`, i.e. `max(sequence) + 1`.
+    /// `(world, tick)` 的下一个空闲序号，即 `max(sequence) + 1`。
     ///
     /// # Errors
     ///
-    /// [`SaveError::Index`] when the query fails.
+    /// 查询失败时返回 [`SaveError::Index`]。
     pub fn next_sequence(&self, world_id: WorldId, tick: Tick) -> Result<u64, SaveError> {
         let next: Option<i64> = self
             .conn
@@ -277,11 +277,11 @@ impl NarrativeStore {
         }))
     }
 
-    /// Every row stored for one tick, in sequence order.
+    /// 某个 tick 存储的所有行，按序号顺序。
     ///
     /// # Errors
     ///
-    /// [`SaveError::Index`] when the query or a row decode fails.
+    /// 查询或行解码失败时返回 [`SaveError::Index`]。
     pub fn rows_for_tick(
         &self,
         world_id: WorldId,
@@ -293,11 +293,11 @@ impl NarrativeStore {
         )
     }
 
-    /// Every row stored for one world, in `(tick, sequence)` order.
+    /// 某个世界存储的所有行，按 `(tick, sequence)` 顺序。
     ///
     /// # Errors
     ///
-    /// [`SaveError::Index`] when the query or a row decode fails.
+    /// 查询或行解码失败时返回 [`SaveError::Index`]。
     pub fn rows_for_world(&self, world_id: WorldId) -> Result<Vec<NarrativeRow>, SaveError> {
         self.query(
             &format!("SELECT {ROW_COLUMNS} FROM narrative WHERE world_id = ?1 ORDER BY tick ASC, sequence ASC"),
@@ -305,11 +305,11 @@ impl NarrativeStore {
         )
     }
 
-    /// How many rows one world has.
+    /// 某个世界有多少行。
     ///
     /// # Errors
     ///
-    /// [`SaveError::Index`] when the query fails.
+    /// 查询失败时返回 [`SaveError::Index`]。
     pub fn count(&self, world_id: WorldId) -> Result<u64, SaveError> {
         let count: i64 = self
             .conn
@@ -322,11 +322,11 @@ impl NarrativeStore {
         Ok(u64::try_from(count).unwrap_or(0))
     }
 
-    /// Has one proposal already been narrated?
+    /// 某个提案是否已被叙述？
     ///
     /// # Errors
     ///
-    /// [`SaveError::Index`] when the query fails.
+    /// 查询失败时返回 [`SaveError::Index`]。
     pub fn contains_proposal(
         &self,
         world_id: WorldId,
@@ -342,7 +342,7 @@ impl NarrativeStore {
         Ok(rows.next().map_err(index_error)?.is_some())
     }
 
-    /// Runs one row query.
+    /// 执行一次行查询。
     fn query(
         &self,
         sql: &str,
@@ -358,7 +358,7 @@ impl NarrativeStore {
     }
 }
 
-/// Decodes one row in [`ROW_COLUMNS`] order.
+/// 按 [`ROW_COLUMNS`] 顺序解码一行。
 fn row_to_narrative(row: &rusqlite::Row<'_>) -> Result<NarrativeRow, SaveError> {
     let raw: Vec<u8> = row.get(0).map_err(index_error)?;
     let world_id = WorldId::from_bytes(array_16(&raw, "world_id")?);
@@ -381,27 +381,27 @@ fn row_to_narrative(row: &rusqlite::Row<'_>) -> Result<NarrativeRow, SaveError> 
     })
 }
 
-/// A 16-byte column.
+/// 一个 16 字节的列。
 fn array_16(bytes: &[u8], field: &str) -> Result<[u8; 16], SaveError> {
     bytes.try_into().map_err(|_| SaveError::Corrupt {
         reason: format!("narrative {field} is {} bytes, expected 16", bytes.len()),
     })
 }
 
-/// A 32-byte column.
+/// 一个 32 字节的列。
 fn array_32(bytes: &[u8], field: &str) -> Result<[u8; 32], SaveError> {
     bytes.try_into().map_err(|_| SaveError::Corrupt {
         reason: format!("narrative {field} is {} bytes, expected 32", bytes.len()),
     })
 }
 
-/// Applies the pragmas this table needs; WAL only where it makes sense.
+/// 应用该表需要的 pragma；只在合理处启用 WAL。
 fn configure(conn: &Connection, on_disk: bool) -> Result<(), SaveError> {
     conn.execute_batch("PRAGMA busy_timeout = 5000;")
         .map_err(index_error)?;
     if on_disk {
-        // Same reasoning as the save index (`docs/10` §8): one writer, occasional readers,
-        // and a crash must not lose a row that was already reported as written.
+        // 与存档索引同理（`docs/10` §8）：一个写入者、偶尔的读取者，
+        // 且崩溃不得丢失已报告为写入成功的行。
         conn.query_row("PRAGMA journal_mode = WAL", [], |row| {
             row.get::<_, String>(0)
         })
@@ -412,12 +412,12 @@ fn configure(conn: &Connection, on_disk: bool) -> Result<(), SaveError> {
     Ok(())
 }
 
-/// Creates the table when missing.
+/// 表不存在时创建它。
 fn apply_schema(conn: &Connection) -> Result<(), SaveError> {
     conn.execute_batch(SCHEMA_DDL).map_err(index_error)
 }
 
-/// `true` when SQLite refused the row because of a uniqueness constraint.
+/// SQLite 因唯一性约束拒绝该行时返回 `true`。
 fn is_unique_violation(error: &rusqlite::Error) -> bool {
     matches!(
         error,
@@ -426,19 +426,19 @@ fn is_unique_violation(error: &rusqlite::Error) -> bool {
     )
 }
 
-/// Maps a driver error the same way the save index does.
+/// 以与存档索引相同的方式映射驱动错误。
 fn index_error(error: rusqlite::Error) -> SaveError {
     SaveError::Index {
         reason: error.to_string(),
     }
 }
 
-/// Stores a counter column as `i64`.
+/// 把计数器列存为 `i64`。
 ///
-/// SQLite integers are signed, and `rusqlite` deliberately implements `ToSql` for `i64` rather
-/// than `u64` so no value can silently wrap. A tick beyond `i64::MAX` is not a world this build
-/// can represent anyway (`Tick` is a `u64` but the clock is a calendar), so saturating is the
-/// honest mapping: it keeps the write infallible and can never produce a *smaller* key.
+/// SQLite 整数是有符号的，`rusqlite` 刻意只为 `i64` 实现 `ToSql` 而非 `u64`，
+/// 这样任何值都不会静默回绕。超过 `i64::MAX` 的 tick 本构建本就无法表示
+/// （`Tick` 是 `u64`，但时钟是日历），因此饱和是诚实的映射：
+/// 它让写入不会失败，也绝不会产生*更小*的键。
 fn sql_u64(value: u64) -> i64 {
     i64::try_from(value).unwrap_or(i64::MAX)
 }
@@ -447,12 +447,12 @@ fn sql_u64(value: u64) -> i64 {
 mod tests {
     use super::*;
 
-    /// Distinguishes scratch directories created within one process.
+    /// 区分同一进程内创建的临时目录。
     ///
-    /// A clock would do the same job, but the boundary check forbids reading one here: a test
-    /// that names its directory after `SystemTime::now()` is not reproducible, and the crate
-    /// lints for that. The process id separates concurrent test binaries, this counter separates
-    /// the tests inside one binary.
+    /// 时钟也能做到，但边界检查禁止在这里读取时钟：以 `SystemTime::now()` 命名的测试不可复现，
+    /// 而 crate 会对此报错。进程 id 区分并发测试二进制，计数器区分同一二进制内的测试。
+    ///
+    ///
     static SCRATCH_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     use std::sync::atomic::Ordering;
 
@@ -590,6 +590,8 @@ mod tests {
             std::process::id(),
             SCRATCH_COUNTER.fetch_add(1, Ordering::Relaxed)
         ));
+        // 进程 id 会被复用，旧目录里的 `narrative.sqlite` 会让同一个 (tick, sequence) 第二次插入时报重复。
+        let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("create the temp dir");
         let path = dir.join("narrative.sqlite");
 

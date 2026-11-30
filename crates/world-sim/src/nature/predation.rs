@@ -1,15 +1,15 @@
-//! Predation: who may eat whom, how likely a hunt is to succeed, and the injury the attempt can
-//! leave behind.
+//! 捕食：谁可以吃谁、一次捕猎成功的可能性，以及尝试可能留下的
+//! 伤害。
 //!
-//! The habitat gate is the load-bearing rule of this module: a carnivore in the wrong region is
-//! not "unlikely" to eat, its catch chance is undefined because [`is_predator_of`] and the
-//! hunting entry point both require the two species to share a habitat. That is what makes the
-//! habitat field meaningful instead of decorative.
+//! 栖息地门槛是本模块的承重规则：处于错误区域的食肉动物并非“不太可能”
+//! 吃到，而是它的捕获概率根本没有定义，因为 [`is_predator_of`] 与
+//! 捕猎入口都要求两个物种共享同一栖息地。这正是让
+//! 栖息地字段有意义而非装饰的原因。
 //!
-//! Injury is deliberately a *behaviour-layer* number owned by this module. It never writes the
-//! injury into a population health field: the old engine's creature behaviour component records
-//! injury separately for exactly this reason, and it makes the effective health of an individual
-//! `health - injury`, a value that can be recomputed at any time.
+//! 伤害刻意是本模块拥有的*行为层*数值。它从不把
+//! 伤害写入种群健康字段：旧引擎的生物行为组件正是出于这个理由单独记录
+//! 伤害，并让个体的有效健康等于
+//! `health - injury`，一个任何时候都能重算的值。
 
 use world_domain::Grams;
 
@@ -19,55 +19,55 @@ use super::FULL_SCALE_BP;
 use super::ecology::{TROPHIC_CARNIVORE, TROPHIC_HERBIVORE, biomass_of, habitat, trophic_of};
 use super::geography::scale_grams;
 
-/// The rank of a producer in the food chain.
+/// 生产者（producer）在食物链中的层级。
 pub const RANK_PRODUCER: u8 = 0;
 
-/// The rank of a herbivore in the food chain.
+/// 食草动物在食物链中的层级。
 pub const RANK_HERBIVORE: u8 = 1;
 
-/// The rank of a carnivore in the food chain.
+/// 食肉动物在食物链中的层级。
 pub const RANK_CARNIVORE: u8 = 2;
 
-/// The chance of a successful hunt on a calm day, in basis points.
+/// 平静日子里一次捕猎成功的概率，按基点。
 pub const HUNT_BASE_CATCH_BP: i32 = 3_500;
 
-/// The catch malus for hunting at night, in basis points of the base chance.
+/// 夜间捕猎的捕获惩罚，以基础概率的基点计。
 pub const NIGHT_CATCH_BP: i32 = 700;
 
-/// The catch bonus a chase earns, in basis points per hour.
+/// 追逐获得的捕获加成，按每小时基点。
 pub const CHASE_BONUS_BP_PER_HOUR: i32 = 800;
 
-/// The catch malus per extra head in the prey herd, in basis points.
+/// 猎物群体中每多一头的捕获惩罚，按基点。
 ///
-/// A herd dilutes a predator's chance: this is the "many eyes" effect, and it is why herd size
-/// matters to the outcome rather than only to the read model.
+/// 兽群会稀释捕食者的机会：这就是“多双眼睛”效应，也是群体规模
+/// 会影响结果而不只影响读模型的原因。
 pub const HERD_DILUTION_BP_PER_HEAD: i32 = 150;
 
-/// The largest herd a dilution penalty is computed for.
+/// 计算稀释惩罚时考虑的最大兽群规模。
 pub const HERD_MAX_HEAD: u32 = 8;
 
-/// The biomass of one head in a herd, used to turn a biomass into a head count.
+/// 兽群中单头的生物量，用于把生物量换算为头数。
 pub const HERD_HEAD_MASS: Grams = Grams::new(1_000);
 
-/// The fraction of a prey's biomass a predator takes from one successful hunt, in basis points.
+/// 一次成功捕猎中捕食者取走猎物生物量的比例，按基点。
 pub const PREY_DEFENSE_BP: i32 = 600;
 
-/// The base injury risk of a hunt, in basis points.
+/// 一次捕猎的基础受伤风险，按基点。
 pub const INJURY_RISK_BP: i32 = 900;
 
-/// The injury a prey inflicts when a hunt succeeds against it, in basis points.
+/// 捕猎成功时猎物对捕食者造成的伤害，按基点。
 pub const INJURY_ON_CAPTURE_BP: i32 = 400;
 
-/// The injury a failed hunt leaves on the predator, in basis points.
+/// 捕猎失败时留在捕食者身上的伤害，按基点。
 pub const INJURY_ON_FAILURE_BP: i32 = 150;
 
-/// How much injury heals per day, in basis points.
+/// 每天愈合多少伤害，按基点。
 pub const INJURY_HEAL_BP_PER_DAY: i32 = 50;
 
-/// The highest injury a creature can carry.
+/// 生物能携带的最高伤害。
 pub const MAX_INJURY_BP: i32 = 10_000;
 
-/// The food-chain rank of a trophic code.
+/// 某个营养级代码在食物链中的位阶。
 #[must_use]
 pub const fn rank_of(trophic: u8) -> Option<u8> {
     match trophic {
@@ -78,11 +78,11 @@ pub const fn rank_of(trophic: u8) -> Option<u8> {
     }
 }
 
-/// Returns `true` when `predator` may eat `prey` at all, ignoring where they are.
+/// 在完全不考虑所在位置时，`predator` 是否可以吃 `prey`，返回 `true`。
 ///
-/// A predator eats exactly one rank below it: herbivores eat producers, carnivores eat
-/// herbivores. Carnivores do not eat each other here (there is no cannibalism model), and a
-/// species never eats itself.
+/// 捕食者只吃恰好低一级的对象：食草动物吃生产者，食肉动物吃
+/// 食草动物。这里的食肉动物互不相食（没有同类相食模型），
+/// 且一个物种从不吃自己。
 #[must_use]
 pub fn can_eat(predator_trophic: u8, prey_trophic: u8) -> bool {
     match (rank_of(predator_trophic), rank_of(prey_trophic)) {
@@ -91,11 +91,11 @@ pub fn can_eat(predator_trophic: u8, prey_trophic: u8) -> bool {
     }
 }
 
-/// Returns `true` when `predator` may eat `prey` in this world right now.
+/// `predator` 此刻在这个世界中是否可以吃 `prey`，返回 `true`。
 ///
-/// Both species must be on the roster, the trophic relation must hold, and they must share a
-/// habitat. This is the gate the hunting system calls, so a predator outside its habitat cannot
-/// hunt no matter how its numbers look.
+/// 两个物种都必须名册在列，营养关系必须成立，且它们必须共享
+/// 栖息地。这是捕猎系统调用的门槛，因此离开了栖息地的捕食者无论
+/// 数字看起来如何都无法捕猎。
 #[must_use]
 pub fn is_predator_of(
     state: &WorldState,
@@ -113,7 +113,7 @@ pub fn is_predator_of(
     can_eat(predator_trophic, prey_trophic) && super::ecology::shares_habitat(state, predator, prey)
 }
 
-/// The head count a prey biomass represents, clamped to the modelled herd size.
+/// 一份猎物生物量对应的头数，封顶于建模的兽群规模。
 #[must_use]
 pub fn herd_size(biomass: Grams) -> u32 {
     if biomass.get() <= 0 {
@@ -124,10 +124,10 @@ pub fn herd_size(biomass: Grams) -> u32 {
     heads.clamp(1, HERD_MAX_HEAD)
 }
 
-/// The defence a prey puts up, in basis points, from its biomass relative to the predator.
+/// 猎物提供的防御，按基点，由其相对捕食者的生物量得出。
 ///
-/// Bigger prey defend better, which is why a wolf hunts a herd of grazers and not a lone adult.
-/// The result is capped at the full scale so it can be used as a multiplier directly.
+/// 更大的猎物防御更好，这正是狼捕食一群食草者而非单个成体的原因。
+/// 结果被封顶至满刻度，以便直接当作乘数使用。
 #[must_use]
 pub fn prey_defense_bp(prey: Grams, predator: Grams) -> i32 {
     if predator.get() <= 0 {
@@ -145,11 +145,11 @@ pub fn prey_defense_bp(prey: Grams, predator: Grams) -> i32 {
     scaled.get().clamp(0, i64::from(FULL_SCALE_BP)) as i32
 }
 
-/// The chance a hunt succeeds, in basis points, given the numbers on both sides.
+/// 在给定双方数字的情况下，一次捕猎成功的概率，按基点。
 ///
-/// Every argument moves the chance in the direction a player would expect: a herd and a healthy
-/// prey lower it, night lowers it, a chase and a wounded predator... also lower it, because a
-/// wounded hunter is a worse hunter. The result is clamped to `0..=10_000`.
+/// 每个参数都按玩家会预期的方式推动概率：兽群与健康的
+/// 猎物会降低它，夜晚会降低它，追逐与受伤的捕食者……也会降低它，因为
+/// 受伤的猎手是更差的猎手。结果被夹取到 `0..=10_000`。
 #[must_use]
 pub fn catch_bp(
     prey_biomass: Grams,
@@ -160,29 +160,29 @@ pub fn catch_bp(
     injury_bp: i32,
 ) -> i32 {
     let mut chance = HUNT_BASE_CATCH_BP;
-    // Herd dilution: each head beyond the first hides the prey a little better.
+    // 兽群稀释：除第一头之外每一头都让猎物藏得更隐蔽一点。
     let extra_heads = herd_head.saturating_sub(1).min(HERD_MAX_HEAD - 1);
     let dilution = i32::try_from(extra_heads).unwrap_or(0) * HERD_DILUTION_BP_PER_HEAD;
     chance -= dilution;
-    // Prey defence: how much mass the prey can bring to the fight.
+    // 猎物防御：猎物能在战斗中投入多少质量。
     chance -= prey_defense_bp(prey_biomass, predator_biomass) / 10;
-    // Night: a hunter that cannot see hunts worse.
+    // 夜晚：看不见的猎手捕得更差。
     if night {
         chance -= NIGHT_CATCH_BP;
     }
-    // A chase improves the position.
+    // 追逐改善位置。
     let chase = i32::try_from(chase_hours)
         .unwrap_or(0)
         .saturating_mul(CHASE_BONUS_BP_PER_HOUR);
     chance += chase;
-    // A wounded hunter is a worse hunter.
+    // 受伤的猎手是更差的猎手。
     let injury = injury_bp.clamp(0, MAX_INJURY_BP);
     chance = scale_i32(chance, FULL_SCALE_BP - injury, FULL_SCALE_BP);
     chance.clamp(0, FULL_SCALE_BP)
 }
 
-/// The injury a hunt inflicts, in basis points: on the prey when it is caught, on the predator
-/// when it is not.
+/// 一次捕猎造成的伤害，按基点：捕获时落在猎物身上，未捕获时落在
+/// 捕食者身上。
 #[must_use]
 pub fn hunt_injury_bp(caught: bool, prey_defense_bp: i32) -> i32 {
     if caught {
@@ -194,7 +194,7 @@ pub fn hunt_injury_bp(caught: bool, prey_defense_bp: i32) -> i32 {
     }
 }
 
-/// The chance a hunt risks injury at all, in basis points.
+/// 一次捕猎出现受伤风险的总体概率，按基点。
 #[must_use]
 pub fn injury_risk_bp(prey_defense_bp: i32) -> i32 {
     INJURY_RISK_BP
@@ -202,13 +202,13 @@ pub fn injury_risk_bp(prey_defense_bp: i32) -> i32 {
         .clamp(0, FULL_SCALE_BP)
 }
 
-/// Applies one day of healing to an injury, never going below zero.
+/// 对伤害施加一天的愈合，绝不低于零。
 #[must_use]
 pub fn heal_injury(injury_bp: i32) -> i32 {
     injury_bp.saturating_sub(INJURY_HEAL_BP_PER_DAY).max(0)
 }
 
-/// The biomass a successful hunt moves, clamped to what the prey actually holds.
+/// 一次成功捕猎转移的生物量，夹取到猎物实际持有的量。
 #[must_use]
 pub fn hunt_amount(prey_biomass: Grams, predator_biomass: Grams, catch_bp: i32) -> Grams {
     if prey_biomass.get() <= 0 || predator_biomass.get() <= 0 {
@@ -222,10 +222,10 @@ pub fn hunt_amount(prey_biomass: Grams, predator_biomass: Grams, catch_bp: i32) 
     Grams::new(wanted.get().clamp(0, prey_biomass.get()))
 }
 
-/// The effective health of an individual: its health minus the injury it carries.
+/// 个体的有效健康：其健康减去所携带的伤害。
 ///
-/// Kept as a pure function so the read model and the behaviour layer agree, and so a test can
-/// show that an injury never edits the health field itself.
+/// 保持为纯函数，使读模型与行为层一致，也便于测试
+/// 证明伤害从不直接改动健康字段。
 #[must_use]
 pub fn effective_health_bp(health_bp: i32, injury_bp: i32) -> i32 {
     health_bp
@@ -234,7 +234,7 @@ pub fn effective_health_bp(health_bp: i32, injury_bp: i32) -> i32 {
         .clamp(0, FULL_SCALE_BP)
 }
 
-/// Multiplies two basis-point values and divides back down, rounding towards zero.
+/// 把两个基点值相乘再除回去，向零取整。
 fn scale_i32(value: i32, numerator: i32, denominator: i32) -> i32 {
     if denominator == 0 {
         return 0;
@@ -243,7 +243,7 @@ fn scale_i32(value: i32, numerator: i32, denominator: i32) -> i32 {
     i32::try_from(product / i64::from(denominator)).unwrap_or(i32::MAX)
 }
 
-/// The predators that can hunt a given prey in its habitat.
+/// 能在其栖息地捕猎给定猎物的那些捕食者。
 #[must_use]
 pub fn predators_of(
     state: &WorldState,
@@ -262,13 +262,13 @@ pub fn predators_of(
         .collect()
 }
 
-/// Whether a predator has enough biomass to bother hunting.
+/// 捕食者的生物量是否足以值得捕猎。
 #[must_use]
 pub fn is_hungry_enough(state: &WorldState, predator: world_domain::EntityId) -> bool {
     biomass_of(state, predator).get() < super::ecology::BIRTH_MIN_BIOMASS.get()
 }
 
-/// The trophic code a carnivore hunts, exposed for tests and read models.
+/// 食肉动物捕食的营养级代码，供测试与读模型使用。
 #[must_use]
 pub const fn prey_trophic_of(predator_trophic: u8) -> Option<u8> {
     match predator_trophic {
@@ -278,12 +278,12 @@ pub const fn prey_trophic_of(predator_trophic: u8) -> Option<u8> {
     }
 }
 
-/// The payload of a hunt event: the prey, how much biomass changed hands, the injury it cost, and
-/// whether the hunt succeeded.
+/// 捕猎事件的 payload：猎物、易手的生物量、付出的伤害，以及
+/// 捕猎是否成功。
 ///
-/// One codec serves both predation (`nature.predation`) and grazing (`nature.herbivory`): a grazer
-/// eating a plant is the same transaction at a lower trophic level, and pretending otherwise would
-/// mean two formats that could drift apart.
+/// 同一个 codec 同时服务捕食（`nature.predation`）与啃食（`nature.herbivory`）：食草者
+/// 吃植物是低一级营养层级上的同一笔交易，假装不是就会
+/// 意味着两种格式可能彼此漂移。
 #[must_use]
 pub fn predation_payload(
     prey: world_domain::EntityId,
@@ -299,7 +299,7 @@ pub fn predation_payload(
     payload
 }
 
-/// Reads a hunt payload back.
+/// 把捕猎 payload 读回。
 #[must_use]
 pub fn read_predation_payload(
     payload: &world_domain::Payload,
@@ -377,11 +377,11 @@ mod tests {
         let mut state = world();
         let grain = id(EntityKind::CreatureSpecies, 1);
         let grazer = id(EntityKind::CreatureSpecies, 2);
-        // Two regions: counter 1 -> region 2 (1 % 2 == 1), counter 2 -> region 1.
+        // 两个区域：计数器 1 -> 区域 2（1 % 2 == 1），计数器 2 -> 区域 1。
         assert!(!is_predator_of(&state, grazer, grain), "different habitats");
         assert!(!is_predator_of(&state, grain, grain));
 
-        // Collapse to one region: now everyone shares a habitat.
+        // 合并为一个区域：现在所有人共享同一栖息地。
         let only = id(EntityKind::Region, 1);
         state.physical.regions.retain(|region, _| *region == only);
         assert!(is_predator_of(&state, grazer, grain));
@@ -408,9 +408,9 @@ mod tests {
         assert!(night < lone);
         let chased = catch_bp(prey, predator, 1, false, 2, 0);
         assert!(chased > lone);
-        // A wounded hunter is worse than a healthy one.
+        // 受伤的猎手比健康的猎手更差。
         assert!(catch_bp(prey, predator, 1, false, 0, 5_000) < lone);
-        // The extremes still clamp into range.
+        // 极端值仍会被夹取到范围内。
         assert_eq!(
             catch_bp(prey, predator, HERD_MAX_HEAD, true, 0, MAX_INJURY_BP),
             0
@@ -463,7 +463,7 @@ mod tests {
         assert_eq!(effective_health_bp(10_000, 0), 10_000);
         assert_eq!(effective_health_bp(10_000, 4_000), 6_000);
         assert_eq!(effective_health_bp(1_000, 4_000), 0);
-        // The caller's health value is untouched by construction: this is a pure function.
+        // 调用方的健康值在构造上不会被触动：这是纯函数。
         let health = 8_000;
         let injury = 3_000;
         let _ = effective_health_bp(health, injury);
@@ -485,18 +485,18 @@ mod tests {
         let grazer = id(EntityKind::CreatureSpecies, 2);
         let wolf = id(EntityKind::CreatureSpecies, 3);
         let eagle = id(EntityKind::CreatureSpecies, 4);
-        // With two regions the habitat rule splits the roster: grain and wolf land on the second
-        // range while grazer and eagle land on the first. A predator on another range is not a
-        // predator here, which is exactly what keeps the listing habitat-gated.
+        // 在双区域下，栖息地规则把名册分开：粮食与狼落在第二个
+        // 范围，而食草者与鹰落在第一个。另一范围上的捕食者在这里
+        // 不是捕食者，这正是让清单受栖息地约束的原因。
         assert!(predators_of(&state, grain).is_empty());
         assert_eq!(predators_of(&state, grazer), vec![eagle]);
-        // Collapsing the world onto one range puts everybody in one habitat, so both carnivores
-        // now list as predators of the grazer, in roster order.
+        // 把世界合并到单个范围会让所有人处于同一栖息地，因此两种食肉动物
+        // 现在都按名册顺序列为该食草者的捕食者。
         let only = id(EntityKind::Region, 1);
         state.physical.regions.retain(|region, _| *region == only);
         assert_eq!(predators_of(&state, grain), vec![grazer]);
         assert_eq!(predators_of(&state, grazer), vec![wolf, eagle]);
-        // An unknown prey has no predators.
+        // 未知的猎物没有捕食者。
         assert!(predators_of(&state, id(EntityKind::CreatureSpecies, 99)).is_empty());
     }
 

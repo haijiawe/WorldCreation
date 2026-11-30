@@ -1,25 +1,25 @@
 /**
- * The approvals page: one process-wide surface, mounted as its own navigation tab.
+ * 审批页：一个进程级的面，作为独立导航标签挂载。
  *
- * # Why this is a page and not a panel on the world page
+ * # 为什么它是页面，而不是世界页面上的一个面板
  *
- * The queue does not belong to a world. `approval_list` takes `limit` and nothing else — no
- * `world_id` — and `approval_submit` has no world field either; the rows live in
+ * 这个队列不属于任何一个世界。`approval_list` 只接受 `limit`，别的什么都不收——没有
+ * `world_id`——`approval_submit` 也没有世界字段；这些行存放在
  * `<data_dir>/agent/` 下的审批数据库, which outlives any one save. Mounting the panel inside
- * `WorldPanels` would have tied it to "a world is selected", so an operator with no world open
- * (or with a world whose save index is broken) could not answer a request that is genuinely
- * waiting, and the panel's position would have claimed the queue was a view of the selected world.
+ * `WorldPanels` 会把它绑成「选中了一个世界」，那么没有打开世界的操作者
+ * （或打开的世界存盘索引是坏的）就无法回应一个确实
+ * 在等待的请求，而且面板的位置会让人以为队列是所选世界的一个视图。
  *
- * A tab is the honest mount: the queue is reachable whenever the app runs, and nothing on the page
- * changes when the selected world does.
+ * 挂成标签页才是诚实的做法：只要应用在运行，队列就够得着，页面上的任何东西
+ * 都不会因为所选世界变化而变化。
  */
 import type { ApprovalClient } from './client';
 import { ApprovalsPanel } from './ApprovalsPanel';
 
 export interface ApprovalsPageProps {
-  /** Injected transport; production passes the Tauri client, tests pass a stub. */
+  /** 注入的传输层；生产环境传入 Tauri 客户端，测试传入 stub。 */
   readonly client: ApprovalClient;
-  /** Initial page size for the queue read; defaults inside the panel. */
+  /** 队列读取的初始页大小；默认值在面板内部。 */
   readonly limit?: number;
 }
 

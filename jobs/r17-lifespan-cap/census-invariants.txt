@@ -1,0 +1,6 @@
+trade_off: alive=752 births=0 deaths=248 state_hash=72e0884ca78f1dd3c602a0795d6fa8cdc8b065b08d9009f8ca679788aa92bfc7; locations/deaths_by_location/grain_by_location/transport identical to baseline
+trade_on: alive=1000 births=0 deaths=0 state_hash=fd90dcab6ce804570d12006dd212b20b9c83e81792009bf50644c8cf7f09ffe7; locations/deaths_by_location/grain_by_location/transport identical to baseline
+movement_on: alive=1000 births=0 deaths=0 state_hash=64e341fb384bb8d1190a21f8f0becfea4511218e48834de2fe215b5184e6e8a2; locations/deaths_by_location/grain_by_location/transport identical to baseline
+world_live: alive=1000 births=0 deaths=0 state_hash=6769d917a6b8d2591e7061a620d4a6eb9e063731ff4c8ccde0249fac8a7381e5; locations/deaths_by_location/grain_by_location/transport identical to baseline
+forage_only: alive=1000 births=0 deaths=0 state_hash=aa9b8dfaefd67587969dfe2e15c91a60bdf9e48d20b268d2f9a39187d38d469a; locations/deaths_by_location/grain_by_location/transport identical to baseline
+nature_live: alive=1000 births=0 deaths=0 state_hash=18039dd926cfe0e673837e9cb8a6a2384841538665446193294c3b76b584ac5b; locations/deaths_by_location/grain_by_location/transport identical to baseline

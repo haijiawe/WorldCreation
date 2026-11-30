@@ -1,50 +1,50 @@
-//! `culture` (id 24): works, citations, buildings, festivals and performances.
+//! `culture`（id 24）：作品、引用、建筑、节庆与演出。
 //!
-//! # What this system is, and what it is not
+//! # 本系统是什么，以及不是什么
 //!
-//! This is the shell around [`crate::culture`]. The module owns the record model, the two life
-//! cycles and the rules; this system decides *which* record gets written on a tick.
+//! 这是 [`crate::culture`] 的外壳。该模块拥有记录模型、两个生命
+//! 周期和规则；本系统决定某个 tick 写下*哪条*记录。
 //!
-//! It does not give a settlement a culture score or a building a queue. [`crate::state::Location`]
-//! has food and a capacity and nothing else, and [`crate::state::Being`] has no creativity,
-//! intellect or age. The port therefore derives its inputs from what the state does have —
-//! `food_capacity` stands in for the size of a place and `food_stock / food_capacity` stands in
-//! for its surplus — and records everything else as facts.
+//! 它不给定居点一个文化分数，也不给建筑一个队列。[`crate::state::Location`]
+//! 只有食物与容量，别无其他，而 [`crate::state::Being`] 没有创造力、
+//! 智识或年龄。因此移植版从状态确实拥有的内容导出输入 ——
+//! `food_capacity` 代替一个地方的大小，`food_stock / food_capacity` 代替
+//! 它的盈余 —— 其余一切记录为事实。
 //!
-//! # The two life cycles
+//! # 两个生命周期
 //!
-//! **A work** is created, spreads, decays and is retired. Its spread is *derived*, never written
-//! back: [`crate::culture::spread_at`] subtracts the yearly decay from the spread recorded at
-//! creation, so the log holds one row per work and the decay is a function of age. That is what
+//! 一件**作品**被创作、传播、衰减并退役。它的传播度是*派生*的，绝不回写：
+//! [`crate::culture::spread_at`] 从创作时记录的传播度中减去年度衰减，
+//! 因此日志对每件作品只留一行，而衰减是年龄的函数。这就是
 //! makes "作品生命周期" auditable without a mutable counter.
 //!
-//! **A citation** may only point at a work with a *strictly smaller* identifier that is still
-//! live at the moment of citation. Because identifiers come from the day they were made, the
-//! citation graph is acyclic by construction — there is no way to write a cycle, not even by a
-//! bug in this system, because [`crate::culture::Reference::is_legal`] refuses it.
+//! 一条**引用**只能指向标识符*严格更小*、且在引用时刻仍然
+//! 存活的著作。由于标识符来自作品诞生的日期，
+//! 引用图在构造上就是无环的 —— 无法写出环，即使
+//! 本系统有 bug 也不行，因为 [`crate::culture::Reference::is_legal`] 会拒绝它。
 //!
-//! **A building** moves along `Planned → Building → Done → Derelict`. The four legal edges live
-//! in [`crate::culture::building_transition`], and this system asks that function before every
-//! write. A building's level only ever rises, and it rises when the shell is finished.
+//! 一座**建筑**沿 `Planned → Building → Done → Derelict` 移动。四条合法边在
+//! [`crate::culture::building_transition`] 中，本系统在每次写入前都会询问
+//! 该函数。建筑的等级只升不降，并且在壳完工时上升。
 //!
-//! # Order of business in one tick
+//! # 一个 tick 内的办事顺序
 //!
-//! 1. **Festivals** — the four quarter days, at most one per tick, at most one per year and kind.
-//! 2. **Works** — a being that has not made one this local year may roll for one.
-//! 3. **Citations** — a work born this tick may cite an older live work.
-//! 4. **Retirement** — a work whose derived spread has reached zero is retired.
-//! 5. **Buildings** — a place with a surplus may plan one, and a plan may advance.
-//! 6. **Performances** — a live work may be performed.
+//! 1. **节庆** —— 四个季度日，每 tick至多一次，每年每种至多一次。
+//! 2. **作品** —— 本地方年尚未创作过的 being 可以掷骰一次。
+//! 3. **引用** —— 本 tick 诞生的作品可以引用一件更早的存活作品。
+//! 4. **退役** —— 派生传播度已归零的作品被退役。
+//! 5. **建筑** —— 有盈余的地方可以规划一座，且规划可以推进。
+//! 6. **演出** —— 一件存活作品可以被演出。
 //!
-//! Festivals come first so a performance on a festival day can be the bigger one, and citations
-//! come after works so a citation can name a work made on the same tick.
+//! 节庆排在最先，使节庆日的演出可以是更盛大的那场；引用
+//! 排在工作之后，使引用能够点名同一 tick 创作的作品。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no `HashMap`. Beings and places are visited in
-//! [`std::collections::BTreeMap`] order, works and buildings in ascending identifier order, and
-//! the only randomness is the system's own [`world_rng`] stream, keyed per being or per place.
-//! Every loop is capped.
+//! 没有时钟、没有浮点、没有 `HashMap`。being 与地点按
+//! [`std::collections::BTreeMap`] 顺序访问，作品与建筑按标识符升序，
+//! 唯一的随机性来自本系统自己的 [`world_rng`] 流，按 being 或按地点分键。
+//! 每个循环都有上限。
 
 use world_domain::{
     Cadence, EntityId, EventActor, KindId, Payload, SchemaVersion, Stage, StateLens, SystemId,
@@ -60,13 +60,13 @@ use crate::culture::{
 use crate::error::SystemError;
 use crate::system::{System, SystemContext};
 
-/// The registry id of the culture system.
+/// culture 系统的注册 id。
 pub const SYSTEM_ID: SystemId = SystemId::new(24);
 
-/// How often culture is reviewed: every tick, so a festival lands on its own day.
+/// 审视文化的频率：每个 tick，使节庆落在它自己那一天。
 pub const CADENCE: Cadence = Cadence::EVERY_TICK;
 
-/// The declared metadata, kept in step with `docs/05-domain-runtime-contracts.md`.
+/// 已声明的元数据，与 `docs/05-domain-runtime-contracts.md` 保持同步。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -81,27 +81,27 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// One full basis-point scale, for rolls compared against a `*_BP` probability.
+/// 一个完整的基点刻度，用于与 `*_BP` 概率比较的掷骰。
 const BP_SCALE: u32 = 10_000;
 
-/// How many local days after a festival its glow still lifts creation.
+/// 节庆之后它的余晖还能提升创作多少本地日。
 pub const FESTIVAL_GLOW_DAYS: u32 = 30;
 
-/// How many festivals in one local year make it a golden year.
+/// 一个本地年内多少场节庆便称得上黄金之年。
 pub const GOLDEN_YEAR_FESTIVALS: usize = 2;
 
-/// A place whose stock is at or below this many grams counts as a boom town for building.
+/// 库存处于或低于这么多克的地方，在建造上算作繁荣城镇。
 pub const BOOM_SURPLUS_BP: i64 = 7_000;
 
-/// How many local days one construction season lasts, matching the old engine's ninety.
+/// 一个建造季持续多少本地日，与旧引擎的九十天一致。
 pub const BUILD_SEASON_DAYS: u32 = 90;
 
-/// The culture system.
+/// culture 系统。
 #[derive(Debug, Default, Clone, Copy)]
 pub struct CultureSystem;
 
 impl CultureSystem {
-    /// A new culture system.
+    /// 一个新的 culture 系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -128,10 +128,10 @@ impl System for CultureSystem {
         let days_per_year = u32::try_from(culture::days_per_year(cx.state)).unwrap_or(u32::MAX);
         let ledger = culture::ledger(cx.state, now);
 
-        // Every rule in this module is quoted per local year or per local season, so the whole
-        // system works on the first tick of a local day and leaves the other twenty-three ticks
-        // alone. Without this gate a twelve-per-cent chance a year is rolled once a tick and a
-        // season boundary fires for every tick of its first day.
+        // 本模块每条规则都按本地年或本地季节引用，因此整个
+        // 系统在本地日的第一 tick 工作，其余二十三个 tick
+        // 不动。没有这道门禁，每年 12% 的概率会每 tick 掷一次，而
+        // 季节边界会为其第一天的每个 tick 触发。
         if !crate::tick::is_first_tick_of_day(cx.state, now) {
             return Ok(());
         }
@@ -160,7 +160,7 @@ impl System for CultureSystem {
     }
 }
 
-/// Resolve a fact kind, turning a naming failure into a system error.
+/// 解析一个事实 kind，把命名失败转成系统错误。
 fn resolve(source: Result<KindId, world_domain::DomainError>) -> Result<KindId, SystemError> {
     source.map_err(|source| SystemError::InvalidChange {
         system: SYSTEM_ID,
@@ -168,7 +168,7 @@ fn resolve(source: Result<KindId, world_domain::DomainError>) -> Result<KindId, 
     })
 }
 
-/// Push one fact carrying `payload` about `subject`.
+/// 推送一条关于 `subject`、携带 `payload` 的事实。
 fn push(out: &mut ChangeSet, kind: &KindId, subject: EntityId, payload: Vec<u8>) {
     out.push(Mutation::AppendEvent {
         draft: EventDraft::new(kind.clone(), EventActor::System(SYSTEM_ID), subject)
@@ -176,7 +176,7 @@ fn push(out: &mut ChangeSet, kind: &KindId, subject: EntityId, payload: Vec<u8>)
     });
 }
 
-/// Draw one basis-point roll from `stream`, as the `i32` the rules take.
+/// 从 `stream` 抽取一次基点掷骰，以规则所取的 `i32` 形式。
 fn draw(stream: &mut world_rng::RngStream) -> Result<i32, SystemError> {
     let roll = stream
         .next_u32_below(BP_SCALE)
@@ -187,7 +187,7 @@ fn draw(stream: &mut world_rng::RngStream) -> Result<i32, SystemError> {
     Ok(i32::try_from(roll).unwrap_or(i32::MAX))
 }
 
-/// Write the festival that falls on this day, if any.
+/// 写入落在这一天上的节庆（如果有）。
 fn write_festivals(
     cx: &SystemContext<'_>,
     ledger: &CultureLedger,
@@ -199,8 +199,8 @@ fn write_festivals(
     if culture::MAX_FESTIVALS_PER_TICK == 0 {
         return;
     }
-    // A festival needs a place and a crowd. With no location there is nobody to attend, and the
-    // fact would have no entity to hang from.
+    // 节庆需要地方与人群。没有地点就没人参加，
+    // 该事实也没有实体可挂靠。
     let Some(subject) = cx.state.physical.locations.keys().next().copied() else {
         return;
     };
@@ -218,19 +218,19 @@ fn write_festivals(
         attendance,
         day,
     };
-    // A festival belongs to the world rather than to one place: it is filed under the lowest
-    // location so the subject is stable.
+    // 节庆属于整个世界而非某个地方：它登记在最低
+    // 地点之下，使主体保持稳定。
     push(out, kind, subject, festival.to_payload());
 }
 
-/// Let a being that has not made anything this year roll for a work.
+/// 让本年尚未创作任何东西的 being 为作品掷骰。
 ///
-/// A maker rolls **once per local year**, on the day of the year given by its own identity, not
-/// on every tick. Rolling every tick would turn the old engine's twelve-percent chance per year
-/// into a certainty within a day; the day-of-year gate keeps the rule's meaning and keeps the
-/// roll deterministic without a second piece of state to remember a failed roll.
+/// 创作者**每个本地年至多掷一次**，在其自身身份给定的年中之日，而非
+/// 每个 tick。每 tick 掷骰会把旧引擎每年 12% 的概率
+/// 变成一天之内的必然；年中之日的门禁保住了规则的含义，也让
+/// 掷骰保持确定性，而无需第二份状态来记住失败的掷骰。
 ///
-/// The returned works are the ones written on this tick, so citations can name them.
+/// 返回的作品就是本 tick 写下的那些，因此引用可以点名它们。
 fn write_works(
     cx: &SystemContext<'_>,
     ledger: &CultureLedger,
@@ -270,8 +270,8 @@ fn write_works(
         let chance = culture::create_chance_bp(golden_year, glowing, atmosphere);
         let mut stream = cx.rng.stream(author, Purpose::Culture);
         let roll = draw(&mut stream)?;
-        // The old engine's `shouldCreate` is the *inclusive* comparison, unlike its
-        // `shouldTrigger`; that asymmetry is deliberate there and is kept here.
+        // 旧引擎的 `shouldCreate` 是*含*比较，与其
+        // `shouldTrigger` 不同；那种不对称在那边是有意的，这里予以保留。
         if i64::from(roll) > chance {
             continue;
         }
@@ -293,7 +293,7 @@ fn write_works(
     Ok(written)
 }
 
-/// Let a work born this tick cite an older live work.
+/// 让本 tick 诞生的作品引用一件更早的存活作品。
 fn write_citations(
     ledger: &CultureLedger,
     day: u32,
@@ -317,7 +317,7 @@ fn write_citations(
             cited_id,
             day,
         };
-        // The acyclicity guarantee is this check, not the caller's good intentions.
+        // 无环保证就是这道检查，而不是调用方的好意。
         if !reference.is_legal(ledger) {
             continue;
         }
@@ -326,7 +326,7 @@ fn write_citations(
     }
 }
 
-/// Retire the works whose derived spread has run out.
+/// 退役派生传播度已耗尽的那些作品。
 fn write_retirements(
     ledger: &CultureLedger,
     days_per_year: u32,
@@ -343,13 +343,13 @@ fn write_retirements(
     }
 }
 
-/// Plan a building where there is a surplus, and advance the plans that are due.
+/// 在有盈余处规划一座建筑，并推进到期的规划。
 ///
-/// Both directions run on the **season boundary**, one local season of ninety days apart, which
-/// is the cadence the old engine used for construction. Founding and advancing on the same
-/// boundary means a shell goes `Planned → Building → Done` over three seasons, and the identifier
-/// of a shell (`building_id_for(day, location)`) can never collide because a place founds at most
-/// one shell per season.
+/// 两个方向都跑在**季节边界**上，相隔一个九十天的本地季节，这
+/// 就是旧引擎建造所用的节奏。在同一边界上奠基与推进
+/// 意味着壳用三个季节走完 `Planned → Building → Done`，而壳的标识符
+/// （`building_id_for(day, location)`）绝不会冲突，因为一个地方每季
+/// 至多奠基一个壳。
 fn write_buildings(
     cx: &SystemContext<'_>,
     ledger: &CultureLedger,
@@ -376,8 +376,8 @@ fn write_buildings(
         if i64::from(roll) > culture::build_chance_bp(surplus_bp, boom) {
             continue;
         }
-        // A place grows taller as it grows: the new shell starts one level above the highest
-        // finished one, capped, so the level of a place never falls.
+        // 地方越高越大：新壳从已完工的最高层之上一级起步，
+        // 并受上限约束，因此地方的等级永不下降。
         let tallest = ledger
             .buildings_at(location)
             .iter()
@@ -409,8 +409,8 @@ fn write_buildings(
         states += 2;
     }
 
-    // Advance every plan by one legal edge, then let a finished shell in a starving place fall
-    // derelict. Both directions go through the table.
+    // 让每个规划沿一条合法边推进，然后让饥饿之地的完工壳陷入
+    // 荒废。两个方向都经由该表。
     for (building_id, next) in culture::building_move_candidates(ledger) {
         if states >= culture::MAX_BUILDING_STATES_PER_TICK {
             break;
@@ -466,10 +466,10 @@ fn write_buildings(
     Ok(())
 }
 
-/// Let a live work be performed.
+/// 让一件存活作品被演出。
 ///
-/// Performing is a yearly occasion, not a per-tick one: the roll happens once per local year, on
-/// the first day, and the same day carries the festival bonus when a festival falls on it.
+/// 演出是年度场合，不是每 tick 的：掷骰每本地年一次，在
+/// 第一天，而节庆落在同一天时，同一天还带有节庆加成。
 fn write_performances(
     cx: &SystemContext<'_>,
     ledger: &CultureLedger,

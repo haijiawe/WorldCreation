@@ -1,17 +1,17 @@
 /**
- * Failure copy for the diagnostics panel (JOB-0030).
+ * 诊断面板的失败文案（JOB-0030）。
  *
- * The panel has two independent failure surfaces and they must not share a
- * story: a failed *read* means the panel cannot show anything, while a failed
- * *export* means the panel is fine and only the write was refused. Both are
- * mapped to `ProjectionFailure` so the existing five-state cards
- * (`pages/panelStates.tsx`) can render them without a second vocabulary.
+ * 面板有两个独立的失败面，它们绝不能共用一个
+ * 说法：失败的*读取*意味着面板什么也显示不了，而失败的
+ * *导出*意味着面板没问题，只是写入被拒了。两者都
+ * 映射到 `ProjectionFailure`，好让既有的五状态卡片
+ * （`pages/panelStates.tsx`）无需第二套词汇就能渲染它们。
  *
- * Every refusal from `app_api::diagnostics::export_diagnostics` is an
- * `INVALID_ARGUMENT` carrying one of the seven frozen reason codes in
- * `details.reason`; that code — not the English message — selects the copy.
- * Anything unrecognised falls through to the shared projection catalog, so an
- * `INTERNAL` write error still gets the ordinary retry story.
+ * `app_api::diagnostics::export_diagnostics` 的每次拒绝都是一个
+ * `INVALID_ARGUMENT`，携带七个已冻结 reason code 之一，位于
+ * `details.reason`；选定文案的是那个 code——不是英文消息。
+ * 任何认不出的都会落到共享投影目录，所以一个
+ * `INTERNAL` 写错误仍会得到普通的重试说法。
  */
 import { ErrorCode } from '@worldcreation/contracts';
 
@@ -19,12 +19,12 @@ import { readReason } from '../narrative/errors';
 import { explainProjectionError, type ProjectionFailure } from '../projection/errors';
 import { DiagnosticsDecodeError } from './client';
 
-/** `diagnostics.enabled = false`: nothing was written and nothing will be. */
+/** `diagnostics.enabled = false`：没有写入任何内容，将来也不会写入任何内容。 */
 export const REASON_DIAGNOSTICS_DISABLED = 'diagnostics-disabled';
-/** The destination already exists; the package format never overwrites. */
+/** * 目标已存在；包格式从不覆盖。 */
 export const REASON_DESTINATION_EXISTS = 'destination-exists';
 
-/** The two client-side failures this module can see directly. */
+/** * 本模块能直接看到的两种 client 侧失败。 */
 function decodeFailure(value: DiagnosticsDecodeError): ProjectionFailure {
   return {
     kind: 'not_retryable',
@@ -67,11 +67,11 @@ function correlationOf(value: unknown): string {
 }
 
 /**
- * Maps a failed `diagnostics_report` read to panel copy.
+ * 把失败的 `diagnostics_report` 读取映射为面板文案。
  *
- * `read` is a pure in-process snapshot, so there is no "world not found" story
- * here: the only interesting outcomes are a decode mismatch and whatever the
- * shared catalog already explains.
+ * `read` 是纯进程内快照，所以这里没有“找不到世界”的
+ * 说法：唯一有意思的结果只有解码不匹配，以及共享目录
+ * 本来就解释过的那些。
  */
 export function explainDiagnosticsError(value: unknown): ProjectionFailure {
   if (value instanceof DiagnosticsDecodeError) {
@@ -81,11 +81,11 @@ export function explainDiagnosticsError(value: unknown): ProjectionFailure {
 }
 
 /**
- * Maps a failed `export_diagnostics` write to button copy.
+ * 把失败的 `export_diagnostics` 写入映射为按钮文案。
  *
- * Each reason code gets its own recovery sentence, because they call for
- * genuinely different actions: turning the switch back on, choosing another
- * destination, or fixing a permissions/layout problem on disk.
+ * 每个 reason code 都有自己的恢复句子，因为它们要求
+ * 真正不同的动作：把开关打回去、换一个
+ * 目标路径，或者修掉磁盘上的权限/布局问题。
  */
 export function explainDiagnosticsExportError(value: unknown): ProjectionFailure {
   if (value instanceof DiagnosticsDecodeError) {

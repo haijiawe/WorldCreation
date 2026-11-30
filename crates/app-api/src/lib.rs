@@ -11,12 +11,14 @@
 //! 记录，[`workspace`] 则在一条 worker 线程背后持有唯一一个已打开的世界会话，因此跨到调用
 //! 方的只有 [`ProjectionPage`]/[`WorldLayerViewDto`]/[`ApiError`]。
 
+pub mod access;
 pub mod advance;
 pub mod ai;
 pub mod api;
 pub mod approval;
 pub mod approval_host;
 pub mod catalog;
+pub mod command;
 pub mod content;
 pub mod diagnostics;
 pub mod dto;
@@ -30,6 +32,7 @@ pub mod media;
 pub mod model;
 pub mod narrative;
 pub mod projection;
+pub mod sky;
 pub mod state_view;
 pub mod universe;
 pub mod views;
@@ -38,6 +41,7 @@ pub mod workspace;
 #[cfg(test)]
 mod test_support;
 
+pub use access::{ACCESS_ROLE_ENV, Role, current_role};
 pub use advance::{
     ADVANCE_DEADLINE, ADVANCE_MAX_TICKS, ADVANCE_SLICE_TICKS, AdvanceReport,
     REASON_ADVANCE_NOTHING_TO_DO, REASON_ADVANCE_TOO_MANY_TICKS,
@@ -55,6 +59,7 @@ pub use approval_host::{
     ApprovalAttach, ApprovalHost, REASON_AGENT_STORE_INCONSISTENT, REASON_AGENT_STORE_UNAVAILABLE,
 };
 pub use catalog::SaveIndexCatalog;
+pub use command::{PlayerCommandRequest, PlayerCommandResult, submit_player_command};
 pub use content::{
     ContentPackArchiveReport, ContentPackDetail, ContentPackFile, ContentPackFileContent,
     ContentPackList, ContentPackRejection, ContentPackSummary, ContentPackVerification,
@@ -78,10 +83,11 @@ pub use layer_view::{
     LayerKind, LayerView, LayerViewRequest, REASON_UNKNOWN_LAYER, WorldLayerViewDto, layer_view_dto,
 };
 pub use materialise::{
-    BEINGS_PER_LOCATION, GeneratedWorld, LOCATIONS_PER_REGION, REASON_ENTITY_ID_EXHAUSTED,
-    REASON_GENERATION_FAILED, REASON_UNENCODABLE_WORLD, REASON_UNKNOWN_ARCHETYPE,
-    REASON_UNUSABLE_SEED, digest_hex, generate, legal_archetypes, materialise, output_digest,
-    parse_archetype,
+    BEINGS_PER_LOCATION, DEFAULT_START_BEINGS, GeneratedWorld, LOCATIONS_PER_REGION,
+    MAX_START_BEINGS, REASON_ENTITY_ID_EXHAUSTED, REASON_FOUNDER_BIRTH, REASON_GENERATION_FAILED,
+    REASON_START_POPULATION, REASON_UNENCODABLE_WORLD, REASON_UNKNOWN_ARCHETYPE,
+    REASON_UNUSABLE_SEED, StartPopulation, digest_hex, generate, legal_archetypes, materialise,
+    materialise_with_pack_population, materialise_with_population, output_digest, parse_archetype,
 };
 pub use media::{
     AssetState, MediaAssetDto, MediaGenerateRequest, MediaPaths, MediaStatusDto,
@@ -97,8 +103,8 @@ pub use narrative::{
     store_unavailable, submit_narrated, world_not_found,
 };
 pub use projection::{
-    BeingRow, CalendarFields, DEFAULT_LIMIT, EventHistory, EventRow, MAX_LIMIT, MAX_PAGE_BYTES,
-    ProjectionPage, ProjectionRequest, ProjectionRow, ProjectionView, SHRINK_STEPS,
+    BeingRow, BirthRow, CalendarFields, DEFAULT_LIMIT, EventHistory, EventRow, MAX_LIMIT,
+    MAX_PAGE_BYTES, ProjectionPage, ProjectionRequest, ProjectionRow, ProjectionView, SHRINK_STEPS,
     UNBOUND_CORRELATION_ID, WorldCatalog, WorldOverviewRow, WorldSummary, list_worlds,
     projection_query, projection_query_with_correlation_id, projection_query_with_history,
 };

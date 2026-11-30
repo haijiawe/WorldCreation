@@ -1,28 +1,28 @@
 /**
  * Studio "星图" page (JOB-0006 §4.3.3): a read-only view of one universe.
  *
- * What it shows, and why:
+ * 它显示什么，以及为什么：
  *
- * - a seed field. The universe is a pure function of the seed (§4.3), so the seed
- *   *is* the query key: changing it restarts at the first page. The field is
- *   validated before it leaves the page — "0", surrounding whitespace, a leading
- *   `+` and non-decimals are refused with a visible message rather than being
- *   silently normalised, because §4.3 makes each of those an `INVALID_ARGUMENT`.
+ * - 一个 seed 字段。universe 是 seed 的纯函数（§4.3），所以 seed
+ *   *就是*查询键：改它就会从第一页重新开始。该字段在
+ *   离开页面之前就被校验——“0”、首尾空白、前导
+ *   `+` 与非十进制内容都会被可见消息拒绝，而不是被
+ *   悄悄规范化，因为 §4.3 让其中每一种都是 `INVALID_ARGUMENT`。
  * - 星系视图（`GalaxyView`）：把这一页的系统画成可缩放、可平移的星图，而不是
  *   一串列表。每个系统一个节点，行星画在轨道环上；点选或键盘选中后出现侧栏
  *   摘要。坐标是**派生**的展示布局，不是世界坐标（DTO 里没有坐标字段），
  *   界面必须写明这一点；画不出位置的系统进“未定位”列表，而不是堆在原点。
- * - `truncated_planets > 0` is surfaced as its own warning line. Today's backend
- *   never truncates (it refuses an oversized page instead), so the notice exists
- *   to keep the field honest if that ever changes.
+ * - `truncated_planets > 0` 会作为独立的警告行显示。当前后端
+ *   从不截断（它改为拒绝过大的页），所以这条提示的存在
+ *   是为了万一那点变了，字段仍保持诚实。
  *
- * What it deliberately does NOT do: it has no "jump to this planet" control and
- * fetches no planet detail. §4.3.2 keeps `detail` (the whole `WorldOutput`) off
- * this view; a later slice owns opening a planet.
+ * 它有意**不做**的事：没有“跳到这颗行星”的控件，
+ * 也不取行星详情。§4.3.2 让 `detail`（整个 `WorldOutput`）不进
+ * 这个视图；打开一颗行星归后续切片。
  *
- * The page renders the five states from `docs/07-studio-ui-and-projection.md` §3
+ * 页面渲染 `docs/07-studio-ui-and-projection.md` §3 的五种状态，
  * through the shared `PanelStatus`, so empty ("这个种子没有系统") is never shown as
- * a failure, and `BACKPRESSURE` keeps its own card.
+ * 因此空（“这个种子没有系统”）绝不显示为失败，且 `BACKPRESSURE` 保留自己的卡片。
  */
 import { type FormEvent, useState } from 'react';
 
@@ -46,9 +46,9 @@ const SEED_PATTERN = /^[1-9]\d*$/;
 
 export interface UniversePageProps {
   readonly client: UniverseMapClient;
-  /** Seed shown and queried on mount. */
+  /** * 挂载时显示并查询的 seed。 */
   readonly initialSeed?: string;
-  /** Systems per page; the contract caps this at 64 and the client refuses more. */
+  /** * 每页的系统数；契约把它上限定为 64，client 超出就拒绝。 */
   readonly pageLimit?: number;
 }
 
@@ -65,8 +65,8 @@ export function UniversePage({
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    // No trimming: §4.3 treats surrounding whitespace as a malformed seed, and a
-    // UI that quietly strips it would hide exactly the input the contract rejects.
+    // 不做裁剪：§4.3 把首尾空白当作畸形 seed，而一个
+    // 悄悄剥掉它的 UI，恰好会藏起契约要拒绝的那个输入。
     if (!SEED_PATTERN.test(draftSeed)) {
       setFieldError(
         '宇宙种子必须是十进制 u64：不能为 0，不能包含空白、正负号或前导零，也不能是别的进制。',
@@ -75,7 +75,7 @@ export function UniversePage({
     }
     setFieldError(null);
     if (draftSeed === committedSeed) {
-      // Same seed, same page one: an explicit re-read, not a no-op.
+      // 同一个 seed，同一个第一页：这是一次显式重读，不是空操作。
       reload();
       return;
     }

@@ -1,0 +1,2 @@
+{"accepted":true,"code":"ACCEPTED","command_id":"cli-8760-set_censorship-8760","command_kind":"set_censorship","commands_applied":"1","commands_rejected":"0","detail":"","kind":"command","revision":"8760","tick":"8760"}
+{"command_id":"cli-8760-set_censorship-8760","from_tick":"8760","generation":"4","kind":"command_summary","revision":"8761","state_hash":"5d3b073ea459c871da633046e857efa51fa631be6efb7921f1497c760849f44d","ticks_applied":1,"to_tick":"8761"}

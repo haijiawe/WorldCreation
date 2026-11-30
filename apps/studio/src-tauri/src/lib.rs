@@ -1,31 +1,31 @@
 //! # studio-host
 //!
-//! Composition root of the WorldCreation Studio desktop app.
+//! WorldCreation Studio 桌面应用的组合根（composition root）。
 //!
 //! Scope (see `docs/01-architecture.md` and `docs/02-directory-rules.md`): the
 //! host composes the Tauri builder, declares the capability/permission surface,
 //! resolves ambient inputs (data dir, app version, correlation id) and adapts
-//! errors. It must not contain domain rules: every business call goes through
+//! 错误适配。它不得包含领域规则：每一次业务调用都经由
 //! `app_api`, and errors keep their stable wire shape (`ApiError`/`ErrorCode`)
-//! unchanged across the IPC boundary.
+//! 在 IPC 边界上保持不变。
 //!
-//! Forty commands are registered: [`get_app_info`], [`list_worlds`],
+//! 注册了四十条命令：[`get_app_info`]、[`list_worlds`]、
 //! [`projection_query`], [`world_layer_view`], [`world_state_view`],
 //! [`entity_history`],
 //! [`narrative_query`],
 //! [`universe_map`], [`ai_status`], [`set_ai_enabled`], [`export_world`],
 //! [`import_world`], [`export_fate_chart`],
-//! the seven CAP-079 card commands [`create_character_card`],
+//! 七条 CAP-079 卡片命令 [`create_character_card`]、
 //! [`get_character_card`], [`list_character_cards`], [`export_character_card`],
 //! [`import_character_card`], [`export_world_card`] and [`import_world_card`],
-//! the two CAP-114
-//! diagnostics commands [`export_diagnostics`] and [`diagnostics_report`], the
-//! three JOB-0055 model-download commands, the three JOB-0039 approval
-//! commands [`approval_submit`], [`approval_list`] and [`approval_decide`], the
-//! JOB-0063 growth-journal command [`growth_export`], the two CAP-096 media
-//! commands [`media_status`] and [`media_generate`], and the one command that
+//! 两条 CAP-114
+//! 诊断命令 [`export_diagnostics`] 与 [`diagnostics_report`]，还有
+//! 三条 JOB-0055 模型下载命令、三条 JOB-0039 审批
+//! 命令 [`approval_submit`]、[`approval_list`] 与 [`approval_decide`]，以及
+//! JOB-0063 成长日志命令 [`growth_export`]、两条 CAP-096 媒体
+//! 命令 [`media_status`] 与 [`media_generate`]，以及唯一一条会
 //! *writes* a world instead of reading it: [`advance_world`], which runs ticks on
-//! the open session and reports the new tick.
+//! 在已打开的会话上跑 tick、并报告新 tick 的命令。
 //!
 //! 另有 JOB-0105「自定义内核二期」的八条命令：[`list_content_packs`]、
 //! [`read_content_pack`]、[`create_content_pack`]、[`delete_content_pack`]、
@@ -33,18 +33,18 @@
 //! [`create_world`]（用点名的内容包造一个世界，并把它切成当前会话）。内容包格式、
 //! 只认 STORED 的归档读出、content_hash 校验与 dataset_version 兼容判断都在
 //! `app_api::content` 里；本 crate 只负责解析数据目录与写日志。
-//! The world commands are read-only projections of real on-disk worlds, and the code
-//! that reads them — the save-index catalog and the
+//! 世界类命令是真实磁盘上各个世界的只读投影，而读取它们的代码
+//! ——即存档索引目录与那
 //! single open world session — lives in `app_api` (`app_api::catalog`,
 //! `app_api::workspace`), because `app_api` is this product's composition root.
-//! This crate keeps only command plumbing: no world type or save record ever
-//! crosses the IPC boundary — only the §5.3 DTOs do.
+//! 本 crate 只保留命令管道：任何世界类型或存档记录都绝不
+//! 跨越 IPC 边界——只有 §5.3 的 DTO 会跨过去。
 //!
-//! Startup contract used by the smoke test: once the window has been shown the
-//! process prints a single line containing the literal `studio: ready` plus the
+//! 冒烟测试使用的启动契约：窗口一旦显示出来，
+//! 进程就打印单独一行，包含字面量 `studio: ready` 加上
 //! startup correlation id, both to stdout (flushed immediately) and to the log
-//! file. If the window never becomes available the process exits non-zero with a
-//! clear `studio: fatal:` message instead of hanging silently.
+//! 日志文件。如果窗口始终不可用，进程会以非零码退出，并给出
+//! 清晰的 `studio: fatal:` 消息，而不是静默挂起。
 
 #[cfg(test)]
 mod test_support;
@@ -55,6 +55,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use app_api::command::{PlayerCommandRequest, PlayerCommandResult};
 use app_api::content::{
     ContentPackArchiveReport, ContentPackDetail, ContentPackFileContent, ContentPackList,
     ContentPackSummary, ContentPackVerification, CreateContentPackRequest, CreatedWorldReport,
@@ -67,6 +68,7 @@ use app_api::growth::{GrowthExportReport, GrowthExportRequest};
 use app_api::history::{EntityHistoryDto, HistoryRequest};
 use app_api::media::{MediaAssetDto, MediaGenerateRequest, MediaStatusDto, OpenAiMediaPort};
 use app_api::projection::{ProjectionPage, ProjectionRequest, WorldSummary};
+use app_api::sky::SkyViewDto;
 use app_api::universe::{UniverseMapPage, UniverseMapRequest};
 use app_api::{
     AdvanceReport, AiStatusDto, ApiError, AppInfoDto, AppInfoRequest, ApprovalBatch,
@@ -76,53 +78,53 @@ use app_api::{
 };
 use tauri::Manager;
 
-/// Label of the single window declared in `tauri.conf.json`.
+/// `tauri.conf.json` 中声明的唯一窗口的标签。
 pub const MAIN_WINDOW_LABEL: &str = "main";
 
-/// Log file name inside the OS app log dir. Explicit so CI can find it.
+/// 操作系统应用日志目录内的日志文件名。显式指定，好让 CI 找得到它。
 pub const LOG_FILE_NAME: &str = "studio.log";
 
-/// File name a downloaded model gets when the caller gives no path.
+/// 调用方没给路径时，下载的模型获得的文件名。
 ///
-/// Deliberately a fixed name: a per-download name would let ten downloads leave ten 500 MB files
-/// with nothing to say which one the sidecar should use.
+/// 刻意用固定名字：若按每次下载起名，十次下载就会留下十个 500 MB 的文件，
+/// 而没有任何信息说明 sidecar 该用哪一个。
 pub const DEFAULT_MODEL_FILE_NAME: &str = "model.gguf";
 
-/// Environment variable that names the data directory explicitly.
+/// 显式指定数据目录的环境变量。
 ///
-/// Same idea as `WORLDCREATION_DIAGNOSTICS`: an operator escape hatch read from
-/// the process environment and nowhere else. A relative value is interpreted
-/// next to the executable, which is what a launcher script means by "the folder
-/// I am sitting in".
+/// 思路同 `WORLDCREATION_DIAGNOSTICS`：一个只从
+/// 进程环境读取、别处一概不读的运维应急开关。相对值按
+/// 可执行文件所在目录解释，这正是启动脚本说「我所在的
+/// 那个文件夹」时的意思。
 pub const DATA_DIR_ENV: &str = "WORLDCREATION_DATA_DIR";
 
-/// Marker file whose presence next to the executable switches to portable mode.
+/// 标记文件：只要它出现在可执行文件旁，就切换到便携模式。
 ///
-/// A marker, and not "whichever directory happens to be writable": silently
-/// falling back to a per-user location when the install directory is read-only
-/// is how a portable package ends up keeping two copies of the same world, each
-/// missing what the other one did.
+/// 用一个标记，而不是「哪个目录碰巧可写」：静默
+/// 回退到每用户位置，当安装目录只读时
+/// 正是便携包最后会存下两份同一个世界的方式，各自
+/// 缺了对方做过的事。
 pub const PORTABLE_MARKER: &str = "portable.marker";
 
-/// Data directory used in portable mode, next to the executable.
+/// 便携模式下使用的数据目录，位于可执行文件旁。
 pub const PORTABLE_DATA_DIR: &str = "data";
 
-/// Where the resolved data directory came from.
+/// 解析出的数据目录来自哪里。
 ///
-/// Logged on every resolution so a support log answers "which copy of my worlds
-/// is this process using" without guesswork.
+/// 每次解析都记日志，好让 support 日志能回答「我的世界的哪一份副本
+/// 是这个进程在用」，无需靠猜。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DataDirSource {
-    /// `WORLDCREATION_DATA_DIR` was set to a non-blank value.
+    /// `WORLDCREATION_DATA_DIR` 被设成了非空白值。
     Environment,
-    /// A `portable.marker` sits next to the executable.
+    /// 可执行文件旁存在 `portable.marker`。
     Portable,
-    /// Tauri's per-user app data directory.
+    /// Tauri 的每用户应用数据目录。
     Default,
 }
 
 impl DataDirSource {
-    /// Stable token for logs; changing it breaks greps in packaging scripts.
+    /// 日志用的稳定标记；改动它会让打包脚本里的 grep 失效。
     pub fn as_str(self) -> &'static str {
         match self {
             DataDirSource::Environment => "environment",
@@ -132,23 +134,23 @@ impl DataDirSource {
     }
 }
 
-/// Exit paths the smoke harness can distinguish.
+/// 冒烟检测脚本能够区分的退出路径。
 ///
 /// Keep in sync with `README.md` and with `docs`/smoke expectations.
 pub const EXIT_WINDOW_FAILURE: i32 = 10;
 
-/// Exit code: the window never became usable within the startup budget.
+/// 退出码：窗口在启动预算内始终没有变成可用。
 pub const EXIT_WINDOW_TIMEOUT: i32 = 11;
 
-/// Set once the main window has been obtained and shown.
+/// 主窗口取得并显示之后置位。
 static WINDOW_READY: AtomicBool = AtomicBool::new(false);
 
-/// Per-process monotonic part of the correlation id.
+/// correlation id 中每进程单调递增的那一部分。
 static CORRELATION_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// A host-level failure that is not an `ApiError` (there is no DTO/wire meaning
 /// for "the desktop runtime is broken"). `ApiError` stays reserved for what the
-/// application API defines.
+/// 应用 API 所定义的东西。
 #[derive(Debug)]
 pub struct HostError(String);
 
@@ -166,15 +168,15 @@ impl std::fmt::Display for HostError {
 
 impl std::error::Error for HostError {}
 
-/// Build and run the desktop app. Returns when the event loop exits.
+/// 构建并运行桌面应用。事件循环退出时返回。
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     install_panic_hook();
     spawn_startup_watchdog();
 
     // `WORLDCREATION_DIAGNOSTICS=0` (or `off`/`false`/`no`) turns counting off before the
-    // first command runs. It is read once, here, so a user can reproduce a support request
-    // by starting the app with that variable set — and so a package exported from that
-    // process honestly says `"enabled": false` instead of claiming counters it never moved.
+    // 在第一条命令运行之前。它只在这里读一次，所以用户可以复现一次 support 请求
+    // 只要带着该变量启动应用——也因此，从这个
+    // 进程导出的包会如实说 `"enabled": false`，而不是声称动过它从未动过的计数器。
     if let Some(value) = app_api::diagnostics::switch::apply_environment_override() {
         log::info!(
             "diagnostics enabled={} correlation_id=startup source={}",
@@ -185,11 +187,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let builder = tauri::Builder::default()
         .plugin(log_plugin())
-        // One workspace per app: it owns the single open world session.
+        // 每个应用一个 workspace：它拥有唯一那个已打开的世界会话。
         .manage(Mutex::new(Workspace::new()))
         // One transfer per process (JOB-0055). A shared slot, not a per-call value: the
-        // worker thread outlives the command that started it, so the progress it pushes has
-        // to land somewhere the next poll can read.
+        // 工作线程的生命比启动它的命令更长，所以它推送的进度必须
+        // 落在下一次轮询能读到的地方。
         .manage(std::sync::Arc::new(app_api::model::DownloadSlot::new()))
         .invoke_handler(tauri::generate_handler![
             get_app_info,
@@ -222,7 +224,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             media_status,
             media_generate,
             advance_world,
+            player_command,
             world_state_view,
+            sky_view,
             entity_history,
             list_content_packs,
             read_content_pack,
@@ -240,8 +244,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let context = tauri::generate_context!();
 
     if let Err(err) = builder.run(context) {
-        // On Windows the overwhelmingly likely cause of a runtime failure here
-        // is a missing or broken WebView2 runtime: say so instead of leaving a
+        // 在 Windows 上，这里运行时失败的极大概率原因是
+        // WebView2 运行时缺失或损坏：把这一点说出来，而不是留下一个
         // bare `Runtime(...)` string in the terminal.
         let hint = if cfg!(windows) {
             " (Windows: the window could not be created; check that the WebView2 runtime is installed and that the process is running in an interactive desktop session)"
@@ -254,17 +258,17 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// Turn a startup panic into an explicit, greppable failure.
+/// 把启动阶段的 panic 变成显式、可 grep 的失败。
 ///
-/// Observed on Windows: when the WebView2 runtime cannot be found, Tauri panics
+/// Windows 上实测：找不到 WebView2 运行时时，Tauri 会在
 /// from inside `Builder::run` ("Failed to setup app: runtime error: Could not
 /// find the webview runtime"). Without this hook the process dies with the
-/// generic panic exit code 101, prints nothing on stdout, and — in a release
+/// 通用的 panic 退出码 101，stdout 什么都不打，而且——在 release
 /// build, which is a windowed-subsystem binary — shows the user *nothing at all*.
-/// A smoke harness waiting for `studio: ready` would wait forever. The hook keeps
+/// 等 `studio: ready` 的冒烟脚本会一直等下去。这个钩子保留
 /// the default message (so `RUST_BACKTRACE=1` still works), adds an actionable
-/// `studio: fatal:` line on stderr and in the log file, and exits with a stable
-/// non-zero code instead of hanging or vanishing.
+/// 在 stderr 和日志文件里的一行 `studio: fatal:`，并以稳定的
+/// 非零码退出，而不是挂起或消失。
 fn install_panic_hook() {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -317,7 +321,7 @@ fn log_level_from_env() -> log::LevelFilter {
 fn log_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
     tauri_plugin_log::Builder::new()
         .level(log_level_from_env())
-        // stdout is what the smoke harness watches; LogDir is what support needs.
+        // stdout 是冒烟脚本盯着的地方；LogDir 是 support 需要的。
         .targets([
             tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stdout),
             tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::LogDir {
@@ -328,7 +332,7 @@ fn log_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
 }
 
 // ---------------------------------------------------------------------------
-// Startup probe: show the window, then announce readiness.
+// 启动探测：先显示窗口，再宣告就绪。
 // ---------------------------------------------------------------------------
 
 fn startup_probe(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
@@ -353,9 +357,9 @@ fn startup_probe(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>>
     let data_dir = match resolve_data_dir(app.handle(), &correlation_id) {
         Ok(dir) => dir,
         Err(err) => {
-            // Diagnostics must not prevent the window from coming up; the
-            // command will surface the same failure with a stable code when the
-            // UI actually calls it.
+            // 诊断不得妨碍窗口起来；
+            // 命令会用稳定的错误码把同一个失败暴露出来，等
+            // UI 真正调用它的时候。
             log::warn!("startup: {err}");
             "<unresolved>".to_string()
         }
@@ -366,10 +370,10 @@ fn startup_probe(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>>
     Ok(())
 }
 
-/// Emit the deterministic readiness line to stdout and to the log file.
+/// 把确定性的就绪行同时写到 stdout 与日志文件。
 ///
-/// stdout is written synchronously and flushed before the log record, so a smoke
-/// harness never depends on the logging backend's buffering.
+/// stdout 是同步写入、并在日志记录之前刷盘的，所以冒烟
+/// 脚本永远不依赖日志后端的缓冲。
 fn announce_ready(app: &tauri::AppHandle, correlation_id: &str, data_dir: &str) {
     let version = app.package_info().version.to_string();
     let log_file = log_file_path(app);
@@ -382,8 +386,8 @@ fn announce_ready(app: &tauri::AppHandle, correlation_id: &str, data_dir: &str) 
     let _ = stdout.flush();
 
     log::info!("{line}");
-    // tauri-plugin-log buffers per target; flush so the file reader in the smoke
-    // test sees the line immediately.
+    // tauri-plugin-log 按目标缓冲；先刷盘，好让冒烟
+    // 测试里的文件读取方立刻看到这一行。
     log::logger().flush();
 }
 
@@ -401,11 +405,11 @@ fn log_file_path(app: &tauri::AppHandle) -> String {
 // Ambient input resolution (host responsibility, never domain logic).
 // ---------------------------------------------------------------------------
 
-/// A fresh correlation id per host-boundary call.
+/// 每次宿主边界调用都生成新的 correlation id。
 ///
-/// Wall-clock + atomic counter is enough here: this is the host layer, whose job
-/// is to give every request a unique, greppable handle. Domain code must not use
-/// wall clock for anything observable, which is why this is generated here and
+/// 这里墙钟加原子计数器就够了：这是宿主层，它的职责
+/// 是给每个请求一个唯一、可 grep 的句柄。领域代码不得把
+/// 墙钟用于任何可观测的东西，这就是为什么它在这里生成，
 /// passed *into* `app_api` as a plain string.
 fn next_correlation_id() -> String {
     let millis = SystemTime::now()
@@ -416,15 +420,15 @@ fn next_correlation_id() -> String {
     format!("studio-{millis:x}-{seq:x}")
 }
 
-/// Decide the data directory without touching Tauri.
+/// 在不碰 Tauri 的前提下决定数据目录。
 ///
-/// The marker is passed in rather than probed so the precedence is a pure
-/// function: the order of the overrides is the part worth testing, and a test
-/// that had to create files next to the running executable would be testing the
-/// filesystem instead.
+/// 标记是传进来的而不是探测出来的，这样优先级就是一个纯
+/// 函数：值得测的是各覆盖项的先后顺序，而一个
+/// 不得不在运行中的可执行文件旁建文件的测试，测的其实是
+/// 文件系统。
 ///
-/// `None` means "no override applies", which is not an error: the caller then
-/// asks Tauri for the per-user directory.
+/// `None` 表示「没有任何覆盖生效」，这不是错误：此时调用方
+/// 会向 Tauri 要每用户目录。
 fn data_dir_choice(
     exe_dir: Option<&Path>,
     env_override: Option<&str>,
@@ -452,17 +456,17 @@ fn data_dir_choice(
     (None, DataDirSource::Default)
 }
 
-/// Directory holding the running executable, when the OS tells us.
+/// 运行中可执行文件所在的目录，前提是操作系统告诉我们。
 fn exe_dir() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     exe.parent().map(Path::to_path_buf)
 }
 
-// Resolve the data directory: environment override, then portable marker, then
-// Tauri's per-user app data directory. Create it before the API layer sees it.
+// 解析数据目录：先看环境变量覆盖，再看便携标记，最后是
+// Tauri 的每用户应用数据目录。在 API 层看到它之前先创建。
 //
-// One chokepoint on purpose. Every command that touches worlds goes through
-// here, so portable mode is a property of the process, not of each command.
+// 刻意只留一个汇聚点。每条涉及世界的命令都走
+// 这里，所以便携模式是进程的属性，而不是每条命令各自的属性。
 fn resolve_data_dir(app: &tauri::AppHandle, correlation_id: &str) -> Result<String, ApiError> {
     let base = exe_dir();
     let env_override = std::env::var(DATA_DIR_ENV).ok();
@@ -506,24 +510,24 @@ fn resolve_data_dir(app: &tauri::AppHandle, correlation_id: &str) -> Result<Stri
 // The model download (JOB-0055, CAP-111's missing caller)
 // ---------------------------------------------------------------------------
 
-/// The request `model_download` takes: the frozen snake_case keys the panel sends.
+/// `model_download` 接收的请求：面板发来的、已冻结的 snake_case 键。
 #[derive(Debug, Clone, serde::Deserialize)]
 pub struct ModelDownloadRequest {
     /// The `http(s)` url of the file.
     url: String,
-    /// Expected length as a decimal string: 4 GB models do not survive a float round trip.
+    /// 期望长度写成十进制字符串：4 GB 的模型经不起一次浮点往返。
     expected_size_bytes: String,
-    /// Expected lowercase hex sha256.
+    /// 期望的小写十六进制 sha256。
     expected_sha256: String,
-    /// Where the verified file must end up. Omitted means "the default model path".
+    /// 校验通过的文件最终必须落在哪里。省略表示「默认模型路径」。
     #[serde(default)]
     target_path: Option<String>,
 }
 
-/// Starts one transfer. Returns the first snapshot; the transfer itself runs on its own thread.
+/// 开始一次传输。返回第一个快照；传输本身跑在自己的线程上。
 ///
-/// A second call while one is running is refused here, with the panel's own vocabulary, rather than
-/// in the panel: two concurrent 500 MB transfers onto one disk is not a UI state to design around.
+/// 已有传输在跑时的第二次调用在这里就被拒，用的是面板自己的语汇，而不是
+/// 在面板里拒：两个并发的 500 MB 传输写同一块盘，不是 UI 该去设计的状态。
 #[tauri::command]
 fn model_download(
     app: tauri::AppHandle,
@@ -535,10 +539,10 @@ fn model_download(
 
     let target = match request.target_path.as_deref().map(str::trim) {
         Some(text) if !text.is_empty() => PathBuf::from(text),
-        // No path given: put the model in the app data directory under a stable name. The sidecar
+        // 没给路径：把模型以稳定的名字放进应用数据目录。sidecar
         // does not discover this file on its own (`SidecarConfig::discover` still only honours
         // `WORLDCREATION_MODEL_GGUF`), so this default is a landing place a user can then point the
-        // sidecar at — not a promise that the app will find it.
+        // 可指向的落点——但不是应用一定会找到它的承诺。
         _ => Path::new(&data_dir).join(DEFAULT_MODEL_FILE_NAME),
     };
 
@@ -565,8 +569,8 @@ fn model_download(
             Ok(status)
         }
         None => {
-            // The panel already renders `wire_code`, so the refusal reuses the backend's own code
-            // vocabulary instead of inventing a second one for "busy".
+            // 面板已经渲染 `wire_code`，所以这次拒绝复用后端自己的错误码
+            // 语汇，而不是为「忙」另造一套。
             let message = "a transfer is already running in this process";
             log::warn!(
                 "model_download refused correlation_id={correlation_id} reason=already-running"
@@ -576,7 +580,7 @@ fn model_download(
     }
 }
 
-/// Reads the current snapshot. Never waits for the transfer.
+/// 读取当前快照。永不等待传输。
 #[tauri::command]
 fn model_download_status(
     slot: tauri::State<'_, std::sync::Arc<app_api::model::DownloadSlot>>,
@@ -595,11 +599,11 @@ fn model_download_cancel(
     Ok(slot.cancel(&correlation_id))
 }
 
-/// Parses a decimal byte count, refusing anything that is not one.
+/// 解析十进制字节数，凡不是这种形式的都拒掉。
 ///
-/// The panel sends strings because a 4 GB model exceeds JavaScript's exact integer range; parsing
-/// here rather than accepting a `u64` keeps that choice on the wire while the kernel still gets an
-/// integer. A value that does not parse is a caller bug, not a world problem, so it is
+/// 面板发的是字符串，因为 4 GB 的模型超出 JavaScript 的精确整数范围；
+/// 在这里解析而不是直接收 `u64`，把那个选择留在线上，而内核照样拿到一个
+/// 整数。解析不了的值是调用方的 bug，不是世界的问题，所以它是
 /// `INVALID_ARGUMENT`.
 fn parse_u64_or_refuse(
     text: &str,
@@ -615,15 +619,15 @@ fn parse_u64_or_refuse(
 }
 
 // ---------------------------------------------------------------------------
-// The one command.
+// 唯一的那条命令。
 // ---------------------------------------------------------------------------
 
-/// Versioned `get_app_info` command.
+/// 带版本信息的 `get_app_info` 命令。
 ///
-/// `request` is optional only so an older shell that invokes without arguments
+/// `request` 之所以可选，只是为了让不带参数调用的旧版外壳
 /// still works; an *unknown* `view_mode` is always delegated to `app_api`, which
-/// rejects it with `INVALID_ARGUMENT`. This adapter must never re-map or swallow
-/// that error — it is part of the contract.
+/// 用 `INVALID_ARGUMENT` 拒掉它。这个适配器绝不能重映射或吞掉
+/// 那个错误——它是契约的一部分。
 #[tauri::command]
 fn get_app_info(
     app: tauri::AppHandle,
@@ -638,10 +642,10 @@ fn get_app_info(
     call_app_api(&request, &correlation_id, &app_version, &data_dir)
 }
 
-/// The host-side adapter around `app_api::get_app_info`.
+/// 包在 `app_api::get_app_info` 外面的宿主侧适配器。
 ///
-/// Split out from the command so the pass-through behaviour is unit-testable
-/// without a running Tauri app: the command only resolves ambient inputs.
+/// 从命令里拆出来，好让这种透传行为可以单元测试，
+/// 无需运行中的 Tauri 应用：命令只负责解析环境输入。
 fn call_app_api(
     request: &AppInfoRequest,
     correlation_id: &str,
@@ -665,19 +669,19 @@ fn call_app_api(
         ),
     }
 
-    // Errors pass through untouched: same ApiError, same ErrorCode wire value.
+    // 错误原样透传：同一个 ApiError，同一个 ErrorCode 线上值。
     result
 }
 
 // ---------------------------------------------------------------------------
 // World commands: the catalog and the projection (§5.3).
 //
-// Both follow `get_app_info`'s shape: the command resolves ambient inputs
+// 两者都沿用 `get_app_info` 的形态：命令解析环境输入
 // (correlation id, data dir) and the adapter does the work and emits exactly one
-// `studio:` log line with the correlation id and the outcome.
+// 带 correlation id 与结果的那一行 `studio:` 日志。
 // ---------------------------------------------------------------------------
 
-/// Lists the worlds stored in this profile's data directory.
+/// 列出本配置的数据目录里存放的各个世界。
 ///
 /// A world that cannot be read is an error, never a gap in the list (§5.3 rule
 /// 11: a world missing from the list is a bug the user cannot report).
@@ -689,26 +693,26 @@ fn list_worlds(app: tauri::AppHandle) -> Result<Vec<WorldSummary>, ApiError> {
     call_list_worlds(Path::new(&data_dir), &correlation_id)
 }
 
-/// Projects one page of one world through the frozen §5.3 contract.
+/// 按已冻结的 §5.3 契约投影某个世界的某一页。
 ///
-/// # Why the request is accepted in two shapes
+/// # 为什么请求接受两种形态
 ///
-/// §5.3 rule 1 fixes the request as the bare object
+/// §5.3 规则 1 把请求固定成裸对象
 /// `{ world_id, view, cursor, limit }`, and that is exactly what the webview sends
 /// (`apps/studio/src/projection/client.ts`: `invoke('projection_query', request)`).
-/// Tauri, however, deserializes each declared parameter from its own key in the
-/// invoke arguments, so a `request: ProjectionRequest` parameter alone would demand
+/// 然而 Tauri 会按每个声明参数各自的键，从
+/// invoke 参数里反序列化，所以只声明 `request: ProjectionRequest` 一个参数，就会要求
 /// the nested envelope `{ request: {...} }` — the style `get_app_info` uses.
 ///
-/// Declaring both the nested `request` and the flat §5.3 fields makes the command
-/// indifferent to which shape a caller picked, so the frozen contract's literal
-/// request works and so does the host's older envelope convention. A caller that
-/// passes neither lands on an empty request, which the API rejects with
+/// 同时声明嵌套的 `request` 与平铺的 §5.3 字段，能让命令
+/// 不关心调用方选了哪种形态，于是冻结契约里的字面
+/// 请求能工作，宿主较早的封套约定也能工作。若调用方
+/// 两者都不传，就会落到空请求上，API 会拒掉它，报的错码是
 /// `INVALID_ARGUMENT` (missing `world_id`), never with a silent default.
 ///
 /// `rename_all = "snake_case"` is load-bearing: Tauri renames declared parameters to
 /// camelCase on the JS side by default (`world_id` would be called `worldId`), but
-/// §5.3 names the request fields in snake_case and that is what the webview sends.
+/// §5.3 用 snake_case 命名请求字段，而 webview 发的正是这个。
 #[tauri::command(rename_all = "snake_case")]
 fn projection_query(
     app: tauri::AppHandle,
@@ -726,8 +730,8 @@ fn projection_query(
     let mut workspace = match workspace.lock() {
         Ok(guard) => guard,
         Err(_poisoned) => {
-            // A panic while the workspace was locked means the open session's state
-            // is unknown; reporting it beats pretending the world is fine.
+            // 锁住 workspace 时发生 panic，意味着那个已打开会话的状态
+            // 未知；把它报出来，胜过假装世界一切正常。
             let error = ApiError::internal(
                 "the world workspace is unavailable: a previous call panicked while holding it",
                 &correlation_id,
@@ -745,10 +749,10 @@ fn projection_query(
     )
 }
 
-/// Collapses the two accepted invoke shapes into the one §5.3 request.
+/// 把两种被接受的 invoke 形态收敛成一个 §5.3 请求。
 ///
-/// The nested shape wins when both are present: it is the explicit one, and a caller
-/// that sends it also sent the flat fields only because the command declares them.
+/// 两者都在时以嵌套形态为准：它才是显式的那一个，而一个
+/// 发了它的调用方，也顺带发了平铺字段，纯粹因为命令声明了它们。
 fn merge_projection_request(
     request: Option<ProjectionRequest>,
     world_id: Option<String>,
@@ -764,8 +768,8 @@ fn merge_projection_request(
     })
 }
 
-/// Resolves the data dir for a command, logging that command's one failure line
-/// if the host cannot name a directory at all.
+/// 为某条命令解析数据目录，并在
+/// 宿主连目录都报不出来时，记下该命令那唯一一行失败日志。
 fn data_dir_for_command(
     command: &str,
     app: &tauri::AppHandle,
@@ -774,10 +778,10 @@ fn data_dir_for_command(
     resolve_data_dir(app, correlation_id).inspect_err(|error| log_failure(command, error))
 }
 
-/// The host-side adapter around the save index and `app_api::list_worlds`.
+/// 包住存档索引与 `app_api::list_worlds` 的宿主侧适配器。
 ///
-/// `app_api::list_worlds` validates every record and sorts the result; it does not
-/// know the host's correlation id, so the host stamps its own onto whatever error
+/// `app_api::list_worlds` 校验每条记录并对结果排序；它不
+/// 知道宿主的 correlation id，所以宿主会把自己的那个盖到任何返回的错误
 /// comes back (the fields of `ApiError` are public for exactly this reason, and
 /// `app_api`'s doc comment on `list_worlds` says the host may).
 fn call_list_worlds(data_dir: &Path, correlation_id: &str) -> Result<Vec<WorldSummary>, ApiError> {
@@ -798,7 +802,7 @@ fn call_list_worlds(data_dir: &Path, correlation_id: &str) -> Result<Vec<WorldSu
     result
 }
 
-/// The host-side adapter around the open session and the §5.3 projection.
+/// 包住已打开会话与 §5.3 投影的宿主侧适配器。
 fn call_projection_query(
     workspace: &mut Workspace,
     data_dir: &Path,
@@ -822,7 +826,7 @@ fn call_projection_query(
         Err(error) => log_failure("projection_query", error),
     }
 
-    // Only the §5.3 envelope leaves the host: the session and its save record stay here.
+    // 只有 §5.3 封套离开宿主：会话及其存档记录都留在这里。
     result.map(|answer| answer.page)
 }
 
@@ -831,26 +835,26 @@ fn call_projection_query(
 // ---------------------------------------------------------------------------
 
 /// Reads one of the five layer read models — politics, military, exploration, stage or
-/// industry — from the world session the projection uses.
+/// 产业——从投影所用的那个世界会话里取。
 ///
-/// # Why one command and not five
+/// # 为什么是一条命令而不是五条
 ///
-/// The five layers are five folds over the same event log, answered from the same open
+/// 五层是同一份事件日志上的五次折叠，从同一个已打开的
 /// session (`app_api::views`). Five commands would be five copies of this plumbing and five
-/// places for the error shapes to drift; the layer name is data, so it travels as an
-/// argument. The answer is one envelope whose [`WorldLayerViewDto::layer`] says which fold it
-/// carries, exactly as `ProjectionPage::view` does for the §5.3 pages.
+/// 让错误形态漂移的所在；层名是数据，所以它作为一个
+/// 参数传递。回答是一个封套，其 [`WorldLayerViewDto::layer`] 指明
+/// 它携带的是哪一次折叠，完全像 `ProjectionPage::view` 对 §5.3 各页那样。
 ///
-/// # Why the arguments are flat and optional
+/// # 为什么参数是平铺且可选的
 ///
-/// For the same reason as [`projection_query`]: Tauri deserializes each declared parameter
+/// 理由与 [`projection_query`] 相同：Tauri 会把每个声明参数
 /// from its own key in the invoke arguments, so `{ world_id, layer }` from the webview only
-/// works when both are declared flat instead of nested under a `request` envelope. A missing
-/// `layer` is not defaulted — it cannot be guessed — and reaches `app_api` as an empty name,
+/// 只有当两者都平铺声明、而不是嵌套在 `request` 封套下时才成立。缺失的
+/// `layer` 不会被填默认值——它猜不出来——而是以空名字到达 `app_api`，
 /// which is rejected with `INVALID_ARGUMENT` and `details.reason = "unknown-layer"`.
 ///
 /// `rename_all = "snake_case"` is load-bearing for the same reason as in
-/// [`projection_query`]: the webview sends `world_id`, and without the attribute Tauri 2 would
+/// [`projection_query`]：webview 发送的是 `world_id`，少了这个属性，Tauri 2 就会
 /// expect `worldId`.
 #[tauri::command(rename_all = "snake_case")]
 fn world_layer_view(
@@ -900,12 +904,54 @@ fn world_state_view(
     )
 }
 
-/// The layer request, built from the command's two optional parameters.
+/// 读一屏天空（R37）：公历时刻、节气、月相与各城日照。
 ///
-/// Unlike `projection_query` there is no second invoke shape to merge: this command has no
-/// frozen contract defining a nested envelope, so the flat fields are the whole surface. The
-/// omissions are not defaulted — an absent `world_id` or `layer` becomes an empty string that
-/// `app_api` rejects by name.
+/// 与 [`world_state_view`] 并列：同一个会话、同一条 `world_id` 约定、同一套错误码，
+/// 读的却是同一份状态的现实投影，而不是那五层之一。参数保持可空、缺失的 `world_id`
+/// 变成空串交给 `app_api` 按名字拒掉，理由与 [`world_state_view`] 相同。
+#[tauri::command(rename_all = "snake_case")]
+fn sky_view(
+    app: tauri::AppHandle,
+    workspace: tauri::State<'_, Mutex<Workspace>>,
+    world_id: Option<String>,
+) -> Result<SkyViewDto, ApiError> {
+    let correlation_id = next_correlation_id();
+    let data_dir = data_dir_for_command("sky_view", &app, &correlation_id)?;
+    let world_id = world_id.unwrap_or_default();
+
+    let mut workspace = lock_workspace("sky_view", &workspace, &correlation_id)?;
+    let result = workspace.sky_view(Path::new(&data_dir), &world_id, &correlation_id);
+
+    match &result {
+        Ok(answer) => log::info!(
+            "sky_view ok correlation_id={} world_id={} tick={} civil_time={} term={} moon={} \
+             cities={} session={}",
+            correlation_id,
+            answer.view.world_id,
+            answer.view.tick,
+            answer.view.civil_time,
+            answer.view.solar_term.name,
+            // 没有月亮的世界（R38）日志里写 `-`，不编一个月相。
+            answer
+                .view
+                .moon
+                .as_ref()
+                .map_or("-", |moon| moon.name.as_str()),
+            answer.view.cities.len(),
+            answer.session.as_str()
+        ),
+        Err(error) => log_failure("sky_view", error),
+    }
+
+    // 只有封套离开宿主：会话及其存档记录都留在这里。
+    result.map(|answer| answer.view)
+}
+
+/// 层请求，由命令的两个可选参数整形而成。///
+/// 与 `projection_query` 不同，这里没有第二种 invoke 形态要合并：这条命令没有
+/// 定义嵌套封套的冻结契约，所以平铺字段就是全部表面。这些
+/// 省略不会被填默认值——缺失的 `world_id` 或 `layer` 变成空串，
+/// 由 `app_api` 按名字拒掉。
 fn layer_view_request(world_id: Option<String>, layer: Option<String>) -> LayerViewRequest {
     LayerViewRequest {
         world_id: world_id.unwrap_or_default(),
@@ -913,7 +959,7 @@ fn layer_view_request(world_id: Option<String>, layer: Option<String>) -> LayerV
     }
 }
 
-/// The host-side adapter around the open session and one layer's read model.
+/// 包住已打开会话与某一层读模型的宿主侧适配器。
 fn call_layer_view(
     workspace: &mut Workspace,
     data_dir: &Path,
@@ -936,7 +982,7 @@ fn call_layer_view(
         Err(error) => log_failure("world_layer_view", error),
     }
 
-    // Only the envelope leaves the host: the session and its save record stay here.
+    // 只有封套离开宿主：会话及其存档记录都留在这里。
     result.map(|answer| answer.view)
 }
 /// 读一个实体这一生的履历（JOB-0109）。
@@ -1093,15 +1139,15 @@ fn state_view_sizes(view: &StateView) -> (usize, i64) {
 // Growth journal (JOB-0063): stored prose, arranged for a trainer.
 // ---------------------------------------------------------------------------
 
-/// Exports one world's prose side channel as a growth journal and a name index.
+/// 把某个世界的散文侧信道导出成成长日志与名字索引。
 ///
 /// The archive is what `services/training` reads: one JSON record per line, each carrying the
-/// stored prose as the assistant turn. JOB-0009 made the prose; nothing could turn it into
-/// training data until this command existed, which is why the CAP-080 row stayed partial.
+/// 把存下的散文当作 assistant 轮。JOB-0009 产出了散文，但没有东西能把它变成
+/// 训练数据，直到这条命令出现，这也是 CAP-080 那一行一直停在部分完成的原因。
 ///
 /// The command writes two files under `<data_dir>/worlds/<world_id>/growth/` and changes no
 /// world: no tick, no save, no model call. `world_id` may be omitted, meaning the world on
-/// screen, like every other read command.
+/// 屏幕上的世界，与其它每一条读命令一样。
 #[tauri::command(rename_all = "snake_case")]
 fn growth_export(
     app: tauri::AppHandle,
@@ -1122,7 +1168,7 @@ fn growth_export(
     )
 }
 
-/// The host-side adapter around one growth export.
+/// 包住一次成长导出的宿主侧适配器。
 fn call_growth_export(
     workspace: &mut Workspace,
     data_dir: &Path,
@@ -1147,7 +1193,7 @@ fn call_growth_export(
         Err(error) => log_failure("growth_export", error),
     }
 
-    // Only the report leaves the host: the session and its save record stay here.
+    // 只有报告离开宿主：会话及其存档记录都留在这里。
     result.map(|answer| answer.report)
 }
 
@@ -1252,18 +1298,18 @@ fn generate_media_dto(
 // Advance (JOB-0064): the one command that moves a world's clock.
 // ---------------------------------------------------------------------------
 
-/// Advances the open world by `ticks` ticks and reports where it now stands.
+/// 把已打开的世界推进 `ticks` 个 tick，并报告它现在的状态。
 ///
-/// Every other world command reads. This one runs ticks on the session the workspace holds and
-/// then saves once, which is why it is the only command whose session is borrowed mutably inside
+/// 其它每条世界命令都只读。这一条在 workspace 持有的会话上跑 tick，
+/// 然后存一次档；这也是唯一一条会话会被可变借用的命令，借用发生在
 /// `app_api`.
 ///
-/// The wait is bounded twice over: `app_api::advance` stops its tick loop at its own deadline
+/// 等待被双重限定：`app_api::advance` 在自己的截止时间就停掉 tick 循环
 /// (20 s) well inside `REPLY_TIMEOUT` (30 s), so a slow world answers with the ticks it actually
-/// ran rather than leaving the UI waiting on a command that times out and then finds out the world
-/// moved anyway.
+/// 把实际跑过的 tick 交出去，而不是让 UI 干等一条超时之后才发现世界
+/// 其实已经推进的命令。
 ///
-/// `world_id` may be omitted, meaning the world on screen, like every other command.
+/// `world_id` 可以省略，表示屏幕上正在显示的世界，与其他每个命令一致。
 #[tauri::command(rename_all = "snake_case")]
 fn advance_world(
     app: tauri::AppHandle,
@@ -1284,7 +1330,43 @@ fn advance_world(
     )
 }
 
-/// The host-side adapter around one advance.
+/// 向当前世界提交一条玩家命令（R31）。
+///
+/// 命令只排队：它把输入交给世界线程里那个会话，世界要等下一次 `advance_world`
+/// 才改变。被拒绝的命令带稳定拒绝码，不写状态；本命令也从不保存。
+#[tauri::command(rename_all = "snake_case")]
+fn player_command(
+    app: tauri::AppHandle,
+    workspace: tauri::State<'_, Mutex<Workspace>>,
+    world_id: Option<String>,
+    request: PlayerCommandRequest,
+) -> Result<PlayerCommandResult, ApiError> {
+    let correlation_id = next_correlation_id();
+    let data_dir = data_dir_for_command("player_command", &app, &correlation_id)?;
+    let mut workspace = lock_workspace("player_command", &workspace, &correlation_id)?;
+    let result = workspace.submit_player_command(
+        Path::new(&data_dir),
+        world_id.as_deref(),
+        request,
+        &correlation_id,
+    );
+    match &result {
+        Ok(answer) => log::info!(
+            "player_command ok correlation_id={} command_id={} kind={} code={} accepted={} tick={} session={}",
+            correlation_id,
+            answer.result.command_id,
+            answer.result.kind,
+            answer.result.code,
+            answer.result.accepted,
+            answer.result.tick,
+            answer.session.as_str()
+        ),
+        Err(error) => log_failure("player_command", error),
+    }
+    result.map(|answer| answer.result)
+}
+
+/// 包住一次 advance 的宿主侧适配器。
 fn call_advance_world(
     workspace: &mut Workspace,
     data_dir: &Path,
@@ -1310,7 +1392,7 @@ fn call_advance_world(
         Err(error) => log_failure("advance_world", error),
     }
 
-    // Only the report leaves the host: the session and its save record stay here.
+    // 只有报告离开宿主：会话及其存档记录留在这里。
     result.map(|answer| answer.report)
 }
 
@@ -1318,24 +1400,24 @@ fn call_advance_world(
 // Narrative (§9.6 / JOB-0025): the read side of the prose side channel.
 // ---------------------------------------------------------------------------
 
-/// The §9.6 narrative batch, as the webview calls it.
+/// §9.6 的 narrative 批次，即 webview 调用它的形式。
 ///
-/// This is the read half of the side channel `app_api::workspace`'s narrative
-/// writer fills: JOB-0009 made prose land in `narrative.sqlite`, and until this
-/// command existed nothing could read it back. The command is deliberately a thin
-/// shell — §3.1 of the JOB-0025 contract fixes it as exactly
+/// 这是旁路通道的读取半边，`app_api::workspace` 的 narrative
+/// 写入方填充它：JOB-0009 让散文落进 `narrative.sqlite`，而直到这个
+/// 命令出现，才有东西能把它读回来。该命令刻意是一个薄
+/// 壳——JOB-0025 契约 §3.1 把它固定为恰好
 /// `{ world_id, tick, limit }` with no other shape — so it resolves the data dir,
-/// takes the workspace lock and hands the request to `app_api`.
+/// 获取 workspace 锁，并把请求交给 `app_api`。
 ///
 /// Every field is optional, and the omissions mean something (contract §3.1):
-/// no `world_id` reads the world currently on screen, no `tick` reads the whole
+/// 无 `world_id` 读取当前屏幕上显示的世界，无 `tick` 读取整个
 /// world, and an absent/zero/oversized `limit` is clamped to 200/1000 by
-/// `app_api::narrative_limit` rather than rejected. The command never writes: no
+/// 由 `app_api::narrative_limit` 夹取，而不是被拒绝。该命令从不写入：无
 /// tick advance, no snapshot, no model call (§3.1).
 ///
 /// `rename_all = "snake_case"` is load-bearing for the same reason as in
 /// `projection_query`: §3.1 names the parameters `world_id`/`tick`/`limit`, and
-/// without it Tauri 2 would expect `worldId` from the webview.
+/// 没有它，Tauri 2 会期望从 webview 收到 `worldId`。
 #[tauri::command(rename_all = "snake_case")]
 fn narrative_query(
     app: tauri::AppHandle,
@@ -1358,13 +1440,13 @@ fn narrative_query(
     )
 }
 
-/// The §3.1 request, built from the command's three optional parameters.
+/// §3.1 请求，由该命令的三个可选参数构造。
 ///
 /// There is no second invoke shape to merge here (unlike `projection_query`):
 /// §3.1 freezes the command as exactly `{ world_id, tick, limit }`, so all this
-/// does is carry the three values across unchanged — `None` means "the world on
+/// 所做的只是把三个值原样带过去——`None` 意为「屏幕上的世界
 /// screen" / "the whole world" / "the default limit", and that meaning is
-/// `app_api`'s to interpret, not the host's.
+/// 由 `app_api` 解释，不是宿主的。
 fn narrative_request(
     world_id: Option<String>,
     tick: Option<u64>,
@@ -1377,12 +1459,12 @@ fn narrative_request(
     }
 }
 
-/// The host-side adapter around `app_api::Workspace::narrative_query`.
+/// `app_api::Workspace::narrative_query` 的宿主侧适配器。
 ///
 /// One log line on success (`rows`/`total`/`truncated`, so a truncated read is
 /// visible in the log rather than only on screen), one failure line on error —
-/// the same shape as [`call_projection_query`]. The batch is passed through
-/// untouched: the host adds no fields and does not re-derive `intact`, which is
+/// 与 [`call_projection_query`] 相同的形状。批次原样
+/// 传递：宿主不加字段，也不重新推导 `intact`，那是
 /// the store's own verdict (§3.2).
 fn call_narrative_query(
     workspace: &mut Workspace,
@@ -1412,22 +1494,22 @@ fn call_narrative_query(
 // ---------------------------------------------------------------------------
 // Approval queue (JOB-0039; docs/09 OPEN-22): queue, list, decide.
 //
-// Three commands, because the queue has exactly three moves a UI can make. None of
-// them grants anything: `approval_submit` queues a request, `approval_list` reads
-// the queue, and `approval_decide` moves one request to approved or denied. The
+// 三个命令，因为队列恰好只有 UI 能做的三步动作。它们都
+// 不授予任何东西：`approval_submit` 把请求入队，`approval_list` 读取
+// 队列，`approval_decide` 把一个请求推进到 approved 或 denied。
 // grant itself (`ApprovalService::granted_approval`) is only ever read by the code
-// that is about to run the tool, never handed to the webview — that is the whole
+// 即将运行该工具的那段代码，从不交给 webview——这正是
 // point of the narrow interface `app_api::approval` exposes (a wire type here has
 // no field that could carry a runtime handle).
 // ---------------------------------------------------------------------------
 
-/// Queues one approval request for an operator to decide.
+/// 为操作员裁决而把一条 approval 请求入队。
 ///
 /// Named `approval_<verb>` rather than `<verb>_approval` because the queue is the
 /// feature: `approval_submit` / `approval_list` / `approval_decide` sort together in
 /// the log and match the three moves `jobs/JOB-0039-agent-runtime-wiring` froze.
 ///
-/// The request is the frozen `app_api` wire type, passed through unchanged: the host
+/// 该请求就是冻结的 `app_api` wire 类型，原样传递：宿主
 /// validates nothing, because every rejection (unknown tool, unknown scope, empty
 /// window, full queue) is the queue's own verdict with its own stable
 /// `details.reason`.
@@ -1449,16 +1531,16 @@ fn approval_submit(
     )
 }
 
-/// The queue page the approvals panel renders.
+/// approvals 面板渲染的队列页。
 ///
-/// Named `approval_list` for the same grouping reason as [`approval_submit`]. It
-/// reads the queue — and therefore opens `agent.sqlite` if this is the first
-/// approval command of the session — but it never writes a row and never decides
-/// anything, so a panel that merely polls cannot change a decision.
+/// 命名为 `approval_list`，出于与 [`approval_submit`] 相同的分组理由。它
+/// 读取队列——因此如果这是本会话的第一个 approval 命令，就会打开 `agent.sqlite`——
+/// 但它从不写入一行，也从不裁决
+/// 任何事情，所以仅仅轮询的面板无法改变裁决。
 ///
 /// `limit` is optional and clamped by `app_api::approval_limit` (200 by default, at
 /// most 1000), exactly like `narrative_query`'s: an absent or absurd value is a
-/// paging request, not a caller error.
+/// 分页请求，而不是调用者的错误。
 #[tauri::command(rename_all = "snake_case")]
 fn approval_list(
     app: tauri::AppHandle,
@@ -1472,17 +1554,17 @@ fn approval_list(
     call_approval_list(&mut workspace, Path::new(&data_dir), limit, &correlation_id)
 }
 
-/// Approves or denies one queued request.
+/// 批准或拒绝一个已入队的请求。
 ///
-/// Named `approval_decide` because it answers a request rather than creating a
-/// capability: the state machine's word is "decide", and a name like `approval_grant`
-/// would promise exactly the thing this design refuses to promise. Approval moves
-/// the request to `approved`; whether that becomes a grant is decided later, by the
-/// service, at the tick the tool is about to run.
+/// 命名为 `approval_decide`，因为它回应一个请求，而不是创造
+/// 能力：状态机的用词是「decide」，而像 `approval_grant` 这样的名字
+/// 恰好会承诺本设计拒绝承诺的东西。批准把
+/// 该请求推进到 `approved`；它是否会成为授权，由稍后的
+/// 服务决定，就在工具即将运行的那个 tick。
 ///
 /// The decision is the frozen `app_api` wire type: `{ id, decision, at, reason }`,
 /// where `decision` is `"approve"`/`"deny"` and `reason` is required for a denial
-/// and refused for an approval. Those rules live in the queue, not here.
+/// 而批准则拒绝该字段。那些规则活在队列里，不在这里。
 #[tauri::command(rename_all = "snake_case")]
 fn approval_decide(
     app: tauri::AppHandle,
@@ -1501,9 +1583,9 @@ fn approval_decide(
     )
 }
 
-/// The host-side adapter around `app_api::Workspace::approval_submit`.
+/// `app_api::Workspace::approval_submit` 的宿主侧适配器。
 ///
-/// One line on success naming the new id, its state and what still waits, so a
+/// 成功时一行日志，写明新 id、它的状态以及还有谁在等待，好让
 /// support log shows the queue growing without the note (which is operator prose and
 /// may contain anything).
 fn call_approval_submit(
@@ -1529,7 +1611,7 @@ fn call_approval_submit(
     result
 }
 
-/// The host-side adapter around `app_api::Workspace::approval_list`.
+/// `app_api::Workspace::approval_list` 的宿主侧适配器。
 fn call_approval_list(
     workspace: &mut Workspace,
     data_dir: &Path,
@@ -1553,7 +1635,7 @@ fn call_approval_list(
     result
 }
 
-/// The host-side adapter around `app_api::Workspace::approval_decide`.
+/// `app_api::Workspace::approval_decide` 的宿主侧适配器。
 fn call_approval_decide(
     workspace: &mut Workspace,
     data_dir: &Path,
@@ -1581,17 +1663,17 @@ fn call_approval_decide(
 // Star map (§4.3): a read-only view over a freshly generated universe.
 // ---------------------------------------------------------------------------
 
-/// The §4.3 star map, as the webview calls it.
+/// §4.3 星图，即 webview 调用它的形式。
 ///
-/// Unlike `projection_query` this reads no save file and opens no session: §4.3 makes
-/// the map a pure function of the seed, regenerated per call, so there is no data dir
-/// to resolve and nothing to lock. Keeping the command that thin is deliberate — the
-/// host's job here is only to accept both invoke shapes, stamp a correlation id and
-/// hand the request to `app_api`.
+/// 与 `projection_query` 不同，它不读任何存档文件、也不打开会话：§4.3 使
+/// 该图成为 seed 的纯函数，每次调用重新生成，所以没有 data dir
+/// 需要解析，也没有东西需要加锁。让该命令如此之薄是刻意的——
+/// 宿主在这里的职责只是接受两种 invoke 形态、盖上 correlation id，并
+/// 把请求交给 `app_api`。
 ///
 /// `rename_all = "snake_case"` is load-bearing for the same reason as in
-/// `projection_query`: without it Tauri 2 would expect `universeSeed` on the JS side
-/// while §4.3 names the field `universe_seed`.
+/// `projection_query`：没有它，Tauri 2 会在 JS 侧期望 `universeSeed`
+/// 而 §4.3 把该字段命名为 `universe_seed`。
 #[tauri::command(rename_all = "snake_case")]
 fn universe_map(
     request: Option<UniverseMapRequest>,
@@ -1605,10 +1687,10 @@ fn universe_map(
     call_universe_map(&request, &correlation_id)
 }
 
-/// Collapses the two accepted invoke shapes into the one §4.3 request.
+/// 把两种被接受的 invoke 形态收拢为唯一的 §4.3 请求。
 ///
-/// Same rule as `merge_projection_request`: the nested envelope is the explicit form
-/// and wins; the flat fields exist because the command declares them.
+/// 与 `merge_projection_request` 相同的规则：嵌套信封是显式形式
+/// 并胜出；扁平字段之所以存在，是因为命令声明了它们。
 fn merge_universe_map_request(
     request: Option<UniverseMapRequest>,
     universe_seed: Option<String>,
@@ -1616,19 +1698,19 @@ fn merge_universe_map_request(
     limit: Option<u32>,
 ) -> UniverseMapRequest {
     request.unwrap_or_else(|| UniverseMapRequest {
-        // No default seed: an omitted seed reaches `app_api` as `""` and comes back
-        // `INVALID_ARGUMENT`, which is what the contract asks for. Inventing a seed
-        // here would hide the caller's bug behind a map of some other universe.
+        // 没有默认 seed：省略的 seed 以 `""` 到达 `app_api` 并返回
+        // `INVALID_ARGUMENT`，这正是契约所要求的。在这里编造一个 seed
+        // 会把调用者的 bug 藏在另一个宇宙的地图背后。
         universe_seed: universe_seed.unwrap_or_default(),
         cursor,
         limit,
     })
 }
 
-/// The host-side adapter around `app_api::universe_map`.
+/// `app_api::universe_map` 的宿主侧适配器。
 ///
 /// There is nothing to stamp: the correlation id is passed *into* the API, so every
-/// error already carries the host's per-call id.
+/// 错误已经带有宿主的每次调用 id。
 fn call_universe_map(
     request: &UniverseMapRequest,
     correlation_id: &str,
@@ -1652,8 +1734,8 @@ fn call_universe_map(
     result
 }
 
-/// Replaces the correlation id on an error that was produced by a seam with no
-/// access to the host's per-call id.
+/// 替换错误的 correlation id，该错误由无法
+/// 访问宿主每次调用 id 的接缝产生。
 fn stamp_correlation_id(mut error: ApiError, correlation_id: &str) -> ApiError {
     if error.correlation_id != correlation_id {
         error.correlation_id = correlation_id.to_string();
@@ -1661,7 +1743,7 @@ fn stamp_correlation_id(mut error: ApiError, correlation_id: &str) -> ApiError {
     error
 }
 
-/// The single `studio:` failure line shape shared by every command.
+/// 每条命令共用的单行 `studio:` 失败行形状。
 fn log_failure(command: &str, error: &ApiError) {
     log::error!(
         "{command} failed code={} correlation_id={} message={}",
@@ -1677,17 +1759,17 @@ fn log_failure(command: &str, error: &ApiError) {
 
 /// The frozen §4.7.1 AI status record (`app_api::AiStatusDto`).
 ///
-/// A pure read of the in-process queue snapshot: it never calls the model, never
-/// waits for the AI thread and cannot fail, which is why it takes the workspace
-/// by `&self` and returns the DTO without a `Result` on the `app_api` side. The
-/// host still returns `Result` so a poisoned workspace lock is reported as an
-/// `INTERNAL` `ApiError` in exactly the same envelope as every other command —
-/// a status read that panicked must not surface to the webview as a raw string.
+/// 对进程内队列快照的纯读取：它从不调用模型、从不
+/// 等待 AI 线程，也不会失败，这就是为什么它接收 workspace 时
+/// 以 `&self`，并在 `app_api` 侧返回不带 `Result` 的 DTO。
+/// 宿主仍然返回 `Result`，这样被毒化的 workspace 锁会被报告为
+/// `INTERNAL` `ApiError`，信封与其他每条命令完全一致——
+/// 一次 panic 过的状态读取绝不能以裸字符串出现在 webview 上。
 ///
-/// The correlation id is generated and logged even though nothing can fail from
-/// the API's point of view: §4.7 wants every command exchange greppable in the
-/// `studio` log stream, so the line the user pastes into a bug report carries the
-/// same `correlation_id` the UI could have shown.
+/// correlation id 仍会生成并记录，尽管从 API 的视角看没有任何东西能失败：
+/// 从 API 的视角看：§4.7 希望每一次命令交换都能在
+/// `studio` 日志流里被 grep 到，因此用户粘贴进 bug 报告的那一行带有
+/// 与 UI 本可展示的相同的 `correlation_id`。
 #[tauri::command(rename_all = "snake_case")]
 fn ai_status(workspace: tauri::State<'_, Mutex<Workspace>>) -> Result<AiStatusDto, ApiError> {
     let correlation_id = next_correlation_id();
@@ -1698,12 +1780,12 @@ fn ai_status(workspace: tauri::State<'_, Mutex<Workspace>>) -> Result<AiStatusDt
 
 /// Enables or disables AI proposal planning on the single open workspace (§4.6).
 ///
-/// `enabled` is the only argument, so there is no `rename_all` hazard today, but
-/// the attribute is kept for the same reason as in `projection_query`: a future
-/// multi-word argument must arrive snake_case without a second breaking change.
+/// `enabled` 是唯一的参数，所以今天没有 `rename_all` 风险，但
+/// 该属性出于与 `projection_query` 中相同的理由保留：未来的多词参数
+/// 必须以免第二次破坏性变更的方式以 snake_case 到达。
 /// Turning AI on without a loaded model is not an error (§4.7.1 `no_model`): the
-/// returned status is the truth, and the UI renders the explicit unavailable
-/// banner instead of being lied to by a success toast.
+/// 返回的状态就是真相，UI 渲染显式的不可用
+/// 横幅，而不是被成功 toast 欺骗。
 #[tauri::command(rename_all = "snake_case")]
 fn set_ai_enabled(
     workspace: tauri::State<'_, Mutex<Workspace>>,
@@ -1718,17 +1800,17 @@ fn set_ai_enabled(
 // ---------------------------------------------------------------------------
 // Release interchange (§4.1/§4.2): world export and import.
 //
-// Both commands are thin: they resolve the ambient data directory and the app
-// version, then hand everything to `app_api`, which owns the artifact format and
-// every path-safety rule. Re-implementing any of that here would be a second,
-// silently diverging definition of the on-disk contract.
+// 两个命令都很薄：它们解析环境 data 目录和 app
+// 版本，然后把一切交给 `app_api`，后者拥有产物格式和
+// 每一条路径安全规则。在这里重新实现其中任何一项，都会成为磁盘契约的
+// 第二份、悄悄跑偏的定义。
 // ---------------------------------------------------------------------------
 
 /// Exports one world as a `.wcexport/` artifact directory (§4.1).
 ///
-/// `destination` is the artifact directory itself, not a parent directory: the
-/// caller decides the final name and the API refuses to overwrite an existing one.
-/// Export is a copy of the latest committed save, so the world stays open and
+/// `destination` 是产物目录本身，而不是父目录：
+/// 调用者决定最终名称，而 API 拒绝覆盖已存在的名字。
+/// 导出是最新已提交存档的一份副本，因此世界保持打开且
 /// untouched.
 #[tauri::command(rename_all = "snake_case")]
 fn export_world(
@@ -1749,10 +1831,10 @@ fn export_world(
     )
 }
 
-/// The host-side adapter around `app_api::export_world`.
+/// `app_api::export_world` 的宿主侧适配器。
 ///
 /// The correlation id is passed *into* the API, so a refusal already carries the
-/// host's per-call id; the adapter only adds the `studio:` log line.
+/// 宿主的每次调用 id；适配器只添加 `studio:` 日志行。
 fn call_export_world(
     data_dir: &Path,
     destination: &Path,
@@ -1780,8 +1862,8 @@ fn call_export_world(
 
 /// Imports a `.wcexport/` artifact directory as a new world (§4.2).
 ///
-/// The API refuses every package the contract calls malicious, and refuses to
-/// overwrite an existing world, so this command has no branch of its own.
+/// API 拒绝契约认定为恶意的每一个包，也拒绝
+/// 覆盖已存在的世界，所以该命令没有自己的分支。
 #[tauri::command(rename_all = "snake_case")]
 fn import_world(app: tauri::AppHandle, source: String) -> Result<ImportReport, ApiError> {
     let correlation_id = next_correlation_id();
@@ -1790,11 +1872,11 @@ fn import_world(app: tauri::AppHandle, source: String) -> Result<ImportReport, A
     call_import_world(Path::new(&data_dir), Path::new(&source), &correlation_id)
 }
 
-/// The host-side adapter around `app_api::import_world`.
+/// `app_api::import_world` 的宿主侧适配器。
 ///
-/// `json_mismatch` is logged because it is the one import outcome a UI can
-/// silently swallow: the world is restored from the snapshot either way, but a
-/// disagreeing `world.json` means the artifact was edited after export.
+/// 记录 `json_mismatch`，因为它是 UI 可能
+/// 悄悄吞掉的唯一导入结果：无论哪种情况，世界都从快照恢复，但
+/// 不一致的 `world.json` 意味着产物在导出之后被编辑过。
 fn call_import_world(
     data_dir: &Path,
     source: &Path,
@@ -1824,19 +1906,19 @@ fn call_import_world(
 // CAP-097: fate-chart export.
 //
 // The chart is a *derived view*, not world state: this command recomputes it
-// from the latest committed save and writes it beside the world
+// 取自最新已提交存档，并写在世界旁边
 // (`<data_dir>/worlds/<world_id>/exports/fate-<being_id>/`), never into the
-// save itself. As with the two commands above it stays thin: `app_api` owns the
-// derivation, the artifact format and every path-safety rule, and duplicating
-// any of that here would create a second, silently diverging definition.
+// 存档本身。与上面两个命令一样，它保持薄：`app_api` 拥有
+// 推导、产物格式和每一条路径安全规则，而在
+// 这里复制其中任何一项，都会造出第二份、悄悄跑偏的定义。
 // ---------------------------------------------------------------------------
 
 /// Exports one being's fate chart into the world's exports directory (CAP-097).
 ///
-/// The host never chooses the directory: the API derives it from the parsed
-/// world and being ids, so a caller cannot aim the write anywhere else.
+/// 宿主从不选择目录：API 从解析出的
+/// 世界与 being id 推导它，所以调用者无法把写入指向别处。
 /// Re-exporting an unchanged chart is an idempotent no-op (`created = false`),
-/// which is what lets a caller invoke this after every commit.
+/// 这正是调用者可以在每次提交后调用它的原因。
 #[tauri::command(rename_all = "snake_case")]
 fn export_fate_chart(
     app: tauri::AppHandle,
@@ -1849,11 +1931,11 @@ fn export_fate_chart(
     call_export_fate_chart(Path::new(&data_dir), &world_id, &being_id, &correlation_id)
 }
 
-/// The host-side adapter around `app_api::export_fate_chart`.
+/// `app_api::export_fate_chart` 的宿主侧适配器。
 ///
-/// Both digests are logged because they are the only evidence a support paste
-/// can carry that two exports of the same being were byte-identical; `created`
-/// distinguishes a fresh write from an idempotent no-op.
+/// 两个摘要都会记录，因为它们是支持粘贴唯一能携带的
+/// 证据，证明同一个 being 的两次导出逐字节相同；`created`
+/// 区分一次全新写入与一次幂等空操作。
 fn call_export_fate_chart(
     data_dir: &Path,
     world_id: &str,
@@ -1882,30 +1964,30 @@ fn call_export_fate_chart(
 }
 
 // ---------------------------------------------------------------------------
-// CAP-079: character and world cards.
+// CAP-079：角色卡与世界卡。
 //
 // A card is a *portable derived artifact*: the character card documents a draft,
 // the world card documents a world's identity (id, seed, generator version). Both
 // land in `<data_dir>/worlds/<world_id>/cards/`, never in the save itself, so
-// exporting a card cannot perturb the world it describes. These six commands are
-// the whole card surface of the desktop host and each one stays thin for the same
-// reason as the commands above: `app_api` owns the artifact format, the digests,
-// the reason codes and every path-safety rule, so a second copy of any of that
-// here would silently diverge.
+// 导出卡片无法扰动它所描述的世界。这六个命令是
+// 桌面宿主的全部卡片表面，每一个都出于与上面命令相同的理由保持薄：
+// `app_api` 拥有产物格式、摘要、
+// 原因码和每一条路径安全规则，所以其中任何一项的
+// 第二份副本在这里都会悄悄跑偏。
 //
-// All six take the workspace lock even though they read the committed save
-// through the save index: the lock is what serializes a card build against a save
-// commit on the single open workspace, and it is cheap because nothing slow runs
-// while it is held.
+// 六个命令都获取 workspace 锁，尽管它们通过存档索引读取已提交存档：
+// 这把锁正是把卡片构建与单一打开 workspace 上的存档
+// 这把锁把卡片构建与单一打开 workspace 上的存档提交串行化，而且开销很小，因为持锁期间没有慢操作运行
+// 在持锁期间运行。
 // ---------------------------------------------------------------------------
 
 /// Creates (or finds again) one character card in `world_id` (CAP-079).
 ///
-/// The card id is derived from the draft, so re-creating an unchanged draft is an
+/// 卡片 id 由草稿推导，所以重新创建未变化的草稿是
 /// idempotent `created = false` rather than a second artifact. A draft naming a
-/// being the world does not hold is refused with the API's `being-not-found`
-/// reason instead of being stored unbound, because unbinding is what an explicit
-/// `being_id: null` is for.
+/// 世界不持有的 being 会被拒绝，带 API 的 `being-not-found`
+/// 原因，而不是被存成未绑定，因为解绑正是显式
+/// `being_id: null` 的用途。
 #[tauri::command(rename_all = "snake_case")]
 fn create_character_card(
     app: tauri::AppHandle,
@@ -1920,7 +2002,7 @@ fn create_character_card(
     call_create_character_card(Path::new(&data_dir), &world_id, &draft, &correlation_id)
 }
 
-/// The host-side adapter around `app_api::export::create_character_card`.
+/// `app_api::export::create_character_card` 的宿主侧适配器。
 fn call_create_character_card(
     data_dir: &Path,
     world_id: &str,
@@ -1948,8 +2030,8 @@ fn call_create_character_card(
 
 /// Reads one stored character card, verified, for `world_id` (CAP-079).
 ///
-/// The returned view pairs the stored document with the same report `create`
-/// produced, so a UI can show a card without re-deriving any fact from the JSON.
+/// 返回的视图把存储的文档与 `create` 产出的相同报告
+/// 配对，这样 UI 无需从 JSON 里重新推导任何事实就能展示卡片。
 #[tauri::command(rename_all = "snake_case")]
 fn get_character_card(
     app: tauri::AppHandle,
@@ -1964,7 +2046,7 @@ fn get_character_card(
     call_get_character_card(Path::new(&data_dir), &world_id, &card_id, &correlation_id)
 }
 
-/// The host-side adapter around `app_api::export::get_character_card`.
+/// `app_api::export::get_character_card` 的宿主侧适配器。
 fn call_get_character_card(
     data_dir: &Path,
     world_id: &str,
@@ -1990,9 +2072,9 @@ fn call_get_character_card(
 
 /// Lists every character card stored in `world_id` (CAP-079).
 ///
-/// This is the read path the card panel is built on: a card that will not verify is
-/// returned as a row with `readable: false` and a `problem` word rather than failing
-/// the whole call, so one corrupt artifact cannot hide the readable cards beside it.
+/// 这是卡片面板所构建于其上的读取路径：无法通过校验的卡片
+/// 会作为带 `readable: false` 和一个 `problem` 词的行返回，而不是让
+/// 整个调用失败，于是一个损坏的产物无法藏住旁边的可读卡片。
 /// A world with no `cards/` directory is an empty list — listing never creates it.
 #[tauri::command(rename_all = "snake_case")]
 fn list_character_cards(
@@ -2007,7 +2089,7 @@ fn list_character_cards(
     call_list_character_cards(Path::new(&data_dir), &world_id, &correlation_id)
 }
 
-/// The host-side adapter around `app_api::export::list_character_cards`.
+/// `app_api::export::list_character_cards` 的宿主侧适配器。
 fn call_list_character_cards(
     data_dir: &Path,
     world_id: &str,
@@ -2031,9 +2113,9 @@ fn call_list_character_cards(
 
 /// Copies one stored character card into a chosen `destination` directory (CAP-079).
 ///
-/// `destination` is the artifact directory itself, not a parent: the caller picks
-/// the final name, and the API refuses to overwrite a different directory that
-/// already exists. The copy is read back before the report is returned.
+/// `destination` 是产物目录本身，而不是父目录：调用者挑选
+/// 最终名称，而 API 拒绝覆盖已经存在的不同目录。
+/// 副本在报告返回之前会被读回。
 #[tauri::command(rename_all = "snake_case")]
 fn export_character_card(
     app: tauri::AppHandle,
@@ -2055,7 +2137,7 @@ fn export_character_card(
     )
 }
 
-/// The host-side adapter around `app_api::export::export_character_card`.
+/// `app_api::export::export_character_card` 的宿主侧适配器。
 fn call_export_character_card(
     data_dir: &Path,
     world_id: &str,
@@ -2090,7 +2172,7 @@ fn call_export_character_card(
 
 /// Copies a character-card artifact directory into `world_id` (CAP-079).
 ///
-/// The target world is an argument because a card is portable data: importing is
+/// 目标世界是一个参数，因为卡片是可移植数据：导入是
 /// "put this card into *this* world", and which world a card came from is what the
 /// returned `warnings` report (`card-from-another-world`) rather than a refusal.
 #[tauri::command(rename_all = "snake_case")]
@@ -2112,7 +2194,7 @@ fn import_character_card(
     )
 }
 
-/// The host-side adapter around `app_api::export::import_character_card`.
+/// `app_api::export::import_character_card` 的宿主侧适配器。
 fn call_import_character_card(
     data_dir: &Path,
     world_id: &str,
@@ -2139,10 +2221,10 @@ fn call_import_character_card(
 
 /// Writes the world card of `world_id` into that world's card directory (CAP-079).
 ///
-/// The host does not choose the directory: the API derives it from the parsed
-/// world id, so a caller cannot aim the write anywhere else. Writing it twice — or
-/// re-exporting after the world advanced — produces the same bytes, which is what
-/// makes a world card comparable on import.
+/// 宿主不选择目录：API 从解析出的
+/// 世界 id 推导它，所以调用者无法把写入指向别处。写它两次——或者
+/// 在世界推进后重新导出——产生相同的字节，这正是
+/// 让世界卡在导入时可比较的原因。
 #[tauri::command(rename_all = "snake_case")]
 fn export_world_card(
     app: tauri::AppHandle,
@@ -2162,7 +2244,7 @@ fn export_world_card(
     )
 }
 
-/// The host-side adapter around `app_api::export::export_world_card`.
+/// `app_api::export::export_world_card` 的宿主侧适配器。
 fn call_export_world_card(
     data_dir: &Path,
     world_id: &str,
@@ -2191,17 +2273,17 @@ fn call_export_world_card(
 
 /// Imports a world-card artifact directory into `world_id` (CAP-079).
 ///
-/// Both ids come from the caller and neither is guessed: the target world is an
+/// 两个 id 都来自调用者，谁都不被猜测：目标世界是一个
 /// argument because "import" means "put this card into *this* world", and the source
 /// is a card *directory* (`manifest.json` + `world-card.json`) rather than a file,
-/// which is the shape `export_world_card` writes.
+/// 这正是 `export_world_card` 写出的形状。
 ///
-/// This command registers a function `app-api` has had all along; without it the
-/// world-card round trip was reachable only from tests. The three-way verification
+/// 该命令注册了 `app-api` 一直拥有的一个函数；没有它，
+/// 世界卡往返只能从测试里到达。三方校验
 /// (manifest ↔ document ↔ the world in the save index) stays in `app_api`: the host
-/// does not decide whether a card describes this world. A card from another world is
+/// 不裁决一张卡是否描述这个世界。来自另一个世界的卡
 /// refused with `INVALID_ARGUMENT` and `details.reason = "card-world-mismatch"`, the
-/// same frozen reason word the library already uses.
+/// 即库已在使用的同一个冻结原因词。
 #[tauri::command(rename_all = "snake_case")]
 fn import_world_card(
     app: tauri::AppHandle,
@@ -2221,7 +2303,7 @@ fn import_world_card(
     )
 }
 
-/// The host-side adapter around `app_api::export::import_world_card`.
+/// `app_api::export::import_world_card` 的宿主侧适配器。
 fn call_import_world_card(
     data_dir: &Path,
     world_id: &str,
@@ -2251,21 +2333,21 @@ fn call_import_world_card(
 // ---------------------------------------------------------------------------
 // Diagnostics (CAP-114/CAP-115): the `.wcdiag` package and the panel's read.
 //
-// Both commands are thin for the same reason the export commands are: `app_api`
-// owns the package format, the redaction rules, the reason-code set and the
-// `diagnostics.enabled` switch. The host only resolves the ambient data
-// directory, picks a destination name, and logs.
+// 两个命令都很薄，理由与导出命令相同：`app_api`
+// 拥有包格式、脱敏规则、原因码集合和
+// `diagnostics.enabled` 开关。宿主只解析环境 data
+// 目录、选一个目标名称，并记录日志。
 // ---------------------------------------------------------------------------
 
 /// Exports one `.wcdiag/` diagnostics package into the data directory.
 ///
 /// The destination is derived, never supplied: `<data_dir>/diagnostics-<correlation id>.wcdiag`.
-/// A caller-chosen path would let a webview aim a write anywhere the process can write,
-/// and the package is a support artifact, not a user-facing export.
+/// 调用者选定的路径会让 webview 把写入指向该进程可写的任何地方，
+/// 而这个包是支持产物，不是面向用户的导出。
 ///
 /// The command refuses with `INVALID_ARGUMENT` and `details.reason =
-/// "diagnostics-disabled"` when the switch is off; the panel reads that reason instead of
-/// inventing a failure of its own.
+/// "diagnostics-disabled"` 当开关关闭时；面板读取该原因，而不是
+/// 自己编造一个失败。
 #[tauri::command(rename_all = "snake_case")]
 fn export_diagnostics(
     app: tauri::AppHandle,
@@ -2273,14 +2355,14 @@ fn export_diagnostics(
 ) -> Result<DiagnosticsExportReport, ApiError> {
     let correlation_id = next_correlation_id();
     let data_dir = data_dir_for_command("export_diagnostics", &app, &correlation_id)?;
-    // Serialised with every other command that touches the data directory: the package is
-    // written through the same staging-then-rename path a world export uses.
+    // 与每个触及 data 目录的其他命令串行：该包通过
+    // 世界导出所用的同一套先暂存再改名的路径写入。
     let _workspace = lock_workspace("export_diagnostics", &workspace, &correlation_id)?;
 
     call_export_diagnostics(Path::new(&data_dir), &correlation_id)
 }
 
-/// The host-side adapter around `app_api::diagnostics::export_diagnostics`.
+/// `app_api::diagnostics::export_diagnostics` 的宿主侧适配器。
 fn call_export_diagnostics(
     data_dir: &Path,
     correlation_id: &str,
@@ -2309,18 +2391,18 @@ fn call_export_diagnostics(
     result
 }
 
-/// Reads the diagnostics report the panel renders, without writing a package.
+/// 读取面板所渲染的 diagnostics 报告，不写包。
 ///
-/// This is a pure in-process snapshot: counters, the recent-error ring, one process
-/// sample, the switch state. It cannot fail the way a file operation can, but it still
-/// returns a `Result` so every command in this crate answers in the same envelope.
+/// 这是纯进程内快照：计数器、最近错误环、一个进程
+/// 样本、开关状态。它不能像文件操作那样失败，但它仍然
+/// 返回 `Result`，好让本 crate 里每条命令都以同一信封作答。
 #[tauri::command(rename_all = "snake_case")]
 fn diagnostics_report() -> Result<DiagnosticsReport, ApiError> {
     let correlation_id = next_correlation_id();
     Ok(call_diagnostics_report(&correlation_id))
 }
 
-/// The host-side adapter around `app_api::diagnostics::build_report`.
+/// `app_api::diagnostics::build_report` 的宿主侧适配器。
 fn call_diagnostics_report(correlation_id: &str) -> DiagnosticsReport {
     let report = app_api::diagnostics::build_report();
 
@@ -2339,8 +2421,8 @@ fn call_diagnostics_report(correlation_id: &str) -> DiagnosticsReport {
 }
 
 ///
-/// Shared by the AI commands so neither of them can drift into unwrapping the
-/// lock; the message is the same one `projection_query` reports inline.
+/// 由 AI 命令共用，使它们俩都不会漂移成直接 unwrap 锁；
+/// 该消息与 `projection_query` 内联报告的是同一条。
 fn lock_workspace<'a>(
     command: &str,
     workspace: &'a Mutex<Workspace>,
@@ -2356,11 +2438,11 @@ fn lock_workspace<'a>(
     })
 }
 
-/// The host-side adapter around `Workspace::ai_status`.
+/// `Workspace::ai_status` 的宿主侧适配器。
 ///
-/// The DTO is returned untouched: §4.7.1 freezes the field names and the u64
-/// counters as decimal strings, and re-shaping it here would put a second,
-/// silently diverging copy of the wire shape in the host.
+/// DTO 原样返回：§4.7.1 冻结了字段名和 u64
+/// 计数器为十进制字符串，而在这里重新塑形会把第二份、
+/// 悄悄跑偏的 wire 形状放进宿主。
 fn call_ai_status(workspace: &Workspace, correlation_id: &str) -> Result<AiStatusDto, ApiError> {
     let status = workspace.ai_status();
 
@@ -2382,12 +2464,12 @@ fn call_ai_status(workspace: &Workspace, correlation_id: &str) -> Result<AiStatu
     Ok(status)
 }
 
-/// The host-side adapter around `Workspace::set_ai_enabled`.
+/// `Workspace::set_ai_enabled` 的宿主侧适配器。
 ///
 /// `app_api` produces its `ApiError`s without a correlation id (it has no access
 /// to the host's per-call id), so every error is stamped here before it travels
-/// through `log_failure` — otherwise the log line and the webview envelope would
-/// disagree about which call failed.
+/// 经由 `log_failure`——否则日志行与 webview 信封会
+/// 在「哪个调用失败了」上互相矛盾。
 fn call_set_ai_enabled(
     workspace: &mut Workspace,
     enabled: bool,
@@ -2860,7 +2942,7 @@ fn call_write_content_pack_file(
 }
 
 // ---------------------------------------------------------------------------
-// Windows startup guard: never hang silently without a window.
+// Windows 启动守卫：绝不在没有窗口时静默挂起。
 // ---------------------------------------------------------------------------
 
 fn startup_timeout() -> Duration {
@@ -2872,12 +2954,12 @@ fn startup_timeout() -> Duration {
     Duration::from_millis(millis)
 }
 
-/// Fail fast if Tauri ever returns from `run` with a window that never became
-/// usable, or blocks before the window exists.
+/// 如果 Tauri 哪天从 `run` 返回时窗口从未变得
+/// 可用，或者在窗口存在之前就阻塞，就快速失败。
 ///
-/// This is the guard for the failure mode that hurts most on Windows: a broken
-/// WebView2 install or a non-interactive session can leave a GUI process running
-/// with no window and no output, which looks like a hang to CI and to users.
+/// 这是针对 Windows 上危害最大的故障模式的防护：损坏的
+/// WebView2 安装，或非交互式会话，都可能留下一个 GUI 进程在运行
+/// 却没有窗口、没有输出，这在 CI 和用户看来就像卡死。
 fn spawn_startup_watchdog() {
     let timeout = startup_timeout();
     let spawned = std::thread::Builder::new()
@@ -2900,7 +2982,7 @@ fn spawn_startup_watchdog() {
         });
 
     if let Err(err) = spawned {
-        // Not fatal: the explicit setup error path still exits non-zero.
+        // 不致命：显式的 setup 错误路径仍会以非零码退出。
         eprintln!("studio: warning: could not start the startup watchdog: {err}");
     }
 }
@@ -2926,7 +3008,7 @@ mod tests {
 
     #[test]
     fn ready_log_file_name_is_stable() {
-        // The smoke test locates the log file by this name.
+        // 冒烟测试按这个名字定位日志文件。
         assert_eq!(LOG_FILE_NAME, "studio.log");
     }
 
@@ -2950,8 +3032,8 @@ mod tests {
         assert_eq!(source, DataDirSource::Portable);
     }
 
-    /// An explicit variable outranks the marker: someone who names a directory
-    /// means it, even inside a portable folder.
+    /// 显式变量优先于标记文件：有人指名了目录
+    /// 就是认真的，即使在便携文件夹里也是如此。
     #[test]
     fn the_environment_wins_over_portable_mode() {
         let base = install_dir();
@@ -2968,9 +3050,9 @@ mod tests {
         assert_eq!(source, DataDirSource::Environment);
     }
 
-    /// An empty variable is what a launcher script produces when the user typed
-    /// nothing. Treating it as a path would scatter the worlds into whatever
-    /// directory the process was started from.
+    /// 空变量是启动脚本在用户什么都没输入时
+    /// 产生的结果。把它当成路径，就会把各个世界散落到
+    /// 进程启动时所在的任意目录里。
     #[test]
     fn a_blank_override_is_not_an_override() {
         let base = install_dir();
@@ -3016,10 +3098,10 @@ mod tests {
         assert_eq!(dto.schema_version, app_api::SCHEMA_VERSION);
     }
 
-    /// The hard acceptance criterion: an unknown `view_mode` must keep
-    /// `ErrorCode::InvalidArgument` on the wire. This test asserts the exact
-    /// serialized shape the front end switches on, so a future refactor cannot
-    /// silently swallow or re-map the error.
+    /// 硬性验收标准：未知的 `view_mode` 必须保持
+    /// 线上的 `ErrorCode::InvalidArgument`。本测试断言前端 switch 所依赖的精确
+    /// 序列化形态，这样将来的重构就无法
+    /// 悄悄吞掉或重映射该错误。
     #[test]
     fn adapter_passes_invalid_view_mode_through_untouched() {
         let err = call_app_api(
@@ -3050,14 +3132,14 @@ mod tests {
     }
 
     // -----------------------------------------------------------------------
-    // World commands
+    // 世界命令
     // -----------------------------------------------------------------------
 
     use crate::test_support::TempDataDir;
 
-    /// The hex form a 32-hex world id has for byte `byte` repeated 16 times.
+    /// 一个 32 位十六进制世界 id 在字节 `byte` 重复 16 次时所取的十六进制形式。
     ///
-    /// Written out instead of building a `world_domain::WorldId` so this crate does not
+    /// 直接写出来，而不是构造 `world_domain::WorldId`，这样本 crate 就不会
     /// need a `world-*` dependency just for its tests.
     fn world_hex(byte: u8) -> String {
         format!("{byte:02x}").repeat(16)
@@ -3074,7 +3156,7 @@ mod tests {
 
     /// A fresh profile has no `worlds/` directory yet: listing must answer "no worlds"
     /// rather than fail. The seeded-catalog cases (sorting, decoded clock) live with the
-    /// catalog itself, in `app_api::catalog`'s tests.
+    /// 把自己编进目录，那件事在 `app_api::catalog` 的测试里做。
     #[test]
     fn list_worlds_adapter_lists_no_worlds_for_a_fresh_profile() {
         let data_dir = TempDataDir::new("host-list");
@@ -3085,14 +3167,14 @@ mod tests {
         assert!(worlds.is_empty(), "expected no worlds, got {worlds:?}");
     }
 
-    /// The user-facing promise: a world that is on disk but unreadable is reported,
+    /// 对用户的承诺：一个在磁盘上但读不出来的世界会被报告，
     /// not hidden. The error also has to carry the *host's* correlation id, or the
-    /// log line and the UI error cannot be joined.
+    /// 日志行与 UI 错误就无法对齐。
     #[test]
     fn list_worlds_adapter_reports_a_corrupt_world_as_internal() {
         let data_dir = TempDataDir::new("host-corrupt");
         // A record under `worlds/` whose name is not a 32-hex world id. The catalog must
-        // refuse the whole list instead of skipping the record it cannot explain.
+        // 拒绝整个列表，而不是跳过它解释不了的记录。
         let bogus = data_dir.path().join("worlds").join("not-a-world");
         std::fs::create_dir_all(&bogus).expect("create the bogus record");
 
@@ -3111,25 +3193,25 @@ mod tests {
         );
     }
 
-    // Two acceptance tests used to live here and now live next to the code they exercise,
+    // 这里原本有两个验收测试，现在它们搬到了被测代码旁边，
     // in `app_api::workspace::tests`:
     //
     //   * `projection_query_matches_app_api_on_the_same_state` — the page this crate hands
     //     back is identical (struct and wire) to `app_api::projection_query` on the same
-    //     state, for all three views;
+    //     状态，且覆盖全部三种视图；
     //   * `projection_query_leaves_the_world_untouched` — projecting never advances the
-    //     tick, the revision or the state hash.
+    //     tick、revision 或状态哈希。
     //
     // They need a *seeded* world, and only `app-api` carries the fixtures for one; keeping
     // them here would pull `world-sim`/`world-store` back into this crate's manifest as dev
-    // dependencies, which is exactly the edge this change removes.
+    // 依赖，而这正是本次改动要移除的那条边。
 
-    /// The projection adapter must pass `app_api`'s error codes through unchanged:
-    /// the front end switches on those codes.
+    /// 投影适配器必须原样透传 `app_api` 的错误码：
+    /// 前端是按这些错误码分支的。
     #[test]
     fn projection_adapter_passes_error_codes_through_with_the_host_correlation_id() {
         let data_dir = TempDataDir::new("host-errors");
-        // An unreferenced world exercises the error path without needing a save index.
+        // 一个未被引用的世界就能走到错误路径，无需先有存档索引。
         let world_id = world_hex(0x64);
 
         let mut workspace = Workspace::new();
@@ -3153,9 +3235,9 @@ mod tests {
     // Layer read models (JOB-0059 / JOB-0061)
     // -----------------------------------------------------------------------
 
-    /// An unknown layer is refused on the existing `INVALID_ARGUMENT` code with the
-    /// stable `details.reason`: the ten `ErrorCode` variants are frozen, so a new layer
-    /// name can never become a new error code.
+    /// 未知图层会以既有的 `INVALID_ARGUMENT` 码被拒绝，并带上
+    /// 稳定的 `details.reason`：十个 `ErrorCode` 变体已冻结，所以新的图层
+    /// 名字永远不会变成新的错误码。
     #[test]
     fn layer_view_adapter_rejects_an_unknown_layer_with_the_stable_reason() {
         capture_logs();
@@ -3193,8 +3275,8 @@ mod tests {
         assert_eq!(lines.len(), 1, "one failure line, got {lines:?}");
     }
 
-    /// The two parameters must reach `app_api` unchanged, including their absence: the
-    /// host does not pick a layer for the caller.
+    /// 这两个参数必须原样到达 `app_api`，包括它们缺省的情况：
+    /// 宿主不为调用方挑图层。
     #[test]
     fn layer_view_request_carries_both_parameters_without_defaulting_a_layer() {
         let request = layer_view_request(Some("WID_AB".to_string()), Some("stage".to_string()));
@@ -3213,9 +3295,9 @@ mod tests {
     // Narrative read path (§9.6 / JOB-0025)
     // -----------------------------------------------------------------------
 
-    /// A world nobody has is refused with the contract's code, the host's
-    /// correlation id and exactly one failure line — never an empty batch that
-    /// would read as "this world has no prose".
+    /// 一个谁都没有的世界会被拒绝，用的是契约里的错误码、宿主自己的
+    /// correlation id，以及恰好一行失败日志——绝不会是一个空批次，
+    /// 让人读成“这个世界没有散文”。
     #[test]
     fn narrative_query_refuses_a_world_that_does_not_exist() {
         capture_logs();
@@ -3244,30 +3326,30 @@ mod tests {
         assert_refusal(&error, "corr-narr-refused", "narrative_query");
     }
 
-    /// The three §3.1 parameters must reach `app_api` unchanged.
+    /// §3.1 的三个参数必须原样到达 `app_api`。
     ///
-    /// The host is a thin shell: it does not validate `tick` or `limit` itself,
-    /// and it does not clamp them either — the clamping rule lives in `app_api`
+    /// 宿主只是一层薄壳：它自己不校验 `tick` 或 `limit`，
+    /// 也不对它们做截断——截断规则住在 `app_api`
     /// (`narrative_limit`), together with the "omitted world means the open
     /// world" rule. What the host *must* prove is that it carries all three
-    /// fields into the request, which `narrative_request_carries_the_three_optional_parameters`
-    /// pins directly, and that the request actually reaches `app_api`, which the
-    /// error messages below pin: they are `app_api`'s own wording, produced only
-    /// after it received the `NarrativeRequest`.
+    /// 各字段灌进请求里，这一点由 `narrative_request_carries_the_three_optional_parameters`
+    /// 直接钉住；而请求确实到达 `app_api`，则由下面
+    /// 的错误消息钉住：它们是 `app_api` 自己的措辞，只会在
+    /// 它收到 `NarrativeRequest` 之后产生。
     ///
     /// The end-to-end success path (`rows` coming back through this adapter) is
-    /// covered in `app_api`'s own integration tests: to make a world "exist" the
+    /// 覆盖，归 `app_api` 自己的集成测试管：要让一个世界 “存在”，
     /// host test would have to create `<data_dir>/worlds/<hex>/world.sqlite`, and
-    /// `boundary-check`'s `database-ownership` rule forbids `studio-host` from
-    /// naming that file, even in a test. Refusing to write world state from the
-    /// host is the rule working as intended, so the proof lives one layer down.
+    /// `boundary-check` 的 `database-ownership` 规则禁止 `studio-host`
+    /// 提到那个文件，即使在测试里也不行。拒绝由
+    /// 宿主写世界状态正是规则按预期生效，所以证据放在下一层。
     #[test]
     fn narrative_query_forwards_the_three_parameters_to_app_api() {
         let data_dir = TempDataDir::new("host-narrative-forwarding");
         let mut workspace = Workspace::new();
 
-        // No world named and none open: `app_api`'s own sentence for the omitted
-        // world_id proves the `None` crossed the boundary intact.
+        // 既没指名世界也没有已打开的世界：`app_api` 针对省略
+        // world_id 的那句原文，证明了 `None` 完整越过了边界。
         let error = call_narrative_query(
             &mut workspace,
             data_dir.path(),
@@ -3282,7 +3364,7 @@ mod tests {
             error.message
         );
 
-        // A named world that does not exist: the message echoes the exact hex the
+        // 指名了一个不存在的世界：消息回显了那个精确的十六进制
         // CLI/webview asked for, which is the world_id that reached app_api.
         let world_id = world_hex(0x67);
         let error = call_narrative_query(
@@ -3303,8 +3385,8 @@ mod tests {
             error.message
         );
 
-        // The host adds no validation of its own: a limit of 0 and an oversized
-        // limit both travel unchanged and are answered by app_api's world check,
+        // 宿主不添加任何自己的校验：limit 为 0 和超出上限的
+        // limit 都原样传递，并由 app_api 的世界检查来应答，
         // not by a local "invalid limit" branch (`narrative_limit` clamps later).
         for limit in [Some(0_u32), Some(u32::MAX), None] {
             let error = call_narrative_query(
@@ -3321,7 +3403,7 @@ mod tests {
             );
         }
 
-        // The read never creates the side channel beside a world: no directory was
+        // 这次读取绝不在世界旁边造出侧信道：没有任何目录被
         // written for it (a read is strictly read-only, §3.1).
         assert!(
             !data_dir
@@ -3334,8 +3416,8 @@ mod tests {
         );
     }
 
-    /// The §3.1 request builder carries all three fields, including the value that
-    /// means "the default limit".
+    /// §3.1 的请求构造器携带全部三个字段，包括那个
+    /// 表示“默认 limit”的取值。
     #[test]
     fn narrative_request_carries_the_three_optional_parameters() {
         let request = narrative_request(Some(world_hex(0x68)), Some(7), Some(1_000));
@@ -3347,8 +3429,8 @@ mod tests {
         assert_eq!(empty, NarrativeRequest::default());
     }
 
-    /// The webview sends the bare §5.3 request object, so the flat invoke shape must
-    /// produce exactly the same request as the nested one.
+    /// webview 发送的是裸的 §5.3 请求对象，所以扁平 invoke 形态必须
+    /// 产出与嵌套形态完全相同的请求。
     #[test]
     fn projection_command_accepts_the_bare_contract_request() {
         let world_id = world_hex(0x71);
@@ -3373,7 +3455,7 @@ mod tests {
     }
 
     /// The older envelope style (`{ request: {...} }`, what `get_app_info` uses) must
-    /// keep working and must win over the flat fields.
+    /// 继续生效，并且必须胜过扁平字段。
     #[test]
     fn projection_command_accepts_the_nested_request_envelope() {
         let nested = page_request(world_hex(0x72), "event_feed");
@@ -3388,8 +3470,8 @@ mod tests {
         assert_eq!(merged, nested);
     }
 
-    /// A caller that names no world must get the contract's error, not a default world:
-    /// an empty request reaches `app_api` and comes back `INVALID_ARGUMENT`.
+    /// 不指名世界的调用方必须得到契约里的错误，而不是一个默认世界：
+    /// 空请求会到达 `app_api`，然后以 `INVALID_ARGUMENT` 返回。
     #[test]
     fn projection_command_without_a_request_asks_for_a_missing_world() {
         let request = merge_projection_request(None, None, None, None, None);
@@ -3404,8 +3486,8 @@ mod tests {
     // Star map (§4.3)
     // -----------------------------------------------------------------------
 
-    /// The webview sends the bare §4.3 request object, so the flat invoke shape must
-    /// produce exactly the same request as the nested one.
+    /// webview 发送的是裸的 §4.3 请求对象，所以扁平 invoke 形态必须
+    /// 产出与嵌套形态完全相同的请求。
     #[test]
     fn universe_command_accepts_the_bare_contract_request() {
         let merged = merge_universe_map_request(
@@ -3426,7 +3508,7 @@ mod tests {
     }
 
     /// The envelope style (`{ request: {...} }`) must keep working and must win over
-    /// the flat fields, or a caller that sends both gets a silently mixed request.
+    /// 扁平字段，否则两者都发送的调用方会得到一个悄悄混合的请求。
     #[test]
     fn universe_command_accepts_the_nested_request_envelope() {
         let nested = UniverseMapRequest {
@@ -3445,9 +3527,9 @@ mod tests {
         assert_eq!(merged, nested);
     }
 
-    /// A missing seed must not be invented: it reaches `app_api` as an empty string and
+    /// 缺失的种子不得被凭空编造：它以空字符串到达 `app_api`，
     /// comes back `INVALID_ARGUMENT`, carrying the *host's* correlation id so the log
-    /// line and the UI error can be joined.
+    /// 日志行与 UI 错误能对得上。
     #[test]
     fn universe_command_answers_a_missing_seed_with_the_contract_error() {
         let request = merge_universe_map_request(None, None, None, None);
@@ -3467,8 +3549,8 @@ mod tests {
         assert_eq!(wire["correlation_id"], "corr-universe");
     }
 
-    /// The adapter must not reshape a page: what the webview receives is what
-    /// `app_api::universe_map` produced, including the wire types §4.3 froze
+    /// 适配器不得重塑分页结果：webview 收到的就是
+    /// `app_api::universe_map` 产出的东西，包括 §4.3 冻结的线上类型
     /// (`universe_seed` and `world_seed` as decimal strings, `next_cursor` as `null`).
     #[test]
     fn universe_adapter_returns_the_page_app_api_built() {
@@ -3498,10 +3580,10 @@ mod tests {
     }
 
     // AI sidecar (§4.6/§4.7): the adapter must pass the frozen DTO through
-    // untouched, and the two commands must agree about what "no model yet" means.
+    // 保持不动，并且两条命令对“还没有模型”的含义必须一致。
 
-    /// A fresh workspace has AI off and no model: the §4.7.1 wire shape must say
-    /// exactly that, with the u64 counters as decimal strings rather than numbers.
+    /// 全新的工作区 AI 是关闭的、也没有模型：§4.7.1 的线上形态必须精确
+    /// 表达这一点，u64 计数器以十进制字符串而非数字形式出现。
     #[test]
     fn ai_status_adapter_reports_a_fresh_workspace_as_disabled() {
         let workspace = Workspace::new();
@@ -3529,9 +3611,9 @@ mod tests {
         assert_eq!(wire["model_id"], serde_json::Value::Null);
     }
 
-    /// Enabling AI with no model loaded is a success that reports `no_model` — not an
-    /// error, and not a pretend-`ready`. The round trip through the adapter must leave
-    /// the DTO byte-identical to what `app_api` returned.
+    /// 在没有加载模型时启用 AI 是一次成功，报告 `no_model`——不是
+    /// 错误，也不是假装的 `ready`。经过适配器的往返必须让
+    /// DTO 与 `app_api` 返回的内容逐字节一致。
     #[test]
     fn set_ai_enabled_adapter_reports_no_model_without_failing() {
         let mut workspace = Workspace::new();
@@ -3550,13 +3632,13 @@ mod tests {
         assert_eq!(disabled.mode, "disabled");
     }
 
-    /// Losing the lock must produce the same §5.3 envelope as every other command,
-    /// carrying the host's correlation id rather than `app_api`'s empty one.
+    /// 丢失锁时产生的 §5.3 信封必须与其他所有命令相同，
+    /// 携带宿主的 correlation id，而不是 `app_api` 的空 id。
     #[test]
     fn ai_commands_stamp_the_correlation_id_on_a_poisoned_workspace() {
         let workspace = Mutex::new(Workspace::new());
 
-        // Poison the lock the way a panicking command would.
+        // 像 panic 的命令那样把锁毒化。
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let _guard = workspace.lock().expect("first lock is clean");
             panic!("simulated panic while holding the workspace");
@@ -3573,23 +3655,23 @@ mod tests {
         assert_eq!(wire["correlation_id"], "corr-ai-poisoned");
     }
 
-    /// Every command with a multi-word argument must be exposed under its snake_case
-    /// name, and the handler list is the whole command surface: nothing may be
-    /// reachable from the webview by another route.
+    /// 每个带多词参数的命令都必须以自己的 snake_case
+    /// 名字暴露，且 handler 列表就是全部命令面：没有任何东西可以
+    /// 经由别的路径从 webview 触达。
     ///
     /// `export_world` and `import_world` are in the list because §4.1/§4.2 name them
-    /// that way and the release harness greps for those exact names; dropping one
-    /// from the handler would leave the feature silently missing at runtime. The five
-    /// CAP-079 card commands are in it for the same reason: the card UI calls them by
-    /// these exact names, and a rename on either side is a runtime "command not
-    /// found", not a compile error. `narrative_query` is in it because §3.1 of the
-    /// JOB-0025 contract fixes the name and the webview's narrative panel invokes it
+    /// 这样暴露，发版 harness 会 grep 这些确切名字；少掉一个
+    /// 从 handler 里去掉一个，就会让该功能在运行时悄无声息地缺失。五个
+    /// CAP-079 卡片命令也在里面，理由相同：卡片 UI 按
+    /// 这些确切名字调用它们，任一侧改名都会变成运行时的“command not
+    /// found”，而不是编译错误。`narrative_query` 在列表里，因为 §3.1 的
+    /// JOB-0025 契约固定了该名字，而 webview 的叙事面板会调用它
     /// literally.
     ///
-    /// The check reads this file's own source because registration and the
-    /// `rename_all` attribute are compile-time facts that no runtime assertion can
-    /// see. Whitespace is stripped first so `cargo fmt` re-wrapping the handler list
-    /// or a multi-line signature cannot make the test lie.
+    /// 该检查读取本文件自身的源码，因为注册与
+    /// `rename_all` 属性是编译期事实，任何运行时断言都
+    /// 看不到。先剥掉空白字符，这样 `cargo fmt` 重排 handler 列表
+    /// 或多行签名都不会让这个测试说谎。
     #[test]
     fn commands_with_multi_word_arguments_are_registered_under_snake_case_names() {
         let source: String = include_str!("lib.rs")
@@ -3601,8 +3683,8 @@ mod tests {
             source.contains("tauri::generate_handler!["),
             "the handler list moved; update this test with it"
         );
-        // The whole tail of the handler list, so a command cannot be dropped or added
-        // without this test noticing.
+        // handler 列表的整个尾部，这样任何命令都无法被删掉或添加
+        // 而本测试察觉不到。
         assert!(
             source.contains(
                 "projection_query,world_layer_view,narrative_query,universe_map,ai_status,\
@@ -3672,10 +3754,10 @@ mod tests {
         }
     }
 
-    /// Lines captured by [`CaptureLogger`] for the assertions below.
+    /// [`CaptureLogger`] 捕获的、供下方断言使用的日志行。
     static CAPTURED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
-    /// A `log` sink so the `studio` command lines can be asserted instead of assumed.
+    /// 一个 `log` sink，让 `studio` 的命令日志行可以被断言，而不是靠假设。
     struct CaptureLogger;
 
     impl log::Log for CaptureLogger {
@@ -3693,7 +3775,7 @@ mod tests {
 
     static CAPTURE_LOGGER: CaptureLogger = CaptureLogger;
 
-    /// Installs the capture sink once: `log` allows exactly one global logger, and
+    /// 只安装一次捕获 sink：`log` 只允许恰好一个全局 logger，
     /// the desktop runtime is the only other place one is installed (tests never
     /// call `run()`, so there is no conflict).
     fn capture_logs() {
@@ -3704,12 +3786,12 @@ mod tests {
         });
     }
 
-    /// Every captured line that contains all `needles`.
+    /// 包含全部 `needles` 的每一条捕获日志行。
     ///
-    /// The sink is process-global while `cargo test` runs test threads in parallel, so a
-    /// bare command-name needle also matches a sibling test's line for the same command.
-    /// Callers therefore scope on the correlation id they minted themselves, which is
-    /// unique per call, and the "exactly one line" claim stays true under any ordering.
+    /// sink 是进程级的，而 `cargo test` 并行运行测试线程，所以
+    /// 单用命令名作 needle 也会匹配到同级测试针对同一命令的日志行。
+    /// 因此调用方用自己铸造的 correlation id 划定范围，该 id
+    /// 每次调用唯一，于是“恰好一行”的说法在任何执行顺序下都成立。
     fn captured_lines_containing_all(needles: &[&str]) -> Vec<String> {
         let lines = CAPTURED.lock().unwrap_or_else(|error| error.into_inner());
         lines
@@ -3720,8 +3802,8 @@ mod tests {
     }
 
     /// §4.6/§4.7: both commands must emit exactly one log line carrying the host's
-    /// per-call correlation id — the same exchange record `list_worlds` and
-    /// `projection_query` produce, so a status paste is greppable in `studio.log`.
+    /// 每次调用一个 correlation id——与 `list_worlds` 和
+    /// `projection_query` 产生的交换记录相同，所以贴出的状态可以在 `studio.log` 里 grep 到。
     #[test]
     fn ai_commands_log_one_line_with_the_host_correlation_id() {
         capture_logs();
@@ -3734,8 +3816,8 @@ mod tests {
         call_set_ai_enabled(&mut workspace, false, &toggle_correlation)
             .expect("disabling AI always succeeds");
 
-        // Scoped on the ids this test minted: a sibling test's `ai_status ok` line is in
-        // the same global sink whenever the two tests run concurrently.
+        // 范围限定在本测试铸造的 id 上：同级测试的 `ai_status ok` 行会落在
+        // 同一个全局 sink 里，只要两个测试并发运行。
         let read_lines = captured_lines_containing_all(&[
             "ai_status ok",
             &format!("correlation_id={read_correlation}"),
@@ -3772,8 +3854,8 @@ mod tests {
         );
     }
 
-    /// The failure path logs through the one shared `log_failure` shape, so an AI
-    /// error is greppable exactly like a projection error.
+    /// 失败路径走唯一的共享 `log_failure` 形态记录日志，所以一次 AI
+    /// 错误和投影错误一样可以 grep。
     #[test]
     fn ai_failures_use_the_shared_studio_failure_line() {
         capture_logs();
@@ -3788,7 +3870,7 @@ mod tests {
         let error = lock_workspace("set_ai_enabled", &workspace, &correlation)
             .expect_err("a poisoned lock must fail the command");
 
-        // Scoped on this call's correlation id, for the same reason as the test above.
+        // 范围限定在本次调用的 correlation id 上，理由同上一个测试。
         let failure_lines = captured_lines_containing_all(&[
             "set_ai_enabled failed code=",
             &format!("correlation_id={correlation}"),
@@ -3807,9 +3889,9 @@ mod tests {
     }
 
     /// §4.1/§4.2: both interchange commands emit one `studio:` line carrying the host
-    /// correlation id, and refusals use the same shared failure shape as every other
-    /// command. The refusal paths are reachable without a world: a malformed world id
-    /// cannot be exported and a missing artifact directory cannot be imported.
+    /// correlation id，而拒绝走的是与其他所有命令相同的共享失败形态
+    /// 命令。这些拒绝路径无需世界就能走到：格式错误的世界 id
+    /// 不能被导出，缺失的 artifact 目录不能被导入。
     #[test]
     fn export_and_import_report_through_the_shared_studio_lines() {
         capture_logs();
@@ -3874,12 +3956,12 @@ mod tests {
         let _ = std::fs::remove_dir_all(&data_dir);
     }
 
-    /// CAP-097: the ninth command keeps the two host-level guarantees every other
-    /// command has — one `studio:` line carrying the host correlation id, and the
-    /// API's stable reason code surviving the wire unchanged.
+    /// CAP-097：第九条命令保留了其他每条命令都有的
+    /// 两项宿主级保证——一行携带宿主 correlation id 的 `studio:` 日志，以及
+    /// API 的稳定 reason 码原样穿过网络。
     ///
-    /// Both refusals below are reachable without a world on disk, which is exactly
-    /// why they are asserted here rather than in `app-api`'s own tests: this is the
+    /// 下面两处拒绝都无需磁盘上有世界就能走到，这正是
+    /// 它们断言在这里而非 `app-api` 自己的测试里的原因：这正是
     /// only place the *host* adapter is on the call path.
     #[test]
     fn export_fate_chart_refusals_keep_the_api_reason_and_one_studio_line() {
@@ -3892,7 +3974,7 @@ mod tests {
         ));
         std::fs::create_dir_all(&data_dir).expect("create a scratch data dir");
 
-        // A world id that is not a world id: refused before anything is read.
+        // 一个不是世界 id 的世界 id：在任何读取发生之前就被拒绝。
         let malformed_correlation = next_correlation_id();
         let malformed = call_export_fate_chart(
             &data_dir,
@@ -3923,8 +4005,8 @@ mod tests {
         );
         assert!(malformed_lines[0].contains("code=INVALID_ARGUMENT"));
 
-        // A well-formed world id with no world behind it: still `world-not-found`,
-        // and the failure must not materialise a world directory as a side effect.
+        // 格式正确但背后没有世界的世界 id：仍然是 `world-not-found`，
+        // 而且该失败不得作为副作用把世界目录实体化。
         let absent_correlation = next_correlation_id();
         let absent = call_export_fate_chart(
             &data_dir,
@@ -3945,8 +4027,8 @@ mod tests {
             "refusing an absent world must not create its directory"
         );
 
-        // A being id that is a path escape is refused with CAP-093's own word, so
-        // the host cannot accidentally re-word the path-safety vocabulary.
+        // 一个属于路径逃逸的 being id 会被拒绝，用的是 CAP-093 自己的措辞，这样
+        // 宿主就不会不小心改写路径安全那套词汇。
         let escape_correlation = next_correlation_id();
         let escape = call_export_fate_chart(
             &data_dir,
@@ -3966,20 +4048,20 @@ mod tests {
         let _ = std::fs::remove_dir_all(&data_dir);
     }
 
-    /// CAP-079: every card command is a thin adapter, and "thin" is checkable here
-    /// because each of the three seams is textual: the command takes the app handle
-    /// and the workspace lock, resolves the data dir through the one shared helper,
-    /// and delegates to `app_api::export` without re-implementing anything.
+    /// CAP-079：每条卡片命令都是薄适配器，而“薄”在这里是可检查的，
+    /// 因为三处接缝都是文本性的：命令接收 app handle
+    /// 与工作区锁，通过唯一的共享 helper 解析数据目录，
+    /// 并委托给 `app_api::export`，不重新实现任何东西。
     ///
-    /// The three argument shapes the spec does not spell out are pinned deliberately.
+    /// 规格没有写明的三种参数形态是刻意钉住的。
     /// `import_character_card` takes `world_id` because a card is imported *into* a
-    /// world and the API refuses to guess one; `export_world_card` takes an optional
-    /// `summary` and no destination because the API always writes the world's own
-    /// card directory, and letting the host aim that write would fork the artifact
+    /// 世界，而 API 拒绝去猜一个；`export_world_card` 接收可选的
+    /// `summary`，且没有目标路径，因为 API 总是写入世界自己的
+    /// 卡片目录，让宿主去瞄准那次写就会把 artifact
     /// contract; `import_world_card` takes `world_id` plus a `source` *directory* —
-    /// the same two arguments as `import_character_card`, because a world card is an
-    /// artifact directory too, verified against the target world before anything is
-    /// written. All three are recorded as deviations in the job's `verification.md`.
+    /// 与 `import_character_card` 相同的两个参数，因为世界卡也是
+    /// 一个 artifact 目录，在任何东西被写入之前先针对目标世界校验。
+    /// 写完。三项都作为偏差记录在 job 的 `verification.md` 里。
     #[test]
     fn the_card_commands_stay_thin_adapters_over_the_app_api() {
         let source: String = include_str!("lib.rs")
@@ -4045,23 +4127,23 @@ mod tests {
         );
     }
 
-    /// CAP-079: a card command against a world that is not on disk must come back as a
-    /// refused `ApiError` — never a panic and never an `unwrap` — and it must keep the
-    /// two host-level guarantees the other commands have: the API's stable reason code
-    /// survives unchanged, and exactly one `studio:` failure line carries the host's
-    /// correlation id.
+    /// CAP-079：针对磁盘上不存在的世界的卡片命令，必须返回一个
+    /// 被拒绝的 `ApiError`——绝不 panic，也绝不 `unwrap`——并且必须保留
+    /// 其他命令都有的两项宿主级保证：API 的稳定 reason 码
+    /// 原样穿过，并且恰好一行 `studio:` 失败日志携带宿主的
+    /// 关联 id。
     ///
     /// No world can be seeded from this crate (the host has no `world-sim`
     /// dependency, by design), so `world-not-found` is the refusal every path here
-    /// reaches; the digest and version refusals belong to `app-api`'s own tests.
+    /// 能走到的那些；摘要与版本拒绝归 `app-api` 自己的测试管。
     #[test]
     fn card_command_refusals_keep_the_api_reason_and_one_studio_line() {
         capture_logs();
 
         let data_dir = TempDataDir::new("host-cards");
 
-        // A draft that would be accepted by a world that existed: nothing about the
-        // refusal may come from the draft itself.
+        // 一份在一个存在的世界里本会被接受的草案：拒绝的原因
+        // 不得来自草案本身。
         let draft = CharacterCardDraft {
             name: "Host Adapter".to_string(),
             epithet: Some("the Untested".to_string()),
@@ -4104,7 +4186,7 @@ mod tests {
         .expect_err("an absent world must refuse a card export");
         assert_refusal(&export, &export_correlation, "export_character_card");
 
-        // import: the source directory is irrelevant once the target world is missing.
+        // 导入：目标世界一缺失，源目录就无关紧要了。
         let import_correlation = next_correlation_id();
         let import = call_import_character_card(
             data_dir.path(),
@@ -4115,14 +4197,14 @@ mod tests {
         .expect_err("an absent world must refuse a card import");
         assert_refusal(&import, &import_correlation, "import_character_card");
 
-        // list: an absent world is still a refusal, not an empty card list — the
-        // panel's "no cards yet" state must mean a real world with no artifacts.
+        // 列表：世界不存在仍是拒绝，而不是空卡片列表——
+        // 面板的“还没有卡片”状态必须表示一个真实存在、但没有 artifact 的世界。
         let list_correlation = next_correlation_id();
         let list = call_list_character_cards(data_dir.path(), &absent, &list_correlation)
             .expect_err("an absent world must refuse a card list");
         assert_refusal(&list, &list_correlation, "list_character_cards");
 
-        // world card
+        // 世界卡
         let world_card_correlation = next_correlation_id();
         let world_card = call_export_world_card(
             data_dir.path(),
@@ -4133,8 +4215,8 @@ mod tests {
         .expect_err("an absent world must refuse a world card");
         assert_refusal(&world_card, &world_card_correlation, "export_world_card");
 
-        // world-card import: the source directory is irrelevant once the target world is
-        // missing, exactly like the character-card import above.
+        // 世界卡导入：目标世界一缺失，源目录就
+        // 无关紧要，与上面的角色卡导入完全一样。
         let world_card_import_correlation = next_correlation_id();
         let world_card_import = call_import_world_card(
             data_dir.path(),
@@ -4149,15 +4231,15 @@ mod tests {
             "import_world_card",
         );
 
-        // A refusal is not allowed to materialise the world it could not find.
+        // 拒绝不允许把它找不到的那个世界实体化。
         assert!(
             !absent_path.exists(),
             "refusing an absent world must not create its directory"
         );
     }
 
-    /// Asserts one card refusal: the shared envelope, the API's own reason code, and
-    /// exactly one `studio:` failure line for `command`.
+    /// 断言一次卡片拒绝：共享信封、API 自己的 reason 码，以及
+    /// 针对 `command` 的恰好一行 `studio:` 失败日志。
     fn assert_refusal(error: &ApiError, correlation_id: &str, command: &str) {
         assert_eq!(error.code.as_str(), "INVALID_ARGUMENT");
         assert_eq!(
@@ -4185,14 +4267,14 @@ mod tests {
         assert!(lines[0].contains("code=INVALID_ARGUMENT"));
     }
 
-    /// CAP-114: the export command writes its package where the host derived it — inside the
-    /// data directory, named from the host's correlation id — and logs one `studio:` line.
-    /// No caller-supplied path exists in the signature, which is what keeps a webview from
-    /// aiming the write.
+    /// CAP-114：export 命令把包写到宿主推导出来的位置——位于
+    /// 数据目录内，名字取自宿主的 correlation id——并记录一行 `studio:` 日志。
+    /// 签名里不存在调用方提供的路径，这正是让 webview 无法
+    /// 瞄准那次写的原因。
     #[test]
     fn export_diagnostics_writes_a_package_into_the_data_directory() {
         capture_logs();
-        // Holds the switch steady: the sibling test turns it off process-wide, and this test
+        // 让开关保持不动：同级测试会进程级地关掉它，而本测试
         // asserts the package reports `enabled = true`.
         let _serial = diagnostics_switch_guard();
         let data_dir = crate::test_support::TempDataDir::new("diagnostics-export");
@@ -4218,20 +4300,20 @@ mod tests {
         assert_eq!(lines.len(), 1, "one success line, got {lines:?}");
     }
 
-    /// Serialises the diagnostics tests that care about the switch.
+    /// 把在意该开关的诊断测试串行化。
     ///
     /// `enabled()` reads a process-wide `AtomicBool` living in `app-api`, so a test that turns
-    /// it off is visible to every other test thread running at the same moment. That is how
-    /// this pair became an intermittent failure: one test asserted "an enabled process
-    /// exports a package" while the other had the switch off.
+    /// 关掉它对同一时刻运行的每个其他测试线程都可见。这正是
+    /// 这一对测试变成偶发失败的原因：一个测试断言“启用的进程
+    /// 会导出包”，而另一个此时把开关关掉了。
     fn diagnostics_switch_guard() -> std::sync::MutexGuard<'static, ()> {
         static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
         LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// Holds the switch off for as long as the guard lives, and restores whatever it was on
-    /// drop. Restoring in `Drop` rather than at the end of the test body means a failed
-    /// assertion cannot leave diagnostics disabled for the rest of the run.
+    /// 在 guard 存活期间让开关一直保持关闭，并在 drop 时还原它原本的
+    /// 状态。在 `Drop` 里还原而不是在测试体末尾还原，意味着一个失败的
+    /// 断言不会让 diagnostics 在本次运行余下时间里一直是关闭的。
     struct SwitchOff {
         _lock: std::sync::MutexGuard<'static, ()>,
         was_on: bool,
@@ -4254,8 +4336,8 @@ mod tests {
         }
     }
 
-    /// The disabled switch is not a host-level failure: it is the API's own refusal, with the
-    /// API's own reason code, travelling through the shared `studio:` failure line.
+    /// 开关被关闭不是宿主级失败：它是 API 自己的拒绝，带上
+    /// API 自己的 reason 码，经由共享的 `studio:` 失败日志传出。
     #[test]
     fn export_diagnostics_reports_the_disabled_switch_unchanged() {
         capture_logs();
@@ -4292,8 +4374,8 @@ mod tests {
         assert_eq!(lines.len(), 1, "one failure line, got {lines:?}");
     }
 
-    /// The panel's read is a pure in-process snapshot: both counter blocks, a platform name
-    /// and one success line, with no file touched.
+    /// 面板的读取是纯进程内快照：两个计数器块、一个平台名
+    /// 和一行成功日志，没有触碰任何文件。
     #[test]
     fn diagnostics_report_reads_the_panel_snapshot() {
         capture_logs();
@@ -4313,14 +4395,14 @@ mod tests {
         assert_eq!(lines.len(), 1, "one success line, got {lines:?}");
     }
 
-    /// The two diagnostics commands stay adapters: the host derives the destination from the
+    /// 两条 diagnostics 命令仍然是适配器：宿主从
     /// data directory and the correlation id, and every rule (format, redaction, refusal)
-    /// lives in `app_api`. A path argument here would be a second, drifting write surface.
+    /// 这些都住在 `app_api` 里。这里若出现路径参数，就会成为第二个漂移的写表面。
     #[test]
     fn the_diagnostics_commands_stay_thin_adapters_over_the_app_api() {
-        // The assertions below must read the production half only. `include_str!` also
-        // carries this test's own source, so a negative needle such as "no world id
-        // argument" would otherwise match the literal inside this very function.
+        // 下面的断言只能读生产那部分。`include_str!` 还会
+        // 带上本测试自己的源码，所以像“no 世界 id
+        // argument”这样的否定 needle 否则会匹配到这个函数内部的字面量。
         let text = include_str!("lib.rs");
         let production = text
             .split("#[cfg(test)]\nmod tests {")
@@ -4347,8 +4429,8 @@ mod tests {
             );
         }
 
-        // The export adapter takes the data directory and the correlation id, nothing else:
-        // no `destination: String` argument exists on this command.
+        // export 适配器只接收数据目录和 correlation id，别的什么都不收：
+        // 这条命令上不存在 `destination: String` 参数。
         assert!(source.contains(
             "fncall_export_diagnostics(data_dir:&Path,correlation_id:&str,)->Result<DiagnosticsExportReport,ApiError>"
         ));

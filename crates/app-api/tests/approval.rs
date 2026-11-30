@@ -1,8 +1,8 @@
 //! The approval queue reaches the product, and a decision still is not a grant (JOB-0039).
 //!
 //! `agent-runtime` was a fully tested library that no product path depended on. `docs/09`
-//! OPEN-22 decides how that changes: `app-api` depends on it and exposes a narrow interface.
-//! This file covers that interface, and the one property that would be dangerous to get wrong:
+//! OPEN-22 决定这会如何变化：`app-api` 依赖它，并暴露一个窄接口。
+//! 本文件覆盖该接口，以及那条一旦搞错就很危险的性质：
 //!
 //! | property | test |
 //! |---|---|
@@ -13,8 +13,8 @@
 //! | every refusal carries a stable `details.reason` and no new `ErrorCode` variant | [`every_refusal_keeps_the_frozen_error_surface`] |
 //! | the queue page never hides how much waits | [`the_batch_never_hides_how_much_waits`] |
 //!
-//! The runtime here is a real [`agent_runtime::AgentRuntime`] with a real tool registry and a
-//! real ACL; only the world itself is absent, because a permitted `spawn_entity` call in this
+//! 这里的 runtime 是真实的 [`agent_runtime::AgentRuntime`]，带有真实的工具 registry 和
+//! 真实的 ACL；只缺世界本身，因为这里一次被允许的 `spawn_entity` 调用
 //! slice returns a stub output rather than a mutation (wiring the two is the next slice).
 
 use agent_runtime::{
@@ -44,7 +44,7 @@ const WRITE_SCHEMA: &str = r#"{
   "additionalProperties": false
 }"#;
 
-/// The read-only tool the approval table exposes.
+/// 审批表所暴露的只读工具。
 static ECHO_SPEC: ToolSpec = ToolSpec {
     name: "echo",
     description: "Echo the message back to the caller.",
@@ -53,7 +53,7 @@ static ECHO_SPEC: ToolSpec = ToolSpec {
     schema_json: ECHO_SCHEMA,
 };
 
-/// The world-writing tool that actually needs an operator's answer.
+/// 真正需要操作者作答的写世界工具。
 static WRITE_SPEC: ToolSpec = ToolSpec {
     name: "spawn_entity",
     description: "Spawn one entity in the world.",
@@ -78,7 +78,7 @@ impl AgentTool for Echo {
     }
 }
 
-/// Reports whether the approval reached it, which must only happen for permitted calls.
+/// 报告审批是否到达它，这只应发生在被允许的调用上。
 struct SpawnEntity;
 
 impl AgentTool for SpawnEntity {
@@ -161,7 +161,7 @@ fn a_queue_decision_never_grants_anything_by_itself() {
         "the operator's answer must not reach the runtime's ledger on its own"
     );
 
-    // Without the hand-over, the world write is refused — the decision alone buys nothing.
+    // 没有移交，世界写入就会被拒绝——仅有决定毫无用处。
     let before = runtime.trace().len();
     let refused = runtime.call_tool(
         &id,
@@ -177,7 +177,7 @@ fn a_queue_decision_never_grants_anything_by_itself() {
         "the refusal is traced, so it is not silent"
     );
 
-    // The explicit second step is what grants it.
+    // 显式的第二步才是授予它的东西。
     runtime
         .grant_approval(&id, approval, tick(11))
         .expect("the caller grants it");
@@ -250,7 +250,7 @@ fn a_refusal_is_recorded_as_a_refusal() {
         service.granted_approval(0).is_none(),
         "a denied request hands out no approval at all"
     );
-    // The audit records the refusal as a refusal, not as an approval that happened to fail.
+    // 审计把拒绝记录为拒绝，而不是一次碰巧失败的批准。
     let audit = service.queue().audit();
     let last = audit.last().expect("an audit entry");
     assert_eq!(last.id(), 0);
@@ -263,9 +263,9 @@ fn a_refusal_is_recorded_as_a_refusal() {
 
 #[test]
 fn a_full_audit_log_refuses_new_work() {
-    // A pending request cannot outlive MAX_PENDING, and the audit grows only when a request
-    // is submitted or decided. So the log fills the way real work fills it: one request in, one
-    // answer out, until there is no room left for "admit plus its own decision".
+    // 待处理请求不可能存活超过 MAX_PENDING，而审计只在一个请求
+    // 被提交或被裁决时增长。因此日志按真实工作的方式填满：一个请求进、一个
+    // 答案出，直到没有空间容纳「放行加上它自己的裁决」。
     let mut service = ApprovalService::new();
     let mut error = None;
     for cycle in 0..700u64 {
@@ -332,7 +332,7 @@ fn every_refusal_keeps_the_frozen_error_surface() {
         REASON_UNKNOWN_DENIAL_REASON
     );
 
-    // The queue's own wire codes are reused verbatim, so a UI can branch on them.
+    // 队列自己的线上 code 被原样复用，因此 UI 可以据此分支。
     let missing = service
         .decide(decide(0, "deny", 12, None), "corr-5d")
         .expect_err("an unknown id is refused");
@@ -341,14 +341,14 @@ fn every_refusal_keeps_the_frozen_error_surface() {
         ApprovalQueueError::NotFound.code()
     );
 
-    // And every name in the table resolves, which is what keeps a declared tool usable.
+    // 并且表中的每个名称都能解析，这正是让已声明工具保持可用的原因。
     for name in APPROVAL_TOOL_NAMES {
         assert!(
             app_api::static_tool_name(name).is_some(),
             "{name} must resolve from the frozen table"
         );
     }
-    // Every denial reason the contract names has a wire code this layer accepts.
+    // 契约点名的每个拒绝理由都有本层接受的线上 code。
     for reason in DenialReason::ALL {
         assert_eq!(denial_from_code(reason.code()), Some(reason));
     }
@@ -377,7 +377,7 @@ fn the_batch_never_hides_how_much_waits() {
     );
 }
 
-/// The wire shape the UI will render must survive a JSON round trip unchanged.
+/// UI 将要渲染的线上形状必须经历 JSON 往返后保持不变。
 #[test]
 fn the_wire_shape_round_trips() {
     let mut service = ApprovalService::new();
@@ -401,8 +401,8 @@ fn the_wire_shape_round_trips() {
     assert_eq!(parsed.scope, "repeating");
 }
 
-/// `Approval::tool` is `&'static str` in the frozen runtime API; the table is what makes an
-/// approval constructible from a wire request at all.
+/// 在冻结的 runtime API 中 `Approval::tool` 是 `&'static str`；正是这张表让一个
+/// approval 能够由线上请求构造出来。
 #[test]
 fn the_table_covers_the_writing_tool() {
     assert!(app_api::static_tool_name("spawn_entity").is_some());

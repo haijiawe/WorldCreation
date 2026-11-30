@@ -1,13 +1,13 @@
 /**
- * Transport tests for the growth-journal client.
+ * growth-journal 客户端的传输层测试。
  *
- * Two things are load-bearing here and both are asserted against `invoke` itself:
+ * 这里有两件事是承重的，二者都直接针对 `invoke` 本身做了断言：
  *
- *   * the argument is `world_id`, snake_case, because the host command carries
- *     `rename_all = "snake_case"` — a camel-case key arrives as a missing field;
- *   * a report is only displayed if its own numbers are possible. `growth_export` guarantees
- *     `records_written + skipped === narrative_rows`, and the panel prints those figures side by
- *     side, so a report that cannot satisfy its own arithmetic is refused rather than rendered.
+ *   * 参数名是 `world_id`，snake_case，因为宿主命令带有
+ *     `rename_all = "snake_case"` —— 驼峰命名的键会以「字段缺失」的形式到达；
+ *   * 只有报表自身的数字自洽时才会展示。`growth_export` 保证
+ *     `records_written + skipped === narrative_rows`，而面板把这些数字并排
+ *     印出，所以无法满足自身算术的报表会被拒绝，而不是被渲染。
  */
 import { invoke } from '@tauri-apps/api/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -55,7 +55,7 @@ describe('growth client / the wire shape', () => {
     await createTauriGrowthClient().export(null);
 
     // `Option<String>` with a present-but-null value is a decode error, and a blank string would
-    // read as a real id — so the key must be absent, not empty.
+    // 读成真实 id——所以该键必须缺席，而不是空。
     expect(invokeMock).toHaveBeenCalledWith(GROWTH_EXPORT_COMMAND, {});
     const [, payload] = invokeMock.mock.calls[0] ?? [];
     expect(Object.keys(payload as Record<string, unknown>)).toEqual([]);
@@ -89,15 +89,15 @@ describe('growth client / the counts must be possible', () => {
   });
 
   it('refuses "there is no narrative database" when the same report claims rows', () => {
-    // A missing store is decided before anything is read, so it can only ever be zero rows. A
-    // report that says both would be the exact confusion the panel exists to prevent.
+    // 缺 store 是在读任何东西之前就判定的，所以它只能是零行。一份
+    // 同时说两者的报告，正是面板存在的意义所要避免的混淆。
     expect(() =>
       parseGrowthReport({ ...growthReportNoStore(), narrative_rows: 4, records_written: 4 }),
     ).toThrow(/no rows to read/);
   });
 
   it('accepts the two honest zero-record reports and keeps them distinguishable', () => {
-    // Same "0 written" headline, different reason: one is an empty store, the other is no store.
+    // 同样的“0 written”标题，不同原因：一个是空 store，另一个是没有 store。
     const emptyStore = parseGrowthReport(growthReport());
     const noStore = parseGrowthReport(growthReportNoStore());
     const allSkipped = parseGrowthReport(growthReportAllSkipped());

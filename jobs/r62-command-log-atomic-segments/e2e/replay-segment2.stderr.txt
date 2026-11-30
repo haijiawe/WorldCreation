@@ -1,0 +1,1 @@
+worldctl: replayed 1 ticks from the save at tick 1 (cd2a6558ef097276249197751a22a9d7/caaa5798353090e1a35117ccee84c5016b80ec52a3827f7423b09a3bcc25ef45.wcsnap) and matched the trace

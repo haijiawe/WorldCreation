@@ -1,5 +1,5 @@
 /**
- * Culture layer: buildings, works and festivals folded out of the fact log.
+ * 文化层：从事实日志中折出的建筑、作品与节日。
  *
  * ## 这一层能说什么、不能说什么
  *

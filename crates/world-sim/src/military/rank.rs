@@ -1,41 +1,41 @@
-//! The six-rung rank ladder and who holds it: the fact layer behind
-//! [`crate::systems::military_system`] (CAP-068).
+//! 六级军衔阶梯与谁持有它：其后的事实层就是
+//! [`crate::systems::military_system`]（CAP-068）。
 //!
-//! # The old engine, ported
+//! # 移植自旧引擎
 //!
-//! `military/MilitaryDetailEngine.ts` kept a `beingRanks` map of
-//! `{ beingId, rank, rankName, warMeritCount, troopType }` with six rungs
+//! `military/MilitaryDetailEngine.ts` 维护一张 `beingRanks` 映射，
+//! 条目为 `{ beingId, rank, rankName, warMeritCount, troopType }`，共六个等级
 //! (`伍长 / 什长 / 百夫长 / 千夫长 / 将军 / 大将军`), granted a rank on a war merit, and let the
-//! god view force one with `grantRank`.
+//! god view 用 `grantRank` 强制指定一个。
 //!
-//! # What this port keeps, and what it had to drop
+//! # 本移植保留了什么，又不得不放弃什么
 //!
-//! Kept: the six rungs and their names, one rung per being, the rule that promotion is earned by
-//! winning battles, and that a demotion is possible only one rung at a time.
+//! 保留：六个等级及其名称、每个 being 一个等级、晋升须靠打赢战斗的规则，
+//! 以及降级一次只能降一级。
 //!
-//! Dropped, with the reason stated:
+//! 放弃的部分，并说明理由：
 //!
-//! * **`troopType`** (`cav`/`inf`/`arch`/`mag`). A being carries no troop type, and giving one a
-//!   type would be a new [`crate::state::Being`] field. So the rank ladder stands alone and the
-//!   troop counters (`COUNTER_BONUS = 1.5`) are not modelled at all.
-//! * **`warMeritCount` as a field.** Merit is a fold: [`RankLedger::merits_of`] counts the battles
-//!   the being's faction won while the being was alive, and [`next_rank`] turns that count into a
-//!   rung. Nothing stores a counter, so a replay cannot disagree with the log.
-//! * **`grantRank` as a mutable setter.** A rank is a fact, not a setter: the only way to put a
-//!   being at a rung is to commit a [`Rank`] record. A god-view command would therefore emit a
-//!   fact rather than mutate a map, and the audit trail comes for free.
+//! * **`troopType`**（`cav`/`inf`/`arch`/`mag`）。一个 being 不携带兵种，给一个 being
+//!   加上兵种会是新增一个 [`crate::state::Being`] 字段。因此军衔阶梯独立存在，
+//!   兵种相克（`COUNTER_BONUS = 1.5`）完全不被建模。
+//! * **把 `warMeritCount` 作为字段。** 军功是一次折叠：[`RankLedger::merits_of`] 统计
+//!   该 being 的阵营在它活着期间赢得的战斗数，而 [`next_rank`] 把该计数换算成
+//!   一个等级。没有任何地方存储计数器，因此回放不可能与日志不一致。
+//! * **把 `grantRank` 作为可变的 setter。** 军衔是事实，不是 setter：把
+//!   一个 being 放到某个等级的唯一方式，是提交一条 [`Rank`] 记录。因此 god-view 命令
+//!   会发出事实而不是变更映射，审计轨迹随之免费获得。
 //!
-//! # Two invariants the fold carries
+//! # 折叠所携带的两条不变量
 //!
-//! * **A rank only moves one rung.** [`next_rank`] never skips: the ladder is walked, not jumped,
-//!   and [`Rank::from_event`] refuses a zero rung or one above [`crate::military::RANK_MAX`].
-//! * **A rank is a fact about a being that existed.** A rank record whose subject is not a being is
-//!   refused at decode time.
+//! * **军衔一次只移动一级。** [`next_rank`] 从不跳级：阶梯是被走过的，不是被跳过的，
+//!   而 [`Rank::from_event`] 拒绝零级或高于 [`crate::military::RANK_MAX`] 的等级。
+//! * **军衔是关于一个曾经存在的 being 的事实。** 一条其主体不是 being 的军衔记录
+//!   会在解码时被拒绝。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no [`std::collections::HashMap`]. Beings are visited in
-//! [`std::collections::BTreeMap`] order and merit is a pure count.
+//! 不用时钟、不用浮点、不用 [`std::collections::HashMap`]。being 按
+//! [`std::collections::BTreeMap`] 顺序访问，军功是纯计数。
 
 use std::collections::BTreeMap;
 
@@ -44,56 +44,56 @@ use world_domain::{EntityId, EventEnvelope};
 use crate::military::{RANK_MAX, RANK_NAMES, being_at, event_matches, word4};
 use crate::state::WorldState;
 
-/// Fact kind: a being holds a rank (or was demoted to one).
+/// 事实 kind：一个 being 持有某个军衔（或被降为某个军衔）。
 pub const EVENT_KIND_RANK: &str = "military.rank";
 
-/// `military.rank` payload: `being(16) rung(1) day(4) cause(1) = 22`.
+/// `military.rank` payload：`being(16) rung(1) day(4) cause(1) = 22`。
 pub const RANK_LEN: usize = 16 + 1 + 4 + 1;
 
-/// The fact kind of a rank record.
+/// 军衔记录的事实 kind。
 ///
 /// # Errors
 ///
-/// See [`EVENT_KIND_RANK`].
+/// 见 [`EVENT_KIND_RANK`]。
 pub fn rank_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_RANK)
 }
 
-/// The most battles a being must win to reach one rung.
+/// 一个 being 晋升一级最多需要赢下的战斗数。
 ///
-/// Six rungs, and the old engine never said how merit became a rank. This port states it: one merit
-/// per rung, capped, so a being that wins six battles is a general and a being that wins none is a
-/// private. It is a declared rule rather than a hidden multiplier.
+/// 六个等级，而旧引擎从未说明军功如何变成军衔。本移植把它写明：每一级
+/// 一份军功，封顶，因此赢下六场战斗的 being 是将军，一场不胜的 being 是
+/// 列兵。这是一条声明出来的规则，而不是隐藏的乘数。
 pub const MERITS_PER_RUNG: u8 = 1;
 
-/// The lowest rung on the ladder: a being with no rank record enters here.
+/// 阶梯最低的一级：没有军衔记录的 being 从这里进入。
 pub const LOWEST_RUNG: u8 = 1;
 
-/// Why a rank changed.
+/// 军衔为何变动。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum RankCause {
-    /// A battle the being's faction won.
+    /// 该 being 的阵营赢下的一场战斗。
     #[default]
     Merit = 0,
-    /// A loss punished the being one rung.
+    /// 一次战败惩罚该 being 降一级。
     Demotion = 1,
-    /// The god view put the being at a rung directly.
+    /// god view 直接把该 being 放到某个等级。
     Decree = 2,
-    /// The being died and the rank is recorded as vacated.
+    /// 该 being 死亡，军衔被记录为让出。
     Vacated = 3,
 }
 
 impl RankCause {
-    /// Every cause, in code order.
+    /// 每一种原因，按编码顺序。
     pub const ALL: [Self; 4] = [Self::Merit, Self::Demotion, Self::Decree, Self::Vacated];
 
-    /// The stable numeric code.
+    /// 稳定的数字编码。
     #[must_use]
     pub const fn code(self) -> u8 {
         self as u8
     }
 
-    /// The cause for a code, or `None` when the code is not one of the four.
+    /// 编码对应的原因；编码不属于这四种时返回 `None`。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -105,7 +105,7 @@ impl RankCause {
         }
     }
 
-    /// The stable text name.
+    /// 稳定的文本名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -116,28 +116,28 @@ impl RankCause {
         }
     }
 
-    /// Whether the cause raises the rung.
+    /// 该原因是否提升等级。
     #[must_use]
     pub const fn raises(self) -> bool {
         matches!(self, Self::Merit | Self::Decree)
     }
 }
 
-/// One rank record: a being, the rung it reached, the day, and why.
+/// 一条军衔记录：一个 being、它达到的等级、日期与原因。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rank {
-    /// The being holding (or losing) the rank.
+    /// 持有（或失去）该军衔的 being。
     pub being: EntityId,
-    /// The rung, `1..=6`.
+    /// 等级，`1..=6`。
     pub rung: u8,
-    /// The local day the change was recorded.
+    /// 该变动被记录的本地日。
     pub day: u32,
-    /// Why it changed.
+    /// 为何变动。
     pub cause: RankCause,
 }
 
 impl Rank {
-    /// Encode the record as its fixed-width payload.
+    /// 把该记录编码为它的定长 payload。
     #[must_use]
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(RANK_LEN);
@@ -148,10 +148,10 @@ impl Rank {
         payload
     }
 
-    /// Decode a record from a committed fact, or `None` when it is not one.
+    /// 从一条已提交的事实解码出记录；不是记录时返回 `None`。
     ///
-    /// Refuses a subject that is not a being, a rung outside `1..=RANK_MAX`, an unknown cause and a
-    /// payload of the wrong length.
+    /// 拒绝不是 being 的主体、`1..=RANK_MAX` 之外的等级、未知的原因，以及
+    /// 长度不对的 payload。
     #[must_use]
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if !event_matches(event, EVENT_KIND_RANK, RANK_LEN) {
@@ -173,25 +173,25 @@ impl Rank {
         })
     }
 
-    /// The rung's name: [`crate::military::RANK_NAMES`] indexed by rung.
+    /// 该等级的名称：[`crate::military::RANK_NAMES`] 按等级索引。
     #[must_use]
     pub fn name(&self) -> &'static str {
         RANK_NAMES[usize::from(self.rung).saturating_sub(1)]
     }
 }
 
-/// A rank rung outside `1..=RANK_MAX`, or a merit count that cannot be expressed.
+/// 超出 `1..=RANK_MAX` 的等级，或者无法表达的军功计数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum RankError {
-    /// The rung is zero or above the ladder.
+    /// 等级为零或高于阶梯顶端。
     RungOutOfRange {
-        /// The rung that was asked for.
+        /// 被请求的那个等级。
         rung: u8,
     },
 }
 
 impl RankError {
-    /// The stable wire code.
+    /// 稳定的线上编码。
     #[must_use]
     pub const fn code(self) -> &'static str {
         match self {
@@ -200,9 +200,9 @@ impl RankError {
     }
 }
 
-/// The rung one merit count earns: the lowest rung the merits pay for.
+/// 一份军功计数换来的等级：这些军功所能买到的最低一级。
 ///
-/// This is the single place merit becomes a rung, so the rule cannot drift between the writer and
+/// 这是军功变成等级的唯一地方，因此这条规则不会在写入方与
 /// the reader. A being with one merit is a corporal (`伍长`), a being with six is a general
 /// (`大将军`), and a being with more than six is still a general.
 #[must_use]
@@ -215,10 +215,10 @@ pub const fn rank_of_merits(merits: u32) -> u8 {
     }
 }
 
-/// The next rung above `rung`, or `None` when the being is at the top.
+/// `rung` 之上的一级；该 being 已在顶端时返回 `None`。
 ///
-/// The ladder is walked, never jumped: a caller that asks for two rungs at once has to ask twice,
-/// and every step leaves a fact.
+/// 阶梯是被走过的，从不被跳过：想一次请求两级的调用方必须请求两次，
+/// 而每一步都留下一条事实。
 #[must_use]
 pub const fn next_rank(rung: u8) -> Option<u8> {
     if rung == 0 || rung >= RANK_MAX {
@@ -227,7 +227,7 @@ pub const fn next_rank(rung: u8) -> Option<u8> {
     Some(rung + 1)
 }
 
-/// The rung below `rung`, or `None` when the being is a private already.
+/// `rung` 之下一级；该 being 已是列兵时返回 `None`。
 #[must_use]
 pub const fn previous_rank(rung: u8) -> Option<u8> {
     if rung <= 1 {
@@ -236,8 +236,8 @@ pub const fn previous_rank(rung: u8) -> Option<u8> {
     Some(rung - 1)
 }
 
-/// A rank record that names a being the fold has not seen is refused at decode time; this ledger
-/// keeps the newest rung per being and answers questions about it.
+/// 一条指名了折叠从未见过的 being 的军衔记录会在解码时被拒绝；本账本
+/// 每个 being 保留最新等级并回答关于它的问题。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RankLedger {
     holder: BTreeMap<EntityId, Rank>,
@@ -245,25 +245,25 @@ pub struct RankLedger {
 }
 
 impl RankLedger {
-    /// Every rank record the log still carries, newest last.
+    /// 日志仍携带的每一条军衔记录，最新的在最后。
     #[must_use]
     pub fn records(&self) -> &[Rank] {
         &self.records
     }
 
-    /// The newest rank of one being, if any.
+    /// 某个 being 最新的军衔，如果有的话。
     #[must_use]
     pub fn rank_of(&self, being: EntityId) -> Option<&Rank> {
         self.holder.get(&being)
     }
 
-    /// The rung of one being, or zero when it holds none.
+    /// 某个 being 的等级；不持有任何等级时返回零。
     #[must_use]
     pub fn rung_of(&self, being: EntityId) -> u8 {
         self.holder.get(&being).map_or(0, |rank| rank.rung)
     }
 
-    /// Every being holding a rank, in identifier order.
+    /// 每个持有军衔的 being，按标识符顺序。
     #[must_use]
     pub fn ranked(&self) -> Vec<(EntityId, u8)> {
         self.holder
@@ -272,13 +272,13 @@ impl RankLedger {
             .collect()
     }
 
-    /// How many beings hold a rank.
+    /// 有多少个 being 持有军衔。
     #[must_use]
     pub fn count(&self) -> usize {
         self.holder.len()
     }
 
-    /// How many beings stand at a given rung.
+    /// 有多少个 being 站在某个给定等级。
     #[must_use]
     pub fn count_at(&self, rung: u8) -> usize {
         self.holder
@@ -287,7 +287,7 @@ impl RankLedger {
             .count()
     }
 
-    /// The highest rung anyone holds, or zero when nobody does.
+    /// 任何人持有的最高等级；无人持有时返回零。
     #[must_use]
     pub fn highest_rung(&self) -> u8 {
         self.holder
@@ -297,22 +297,22 @@ impl RankLedger {
             .unwrap_or(0)
     }
 
-    /// The merits one being's rung is worth, given the battles its faction won.
+    /// 某个 being 的等级值多少军功，给定其阵营赢下的战斗数。
     ///
-    /// Merit is not stored: it is the count of battles the being's faction won on or after the
-    /// being's rank record and while the being was alive. A caller supplies both counts, because
-    /// the ledger does not fold the war log.
+    /// 军功不被存储：它是该 being 的阵营在该 being 的军衔记录之后
+    /// 且在该 being 活着期间赢下的战斗数。调用方提供这两个计数，因为
+    /// 账本不折叠战争日志。
     #[must_use]
     pub fn merits_of(battles_won: u32, rung: u8) -> u32 {
         let floor = u32::from(rung).saturating_sub(1);
         battles_won.saturating_sub(floor)
     }
 
-    /// Fold the ledger out of the committed log.
+    /// 从已提交的日志折叠出该账本。
     #[must_use]
     pub fn fold(state: &WorldState) -> Self {
         let mut ledger = Self::default();
-        for event in &state.narrative.events {
+        for event in state.narrative.folded_events() {
             let Some(rank) = Rank::from_event(event) else {
                 continue;
             };
@@ -327,7 +327,7 @@ impl RankLedger {
     }
 }
 
-/// The most rank records a fold keeps, newest first.
+/// 一次折叠最多保留的军衔记录数，最新的优先。
 pub const MAX_RANK_RECORDS: usize = 512;
 
 #[cfg(test)]
@@ -442,7 +442,7 @@ mod tests {
         assert_eq!(Rank::from_event(&event), Some(record));
         assert_eq!(record.name(), "千夫长");
 
-        // The zero rung and the rung above the ladder are both refused.
+        // 零级与高于阶梯的等级都被拒绝。
         let mut payload = record.to_payload();
         payload[16] = 0;
         let event = envelope(EVENT_KIND_RANK, 2, payload);
@@ -466,7 +466,7 @@ mod tests {
             "an unknown cause must be refused"
         );
 
-        // A subject that is not a being is refused.
+        // 主体不是 being 的会被拒绝。
         let mut payload = record.to_payload();
         payload[0..16].copy_from_slice(&region(1).raw().to_le_bytes());
         let event = envelope(EVENT_KIND_RANK, 5, payload);

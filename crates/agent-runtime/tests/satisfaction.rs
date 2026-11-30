@@ -1,16 +1,16 @@
 //! Integration tests for the satisfaction store: CAP-118 (user satisfaction feedback and
 //! statistics), pure-logic side.
 //!
-//! What is pinned:
+//! 钉住的内容：
 //!
 //! * an entry is refused unless the rating is present and inside `1..=5`, and the checks run in a
 //!   frozen order (a missing rating outranks an empty session);
 //! * the store is bounded: past [`MAX_SATISFACTION_ENTRIES`] the oldest entry is evicted and the
-//!   eviction is counted, so "bounded" is observable rather than implied;
+//!   驱逐被计数，所以“有界”是可观察的，而不是隐含的；
 //! * statistics are computed over a caller-supplied half-open tick window, from an array histogram,
-//!   so the result cannot depend on insertion order or hash iteration;
+//!   所以结果不可能依赖插入顺序或哈希迭代顺序；
 //! * deserialisation re-validates, so a hand-edited payload cannot smuggle a 0-rating or an
-//!   oversized comment into the store.
+//!   超大评论塞进 store。
 
 use std::collections::BTreeSet;
 
@@ -21,7 +21,7 @@ use agent_runtime::{
 };
 use world_domain::Tick;
 
-/// A tick from a plain number, so the tests read as timeline positions.
+/// 由普通数字得到的 tick，让测试读起来像时间轴上的位置。
 fn tick(value: u64) -> Tick {
     Tick::new(value)
 }
@@ -60,7 +60,7 @@ fn rating_accepts_exactly_one_through_five() {
 
 #[test]
 fn entry_checks_the_rating_before_the_session() {
-    // Both fields are broken; the frozen order reports the rating, which is the required one.
+    // 两个字段都坏了；冻结的顺序报告 rating，而它是必需的那个。
     let error =
         SatisfactionEntry::new(tick(1), "", None, "").expect_err("a missing rating is refused");
     assert_eq!(error.code(), SatisfactionErrorCode::MissingRating);
@@ -91,7 +91,7 @@ fn entry_validates_session_and_comment_bounds() {
     .expect_err("an oversized comment is refused");
     assert_eq!(long_comment.code(), SatisfactionErrorCode::FieldTooLong);
 
-    // Exactly at the limit is accepted: the bound is inclusive.
+    // 正好在限制上会被接受：边界是闭区间。
     let at_limit = SatisfactionEntry::new(
         tick(1),
         "session-a",
@@ -221,7 +221,7 @@ fn statistics_are_exact_and_order_independent() {
         "the histogram covers every entry"
     );
 
-    // A window with no entries is empty, not a zero-filled accident.
+    // 没有条目的窗口是空的，不是被零填满的意外。
     let empty_window = SatisfactionWindow::new(tick(100), tick(200)).expect("forward window");
     let empty_stats = forward.stats_in(empty_window);
     assert_eq!(empty_stats, SatisfactionStats::empty());
@@ -364,10 +364,10 @@ fn every_error_code_is_reachable() {
         SatisfactionWindow::new(tick(2), tick(1)).expect_err("backwards window"),
     );
 
-    // [`SatisfactionErrorCode::TooManyEntries`] is only reachable through deserialisation: the
-    // in-memory store evicts instead of refusing, so the bound is enforced on the way in from a
-    // payload. The code string comes from the real error, which is what makes this reachability and
-    // not a construction.
+    // [`SatisfactionErrorCode::TooManyEntries`] 只能通过反序列化到达：
+    // 内存 store 是驱逐而不是拒绝，所以这个边界是在从
+    // payload 进来的路上执行的。错误码字符串来自真实错误，这正是让它成为可达性
+    // 而不是构造的原因。
     let entries = (0..=MAX_SATISFACTION_ENTRIES)
         .map(|index| format!(r#"{{"tick":{index},"session":"s","rating":3,"comment":""}}"#))
         .collect::<Vec<_>>()

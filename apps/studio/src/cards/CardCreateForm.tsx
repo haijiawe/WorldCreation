@@ -1,22 +1,22 @@
 /**
- * The create form — CAP-079's missing entry point (JOB-0052).
+ * 创建表单——CAP-079 缺失的入口（JOB-0052）。
  *
- * Until that batch the host registered `create_character_card` and no page could reach it: a card
- * could only appear if some other tool wrote `cards/` by hand. Seven of the eighteen IPC commands
- * had no call site; this is the one that made the other six pointless, because you cannot read,
- * export or import a card you cannot create.
+ * 在那批之前宿主注册了 `create_character_card`，却没有页面能到达它：一张卡
+ * 只有在别的工具手写 `cards/` 时才会出现。十八条 IPC command 里有七条
+ * 没有调用点；这一条让另外六条变得没有意义，因为你无法读取、
+ * 导出或导入一张自己造不出的卡。
  *
- * Why the form validates before it sends: the host re-validates everything, so this is not a
- * security boundary. It is a latency and clarity boundary — `REASON_CARD_NAME_TOO_LONG` is the
- * host's answer, but a user who typed 200 bytes deserves to see that in the field they typed it in,
- * and the byte limits are UTF-8 (`String::len()`), which is exactly the case a character count gets
- * wrong for Chinese names. The limits themselves are not written here: they come from
- * `cardLimits.ts`, which the forge form (`CardEditForm.tsx`) reads too, so the two forms and the
- * transport cannot disagree about "too long".
+ * 表单为何在发送前先校验：宿主会重新校验一切，所以这不是
+ * 安全边界。这是延迟与清晰度的边界——`REASON_CARD_NAME_TOO_LONG` 是
+ * 宿主的答案，但一个敲了 200 字节的用户值得在自己输入的那个字段里看到它，
+ * 而且字节上限是 UTF-8（`String::len()`），正是按字符数统计会
+ * 对中文名算错的那种情况。上限本身不写在这里：它们来自
+ * `cardLimits.ts`，铸卡表单（`CardEditForm.tsx`）也读它，因此两个表单与
+ * 传输层对“太长”不会各说各话。
  *
- * Why it reports rather than closes on success: the card id is content-derived, so the report's
- * `card_id` is the first time anyone can name the card they just made. The parent reloads the list
- * from that report; this component does not pretend to know what the list now contains.
+ * 为何成功时报结果而不关闭：卡片 id 由内容派生，所以报告里的
+ * `card_id` 是第一次有人能叫出刚做出来的那张卡。父组件
+ * 从这份报告重载列表；本组件不假装知道列表现在有什么。
  */
 import { useState } from 'react';
 
@@ -28,10 +28,10 @@ import { CardDraftFields } from './CardDraftFields';
 import { explainCardCreateError } from './errors';
 
 /**
- * The draft vocabulary, re-exported from `cardDraft.ts` so that this file keeps the surface it had
- * before the forge form existed: existing call sites and tests import `splitTags`, `draftFrom` and
- * `CardCreateValues` from here, and moving them without a re-export would break those imports for
- * no gain. `cardDraft.ts` is the one definition.
+ * 草稿词汇从 `cardDraft.ts` 再导出，好让本文件保持铸卡表单出现
+ * 之前的接口面：既有调用点与测试都从这里导入 `splitTags`、`draftFrom` 与
+ * `CardCreateValues`，不设再导出就搬走它们，会毫无收益地
+ * 打断这些导入。`cardDraft.ts` 是唯一的定义。
  */
 export { draftFrom, splitTags } from './cardDraft';
 export type { CardCreateValues, CreatedBy } from './cardDraft';
@@ -39,9 +39,9 @@ export type { CardCreateValues, CreatedBy } from './cardDraft';
 export interface CardCreateFormProps {
   readonly client: CardsClient;
   readonly worldId: string;
-  /** Called with the host's report after a successful create, so the list can be re-read. */
+  /** 创建成功后以宿主的报告调用，好让列表重新读取。 */
   readonly onCreated: (report: CharacterCardReport) => void;
-  /** Optional initial `being_id`, so the form can be opened from a being's row later. */
+  /** * 可选的初始 `being_id`，好让表单日后能从 being 的行打开。 */
   readonly beingId?: string;
 }
 
@@ -66,8 +66,8 @@ export function CardCreateForm({ client, worldId, onCreated, beingId }: CardCrea
     try {
       const report = await client.createCard({ worldId, draft: draftFrom(values, beingId) });
       setCreated(report);
-      // Clearing the form on success is deliberate: leaving the text invites a second identical
-      // submit, and the card id is content-derived, so the second one would be the same card.
+      // 成功后清空表单是故意的：留着文本会招来第二次一模一样的
+      // 提交，而卡片 id 由内容派生，第二次提交就是同一张卡。
       setValues(EMPTY_VALUES);
       onCreated(report);
     } catch (error) {
@@ -100,7 +100,7 @@ export function CardCreateForm({ client, worldId, onCreated, beingId }: CardCrea
 
       {created === null ? null : (
         <p className="panel__note" data-testid="card-create-done">
-          {/* The card id is content-derived, so a second identical draft finds the same artifact
+          {/* 卡 id 由内容派生，因此第二份完全相同的草稿会找到同一件工件
               and the host reports `created: false`. Saying "已写入" then would claim a write that
               did not happen. */}
           {created.created ? '已写入' : '这张卡已经存在'}{' '}

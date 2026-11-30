@@ -1,9 +1,7 @@
-//! Vocabulary shared by every layer: the layer order, the Q20 boundary type and
-//! the cross-layer feedback record.
+//! 各层共用的词汇表：层的顺序、Q20 边界类型以及跨层反馈记录。
 //!
-//! Nothing here depends on a specific layer's data structures. Layer payloads
-//! live in [`crate::layers`], which is what lets an L2..L6 implementer add fields
-//! to their own struct without editing this module.
+//! 此处不依赖任何特定层的数据结构。各层载荷位于 [`crate::layers`]，正因如此，
+//! L2..L6 的实现者才能给自己的结构体新增字段而不必改动本模块。
 
 use core::fmt;
 
@@ -14,97 +12,94 @@ use crate::config::{WorldRecipe, WorldSeed};
 use crate::error::GenError;
 use crate::version::GeneratorVersion;
 
-/// A Q20 fixed-point number: `i64` units of `2^-20`.
+/// 一个 Q20 定点数：以 `i64` 表示 `2^-20` 的单位数。
 ///
-/// # Why a wrapper instead of `f64`
+/// # 为何用包装类型而不是 `f64`
 ///
-/// Generation computes in `f64` and hands the world over through these fields, so
-/// the authoritative output cannot contain `NaN`, `±∞`, or a value that compares
-/// unequal to itself. Integers also make snapshot bytes trivially reproducible:
-/// the golden tests compare `postcard` output byte for byte.
+/// 生成过程以 `f64` 计算，再通过这些字段把世界交接出去，因此权威输出不可能包含
+/// `NaN`、`±∞`，或与自身比较不相等的值。整数还让快照字节天然可复现：
+/// 黄金测试会逐字节比较 `postcard` 输出。
 ///
-/// # Encoding
+/// # 编码
 ///
-/// Serialised as an `f64` of the *exact* Q20 value ([`Self::to_f64`] scales by
-/// `2^-20`, which is exact in binary floating point), so JSON stays readable while
-/// the payload stays byte-stable across runs. Deserialisation rejects `NaN`,
-/// `±∞` and magnitudes outside the Q20 range instead of coercing them.
+/// 序列化为 *精确* Q20 值对应的 `f64`（[`Self::to_f64`] 按 `2^-20` 缩放，这在二进制
+/// 浮点中恰好精确），因此 JSON 保持可读，同时载荷在多次运行间保持字节稳定。反序列化会
+/// 拒绝 `NaN`、`±∞` 及超出 Q20 范围的数量级，而不是强行转换。
 ///
-/// # Range
+/// # 范围
 ///
-/// `±i64::MAX * 2^-20 ≈ ±8.8e12`, i.e. the range of [`world_math::quantise`].
+/// `±i64::MAX * 2^-20 ≈ ±8.8e12`，也就是 [`world_math::quantise`] 的范围。
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Fixed(i64);
 
 impl Fixed {
-    /// Zero.
+    /// 零。
     pub const ZERO: Self = Self(0);
 
-    /// One (`1.0`).
+    /// 一（`1.0`）。
     pub const ONE: Self = Self(1 << world_math::SCALE_BITS);
 
-    /// One Q20 step, `2^-20`.
+    /// 一个 Q20 步长，`2^-20`。
     pub const QUANTUM: f64 = QUANTUM;
 
-    /// Wraps raw Q20 units without conversion.
+    /// 直接包装原始 Q20 单位，不做转换。
     ///
-    /// Intended for compile-time tables and for decoding a value that is already
-    /// quantised; use [`Self::from_f64`] for anything computed.
+    /// 适用于编译期表格，以及解码一个已经量化的值；凡经过计算得到的一律用
+    /// [`Self::from_f64`]。
     #[must_use]
     pub const fn from_raw(units: i64) -> Self {
         Self(units)
     }
 
-    /// Wraps a whole number (`whole * 2^20`), for compile-time tables.
+    /// 包装一个整数（`whole * 2^20`），用于编译期表格。
     ///
     /// # Panics
     ///
-    /// Panics at compile time (const evaluation) if `whole` does not fit the Q20
-    /// range. That is intentional: a table constant outside `±8.8e12` is a bug.
+    /// 若 `whole` 超出 Q20 范围，则在编译期（const 求值）触发 panic。这是有意为之：
+    /// 超出 `±8.8e12` 的表格常量就是 bug。
     #[must_use]
     pub const fn from_whole(whole: i64) -> Self {
         Self(whole << world_math::SCALE_BITS)
     }
 
-    /// Wraps thousandths (`milli / 1000`), rounded to the nearest Q20 step, for
-    /// compile-time tables such as `0.27`.
+    /// 包装千分数（`milli / 1000`），四舍五入到最近的 Q20 步长，用于
+    /// `0.27` 之类的编译期表格。
     ///
-    /// Rounds half away from zero so the table constants agree with
-    /// [`world_math::quantise`] for every value this crate uses; the golden tests
-    /// pin the resulting bits either way.
+    /// 采用「半数远离零」的舍入，使表格常量对本 crate 用到的每个值都与
+    /// [`world_math::quantise`] 一致；无论哪种情况，黄金测试都会钉住结果的比特。
     ///
     /// # Panics
     ///
-    /// Panics at compile time if `milli` does not fit the Q20 range.
+    /// 若 `milli` 超出 Q20 范围，则在编译期触发 panic。
     #[must_use]
     pub const fn from_milli(milli: i64) -> Self {
         let half = if milli >= 0 { 500 } else { -500 };
         Self((milli << world_math::SCALE_BITS).saturating_add(half) / 1000)
     }
 
-    /// Quantises an `f64` into Q20 units (nearest, ties to even).
+    /// 把一个 `f64` 量化为 Q20 单位（就近取整，平局取偶）。
     ///
     /// # Errors
     ///
-    /// Returns [`GenError::Quantise`] for `NaN`, `±∞`, or a magnitude outside the
-    /// Q20 range. Callers must not pre-round: quantise once, at the boundary.
+    /// 对 `NaN`、`±∞` 或超出 Q20 范围的数量级，返回 [`GenError::Quantise`]。
+    /// 调用方不得预先舍入：只在边界处量化一次。
     pub fn from_f64(value: f64) -> Result<Self, GenError> {
         quantise(value).map(Self).map_err(GenError::from)
     }
 
-    /// The raw Q20 units.
+    /// 原始 Q20 单位。
     #[must_use]
     pub const fn raw(self) -> i64 {
         self.0
     }
 
-    /// The exact `f64` value of these units.
+    /// 这些单位的精确 `f64` 值。
     #[must_use]
     pub fn to_f64(self) -> f64 {
         dequantise(self.0)
     }
 
-    /// Clamps to the inclusive range `[low, high]`.
+    /// 钳制到闭区间 `[low, high]`。
     #[must_use]
     pub fn clamp(self, low: Self, high: Self) -> Self {
         Self(self.0.clamp(low.0, high.0))
@@ -117,19 +112,17 @@ impl fmt::Display for Fixed {
     }
 }
 
-// `Fixed` travels on the wire as its **raw Q20 integer**, never as `f64`.
+// `Fixed` 在传输线上以 **原始 Q20 整数** 传送，绝不用 `f64`。
 //
-// `f64` looks friendlier in a JSON dump, but it is the wrong wire format for a
-// determinism-critical type because it is not a total bijection onto `i64`:
-// round tripping through `f64` loses one unit near the bottom of the range
-// (`i64::MIN + 1` comes back as `i64::MIN`), and `i64::MAX` fails to decode at
-// all because its nearest `f64` rounds outside the representable range.
-// Generation never produces those two values, but a save/load path must not rest
-// on that being true forever, and `--check` style goldens want a byte stream that
-// is exact rather than merely close.
+// `f64` 在 JSON dump 里看起来更友好，但对一个以确定性为关键的类型而言是错误的传输格式，
+// 因为它并非到 `i64` 的完整双射：经由 `f64` 往返会在范围底部附近丢失一个单位
+// （`i64::MIN + 1` 会变回 `i64::MIN`），而 `i64::MAX` 根本无法解码，
+// 因为它最接近的 `f64` 会舍入到可表示范围之外。
+// 生成过程永不产生这两个值，但保存/加载路径不能永远依赖这一点成立，
+// 而且 `--check` 风格的黄金测试要的是精确而非「接近」的字节流。
 //
-// The integer form is also what a human diff wants: two neighbouring quanta
-// compare exactly as integers, while their `f64` dumps can print the same decimal.
+// 整数形式也正是人类查看 diff 时想要的：相邻的两个量子按整数精确比较，
+// 而它们的 `f64` dump 可能打印出相同的十进制数。
 impl Serialize for Fixed {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_i64(self.0)
@@ -142,32 +135,32 @@ impl<'de> Deserialize<'de> for Fixed {
     }
 }
 
-/// A generation layer, in pipeline order.
+/// 一个生成层，按流水线顺序排列。
 ///
-/// The discriminant is the pipeline position: `MetaPhysics` is `0` and
-/// `Narrative` is `6`. Never renumber; new layers are appended.
+/// 判别值即流水线位置：`MetaPhysics` 为 `0`，`Narrative` 为 `6`。
+/// 永不重新编号；新层一律追加。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
 pub enum Layer {
-    /// L0 — cosmic ground rules: spacetime, matter, causality, constants.
+    /// L0 —— 宇宙基本规则：时空、物质、因果、常数。
     MetaPhysics = 0,
-    /// L1 — the star, its planets, moons and habitable zone.
+    /// L1 —— 恒星、其行星、卫星与宜居带。
     Celestial = 1,
-    /// L2 — plates, terrain, volcanism and seismicity.
+    /// L2 —— 板块、地形、火山活动与地震活动。
     Geology = 2,
-    /// L3 — climate zones, temperature and precipitation.
+    /// L3 —— 气候带、温度与降水。
     Climate = 3,
-    /// L4 — biomes, species, food webs and sapient species.
+    /// L4 —— 生物群系、物种、食物网与智慧物种。
     Biosphere = 4,
-    /// L5 — civilisations, societies and technology.
+    /// L5 —— 文明、社会与技术。
     Civilization = 5,
-    /// L6 — narrative events, fate anchors and timeline.
+    /// L6 —— 叙事事件、命运锚点与时间线。
     Narrative = 6,
 }
 
 impl Layer {
-    /// Every layer, in pipeline order.
+    /// 所有层，按流水线顺序排列。
     pub const ALL: [Self; 7] = [
         Self::MetaPhysics,
         Self::Celestial,
@@ -178,10 +171,10 @@ impl Layer {
         Self::Narrative,
     ];
 
-    /// Number of layers.
+    /// 层的数量。
     pub const COUNT: usize = Self::ALL.len();
 
-    /// Stable machine-readable name (`meta_physics`, `celestial`, ...).
+    /// 稳定的机器可读名称（`meta_physics`、`celestial`……）。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -195,7 +188,7 @@ impl Layer {
         }
     }
 
-    /// Human-readable label including the layer number (`L0 meta-physics`).
+    /// 含层号的人类可读标签（`L0 meta-physics`）。
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
@@ -209,7 +202,7 @@ impl Layer {
         }
     }
 
-    /// Pipeline position, `0` for L0.
+    /// 流水线位置，L0 为 `0`。
     #[must_use]
     pub const fn index(self) -> u8 {
         self as u8
@@ -222,31 +215,30 @@ impl fmt::Display for Layer {
     }
 }
 
-/// Which directed dependency a [`FeedbackEdge`] records.
+/// [`FeedbackEdge`] 记录的是哪一种有向依赖。
 ///
-/// The six kinds are the six groups of the old
-/// `deriveCrossLayerFeedback` (`VirtualWorldEngine.ts:98-141`); they are the
-/// cross-layer couplings that are *observable in the output* rather than applied
-/// silently while generating.
+/// 这六种正是旧实现 `deriveCrossLayerFeedback` 的六个分组
+/// （`VirtualWorldEngine.ts:98-141`）；它们是 *在输出中可观察* 的跨层耦合，
+/// 而非在生成过程中被静默施加。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FeedbackKind {
-    /// L0 → L4: magic essence conducts into biology.
+    /// L0 → L4：魔力精质传导进生物。
     PhysicsToBiology = 0,
-    /// L2 → L3: high volcanism warms and dries the climate.
+    /// L2 → L3：强烈的火山活动使气候变暖变干。
     GeologyToClimate = 1,
-    /// L3 → L4: tropical rainforest with heavy rainfall drives biodiversity.
+    /// L3 → L4：雨量充沛的热带雨林驱动生物多样性。
     ClimateToBiology = 2,
-    /// L4 → L5: a sapient species with fire and manipulators founds civilisation.
+    /// L4 → L5：具备火与操作器官的智慧物种建立文明。
     BiologyToCivilization = 3,
-    /// L5 → L3: an industrial population changes the climate.
+    /// L5 → L3：工业化的人口改变气候。
     CivilizationToClimate = 4,
-    /// L5 → L2: an industrial population changes the geology (extraction).
+    /// L5 → L2：工业化的人口改变地质（采掘）。
     CivilizationToGeology = 5,
 }
 
 impl FeedbackKind {
-    /// Every kind, in the order the derivation emits them.
+    /// 所有种类，按推导发出它们的顺序排列。
     pub const ALL: [Self; 6] = [
         Self::PhysicsToBiology,
         Self::GeologyToClimate,
@@ -256,7 +248,7 @@ impl FeedbackKind {
         Self::CivilizationToGeology,
     ];
 
-    /// The upstream layer of the coupling.
+    /// 该耦合的上游层。
     #[must_use]
     pub const fn from_layer(self) -> Layer {
         match self {
@@ -268,7 +260,7 @@ impl FeedbackKind {
         }
     }
 
-    /// The downstream layer of the coupling.
+    /// 该耦合的下游层。
     #[must_use]
     pub const fn to_layer(self) -> Layer {
         match self {
@@ -280,7 +272,7 @@ impl FeedbackKind {
         }
     }
 
-    /// Stable machine-readable name (`physics_to_biology`, ...).
+    /// 稳定的机器可读名称（`physics_to_biology`……）。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -300,87 +292,82 @@ impl fmt::Display for FeedbackKind {
     }
 }
 
-/// One observed cross-layer dependency.
+/// 一条被观测到的跨层依赖。
 ///
-/// The edge is *evidence*, not an instruction: the value that triggered it is kept
-/// as [`Self::trigger`] so a UI (or a later layer) can explain the coupling
-/// without re-deriving it. Text is deliberately absent — prose belongs in the
-/// narrative layer, not in state (`docs/05` §2.3 spirit: no prose as data).
+/// 这条边是 *证据*，不是指令：触发它的那个值保留在 [`Self::trigger`] 中，
+/// 好让 UI（或后续层）能解释该耦合而无需重新推导。文本被刻意排除 —— 散文属于
+/// 叙事层，不属于状态（`docs/05` §2.3 精神：不把散文当作数据）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FeedbackEdge {
-    /// Which coupling was observed.
+    /// 观测到的是哪种耦合。
     pub kind: FeedbackKind,
-    /// The upstream quantity that crossed its threshold, in that quantity's own
-    /// unit (a conductivity, a fraction, millimetres, a boolean as `0`/`1`, or a
-    /// population count).
+    /// 越过阈值的上游量，采用该量自身的单位
+    /// （电导率、份额、毫米、以 `0`/`1` 表示的布尔值，或人口计数）。
     pub trigger: Fixed,
 }
 
 impl FeedbackEdge {
-    /// The upstream layer, convenience for [`FeedbackKind::from_layer`].
+    /// 上游层，[`FeedbackKind::from_layer`] 的便捷封装。
     #[must_use]
     pub const fn from_layer(&self) -> Layer {
         self.kind.from_layer()
     }
 
-    /// The downstream layer, convenience for [`FeedbackKind::to_layer`].
+    /// 下游层，[`FeedbackKind::to_layer`] 的便捷封装。
     #[must_use]
     pub const fn to_layer(&self) -> Layer {
         self.kind.to_layer()
     }
 }
 
-/// The cross-layer couplings observed while generating one world.
+/// 生成一个世界时观测到的跨层耦合。
 ///
-/// Emitted in [`FeedbackKind::ALL`] order, so the vector is stable across runs
-/// without sorting.
+/// 按 [`FeedbackKind::ALL`] 的顺序发出，因此该向量无需排序即可在多次运行间保持稳定。
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CrossLayerFeedback {
-    /// One entry per coupling that actually fired.
+    /// 每个真正触发的耦合对应一条记录。
     pub edges: Vec<FeedbackEdge>,
-    /// Reserved for narrative highlights. Empty in this version: the old
-    /// implementation also returned a constant empty array
-    /// (`VirtualWorldEngine.ts:98-141`).
+    /// 预留给叙事亮点。本版本中为空：旧实现同样返回一个恒为空数组
+    /// （`VirtualWorldEngine.ts:98-141`）。
     pub narrative_highlights: Vec<String>,
 }
 
 impl CrossLayerFeedback {
-    /// An empty record (no coupling fired).
+    /// 空记录（没有耦合触发）。
     #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
 
-    /// Number of edges that fired.
+    /// 已触发的边数。
     #[must_use]
     pub fn len(&self) -> usize {
         self.edges.len()
     }
 
-    /// Whether no coupling fired.
+    /// 是否没有任何耦合触发。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.edges.is_empty()
     }
 
-    /// Whether the coupling of `kind` fired.
+    /// `kind` 这种耦合是否触发。
     #[must_use]
     pub fn contains(&self, kind: FeedbackKind) -> bool {
         self.edges.iter().any(|edge| edge.kind == kind)
     }
 }
 
-/// Everything [`crate::generate`] needs.
+/// [`crate::generate`] 所需的一切。
 ///
-/// `expected_generator_version` is the *stored* version the caller is trying to
-/// regenerate (e.g. read from a snapshot). When it is present and not
-/// [`crate::CURRENT_GENERATOR_VERSION`], generation is refused instead of
-/// silently producing a different world from the same seed.
+/// `expected_generator_version` 是调用方想要重新生成的那个 *已存储* 版本
+/// （例如从快照读出）。当它存在且不等于 [`crate::CURRENT_GENERATOR_VERSION`] 时，
+/// 生成会被拒绝，而不是从同一根种子静默生成出另一个不同的世界。
 #[derive(Debug, Clone, PartialEq)]
 pub struct WorldGenInput {
-    /// The recipe describing the world to build.
+    /// 描述要构建的世界的配方。
     pub recipe: WorldRecipe,
-    /// Optional version gate: the generator version the caller expects.
+    /// 可选的版本闸门：调用方期望的生成器版本。
     pub expected_generator_version: Option<GeneratorVersion>,
     /// 可选的种子链覆盖口：只改写某一层派生出的种子，其余层照常从它下游派生。
     ///
@@ -393,7 +380,7 @@ pub struct WorldGenInput {
 }
 
 impl WorldGenInput {
-    /// A request with no version gate.
+    /// 一个不带版本闸门的请求。
     #[must_use]
     pub fn new(recipe: WorldRecipe) -> Self {
         Self {
@@ -413,14 +400,14 @@ impl WorldGenInput {
         self
     }
 
-    /// Adds a version gate to this request.
+    /// 为本请求添加版本闸门。
     #[must_use]
     pub fn with_expected_generator_version(mut self, version: GeneratorVersion) -> Self {
         self.expected_generator_version = Some(version);
         self
     }
 
-    /// The world seed of the recipe, for logging and error context.
+    /// 配方的世界种子，用于日志与错误上下文。
     #[must_use]
     pub const fn seed(&self) -> WorldSeed {
         self.recipe.seed
@@ -431,8 +418,8 @@ impl WorldGenInput {
 mod tests {
     use super::Fixed;
 
-    /// The wire form is the raw Q20 integer — see the comment on the `Serialize`
-    /// impl. These cases are exactly the ones `f64` could not carry.
+    /// 传输形式是原始 Q20 整数 —— 参见 `Serialize` 实现上的注释。
+    /// 这些用例正是 `f64` 无法承载的那些。
     #[test]
     fn fixed_survives_the_wire_at_the_extremes_of_i64() {
         for raw in [i64::MAX, i64::MIN, i64::MIN + 1, i64::MAX - 1, 0, -1, 1] {
@@ -444,8 +431,8 @@ mod tests {
         }
     }
 
-    /// A one-quantum step must be visible on the wire: this is the property that
-    /// made `f64` unacceptable (two neighbouring quanta printed the same decimal).
+    /// 一个量子的步长必须在传输线上可见：正是这个性质让 `f64` 不可接受
+    /// （相邻的两个量子会打印出相同的十进制数）。
     #[test]
     fn one_quantum_is_one_integer_step_and_never_collapses() {
         let base = 1_048_576_i64;
@@ -456,8 +443,8 @@ mod tests {
         assert_eq!(decoded.raw() - Fixed::from_raw(base).raw(), 1);
     }
 
-    /// `Display` stays human-facing decimal, so log lines and `assert_eq!`
-    /// messages keep reading like the numbers people typed.
+    /// `Display` 保持面向人类的十进制，好让日志行与 `assert_eq!`
+    /// 消息读起来仍像人们亲手输入的数值。
     #[test]
     fn display_still_prints_a_decimal_number() {
         assert_eq!(Fixed::from_whole(3).to_string(), "3");

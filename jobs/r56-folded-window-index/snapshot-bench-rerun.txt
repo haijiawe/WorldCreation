@@ -1,0 +1,22 @@
+## Codec measurement: postcard vs bincode
+
+- machine: windows x86_64
+- profile: bench (release-like optimizations, `cargo bench`)
+- target: `benches/snapshot_bench.rs` (dev-only measurement, not linked into the library)
+- warmup: 3 iterations per codec per scenario; medians reported (p50)
+- payload: `world_store::synthetic::AggregateBatch` (world-state aggregate shape, deterministic filler)
+
+| scenario | instances | codec | payload | encode p50 | encode | decode p50 | decode |
+|---|---:|---|---:|---:|---:|---:|---:|
+| small(1 KiB) → target 1.00 MiB | 1176 | postcard (v1) | 1.01 MiB | 20.29 ms | 49.6 MiB/s | 44.17 ms | 22.8 MiB/s |
+| small(1 KiB) → target 1.00 MiB | 1176 | bincode (debug) | 1.06 MiB | 25.33 ms | 42.0 MiB/s | 38.03 ms | 28.0 MiB/s |
+| small(1 KiB) → target 1.00 MiB | | size ratio bincode / postcard = 1.057× | | | | |
+
+| large(1 MiB) → target 1.00 MiB | 1 | postcard (v1) | 788.37 KiB | 15.33 ms | 50.2 MiB/s | 31.33 ms | 24.6 MiB/s |
+| large(1 MiB) → target 1.00 MiB | 1 | bincode (debug) | 880.56 KiB | 19.84 ms | 43.4 MiB/s | 31.08 ms | 27.7 MiB/s |
+| large(1 MiB) → target 1.00 MiB | | size ratio bincode / postcard = 1.117× | | | | |
+
+| large(1 MiB) → target 64.00 MiB | 84 | postcard (v1) | 66.59 MiB | 1462.79 ms | 45.5 MiB/s | 3023.97 ms | 22.0 MiB/s |
+| large(1 MiB) → target 64.00 MiB | 84 | bincode (debug) | 75.20 MiB | 1680.13 ms | 44.8 MiB/s | 2466.38 ms | 30.5 MiB/s |
+| large(1 MiB) → target 64.00 MiB | | size ratio bincode / postcard = 1.129× | | | | |
+

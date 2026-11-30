@@ -1,54 +1,45 @@
-//! Fate-chart export (CAP-097): one being's 命盘 as a self-describing directory.
+//! 命盘导出（CAP-097）：把单个 being 的命盘写成一个自描述目录。
 //!
-//! # Artifact layout
+//! # 产物结构
 //!
 //! ```text
 //! <data_dir>/worlds/<world-hex>/exports/fate-<being-base32>/
-//!   manifest.json   the entry point: engine version, chart schema version, files[]
-//!   chart.json      the `FateChart` fate-engine computed, every field it carries
+//!   manifest.json   入口文件：引擎版本、命盘 schema 版本、files[]
+//!   chart.json      fate-engine 计算出的 `FateChart`，含其携带的全部字段
 //! ```
 //!
-//! `manifest.json` is written last and carries `files[]` with the payload file's SHA-256 and
-//! exact byte length plus a `content_hash` binding the whole file set. The digest reuses
-//! [`super::content_hash_of`], the same canonical algorithm a `.wcexport` uses, so the
-//! workspace keeps exactly one content-hash definition instead of a second, subtly different
-//! one. After the staged directory is moved into place the manifest is re-read and the chart
-//! re-hashed before the export is reported as successful.
+//! `manifest.json` 最后写入，其 `files[]` 记录载荷文件的 SHA-256 与精确字节长度，另带一个绑定
+//! 整个文件集的 `content_hash`。该摘要复用 [`super::content_hash_of`]，即 `.wcexport` 使用的同一
+//! 规范算法，因此整个工作区只保留一份内容哈希定义，而不是再留一份微妙不同的实现。暂存目录就位后，
+//! 会重新读取 manifest 并重新哈希命盘，之后才把导出报告为成功。
 //!
-//! # A chart is a derived view, not world state
+//! # 命盘是派生视图，不是世界状态
 //!
-//! `FateChart` never enters `WorldState` and this slice changes no `SchemaVersion`: the chart
-//! is recomputed from the world's latest committed save on every call, and the artifact is a
-//! record of that computation, not a source of truth.
+//! `FateChart` 从不进入 `WorldState`，本切片也不改动任何 `SchemaVersion`：命盘在每次调用时都
+//! 从世界最新的已提交存档重新计算，产物只是这次计算的记录，并非真值来源。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! Nothing here reads a wall clock, a system time zone or a random source, and nothing
-//! iterates a hash map. The artifact holds no timestamp and no world tick: the manifest
-//! records *what* was computed (engine version, chart schema version, world id, being id, file
-//! digests), never *when*. The same `(world_id, being_id)` therefore exports to the same bytes
-//! on every call, on every machine, at every tick — which is what makes a re-export a reported
-//! no-op instead of a churn (see [`export_fate_chart`]'s idempotency rule).
+//! 这里不读取墙钟、系统时区或随机源，也不遍历哈希表。产物不含时间戳、不含世界 tick：manifest
+//! 记录*计算了什么*（引擎版本、命盘 schema 版本、世界 id、being id、文件摘要），而从不记录*何时*
+//! 计算。因此同一个 `(world_id, being_id)` 在每次调用、每台机器、每个 tick 上都导出相同的字节——
+//! 这正是让重复导出成为有记录的空操作而非无谓变动的原因（见 [`export_fate_chart`] 的幂等规则）。
 //!
-//! # The birth input is a documented proxy
+//! # 出生输入是有据可查的代理
 //!
-//! A being has no birth record in the world state, and a world carries no geography, so there
-//! is no true solar birth time to hand fate-engine. Rather than invent a wall-clock "now"
-//! (which would make the chart change every tick and the artifact irreproducible), the birth
-//! input is derived deterministically from stable world facts — `world_id`, the world seed and
-//! the being's id — and the derived value is written into `chart.json` under `input`, where a
-//! reader can see exactly which birth the chart came from. This is the same honest-proxy
-//! posture fate-engine takes for its 代理农历: the proxy is stated, not hidden.
+//! being 在世界状态里没有出生记录，世界也不携带地理信息，因此没有真实的太阳出生时间可交给
+//! fate-engine。与其凭空发明一个墙钟"现在"（那会让命盘每个 tick 都变、产物不可复现），出生输入改
+//! 为从稳定的世界事实——`world_id`、世界种子和 being 的 id——确定性地派生，并把派生值写入
+//! `chart.json` 的 `input` 下，读者可据此看清命盘究竟来自哪一个出生。这与 fate-engine 对其
+//! 代理农历所持的是同一种诚实代理姿态：代理被写明，而非隐藏。
 //!
-//! # Known gaps (recorded in `jobs/JOB-0020-fate-chart-export/verification.md`)
+//! # 已知缺口（记录于 `jobs/JOB-0020-fate-chart-export/verification.md`）
 //!
-//! * `FateChart` does not carry 五行局 or 命宫's branch number, so those two are not exported.
-//!   Both are computed inside `fate_engine::ziwei` and then discarded; delivering them needs
-//!   two fields on `ZiweiChart`, which is outside this slice's frozen seam.
-//! * There is no UI: this slice stops at the IPC boundary.
-//! * Chart export is one being at a time; there is no batch export.
-//! * The proxy clock is UTC (offset `0`) and the proxy birth has no longitude, because a world
-//!   has neither a time zone nor a place on a globe.
+//! * `FateChart` 不携带五行局或命宫的地支编号，因此这两项不导出。二者都在 `fate_engine::ziwei`
+//!   内部计算后被丢弃；要交付它们需要在 `ZiweiChart` 上新增两个字段，这不在本切片冻结的接缝内。
+//! * 没有 UI：本切片止于 IPC 边界。
+//! * 命盘导出一人一次，没有批量导出。
+//! * 代理时钟为 UTC（偏移 `0`），代理出生没有经度，因为一个世界既无时区也无球面位置。
 
 use std::fs;
 use std::path::Path;
@@ -69,53 +60,51 @@ use super::{
     committed_snapshot, content_hash_of, decode_snapshot, decode_world_state, write_artifact,
 };
 
-/// Schema version of a fate-chart artifact's `manifest.json`.
+/// 命盘产物 `manifest.json` 的 schema 版本。
 ///
-/// Independent of the `.wcexport` manifest schema: the two artifacts describe different
-/// things, and pinning them to one number would force a needless bump on both whenever either
-/// grows a field.
+/// 独立于 `.wcexport` 的 manifest schema：两种产物描述不同的东西，把它们钉在同一个数字上会在任一方
+/// 新增字段时强迫两者都做无谓的版本递增。
 pub const FATE_EXPORT_SCHEMA_VERSION: u32 = 1;
 
-/// The `export_kind` stamped into the manifest.
+/// 写入 manifest 的 `export_kind`。
 ///
-/// Already a legal `.wcexport` kind, so a reader that knows one manifest vocabulary can read
-/// this one too without learning a second.
+/// 已经是合法的 `.wcexport` 类型，因此熟悉一种 manifest 词汇表的读者无需再学一套就能读懂这一份。
 pub const FATE_EXPORT_KIND: &str = "chart";
 
-/// The one payload file, named beside `manifest.json`.
+/// 唯一的载荷文件，与 `manifest.json` 并列命名。
 pub const CHART_FILE: &str = "chart.json";
 
-/// Directory under the world root that holds every export of that world.
+/// 世界根目录下存放该世界全部导出的目录。
 pub const EXPORTS_DIR: &str = "exports";
 
-/// Prefix of a fate-chart artifact's directory name.
+/// 命盘产物目录名的前缀。
 pub const ARTIFACT_PREFIX: &str = "fate-";
 
-/// The world id does not name a world this profile holds.
+/// 该世界 id 未指向本 profile 持有的世界。
 pub const REASON_WORLD_NOT_FOUND: &str = "world-not-found";
-/// The being id is not an entity id, or the world holds no such being.
+/// 该 being id 不是实体 id，或世界中不存在该 being。
 pub const REASON_BEING_NOT_FOUND: &str = "being-not-found";
-/// The being exists but is dead; a chart is cast for the living.
+/// being 存在但已死亡；命盘只为生者而排。
 pub const REASON_BEING_NOT_ALIVE: &str = "being-not-alive";
-/// The destination cannot be created, is occupied by a different artifact, or failed mid-write.
+/// 目标无法创建、已被另一个不同的产物占用，或写入中途失败。
 pub const REASON_DESTINATION_NOT_WRITABLE: &str = "destination-not-writable";
-/// The artifact would exceed the per-file or total byte budget.
+/// 该产物将超出单文件或总字节预算。
 pub const REASON_TOO_LARGE: &str = "too-large";
-/// The being id is path-shaped in a way that could leave the exports root.
+/// 该 being id 的路径形态可能逃出 exports 根目录。
 pub const REASON_PATH_ESCAPE: &str = "path-escape";
-/// The exports root resolves somewhere it should not.
+/// exports 根目录解析到了它不该去的位置。
 pub const REASON_SYMLINK: &str = "symlink";
-/// Two artifact names would differ only by case.
+/// 两个产物名仅大小写不同。
 pub const REASON_CASE_COLLISION: &str = "case-collision";
-/// The exports root exists but is not a directory.
+/// exports 根目录存在但不是目录。
 pub const REASON_NOT_A_DIRECTORY: &str = "not-a-directory";
 
-/// Why a fate-chart export was refused: the closed set.
+/// 命盘导出被拒绝的原因：一个封闭集合。
 ///
-/// Every refusal is one of these strings, carried in `ApiError.details.reason`. Five of them
-/// (`too-large`, `path-escape`, `symlink`, `case-collision`, `not-a-directory`) are literally
-/// [`RejectReason::as_str`] values — the CAP-093 path-safety vocabulary, reused rather than
-/// re-spelled, so one auditor reading either artifact sees one set of words.
+/// 每次拒绝都是这些字符串之一，置于 `ApiError.details.reason`。其中五个（`too-large`、
+/// `path-escape`、`symlink`、`case-collision`、`not-a-directory`）字面上就是
+/// [`RejectReason::as_str`] 的值——CAP-093 的路径安全词汇表，被复用而非另造拼写，这样审计者无论读
+/// 哪种产物都看到同一套词。
 pub const FATE_EXPORT_REASONS: [&str; 9] = [
     REASON_WORLD_NOT_FOUND,
     REASON_BEING_NOT_FOUND,
@@ -128,87 +117,83 @@ pub const FATE_EXPORT_REASONS: [&str; 9] = [
     REASON_NOT_A_DIRECTORY,
 ];
 
-/// Bumped into the birth-proxy digest domain so a change of derivation shows up as a different
-/// chart rather than silently reshaping every existing one.
+/// 混入出生代理摘要域，使派生方式的改变表现为一份不同的命盘，而非悄无声息地重塑每一份既有命盘。
 const BIRTH_PROXY_DOMAIN: &[u8] = b"fate-chart-proxy/1";
 
-/// Name of the proxy calendar's epoch, recorded inside `chart.json` under `input.clock`.
+/// 代理日历纪元名，记录在 `chart.json` 的 `input.clock` 内。
 const BIRTH_PROXY_EPOCH: &str = "fate-proxy-solar";
 
-/// What `export_fate_chart` produced.
+/// `export_fate_chart` 产生的报告。
 ///
-/// The artifact is a directory; `directory` is where it landed, `content_hash` is the
-/// manifest's binding digest and `chart_hash` is the digest of `chart.json`, so a caller can
-/// log something it can later verify without opening the artifact. Everything a `u64` would put
-/// on the wire is a decimal string, and nothing here is a wall clock.
+/// 产物是一个目录；`directory` 是它落地处，`content_hash` 是 manifest 的绑定摘要，`chart_hash`
+/// 是 `chart.json` 的摘要，调用方可借此记录一条日后无需打开产物即可验证的日志。凡是 `u64` 会放到
+/// 线上的东西都是十进制字符串，这里也没有任何墙钟。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(deny_unknown_fields)]
 pub struct FateExportReport {
-    /// Manifest schema version written (`1` today).
+    /// 写入的 manifest schema 版本（目前为 `1`）。
     pub schema_version: u32,
-    /// Export kind written (`"chart"` for this slice).
+    /// 写入的导出类型（本切片为 `"chart"`）。
     pub export_kind: String,
-    /// World identifier, 32 hex digits.
+    /// 世界标识符，32 位十六进制数字。
     pub world_id: String,
-    /// Being identifier, canonical 26-character base32 (upper case).
+    /// being 标识符，规范的 26 字符 base32（大写）。
     pub being_id: String,
-    /// Version of `chart.json`'s shape (`fate_engine::CHART_SCHEMA_VERSION`).
+    /// `chart.json` 形状的版本（`fate_engine::CHART_SCHEMA_VERSION`）。
     pub chart_schema_version: u32,
-    /// Version of the engine that computed the chart (`fate_engine::ENGINE_VERSION`).
+    /// 计算该命盘的引擎版本（`fate_engine::ENGINE_VERSION`）。
     pub generator_version: String,
-    /// Absolute path of the written artifact directory.
+    /// 写入的产物目录的绝对路径。
     pub directory: String,
-    /// `manifest.json`'s `content_hash`: binds the whole file set.
+    /// `manifest.json` 的 `content_hash`：绑定整个文件集。
     pub content_hash: String,
-    /// SHA-256 of `chart.json`, 64 hex digits.
+    /// `chart.json` 的 SHA-256，64 位十六进制数字。
     pub chart_hash: String,
-    /// Number of payload files written (`files[]` length).
+    /// 写入的载荷文件数量（`files[]` 长度）。
     pub file_count: u32,
-    /// Total payload bytes written, decimal string.
+    /// 写入的载荷总字节数，十进制字符串。
     pub bytes_written: String,
-    /// Whether this call wrote the artifact (`false` when an identical one already existed).
+    /// 本次调用是否写入了产物（当已存在一份完全相同时为 `false`）。
     pub created: bool,
-    /// World tick of the committed save the chart was derived from, decimal string.
+    /// 该命盘派生自的已提交存档的世界 tick，十进制字符串。
     ///
-    /// Reported for auditability only: it is deliberately NOT in the artifact, because a natal
-    /// chart must not change when the world ticks.
+    /// 仅出于可审计性而报告：它特意不写入产物，因为本命盘不能随世界 tick 而改变。
     pub source_tick: String,
-    /// World revision of the committed save the chart was derived from, decimal string.
+    /// 该命盘派生自的已提交存档的世界修订号，十进制字符串。
     pub source_revision: String,
-    /// Correlation id of the command that produced this report.
+    /// 产生本报告的命令的关联 id。
     pub correlation_id: String,
 }
 
-/// The artifact's `manifest.json`.
+/// 产物的 `manifest.json`。
 ///
-/// Written only after every file it describes exists, and re-read + re-validated after the
-/// staged directory is moved into place. Field order is the serialised order, so two runs over
-/// the same facts produce the same bytes.
+/// 仅在其描述的每个文件都已存在后才写入，并在暂存目录就位后重新读取、重新校验。字段顺序即序列化
+/// 顺序，因此对同样事实的两次运行产生相同的字节。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct FateManifest {
-    /// `FATE_EXPORT_SCHEMA_VERSION` at write time.
+    /// 写入时的 `FATE_EXPORT_SCHEMA_VERSION`。
     schema_version: u32,
-    /// `FATE_EXPORT_KIND` at write time.
+    /// 写入时的 `FATE_EXPORT_KIND`。
     export_kind: String,
-    /// `fate_engine::ENGINE_VERSION` at write time: which engine re-runs to this chart.
+    /// 写入时的 `fate_engine::ENGINE_VERSION`：哪个引擎重跑能得出这份命盘。
     generator_version: String,
-    /// `fate_engine::CHART_SCHEMA_VERSION` at write time: the shape of `chart.json`.
+    /// 写入时的 `fate_engine::CHART_SCHEMA_VERSION`：`chart.json` 的形状。
     chart_schema_version: u32,
-    /// World identifier, 32 lower-case hex digits.
+    /// 世界标识符，32 位小写十六进制数字。
     world_id: String,
-    /// Being identifier, canonical 26-character base32.
+    /// being 标识符，规范的 26 字符 base32。
     being_id: String,
-    /// Canonical digest binding `export_kind`, `world_id` and `files[]`.
+    /// 绑定 `export_kind`、`world_id` 和 `files[]` 的规范摘要。
     content_hash: String,
-    /// Every payload file, sorted by path.
+    /// 所有载荷文件，按路径排序。
     files: Vec<FileRecord>,
 }
 
-/// Byte budgets for one artifact.
+/// 单个产物的字节预算。
 ///
-/// Defaulted from the CAP-093 constants so production and `.wcexport` share one ceiling, and
-/// injectable so the over-budget branch is reachable in a test without allocating 512 MiB.
+/// 默认取自 CAP-093 的常量，使生产与 `.wcexport` 共享一个上限；可注入，以便测试能在不分配 512 MiB
+/// 的情况下走到超预算分支。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Budget {
     max_file_bytes: u64,
@@ -224,38 +209,32 @@ impl Default for Budget {
     }
 }
 
-/// Exports one being's fate chart as a directory under the world's `exports/`.
+/// 把单个 being 的命盘导出为世界 `exports/` 下的一个目录。
 ///
-/// The source of truth is the world's latest *committed* save, read through its save index, so
-/// the chart never reflects a half-applied tick.
+/// 真值来源是世界最新的*已提交*存档，通过其存档索引读取，因此命盘绝不会反映某个应用了一半的 tick。
 ///
-/// # Idempotency
+/// # 幂等性
 ///
-/// Exporting the same `(world_id, being_id)` again is not an error: when the artifact already
-/// on disk is byte-identical to what this call computed, the report says `created = false` and
-/// nothing is rewritten. When it differs (an older engine, a hand-edited file), the export is
-/// refused rather than overwritten — this code cannot tell a stale chart the user is keeping
-/// from one it may delete.
+/// 再次导出同一个 `(world_id, being_id)` 不算错误：当磁盘上已有的产物与本次调用所计算的逐字节相同
+/// 时，报告会给出 `created = false`，不重写任何东西。当它不同（旧引擎、被手改过的文件）时，导出会被
+/// 拒绝而非覆盖——这段代码无法区分一份用户想留着的过期命盘和一份它可以删除的命盘。
 ///
-/// # Errors
+/// # 错误
 ///
-/// Every refusal is [`crate::ErrorCode::InvalidArgument`] carrying a stable string in
-/// `details.reason`, drawn from [`FATE_EXPORT_REASONS`]:
+/// 每次拒绝都是 [`crate::ErrorCode::InvalidArgument`]，并在 `details.reason` 中携带来自
+/// [`FATE_EXPORT_REASONS`] 的稳定字符串：
 ///
-/// * `world-not-found` — no world directory, or no committed save, for `world_id_hex`;
-/// * `being-not-found` — `being_id_text` is not an entity id, or the world holds no such being;
-/// * `being-not-alive` — the being's record says it is dead (mirrors `world_sim::applier`'s
-///   `NotAlive` refusal: a corpse gains nothing, and a chart of a life that ended is a
-///   historical question, not an export);
-/// * `path-escape` / `symlink` / `case-collision` / `not-a-directory` — the CAP-093 path-safety
-///   vocabulary, applied to the being id and to the exports root;
-/// * `destination-not-writable` — the exports root or the artifact directory cannot be created,
-///   or is occupied by a different artifact;
-/// * `too-large` — the chart exceeds the per-file or total byte budget.
+/// * `world-not-found` — 对 `world_id_hex` 而言没有世界目录，或没有已提交存档；
+/// * `being-not-found` — `being_id_text` 不是实体 id，或世界中不存在该 being；
+/// * `being-not-alive` — being 的记录表明其已死亡（对应 `world_sim::applier` 的 `NotAlive` 拒绝：
+///   一具尸体无所得，而一份已终结生命的命盘是历史问题，而非导出）；
+/// * `path-escape` / `symlink` / `case-collision` / `not-a-directory` — CAP-093 的路径安全词汇表，
+///   应用于 being id 和 exports 根目录；
+/// * `destination-not-writable` — exports 根目录或产物目录无法创建，或已被另一个不同的产物占用；
+/// * `too-large` — 命盘超出单文件或总字节预算。
 ///
-/// [`crate::ErrorCode::Internal`] is reserved for a self-inconsistency the caller cannot fix: a
-/// committed snapshot that does not decode, or a written artifact that fails its own
-/// verification.
+/// [`crate::ErrorCode::Internal`] 预留给调用方无法修复的自相矛盾：无法解码的已提交快照，或写入后
+/// 无法通过自身校验的产物。
 pub fn export_fate_chart(
     data_dir: &Path,
     world_id_hex: &str,
@@ -271,7 +250,7 @@ pub fn export_fate_chart(
     )
 }
 
-/// [`export_fate_chart`] with an injectable byte budget, so `too-large` is testable.
+/// [`export_fate_chart`] 的可注入字节预算版本，使 `too-large` 可测试。
 fn export_fate_chart_with_budget(
     data_dir: &Path,
     world_id_hex: &str,
@@ -287,8 +266,8 @@ fn export_fate_chart_with_budget(
         )
     })?;
 
-    // Path safety first: a path-shaped being id is reported as the frozen path-safety reason,
-    // not as a lookup failure, because the caller's mistake is the shape of the string.
+    // 路径安全先行：路径形态的 being id 会报告为冻结的路径安全原因，而非查找失败，因为调用方的错误
+    // 在于字符串的形状。
     paths::validate_relative(being_id_text).map_err(|rejection| {
         super::audit_error(
             paths::Audit::Rejected(rejection),
@@ -347,8 +326,8 @@ fn export_fate_chart_with_budget(
     let (latest, snapshot_path) =
         committed_snapshot(data_dir, world_id, correlation_id).map_err(|error| {
             if error.code == crate::ErrorCode::InvalidArgument {
-                // `committed_snapshot`'s only INVALID_ARGUMENT is "no committed save": a world
-                // directory with nothing to derive from is, for an exporter, not a world.
+                // `committed_snapshot` 唯一会给出的 INVALID_ARGUMENT 是"没有已提交存档"：对一个导出器
+                // 而言，一个无从派生的世界目录就不是一个世界。
                 reason_error(REASON_WORLD_NOT_FOUND, error.message, correlation_id)
             } else {
                 error
@@ -502,14 +481,12 @@ fn export_fate_chart_with_budget(
     })
 }
 
-/// Derives the birth input fate-engine is asked to cast.
+/// 派生交给 fate-engine 排盘的出生输入。
 ///
-/// See the module docs: a being has no birth record and a world has no geography, so the birth
-/// is a deterministic proxy over facts that do not move — the world id, the world seed and the
-/// being's id. The world's own `days_per_year` is honoured (a 366-day world gets a leap birth)
-/// so the proxy is always a date [`fate_engine::compute_chart`] accepts. The world tick, the
-/// revision, the being's name, hunger and energy are deliberately NOT inputs: a natal chart
-/// that changed every tick would be neither a chart nor reproducible.
+/// 见模块文档：being 没有出生记录，世界也没有地理信息，因此出生是对不变事实——世界 id、世界种子、
+/// being 的 id——的确定性代理。世界自身的 `days_per_year` 被尊重（366 天的世界会得到闰年出生），
+/// 使代理始终是 [`fate_engine::compute_chart`] 接受的日期。世界 tick、修订号、being 的名字、饥饿与
+/// 能量被特意排除在输入之外：一份每个 tick 都变的本命盘既不成为命盘，也不可复现。
 fn derive_birth_input(state: &WorldState, being_id: EntityId) -> fate_engine::BirthInput {
     let mut digest = hash::Sha256::new();
     digest.update(BIRTH_PROXY_DOMAIN);
@@ -520,9 +497,8 @@ fn derive_birth_input(state: &WorldState, being_id: EntityId) -> fate_engine::Bi
 
     let days_per_year: u16 = match state.meta.clock.days_per_year {
         365 | 366 => state.meta.clock.days_per_year,
-        // fate-engine refuses a calendar whose year is neither 365 nor 366 days. A world with
-        // an exotic year still gets an exportable chart; the proxy year is then 365 days and
-        // `chart.json` records the proxy clock it was cast under, so nothing is hidden.
+        // fate-engine 拒绝年份既非 365 也非 366 天的日历。年份奇特的世界仍能得到可导出的命盘；此时
+        // 代理年取 365 天，且 `chart.json` 记录排盘所用的代理时钟，故没有任何东西被隐藏。
         _ => 365,
     };
 
@@ -552,12 +528,11 @@ fn derive_birth_input(state: &WorldState, being_id: EntityId) -> fate_engine::Bi
     }
 }
 
-/// Picks a civil year of the requested length, deterministically.
+/// 确定性地选取一个具有所需长度的民用年份。
 ///
-/// The proxy year is derived from the digest and then walked forward to the next year whose
-/// length matches the world's `days_per_year`. The walk terminates: leap years are at most
-/// eight years apart in the proleptic Gregorian calendar, and the fallback below covers even a
-/// calendar whose rule `fate_engine`'s `astro` module does not share.
+/// 代理年份由摘要派生，然后向后走到下一个长度匹配世界 `days_per_year` 的年份。该行走会终止：在
+/// 前推格里高利历中闰年最多相隔八年，且下方的兜底覆盖了连 `fate_engine` 的 `astro` 模块都不共享其
+/// 规则的日历。
 fn proxy_year(seed: u32, days_per_year: u16) -> u32 {
     let wanted = u32::from(days_per_year);
     let mut year = 1 + seed % 4096;
@@ -572,12 +547,11 @@ fn proxy_year(seed: u32, days_per_year: u16) -> u32 {
     year
 }
 
-/// Makes `<world>/exports` exist, be a real directory, and resolve inside the world directory.
+/// 让 `<world>/exports` 存在、成为真实目录，并解析到世界目录内部。
 ///
-/// Reuses CAP-093's [`paths::ensure_artifact_directory`] so a symlinked or file-shaped exports
-/// root is refused with the same words a `.wcexport` import would use, then pins the canonical
-/// result under the world root so a redirect cannot escape even where the platform's link check
-/// misses a reparse point.
+/// 复用 CAP-093 的 [`paths::ensure_artifact_directory`]，使符号链接或文件形态的 exports 根目录
+/// 以 `.wcexport` 导入所用的同一套措辞被拒绝；随后把规范结果钉在世界根下，这样即便平台的链接检查
+/// 漏掉某个重解析点，重定向也无法逃逸。
 fn prepare_exports_root(
     world_root: &Path,
     exports_root: &Path,
@@ -635,19 +609,18 @@ fn prepare_exports_root(
     Ok(())
 }
 
-/// The directory name of one being's artifact: `fate-<canonical base32>`.
+/// 单个 being 产物的目录名：`fate-<规范 base32>`。
 ///
-/// Built from the parsed id, never from the caller's string, so two spellings of one id map to
-/// one directory and no caller-supplied byte reaches the path.
+/// 由解析后的 id 构造，绝不取自调用方的字符串，因此同一 id 的两种拼写映射到同一个目录，且没有任何
+/// 调用方提供的字节进入路径。
 fn artifact_name(being_id: EntityId) -> String {
     format!("{ARTIFACT_PREFIX}{}", being_id.to_base32())
 }
 
-/// Writes the artifact, or recognises an identical one already in place.
+/// 写入产物，或识别出已就位的一份完全相同的产物。
 ///
-/// Returns whether this call created the directory. A complete artifact with the same bytes is
-/// not rewritten; anything else at that path is refused, because the export cannot tell a stale
-/// chart the user is keeping from one it may delete.
+/// 返回本次调用是否创建了目录。字节相同的完整产物不会被重写；该路径下的任何其他东西都被拒绝，因为
+/// 导出无法区分一份用户想留着的过期命盘和一份它可以删除的命盘。
 fn publish(
     artifact: &Path,
     chart_bytes: &[u8],
@@ -692,7 +665,7 @@ fn publish(
     }
 }
 
-/// Whether the directory at `artifact` is byte-identical to the artifact this call would write.
+/// `artifact` 处的目录是否与本次调用将写入的产物逐字节相同。
 fn artifact_holds(artifact: &Path, chart_bytes: &[u8], manifest_bytes: &[u8]) -> bool {
     let manifest_path = artifact.join(super::manifest::MANIFEST_FILE);
     let chart_path = artifact.join(CHART_FILE);
@@ -704,11 +677,10 @@ fn artifact_holds(artifact: &Path, chart_bytes: &[u8], manifest_bytes: &[u8]) ->
     }
 }
 
-/// Re-reads a finished artifact and proves it describes itself.
+/// 重新读取已完成的产物，并证明它能自描述。
 ///
-/// This is what makes "no half-written artifact" observable: export reports success only once
-/// the directory on disk parses as a fate-chart artifact, its manifest matches the bytes this
-/// call computed field for field, and its chart re-hashes to the digest the manifest claims.
+/// 这正是让"绝无写了一半的产物"可观测的手段：只有当磁盘上的目录能解析为命盘产物、其 manifest 与本次
+/// 调用计算的字节逐字段相符、且其命盘重新哈希等于 manifest 所声称的摘要时，导出才报告成功。
 fn verify_artifact(
     artifact: &Path,
     chart_bytes: &[u8],
@@ -774,8 +746,7 @@ fn verify_artifact(
             correlation_id,
         ));
     }
-    // A chart that does not parse as JSON would still re-hash; parse it so the artifact is known
-    // to be readable by its consumer, not merely intact.
+    // 无法解析为 JSON 的命盘仍可能重新哈希一致；解析它，以便确知产物对其消费者可读，而不仅完好。
     serde_json::from_slice::<serde_json::Value>(&written_chart).map_err(|error| {
         ApiError::internal(
             format!(
@@ -788,7 +759,7 @@ fn verify_artifact(
     Ok(())
 }
 
-/// Checks a re-read manifest against the one this export meant to write and against itself.
+/// 校验重新读取的 manifest 与本次导出本想写入的 manifest 是否一致，以及它是否自洽。
 fn validate_manifest(
     document: &FateManifest,
     expected: &FateManifest,
@@ -853,7 +824,7 @@ fn validate_manifest(
     Ok(())
 }
 
-/// Serialises a value as the artifact's pretty JSON with a trailing newline.
+/// 把值序列化为产物的美化 JSON，并带一个结尾换行。
 fn to_pretty_json<T: Serialize>(
     value: &T,
     name: &str,
@@ -866,7 +837,7 @@ fn to_pretty_json<T: Serialize>(
     Ok(bytes)
 }
 
-/// Builds a refusal with a stable reason code in `details.reason`.
+/// 构造一个在 `details.reason` 中携带稳定原因码的拒绝。
 fn reason_error(
     reason: &'static str,
     message: impl Into<String>,
@@ -955,7 +926,7 @@ mod tests {
         }
     }
 
-    /// Seeds a world whose society holds `beings` (id, alive) and one committed save.
+    /// 播种一个世界，其社会持有 `beings`（id、是否存活）并带一份已提交存档。
     fn seed(dir: &Path, world_id: WorldId, tick: u64, revision: u64, beings: &[(EntityId, bool)]) {
         seed_world_with(dir, world_id, "fate-export", tick, revision, |world| {
             for (id, alive) in beings {
@@ -989,7 +960,7 @@ mod tests {
         (scratch, world_id, being)
     }
 
-    /// The required guard: the same facts export to the same bytes, twice, from scratch.
+    /// 必需的守卫：相同事实、从零开始、两次导出，得到相同字节。
     #[test]
     fn exporting_twice_produces_byte_identical_artifacts() {
         let (scratch, world_id, being) = fixture("fate-determinism");
@@ -1391,7 +1362,7 @@ mod tests {
         let manifest_text = fs::read(directory.join(MANIFEST_FILE)).expect("read manifest");
         let mut document: FateManifest =
             serde_json::from_slice(&manifest_text).expect("manifest parses");
-        // A manifest whose recorded length cannot be its own file's length is not a manifest.
+        // 一份记录长度不可能是其自身文件长度的 manifest，就不是 manifest。
         document.files[0].bytes += 1;
         let error = validate_manifest(&document, &document, "corr")
             .expect_err("a manifest must bind its own files[]");
@@ -1446,7 +1417,7 @@ mod tests {
         );
         assert!(day_365 < 365 && day_366 < 366);
 
-        // Same facts, same proxy: the derivation has no hidden input.
+        // 相同事实，相同代理：派生没有隐藏输入。
         let again = derive(365, [1, 2, 3, 4, 5, 6, 7, 8]);
         assert_eq!((year_365, day_365, written_365), again);
     }
@@ -1497,7 +1468,7 @@ mod tests {
         );
     }
 
-    /// The report is what the host logs; it must name the artifact it wrote, never a guess.
+    /// 报告就是宿主记录日志的内容；它必须指明自己写入的产物，绝不能是猜测。
     #[test]
     fn the_report_carries_the_digests_a_log_line_needs() {
         let (scratch, world_id, being) = fixture("fate-report");

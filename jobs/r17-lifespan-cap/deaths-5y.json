@@ -1,0 +1,35 @@
+{
+  "format": 3,
+  "world": "cd2a6558ef097276249197751a22a9d7",
+  "through": 256975,
+  "records": 47646,
+  "parsed": 2,
+  "rows": [
+    {
+      "sequence": 60669,
+      "tick": 9696,
+      "kind": "being.died",
+      "actor": {
+        "tag": "system",
+        "id": 46
+      },
+      "subject": "17000000000000000000000000000004",
+      "place": "0c000000000000000000000000000009",
+      "payload": "e02500000000000096000000",
+      "causedBy": null
+    },
+    {
+      "sequence": 154641,
+      "tick": 24936,
+      "kind": "being.died",
+      "actor": {
+        "tag": "system",
+        "id": 46
+      },
+      "subject": "0c000000000000000000000000000004",
+      "place": "06000000000000000000000000000009",
+      "payload": "686100000000000096000000",
+      "causedBy": null
+    }
+  ]
+}

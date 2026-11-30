@@ -1,0 +1,52 @@
+   Compiling worldctl v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.49s
+     Running unittests src\lib.rs (target\debug\deps\worldctl-f8d7a310209955f2.exe)
+
+running 44 tests
+test census::tests::spawn_names_round_trip_and_list_the_legal_set ... ok
+test census::tests::impossible_parameters_are_refused_as_usage_errors ... ok
+test census::tests::the_market_only_arm_differs_from_the_default_in_two_switches ... ok
+test census::tests::the_identity_notices_a_lost_being ... ok
+test census::tests::the_event_histogram_keeps_nature_events_separate ... ok
+test cli::tests::a_bad_number_is_a_usage_error ... ok
+test cli::tests::a_blank_region_is_a_usage_error ... ok
+test cli::tests::a_dangling_flag_is_refused ... ok
+test cli::tests::an_unknown_subcommand_names_the_known_ones ... ok
+test cli::tests::new_accepts_start_population_and_regions ... ok
+test cli::tests::an_unknown_flag_is_refused_with_the_accepted_set ... ok
+test cli::tests::a_repeated_flag_is_refused_instead_of_silently_resolved ... ok
+test commands::tests::a_replay_divergence_maps_to_exit_one ... ok
+test cli::tests::new_accepts_both_directory_spellings ... ok
+test cli::tests::query_parses_limit_and_cursor ... ok
+test cli::tests::a_missing_required_flag_is_a_usage_error_naming_it ... ok
+test cli::tests::the_equals_form_is_accepted ... ok
+test census::tests::the_json_line_carries_every_field_the_baseline_pins ... ok
+test census::tests::the_layers_add_exactly_what_they_name ... ok
+test cli::tests::no_arguments_prints_the_usage_text ... ok
+test census::tests::the_timing_object_carries_the_rate_and_the_tick_distribution ... ok
+test census::tests::the_census_registry_is_the_shipped_batch_minus_this_list ... ok
+test commands::tests::every_projection_view_is_listed_in_the_diagnostic ... ok
+test manifest::tests::the_save_layout_is_world_stores_answer_not_ours ... ok
+test manifest::tests::the_manifest_round_trips_through_json ... ok
+test manifest::tests::a_missing_manifest_names_the_directory_and_refuses ... ok
+test wire::tests::a_digest_is_lowercase_hex_of_32_bytes ... ok
+test world::tests::a_digest_is_printed_as_sixty_four_lowercase_hex_digits ... ok
+test explain::tests::a_missing_target_is_a_usage_error ... ok
+test explain::tests::a_different_calibration_pack_is_refused ... ok
+test world::tests::an_invalid_argument_maps_to_usage_and_an_internal_failure_to_contradiction ... ok
+test explain::tests::the_withdrawal_cap_is_reported_as_an_open_decision ... ok
+test explain::tests::a_missing_ring_is_reported_as_missing_and_never_invented ... ok
+test world::tests::every_archetype_name_round_trips_through_the_parser ... ok
+test world::tests::an_unknown_archetype_lists_the_legal_set ... ok
+test explain::tests::the_water_chain_reports_every_ring_with_its_evidence_kind ... ok
+test explain::tests::a_chain_walks_the_recorded_cause_and_reports_the_missing_link ... ok
+test explain::tests::a_command_cause_is_reported_as_broken ... ok
+test explain::tests::the_depth_limit_is_reported_as_truncation ... ok
+test world::tests::the_legal_archetype_list_names_every_archetype ... ok
+test world::tests::a_zero_seed_is_refused_as_a_usage_error ... ok
+test world::tests::a_named_world_carries_the_name_into_the_state ... ok
+test world::tests::materialised_state_has_regions_locations_and_a_clock ... ok
+test world::tests::generation_is_deterministic_for_a_seed_and_archetype ... ok
+
+test result: ok. 44 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

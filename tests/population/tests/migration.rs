@@ -56,6 +56,64 @@ fn materialise(archetype: &str, seed: u64) -> WorldState {
     world::materialise(&generated).expect("世界能物化")
 }
 
+
+/// 给迁徙 fixture 重新制造稀缺压力（R10 之后必须）。
+///
+/// R9/R10 把 `food_capacity` 按 1:1 标到「年产量」后，连干旱区的人均食物都远超
+/// [`world_sim::nature::race::SUFFICIENT_FOOD_PER_BEING`]（100 公斤），稀缺压力恒为 0，
+/// 迁徙不再发生——而本文件测的是「迁徙不许原地来回搬人」的防振荡逻辑，它需要稀缺压力才能被exercised。
+///
+/// 所以这里把 fixture 压回「有稀缺」的状态：一半区域的食物容量与存量压到 1/1000，并给这些
+/// 区域的每个地点加 400 人，制造持续的「嘴多粮少」。这是**受控 fixture 的压力设定**，不是
+/// 1:1 食物真实性主张（后者由人口基线六臂与 budget 门禁负责）；防振荡的两条判据
+/// （`worth_migrating` 的 2 倍增益、`moved_into_recently` 的回程冷却）一字未动。
+fn pressurize_for_migration(state: &mut WorldState) {
+    let reg_ids: Vec<world_domain::EntityId> = state.physical.regions.keys().copied().collect();
+    let poor: std::collections::BTreeSet<world_domain::EntityId> = reg_ids
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| i % 2 == 0)
+        .map(|(_, r)| *r)
+        .collect();
+    for loc in state.physical.locations.values_mut() {
+        if poor.contains(&loc.region) {
+            loc.food_capacity = world_domain::Grams::new(loc.food_capacity.get() / 1000);
+            loc.food_stock = world_domain::Grams::new(loc.food_stock.get() / 1000);
+        }
+    }
+    for (rid, reg) in state.physical.regions.iter_mut() {
+        if poor.contains(rid) {
+            reg.food_capacity = world_domain::Grams::new(reg.food_capacity.get() / 1000);
+        }
+    }
+    let poor_locs: Vec<world_domain::EntityId> = state
+        .physical
+        .locations
+        .values()
+        .filter(|l| poor.contains(&l.region))
+        .map(|l| l.id)
+        .collect();
+    let mut counter: u128 = 50_000;
+    for lid in poor_locs {
+        for _ in 0..400 {
+            counter += 1;
+            let id = world_domain::EntityId::from_parts(world_domain::EntityKind::Being, counter)
+                .expect("being id");
+            state.society.beings.insert(
+                id,
+                world_sim::Being {
+                    id,
+                    name: format!("pressured {counter}"),
+                    location: lid,
+                    hunger: world_domain::BasisPoints::new(2_500),
+                    energy: world_domain::BasisPoints::new(6_000),
+                    alive: true,
+                },
+            );
+        }
+    }
+}
+
 /// 走 600 个 tick，把迁徙事件按发生顺序记下来。
 fn migrations(state: &mut WorldState, ticks: u64) -> Vec<Hop> {
     let registry = world_sim::default_registry().expect("注册表能建起来");
@@ -100,6 +158,7 @@ fn bounce_back(hops: &[Hop]) -> usize {
 #[test]
 fn regions_stop_shuttling_the_same_band_back_and_forth() {
     let mut state = materialise("realistic_earth", 3);
+    pressurize_for_migration(&mut state);
     let hops = migrations(&mut state, 600);
     let bounce = bounce_back(&hops);
 
@@ -158,6 +217,7 @@ fn many_worlds_stop_shuttling_too() {
     let mut totals = 0usize;
     for (archetype, seed) in worlds {
         let mut state = materialise(archetype, seed);
+        pressurize_for_migration(&mut state);
         let hops = migrations(&mut state, 600);
         let bounce = bounce_back(&hops);
         totals += hops.len();
@@ -205,3 +265,5 @@ fn many_worlds_stop_shuttling_too() {
         MULTI_WORLD_MIN_JUDGED_WORLDS
     );
 }
+
+

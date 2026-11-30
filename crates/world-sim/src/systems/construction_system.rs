@@ -33,13 +33,13 @@ use crate::material::{CONSTRUCTION_STEP_BP, ParcelKind, scaled_capacity, structu
 use crate::state::{GoodId, GoodLedger, WorkDef, WorldState};
 use crate::system::{System, SystemContext};
 
-/// Identifier of the construction system.
+/// 施工系统的标识符。
 pub const SYSTEM_ID: SystemId = SystemId::new(39);
 
 /// 施工的节奏：一天一次（默认时钟十二 tick 一次日落）。
 pub const RUN_EVERY_TICKS: u32 = 12;
 
-/// Cadence of the construction system.
+/// 施工系统的节奏。
 pub const CADENCE: Cadence = match Cadence::every(RUN_EVERY_TICKS) {
     Ok(cadence) => cadence,
     Err(_) => Cadence::EVERY_TICK,
@@ -48,7 +48,7 @@ pub const CADENCE: Cadence = match Cadence::every(RUN_EVERY_TICKS) {
 /// 人口超过现有房子容量时改盖的那一种作品：茅屋。
 pub const BASIC_SHELTER: u16 = 0;
 
-/// Static description of the construction system.
+/// 施工系统的静态描述。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -73,7 +73,7 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
 pub struct ConstructionSystem;
 
 impl ConstructionSystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -294,6 +294,7 @@ mod tests {
         let region_id = id(EntityKind::Region, 1);
         let mut state = WorldState {
             physical: Physical {
+                celestial: Default::default(),
                 primary_planet: None,
                 regions: BTreeMap::from([(
                     region_id,
@@ -317,6 +318,7 @@ mod tests {
                         regen_per_tick: Grams::new(1),
                     },
                 )]),
+                cities: std::collections::BTreeMap::new(),
             },
             ..WorldState::default()
         };

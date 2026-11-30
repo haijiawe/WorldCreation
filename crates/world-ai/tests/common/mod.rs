@@ -1,7 +1,7 @@
-//! Shared fixtures for the `world-ai` integration tests.
+//! `world-ai` 集成测试共用的 fixture。
 //!
-//! Everything here is deliberately plain data: the crate under test is
-//! deterministic, so a fixture is a value, never a builder with hidden state.
+//! 这里的一切都刻意是纯数据：被测的 crate 是确定性的，
+//! 因此一个 fixture 就是一个值，绝不是带隐藏状态的构造器。
 
 #![allow(dead_code)]
 
@@ -9,24 +9,24 @@ use model_client::{ChatRole, FinishReason, Latency, ModelResponse, Usage};
 use world_ai::context::{ContextBeingView, ContextView};
 use world_domain::{BeingIntent, EntityId, EntityKind, Tick, WorldId};
 
-/// A fixed world id, so identifier-dependent assertions are stable.
+/// 固定的世界 id，使依赖标识符的断言保持稳定。
 pub fn world_id() -> WorldId {
     WorldId::from_bytes([0x11; 16])
 }
 
-/// A being id with the given counter.
+/// 一个带给定计数器的 being id。
 pub fn being(counter: u128) -> EntityId {
     EntityId::from_parts(EntityKind::Being, counter).expect("a non-zero counter is a valid being")
 }
 
-/// A fixed, non-zero causal fingerprint for the default subject.
+/// 默认对象的一个固定的、非零的因果指纹。
 ///
-/// In production the simulation computes this with `subject_fingerprint`. The tests
-/// only need a stable value that is not derived from [`ContextBeingView`], so that a
-/// change on the view side cannot accidentally make an assertion pass.
+/// 生产中模拟用 `subject_fingerprint` 计算它。测试
+/// 只需要一个不派生自 [`ContextBeingView`] 的稳定值，这样
+/// 视图一侧的改动就不可能让某个断言碰巧通过。
 pub const SUBJECT_STATE_HASH: [u8; 32] = [0x5A; 32];
 
-/// The subject the default context is about.
+/// 默认上下文所描述的对象。
 pub fn subject() -> ContextBeingView {
     ContextBeingView {
         being_id: being(1),
@@ -41,7 +41,7 @@ pub fn subject() -> ContextBeingView {
     }
 }
 
-/// The context at [`Tick::new(7)`] with every intent legal.
+/// 在 [`Tick::new(7)`] 处、所有意图都合法的上下文。
 pub fn context() -> ContextView {
     ContextView {
         world_id: world_id(),
@@ -53,17 +53,17 @@ pub fn context() -> ContextView {
     }
 }
 
-/// The same context with only the given intents legal.
+/// 同一个上下文，但只有给定的那些意图合法。
 pub fn context_allowing(intents: &[BeingIntent]) -> ContextView {
     let mut view = context();
     view.legal_intents = intents.to_vec();
     view
 }
 
-/// A well formed reply whose text is `text`.
+/// 一条格式良好的应答，其文本为 `text`。
 ///
-/// `FinishReason::Unknown` on purpose: the cloud gateway omits `stop_reason` on
-/// every reply, so this is the shape production actually sees.
+/// 刻意用 `FinishReason::Unknown`：云端网关在每条应答上都省略 `stop_reason`，
+/// 因此这才是生产实际见到的形状。
 pub fn response(text: &str) -> ModelResponse {
     ModelResponse {
         request_id: "req-test-1".to_owned(),
@@ -83,14 +83,14 @@ pub fn response(text: &str) -> ModelResponse {
     }
 }
 
-/// A reply that says `intent` and reports `finish`.
+/// 一条说明 `intent` 并报告 `finish` 的应答。
 pub fn response_with_intent(intent: BeingIntent, finish: FinishReason) -> ModelResponse {
     let mut reply = response(&format!("{{\"intent\":\"{}\"}}", intent.as_str()));
     reply.finish = finish;
     reply
 }
 
-/// The message texts of a request, in order.
+/// 一条请求的各条消息文本，按顺序。
 pub fn message_texts(messages: &[model_client::ChatMessage]) -> Vec<&str> {
     messages
         .iter()
@@ -98,7 +98,7 @@ pub fn message_texts(messages: &[model_client::ChatMessage]) -> Vec<&str> {
         .collect()
 }
 
-/// Whether any message carries `role`.
+/// 是否有任何消息带有 `role`。
 pub fn has_role(messages: &[model_client::ChatMessage], role: ChatRole) -> bool {
     messages.iter().any(|message| message.role == role)
 }

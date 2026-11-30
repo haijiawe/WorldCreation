@@ -1,44 +1,44 @@
-//! `religion` (id 25): sects, conversions, conflicts, deification and the dharma era.
+//! `religion`（id 25）：教派、皈依、冲突、神化与达摩纪元。
 //!
-//! # What this system is, and what it is not
+//! # 本系统是什么，不是什么
 //!
-//! This is the shell around [`crate::religion`]. The module owns the record model, the tables and
-//! the probability curves; this system decides *which* record gets written on a tick.
+//! 这是 [`crate::religion`] 的外壳。该模块拥有记录模型、各张表与
+//! 概率曲线；本系统决定某个 tick 写入*哪条*记录。
 //!
-//! It does not give a settlement a faith score or a being a piety field. [`crate::state::Being`]
-//! has hunger, energy and a place, and nothing else, so the port derives its inputs from what the
-//! state does carry: vigour stands in for wisdom ([`religion::wisdom_of`]), an empty granary
-//! stands in for the old engine's plague year ([`religion::famine`]), and a strong faction stands
-//! in for civil unrest ([`religion::dharma_signal`]). Everything else is a fact.
+//! 它不给聚落信仰分数，也不给 being 虔诚字段。[`crate::state::Being`]
+//! 只有饥饿、精力与位置，没有别的，因此移植从状态确实携带的内容推导输入：
+//! 精力代替智慧（[`religion::wisdom_of`]），空粮仓
+//! 代替旧引擎的瘟疫年（[`religion::famine`]），强大的派系
+//! 代替民间动荡（[`religion::dharma_signal`]）。其余一切都是事实。
 //!
-//! # The two properties the capability is judged on
+//! # 该能力据以评判的两项性质
 //!
 //! **教派冲突不重复** — a pair of opposed sects may be narrated once per local year, and the
-//! memory of that is a fold over the committed log ([`religion::ReligionLedger::conflicted`]),
-//! not a mutable set that a restart would lose. The fact also carries its year, so an auditor can
-//! check the rule without knowing the calendar.
+//! 对此的记忆是对已提交日志的一次折叠（[`religion::ReligionLedger::conflicted`]），
+//! 而不是重启就会丢失的可变集合。该事实还携带其年份，因此审计者
+//! 无需知道历法就能校验规则。
 //!
 //! **信仰状态可追溯** — the belief of a region on any day is
-//! [`religion::ReligionLedger::belief_in`], a pure query over the founding and conversion facts.
-//! Nothing is written back, so a replay reaches the same belief.
+//! [`religion::ReligionLedger::belief_in`]，对创教与皈依事实的纯查询。
+//! 没有任何东西写回，因此回放会得到相同的信仰。
 //!
-//! # Order of business in one tick
+//! # 一个 tick 内的事务顺序
 //!
-//! 1. **Dharma** — the era turns when the world's signal changes, at most once per tick.
-//! 2. **Founding** — a region with a crowd may found a faith, at most once per region per year.
-//! 3. **Conversion** — an existing sect may gain ground, at most once per sect per year.
-//! 4. **Conflict** — two opposed, competitive sects may be narrated, at most once per year.
-//! 5. **Deification** — a dead being may ascend, at most once per tick.
+//! 1. **达摩** —— 当世界的信号变化时纪元轮转，每 tick至多一次。
+//! 2. **创教** —— 有人群的区域可以创立信仰，每区域每年至多一次。
+//! 3. **皈依** —— 已有教派可以扩张势力，每教派每年至多一次。
+//! 4. **冲突** —— 两个对立且竞争的教派可能被叙写，每年至多一次。
+//! 5. **神化** —— 已死亡的 being 可以升格，每 tick 至多一次。
 //!
-//! Dharma comes first because the founded-in-this-tick facts should already be read under the era
-//! they were born into; deification comes last because it reacts to a death the needs system
-//! committed earlier in the same tick or on any earlier tick.
+//! 达摩排在最前，因为本 tick 创教的事实应当已经在它们诞生的纪元下
+//! 被读取；神化排在最后，因为它回应的是需求系统在同一 tick 更早处
+//! 或任何更早 tick 提交的死亡。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no `HashMap`. Regions, sects and beings are visited in ascending identifier
-//! order, and the only randomness is the system's own [`world_rng`] stream, keyed per region or
-//! per being. Every loop is capped.
+//! 无时钟、无浮点、无 `HashMap`。区域、教派与 being 按标识符升序
+//! 访问，唯一的随机性是系统自身的 [`world_rng`] 流，按区域或
+//! 按 being 取键。每个循环都设有上限。
 
 use world_domain::{
     Cadence, EntityId, EventActor, KindId, Payload, SchemaVersion, Stage, StateLens, SystemId,
@@ -51,13 +51,13 @@ use crate::error::SystemError;
 use crate::religion::{self, Deity, DharmaShift, ReligionLedger};
 use crate::system::{System, SystemContext};
 
-/// The registry id of the religion system.
+/// 宗教系统的注册表 id。
 pub const SYSTEM_ID: SystemId = SystemId::new(25);
 
-/// How often the faith is reviewed: every tick, so a death is seen on the day it happens.
+/// 信仰的复查频率：每 tick一次，因此死亡在发生当天就被看到。
 pub const CADENCE: Cadence = Cadence::EVERY_TICK;
 
-/// The declared metadata, kept in step with `docs/05-domain-runtime-contracts.md`.
+/// 声明的元数据，与 `docs/05-domain-runtime-contracts.md` 保持同步。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -72,28 +72,28 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// One full basis-point scale, for rolls compared against a `*_BP` probability.
+/// 一个完整的基点刻度，用于与 `*_BP` 概率比较的掷骰。
 const BP_SCALE: u32 = 10_000;
 
-/// The influence a brand new sect starts with, before the roll's spread is added.
+/// 全新教派起始的影响力，尚未加上掷骰的扩散量。
 ///
-/// The old engine's `20 + floor(rand * 15)`.
+/// 旧引擎的 `20 + floor(rand * 15)`。
 pub const FOUNDING_INFLUENCE_BASE: u8 = 20;
 
-/// The regional influence a brand new sect starts with, before the roll's spread is added.
+/// 全新教派起始的区域影响力，尚未加上掷骰的扩散量。
 ///
-/// The old engine's `25 + floor(rand * 15)`.
+/// 旧引擎的 `25 + floor(rand * 15)`。
 pub const FOUNDING_REGION_BASE: u8 = 25;
 
-/// How wide the founding roll's spread is.
+/// 创教掷骰的扩散宽度。
 pub const FOUNDING_SPREAD: i32 = 15;
 
-/// The religion system.
+/// 宗教系统。
 #[derive(Debug, Default, Clone, Copy)]
 pub struct ReligionSystem;
 
 impl ReligionSystem {
-    /// A new religion system.
+    /// 一个新的宗教系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -117,15 +117,15 @@ impl System for ReligionSystem {
         let year = crate::culture::year_of(cx.state, now);
         let days_per_year = u32::try_from(crate::culture::days_per_year(cx.state)).unwrap_or(0);
         if days_per_year == 0 {
-            // Without a calendar nothing here can be quoted per year, so nothing here is true.
+            // 没有历法，这里的一切都无法按年引用，因此这里的一切都不成立。
             return Ok(());
         }
         let ledger = religion::ledger(cx.state, now);
 
-        // Every rule in this module is quoted per local year, so the whole system works on the
-        // first tick of a local day and leaves the other twenty-three ticks alone. Without this
-        // gate a fifteen-per-cent chance a year is rolled once a tick and becomes a certainty
-        // before the first season is over.
+        // 本模块的每条规则都按当地年引用，因此整个系统只在当地日的
+        // 第一个 tick 工作，其余二十三个 tick 不动。没有这道门，
+        // 一年百分之十五的概率会每 tick 掷一次，在第一个季节结束前
+        // 就变成必然。
         if !crate::tick::is_first_tick_of_day(cx.state, now) {
             return Ok(());
         }
@@ -144,7 +144,7 @@ impl System for ReligionSystem {
     }
 }
 
-/// Resolve a fact kind, turning a naming failure into a system error.
+/// 解析事实种类，把命名失败转成系统错误。
 fn resolve(source: Result<KindId, world_domain::DomainError>) -> Result<KindId, SystemError> {
     source.map_err(|source| SystemError::InvalidChange {
         system: SYSTEM_ID,
@@ -152,7 +152,7 @@ fn resolve(source: Result<KindId, world_domain::DomainError>) -> Result<KindId, 
     })
 }
 
-/// Push one fact carrying `payload` about `subject`.
+/// 推送一条关于 `subject`、携带 `payload` 的事实。
 fn push(out: &mut ChangeSet, kind: &KindId, subject: EntityId, payload: Vec<u8>) {
     out.push(Mutation::AppendEvent {
         draft: EventDraft::new(kind.clone(), EventActor::System(SYSTEM_ID), subject)
@@ -160,7 +160,7 @@ fn push(out: &mut ChangeSet, kind: &KindId, subject: EntityId, payload: Vec<u8>)
     });
 }
 
-/// Draw one basis-point roll from `stream`, as the `i32` the rules take.
+/// 从 `stream` 抽取一次基点掷骰，返回规则使用的 `i32`。
 fn draw(stream: &mut world_rng::RngStream) -> Result<i32, SystemError> {
     let roll = stream
         .next_u32_below(BP_SCALE)
@@ -171,14 +171,14 @@ fn draw(stream: &mut world_rng::RngStream) -> Result<i32, SystemError> {
     Ok(i32::try_from(roll).unwrap_or(i32::MAX))
 }
 
-/// A starting influence: `base` plus the roll's spread, clamped to the module's scale.
+/// 起始影响力：`base` 加上掷骰的扩散量，夹取到模块刻度。
 fn spread(base: u8, roll: i32) -> u8 {
     let span = roll.rem_euclid(FOUNDING_SPREAD);
     let scaled = u8::try_from(span).unwrap_or(0);
     base.saturating_add(scaled).min(religion::MAX_INFLUENCE)
 }
 
-/// Turn the dharma era when the world's signal says so.
+/// 当世界的信号如此指示时轮转达摩纪元。
 fn write_dharma(
     cx: &SystemContext<'_>,
     ledger: &ReligionLedger,
@@ -197,9 +197,9 @@ fn write_dharma(
     let Some(next) = religion::dharma_transition(phase, signal) else {
         return;
     };
-    // The table is a function of (phase, signal) and never returns the phase it was given, so
-    // this cannot loop; the guard is here so a future table that returns the same phase does not
-    // narrate a turn that did not happen.
+    // 该表是 (phase, signal) 的函数，且从不返回传入的 phase，因此
+    // 这不会死循环；这道守卫是为了将来某张返回同一 phase 的表
+    // 不会叙写一次并未发生的轮转。
     if next == phase {
         return;
     }
@@ -207,7 +207,7 @@ fn write_dharma(
     push(out, kind, subject, shift.to_payload());
 }
 
-/// Let a region with a crowd found a faith, at most once per region per year.
+/// 让有人群的区域创立信仰，每区域每年至多一次。
 fn write_foundings(
     cx: &SystemContext<'_>,
     ledger: &ReligionLedger,
@@ -251,15 +251,15 @@ fn write_foundings(
             region_influence: spread(FOUNDING_REGION_BASE, region_roll),
             founded_day: day,
         };
-        // A founding is filed under the region it happened in: the region is the subject that
-        // pays for the faith, and it exists whether or not its founder is still alive.
+        // 创教归档在其发生的区域之下：区域才是为信仰
+        // 付出代价的主体，且无论其创立者是否还活着它都存在。
         push(out, kind, region, sect.to_payload());
         written = written.saturating_add(1);
     }
     Ok(())
 }
 
-/// Let an existing sect gain ground, at most once per sect per year.
+/// 让已有教派扩张势力，每教派每年至多一次。
 fn write_conversions(
     cx: &SystemContext<'_>,
     ledger: &ReligionLedger,
@@ -305,7 +305,7 @@ fn write_conversions(
     Ok(())
 }
 
-/// Narrate a conflict between two opposed, competitive sects, at most once per pair per year.
+/// 叙写两个对立且竞争的教派之间的冲突，每对每年至多一次。
 fn write_conflicts(
     cx: &SystemContext<'_>,
     ledger: &ReligionLedger,
@@ -319,13 +319,13 @@ fn write_conflicts(
         return;
     }
     for conflict in religion::conflict_candidates(cx.state, ledger, days_per_year, day, year) {
-        // A conflict is filed under the region the two compete in, which is the entity that can
-        // be fought over.
+        // 冲突归档在两个教派竞争所在的区域之下，那才是可以被争夺的
+        // 实体。
         push(out, kind, conflict.region, conflict.to_payload());
     }
 }
 
-/// Let a dead being ascend, if its standing and its sect's claim are enough.
+/// 若一个已死亡 bein 的 standing 与其教派的诉求足够，就让它升格。
 fn write_deifications(
     cx: &SystemContext<'_>,
     ledger: &ReligionLedger,
@@ -344,8 +344,8 @@ fn write_deifications(
         if written >= religion::MAX_DEITIES_PER_TICK {
             break;
         }
-        // Only the dead can be deified, and only once: the second half is the ledger's permanent
-        // deification map, so a restart cannot produce a second ascension of one ancestor.
+        // 只有死者可以神化，且只能一次：后半句正是账本中永久
+        // 神化映射的作用，因此重启无法让同一位先祖第二次升天。
         if being.alive || ledger.is_deified(being.id) {
             continue;
         }
@@ -511,8 +511,8 @@ mod tests {
 
     #[test]
     fn nothing_is_written_off_the_first_tick_of_a_day() {
-        // The day gate: a world at tick one is not the first tick of a day, so even a being
-        // that is certain to be deified stays a mortal.
+        // 日门：tick 为一的世界不是某一天的第一个 tick，因此即便
+        // 一个必定被神化的 being 也仍是凡人。
         let mut state = world(&[(1, 10_000, false)]);
         state.meta.tick = Tick::new(1);
         let system = ReligionSystem::new();
@@ -522,9 +522,9 @@ mod tests {
 
     #[test]
     fn only_the_first_tick_of_a_day_can_narrate_a_year_rule() {
-        // The day gate is the difference between "once a year" and "once a tick". The dharma arm
-        // is the deterministic one: a famine world with no recorded phase is certain to turn on
-        // its first opportunity, so where the fact appears says exactly where the gate is.
+        // 日门是“一年一次”与“每 tick一次”之间的区别。达摩分支
+        // 是确定性的那个：一个没有记录纪元的饥荒世界必定会在
+        // 第一个机会轮转，因此事实出现在何处恰好说明了门在哪里。
         let mut state = world(&[(1, 10_000, true)]);
         state.meta.clock.days_per_year = 360;
         let town = place(1);
@@ -536,7 +536,7 @@ mod tests {
             .food_stock = Grams::ZERO;
         let system = ReligionSystem::new();
 
-        // Tick one is not the first tick of its local day, so the year rule must not fire.
+        // tick 一不是其当地日的第一个 tick，因此年度规则不得触发。
         state.meta.tick = Tick::new(1);
         run_once(&mut state, &system);
         assert!(
@@ -544,7 +544,7 @@ mod tests {
             "a tick that is not the first of its day must narrate no year rule"
         );
 
-        // The first tick of the next day is the first opportunity, and it must take it.
+        // 次日第一个 tick 是第一个机会，且必须抓住它。
         state.meta.tick = Tick::new(TICKS_PER_DAY);
         run_once(&mut state, &system);
         assert_eq!(
@@ -553,7 +553,7 @@ mod tests {
             "the first tick of a day is where a year rule is allowed to fire"
         );
 
-        // Every other tick of the following days stays silent: the gate is a gate, not a hint.
+        // 之后各天的其他每个 tick 都保持沉默：门是门，不是提示。
         for _ in 0..(TICKS_PER_DAY * 3) {
             let before = facts(&state, religion::EVENT_KIND_DHARMA).len();
             let tick = state.meta.tick;
@@ -628,7 +628,7 @@ mod tests {
     #[test]
     fn a_conflict_pair_is_narrated_at_most_once_a_year() {
         let mut state = world(&[(1, 10_000, true)]);
-        // Two opposed sects, both strong in the same region.
+        // 两个对立的教派，都在同一区域内势力强大。
         for (sect_id, alignment) in [
             (7u64, religion::Alignment::Righteous),
             (9u64, religion::Alignment::Wicked),

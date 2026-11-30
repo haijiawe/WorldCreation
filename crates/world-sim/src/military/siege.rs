@@ -1,54 +1,54 @@
-//! Sieges: an assault on a defended place, folded from a battle fact (CAP-068).
+//! 围城：对设防之地的强攻，从一条 battle fact 折叠而来（CAP-068）。
 //!
-//! # The old engine, ported
+//! # 旧引擎的移植
 //!
-//! `military/MilitaryDetailEngine.ts` had `SIEGE_ATTACKER_RATIO = 1.5` (an attacker needs half
-//! again the defender's strength to take a place), `MAX_SIEGE_HISTORY = 100`, and a
-//! `siegeResult: "attacker_win" | "defender_win"` per record.
+//! `military/MilitaryDetailEngine.ts` 里曾有 `SIEGE_ATTACKER_RATIO = 1.5`（进攻方拿下该地需要守方
+//! 一倍半的力量）、`MAX_SIEGE_HISTORY = 100`，以及每条记录一个
+//! `siegeResult: "attacker_win" | "defender_win"`。
 //!
-//! # What this port keeps, and what it had to drop
+//! # 这次移植保留什么，又不得不舍弃什么
 //!
-//! Kept: the ratio rule, the two outcomes, and the history bound.
+//! 保留：比率规则、两种结局，以及历史条数上界。
 //!
-//! Dropped: **`controlledByFaction`**. [`crate::state::Location`] has no owner, so a siege cannot
-//! hand a place to anyone. What it can do — and does — is record that a place was assaulted, by
-//! whom, with what odds, and who held it; a reader who needs "who owns this place" has to ask the
-//! war log about the factions, not the place.
+//! 舍弃：**`controlledByFaction`**。[`crate::state::Location`] 没有归属者，因此围城无法
+//! 把一个地点交给任何人。它能做——也确实在做——的是记录某地遭到强攻、由谁
+//! 、以何等胜算、以及谁守住了它；需要“谁拥有这个地方”的读者必须去问
+//! 战争日志里的各派系，而不是地点本身。
 //!
-//! This module deliberately does not duplicate [`crate::military::war::Battle`]: a siege **is** a
-//! battle with `siege: true`. The siege view is a filtered projection of the battle fold, so there
-//! is one record of what happened and not two that can drift.
+//! 本模块刻意不复制 [`crate::military::war::Battle`]：围城**就是**
+//! 一条带 `siege: true` 的 battle。围城视图是 battle 折叠的过滤投影，因此
+//! 只存在一份事发记录，而不是两份会彼此漂移的记录。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! Pure functions over a [`crate::military::war::Battle`]; no clock, no randomness.
+//! 作用于 [`crate::military::war::Battle`] 的纯函数；无时钟、无随机。
 
 use world_domain::EntityId;
 
 use crate::military::SIEGE_ATTACKER_RATIO_BP;
 use crate::military::war::{Battle, WarLedger};
 
-/// Who held the place.
+/// 谁守住了该地。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum SiegeOutcome {
-    /// The attacker took it.
+    /// 进攻方拿下了它。
     #[default]
     AttackerWon = 0,
-    /// The defender held it.
+    /// 守方守住了它。
     DefenderWon = 1,
 }
 
 impl SiegeOutcome {
-    /// Every outcome, in code order.
+    /// 每一种结局，按代码顺序。
     pub const ALL: [Self; 2] = [Self::AttackerWon, Self::DefenderWon];
 
-    /// The stable numeric code.
+    /// 稳定的数值代码。
     #[must_use]
     pub const fn code(self) -> u8 {
         self as u8
     }
 
-    /// The outcome for a code, or `None` when the code is not one of the two.
+    /// 某个代码对应的结局；代码不是这两种之一时返回 `None`。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -58,7 +58,7 @@ impl SiegeOutcome {
         }
     }
 
-    /// The stable text name — the old engine's `siegeResult` strings.
+    /// 稳定的文本名——旧引擎的 `siegeResult` 字符串。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -68,11 +68,11 @@ impl SiegeOutcome {
     }
 }
 
-/// Whether an assault succeeds at the given rolled strengths.
+/// 在给定的掷定力量下强攻是否成功。
 ///
-/// The old rule, in integers: the attacker needs
-/// [`SIEGE_ATTACKER_RATIO_BP`] / `BP_SCALE` times the defender's field. The comparison is on the
-/// rolled strengths, not on the census, because that is what a battle is decided on.
+/// 旧规则，以整数表述：进攻方需要
+/// [`SIEGE_ATTACKER_RATIO_BP`] / `BP_SCALE` 倍于守方的力量。比较依据是
+/// 掷定后的力量，而不是人口普查，因为战斗正是由此决定的。
 #[must_use]
 pub fn succeeds(attacker: u32, defender: u32) -> bool {
     let lhs = u64::from(attacker)
@@ -82,32 +82,32 @@ pub fn succeeds(attacker: u32, defender: u32) -> bool {
     lhs > rhs
 }
 
-/// The attacker's requirement for a siege, as a strength figure.
+/// 进攻方发动围城所需的力量数值。
 #[must_use]
 pub fn requirement(defender: u32) -> u64 {
     u64::from(defender).saturating_mul(u64::try_from(SIEGE_ATTACKER_RATIO_BP).unwrap_or(15_000))
         / u64::try_from(crate::military::BP_SCALE).unwrap_or(10_000)
 }
 
-/// One siege, as a view over the battle that decided it.
+/// 一次围城，作为决定它的那场 battle 之上的视图。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Siege {
-    /// The pair, in identifier order.
+    /// 该对，按标识符顺序。
     pub pair: (EntityId, EntityId),
-    /// The local day.
+    /// 本地日。
     pub day: u32,
-    /// Who won.
+    /// 谁赢了。
     pub outcome: SiegeOutcome,
-    /// The attacker's rolled strength.
+    /// 进攻方掷定后的力量。
     pub attacker: u32,
-    /// The defender's rolled strength.
+    /// 守方掷定后的力量。
     pub defender: u32,
-    /// How many beings died.
+    /// 死了多少 being。
     pub casualties: u8,
 }
 
 impl Siege {
-    /// The siege a battle amounts to, or `None` when the battle was a field engagement.
+    /// 一场 battle 相当于的围城；若该 battle 是野战则返回 `None`。
     #[must_use]
     pub fn of(battle: &Battle) -> Option<Self> {
         if !battle.siege {
@@ -128,10 +128,10 @@ impl Siege {
         })
     }
 
-    /// Whether the assault reached the requirement.
+    /// 强攻是否达到了要求。
     ///
-    /// A siege record whose own columns do not re-derive is refused by
-    /// [`Siege::of`] callers in tests; this is the check.
+    /// 自身各列无法重新推导出来的围城记录会被
+    /// 测试中的 [`Siege::of`] 调用方拒绝；这就是那道检查。
     #[must_use]
     pub fn is_consistent(&self) -> bool {
         let expected = succeeds(self.attacker, self.defender);
@@ -139,26 +139,26 @@ impl Siege {
     }
 }
 
-/// A projection of every siege in the battle log.
+/// battle 日志中每一次围城的投影。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SiegeLedger {
     sieges: Vec<Siege>,
 }
 
 impl SiegeLedger {
-    /// Every siege the log still carries, oldest first.
+    /// 日志仍保留的每一次围城，最早的在前。
     #[must_use]
     pub fn sieges(&self) -> &[Siege] {
         &self.sieges
     }
 
-    /// How many sieges there are.
+    /// 围城的总数。
     #[must_use]
     pub fn count(&self) -> usize {
         self.sieges.len()
     }
 
-    /// How many an attacker took.
+    /// 进攻方拿下多少次。
     #[must_use]
     pub fn taken(&self) -> usize {
         self.sieges
@@ -167,7 +167,7 @@ impl SiegeLedger {
             .count()
     }
 
-    /// How many a defender held.
+    /// 守方守住多少次。
     #[must_use]
     pub fn held(&self) -> usize {
         self.sieges
@@ -176,7 +176,7 @@ impl SiegeLedger {
             .count()
     }
 
-    /// Every siege one faction attacked.
+    /// 某个派系攻击过的每一次围城。
     #[must_use]
     pub fn assaults_by(&self, faction: EntityId) -> Vec<&Siege> {
         let pair = faction;
@@ -187,7 +187,7 @@ impl SiegeLedger {
             .collect()
     }
 
-    /// The newest sieges, newest last, bounded by [`crate::military::war::MAX_BATTLES`].
+    /// 最新的若干次围城，最新的在最后，上界为 [`crate::military::war::MAX_BATTLES`]。
     #[must_use]
     pub fn fold(wars: &WarLedger) -> Self {
         let sieges = wars
@@ -237,7 +237,7 @@ mod tests {
 
     #[test]
     fn the_attacker_needs_half_again_the_defenders_field() {
-        // Exactly 1.5x is not enough: the rule is "strictly more than the ratio".
+        // 恰好 1.5 倍还不够：规则是“严格大于该比率”。
         assert!(!succeeds(1_500, 1_000));
         assert!(succeeds(1_501, 1_000));
         assert!(!succeeds(900, 1_000));
@@ -264,7 +264,7 @@ mod tests {
 
     #[test]
     fn a_siege_whose_columns_do_not_re_derive_is_inconsistent() {
-        // Claiming a win with less than the required ratio is an inconsistent record.
+        // 以低于所需比率的力量声称获胜，是一条自相矛盾的记录。
         let bogus = Siege {
             pair: pair_key(faction(1), faction(2)),
             day: 40,

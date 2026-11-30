@@ -1,0 +1,1 @@
+worldctl: could not submit the player command: INVALID_ARGUMENT [worldctl.command]: being: invalid EntityId: must be exactly 26 base32 characters

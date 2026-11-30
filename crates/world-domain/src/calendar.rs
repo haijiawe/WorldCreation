@@ -1,13 +1,11 @@
-//! World-local calendar projection: day length, time zone and epoch (CAP-017,
-//! `docs/05-domain-runtime-contracts.md` §2.2).
+//! 世界本地日历投影：日长、时区与纪元（CAP-017，
+//! `docs/05-domain-runtime-contracts.md` §2.2）。
 //!
-//! A [`Tick`] is the one authoritative clock of a world. Everything a reader sees — the local
-//! date, the hour, the year — is a *projection* of that tick, never a second source of truth.
-//! [`WorldClock`] is that projection for one world: pure configuration plus integer
-//! arithmetic, so the same `(clock, tick)` pair prints the same local date-time on every
-//! platform and in every replay.
+//! [`Tick`] 是世界唯一的权威时钟。读者看到的一切——本地日期、小时、年份——都是该 tick 的
+//! *投影*，绝不是第二个真相来源。[`WorldClock`] 就是一个世界的这种投影：纯配置加整数运算，
+//! 因此同一对 `(clock, tick)` 在每个平台、每次重放中都会打印出相同的本地日期时间。
 //!
-//! # The projection
+//! # 投影
 //!
 //! ```text
 //! local_tick     = world_tick + time_zone_offset_ticks
@@ -20,194 +18,176 @@
 //! hour, minute, second = seconds_of_day split by 3600 and 60
 //! ```
 //!
-//! The zone offset is applied *before* the epoch subtraction, so the epoch, the year
-//! numbering and the hour all live in one coordinate system: the local wall clock. A world
-//! whose tick 0 is local epoch midnight therefore sets `epoch_start_tick ==
-//! time_zone_offset_ticks`; a world west of its reference meridian starts its local calendar
-//! a few hours after tick 0, and ticks before that are rejected as "before the epoch" rather
-//! than silently wrapping into a previous year.
+//! 时区偏移在*减去纪元之前*应用，因此纪元、年份编号与小时都处于同一个坐标系：本地墙钟。
+//! 一个 tick 0 就是本地纪元午夜的世界，会设置 `epoch_start_tick ==
+//! time_zone_offset_ticks`；位于参考经线以西的世界，其本地日历从 tick 0 之后几小时才开始，
+//! 之前的 tick 会被当作“纪元之前”拒绝，而不是静默回绕到上一年。
 //!
-//! # Two divisibility rules, enforced instead of rounded
+//! # 两条整除规则：拒绝而不是舍入
 //!
-//! 1. `ticks_per_hour` must divide [`SECONDS_PER_HOUR`] exactly. A tick must be a whole
-//!    number of seconds, otherwise the `second` field would have to truncate and
-//!    `local_datetime_to_tick(tick_to_local_datetime(t))` would stop returning `t`.
-//! 2. `day_length_ticks` must be a whole number of hours
-//!    (`day_length_ticks % ticks_per_hour == 0`), and the resulting local day must fit the
-//!    `u8` hour field (at most 255 local hours).
+//! 1. `ticks_per_hour` 必须整除 [`SECONDS_PER_HOUR`]。一个 tick 必须是整数秒，
+//!    否则 `second` 字段只能截断，`local_datetime_to_tick(tick_to_local_datetime(t))`
+//!    也就不再返回 `t`。
+//! 2. `day_length_ticks` 必须是整小时数（`day_length_ticks % ticks_per_hour == 0`），
+//!    且得到的本地日长必须放得进 `u8` 的 `hour` 字段（最多 255 本地小时）。
 //!
-//! Both are *rejections*, not roundings: the clock is configuration, and a configuration that
-//! cannot be projected exactly is a content bug, not something to repair silently.
+//! 两条规则都是*拒绝*而非舍入：时钟是配置，无法精确投影的配置属于内容缺陷，
+//! 不是可以静默修复的东西。
 //!
-//! > Note against the job specification, which names `ticks_per_hour * 24` as the day-length
-//! > divisor: that would pin every local day to a whole multiple of 24 earth hours and thereby
-//! > forbid the case this capability exists for — the old engine carries a 40-hour day and
-//! > allows `hour` up to 39 (`timeSync.ts` `toLocal`). The implemented rule is therefore the
-//! > tighter "whole number of hours per day", with 24 kept only as the earth reference day in
-//! > the prose and in [`SECONDS_PER_HOUR`]. See [`WorldClock::validate`].
+//! > 对照 job 规范：规范把 `ticks_per_hour * 24` 命名为日长除数，这会把每个本地日
+//! > 钉死为 24 个地球小时的整数倍，从而禁止本能力要支持的情形——旧引擎有 40 小时的一天，
+//! > 允许 `hour` 最大到 39（`timeSync.ts` 的 `toLocal`）。因此实现的规则更严格：
+//! > “每天必须是整小时数”，24 只在叙述文字和 [`SECONDS_PER_HOUR`] 中作为地球参考日保留。
+//! > 见 [`WorldClock::validate`]。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No floating point, no `Instant`, no `SystemTime`, no locale, no map iteration: every
-//! intermediate is an `i128`/`u64` integer, every fallible arithmetic step is `checked_*`, and
-//! every failure is a [`CalendarError`] instead of a panic. A tick whose projected year or
-//! sub-day value does not fit its field is rejected, never truncated. Converting with an
-//! invalid clock returns [`CalendarError::InvalidClock`] instead of dividing by zero.
+//! 不用浮点、不用 `Instant`、不用 `SystemTime`、不用区域设置、不用映射遍历：
+//! 每个中间量都是 `i128`/`u64` 整数，每个可能失败的算术步骤都是 `checked_*`，
+//! 每个失败都返回 [`CalendarError`] 而不是 panic。某 tick 投影出的年份或日内值放不进字段时，
+//! 会被拒绝而非截断。用无效时钟转换会返回 [`CalendarError::InvalidClock`]，而不是除以零。
 
 use crate::Tick;
 
-/// Seconds in one hour: the base for the `hour`/`minute`/`second` split.
+/// 一小时中的秒数：`hour`/`minute`/`second` 拆分的基础。
 ///
-/// A [`WorldClock`] must have a `ticks_per_hour` that divides this value exactly, so that one
-/// tick is always a whole number of seconds.
+/// [`WorldClock`] 的 `ticks_per_hour` 必须整除该值，以保证一个 tick 总是整数秒。
 pub const SECONDS_PER_HOUR: u64 = 3_600;
 
-/// Seconds in one minute.
+/// 一分钟中的秒数。
 const SECONDS_PER_MINUTE: u64 = 60;
 
-/// Minutes in one hour.
+/// 一小时中的分钟数。
 const MINUTES_PER_HOUR: u64 = 60;
 
-/// Local calendar configuration of one world: day length, year length, epoch and zone.
+/// 一个世界的本地日历配置：日长、年长、纪元与时区。
 ///
-/// The struct is plain data so it can be generated, stored in a snapshot and compared byte for
-/// byte. It carries no behaviour and no cached derived values: every conversion recomputes
-/// from these fields and calls [`WorldClock::validate`] first, so a clock that was edited
-/// after construction can never be used with stale derived state.
+/// 该结构体是纯数据，可生成、可存入快照、可逐字节比较。它不带行为，也不缓存派生值：
+/// 每次转换都从这些字段重新计算，并先调用 [`WorldClock::validate`]，
+/// 因此构造后被改动的时钟绝不可能带着过期的派生状态被使用。
 ///
-/// Fields are public because this is a configuration record, not an invariant-bearing type:
-/// [`WorldClock::validate`] is the single gate, and every conversion goes through it.
+/// 字段是公有的，因为这是一份配置记录，而不是承载不变量的类型：
+/// [`WorldClock::validate`] 是唯一的关口，每次转换都经过它。
 ///
-/// Serialisation goes through `serde` with the declaration order above; `epoch_name` is an
-/// owned `String` so the record deserialises without a lifetime (it is display data, never a
-/// decision input, and is excluded from any cross-boundary identity).
+/// 序列化通过 `serde` 按上述声明顺序进行；`epoch_name` 是自有 `String`，
+/// 因此该记录无需生命周期即可反序列化（它只是展示数据，绝不作为决策输入，
+/// 也被排除在任何跨边界身份之外）。
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct WorldClock {
-    /// Length of one local day, in ticks.
+    /// 一个本地日的长度，以 tick 计。
     ///
-    /// Must be a positive whole number of hours on this clock
-    /// (`day_length_ticks % ticks_per_hour == 0`) and at most 255 local hours.
+    /// 在该时钟上必须是正的整小时数（`day_length_ticks % ticks_per_hour == 0`），
+    /// 且最多 255 个本地小时。
     pub day_length_ticks: u32,
 
-    /// Ticks in one local hour.
+    /// 一个本地小时中的 tick 数。
     ///
-    /// Must be positive and divide [`SECONDS_PER_HOUR`] exactly, for example `1` (one tick is
-    /// one hour), `60` (one tick is one minute) or `3_600` (one tick is one second).
+    /// 必须为正且整除 [`SECONDS_PER_HOUR`]，例如 `1`（一个 tick 是一小时）、
+    /// `60`（一个 tick 是一分钟）或 `3_600`（一个 tick 是一秒）。
     pub ticks_per_hour: u32,
 
-    /// Days in one local year.
+    /// 一个本地年中的天数。
     ///
-    /// Must be positive. There is no leap rule: a world that needs one either uses a larger
-    /// `days_per_year` or splits years in its narrative layer, because a calendar with two
-    /// different year lengths is a second time origin.
+    /// 必须为正。没有闰年规则：需要闰年的世界要么增大 `days_per_year`，
+    /// 要么在叙事层拆分年份，因为具有两种年长的日历就是第二个时间原点。
     pub days_per_year: u16,
 
-    /// Display name of the epoch, for example `"Age of Ash"`.
+    /// 纪元的显示名称，例如 `"Age of Ash"`。
     ///
-    /// Free text: it is never parsed, compared or used in an arithmetic decision.
+    /// 自由文本：永不解析、永不比较，也不参与任何算术决策。
     pub epoch_name: String,
 
-    /// Local tick at which year 1, day 0, hour 0 begins.
+    /// 第 1 年第 0 天第 0 小时开始的本地 tick。
     ///
-    /// Expressed in *local* ticks, that is after `time_zone_offset_ticks` has been applied, so
-    /// the epoch and the projection share one origin. A world whose tick 0 is local epoch
-    /// midnight sets this to the same value as `time_zone_offset_ticks` (usually
-    /// [`Tick::ZERO`] for a zero offset).
+    /// 以*本地* tick 表示，即已应用 `time_zone_offset_ticks` 之后的值，
+    /// 这样纪元与投影共享同一个原点。tick 0 即本地纪元午夜的世界，
+    /// 把该值设为与 `time_zone_offset_ticks` 相同（零偏移时通常是 [`Tick::ZERO`]）。
     pub epoch_start_tick: Tick,
 
-    /// Offset from world ticks to local ticks; negative for zones west of the reference.
+    /// 从世界 tick 到本地 tick 的偏移；位于参考经线以西的时区为负数。
     ///
-    /// The offset is a plain tick count, not a time-zone database lookup: deterministic replay
-    /// must not depend on the host's zone rules or on daylight-saving transitions.
+    /// 偏移是普通的 tick 计数，而非时区数据库查询：确定性重放不得依赖宿主的时区规则
+    /// 或夏令时切换。
     pub time_zone_offset_ticks: i32,
 }
 
-/// A world-local calendar coordinate derived from a [`Tick`].
+/// 从 [`Tick`] 推导出的世界本地日历坐标。
 ///
-/// All fields are integers and relative to the owning [`WorldClock`]: `year` starts at 1,
-/// `day_of_year` starts at 0, and `hour`/`minute`/`second` are local wall-clock fields. This is
-/// display and narrative data derived from the authoritative tick — it is never written back
-/// as a second clock.
+/// 所有字段都是整数，且相对于所属的 [`WorldClock`]：`year` 从 1 开始，`day_of_year` 从 0 开始，
+/// `hour`/`minute`/`second` 是本地墙钟字段。这是从权威 tick 推导出的展示与叙事数据——
+/// 绝不会被写回为第二个时钟。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct LocalDateTime {
-    /// Local year, starting at 1 for the epoch's first year.
+    /// 本地年份，纪元第一年为 1。
     pub year: u32,
 
-    /// Day within the local year, starting at 0.
+    /// 本地年内的第几天，从 0 开始。
     pub day_of_year: u16,
 
-    /// Local hour of day, in `0..hours_per_day` (the field is a `u8`, so at most 255).
+    /// 本地一天中的小时，范围 `0..hours_per_day`（字段是 `u8`，所以最多 255）。
     pub hour: u8,
 
-    /// Local minute of hour, in `0..60`.
+    /// 本地一小时中的分钟，范围 `0..60`。
     pub minute: u8,
 
-    /// Local second of minute, in `0..60`. A `u16` keeps room for clocks whose sub-minute
-    /// resolution is coarser than the earth second without ever exceeding it.
+    /// 本地一分钟中的秒，范围 `0..60`。用 `u16` 为亚分钟分辨率粗于地球秒的时钟留出空间，
+    /// 同时不会超过该范围。
     pub second: u16,
 
-    /// Whether this instant is exactly the epoch's first instant.
+    /// 该时刻是否恰好是纪元的第一个瞬间。
     ///
-    /// Only the first instant of the epoch is a boundary; the first instant of every later
-    /// year is a plain year rollover.
+    /// 只有纪元的第一个瞬间是边界；之后每一年的第一瞬间只是普通的年份翻转。
     pub is_epoch_boundary: bool,
 }
 
-/// Why a tick could not be projected onto a [`WorldClock`], or a local date-time could not be
-/// turned back into a tick.
+/// 某个 tick 为何无法投影到 [`WorldClock`] 上，或某个本地日期时间为何无法转回 tick。
 ///
-/// Every variant is explicit and machine-matchable: nothing is clamped, and no failure is
-/// reported as a silent zero.
+/// 每个变体都显式且可机器匹配：不做裁剪，也没有任何失败被静默报告为零。
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CalendarError {
-    /// The clock itself is unusable: a zero length or a day/hour resolution that cannot be
-    /// projected exactly.
+    /// 时钟本身不可用：长度为零，或日/小时分辨率无法精确投影。
     #[error("invalid world clock field '{field}': {reason}")]
     InvalidClock {
-        /// Name of the rejected field, for example `"day_length_ticks"`.
+        /// 被拒绝字段的名称，例如 `"day_length_ticks"`。
         field: &'static str,
-        /// Why the value was rejected.
+        /// 该值被拒绝的原因。
         reason: &'static str,
     },
 
-    /// The tick (or its projected local tick) is outside the representable calendar range:
-    /// before the epoch, or a year that does not fit [`LocalDateTime::year`].
+    /// 该 tick（或其投影出的本地 tick）超出可表示的日历范围：早于纪元，
+    /// 或年份放不进 [`LocalDateTime::year`]。
     #[error("local tick {local_tick} is outside the representable calendar range")]
     TickOutOfRange {
-        /// The local tick after the zone offset was applied, as an `i128` so that a shifted
-        /// value is reported exactly even when it is negative.
+        /// 应用时区偏移后的本地 tick，用 `i128` 表示，以便即使为负数也能精确上报。
         local_tick: i128,
     },
 
-    /// A local date-time field is impossible on this clock, or the value does not land on a
-    /// tick boundary and therefore has no exact tick.
+    /// 某个本地日期时间字段在该时钟上不可能出现，或该值不落在 tick 边界上，
+    /// 因此没有精确的 tick。
     #[error("local datetime field '{field}' value {value} is not representable on this clock")]
     NotRepresentable {
-        /// Name of the rejected field, for example `"hour"` or `"time_of_day"`.
+        /// 被拒绝字段的名称，例如 `"hour"` 或 `"time_of_day"`。
         field: &'static str,
-        /// The rejected value: a field value, or seconds-of-day for `"time_of_day"`.
+        /// 被拒绝的值：字段值，或对 `"time_of_day"` 而言是一天中的秒数。
         value: i128,
     },
 }
 
 impl WorldClock {
-    /// Check that this clock can be projected exactly.
+    /// 检查该时钟能否被精确投影。
     ///
     /// # Errors
     ///
-    /// Returns [`CalendarError::InvalidClock`] naming the offending field when:
+    /// 在以下情况返回 [`CalendarError::InvalidClock`] 并指出出错字段：
     ///
-    /// - `day_length_ticks` is zero, is not a whole number of hours
-    ///   (`day_length_ticks % ticks_per_hour != 0`), or implies more than 255 local hours in a
-    ///   day (the `hour` field is a `u8`);
-    /// - `ticks_per_hour` is zero, or does not divide [`SECONDS_PER_HOUR`], because one tick
-    ///   would then be a fractional number of seconds and the `second` field could not be
-    ///   exact;
-    /// - `days_per_year` is zero.
+    /// - `day_length_ticks` 为零、不是整小时数（`day_length_ticks % ticks_per_hour != 0`），
+    ///   或意味着一天超过 255 个本地小时（`hour` 字段是 `u8`）；
+    /// - `ticks_per_hour` 为零，或不整除 [`SECONDS_PER_HOUR`]，因为那样一个 tick
+    ///   将是小数秒，`second` 字段无法精确；
+    /// - `days_per_year` 为零。
     ///
-    /// Both divisibility rules are rejections rather than roundings; the module documentation
-    /// explains why the job's `ticks_per_hour * 24` divisor was tightened to
-    /// `ticks_per_hour`.
+    /// 两条整除规则都是拒绝而非舍入；模块文档解释了为何把 job 中的 `ticks_per_hour * 24`
+    /// 除数收紧为 `ticks_per_hour`。
     pub fn validate(&self) -> Result<(), CalendarError> {
         if self.day_length_ticks == 0 {
             return Err(CalendarError::InvalidClock {
@@ -250,21 +230,21 @@ impl WorldClock {
         Ok(())
     }
 
-    /// Local hours in one day, for example `40` on a slow-rotating world.
+    /// 一天中的本地小时数，例如慢自转世界上的 `40`。
     ///
     /// # Errors
     ///
-    /// Returns [`CalendarError::InvalidClock`] for an invalid clock.
+    /// 时钟无效时返回 [`CalendarError::InvalidClock`]。
     pub fn hours_per_day(&self) -> Result<u32, CalendarError> {
         self.validate()?;
         Ok(self.day_length_ticks / self.ticks_per_hour)
     }
 
-    /// Seconds in one local day.
+    /// 一个本地日中的秒数。
     ///
     /// # Errors
     ///
-    /// Returns [`CalendarError::InvalidClock`] for an invalid clock.
+    /// 时钟无效时返回 [`CalendarError::InvalidClock`]。
     pub fn seconds_per_day(&self) -> Result<u64, CalendarError> {
         self.validate()?;
         let seconds = u64::from(self.day_length_ticks)
@@ -276,13 +256,13 @@ impl WorldClock {
         Ok(seconds)
     }
 
-    /// Project a world tick onto the local calendar.
+    /// 把一个世界 tick 投影到本地日历上。
     ///
     /// # Errors
     ///
-    /// - [`CalendarError::InvalidClock`] when the clock fails [`Self::validate`];
-    /// - [`CalendarError::TickOutOfRange`] when the tick's local projection is before the
-    ///   epoch, or its year does not fit a `u32`.
+    /// - 时钟未通过 [`Self::validate`] 时返回 [`CalendarError::InvalidClock`]；
+    /// - 该 tick 的本地投影早于纪元，或其年份放不进 `u32` 时，返回
+    ///   [`CalendarError::TickOutOfRange`]。
     pub fn tick_to_local_datetime(&self, tick: Tick) -> Result<LocalDateTime, CalendarError> {
         self.validate()?;
         let local_tick = i128::from(tick.get()) + i128::from(self.time_zone_offset_ticks);
@@ -331,21 +311,18 @@ impl WorldClock {
         })
     }
 
-    /// Turn a local calendar coordinate back into the world tick it denotes.
+    /// 把一个本地日历坐标转回它所表示的世界 tick。
     ///
-    /// This is the inverse of [`Self::tick_to_local_datetime`] on every value that conversion
-    /// produces. A local time that does not land on a tick boundary (for example minute 30 on
-    /// a clock whose tick is a whole hour) has no exact tick and is rejected rather than
-    /// rounded.
+    /// 对 [`Self::tick_to_local_datetime`] 产生的每个值，这都是其逆操作。
+    /// 不落在 tick 边界上的本地时间（例如一个 tick 为整小时的时钟上的 30 分）没有精确 tick，
+    /// 会被拒绝而不是舍入。
     ///
     /// # Errors
     ///
-    /// - [`CalendarError::InvalidClock`] when the clock fails [`Self::validate`];
-    /// - [`CalendarError::NotRepresentable`] when `year` is 0, `day_of_year`, `hour`,
-    ///   `minute` or `second` is outside its range, or the time of day does not land on a
-    ///   tick;
-    /// - [`CalendarError::TickOutOfRange`] when the resulting world tick is negative or does
-    ///   not fit a `u64`.
+    /// - 时钟未通过 [`Self::validate`] 时返回 [`CalendarError::InvalidClock`]；
+    /// - `year` 为 0，`day_of_year`、`hour`、`minute` 或 `second` 越界，
+    ///   或该时刻不落在 tick 上时，返回 [`CalendarError::NotRepresentable`]；
+    /// - 得到的世界 tick 为负数或放不进 `u64` 时，返回 [`CalendarError::TickOutOfRange`]。
     pub fn local_datetime_to_tick(&self, local: LocalDateTime) -> Result<Tick, CalendarError> {
         self.validate()?;
         if local.year == 0 {
@@ -418,23 +395,20 @@ impl WorldClock {
         Ok(Tick::new(world_tick))
     }
 
-    /// Signed number of local *day boundaries* crossed going from `a` to `b`.
+    /// 从 `a` 到 `b` 跨过的本地*日边界*的有符号数量。
     ///
-    /// The result is the difference of the two local day numbers (Euclidean floor, so it is
-    /// negative when `b` is earlier), which means a partial day does not round up: from the
-    /// first instant of day 0 to an instant three days and one hour later is `3`, and the
-    /// reverse is `-3`. Ticks before the epoch are allowed here — they simply have negative
-    /// local day numbers — because comparing two ticks never needs the calendar to be
-    /// representable.
+    /// 结果是两个本地日号之差（欧几里得向下取整，因此 `b` 更早时为负数），
+    /// 这意味着不完整的天数不会进位：从第 0 天的第一瞬间到三天零一小时之后是 `3`，
+    /// 反向则是 `-3`。这里允许纪元之前的 tick——它们的本地日号只是负数——
+    /// 因为比较两个 tick 从不需要日历可表示。
     ///
-    /// Returns a [`Result`] rather than a bare `i64`: a clock with a zero `day_length_ticks`
-    /// would otherwise divide by zero, and that failure must be reported, not panicked. A span
-    /// wider than `i64` days saturates, which only a zero-length-ish day and a tick span of
-    /// billions of years could produce.
+    /// 返回 [`Result`] 而非裸 `i64`：否则 `day_length_ticks` 为零的时钟会除以零，
+    /// 而该失败必须被报告而不是 panic。超过 `i64` 天范围的跨度会饱和，
+    /// 只有近乎零长的天加上数十亿年的 tick 跨度才可能产生这种情况。
     ///
     /// # Errors
     ///
-    /// Returns [`CalendarError::InvalidClock`] when the clock fails [`Self::validate`].
+    /// 时钟未通过 [`Self::validate`] 时返回 [`CalendarError::InvalidClock`]。
     pub fn days_between(&self, a: Tick, b: Tick) -> Result<i64, CalendarError> {
         self.validate()?;
         let day_length = i128::from(self.day_length_ticks);
@@ -452,10 +426,10 @@ impl WorldClock {
         )
     }
 
-    /// Ticks in one second on this clock; at least one for a valid clock.
+    /// 该时钟上一秒中的 tick 数；有效时钟至少为 1。
     ///
-    /// A private helper: it divides by `ticks_per_hour` and must therefore only be called
-    /// after [`Self::validate`] succeeded.
+    /// 私有辅助函数：它用 `ticks_per_hour` 做除数，因此只能在 [`Self::validate`]
+    /// 成功之后调用。
     fn seconds_per_tick(&self) -> u64 {
         SECONDS_PER_HOUR / u64::from(self.ticks_per_hour)
     }
@@ -465,7 +439,7 @@ impl WorldClock {
 mod tests {
     use super::*;
 
-    /// One tick = one second, 24-hour days, 365-day years, epoch at world tick 0, zone UTC.
+    /// 一个 tick 等于一秒，一天 24 小时，一年 365 天，纪元在世界 tick 0，时区 UTC。
     fn earth() -> WorldClock {
         WorldClock {
             day_length_ticks: 86_400,
@@ -566,7 +540,7 @@ mod tests {
             "a later year rollover is not the epoch"
         );
 
-        // A 365-day year rolls over one day earlier, so the extra day is genuinely the leap day.
+        // 365 天的年提前一天翻转，因此多出来的那一天确实是闰日。
         let common = earth();
         let rollover = common
             .tick_to_local_datetime(Tick::new(31_536_000))
@@ -595,7 +569,7 @@ mod tests {
             .expect("one hour later is representable");
         assert_eq!(one_hour_later.hour, 1);
 
-        // With the epoch at local zero, the offset alone moves the wall clock forward.
+        // 纪元在本地零点时，仅靠偏移就能把墙钟往前推。
         let mut unshifted = earth();
         unshifted.time_zone_offset_ticks = 8 * 3_600;
         let eight = unshifted
@@ -812,14 +786,14 @@ mod tests {
             ),
             "a year of about 5.8e11 does not fit the u32 year field"
         );
-        // The neighbours of the bound must fail cleanly too, never panic.
+        // 边界邻近值也必须干净地失败，绝不能 panic。
         assert!(
             clock
                 .tick_to_local_datetime(Tick::new(u64::MAX - 86_400))
                 .is_err()
         );
 
-        // A clock with long years can project the same tick, because the year still fits.
+        // 年长的时钟仍能投影同一个 tick，因为年份仍然放得下。
         let mut wide = earth();
         wide.days_per_year = 60_000;
         let year = wide
@@ -827,7 +801,7 @@ mod tests {
             .expect("a 60000-day year keeps the year inside u32");
         assert!(year.year > 3_000_000_000);
 
-        // The reverse direction reports an unrepresentable tick instead of wrapping.
+        // 反方向会报告无法表示的 tick，而不是回绕。
         let overflow = LocalDateTime {
             year: u32::MAX,
             day_of_year: 59_999,
@@ -873,7 +847,7 @@ mod tests {
             );
         }
 
-        // A shifted clock round-trips too: the offset cancels in the reverse conversion.
+        // 带偏移的时钟同样能往返：偏移在反向转换中相互抵消。
         let mut shifted = earth();
         shifted.time_zone_offset_ticks = 5 * 3_600;
         shifted.epoch_start_tick = Tick::new(5 * 3_600);
@@ -946,7 +920,7 @@ mod tests {
             "the sign must follow the argument order"
         );
 
-        // Across a year boundary the sign still follows the direction of travel.
+        // 跨越年边界时，符号依然遵循行进方向。
         assert_eq!(
             clock.days_between(Tick::new(31_535_999), Tick::new(31_536_000)),
             Ok(1)
@@ -956,7 +930,7 @@ mod tests {
             Ok(-1)
         );
 
-        // Ticks before the epoch have negative local day numbers but stay correctly ordered.
+        // 纪元之前的 tick 本地日号为负，但仍保持正确顺序。
         let mut before = earth();
         before.epoch_start_tick = Tick::new(10 * 86_400);
         assert_eq!(
@@ -968,7 +942,7 @@ mod tests {
             Ok(-2)
         );
 
-        // The zone offset shifts both ends into local ticks, so it cannot skew the difference.
+        // 时区偏移把两端都平移为本地 tick，因此不会使差值失真。
         let mut shifted = earth();
         shifted.time_zone_offset_ticks = 8 * 3_600;
         shifted.epoch_start_tick = Tick::new(8 * 3_600);

@@ -1,16 +1,13 @@
-//! Tests for [`model_client::integrity`] — the CAP-111 file-verification half.
+//! [`model_client::integrity`] 的测试 —— CAP-111 中负责文件校验的那一半。
 //!
-//! Every fixture here is bytes this test wrote itself under
-//! `std::env::temp_dir()`: nothing is downloaded, nothing under
-//! `apps/desktop/models/` is touched, and each scratch directory is removed on
-//! drop. The digests are hardcoded known answers rather than values the code
-//! under test produced, so a bug that changes the hash cannot agree with itself
-//! and pass.
+//! 这里的每个 fixture 都是本测试自己在 `std::env::temp_dir()` 下写入的字节：
+//! 不下载任何内容，不触碰 `apps/desktop/models/` 下的任何东西，每个临时目录在
+//! drop 时都会被删除。摘要都是硬编码的已知答案，而不是被测代码自己产出的值，
+//! 这样即便某个 bug 改变了哈希，它也无法自洽地蒙混过关。
 //!
-//! The one test that reads a real model file is `#[ignore]`d and takes its path
-//! from `WC_MODEL_FILE`; it exists so the streaming path can be measured on a
-//! real 500 MiB GGUF without making the gate depend on a file that only exists
-//! on this machine.
+//! 唯一读取真实模型文件的测试带有 `#[ignore]`，其路径取自 `WC_MODEL_FILE`；
+//! 它存在的意义是让流式路径能在真实的 500 MiB GGUF 上被测量，同时又不让门禁
+//! 依赖一个只存在于本机的文件。
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -23,21 +20,21 @@ use model_client::integrity::{
     IntegrityError, ModelFileStatus, check_disk_space, hash_file_sha256, verify_model_file,
 };
 
-/// SHA-256 of the empty input, from FIPS 180-4 test vectors.
+/// 空输入的 SHA-256，取自 FIPS 180-4 测试向量。
 const EMPTY_SHA256: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
-/// SHA-256 of the ASCII bytes `abc`, the classic one-block vector.
+/// ASCII 字节 `abc` 的 SHA-256，即经典的单块测试向量。
 const ABC_SHA256: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
-/// SHA-256 of 3 MiB of `(index % 251) as u8`, computed outside this crate with
-/// an independent `sha2` build (see `jobs/JOB-0016-model-integrity`).
+/// 3 MiB 的 `(index % 251) as u8` 的 SHA-256，在本 crate 之外用独立的
+/// `sha2` 构建算出（见 `jobs/JOB-0016-model-integrity`）。
 const PATTERN_3MIB_SHA256: &str =
     "a1feacf0d812ba4d0b0e463ed45bbd583cea1de55c54693116754b30b5794745";
-/// SHA-256 of only the *first* 1 MiB of that same pattern. Deliberately present
-/// so the "the stream stopped early" failure has a name: a 3 MiB file hashing to
-/// this value means the read loop quit after one buffer.
+/// 同一模式仅 *前* 1 MiB 的 SHA-256。特意保留，
+/// 是为了让“流提前停止”这种失败有个明确的名字：一个 3 MiB 的文件若哈希成
+/// 这个值，就说明读取循环读了一个缓冲区之后就退出了。
 const PATTERN_FIRST_1MIB_SHA256: &str =
     "631b84027d6b9e52b539c4e8373622d23032dfadc64d60af87339c9037e4f769";
 
-/// A directory under the system temp dir that removes itself.
+/// 系统临时目录下会自动删除自身的目录。
 struct Scratch {
     dir: PathBuf,
 }
@@ -60,14 +57,14 @@ impl Scratch {
         self.dir.join(name)
     }
 
-    /// Writes `bytes` and returns the path.
+    /// 写入 `bytes` 并返回路径。
     fn write(&self, name: &str, bytes: &[u8]) -> PathBuf {
         let path = self.path(name);
         fs::write(&path, bytes).expect("the fixture can be written");
         path
     }
 
-    /// The repeating byte pattern used for the multi-buffer tests.
+    /// 多缓冲区测试所使用的重复字节模式。
     fn write_pattern(&self, name: &str, len: usize) -> PathBuf {
         let bytes: Vec<u8> = (0..len).map(|index| (index % 251) as u8).collect();
         self.write(name, &bytes)
@@ -76,9 +73,9 @@ impl Scratch {
 
 impl Drop for Scratch {
     fn drop(&mut self) {
-        // Windows will refuse to remove a directory while a handle is open, and
-        // the exclusive-lock fixture keeps one open until its scope ends; a few
-        // retries make the cleanup robust without hiding a real failure.
+        // Windows 在有句柄打开时会拒绝删除目录，而独占锁的 fixture
+        // 会一直保持一个句柄打开直到其作用域结束；重试几次
+        // 能让清理更稳健，同时又不会掩盖真正的失败。
         for _ in 0..5 {
             if fs::remove_dir_all(&self.dir).is_ok() {
                 return;
@@ -280,8 +277,8 @@ fn a_directory_is_not_a_model_file() {
     assert_eq!(hash_error.wire_code(), CODE_NOT_A_FILE);
 }
 
-/// The one failure mode that needs an operating-system refusal rather than a
-/// wrong file: another handle holding the file exclusively.
+/// 唯一需要操作系统拒绝（而非文件内容错误）的失败模式：
+/// 另一个句柄以独占方式持有该文件。
 #[cfg(windows)]
 #[test]
 fn a_file_that_cannot_be_opened_is_a_read_failure() {
@@ -289,24 +286,24 @@ fn a_file_that_cannot_be_opened_is_a_read_failure() {
 
     let scratch = Scratch::new("read-failed");
     let path = scratch.write("model.gguf", b"abc");
-    // Share mode 0 means nobody else may open this file while the handle lives,
-    // so the verification's own `File::open` gets ERROR_SHARING_VIOLATION.
+    // 共享模式为 0 意味着句柄存活期间其他任何一方都不得打开该文件，
+    // 因此校验自己的 `File::open` 会得到 ERROR_SHARING_VIOLATION。
     let exclusive = fs::OpenOptions::new()
         .read(true)
         .share_mode(0)
         .open(&path)
         .expect("the exclusive lock can be taken");
 
-    // A digest expectation is required to force the open: a size-only check
-    // answers from metadata and never opens the file at all.
+    // 必须给出摘要期望才会强制打开文件：仅检查大小的做法
+    // 直接从元数据作答，根本不会打开文件。
     let error = verify_model_file(&path, &ExpectedModelFile::of_size_and_sha256(3, ABC_SHA256))
         .expect_err("a file nobody else may open cannot be hashed");
     assert_eq!(error.wire_code(), CODE_READ_FAILED);
     assert!(matches!(error, IntegrityError::ReadFailed { .. }));
 
     drop(exclusive);
-    // And with the lock gone the same check succeeds, which proves the fixture
-    // was about the lock and not about the path.
+    // 锁释放后同一个检查又能成功，这证明该 fixture 的问题在于锁
+    // 而不在于路径。
     let report = verify_model_file(&path, &ExpectedModelFile::of_size_and_sha256(3, ABC_SHA256))
         .expect("the file is readable again");
     assert!(report.is_ok());
@@ -334,9 +331,9 @@ fn a_directory_with_room_reports_enough_space() {
 fn a_directory_without_room_reports_the_shortfall() {
     let scratch = Scratch::new("space-short");
 
-    // `u64::MAX` cannot fit on any real volume, and — unlike "available + 1" —
-    // it cannot be made to fit by another process deleting a file between two
-    // calls, which would make this test flaky on a busy machine.
+    // `u64::MAX` 放不进任何真实卷；而且与“可用空间 + 1”不同，
+    // 它不会因为另一个进程在两次调用之间删掉一个文件就恰好放得下，
+    // 否则会让这个测试在繁忙的机器上变得不稳定。
     let report = check_disk_space(&scratch.dir, u64::MAX).expect("the temp dir is queryable");
 
     assert!(
@@ -373,8 +370,8 @@ fn a_missing_directory_cannot_be_checked_for_space() {
 
 #[test]
 fn the_wire_codes_are_stable() {
-    // Pinned literally: `app-api` maps these onto diagnostic codes, so changing
-    // one is a contract break and must not happen by accident.
+    // 逐字固定：`app-api` 会把这些映射成诊断码，因此改动其中
+    // 任何一个都属于破坏契约，绝不能无意中发生。
     assert_eq!(CODE_OK, "ok");
     assert_eq!(CODE_MISSING, "missing");
     assert_eq!(CODE_SIZE_MISMATCH, "size_mismatch");
@@ -390,7 +387,7 @@ fn the_wire_codes_are_stable() {
     );
     assert_eq!(CODE_INSUFFICIENT_SPACE, "insufficient_space");
 
-    // The same codes must come out of the values, not only be declared.
+    // 同样的码必须由值本身产出，而不只是被声明。
     assert_eq!(ModelFileStatus::Ok.wire_code(), CODE_OK);
     assert_eq!(ModelFileStatus::Missing.wire_code(), CODE_MISSING);
     assert_eq!(
@@ -411,15 +408,15 @@ fn the_wire_codes_are_stable() {
     );
 }
 
-/// A real measurement against a real model file, run on demand:
+/// 针对真实模型文件的一次实测，按需运行：
 ///
 /// ```text
 /// $env:WC_MODEL_FILE = 'D:\NPC\apps\desktop\models\...\model.gguf'
 /// cargo test -p model-client --test model_integrity -- --ignored --nocapture
 /// ```
 ///
-/// It reports rather than asserts a specific digest, because the digest of a
-/// model this repository does not own is not something a test can know.
+/// 它只报告而不断言某个具体摘要，因为本仓库并不拥有的模型，
+/// 其摘要不是测试所能知道的。
 #[test]
 #[ignore = "reads a real model file named by WC_MODEL_FILE, which CI does not have"]
 fn a_real_model_file_can_be_hashed_and_measured() {
@@ -430,10 +427,9 @@ fn a_real_model_file_can_be_hashed_and_measured() {
 
     let digest = hash_file_sha256(path).expect("a real model file can be hashed");
 
-    // The number of bytes that went through the hasher must be the number of
-    // bytes the file actually has: a stream that stopped at its first buffer
-    // would otherwise produce a perfectly well-formed digest of the wrong
-    // amount of the file.
+    // 经过哈希器的字节数必须等于文件实际的字节数：
+    // 否则一个在第一个缓冲区就停下的流会产出一个格式完美、
+    // 却只覆盖了文件一部分字节的摘要。
     let on_disk = std::fs::metadata(path)
         .expect("the file can be stat'ed")
         .len();
@@ -457,7 +453,7 @@ fn a_real_model_file_can_be_hashed_and_measured() {
         digest.sha256
     );
 
-    // And the same file, verified against the digest it just produced, is ok.
+    // 同一个文件，用它刚刚产出的摘要去校验，结果应为 ok。
     let report = verify_model_file(
         path,
         &ExpectedModelFile::of_size_and_sha256(digest.size_bytes, digest.sha256.clone()),

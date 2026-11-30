@@ -1,48 +1,43 @@
-//! The narrow interface between the approval queue and the product.
+//! 审批队列与产品之间的窄接口。
 //!
-//! # Why this module exists
+//! # 为什么要存在这个模块
 //!
-//! `agent-runtime` had no caller: it was a fully tested library that nothing in the product
-//! path depended on, so every capability inside it (tool registry, ACL, budget, capability
-//! audit, MCP, scenes, chronicles, group chat) was unreachable by construction. `docs/09`
-//! OPEN-22 decides how that changes: **`app-api` depends on `agent-runtime` and exposes a
-//! narrow interface; the UI never drives the runtime directly.** This module is that
-//! interface for the one part that a human operator touches: the approval queue.
+//! `agent-runtime` 此前没有调用方：它是一个经过完整测试的库，但产品路径上没有任何东西
+//! 依赖它，所以它内部的每一项能力（工具注册表、ACL、预算、能力审计、MCP、场景、编年史、
+//! 群聊）在构造上都无法被触及。`docs/09` 的 OPEN-22 决定了如何改变这一点：**`app-api`
+//! 依赖 `agent-runtime` 并暴露一个窄接口；UI 绝不直接驱动运行时。** 本模块就是那个接口，
+//! 对应人类操作者会接触到的唯一部分：审批队列。
 //!
-//! # The invariant this module exists to keep
+//! # 本模块存在的目的：守住这条不变量
 //!
-//! **A queue decision is not a grant.** `ApprovalService::decide` records that an operator
-//! answered a request; it does *not* push the resulting [`Approval`] into any
-//! [`agent_runtime::AgentRuntime`]. Granting stays an explicit, separate call the caller makes
-//! with its own runtime handle ([`AgentRuntime::grant_approval`]), which is what keeps "the
-//! approval UI wrote straight into the ledger" from becoming a second authorisation path with
-//! no audit trail. The integration tests prove it: after an approve through this service, the
-//! runtime reports the approval as *not* registered until the caller hands it over.
+//! **队列里的一次决定不等于一次授权。** `ApprovalService::decide` 只记录操作者回答了一个
+//! 请求；它 *不会* 把得到的 [`Approval`] 推入任何 [`agent_runtime::AgentRuntime`]。授权始终
+//! 是调用方用自己的运行时句柄（[`AgentRuntime::grant_approval`]）发起的、明确的、单独的
+//! 调用，正是这一点防止「审批 UI 直接写进了账本」变成第二条没有审计追踪的授权路径。集成
+//! 测试证明了它：经由本服务审批通过之后，在调用方把审批交出去之前，运行时会把这个审批
+//! 报告为 *未* 注册。
 //!
-//! # Why a tool table instead of a `String`
+//! # 为什么用工具表而不是 `String`
 //!
-//! [`Approval::tool`] is a `&'static str` in the frozen `agent-runtime` API, and deliberately
-//! so: a tool cannot rename itself into a permission it was not granted. An approval built
-//! from a request that arrived over IPC therefore has to be resolved against a compile-time
-//! table ([`APPROVAL_TOOL_NAMES`]), and a name outside it is refused rather than silently
-//! mapped to something else. When a later slice registers a tool, its name is added here in
-//! the same change — the compiler keeps the two lists honest.
+//! 在冻结的 `agent-runtime` API 里，[`Approval::tool`] 是 `&'static str`，这是刻意的：一个
+//! 工具无法把自己改名成它并未被授予的权限。因此，用一个经由 IPC 到达的请求所构造的审批，
+//! 必须对着编译期表（[`APPROVAL_TOOL_NAMES`]）解析，表外的名字会被拒绝，而不是被悄悄映射
+//! 成别的东西。当后续某个切片注册一个工具时，它的名字要在同一次改动里加到这里——编译器
+//! 让这两份列表保持诚实。
 //!
-//! # Error codes
+//! # 错误码
 //!
-//! `ErrorCode` is a frozen closed set of ten variants (a twin list lives in
-//! `packages/contracts`), so this module adds no variant. Every new failure carries
-//! [`crate::ErrorCode::InvalidArgument`] plus a stable `details.reason`, using the
-//! `agent-runtime` wire codes verbatim where one already exists. The one exception is
-//! [`ApprovalQueueError::QueueFull`], which is a genuine "the queue is momentarily full, ask
-//! again" condition and therefore reports [`crate::ErrorCode::Backpressure`] so the UI knows a
-//! retry is the documented remedy.
+//! `ErrorCode` 是一个冻结的、由十个变体构成的封闭集合（`packages/contracts` 里有一份孪生
+//! 列表），所以本模块不新增任何变体。每个新的失败都携带 [`crate::ErrorCode::InvalidArgument`]
+//! 外加一个稳定的 `details.reason`，凡是已经存在 `agent-runtime` 线码的地方就原样复用。唯一
+//! 的例外是 [`ApprovalQueueError::QueueFull`]，它是一个货真价实的「队列暂时满了，请重试」
+//! 状况，因此报告 [`crate::ErrorCode::Backpressure`]，好让 UI 知道重试就是文档给出的补救。
 //!
-//! # Not delivered in this slice
+//! # 本次切片未交付的内容
 //!
-//! No persistence (the queue is in memory, like the runtime's own ledger), no IPC command on
-//! the host, no UI panel, and no wiring of the queue's answers into a live model turn. Those
-//! are the next slice; this one makes the queue *reachable* and proves the invariant.
+//! 没有持久化（队列在内存里，和运行时自己的账本一样），宿主上没有 IPC 命令，没有 UI 面板，
+//! 队列的回答也没有接进实时的模型回合。那些属于下一个切片；本切片只让队列变得 *可达*，
+//! 并证明那条不变量。
 
 use agent_runtime::{
     Approval, ApprovalDecision, ApprovalQueue, ApprovalQueueError, ApprovalRequestState,
@@ -53,39 +48,39 @@ use world_domain::Tick;
 
 use crate::error::{ApiError, ErrorCode};
 
-/// The `limit` an approval listing gets when the request omits one.
+/// 审批列表在请求省略 `limit` 时所采用的 `limit`。
 pub const DEFAULT_APPROVAL_LIMIT: u32 = 200;
 
-/// The largest page an approval listing will return. Larger requests are clamped, not refused:
-/// a reader asking for more rows than the cap wants as many as it can get.
+/// 审批列表会返回的最大页。更大的请求会被夹取，而不是被拒绝：读者要的行数超过上限时，
+/// 就尽量多给它。
 pub const MAX_APPROVAL_LIMIT: u32 = 1000;
 
-/// Stable `details.reason` for a tool name outside [`APPROVAL_TOOL_NAMES`].
+/// 工具名不在 [`APPROVAL_TOOL_NAMES`] 内时使用的稳定 `details.reason`。
 pub const REASON_UNKNOWN_TOOL: &str = "unknown-tool";
 
-/// Stable `details.reason` for a scope outside [`ApprovalScope`]'s two wire names.
+/// 作用域不在 [`ApprovalScope`] 的两个线名内时使用的稳定 `details.reason`。
 pub const REASON_UNKNOWN_SCOPE: &str = "unknown-scope";
 
-/// Stable `details.reason` for a request whose window is already empty.
+/// 请求的时间窗已经为空时使用的稳定 `details.reason`。
 pub const REASON_EMPTY_WINDOW: &str = "empty-window";
 
-/// Stable `details.reason` for a decision word outside `approve`/`deny`.
+/// 决定词不在 `approve`/`deny` 内时使用的稳定 `details.reason`。
 pub const REASON_UNKNOWN_DECISION: &str = "unknown-decision";
 
-/// Stable `details.reason` for a denial whose reason code is outside [`DenialReason`].
+/// 拒绝的原因码不在 [`DenialReason`] 内时使用的稳定 `details.reason`。
 pub const REASON_UNKNOWN_DENIAL_REASON: &str = "unknown-denial-reason";
 
-/// The tool names an operator may be asked to approve.
+/// 操作者可能被请求批准的工具名。
 ///
-/// Frozen at compile time because [`Approval::tool`] is a `&'static str`. Every name here is
-/// a tool `agent-runtime` can carry (`ToolRegistry` registers by the same name), so an
-/// approval for a name outside this list could not be honoured even if it were recorded.
+/// 在编译期冻结，因为 [`Approval::tool`] 是 `&'static str`。这里的每个名字都是
+/// `agent-runtime` 能够承载的工具（`ToolRegistry` 按同一个名字注册），所以对表外名字的
+/// 审批即使被记录下来也无法兑现。
 ///
-/// The list starts with the tools this workspace declares today: `echo` and `spawn_entity`
-/// (the read-only and world-writing reference tools in `crates/agent-runtime/src/tool.rs`),
-/// `content_generation` / `continuity_check` / `research_assistant` / `frontend_tools` (the
-/// content skills), and `fetch_url` (the network tool the capability audit pins). Adding a
-/// tool means adding it here and to the registry in the same change.
+/// 列表以本工作区今天声明的工具打头：`echo` 和 `spawn_entity`
+/// （`crates/agent-runtime/src/tool.rs` 中只读与世界写入的参考工具），
+/// `content_generation` / `continuity_check` / `research_assistant` / `frontend_tools`
+/// （内容技能），以及 `fetch_url`（能力审计锚定的网络工具）。新增一个工具意味着在同一次
+/// 改动里把它加到这里，同时也加进注册表。
 pub const APPROVAL_TOOL_NAMES: [&str; 7] = [
     "echo",
     "spawn_entity",
@@ -96,92 +91,92 @@ pub const APPROVAL_TOOL_NAMES: [&str; 7] = [
     "fetch_url",
 ];
 
-/// One operator request as it arrives over the wire.
+/// 一个操作者请求，按其经由线缆到达时的样子。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApprovalSubmitRequest {
-    /// The tool the approval would cover; must be in [`APPROVAL_TOOL_NAMES`].
+    /// 这次审批将覆盖的工具；必须位于 [`APPROVAL_TOOL_NAMES`] 内。
     pub tool: String,
-    /// The tick the approval takes effect at.
+    /// 审批开始生效的 tick。
     pub granted_at: u64,
-    /// The tick the approval stops being valid at (`at >= this` is expired).
+    /// 审批失效的 tick（`at >= this` 即为已过期）。
     pub expires_at: u64,
-    /// `one_shot` or `repeating`.
+    /// `one_shot` 或 `repeating`。
     pub scope: String,
-    /// What the operator is being asked, for the prompt. Bounded by the queue.
+    /// 提示中要告诉操作者被请求的内容。受队列长度约束。
     pub note: String,
 }
 
-/// One operator decision as it arrives over the wire.
+/// 一个操作者决定，按其经由线缆到达时的样子。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApprovalDecideRequest {
-    /// The queue id returned by [`ApprovalService::submit`].
+    /// 由 [`ApprovalService::submit`] 返回的队列 id。
     pub id: u64,
-    /// `approve` or `deny`.
+    /// `approve` 或 `deny`。
     pub decision: String,
-    /// The tick the decision is made at.
+    /// 做出这次决定的 tick。
     pub at: u64,
-    /// The denial reason's wire code; required for `deny`, refused for `approve`.
+    /// 拒绝原因的线码；`deny` 时必须提供，`approve` 时会被拒绝。
     pub reason: Option<String>,
 }
 
-/// One request as the UI renders it.
+/// 一个请求，按 UI 渲染它时的样子。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApprovalRequestDto {
-    /// The queue id.
+    /// 队列 id。
     pub id: u64,
-    /// The tool the approval covers.
+    /// 审批覆盖的工具。
     pub tool: String,
-    /// `one_shot` or `repeating`.
+    /// `one_shot` 或 `repeating`。
     pub scope: String,
-    /// The tick the approval was asked for.
+    /// 请求审批时所在的 tick。
     pub granted_at: u64,
-    /// The tick it stops being valid at.
+    /// 它失效的 tick。
     pub expires_at: u64,
-    /// `pending` / `approved` / `denied` / `expired`.
+    /// `pending` / `approved` / `denied` / `expired`。
     pub state: String,
-    /// When it was decided, if it was.
+    /// 它被决定的时刻，如果已决定的话。
     pub decided_at: Option<u64>,
-    /// The denial's wire code, if it was denied.
+    /// 拒绝的线码，如果被拒绝的话。
     pub denial: Option<String>,
-    /// The operator's note.
+    /// 操作者的备注。
     pub note: String,
 }
 
-/// A page of the queue, plus the totals the page does not move.
+/// 队列的一页，外加这一页不会改动的那些总数。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApprovalBatch {
-    /// At most the effective `limit` requests, in id order.
+    /// 至多「有效 `limit`」条请求，按 id 顺序。
     pub rows: Vec<ApprovalRequestDto>,
-    /// Every request in the queue, decided or not. Does not move with `limit`.
+    /// 队列里的每一个请求，无论是否已决定。不随 `limit` 变动。
     pub total: usize,
-    /// How many of them still wait for an answer.
+    /// 其中还有多少仍在等待回答。
     pub pending: usize,
-    /// How many audit entries exist. `/audit` is the reason a full log refuses new work.
+    /// 存在多少条审计记录。满日志会拒绝新工作，`/audit` 就是其原因。
     pub audit_total: usize,
-    /// Whether `rows` is shorter than `total`.
+    /// `rows` 是否比 `total` 短。
     pub truncated: bool,
 }
 
-/// The answer to a submit or a decide: what changed, and the totals after it.
+/// submit 或 decide 的回答：发生了什么变化，以及变化之后的总数。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApprovalDecisionDto {
-    /// The queue id, unchanged by decisions and idempotent resubmissions.
+    /// 队列 id，不受决定更改，也不受幂等重提交更改。
     pub id: u64,
-    /// The request's state after the call.
+    /// 调用之后请求的状态。
     pub state: String,
-    /// The denial's wire code when `state == "denied"`.
+    /// 当 `state == "denied"` 时拒绝的线码。
     pub denial: Option<String>,
-    /// Requests in the queue after the call.
+    /// 调用之后队列中的请求数。
     pub total: usize,
-    /// Requests still pending after the call.
+    /// 调用之后仍待处理的请求数。
     pub pending: usize,
-    /// Audit entries after the call.
+    /// 调用之后的审计记录数。
     pub audit_total: usize,
-    /// Entries this call expired, for [`ApprovalService::expire_due`]; zero otherwise.
+    /// 本次调用过期的条目数，供 [`ApprovalService::expire_due`] 使用；其余情况为零。
     pub expired: usize,
 }
 
-/// The effective page size for a request: default when omitted, cap when zero or too large.
+/// 一次请求的有效页大小：省略时用默认值，为零或过大时用上限值。
 #[must_use]
 pub fn approval_limit(limit: Option<u32>) -> u32 {
     match limit {
@@ -190,11 +185,11 @@ pub fn approval_limit(limit: Option<u32>) -> u32 {
     }
 }
 
-/// Resolve a wire tool name against the frozen table.
+/// 对着冻结的表解析一个线缆工具名。
 ///
-/// Returns `None` for a name outside it: an approval for an unknown tool cannot be built
-/// because [`Approval::tool`] is `&'static str`, and inventing a `'static` string from runtime
-/// text is exactly the kind of widening this crate refuses to do.
+/// 表外的名字返回 `None`：对未知工具的审批无法构造，因为 [`Approval::tool`] 是
+/// `&'static str`，而从运行期文本凭空造出一个 `'static` 字符串，正是本 crate 拒绝做的
+/// 那种放宽。
 #[must_use]
 pub fn static_tool_name(name: &str) -> Option<&'static str> {
     APPROVAL_TOOL_NAMES
@@ -203,11 +198,11 @@ pub fn static_tool_name(name: &str) -> Option<&'static str> {
         .copied()
 }
 
-/// The scope a wire word names.
+/// 一个线缆词所指的作用域。
 ///
-/// Matched by hand rather than through an `ALL` table because `ApprovalScope` has none: the
-/// frozen `agent-runtime` API exposes the two variants and their wire names, nothing else.
-/// The exhaustive `match` is what makes adding a third scope a compile error here.
+/// 手工匹配而不是经由 `ALL` 表，因为 `ApprovalScope` 没有这样的表：冻结的
+/// `agent-runtime` API 只暴露那两个变体及其线名，别无他物。穷尽的 `match` 让在此新增第三个
+/// 作用域变成编译错误。
 #[must_use]
 pub fn parse_scope(scope: &str) -> Option<ApprovalScope> {
     match scope {
@@ -217,7 +212,7 @@ pub fn parse_scope(scope: &str) -> Option<ApprovalScope> {
     }
 }
 
-/// The denial reason a wire code names.
+/// 一个线缆码所指的拒绝原因。
 #[must_use]
 pub fn denial_from_code(code: &str) -> Option<DenialReason> {
     DenialReason::ALL
@@ -226,7 +221,7 @@ pub fn denial_from_code(code: &str) -> Option<DenialReason> {
         .copied()
 }
 
-/// The decision a wire word names.
+/// 一个线缆词所指的决定。
 #[must_use]
 pub fn decision_from_wire(word: &str) -> Option<ApprovalDecision> {
     ApprovalDecision::ALL
@@ -235,7 +230,7 @@ pub fn decision_from_wire(word: &str) -> Option<ApprovalDecision> {
         .copied()
 }
 
-/// Render one request.
+/// 渲染一个请求。
 fn request_dto(request: &agent_runtime::ApprovalRequest) -> ApprovalRequestDto {
     let approval = request.approval();
     ApprovalRequestDto {
@@ -251,11 +246,10 @@ fn request_dto(request: &agent_runtime::ApprovalRequest) -> ApprovalRequestDto {
     }
 }
 
-/// Map a queue failure onto the frozen error surface.
+/// 把一次队列失败映射到冻结的错误面上。
 ///
-/// `QueueFull` is the one retryable case; everything else is the caller's mistake and keeps
-/// `INVALID_ARGUMENT` with the queue's own wire code as `details.reason`, so a UI can branch
-/// on a stable string instead of on a message.
+/// `QueueFull` 是唯一可重试的情形；其余都是调用方的错误，保持 `INVALID_ARGUMENT` 并以队列
+/// 自己的线码作为 `details.reason`，好让 UI 能基于稳定的字符串分支，而不是基于消息文本。
 fn queue_error(error: ApprovalQueueError, correlation_id: &str) -> ApiError {
     let code = if error == ApprovalQueueError::QueueFull {
         ErrorCode::Backpressure
@@ -270,23 +264,22 @@ fn queue_error(error: ApprovalQueueError, correlation_id: &str) -> ApiError {
     .with_details(serde_json::json!({ "reason": error.code() }))
 }
 
-/// An invalid argument with a frozen reason.
+/// 带一个冻结原因的无效参数。
 fn invalid(reason: &str, detail: impl AsRef<str>, correlation_id: &str) -> ApiError {
     ApiError::invalid_argument(format!("{}: {}", detail.as_ref(), reason), correlation_id)
         .with_details(serde_json::json!({ "reason": reason }))
 }
 
-/// The product-side owner of the approval queue.
+/// 审批队列在产品侧的拥有者。
 ///
-/// Holds the queue and nothing else. It never holds a runtime, an ledger or a tool, which is
-/// what makes [`Self::decide`] unable to grant anything by construction rather than by
-/// discipline.
+/// 只持有队列，别的什么都不持有。它从不持有运行时、账本或工具，正是这一点让
+/// [`Self::decide`] 在构造上（而非靠纪律）就无法授予任何东西。
 pub struct ApprovalService {
     queue: ApprovalQueue,
 }
 
 impl ApprovalService {
-    /// An empty queue.
+    /// 一个空队列。
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -294,23 +287,22 @@ impl ApprovalService {
         }
     }
 
-    /// The queue behind the service, for diagnostics that need its raw shape.
+    /// 服务背后的队列，供需要其原始形态的诊断使用。
     #[must_use]
     pub fn queue(&self) -> &ApprovalQueue {
         &self.queue
     }
 
-    /// Submit a request for an operator to answer.
+    /// 提交一个请求，供操作者回答。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// * [`crate::ErrorCode::InvalidArgument`] with `details.reason = "unknown-tool"` for a
-    ///   tool outside [`APPROVAL_TOOL_NAMES`];
-    /// * the same with `"unknown-scope"` / `"empty-window"`;
-    /// * the queue's own wire code for a note that is too long, an audit log that is full, or
-    ///   a request that is already decided;
-    /// * [`crate::ErrorCode::Backpressure`] with `"approval_queue_full"` when `MAX_PENDING`
-    ///   requests already wait — that one is worth retrying.
+    /// * 当工具不在 [`APPROVAL_TOOL_NAMES`] 内时，[`crate::ErrorCode::InvalidArgument`]
+    ///   并带 `details.reason = "unknown-tool"`；
+    /// * 同样地，带 `"unknown-scope"` / `"empty-window"`；
+    /// * 当备注过长、审计日志已满，或请求已经被决定时，用队列自己的线码；
+    /// * 当 `MAX_PENDING` 个请求已经在等待时，[`crate::ErrorCode::Backpressure`] 并带
+    ///   `"approval_queue_full"`——这一种值得重试。
     pub fn submit(
         &mut self,
         request: ApprovalSubmitRequest,
@@ -350,9 +342,9 @@ impl ApprovalService {
         Ok(self.answer(id, 0))
     }
 
-    /// One page of the queue, in id order.
+    /// 队列的一页，按 id 顺序。
     ///
-    /// `total` and `pending` are the real counts, so a page never hides how much waits.
+    /// `total` 和 `pending` 是真实计数，所以一页永远不会隐藏有多少在等待。
     #[must_use]
     pub fn batch(&self, limit: Option<u32>) -> ApprovalBatch {
         let limit = approval_limit(limit) as usize;
@@ -368,19 +360,18 @@ impl ApprovalService {
         }
     }
 
-    /// Answer one request.
+    /// 回答一个请求。
     ///
-    /// **This does not grant anything.** The returned [`ApprovalDecisionDto`] records the
-    /// operator's answer; pushing the [`Approval`] into a runtime is a separate
-    /// [`agent_runtime::AgentRuntime::grant_approval`] call that the caller makes with its own
-    /// handle.
+    /// **这不会授予任何东西。** 返回的 [`ApprovalDecisionDto`] 只记录操作者的回答；把
+    /// [`Approval`] 推入运行时是一个单独的 [`agent_runtime::AgentRuntime::grant_approval`]
+    /// 调用，由调用方用自己的句柄发起。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// * `"unknown-decision"` for a word outside `approve`/`deny`;
-    /// * `"unknown-denial-reason"` for a reason code outside [`DenialReason`];
-    /// * the queue's wire codes for an unknown id, an already decided request, a missing
-    ///   reason on a denial, a reason on an approval, an expired request or a full log.
+    /// * 词不在 `approve`/`deny` 内时为 `"unknown-decision"`；
+    /// * 原因码不在 [`DenialReason`] 内时为 `"unknown-denial-reason"`；
+    /// * 未知 id、已决定的请求、拒绝时缺少原因、审批时带了原因、已过期的请求或已满的日志，
+    ///   则用队列自己的线码。
     pub fn decide(
         &mut self,
         request: ApprovalDecideRequest,
@@ -409,12 +400,12 @@ impl ApprovalService {
         Ok(self.answer(request.id, 0))
     }
 
-    /// Expire every request whose window has closed at `at`.
+    /// 让每个在 `at` 处时间窗已关闭的请求过期。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// The queue's `AuditFull` wire code when the batch of expiries would not fit: the queue
-    /// records all of them or none, so a partial expiry cannot leave the log lying.
+    /// 当这批过期记录放不下时，用队列的 `AuditFull` 线码：队列要么全部记录，要么一条都不记，
+    /// 所以部分过期不会让日志说谎。
     pub fn expire_due(
         &mut self,
         at: u64,
@@ -427,10 +418,10 @@ impl ApprovalService {
         Ok(self.answer(0, expired))
     }
 
-    /// The approval a decided request would grant, if it was approved.
+    /// 一个已决定的请求将会授予的审批，前提是它已被批准。
     ///
-    /// The caller hands this to [`agent_runtime::AgentRuntime::grant_approval`]. It exists as
-    /// an explicit second step on purpose: granting is the caller's act, not this service's.
+    /// 调用方把它交给 [`agent_runtime::AgentRuntime::grant_approval`]。它刻意作为一个显式的
+    /// 第二步存在：授权是调用方的行为，而不是本服务的。
     #[must_use]
     pub fn granted_approval(&self, id: u64) -> Option<Approval> {
         self.queue
@@ -439,13 +430,13 @@ impl ApprovalService {
             .map(|request| *request.approval())
     }
 
-    /// One request by id.
+    /// 按 id 取一个请求。
     #[must_use]
     pub fn request(&self, id: u64) -> Option<ApprovalRequestDto> {
         self.queue.get(id).map(request_dto)
     }
 
-    /// The totals after a call, plus what the call expired.
+    /// 调用之后的总数，外加本次调用过期的条目数。
     fn answer(&self, id: u64, expired: usize) -> ApprovalDecisionDto {
         let state = self
             .queue
@@ -517,8 +508,8 @@ mod tests {
         assert_eq!(parse_scope("OneShot"), None);
         assert_eq!(parse_scope("one shot"), None);
         assert_eq!(parse_scope(""), None);
-        // The two wire names must stay exactly what `as_str` prints, or an approval built
-        // from a JSON request would parse here and print differently on the way out.
+        // 这两个线名必须与 `as_str` 打印的完全一致，否则一个由 JSON 请求构造的审批会在这里
+        // 解析成功，却在输出时打印成别的样子。
         assert_eq!(
             parse_scope(ApprovalScope::OneShot.as_str()),
             Some(ApprovalScope::OneShot)
@@ -580,8 +571,7 @@ mod tests {
 
     #[test]
     fn a_world_writing_tool_is_the_one_that_is_worth_approving() {
-        // `spawn_entity` is the reference tool that writes the world; if it ever disappeared
-        // from the table the approval flow would only be able to cover read-only tools.
+        // `spawn_entity` 是写入世界的参考工具；一旦它从表里消失，审批流程就只能覆盖只读工具了。
         assert!(APPROVAL_TOOL_NAMES.contains(&"spawn_entity"));
         let mut service = ApprovalService::new();
         service
@@ -688,8 +678,8 @@ mod tests {
 
     #[test]
     fn a_resubmitted_approval_is_idempotent_and_does_not_flood_the_queue() {
-        // Two submissions of the *same* approval (same tool, window and scope) are one
-        // request: a retrying caller must not be able to stack up duplicates in the UI.
+        // *同一个*审批的两次提交（相同工具、时间窗和作用域）算作一个请求：重试的调用方
+        // 不得在 UI 里堆出重复项。
         let mut service = ApprovalService::new();
         let first = service
             .submit(request("echo", "read"), "corr-idem")
@@ -709,8 +699,8 @@ mod tests {
     fn a_batch_never_hides_how_much_waits() {
         let mut service = ApprovalService::new();
         for index in 0..5 {
-            // A distinct window per request, because an identical one is idempotent by design
-            // (see the test above) and would collapse five submissions into one request.
+            // 每个请求用各自不同的时间窗，因为完全相同的时间窗按设计是幂等的
+            // （见上面的测试），会把五次提交坍缩成一个请求。
             let mut each = request("echo", &format!("read {index}"));
             each.granted_at = 10 + index;
             each.expires_at = 20 + index;

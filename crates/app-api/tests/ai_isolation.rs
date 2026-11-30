@@ -1,10 +1,10 @@
 //! Saving, loading and replaying must never reach the model (§4.6).
 //!
-//! The model is only ever reachable through the pump. This test pins that down the hard
-//! way: it counts the calls a mock port actually receives, first proving that a normal
+//! 模型只能通过这个泵抵达。本测试用最直接的方式把它钉住：
+//! 它统计 mock port 实际收到的调用，先证明一次正常的
 //! tick *does* call it, and then asserting that a full save + load + replay sequence
-//! changes nothing. If a replay path ever grows a model call, the count moves and this
-//! test fails.
+//! 运行什么都不改变。如果哪条回放路径长出了一次模型调用，计数就会移动，而这个
+//! 测试就会失败。
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -159,7 +159,7 @@ fn world_state() -> WorldState {
     state
 }
 
-/// A backend that never answers but counts how often it was asked.
+/// 一个从不回答、但会统计被问了多少次的后端。
 struct CountingPort {
     calls: Arc<AtomicU32>,
 }
@@ -196,10 +196,10 @@ fn saving_loading_and_replaying_never_asks_the_model() {
     )));
     workspace.set_ai_enabled(true).expect("the queue turns on");
 
-    // First prove the pump really drives this port: without this the "zero calls" below
-    // would only prove that the port was never wired at all. Pump one tick until the queue
+    // 先证明泵确实驱动了这个 port：没有这一步，下面那个“零调用”
+    // 只会证明 port 根本没被接上。把泵推进一个 tick 直到队列
     // is quiet: every planned call has been answered (and drained), and the per-tick budget
-    // is spent, so no further call can be planned for this tick.
+    // 耗尽，这样本 tick 便无法再规划任何调用。
     let tick = Tick::new(WORLD_TICK + 1);
     let mut quiescent = false;
     for _ in 0..400 {
@@ -220,7 +220,7 @@ fn saving_loading_and_replaying_never_asks_the_model() {
     assert!(baseline > 0);
 
     // The whole save / load / replay path, on the same data directory the workspace holds
-    // open. None of it may touch the model.
+    // 打开。其中任何东西都不得触及模型。
     let mut session = fixture.session();
     session.save().expect("save the current state");
     session
@@ -239,8 +239,8 @@ fn saving_loading_and_replaying_never_asks_the_model() {
         .expect("load the first generation");
     session.save().expect("save the reloaded state");
 
-    // Reads through the workspace are equally harmless, and closing the world must not
-    // wake the model either.
+    // 通过 workspace 的读取同样无害，而关闭世界也绝不能
+    // 唤醒模型。
     workspace
         .projection_query(
             fixture.path(),
@@ -269,8 +269,8 @@ fn saving_loading_and_replaying_never_asks_the_model() {
 
 #[test]
 fn a_replay_against_a_reloaded_state_decides_nothing_new() {
-    // Replay re-injects the accepted decisions it recorded; it must not ask the model for
-    // new ones. The session's own counters are the witness: they do not move.
+    // 回放重新注入它记录下的那些被接受决定；它绝不能向模型要
+    // 新的决定。会话自己的计数器就是证人：它们不动。
     let fixture = Fixture::new("replay-counters");
     let mut session = fixture.session();
     session.start().expect("start the session");

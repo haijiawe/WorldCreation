@@ -1,9 +1,9 @@
-//! CAP-015: the planet LOD tiers, from the outside.
+//! CAP-015：从外部看行星 LOD 层级。
 //!
 //! The rule under test is the contract's: a generation carries **at most one**
-//! [`PlanetLod::Full`] planet, that planet really carries its [`WorldOutput`], and
-//! the other two tiers never do. Everything else here is the consequence of that
-//! invariant being visible in the data instead of being a convention in the map UI.
+//! [`PlanetLod::Full`] 行星，那颗行星确实携带它的 [`WorldOutput`]，而
+//! 另外两个层级从不如此。此处的其他一切，都是那条
+//! 不变量在数据中可见、而非地图 UI 里的一种约定，所带来的结果。
 //!
 //! [`WorldOutput`]: world_gen::WorldOutput
 
@@ -15,7 +15,7 @@ use world_gen::config::Archetype;
 use world_gen::planet::{PlanetClass, PlanetLod, to_milli_u32};
 use world_gen::universe::{MAX_PLANETS_PER_SYSTEM, Universe, UniverseSeed, UniverseShape, lod_for};
 
-/// A 4 × 4 universe: systems 0..3 covered, so all three tiers appear.
+/// 一个 4 × 4 的宇宙：覆盖系统 0..3，因此三个层级都会出现。
 fn universe(seed_raw: u64) -> Universe {
     Universe::generate(
         UniverseSeed::new(seed_raw).expect("test seeds are non-zero"),
@@ -25,7 +25,7 @@ fn universe(seed_raw: u64) -> Universe {
     .expect("a legal shape generates")
 }
 
-/// Every planet in `universe`, in system then orbit order.
+/// `universe` 中的每颗行星，按系统、再按轨道顺序。
 fn planets(universe: &Universe) -> Vec<&PlanetRecord> {
     universe
         .systems
@@ -34,7 +34,7 @@ fn planets(universe: &Universe) -> Vec<&PlanetRecord> {
         .collect()
 }
 
-/// Exactly one planet per generation is `Full`, and it is the focused one.
+/// 每次 generation 恰好有一颗行星是 `Full`，且就是焦点那颗。
 #[test]
 fn exactly_one_planet_is_full() {
     let universe = universe(7);
@@ -53,7 +53,7 @@ fn exactly_one_planet_is_full() {
 
 /// `detail.is_some()` iff `lod == Full`, for every planet in a real universe.
 ///
-/// This is the invariant the map view is allowed to rely on.
+/// 这就是地图视图可以依赖的不变量。
 #[test]
 fn only_the_full_planet_carries_a_detail() {
     let universe = universe(7);
@@ -87,8 +87,8 @@ fn only_the_full_planet_carries_a_detail() {
     assert_eq!(bare, universe.planet_count() - 1);
 }
 
-/// A `Full` planet's summary fields are projections of the world it carries, so the
-/// two views cannot disagree.
+/// `Full` 行星的摘要字段是它所携带世界的投影，因此这
+/// 两个视图不可能互相矛盾。
 #[test]
 fn full_planet_summary_matches_its_detail() {
     let universe = universe(7);
@@ -103,8 +103,8 @@ fn full_planet_summary_matches_its_detail() {
     assert_eq!(detail.seed, universe.systems[0].world_seed);
 }
 
-/// `Aggregate` planets never claim to know whether there is life: the generator has
-/// not looked, so the record says so.
+/// `Aggregate` 行星从不声称知道是否有生命：生成器并
+/// 没有去看，因此记录如实说明。
 #[test]
 fn aggregate_planets_never_claim_life() {
     let universe = universe(7);
@@ -127,8 +127,8 @@ fn aggregate_planets_never_claim_life() {
     );
 }
 
-/// The tier follows the focus distance rule, and the public `lod_for` agrees with
-/// what was actually stored.
+/// 层级遵循焦点距离规则，而公开的 `lod_for` 与实际存储的
+/// 内容一致。
 #[test]
 fn lod_follows_distance_from_the_focus() {
     let universe = universe(7);
@@ -155,8 +155,8 @@ fn lod_follows_distance_from_the_focus() {
     }
 }
 
-/// `Reduced` planets stay inside their kind's mass window — a summary may be coarse,
-/// but it cannot be self-contradictory.
+/// `Reduced` 行星保持在其类型质量窗口内——摘要可以粗糙，
+/// 但不能自相矛盾。
 #[test]
 fn reduced_planets_stay_inside_their_kind_mass_window() {
     let universe = universe(7);
@@ -183,7 +183,7 @@ fn reduced_planets_stay_inside_their_kind_mass_window() {
     assert!(reduced > 0, "the 4x4 universe must reach the reduced tier");
 }
 
-/// Orbit indices are exactly `0..n`, in order, in every system.
+/// 在每个系统中，轨道索引恰好是 `0..n`，且有序。
 #[test]
 fn orbit_indices_are_contiguous_from_zero() {
     let universe = universe(7);
@@ -201,7 +201,7 @@ fn orbit_indices_are_contiguous_from_zero() {
     }
 }
 
-/// Tiers serialise by name, so a stored universe stays readable across versions.
+/// 各层级按名称序列化，因此存储的宇宙跨版本时仍可读。
 #[test]
 fn lod_tiers_serialise_as_snake_case() {
     assert_eq!(
@@ -219,8 +219,8 @@ fn lod_tiers_serialise_as_snake_case() {
     assert_eq!(PlanetLod::ALL.len(), 3);
 }
 
-/// A shape with zero planets per system is legal: no focus, no full planet, no
-/// records — but the stars still exist.
+/// 每系统零颗行星的形态是合法的：没有焦点、没有 full 行星、没有
+/// 记录——但恒星依然存在。
 #[test]
 fn zero_planets_per_system_is_legal_and_has_no_focus() {
     let universe = Universe::generate(
@@ -245,7 +245,7 @@ fn zero_planets_per_system_is_legal_and_has_no_focus() {
     );
 }
 
-/// The planet count is exactly what the shape asked for.
+/// 行星数量正是该形态所要求的。
 #[test]
 fn planet_count_matches_the_shape() {
     for planets_per_system in [0_u8, 1, 4, MAX_PLANETS_PER_SYSTEM] {
@@ -263,8 +263,8 @@ fn planet_count_matches_the_shape() {
     }
 }
 
-/// A universe with one system still has a focused planet, and the other planets in
-/// that system are `Reduced` — the focus rule is coordinate based, not "system 0".
+/// 只有一个系统的宇宙仍然有一颗焦点行星，而该系统中
+/// 的其他行星是 `Reduced`——焦点规则基于坐标，而不是“系统 0”。
 #[test]
 fn a_single_system_universe_focuses_its_inner_planet() {
     let universe = Universe::generate(
@@ -282,8 +282,8 @@ fn a_single_system_universe_focuses_its_inner_planet() {
     assert_eq!(universe.full_planet_count(), 1);
 }
 
-/// Two generations of the same seed produce the same tiers and the same bytes, even
-/// for the parts that are only summaries.
+/// 同一个 seed 的两次 generation 产生相同的层级和相同的字节，即使
+/// 对只是摘要的那些部分也是如此。
 #[test]
 fn lod_assignment_is_deterministic() {
     let first = universe(7);

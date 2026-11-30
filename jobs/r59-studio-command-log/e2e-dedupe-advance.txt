@@ -1,0 +1,1 @@
+{"a":{"command_id":"e2e-r59-1","kind":"order_being","code":"ACCEPTED","accepted":true,"detail":"","tick":1,"revision":1,"commands_applied":1,"commands_rejected":0},"b":{"world_id":"cd2a6558ef097276249197751a22a9d7","from_tick":"1","to_tick":"2","events":7,"elapsed_ms":11,"state_hash":"e6003bc3f64b81fc1abdf8d94448b02ad468d6f49eb6b8a7ed976b2d7a8df229"}}

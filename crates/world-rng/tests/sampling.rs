@@ -1,10 +1,10 @@
-//! Deterministic `shuffle` / `choose` over ordered input, and the rejection of
-//! unordered input.
+//! 在有序输入上的确定性 `shuffle` / `choose`，以及
+//! 对无序输入的拒绝。
 //!
-//! The property under test is not "the shuffle looks random"; it is
-//! "the shuffle is a function of the *contents* and the key alone". Two inputs
-//! holding the same elements in the same frozen order must shuffle identically,
-//! and an input whose order is not a function of its contents must be refused.
+//! 被测的性质不是「洗牌看起来够随机」，而是
+//! 「洗牌只由*内容*与键决定」。两份持有相同元素、
+//! 相同冻结顺序的输入必须洗出完全相同的结果，
+//! 而顺序不由自身内容决定的输入必须被拒绝。
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -21,7 +21,7 @@ fn key_for(draw_index: u32) -> RngKey {
         .build()
 }
 
-/// A strictly ascending input of `count` integers.
+/// 一个由 `count` 个整数构成的严格升序输入。
 fn ascending(count: usize) -> SortedInput<u32> {
     SortedInput::new((0..count as u32).collect()).expect("0..n is strictly ascending")
 }
@@ -82,7 +82,7 @@ fn shuffle_of_trivial_inputs_is_unchanged() {
 
 #[test]
 fn shuffle_does_not_depend_on_how_the_input_was_built() {
-    // Same contents, two construction paths: identical order, identical shuffle.
+    // 相同内容、两条构造路径：顺序相同，洗牌结果也相同。
     let from_vec = SortedInput::new(vec![10_u32, 20, 30, 40, 50]).unwrap();
     let from_iter = SortedInput::from_sorted_iter(vec![50_u32, 10, 40, 20, 30]);
     assert_eq!(from_vec.as_slice(), from_iter.as_slice());
@@ -136,8 +136,8 @@ fn hash_map_input_is_explicitly_rejected() {
 
 #[test]
 fn sorted_from_hash_map_is_independent_of_insertion_order() {
-    // Two maps with the same contents, built in opposite insertion orders. Their
-    // iteration order may differ, but the sorted candidate list must not.
+    // 两张内容相同的映射，以相反的插入顺序构建。它们的
+    // 遍历顺序可能不同，但排序后的候选列表必须相同。
     let mut forward: HashMap<u32, u32> = HashMap::new();
     let mut backward: HashMap<u32, u32> = HashMap::new();
     for value in 0..32_u32 {
@@ -177,7 +177,7 @@ fn choose_is_deterministic_and_covers_the_input() {
     let first = *input.choose(&key).unwrap();
     assert_eq!(first, *input.choose(&key).unwrap());
 
-    // Every candidate must be reachable, and the choice must follow draw_index.
+    // 每个候选都必须可达，且选择必须跟随 draw_index。
     let mut seen: Vec<u32> = Vec::new();
     for draw_index in 0..2_000_u32 {
         let chosen = *input.choose(&key_for(draw_index)).unwrap();
@@ -199,8 +199,8 @@ fn choose_rejects_empty_input() {
 
 #[test]
 fn shuffle_and_choose_agree_with_the_explicit_stream() {
-    // `shuffled` must be driven by the same `draw_index` sequence a caller would
-    // get from `RngStream`, so a caller can reproduce it by hand.
+    // `shuffled` 必须由调用方从 `RngStream` 得到的同一串 `draw_index`
+    // 驱动，这样调用方才能手工复现它。
     let input = ascending(8);
     let key = key_for(0);
     let via_helper = input.shuffled(&key).unwrap();

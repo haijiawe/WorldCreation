@@ -1,208 +1,219 @@
-//! Error types raised by the simulation kernel.
+//! 模拟内核抛出的错误类型。
 //!
-//! Every error names the system, aggregate, entity and field that produced it so a
-//! failed tick can be diagnosed without replaying the world. Nothing here reads a
-//! clock, touches the filesystem or depends on a platform API.
+//! 每个错误都指明产生它的系统、聚合、实体与字段，因此
+//! 失败的 tick 无需回放世界就能诊断。这里不读取
+//! 时钟、不触碰文件系统、也不依赖平台 API。
 
 use world_domain::{DomainError, EntityId, Revision, Stage, StateLens, SystemId, Tick};
 use world_rng::RngError;
 
-/// Failure that aborts an entire tick.
+/// 中止整个 tick 的失败。
 ///
-/// [`crate::tick::advance_once`] converts any of these into "the world did not
-/// advance": the caller's [`crate::state::WorldState`] is left exactly as it was.
+/// [`crate::tick::advance_once`] 会把这些全部转换为“世界未能
+/// 推进”：调用方的 [`crate::state::WorldState`] 保持原样不动。
 #[derive(Debug, thiserror::Error)]
 pub enum SimError {
-    /// A system failed while planning its changes.
+    /// 某系统在规划其变更时失败。
     #[error(transparent)]
     System(#[from] SystemError),
-    /// A change set failed validation or could not be landed.
+    /// 一次变更集校验失败或无法落地。
     #[error(transparent)]
     Apply(#[from] ApplyError),
-    /// The logical clock has no next tick.
+    /// 逻辑时钟没有下一个 tick。
     #[error("cannot advance past tick {tick}: the logical clock is exhausted")]
     TickOverflow {
-        /// The tick that could not be advanced.
+        /// 无法推进的那个 tick。
         tick: Tick,
     },
-    /// The revision counter has no next value.
+    /// 版本计数器没有下一个值。
     #[error("cannot advance past revision {revision}: the revision counter is exhausted")]
     RevisionOverflow {
-        /// The revision that could not be advanced.
+        /// 无法推进的那个版本。
         revision: Revision,
     },
 }
 
-/// A failure inside one system's `run` implementation.
+/// 某个系统 `run` 实现内部的失败。
 ///
-/// The kernel never panics on a system error: it aborts the tick and returns this
-/// value to the driver, which can log it and retry on the next wall-clock budget.
+/// 内核从不在系统错误上 panic：它会中止该 tick，并把该值返回给
+/// 驱动层，驱动层可以记录它，并在下一个墙钟预算重试。
 #[derive(Debug, thiserror::Error)]
 pub enum SystemError {
-    /// The system's own logic rejected the state it observed.
+    /// 该系统自身的逻辑否定了它观测到的状态。
     #[error("system {system} failed: {detail}")]
     Failed {
-        /// The system that failed.
+        /// 失败的系统。
         system: SystemId,
-        /// Human-readable explanation.
+        /// 人类可读的说明。
         detail: String,
     },
-    /// A random stream refused a draw (exhausted or empty range).
+    /// 某条随机流拒绝了抽取（已耗尽或区间为空）。
     #[error("system {system} could not derive randomness")]
     Rng {
-        /// The system that failed.
+        /// 失败的系统。
         system: SystemId,
-        /// The underlying RNG failure.
+        /// 底层 RNG 失败。
         #[source]
         source: RngError,
     },
-    /// The system built a change the kernel refuses to even validate.
+    /// 该系统构造了内核连校验都不愿校验的变更。
     #[error("system {system} produced an invalid change: {detail}")]
     InvalidChange {
-        /// The system that failed.
+        /// 失败的系统。
         system: SystemId,
-        /// Human-readable explanation.
+        /// 人类可读的说明。
         detail: String,
     },
 }
 
-/// A registry rejected the systems it was given.
+/// 某注册表拒绝了交给它的系统。
 ///
-/// The registry is built once per process, so these errors are programming errors
-/// rather than runtime conditions.
+/// 注册表每进程只构建一次，因此这些错误是编程错误
+/// 而不是运行时状况。
 #[derive(Debug, thiserror::Error)]
 pub enum RegistryError {
-    /// Two systems declare the same [`SystemId`].
+    /// 两个系统声明了同一个 [`SystemId`]。
     #[error("system id {id} is registered more than once")]
     DuplicateSystemId {
-        /// The duplicated id.
+        /// 被重复的 id。
         id: SystemId,
     },
-    /// A descriptor violates a `world-domain` invariant (for example a lens listed
-    /// twice inside `reads`).
+    /// 某个描述符违反了 `world-domain` 不变量（例如某个 lens 在 `reads` 中
+    /// 被列了两次）。
     #[error("system {id} has an invalid descriptor: {source}")]
     InvalidDescriptor {
-        /// The system whose descriptor is invalid.
+        /// 描述符非法的那个系统。
         id: SystemId,
-        /// The domain-level rejection.
+        /// 领域层的拒绝。
         #[source]
         source: DomainError,
     },
-    /// A `parallel_safe` system conflicts with another system of its stage on a state lens.
+    /// 一个 `parallel_safe` 系统与其同阶段另一系统在某个状态 lens 上冲突。
     ///
-    /// A lens appearing in both `reads` and `writes` of the *same* system is legal
-    /// (read-modify-write); this error is about two *different* systems a parallel
-    /// scheduler could run at the same time. Systems that declare `parallel_safe: false`
-    /// may conflict freely, which is what the flag means.
+    /// 同一系统的 `reads` 与 `writes` 中都出现某个 lens 是合法的
+    /// （读-改-写）；本错误针对的是并行调度器可能同时运行的
+    /// 两个*不同*系统。声明 `parallel_safe: false` 的系统
+    /// 可以自由冲突，这正是该标志的含义。
     #[error(
         "parallel-safe system {id} conflicts with stage {stage} peer {peer} on state lens '{lens}'"
     )]
     ParallelUnsafe {
-        /// The offending `parallel_safe` system.
+        /// 违规的 `parallel_safe` 系统。
         id: SystemId,
-        /// The stage both systems run in.
+        /// 两个系统共同运行的阶段。
         stage: Stage,
-        /// The other system of that stage involved in the conflict.
+        /// 该阶段中卷入冲突的另一个系统。
         peer: SystemId,
-        /// The lens the two systems disagree about.
+        /// 两个系统存在分歧的那个 lens。
         lens: StateLens,
     },
-    /// A system declares a cadence that would never run.
+    /// 某系统声明了永远不会运行的节奏。
     #[error("system {id} declares a zero-tick cadence")]
     ZeroCadence {
-        /// The offending system.
+        /// 违规的系统。
         id: SystemId,
     },
 }
 
-/// A change set was rejected before any of it was applied.
+/// 一次变更集在应用任何部分之前被拒绝。
 ///
-/// [`crate::applier::apply`] validates the whole set first, so receiving one of these
-/// means the world state is still byte-identical to what it was on entry.
+/// [`crate::applier::apply`] 会先校验整个集合，因此收到这些错误之一
+/// 意味着世界状态与进入时逐字节相同。
 #[derive(Debug, thiserror::Error)]
 pub enum ApplyError {
-    /// A mutation names an entity that does not exist in this state.
+    /// 某个变更指向了本状态中不存在的实体。
     #[error("mutation targets unknown {aggregate} {id}")]
     UnknownEntity {
-        /// The aggregate family that was searched, for example `"being"`.
+        /// 被搜索的聚合族，例如 `"being"`。
         aggregate: &'static str,
-        /// The missing entity.
+        /// 缺失的实体。
         id: EntityId,
     },
-    /// A mutation writes a value outside the range the field accepts.
+    /// 某个变更写入了字段接受范围之外的值。
     #[error("mutation sets {field} of {aggregate} {id} to {value}, outside {min}..={max}")]
     ValueOutOfRange {
-        /// The aggregate family being written.
+        /// 正被写入的聚合族。
         aggregate: &'static str,
-        /// The entity being written.
+        /// 正被写入的实体。
         id: EntityId,
-        /// The field name.
+        /// 字段名。
         field: &'static str,
-        /// The rejected value.
+        /// 被拒绝的值。
         value: i64,
-        /// Inclusive lower bound.
+        /// 含端点的下界。
         min: i64,
-        /// Inclusive upper bound.
+        /// 含端点的上界。
         max: i64,
     },
-    /// Two mutations in one change set write the same field of the same entity.
+    /// 一条文明法不满足自身的约束（R47）。
+    ///
+    /// 与 [`Self::ValueOutOfRange`] 分开，是因为法律不属于任何实体：
+    /// 拿一个编造的实体 id 去报错会让诊断更难读。
+    #[error("civil law sets {field} to {value}, which the law does not allow")]
+    CivilLawOutOfRange {
+        /// 字段名。
+        field: &'static str,
+        /// 被拒绝的值。
+        value: i64,
+    },
+    /// 同一变更集里的两个变更写入同一实体的同一字段。
     #[error("change set writes {field} of {aggregate} {id} more than once")]
     DuplicateWrite {
-        /// The aggregate family being written.
+        /// 正被写入的聚合族。
         aggregate: &'static str,
-        /// The entity being written.
+        /// 正被写入的实体。
         id: EntityId,
-        /// The field name.
+        /// 字段名。
         field: &'static str,
     },
-    /// A mutation would leave a reference pointing at nothing.
+    /// 某个变更会留下指向空处的引用。
     #[error("mutation sets {field} of {aggregate} {id} to {target}, which does not exist")]
     DanglingReference {
-        /// The aggregate family being written.
+        /// 正被写入的聚合族。
         aggregate: &'static str,
-        /// The entity being written.
+        /// 正被写入的实体。
         id: EntityId,
-        /// The referring field.
+        /// 引用所在字段。
         field: &'static str,
-        /// The target that does not exist.
+        /// 不存在的目标。
         target: EntityId,
     },
-    /// A `SetLastRun` mutation targets a system other than the one being applied.
+    /// 一个 `SetLastRun` 变更指向的不是正在应用的系统。
     #[error("system {found} tried to record a run for system {expected}")]
     UnexpectedSystem {
-        /// The system the applier is applying for.
+        /// applier 正在为其应用的系统。
         expected: SystemId,
-        /// The system named by the mutation.
+        /// 变更所指向的系统。
         found: SystemId,
     },
-    /// A `SetLastRun` mutation carries a tick other than the tick being applied.
+    /// 一个 `SetLastRun` 变更携带的 tick 不是正在应用的 tick。
     #[error("mutation records tick {found} while applying tick {expected}")]
     TickMismatch {
-        /// The tick being applied.
+        /// 正在应用的 tick。
         expected: Tick,
-        /// The tick named by the mutation.
+        /// 变更所指向的 tick。
         found: Tick,
     },
-    /// The narrative sequence is exhausted.
+    /// 叙事序号已耗尽。
     #[error("the event sequence has no next value: history is full")]
     EventSequenceOverflow,
-    /// An appended event is malformed (identifier or payload rejected by `world-domain`).
+    /// 追加的事件格式非法（标识符或 payload 被 `world-domain` 拒绝）。
     #[error("the appended event is invalid: {detail}")]
     InvalidEvent {
-        /// Human-readable explanation.
+        /// 人类可读的说明。
         detail: String,
     },
-    /// A mutation writes to an entity that exists but is no longer alive.
+    /// 某个变更写入了一个存在但已不再存活的实体。
     ///
-    /// This is separate from [`ApplyError::UnknownEntity`] on purpose: a dead
-    /// being is still in `Society.beings` (that map only ever grows, so an id is
-    /// never reissued), and "the row is there but you may not write it" is a
-    /// different diagnosis from "there is no such row".
+    /// 这刻意与 [`ApplyError::UnknownEntity`] 区分：死亡的
+    /// being 仍在 `Society.beings` 中（该映射只增不减，因此 id
+    /// 永不复用），而“行在那里但你不能写”与“没有这一行”
+    /// 是不同的诊断。
     #[error("mutation targets dead {aggregate} {id}")]
     NotAlive {
-        /// The aggregate family being written.
+        /// 正被写入的聚合族。
         aggregate: &'static str,
-        /// The entity that is present but dead.
+        /// 存在但已死亡的实体。
         id: EntityId,
     },
 }

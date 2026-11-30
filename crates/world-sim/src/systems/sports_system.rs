@@ -1,47 +1,47 @@
-//! `sports` (id 27): tournaments, champions, heroes, legends and falls.
+//! `sports`（id 27）：锦标赛、冠军、英雄、传奇与陨落。
 //!
-//! # What this system is, and what it is not
+//! # 本系统是什么，不是什么
 //!
-//! This is the shell around [`crate::sports`]. The module owns the record model, the contest
-//! arithmetic and the legend tables; this system decides *which* record gets written on a tick.
+//! 这是 [`crate::sports`] 外面的一层壳。模块拥有记录模型、赛果
+//! 算术与传奇表；本系统决定在一个 tick 上*哪一条*记录被写下。
 //!
-//! It does not give a being an aptitude, a charisma or a strength field, and
-//! [`crate::state::Being`] must not grow one. The port therefore derives its inputs from what the
-//! state does carry: vigour (`energy`) against hunger is what a contest is decided on, and a
-//! being's identity is what its hero kind and its talent are derived from. Everything else is a
+//! 它不给 being 一个天赋、魅力或力量字段，且
+//! [`crate::state::Being`] 不得长出这样一个字段。因此移植版从状态确实携带的东西
+//! 推导它的输入：对阵亡由活力（`energy`）对饥饿决定，而
+//! 一个 being 的英雄类别与天赋由其身份推导。其余一切
 //! fact.
 //!
-//! # The two properties the capability is judged on
+//! # 该能力被评判所依据的两条性质
 //!
 //! **赛果确定** — a result is *not* drawn. [`crate::sports::contest`] scores every living being
-//! with a pure integer function and takes the best, breaking a tie on the lower identifier, and
-//! [`crate::sports::Tournament::from_event`] refuses a record that violates either rule. A
-//! tournament fact therefore cannot describe an outcome the state would not reproduce, and
-//! [`crate::sports::Tournament::is_reproducible`] is the audit that says so.
+//! 给每个活着的 being 打分并取最好者，以较低标识符打破并列，而
+//! [`crate::sports::Tournament::from_event`] 拒绝违反这两条中任一条的记录。因此一条
+//! 锦标赛事实不可能描述一个状态无法复现的结果，而
+//! [`crate::sports::Tournament::is_reproducible`] 就是说明这一点的审计。
 //!
 //! **英雄状态与死亡一致** — a hero that dies is narrated as fallen on the same tick its death is
-//! visible, and a fallen hero never receives a later deed: the fall arm runs on **every** tick, so
-//! a dead hero is never left "awakened" between the death and the next day boundary.
-//! [`crate::sports::SportsLedger::any_deed_after_fall`] is the query that would catch a
+//! 已陨落，而已陨落的英雄永不再获得后来的功绩：陨落分支在**每个** tick 都运行，因此
+//! 一个死去的英雄绝不会在死亡与下一个日边界之间被留作「已觉醒」。
+//! [`crate::sports::SportsLedger::any_deed_after_fall`] 就是能捕获
 //! violation.
 //!
-//! # Order of business in one tick
+//! # 一个 tick 内的办事顺序
 //!
-//! 1. **Falls** — every hero whose being died, once, on the tick the death is visible.
-//! 2. **Tournaments** — on each quarter day, one contest per tick.
-//! 3. **Crownings** — the most recent uncrowned tournament may crown its champion.
-//! 4. **Awakenings** — a being of standing may become a hero.
-//! 5. **Deeds** — an awakened hero earns legend, and a crowned hero is recorded as champion.
+//! 1. **陨落**——每一个其 being 已死的英雄，一次，在死亡可见的那个 tick。
+//! 2. **锦标赛**——在每个季度日，每 tick 一场比赛。
+//! 3. **加冕**——最近一场尚未加冕的锦标赛可以为其冠军加冕。
+//! 4. **觉醒**——一个有名望的 being 可以成为英雄。
+//! 5. **功绩**——已觉醒的英雄获得传奇，而已加冕的英雄被记录为冠军。
 //!
-//! Falls come first and are *not* gated: they react to a death, and a death is not a probability.
-//! Everything else is quoted per local quarter, per local year or per local century, so it works
-//! on the first tick of a local day and leaves the other ticks alone.
+//! 陨落排在最前，且*不*受门禁：它们对一次死亡作出反应，而死亡不是概率。
+//! 其余一切按本地季度、本地年或本地世纪定价，因此它只在
+//! 本地日第一个 tick 上工作，并让其他 tick 保持不动。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no `HashMap`. Beings and tournaments are visited in ascending identifier
-//! order, and the only randomness is the system's own [`world_rng`] stream, keyed per being. The
-//! result of a contest is not random at all. Every loop is capped.
+//! 不用时钟、不用浮点、不用 `HashMap`。being 与锦标赛按标识符升序
+//! 访问，而唯一的随机性是系统自己的 [`world_rng`] 流，按 being 设键。
+//! 比赛结果完全不是随机的。每个循环都有上限。
 
 use world_domain::{
     Cadence, EntityId, EventActor, KindId, Payload, SchemaVersion, Stage, StateLens, SystemId,
@@ -54,13 +54,13 @@ use crate::error::SystemError;
 use crate::sports::{self, Awakening, Champion, Deed, DeedKind, Fall, SportsLedger, Tournament};
 use crate::system::{System, SystemContext};
 
-/// The registry id of the sports system.
+/// 体育系统的注册表 id。
 pub const SYSTEM_ID: SystemId = SystemId::new(27);
 
-/// How often sport is reviewed: every tick, so a hero's death is recorded on the day it happens.
+/// 体育被检视的频率：每 tick，因此一个英雄的死亡在它发生的那天被记录。
 pub const CADENCE: Cadence = Cadence::EVERY_TICK;
 
-/// The declared metadata, kept in step with `docs/05-domain-runtime-contracts.md`.
+/// 声明的元数据，与 `docs/05-domain-runtime-contracts.md` 保持同步。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -75,18 +75,18 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// One full basis-point scale, for rolls compared against a `*_BP` probability.
+/// 一个完整的基点刻度，用于与 `*_BP` 概率比较的掷数。
 const BP_SCALE: u32 = 10_000;
 
-/// How many local days one quarter of the year lasts: a festival every season.
+/// 一年的一个季度持续多少个本地日：每个季节一个节庆。
 pub const DAYS_PER_QUARTER: u32 = 90;
 
-/// The sports system.
+/// 体育系统。
 #[derive(Debug, Default, Clone, Copy)]
 pub struct SportsSystem;
 
 impl SportsSystem {
-    /// A new sports system.
+    /// 一个新的体育系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -111,14 +111,14 @@ impl System for SportsSystem {
         let days_per_year = u32::try_from(crate::culture::days_per_year(cx.state)).unwrap_or(0);
         let ledger = sports::ledger(cx.state, now);
 
-        // A fall is not a probability: it reacts to a death the needs system already committed, so
+        // 陨落不是概率：它对需求系统已提交的一次死亡作出反应，因此
         // it runs on every tick and never waits for a gate. This is what makes "英雄状态与死亡
         // 一致" hold without a second piece of state to reconcile.
         write_falls(cx, &ledger, day, &fallen_kind, out);
 
-        // Everything below is quoted per local quarter, year or century, so it works on the first
-        // tick of a local day. Without this gate a thirty-per-cent chance a year is rolled once a
-        // tick and every being becomes a hero inside a day.
+        // 下面的一切都按本地季度、年或世纪定价，因此它只在本地日的第一个
+        // tick 上工作。没有这道门禁，一年百分之三十的概率会每
+        // tick 掷一次，而每个 being 都会在一天之内成为英雄。
         if !crate::tick::is_first_tick_of_day(cx.state, now) {
             return Ok(());
         }
@@ -135,7 +135,7 @@ impl System for SportsSystem {
     }
 }
 
-/// Resolve a fact kind, turning a naming failure into a system error.
+/// 解析一个事实 kind，把命名失败转化为系统错误。
 fn resolve(source: Result<KindId, world_domain::DomainError>) -> Result<KindId, SystemError> {
     source.map_err(|source| SystemError::InvalidChange {
         system: SYSTEM_ID,
@@ -143,7 +143,7 @@ fn resolve(source: Result<KindId, world_domain::DomainError>) -> Result<KindId, 
     })
 }
 
-/// Push one fact carrying `payload` about `subject`.
+/// 推送一条关于 `subject`、携带 `payload` 的事实。
 fn push(out: &mut ChangeSet, kind: &KindId, subject: EntityId, payload: Vec<u8>) {
     out.push(Mutation::AppendEvent {
         draft: EventDraft::new(kind.clone(), EventActor::System(SYSTEM_ID), subject)
@@ -151,7 +151,7 @@ fn push(out: &mut ChangeSet, kind: &KindId, subject: EntityId, payload: Vec<u8>)
     });
 }
 
-/// Draw one basis-point roll from `stream`, as the `i32` the rules take.
+/// 从 `stream` 掷一个基点掷数，作为规则所需的 `i32`。
 fn draw(stream: &mut world_rng::RngStream) -> Result<i32, SystemError> {
     let roll = stream
         .next_u32_below(BP_SCALE)
@@ -162,7 +162,7 @@ fn draw(stream: &mut world_rng::RngStream) -> Result<i32, SystemError> {
     Ok(i32::try_from(roll).unwrap_or(i32::MAX))
 }
 
-/// Record a death that a hero did not survive.
+/// 记录一次英雄未能幸存的死亡。
 fn write_falls(
     cx: &SystemContext<'_>,
     ledger: &SportsLedger,
@@ -175,8 +175,8 @@ fn write_falls(
         if written >= sports::MAX_FALLS_PER_TICK {
             break;
         }
-        // The legend is derived from the deeds already committed, so the fall carries the number
-        // the log already implies rather than a second copy of it.
+        // 传奇由已提交的功绩推导，因此陨落携带的是日志已蕴含的那个数字，
+        // 而不是它的第二份副本。
         let legend = ledger
             .legend_at(being, day)
             .unwrap_or(sports::LEGEND_AWAKENED);
@@ -191,9 +191,9 @@ fn write_falls(
     }
 }
 
-/// Hold the quarter day's contest, if the state can field one.
+/// 举行该季度日的比赛，如果状态能排出一场的话。
 ///
-/// The champion is *derived*, not drawn: [`sports::contest`] scores every living being and takes
+/// 冠军是*推导*出来的，不是抽出来的：[`sports::contest`] 给每个活着的 being 打分并取
 /// the best. This is the whole of "赛果确定".
 fn write_tournaments(
     cx: &SystemContext<'_>,
@@ -217,9 +217,9 @@ fn write_tournaments(
     let Some(result) = sports::contest(cx.state, contest, day) else {
         return Ok(written);
     };
-    // A festival is a world event, not a region's: the roll belongs to the world, and the
-    // tournament is filed under the region it is actually held in. The stream is keyed on that
-    // region, which is stable for a given day's contest.
+    // 节庆是世界事件，而不是某个地区的事件：掷数属于世界，而
+    // 锦标赛归档在它实际举行的地区。流以该
+    // 地区为键，对于某一天的比赛它是稳定的。
     let mut stream = cx.rng.stream(result.region, Purpose::Event);
     let roll = draw(&mut stream)?;
     if i64::from(roll) > sports::TOURNAMENT_BP {
@@ -240,7 +240,7 @@ fn write_tournaments(
     Ok(written)
 }
 
-/// Crown the champion of the most recent tournament that has none yet.
+/// 为最近一场尚未加冕的锦标赛的冠军加冕。
 fn write_crownings(
     cx: &SystemContext<'_>,
     ledger: &SportsLedger,
@@ -279,7 +279,7 @@ fn write_crownings(
     Ok(())
 }
 
-/// Let a being of standing awaken as a hero.
+/// 让一个有名望的 being 觉醒为英雄。
 fn write_awakenings(
     cx: &SystemContext<'_>,
     ledger: &SportsLedger,
@@ -311,8 +311,8 @@ fn write_awakenings(
         }
         let hero_kind = sports::hero_kind_for(being.id);
         if hero_kind == sports::HeroKind::ChosenOne {
-            // The old engine allowed at most two chosen ones a century. The cap is answered by
-            // the log, not by a counter: the awakenings already committed in this century.
+            // 旧引擎允许每个世纪至多两位天选者。该上限由
+            // 日志来回答，而不是由计数器：本世纪已提交的觉醒。
             if chosen >= sports::CHOSEN_ONE_PER_CENTURY_MAX {
                 continue;
             }
@@ -336,7 +336,7 @@ fn write_awakenings(
     Ok(())
 }
 
-/// Let an awakened hero earn legend; record a fresh crown as a champion's deed.
+/// 让已觉醒的英雄获得传奇；把新的加冕记录为冠军的功绩。
 fn write_deeds(
     cx: &SystemContext<'_>,
     ledger: &SportsLedger,
@@ -349,7 +349,7 @@ fn write_deeds(
     if sports::MAX_DEEDS_PER_TICK == 0 {
         return Ok(());
     }
-    // A crown won this tick is a deed of the champion, when the champion is an awakened hero.
+    // 本 tick 赢得的加冕是冠军的功绩，前提是该冠军是已觉醒的英雄。
     for tournament in crowned {
         if written >= sports::MAX_DEEDS_PER_TICK {
             break;
@@ -369,9 +369,9 @@ fn write_deeds(
         if written >= sports::MAX_DEEDS_PER_TICK {
             break;
         }
-        // A dead hero never earns another deed: the fall arm already ran this tick, and a fallen
-        // hero is not a deed candidate. The check is repeated here on purpose, because the
-        // candidate list was built from the ledger this system just read.
+        // 死去的英雄永不再获得功绩：陨落分支本 tick 已经运行过，而已
+        // 陨落的英雄不是功绩候选者。这里的检查是刻意重复的，因为
+        // 候选列表是从本系统刚刚读取的账本构建的。
         if ledger.is_fallen(being) {
             continue;
         }
@@ -381,8 +381,8 @@ fn write_deeds(
         if legend >= sports::LEGEND_MAX {
             continue;
         }
-        // The deed kind is a stable function of the hero's day, so the same hero tells the same
-        // story when the log is replayed.
+        // 功绩 kind 是英雄日期的稳定函数，因此同一个英雄在日志
+        // 被回放时讲述同一个故事。
         let rotation = usize::try_from(day % 3).unwrap_or(0);
         let deed_kind = match rotation {
             0 => DeedKind::Breakthrough,
@@ -549,16 +549,16 @@ mod tests {
     fn a_dead_hero_is_fallen_on_the_tick_it_dies() {
         let mut state = world(&[(1, 500, 9_000, true), (2, 900, 6_000, true)]);
         let system = SportsSystem::new();
-        // Let the hero awaken.
+        // 让英雄觉醒。
         for _ in 0..(TICKS_PER_DAY * 360 * 8) {
             run_once(&mut state, &system);
         }
         let ledger = sports::ledger(&state, state.meta.tick);
         let Some(hero) = ledger.heroes.keys().next().copied() else {
-            // The roll may not have fired in this seed; the test is about the fall, so skip.
+            // 这次掷数可能在这个 seed 下没有触发；测试关心的是陨落，因此跳过。
             return;
         };
-        // Kill the hero and run one tick: the fall must be written before the next day boundary.
+        // 杀死英雄并运行一个 tick：陨落必须在下一个日边界之前被写下。
         if let Some(record) = state.society.beings.get_mut(&hero) {
             record.alive = false;
         }

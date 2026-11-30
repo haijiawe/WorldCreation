@@ -1,0 +1,5 @@
+Scope: 2 of 3 workspace projects
+packages/contracts lint$ tsc --noEmit
+packages/contracts lint: Done
+apps/studio lint$ tsc --noEmit
+apps/studio lint: Done

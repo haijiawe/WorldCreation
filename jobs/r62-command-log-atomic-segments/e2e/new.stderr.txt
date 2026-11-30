@@ -1,0 +1,1 @@
+worldctl: generated 类地世界 (seed 1, realistic_earth) in E:\GitHub\我的项目\WorldCreation-main\.tmp\r62-e2e\world

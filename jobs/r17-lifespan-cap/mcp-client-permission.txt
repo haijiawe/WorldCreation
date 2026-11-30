@@ -1,0 +1,15 @@
+   Compiling mcp-client v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\mcp-client)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.79s
+     Running tests\permission.rs (target\debug\deps\permission-d83e7b324ff9a1f5.exe)
+
+running 7 tests
+test a_relative_or_empty_executable_is_refused ... ok
+test an_executable_outside_every_declared_directory_is_refused_before_anything_is_spawned ... ok
+test a_working_directory_outside_every_declared_directory_is_refused_before_spawn ... ok
+test the_child_runs_in_the_directory_the_spec_names_not_the_callers ... ok
+test a_declared_host_is_carried_but_this_client_never_dials_it ... ok
+test the_child_receives_only_the_variables_the_spec_names ... ok
+test the_server_is_attached_to_its_process_guard ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+

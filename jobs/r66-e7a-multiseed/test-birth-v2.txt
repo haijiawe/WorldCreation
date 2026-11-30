@@ -1,0 +1,19 @@
+   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.76s
+     Running unittests src\lib.rs (target\debug\deps\world_sim-486f1c4f1550b9d4.exe)
+
+running 11 tests
+test birth::tests::a_newborn_is_enrolled_into_its_household ... ok
+test birth::tests::center_tie_is_deterministic_and_virtue_breaks_it ... ok
+test birth::tests::founders_are_split_by_the_household_size_cycle ... ok
+test birth::tests::household_size_counts_only_the_living ... ok
+test birth::tests::inherited_virtue_uses_parent_mean_and_deeds ... ok
+test birth::tests::newborn_inherits_mothers_household_then_fathers ... ok
+test birth::tests::pure_yang_reverses_to_female ... ok
+test birth::tests::pure_yin_reverses_to_male ... ok
+test birth::tests::sex_ratio_targets_the_observed_r66_histogram ... ok
+test birth::tests::virtue_shifts_the_majority ... ok
+test birth::tests::yang_count_counts_stems_and_branches ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 1003 filtered out; finished in 0.00s
+

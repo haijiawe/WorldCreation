@@ -1,13 +1,13 @@
 /**
- * Report builders for the growth-journal tests.
+ * growth-journal 测试用的报告构造器。
  *
- * Kept out of `client.ts` so the production transport does not grow test-only surface, and next to
- * the tests that use it, the way `apps/studio/src/views/fixtures.ts` sits beside the layer panels.
+ * 放在 `client.ts` 之外，好让生产传输层不必长出测试专用的表面；同时
+ * 放在用到它的测试旁边，就像 `apps/studio/src/views/fixtures.ts` 挨着各个 layer 面板一样。
  *
- * Every builder produces a report the wire could actually carry: `growthReport` defaults to the
- * honest zero-row answer, and `parseGrowthReport` re-checks the arithmetic when a stub serves it,
- * so a fixture that violates `records_written + skipped === narrative_rows` fails loudly instead of
- * quietly becoming a passing test.
+ * 每个构造器产出的报告都是 wire 真能承载的：`growthReport` 默认给出
+ * 诚实的零行答案，而 `parseGrowthReport` 在桩服务它时会重新核对算术，
+ * 所以一条违反 `records_written + skipped === narrative_rows` 的夹具会大声失败，
+ * 而不是悄悄变成一个通过的测试。
  */
 import type { NarrativeBatch, NarrativeRow } from '../narrative/client';
 
@@ -17,7 +17,7 @@ export const GROWTH_WORLD_ID = '0123456789abcdef';
 
 const ZERO_SKIPPED: GrowthSkipped = { subject_is_not_a_being: 0, other_kind: 0 };
 
-/** A report with every field defaulted; override only what the test is about. */
+/** 所有字段都取默认值的报告；只覆盖测试真正关心的字段。 */
 export function growthReport(overrides: Partial<GrowthExportReport> = {}): GrowthExportReport {
   const base: GrowthExportReport = {
     world_id: GROWTH_WORLD_ID,
@@ -33,8 +33,8 @@ export function growthReport(overrides: Partial<GrowthExportReport> = {}): Growt
 }
 
 /**
- * The normal successful export: three rows read, two written, one skipped because its subject is
- * not a being.
+ * 正常成功的导出：读取三行，写入两行，跳过一行因为它的主体
+ * 不是 being。
  */
 export function growthReportWithRecords(): GrowthExportReport {
   return growthReport({
@@ -45,8 +45,8 @@ export function growthReportWithRecords(): GrowthExportReport {
 }
 
 /**
- * The world has a narrative database, but every row in it belongs to something that is not a
- * being. This is "nothing to archive", which must not be confused with "no database".
+ * 这个世界有叙事数据库，但库中每一行都属于某个不是
+ * being 的东西。这是“没有可归档的内容”，绝不能与“没有数据库”混为一谈。
  */
 export function growthReportAllSkipped(): GrowthExportReport {
   return growthReport({
@@ -56,7 +56,7 @@ export function growthReportAllSkipped(): GrowthExportReport {
   });
 }
 
-/** The world never narrated: no database at all, so the host wrote an empty archive. */
+/** 世界从未被叙述：根本没有数据库，于是主机写出了一份空归档。 */
 export function growthReportNoStore(): GrowthExportReport {
   return growthReport({ reason: 'narrative-store-missing' });
 }

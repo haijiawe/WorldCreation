@@ -1,9 +1,9 @@
-//! Unit tests for the card module.
+//! 卡片模块的单元测试。
 //!
-//! These drive the parts that are hard to reach through the public API: the frozen reason closure,
-//! the id derivation, every validation rule, and the manifest's own binding. The end-to-end
-//! behaviour (create → export → import, byte-for-byte determinism) is covered by
-//! `crates/app-api/tests/card_export.rs`, which only uses the public API.
+//! 这些测试驱动的是通过公开 API 很难触达的部分：冻结的 reason 闭包、
+//! id 的推导、每一条校验规则，以及清单自身的绑定。端到端的
+//! 行为（创建 → 导出 → 导入、逐字节的确定性）由
+//! `crates/app-api/tests/card_export.rs` 覆盖，它只使用公开 API。
 
 use super::super::paths::RejectReason;
 use super::artifact::CardManifest;
@@ -20,7 +20,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use world_domain::{EntityId, EntityKind, WorldId};
 
-/// The `details.reason` word an error carries.
+/// 错误携带的 `details.reason` 词。
 fn reason_of(error: &ApiError) -> &str {
     error
         .details
@@ -50,7 +50,7 @@ fn a_being() -> EntityId {
 }
 
 // ---------------------------------------------------------------------------
-// The frozen vocabulary
+// 冻结的词表
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -77,8 +77,8 @@ fn reason_words_are_unique_and_closed() {
 
 #[test]
 fn the_path_reasons_are_the_frozen_path_safety_words() {
-    // The five path reasons are repeated as literals in `mod.rs` because `RejectReason::as_str`
-    // is not a `const fn`; this test is what keeps the copies honest.
+    // 五个路径 reason 在 `mod.rs` 里以字面量重复了一份，因为 `RejectReason::as_str`
+    // 不是 `const fn`；这个测试就是让那些副本保持诚实的机制。
     let frozen = [
         RejectReason::PathEscape,
         RejectReason::Symlink,
@@ -108,8 +108,8 @@ fn a_card_id_is_thirty_two_base32_characters() {
         id.bytes()
             .all(|byte| byte.is_ascii_uppercase() || (b'2'..=b'7').contains(&byte))
     );
-    // Lowercase is a different string, and refusing it keeps directory names canonical on a
-    // case-insensitive filesystem.
+    // 小写是另一个字符串，拒绝它能保持目录名在大小写不敏感的
+    // 文件系统上仍是规范的。
     assert!(!is_card_id(&id.to_lowercase()));
     assert!(!is_card_id("short"));
 }
@@ -123,7 +123,7 @@ fn card_ids_are_content_bound_and_stable() {
     assert_eq!(first, again);
     assert_ne!(first, other);
     assert_ne!(first, other_domain);
-    // Framing is length-prefixed, so moving a byte between adjacent fields changes the id.
+    // 分帧带长度前缀，所以把相邻字段之间的一个字节挪个位置就会改变 id。
     assert_ne!(
         derive_card_id("test", &["ab".to_owned(), String::new()]),
         derive_card_id("test", &["a".to_owned(), "b".to_owned()])
@@ -145,7 +145,7 @@ fn canonical_number_and_hex_helpers_are_strict() {
 }
 
 // ---------------------------------------------------------------------------
-// Character-card validation: one rule, one reason, all reachable
+// 角色卡校验：一条规则、一个 reason，全部可触达
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -207,7 +207,7 @@ fn control_characters_are_refused_outside_prose_fields() {
     let error = CharacterCard::from_draft(&draft, "corr").expect_err("control in tag");
     assert_eq!(reason_of(&error), "card-control-character");
 
-    // Prose may hold layout characters: a description with a newline is normal.
+    // 散文可以包含排版字符：描述里带换行是正常的。
     let mut draft = a_draft();
     draft.description = "line one\nline two\tindented".to_owned();
     CharacterCard::from_draft(&draft, "corr").expect("layout characters are prose");
@@ -293,7 +293,7 @@ fn a_document_with_an_unknown_field_is_refused() {
 }
 
 // ---------------------------------------------------------------------------
-// World cards
+// 世界卡片
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -315,7 +315,7 @@ fn a_world_card_records_the_worlds_identity_and_compares_it() {
     card.validate("corr").expect("validates");
     assert!(card.describes(&state));
 
-    // A world that is not this one is refused, and the details say why.
+    // 不是这个世界的另一个世界会被拒绝，细节里会说明原因。
     let other = {
         let mut other = state.clone();
         other.meta.world_seed = state.meta.world_seed.wrapping_add(1);
@@ -358,7 +358,7 @@ fn a_world_card_needs_a_name_and_a_bounded_summary() {
 }
 
 // ---------------------------------------------------------------------------
-// The manifest
+// 清单
 // ---------------------------------------------------------------------------
 
 fn a_manifest() -> CardManifest {
@@ -383,7 +383,7 @@ fn a_manifest_hash_binds_every_listed_file() {
     let parsed = CardManifest::parse(&bytes, "corr").expect("parse back");
     assert_eq!(parsed, manifest);
 
-    // Editing a digest, a length, or the kind must break the content hash.
+    // 改动摘要、长度或种类都必须破坏 content hash。
     let mut edited = a_manifest();
     edited.files[0].sha256 = "0".repeat(64);
     let error = edited.validate("corr").expect_err("edited digest");
@@ -437,7 +437,7 @@ fn the_world_card_payload_name_is_the_world_card_file() {
 }
 
 // ---------------------------------------------------------------------------
-// The card list: the read path the UI panel is built on (CAP-079)
+// 卡片列表：UI 面板所依赖的读路径（CAP-079）
 // ---------------------------------------------------------------------------
 
 /// `<data_dir>/worlds/<world_id>/cards` for [`world_id`].
@@ -447,14 +447,14 @@ fn cards_root(data_dir: &Path) -> PathBuf {
         .join(CARDS_DIR)
 }
 
-/// A data dir with one seeded world and no cards.
+/// 一个内含单个 seeded 世界、没有任何卡片的 data 目录。
 fn a_world(label: &str) -> TempDataDir {
     let root = TempDataDir::new(label);
     seed_world(root.path(), world_id(), "cards", 4, 1);
     root
 }
 
-/// Creates a card named `name` in the seeded world and returns its id.
+/// 在 seeded 世界里创建一张名为 `name` 的卡片并返回它的 id。
 fn create_card(root: &TempDataDir, name: &str) -> String {
     let mut draft = a_draft();
     draft.name = name.to_owned();
@@ -463,13 +463,13 @@ fn create_card(root: &TempDataDir, name: &str) -> String {
     report.card_id
 }
 
-/// Lists `world_id()`'s cards, insisting the call succeeds.
+/// 列出 `world_id()` 的卡片，并要求这次调用必须成功。
 fn list(root: &TempDataDir, correlation_id: &str) -> super::schema::CharacterCardList {
     list_character_cards(root.path(), &world_id().to_hex(), correlation_id)
         .expect("listing a seeded world succeeds")
 }
 
-/// The ids in the order the list returned them.
+/// 按列表返回顺序排列的 id。
 fn listed_ids(list: &super::schema::CharacterCardList) -> Vec<&str> {
     list.cards
         .iter()

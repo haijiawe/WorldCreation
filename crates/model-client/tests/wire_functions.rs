@@ -1,10 +1,10 @@
-//! Pure-function tests for the `llama-server` wire mapping.
+//! `llama-server` 线路映射的纯函数测试。
 //!
-//! These pin the three functions that turn DTOs into bytes and bytes back into
-//! DTOs, so the socket tests only have to prove the plumbing. No listener, no
-//! clock, no model.
+//! 这些测试固定住三个函数的行为：把 DTO 转成字节、再转回
+//! DTO，因此 socket 测试只需证明管道本身。没有监听器、没有时钟、
+//! 没有模型。
 //!
-//! Run with `cargo test -p model-client --test wire_functions`.
+//! 运行方式：`cargo test -p model-client --test wire_functions`。
 
 use std::collections::BTreeMap;
 
@@ -14,7 +14,7 @@ use model_client::{
 };
 use serde_json::{Value, json};
 
-/// One request that exercises every field the body builder looks at.
+/// 一个请求，覆盖 body 构造器关注的每个字段。
 fn sample_request() -> ModelRequest {
     let mut metadata = BTreeMap::new();
     metadata.insert(String::from("being_id"), String::from("b-42"));
@@ -56,7 +56,7 @@ fn sample_request() -> ModelRequest {
     }
 }
 
-/// The exact JSON body the adapter is expected to put on the wire.
+/// 适配器被期望发到线路上的精确 JSON body。
 #[test]
 fn build_body_maps_json_schema_to_response_format() {
     let body = build_body(&sample_request());
@@ -93,7 +93,7 @@ fn build_body_maps_json_schema_to_response_format() {
     );
 }
 
-/// `response_format` must be nested exactly the way the real server accepts it.
+/// `response_format` 必须严格按真实服务器接受的方式嵌套。
 #[test]
 fn build_body_keeps_the_response_format_shape_flat_and_strict() {
     let body = build_body(&sample_request());
@@ -101,14 +101,14 @@ fn build_body_keeps_the_response_format_shape_flat_and_strict() {
     let format = &body["response_format"];
     assert_eq!(format["type"], json!("json_schema"));
     assert_eq!(format["json_schema"]["strict"], json!(true));
-    // The trap: `strict` must sit beside name/schema, inside `json_schema`,
-    // never at the top of `response_format`.
+    // 陷阱在于：`strict` 必须与 name/schema 并列，位于 `json_schema` 内部，
+    // 绝不能放在 `response_format` 顶层。
     assert!(format.get("strict").is_none(), "{format}");
     assert!(format.get("schema").is_none(), "{format}");
 }
 
-/// A request without a schema must not send one, and must not send a seed it
-/// does not have.
+/// 没有 schema 的请求不得发送 schema，也不得发送
+/// 它并不持有的 seed。
 #[test]
 fn build_body_omits_absent_optional_fields() {
     let mut request = sample_request();
@@ -119,12 +119,12 @@ fn build_body_omits_absent_optional_fields() {
 
     assert!(body.get("response_format").is_none(), "{body}");
     assert!(body.get("seed").is_none(), "{body}");
-    // Deterministic sampling is still expressed as fixed point -> float.
+    // 确定性采样仍以定点数 -> 浮点数表达。
     assert_eq!(body["temperature"], json!(0.0));
     assert_eq!(body["top_p"], json!(1.0));
 }
 
-/// Caller bookkeeping is ours, not the model's: it never reaches the wire.
+/// 调用方的簿记归我们管、不属于模型：它永远不会出现在线路上。
 #[test]
 fn build_body_never_sends_caller_bookkeeping() {
     let body = build_body(&sample_request());
@@ -134,7 +134,7 @@ fn build_body_never_sends_caller_bookkeeping() {
     }
 }
 
-/// The happy path, with everything the backend reports.
+/// 正常路径，覆盖后端报告的全部内容。
 #[test]
 fn parse_chat_response_reads_text_usage_finish_and_model() {
     let body = r#"{
@@ -160,14 +160,14 @@ fn parse_chat_response_reads_text_usage_finish_and_model() {
     );
     assert_eq!(response.finish, FinishReason::Stop);
     assert_eq!(response.model_id, "llama-3.2-1b-instruct");
-    // The pure function cannot know the caller's request id, the endpoint, or
-    // the clock; those three are the port's to fill.
+    // 纯函数无法知道调用方的 request id、端点或时钟；这三项
+    // 由 port 负责填充。
     assert_eq!(response.request_id, "");
     assert_eq!(response.config_id, "");
     assert_eq!(response.latency, Default::default());
 }
 
-/// `finish_reason: "length"` means the reply was cut off and must be visible.
+/// `finish_reason: "length"` 表示回复被截断，必须能被看到。
 #[test]
 fn parse_chat_response_maps_finish_reason_length() {
     let body = r#"{
@@ -180,7 +180,7 @@ fn parse_chat_response_maps_finish_reason_length() {
     assert_eq!(response.text, "{\"action\":\"fo");
 }
 
-/// An unknown finish reason must not look like a clean stop.
+/// 未知的 finish reason 不得看起来像一次干净的结束。
 #[test]
 fn parse_chat_response_maps_unknown_finish_reason_to_unknown() {
     let body =
@@ -191,7 +191,7 @@ fn parse_chat_response_maps_unknown_finish_reason_to_unknown() {
     assert_eq!(response.finish, FinishReason::Unknown);
 }
 
-/// Empty text is legal: the grammar can produce `""` for a small enum.
+/// 空文本合法：对小枚举，文法可能产生 `""`。
 #[test]
 fn parse_chat_response_accepts_empty_text() {
     let body = r#"{ "choices": [{ "message": { "content": "" }, "finish_reason": "stop" }] }"#;
@@ -202,7 +202,7 @@ fn parse_chat_response_accepts_empty_text() {
     assert_eq!(response.finish, FinishReason::Stop);
 }
 
-/// A `null` content (seen when a backend finishes on a tool call) reads as empty.
+/// `null` 内容（后端在工具调用上结束时会见到）按空文本处理。
 #[test]
 fn parse_chat_response_treats_null_content_as_empty_text() {
     let body = r#"{ "choices": [{ "message": { "role": "assistant", "content": null } }] }"#;
@@ -212,7 +212,7 @@ fn parse_chat_response_treats_null_content_as_empty_text() {
     assert_eq!(response.text, "");
 }
 
-/// No `usage` in the reply must not fail a usable reply: zeros instead.
+/// 回复中没有 `usage` 不得让一个可用的回复失败：改用零值。
 #[test]
 fn parse_chat_response_defaults_missing_usage_to_zero() {
     let body = r#"{ "choices": [{ "message": { "content": "{\"action\":\"idle\"}" }, "finish_reason": "stop" }] }"#;
@@ -225,7 +225,7 @@ fn parse_chat_response_defaults_missing_usage_to_zero() {
     assert_eq!(response.text, "{\"action\":\"idle\"}");
 }
 
-/// No `choices` at all: the transport worked, the body is not a completion.
+/// 完全没有 `choices`：传输成功了，但 body 不是一次补全。
 #[test]
 fn parse_chat_response_rejects_a_body_without_choices() {
     let body = r#"{ "id": "chatcmpl-1", "model": "m" }"#;
@@ -244,7 +244,7 @@ fn parse_chat_response_rejects_a_body_without_choices() {
     assert_eq!(error.code(), "MODEL_BAD_RESPONSE");
 }
 
-/// An empty `choices` array is the same kind of wrong.
+/// 空的 `choices` 数组是同类错误。
 #[test]
 fn parse_chat_response_rejects_an_empty_choices_array() {
     let body = r#"{ "choices": [] }"#;
@@ -262,7 +262,7 @@ fn parse_chat_response_rejects_an_empty_choices_array() {
     }
 }
 
-/// A non-JSON body (an HTML error page, a truncated stream, plain text).
+/// 非 JSON 的 body（HTML 错误页、被截断的流、纯文本）。
 #[test]
 fn parse_chat_response_rejects_a_non_json_body() {
     let error = parse_chat_response("<html>502 Bad Gateway</html>")
@@ -283,7 +283,7 @@ fn parse_chat_response_rejects_a_non_json_body() {
     }
 }
 
-/// An empty body is rejected, not silently read as an empty reply.
+/// 空 body 会被拒绝，而不会被静默读成空回复。
 #[test]
 fn parse_chat_response_rejects_an_empty_body() {
     let error = parse_chat_response("   ").expect_err("an empty body must be rejected");
@@ -291,8 +291,8 @@ fn parse_chat_response_rejects_an_empty_body() {
     assert!(matches!(error, ModelError::BadResponse { .. }), "{error:?}");
 }
 
-/// A 200 carrying an error object: quote the server's message, it is the
-/// actionable part.
+/// 携带错误对象的 200 响应：引用服务器给出的消息，
+/// 它是可据以行动的部分。
 #[test]
 fn parse_chat_response_rejects_an_error_shaped_body() {
     let body = r#"{
@@ -314,12 +314,12 @@ fn parse_chat_response_rejects_an_error_shaped_body() {
         }
         other => panic!("expected ModelError::BadResponse, got {other:?}"),
     }
-    // A bad body is the server's fault, but retrying the same request will not
-    // help: the caller must not treat it as a transport hiccup.
+    // 坏 body 是服务器的责任，但重试同一请求不会有帮助：
+    // 调用方不得把它当作传输抖动。
     assert!(!error.is_retryable());
 }
 
-/// `/health` with a healthy body.
+/// `/health` 与一个健康的 body。
 #[test]
 fn parse_health_accepts_status_ok() {
     let health = parse_health(r#"{ "status": "ok" }"#);
@@ -330,7 +330,7 @@ fn parse_health_accepts_status_ok() {
     assert_eq!(health.context_tokens, None);
 }
 
-/// Anything the body volunteers about the model is carried through.
+/// body 主动提供的任何关于模型的信息都会被带出。
 #[test]
 fn parse_health_carries_optional_model_facts() {
     let health = parse_health(r#"{ "status": "ok", "model": "llama-3.2-1b", "n_ctx": 4096 }"#);
@@ -340,7 +340,7 @@ fn parse_health_carries_optional_model_facts() {
     assert_eq!(health.context_tokens, Some(4_096));
 }
 
-/// A server that is up but not loaded is down for our purposes.
+/// 已启动但未加载模型的服务器，对我们来说算宕机。
 #[test]
 fn parse_health_reports_a_non_ok_status_as_down() {
     let health = parse_health(r#"{ "status": "loading model" }"#);
@@ -353,7 +353,7 @@ fn parse_health_reports_a_non_ok_status_as_down() {
     );
 }
 
-/// A status-less object cannot be trusted as ready.
+/// 没有 status 的对象不能视为就绪。
 #[test]
 fn parse_health_reports_a_status_less_body_as_down() {
     let health = parse_health(r#"{ "error": "no model loaded" }"#);
@@ -367,7 +367,7 @@ fn parse_health_reports_a_status_less_body_as_down() {
     );
 }
 
-/// Garbage on the health endpoint is a reason, never a panic.
+/// 健康端点上的垃圾内容是一种原因，绝不触发 panic。
 #[test]
 fn parse_health_reports_a_non_json_body_as_down() {
     let health = parse_health("OK");
@@ -376,8 +376,7 @@ fn parse_health_reports_a_non_json_body_as_down() {
     assert!(!health.detail.trim().is_empty());
 }
 
-/// The body builder must not mutate or consume the request it is given, so the
-/// caller can log it after sending.
+/// body 构造器不得修改或消耗传入的请求，以便调用方在发送后还能记录它。
 #[test]
 fn build_body_is_pure() {
     let request = sample_request();

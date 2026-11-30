@@ -1,14 +1,14 @@
-//! Contact: beings that share a location notice each other.
+//! 接触：共享同一 location 的 being 会注意到彼此。
 //!
-//! Each tick the living beings are grouped by location (ascending [`EntityId`] within a
-//! location) and the first few pairs are recorded as `being.contact` events. The number of
-//! pairs per tick is capped at [`MAX_CONTACT_PAIRS_PER_TICK`], so the cost is bounded even
-//! when a location holds hundreds of beings: this system never walks all O(n²) pairs.
+//! 每个 tick，存活 being 按 location 分组（location 内按 [`EntityId`] 升序），
+//! 并把最初的若干对记录为 `being.contact` 事件。每个 tick 的
+//! 对数上限为 [`MAX_CONTACT_PAIRS_PER_TICK`]，因此即便一个 location 容纳数百个
+//! being，代价也有界：本系统从不遍历全部 O(n²) 对。
 //!
-//! The pairing order is fixed by entity id — no randomness decides *who* meets whom. The
-//! stream drawn per location only colours the payload (a 0..1000 "intensity"), which is
-//! what makes two worlds with different seeds tell different stories even though their
-//! structure is identical.
+//! 配对顺序由实体 id 固定——没有随机性决定*谁*遇见*谁*。
+//! 每个 location 抽取的流只用于给 payload 着色（一个 0..1000 的“强度”），
+//! 这正是不同种子的两个世界即使其
+//! 结构相同也会讲述不同故事的原因。
 
 use std::collections::BTreeMap;
 
@@ -22,19 +22,19 @@ use crate::change::{ChangeSet, EventDraft, Mutation};
 use crate::error::SystemError;
 use crate::system::{System, SystemContext};
 
-/// Identifier of the contact system.
+/// 接触系统的标识符。
 pub const SYSTEM_ID: SystemId = SystemId::new(5);
 
-/// Event kind emitted for a pair of beings sharing a location.
+/// 为共享同一 location 的一对 being 发出的事件种类。
 pub const EVENT_KIND_CONTACT: &str = "being.contact";
 
-/// Upper bound of contact events one tick may produce.
+/// 一个 tick 可产生的接触事件上限。
 pub const MAX_CONTACT_PAIRS_PER_TICK: usize = 4;
 
-/// Static description of the contact system.
+/// 接触系统的静态描述。
 ///
-/// It groups the living beings ([`StateLens::Society`]) by location and records the pairs
-/// as events ([`StateLens::Narrative`]); it reads no other lens.
+/// 它把存活 being（[`StateLens::Society`]）按 location 分组，并把成对关系记录
+/// 为事件（[`StateLens::Narrative`]）；它不读取其他 lens。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::Sense,
@@ -45,12 +45,12 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// Records contact between beings that share a location.
+/// 记录共享同一 location 的 being 之间的接触。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ContactSystem;
 
 impl ContactSystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -130,6 +130,7 @@ mod tests {
         let mut state = WorldState::default();
         state.meta.world_seed = 7;
         state.physical = Physical {
+            celestial: Default::default(),
             primary_planet: None,
             regions: BTreeMap::new(),
             locations: [(
@@ -145,6 +146,7 @@ mod tests {
             )]
             .into_iter()
             .collect(),
+            cities: std::collections::BTreeMap::new(),
         };
         for (counter, alive) in beings {
             let being = id(EntityKind::Being, *counter);

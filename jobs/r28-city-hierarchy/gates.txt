@@ -1,0 +1,30 @@
+# R28 城市/地区层级 门禁记录
+
+- 日期：2026-11-29
+- 环境：Windows / PowerShell 7.6.4，仓库 `E:\GitHub\我的项目\WorldCreation-main`；Rust 门禁前设 `TMP=TEMP=%LOCALAPPDATA%\wc-test-temp`；本机无 `pnpm`，Studio 用 `apps/studio/node_modules/.bin`。
+- 结论：以下命令全部 exit 0；全量 Rust 201 段 / 3,918 passed / 0 failed / 9 ignored / 1 filtered；人口六臂 210.3 秒；Studio 84 文件 / 1,280 tests。
+
+| 命令 / 入口 | 退出码 | 关键输出 | 证据文件 |
+|---|---:|---|---|
+| `cargo check -p app-api --all-targets` | 0 | 早期定向编译通过 | `check.txt` |
+| `cargo check --workspace --all-targets` | 0 | 全工作区编译通过 | `check-workspace.txt` |
+| `cargo fmt --all --check`（最终） | 0 | 无 diff | `fmt-final.txt` |
+| `cargo clippy --workspace --all-targets --all-features --jobs 2 -- -D warnings` | 0 | `Finished dev profile ... in 1m 13s` | `clippy.txt` |
+| `cargo test --workspace --all-targets --jobs 2 -- --skip the_child_receives_only_the_variables_the_spec_names --test-threads=2`（最终） | 0 | 201 段 / 3,918 passed / 0 failed / 9 ignored / 1 filtered | `test-all-final.txt`、`test-all-final.exit.txt` |
+| `just test-population` | 0 | `test-population: 210.3 s wall, exit 0`；六臂计数不变，重钉六条 hash | `test-population.txt` |
+| `just check-generated` | 0 | `check-generated: OK` | `check-generated.txt` |
+| `just check-boundaries` | 0 | 9 个 io-free 模块 / 342 `.rs` / 0 io；251 UI 文件 / 0 世界写 | `check-boundaries.txt` |
+| `just check-assets` | 0 | 15 JSON / 117,280 字节 / 0 violation | `check-assets.txt` |
+| `cargo run --quiet -p kernel-vectors -- --check` | 0 | 50 向量 / 4,086 字节 / schema 30 | `kernel-vectors-check.txt` |
+| `cargo run --quiet -p world-golden -- --check` | 0 | 234 向量 / 33 世界，未重钉 | `world-golden-check.txt` |
+| `cargo run --quiet -p repo-map -- --check` | 0 | `159 行, 与生成器字节一致` | `check-repo-map.txt`、`repo-map.txt` |
+| `node jobs/grid-audit-v2/verify-grid-audit.mjs` | 0 | PASS 15 / FAIL 0；D1 77 / D2 23 / N/A 44 | `grid-audit.txt` |
+| `apps/studio/node_modules/.bin/tsc.cmd --noEmit`（最终） | 0 | 无 TypeScript 错误 | `typecheck-final.txt` |
+| `apps/studio/node_modules/.bin/vitest.cmd run` | 0 | 84 文件 / 1,280 tests passed（27.00s） | `studio-test.txt` |
+
+## 说明
+
+1. `fmt.txt` 与 `typecheck.txt` 是早期失败/中间输出：`fmt.txt` 记录了未格式化时的 diff，`typecheck.txt` 记录了首次生成后缺 `CityRow` 的 TS 报错。最终结论以 `fmt-final.txt`、`typecheck-final.txt` 为准，两份中间文件保留作排障轨迹。
+2. `cargo test` 首次全量跑在删除未使用变量 `kaifeng` 之前；`test-all-final.txt` 是最新代码（删除变量、`cargo fmt` 之后、人口基线重钉之后）的复跑，二者均为 201 段 / 3,918 passed / 0 failed。
+3. `test-population` 第一次跑因六条基线 hash 仍是 R27 值而 exit 101，原始输出保留在 `test-population-prefail.txt`；重钉后复跑 exit 0，才是本表记录。
+4. `world-golden` 本批未重钉：生成器未变，234 向量逐字节匹配；`kernel-vectors` 因 schema 30 重生成，只有 `domain.envelope.command` 换值。

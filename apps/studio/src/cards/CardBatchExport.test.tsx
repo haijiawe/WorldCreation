@@ -1,24 +1,24 @@
 /**
- * Batch export through the real card panel.
+ * 通过真实卡片面板进行的批量导出。
  *
- * The pure runner is tested beside it (`cardBatchRunner.test.ts`); this file answers
- * the questions only a rendered panel can answer:
+ * 纯运行器在它旁边测试（`cardBatchRunner.test.ts`）；本文件回答
+ * 只有真正渲染出来的面板才能回答的问题：
  *
- *   * are the boxes in the list, and only on the cards that can be exported?
- *   * does the batch follow the order the user ticked, not the list order?
- *   * is a **partial** batch visibly partial — a warning-coloured summary, an alert
- *     naming the cards that did not go, and no success line?
- *   * are the two local refusals (no selection, no destination) refused *before* the
- *     client is touched?
+ *   * 勾选框在列表里吗，而且只出现在可以导出的卡片上？
+ *   * 批量是否按用户勾选的顺序执行，而不是列表顺序？
+ *   * **部分**成功的批量是否一眼就看得出是部分的——一段警告色的摘要、一条点名
+ *     未导出卡片的告警，并且没有成功行？
+ *   * 两个本地拒绝（未选择、无目标）是否在触碰
+ *     客户端之前就被拒绝？
  *
- * No Tauri bridge and no filesystem: the client is injected, and it records each
- * call before answering it (the record-before-delegate rule from
- * `CardEditForm.test.tsx:80` — a double that delegates first and records second
- * makes every assertion about the arguments see `undefined`).
+ * 没有 Tauri 桥，也没有文件系统：客户端是注入的，且它在作答前
+ * 先记录每次调用（来自 `CardEditForm.test.tsx:80` 的“先记录再委派”规则——
+ * 先委派后记录的替身，会让每一处关于参数的断言
+ * 都读到 `undefined`）。
  *
- * Assertions are written against plain DOM properties (`disabled`, `getAttribute`)
- * rather than jest-dom matchers: this project's `src/test/setup.ts` registers
- * `cleanup` only, so `toBeEnabled`/`toBeDisabled`/`toHaveAttribute` do not exist here.
+ * 断言写在朴素 DOM 属性上（`disabled`、`getAttribute`），
+ * 而不是 jest-dom 的匹配器：本项目的 `src/test/setup.ts` 只注册了
+ * `cleanup`，所以这里没有 `toBeEnabled`/`toBeDisabled`/`toHaveAttribute`。
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -67,10 +67,10 @@ function report(options: CardExportOptions, created = true): CharacterCardReport
 }
 
 /**
- * The panel over a host that records every export it is asked for.
+ * 面板架在一个会记录每一次被请求导出的宿主之上。
  *
- * `failCardId` names one card whose export is refused with the reason the Rust
- * side really returns when the chosen parent is not a directory
+ * `failCardId` 点名一张卡片，其导出会以 Rust 侧在所选父级不是目录时
+ * 真实返回的那个 reason 被拒绝。
  * (`crates/app-api/src/export/cards/ops.rs:175`).
  */
 function hostClient(cards: readonly CharacterCardSummary[], failCardId: string | null = null) {
@@ -95,8 +95,8 @@ function hostClient(cards: readonly CharacterCardSummary[], failCardId: string |
       throw new Error('the batch test never imports a card');
     },
     async exportCard(options) {
-      // Record first, then answer: the fact under test is "the host saw this
-      // request", which stays true even when the host then refuses it.
+      // 先记录，再作答：被测的事实是“宿主看到了这个
+      // 请求”，即便宿主随后拒绝了它，这一点依然成立。
       calls.push(options);
       if (options.cardId === failCardId) {
         throw {
@@ -138,8 +138,8 @@ describe('batch card export', () => {
 
     expect(box(CARD_A).disabled).toBe(false);
     expect(box(CARD_B).disabled).toBe(false);
-    // The host would have to parse a card file that does not parse: the box is
-    // present (the row is not hidden) but refusing.
+    // 宿主将不得不解析一个解析不了的卡片文件：输入框
+    // 在场（该行未被隐藏）但处于拒绝状态。
     expect(box(CARD_C).disabled).toBe(true);
   });
 
@@ -147,7 +147,7 @@ describe('batch card export', () => {
     const host = hostClient([card(CARD_A, '伊利亚'), card(CARD_B, '贝拉')]);
     await ready(host.client);
 
-    // Ticked B first, then A, so the report order can only be the tick order.
+    // 先勾选 B，再勾选 A，因此报告顺序只能是勾选顺序。
     tick(CARD_B);
     tick(CARD_A);
     destination('D:/backups/cards');
@@ -186,16 +186,16 @@ describe('batch card export', () => {
     expect(summary.getAttribute('data-failed')).toBe('1');
     expect(summary.textContent).toContain('共 2 张，成功导出 1 张，失败 1 张');
 
-    // The alert names exactly which card did not go.
+    // 提示精确指出是哪张卡片没有发出。
     const alert = screen.getByTestId('card-batch-partial');
     expect(alert.textContent).toContain('贝拉');
     expect(alert.textContent).not.toContain('伊利亚');
     expect(alert.textContent).toContain('不能当作成功');
 
-    // A batch that partially failed must never render like a success.
+    // 部分失败的批次绝不能渲染得像成功。
     expect(screen.queryByTestId('card-batch-success')).toBeNull();
 
-    // The per-card reason is on that card's own row.
+    // 逐卡原因就在该卡片自己的行上。
     const failedRow = screen.getByTestId(`card-batch-outcome-${CARD_B}`);
     expect(failedRow.getAttribute('data-kind')).toBe('failed');
     expect(failedRow.textContent).toContain('卡片写入目标不可写');
@@ -208,7 +208,7 @@ describe('batch card export', () => {
     const host = hostClient([card(CARD_A, '伊利亚')]);
     await ready(host.client);
 
-    // A destination is filled in, so the refusal cannot be blamed on it.
+    // 目的地已填好，因此拒绝不能怪它。
     destination('D:/backups/cards');
     submit();
 
@@ -223,7 +223,7 @@ describe('batch card export', () => {
     await ready(host.client);
 
     tick(CARD_A);
-    // Whitespace is not a destination.
+    // 空白不算目的地。
     destination('   ');
     submit();
 
@@ -243,8 +243,8 @@ describe('batch card export', () => {
     await screen.findByTestId('card-batch-summary');
 
     tick(CARD_B);
-    // The summary described one card; with two ticked it would be a lie about what
-    // the next click does, so it goes away until the batch runs again.
+    // 摘要说的是只勾了一张卡；若勾了两张，它就会谎报
+    // 下一次点击会做什么，因此在批次再次运行前它会消失。
     expect(screen.queryByTestId('card-batch-summary')).toBeNull();
   });
 });

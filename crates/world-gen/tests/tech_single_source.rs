@@ -1,26 +1,26 @@
-//! One ladder, two crates: `world-gen` does not own a technology enum.
+//! 一个阶梯，两个 crate：`world-gen` 不拥有技术枚举。
 //!
 //! `jobs/JOB-0008` recorded the risk directly. `world-sim`'s `TechNode` and
-//! `world-gen`'s `TechId` were two hand-maintained copies of the same eight
+//! `world-gen` 的 `TechId` 曾是同一套八个变体的两份手工维护副本；
 //! rungs, kept in step by hand, so adding a rung on one side, renaming one, or
-//! reordering them would silently desynchronise the generator from the
-//! simulation — and the failure would surface as a wrong world, not as a build
+//! 重排它们会悄悄让生成器与
+//! 模拟脱节——而失败会显现为一个错误的世界，而不是一次构建错误。
 //! error.
 //!
-//! Both names are now re-exports of the single type declared in
-//! `world_domain::tech`. This file is the alarm that fires if a private copy
-//! ever comes back or if the wire spelling moves.
+//! 两个名字现在都是单一类型的再导出，该类型声明于
+//! `world_domain::tech`。本文件就是那道警报：一旦某个私有副本
+//! 再次出现，或线路拼写移动，它就会响。
 
 use world_domain::tech::TechNode;
 use world_gen::layers::civilization::{
     DEFAULT_DISCOVERED_COUNT, TECH_TABLE, TECH_THRESHOLDS, TechId, Technology,
 };
 
-/// The wire spellings, in ladder order, frozen as text.
+/// 线路拼写，按阶梯顺序，以文本形式冻结。
 ///
 /// Deliberately *not* derived from the enum: the job of this list is to fail
-/// when the enum changes, so it must not follow it. Changing an entry is a
-/// human-readable wire-format break and has to be a reviewed decision.
+/// 当枚举改变时也如此，所以它绝不能跟随它。改动一个条目是
+/// 一次人类可读的线路格式破坏，必须是一个经过评审的决定。
 const FROZEN_TEXT: [&str; 8] = [
     "fire",
     "agriculture",
@@ -32,20 +32,20 @@ const FROZEN_TEXT: [&str; 8] = [
     "spaceflight",
 ];
 
-/// The position as a `u8`, without a narrowing `as` cast.
+/// 位置作为 `u8`，没有收窄的 `as` 转换。
 fn code_of(position: usize) -> u8 {
     u8::try_from(position).expect("the ladder is far shorter than 256 rungs")
 }
 
-/// Checked at compile time: the default recipe cannot discover more rungs than exist.
+/// 在编译期检查：默认配方无法发现比实际存在的更多的梯级。
 const _: () = assert!(DEFAULT_DISCOVERED_COUNT <= TechId::COUNT);
 
 #[test]
 fn tech_id_is_the_domain_type_and_not_a_local_copy() {
-    // Compile-time proof of single ownership. If `world-gen` ever re-declared
-    // its own `enum TechId`, these two assignments would stop type-checking,
-    // because two enums with the same variants are still distinct nominal
-    // types. That is the whole point of the re-export: drift is a build error.
+    // 单一所有权的编译期证明。如果 `world-gen` 哪天重新声明
+    // 它自己的 `enum TechId`，这两个赋值就会停止通过类型检查，
+    // 因为两个有相同变体的枚举仍是不同的名义
+    // 类型。这正是再导出的全部意义：漂移就是构建错误。
     let shared: TechNode = TechId::SteamPower;
     let back: TechId = shared;
     assert_eq!(back, TechId::SteamPower);
@@ -128,9 +128,9 @@ fn the_text_names_are_the_frozen_wire_spelling() {
             "the domain name and the generator name must agree on {text:?}"
         );
     }
-    // The spellings that existed before the merge are gone. A converter that
-    // guesses one of them would be silently writing a different vocabulary, so
-    // it must not resolve.
+    // 合并之前存在的那些拼写已经消失。一个猜测
+    // 其中之一的转换器会悄悄写出另一套词汇，所以
+    // 它必须无法解析。
     for retired in ["Fire", "SteamPower", "steamPower", "steam power", ""] {
         assert_eq!(
             TechId::from_text(retired),

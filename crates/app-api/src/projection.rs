@@ -1,33 +1,33 @@
-//! The projection query use case: the single read-only entry point for the world page.
+//! 投影查询用例：世界页面唯一的只读入口。
 //!
-//! The wire contract is frozen by `jobs/JOB-0004-simulation-slice/contract.md` §5.3
-//! ("投影查询契约") and `docs/07-studio-ui-and-projection.md` §4. This module owns the
-//! DTOs, the paging logic and the error mapping; the host implements [`WorldCatalog`]
-//! and wires the Tauri command, so no SQLite driver, session or Tauri type appears here.
+//! 线缆契约由 `jobs/JOB-0004-simulation-slice/contract.md` §5.3（"投影查询契约"）和
+//! `docs/07-studio-ui-and-projection.md` §4 冻结。本模块拥有 DTO、分页逻辑和错误映射；宿主负责实现
+//! [`WorldCatalog`] 并接好 Tauri 命令，所以这里不会出现 SQLite 驱动、会话或 Tauri 类型。
 //!
-//! # Contract rules and where they are enforced
+//! # 契约规则及其执行位置
 //!
-//! | §5.3 rule | enforced by |
+//! | §5.3 规则 | 执行者 |
 //! | --- | --- |
-//! | 1. the request always names `world_id` | `validate_world_id` |
-//! | 2. `limit` defaults to 100 and maxes at 500; exceeding it is `INVALID_ARGUMENT` | `effective_limit` |
-//! | 3. one page envelope; every u64 is a decimal string | [`ProjectionPage`], [`ProjectionRow`] |
-//! | 4. `rows` is the only row carrier | [`ProjectionPage::rows`] |
-//! | 5. absent `next_cursor` serialises as `null`, never omitted | [`ProjectionPage::next_cursor`] |
-//! | 6. `reset` can only be `true` when a cursor was supplied | `build_page` call sites |
-//! | 7. `BACKPRESSURE` never invalidates a cursor; `STALE_REVISION` does and resets | `decode_cursor`, `stale_revision_error` |
-//! | 8. a page over 256 KiB is `PROJECTION_PAYLOAD_TOO_LARGE`, never truncated | `enforce_payload_budget` |
-//! | 9. `event_feed` is ordered `(tick desc, sequence desc)` by the server | `event_page` |
-//! | 10. `projection_hash` is always `null` in this batch | [`ProjectionPage::projection_hash`] |
+//! | 1. 请求总是指明 `world_id` | `validate_world_id` |
+//! | 2. `limit` 缺省为 100、上限 500；超出即 `INVALID_ARGUMENT` | `effective_limit` |
+//! | 3. 单一分页信封；每个 u64 都是十进制字符串 | [`ProjectionPage`]、[`ProjectionRow`] |
+//! | 4. `rows` 是唯一的行载体 | [`ProjectionPage::rows`] |
+//! | 5. 缺省的 `next_cursor` 序列化为 `null`，绝不省略 | [`ProjectionPage::next_cursor`] |
+//! | 6. 只有提供了游标时 `reset` 才可为 `true` | `build_page` 各调用点 |
+//! | 7. `BACKPRESSURE` 绝不使游标失效；`STALE_REVISION` 会使游标失效并重置 | `decode_cursor`、`stale_revision_error` |
+//! | 8. 超过 256 KiB 的一页即 `PROJECTION_PAYLOAD_TOO_LARGE`，绝不截断 | `enforce_payload_budget` |
+//! | 9. `event_feed` 由服务器按 `(tick desc, sequence desc)` 排序 | `event_page` |
+//! | 10. 本批次 `projection_hash` 恒为 `null` | [`ProjectionPage::projection_hash`] |
 //! | 11. `list_worlds` | [`list_worlds`] |
 //!
-//! # u64 on the wire
+//! # 线缆上的 u64
 //!
-//! Every `u64` field is a decimal [`String`] on purpose: a JavaScript `number` silently
-//! rounds above 2^53, and the target is a world that runs for a hundred thousand ticks.
-//! The fields carry `u64` (or the domain newtype's raw value) in their documentation and
-//! a decimal string in their type. `u32`/`i32` counters and basis points stay JSON
-//! numbers because they are far below the precision limit.
+//! 每个 `u64` 字段有意写成十进制 [`String`]：JavaScript 的 `number` 在 2^53 以上会静默
+//! 舍入，而目标世界会运行十万个 tick。这些字段在文档里写的是 `u64`（或领域 newtype 的原始值），
+//! 在类型里却是十进制字符串。`u32`/`i32` 计数器与基点仍保持 JSON 数字，
+//! 因为它们远低于精度上限。
+
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -49,7 +49,7 @@ pub trait EventHistory {
     ///
     /// `before` 是 `None` 时表示「从最新的往回取」。取不到就返回空，不是错误。
     ///
-    /// # Errors
+    /// # 错误
     ///
     /// 只有归档本身坏了才报错（魔数、版本、链对不上、文件被截断）。调用方应把它当内部
     /// 错误报出去，而不是悄悄少给几行——少给的历史看起来和「历史到此为止」一模一样。
@@ -72,54 +72,52 @@ impl EventHistory for world_store::archive::ArchiveFile {
     }
 }
 
-/// Maximum size in bytes of one encoded page: 256 KiB (§5.3 rule 8).
+/// 一页编码后的最大字节数：256 KiB（§5.3 规则 8）。
 pub const MAX_PAGE_BYTES: usize = 256 * 1024;
 
-/// `limit` used when the request omits it (§5.3 rule 2).
+/// 请求省略 `limit` 时使用的值（§5.3 规则 2）。
 pub const DEFAULT_LIMIT: u32 = 100;
 
-/// Largest accepted `limit` (§5.3 rule 2). A larger value is `INVALID_ARGUMENT`.
+/// 允许的最大 `limit`（§5.3 规则 2）。更大的值即 `INVALID_ARGUMENT`。
 pub const MAX_LIMIT: u32 = 500;
 
-/// Page sizes `PROJECTION_PAYLOAD_TOO_LARGE` tells the caller to shrink to (§5.3 rule 8).
+/// `PROJECTION_PAYLOAD_TOO_LARGE` 告知调用方应缩小到的页面大小（§5.3 规则 8）。
 pub const SHRINK_STEPS: [u32; 3] = [25, 10, 5];
 
-/// Correlation id used when the caller cannot supply one.
+/// 调用方无法提供关联 id 时使用的关联 id。
 ///
-/// [`projection_query`] takes the frozen §5.3 request shape, which has no
-/// `correlation_id` field, so the Tauri layer is expected to call
-/// [`projection_query_with_correlation_id`] with the id it logged for the command. The
-/// plain entry point stamps this constant instead of inventing a random value, so a
-/// projection error is still traceable to the command rather than to a fake request.
+/// [`projection_query`] 接受冻结的 §5.3 请求形状，其中没有
+/// `correlation_id` 字段，所以 Tauri 层应带上该命令记录的 id 调用
+/// [`projection_query_with_correlation_id`]。纯入口点则盖上这个常量而非虚构随机值，
+/// 这样投影错误仍能追溯到该命令，而不是一个假的请求。
 pub const UNBOUND_CORRELATION_ID: &str = "projection_query";
 
-/// Version prefix of an encoded cursor; a cursor with another prefix is malformed.
+/// 编码后的游标版本前缀；带其它前缀的游标即格式错误。
 const CURSOR_PREFIX: &str = "p1";
 
-/// The three views the world page can page through (§5.3's closed table).
+/// 世界页面可以翻页的三种视图（§5.3 的封闭表）。
 ///
-/// The request carries `view` as a [`String`] so an unknown name is a stable
-/// `INVALID_ARGUMENT` naming the legal set, not a serde parse failure. This enum is the
-/// parsed form and the single place the wire names are defined.
+/// 请求以 [`String`] 携带 `view`，这样未知名称会得到稳定命名的合法集合的
+/// `INVALID_ARGUMENT`，而非 serde 解析失败。本枚举是解析后的形式，也是线缆名称的唯一定义处。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum ProjectionView {
-    /// One row summarising the whole world.
+    /// 概括整个世界的一行。
     WorldOverview,
-    /// One row per being, ordered by `being_id` ascending.
+    /// 每个 being 一行，按 `being_id` 升序排列。
     BeingList,
-    /// One row per committed event, ordered `(tick desc, sequence desc)`.
+    /// 每个已提交事件一行，按 `(tick desc, sequence desc)` 排序。
     EventFeed,
 }
 
 impl ProjectionView {
-    /// Every view, in the order §5.3 lists them.
+    /// 所有视图，按 §5.3 列出它们的顺序。
     pub const ALL: [Self; 3] = [Self::WorldOverview, Self::BeingList, Self::EventFeed];
 
-    /// Parses the wire name of a view.
+    /// 解析视图的线缆名称。
     ///
-    /// Returns `None` for anything else; the API layer turns that into
-    /// `INVALID_ARGUMENT` with the legal set in the message.
+    /// 其它任何值返回 `None`；API 层会把它变成带合法集合信息的
+    /// `INVALID_ARGUMENT`。
     pub fn parse(value: &str) -> Option<Self> {
         match value {
             "world_overview" => Some(Self::WorldOverview),
@@ -129,7 +127,7 @@ impl ProjectionView {
         }
     }
 
-    /// The stable wire name of the view.
+    /// 视图稳定的线缆名称。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::WorldOverview => "world_overview",
@@ -138,11 +136,10 @@ impl ProjectionView {
         }
     }
 
-    /// The `(default, maximum)` page size of this view from §5.3's table.
+    /// 本视图来自 §5.3 表格的 `(默认, 最大)` 页面大小。
     ///
-    /// A single-row view advertises `(1, 1)`: it ignores a larger requested `limit`
-    /// instead of failing, because the default `limit` (100) is above 1 by contract and
-    /// there is no second row to truncate.
+    /// 单行视图声明为 `(1, 1)`：它忽略更大的请求 `limit` 而不报错，
+    /// 因为按契约缺省 `limit`（100）本就大于 1，且没有第二行可供截断。
     pub const fn page_size(self) -> (u32, u32) {
         match self {
             Self::WorldOverview => (1, 1),
@@ -151,166 +148,239 @@ impl ProjectionView {
     }
 }
 
-/// The request of `projection_query` (§5.3 rule 1).
+/// `projection_query` 的请求（§5.3 规则 1）。
 ///
-/// `cursor` and `limit` may be omitted or `null`: serde maps a missing `Option` field to
-/// `None`, and the API layer applies the defaults documented on the fields.
+/// `cursor` 与 `limit` 可省略或为 `null`：serde 会把缺失的 `Option` 字段映射为
+/// `None`，而 API 层会套用字段上记录的默认值。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ProjectionRequest {
-    /// The world to project, as its 32-digit lowercase hex id.
+    /// 要投影的世界，32 位小写十六进制 id。
     ///
-    /// Required. Missing or mismatched ids are `INVALID_ARGUMENT` — without it a page
-    /// could mix two worlds (rule 1).
+    /// 必需。缺失或不匹配的 id 即 `INVALID_ARGUMENT`——没有它，一页可能混入两个世界（规则 1）。
     pub world_id: String,
 
-    /// The view name, one of `world_overview`, `being_list`, `event_feed`.
+    /// 视图名称，取 `world_overview`、`being_list`、`event_feed` 之一。
     ///
-    /// Validated in the API layer (see [`ProjectionView::parse`]).
+    /// 在 API 层校验（见 [`ProjectionView::parse`]）。
     pub view: String,
 
-    /// Opaque continuation token from a previous `next_cursor`, verbatim.
+    /// 上一次 `next_cursor` 的不透明续读令牌，原样使用。
     ///
-    /// `null` asks for the first page. A cursor from an older revision is
-    /// `STALE_REVISION`; a malformed one is `INVALID_ARGUMENT`.
+    /// `null` 表示请求第一页。来自旧 revision 的游标是 `STALE_REVISION`；
+    /// 格式错误的游标是 `INVALID_ARGUMENT`。
     pub cursor: Option<String>,
 
-    /// Requested page size; defaults to [`DEFAULT_LIMIT`], maximum [`MAX_LIMIT`].
+    /// 请求的页面大小；缺省为 [`DEFAULT_LIMIT`]，上限 [`MAX_LIMIT`]。
     ///
-    /// `0` and values above [`MAX_LIMIT`] are `INVALID_ARGUMENT` (rule 2): a silently
-    /// truncated page would make the UI believe it had seen everything.
+    /// `0` 以及大于 [`MAX_LIMIT`] 的值是 `INVALID_ARGUMENT`（规则 2）：静默截断的一页
+    /// 会让 UI 误以为已看到全部。
     pub limit: Option<u32>,
 }
 
-/// One page of a projection view at one revision (§5.3 rule 3).
+/// 某一 revision 下投影视图的一页（§5.3 规则 3）。
 ///
-/// The page is a snapshot: every row was read at [`ProjectionPage::revision`], and a
-/// cursor only continues at that same revision.
+/// 该页是一个快照：每一行都在 [`ProjectionPage::revision`] 处读取，游标只在该同一 revision 处续读。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ProjectionPage {
-    /// The world the rows belong to, 32-digit lowercase hex.
+    /// 这些行所属的世界，32 位小写十六进制。
     pub world_id: String,
 
-    /// The view name, exactly as requested (`world_overview` / `being_list` / `event_feed`).
+    /// 视图名称，与请求完全一致（`world_overview` / `being_list` / `event_feed`）。
     pub view: String,
 
-    /// The revision the rows were read at, as a decimal string (u64).
+    /// 读取这些行时的 revision，为十进制字符串（u64）。
     ///
-    /// Decimal string, not a JSON number: a JS `number` loses precision above 2^53.
+    /// 十进制字符串而非 JSON 数字：JS 的 `number` 在 2^53 以上会丢失精度。
     pub revision: String,
 
-    /// `true` only when a supplied cursor was invalidated by a newer revision.
+    /// 仅当提供的游标被更新的 revision 作废时为 `true`。
     ///
-    /// The caller must then discard the rows it has and use this page as a full first
-    /// page. A first page (no cursor) always has `reset: false` (rule 6).
+    /// 调用方此后必须丢弃手上的行，并把本页当作完整的第一页。
+    /// 第一页（无游标）的 `reset` 恒为 `false`（规则 6）。
     pub reset: bool,
 
-    /// The rows of this page, in the order §5.3 freezes for the view (rule 4).
+    /// 本页的行，按 §5.3 为该视图冻结的顺序排列（规则 4）。
     ///
-    /// `rows` is the only row carrier: a single-row view returns exactly one row here
-    /// instead of a separate `detail` field.
+    /// `rows` 是唯一的行载体：单行视图在此返回恰好一行，
+    /// 而非单独的 `detail` 字段。
     pub rows: Vec<ProjectionRow>,
 
-    /// Where to continue, or `null` when the view is exhausted (rule 5).
+    /// 续读位置，视图耗尽时为 `null`（规则 5）。
     ///
-    /// Opaque: send it back verbatim as [`ProjectionRequest::cursor`]. The field is a
-    /// plain `Option` without `skip_serializing_if`, so an absent cursor is `null`.
+    /// 不透明：原样回传为 [`ProjectionRequest::cursor`]。该字段是普通
+    /// `Option` 且无 `skip_serializing_if`，所以缺省游标即 `null`。
     pub next_cursor: Option<String>,
 
-    /// Reserved for a future content fingerprint; always `null` in this batch (rule 10).
+    /// 保留给将来的内容指纹；本批次恒为 `null`（规则 10）。
     pub projection_hash: Option<String>,
 }
 
-/// One row of a [`ProjectionPage`] (§5.3's row table).
+/// [`ProjectionPage`] 的一行（§5.3 的行表）。
 ///
-/// The wire shape is the bare row object — no tag, no wrapper: the page's
-/// [`ProjectionPage::view`] selects the row type, and a client must decode rows with the
-/// view it asked for. The Rust enum exists so the three row types share one `rows`
-/// vector without a `serde_json::Value`.
+/// 线缆形状就是裸行对象——无标签、无包装：页面的
+/// [`ProjectionPage::view`] 决定行类型，客户端必须用它请求的视图来解码行。
+/// 该 Rust 枚举的存在，是为了让三种行类型共用一个 `rows`
+/// 向量而不必借助 `serde_json::Value`。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(untagged)]
 pub enum ProjectionRow {
-    /// A `world_overview` row.
+    /// 一行 `world_overview`。
     WorldOverview(WorldOverviewRow),
-    /// A `being_list` row.
+    /// 一行 `being_list`。
     Being(BeingRow),
-    /// An `event_feed` row.
+    /// 一行 `event_feed`。
     Event(EventRow),
 }
 
-/// The calendar coordinate of the world tick, pre-projected for display.
+/// 世界 tick 的日历坐标，为展示预先投影。
 ///
-/// Only the four fields the UI renders are carried; `second` and `is_epoch_boundary`
-/// stay server-side because §5.3's row lists four fields.
+/// 只携带 UI 渲染所需的四个字段；`second` 与 `is_epoch_boundary`
+/// 留在服务端，因为 §5.3 的行只列出四个字段。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CalendarFields {
-    /// Local year, starting at 1.
+    /// 本地年份，从 1 开始。
     pub year: u32,
-    /// Day within the year, starting at 0.
+    /// 年内的第几天，从 0 开始。
     pub day_of_year: u16,
-    /// Local hour of day.
+    /// 本地小时。
     pub hour: u8,
-    /// Local minute of hour.
+    /// 本地分钟。
     pub minute: u8,
 }
 
-/// The single `world_overview` row (§5.3).
+/// 唯一的 `world_overview` 行（§5.3）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WorldOverviewRow {
-    /// The world id, 32-digit lowercase hex.
+    /// 世界 id，32 位小写十六进制。
     pub world_id: String,
-    /// Display name of the world.
+    /// 世界的显示名。
     pub name: String,
-    /// Current tick as a decimal string (u64).
+    /// 当前 tick，为十进制字符串（u64）。
     pub tick: String,
-    /// Current revision as a decimal string (u64).
+    /// 当前 revision，为十进制字符串（u64）。
     pub revision: String,
-    /// Number of beings in the world, alive or dead.
+    /// 世界中 being 的数量，含已故。
     pub being_count: u32,
-    /// Number of beings still alive.
+    /// 仍存活的 being 数量。
     pub alive_count: u32,
-    /// Number of locations known to the world.
+    /// 世界已知地点的数量。
     pub location_count: u32,
-    /// The current tick projected onto the world clock.
+    /// 当前 tick 投影到世界时钟上的结果。
     pub calendar: CalendarFields,
 }
 
-/// One `being_list` row (§5.3).
+/// 一行 `being_list`（§5.3）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct BeingRow {
-    /// The being id, 26-character uppercase base32 text.
+    /// being id，26 位大写 base32 文本。
     pub being_id: String,
-    /// Display name.
+    /// 显示名。
     pub name: String,
-    /// Current location id, 26-character uppercase base32 text.
+    /// 当前位置 id，26 位大写 base32 文本。
     pub location_id: String,
-    /// Display name of that location.
+    /// 该地点的显示名。
     ///
-    /// Falls back to [`BeingRow::location_id`] when the state references a location it
-    /// does not contain: the wire field is a string, and an empty label would make the
-    /// row unreadable instead of merely ugly.
+    /// 当状态引用了一个它并不包含的地点时，退回 [`BeingRow::location_id`]：
+    /// 线缆字段是字符串，而空的标签会让该行无法阅读，而不只是难看。
     pub location_name: String,
-    /// Hunger in basis points (`0..=10_000`), a JSON number.
+    /// 饥饿度，单位为基点（`0..=10_000`），JSON 数字。
     pub hunger_bp: i32,
-    /// Energy in basis points (`0..=10_000`), a JSON number.
+    /// 体力，单位为基点（`0..=10_000`），JSON 数字。
     pub energy_bp: i32,
-    /// Whether the being is alive.
+    /// 该 being 是否存活。
     pub alive: bool,
+    /// 出生台账的只读投影；`census` 等没有台账的路径为 `null`。
+    ///
+    /// 这是 R21 追加的字段，不改变已有字段的语义；正式开局与新生儿都有台账，
+    /// 只有不经过 `materialise` 的诊断状态才可能为空。
+    pub birth: Option<BirthRow>,
 }
 
-/// One `event_feed` row (§5.3).
+/// 一行 `being_list` 里的出生台账投影（R21；R22 追加出生户号与户内人数）。
+///
+/// 字段是 `BirthRecord` 的只读展开，不反向写回状态；四柱顺序固定为年、月、日、时，
+/// 每柱是两个汉字的干支文本。`age_days`/`age_years` 是投影时按世界历算出的派生值，
+/// 不是出生记录的一部分。`household_id` 是出生户号，不是当前住址。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct BirthRow {
+    /// 出生日；世界日可以为负，表示早于世界纪元。
+    ///
+    /// 线缆上是 JSON 数字：世界日远小于 2^53，前端不需要 `BigInt`。
+    #[ts(type = "number")]
+    pub birth_day: i64,
+    /// 本地出生小时，`0..=23`。
+    pub birth_hour: u8,
+    /// 本地出生分钟，`0..=59`。
+    pub birth_minute: u8,
+    /// 性别，`female` 或 `male`。
+    pub sex: String,
+    /// 父亲 id；开局既有居民为 `null`，不表示没有父亲。
+    pub father_id: Option<String>,
+    /// 母亲 id；开局既有居民为 `null`，不表示没有母亲。
+    pub mother_id: Option<String>,
+    /// 祖德，`-100..=100`；开局既有居民为 0，表示未知中性。
+    pub ancestral_virtue: i16,
+    /// 四柱，顺序年、月、日、时；每柱形如 `甲子`。
+    pub pillars: [String; 4],
+    /// 五行计数，顺序木、火、土、金、水。
+    pub element_counts: [u16; 5],
+    /// 投影时从出生日到当前世界日的天数。
+    pub age_days: u32,
+    /// 投影时按世界历算出的整岁数。
+    pub age_years: u16,
+    /// 出生户号；0 表示未立户。不是当前住址，也不随搬迁/婚姻改变。
+    pub household_id: u32,
+    /// 投影时同一出生户号下仍存活的 being 数；户号 0 为 0。
+    pub household_size: u32,
+    /// R24：出生户的只读摘要；户号 0 或没有台账时为 `null`。
+    ///
+    /// 这是从 `BirthRecord` 派生的视图，不是 `Household` 实体：没有户主变更、
+    /// 婚姻、抚养或继承语义。`head_*` 只是“同户存活成员里最年长者”的推定，
+    /// `current_location_*` 只是存活成员当前最常见的地点，不是住址。
+    ///
+    /// 装箱是为了不让 `BirthRow` 把 `ProjectionRow` 的枚举变体撑得过大；
+    /// 线缆形状仍是 `HouseholdSummary | null`。
+    pub household: Option<Box<HouseholdSummary>>,
+}
+
+/// 出生户的只读摘要（R24）。
+///
+/// 所有字段都由投影现场计算，不写回状态；同户成员优先取 `Society.households`
+/// 的成员表，没有实体的旧测试/诊断状态回退到 `BirthRecord.household_id` 分组，
+/// 户号 0 不参与。`member_count` 包含已死亡成员，`alive_count` 只统计
+/// `Being.alive=true` 的成员；没有存活成员时 `head_*` 与 `current_location_*`
+/// 都是 `None`，不伪造一个已死者当户主。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct HouseholdSummary {
+    /// 推定户主 id（同户存活成员中出生日最早者，平局取 being id 较小者）。
+    pub head_id: Option<String>,
+    /// 推定户主显示名；与 `head_id` 同时为 `None` 或同时有值。
+    pub head_name: Option<String>,
+    /// 推定户主整岁；户口成员都有出生台账，缺失时不猜。
+    pub head_age_years: Option<u16>,
+    /// 同户出生成员总数，包含已死亡成员。
+    pub member_count: u32,
+    /// 同户仍存活成员数。
+    pub alive_count: u32,
+    /// 存活成员当前最常见的地点 id；平局取地点 id 较小者。不是住址。
+    pub current_location_id: Option<String>,
+    /// 存活成员当前最常见的地点名；读不到名字时退回 base32 原值。
+    pub current_location_name: Option<String>,
+}
+
+/// 一行 `event_feed`（§5.3）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct EventRow {
-    /// Event sequence number as a decimal string.
+    /// 事件序号，为十进制字符串。
     ///
-    /// The domain type is `u32` in this batch, but §5.3 freezes the wire type as a
-    /// decimal string together with `tick`/`revision`, so widening the sequence later is
-    /// not a wire break.
+    /// 本批次领域类型是 `u32`，但 §5.3 将线缆类型冻结为
+    /// 十进制字符串，与 `tick`/`revision` 一同处理，所以日后加宽序号不构成线缆破坏。
     pub sequence: String,
-    /// Tick the event was committed at, as a decimal string (u64).
+    /// 事件提交时的 tick，为十进制字符串（u64）。
     pub tick: String,
-    /// Event kind, for example `being.contact`.
+    /// 事件类型，例如 `being.contact`。
     pub kind: String,
-    /// The entity the event is about, 26-character uppercase base32 text.
+    /// 事件所涉及的实体，26 位大写 base32 文本。
     pub subject_id: String,
     /// 这件事发生的地点或区域 id（JOB-0087），26 位 base32；写入时不属于任何地方就是 null。
     ///
@@ -323,61 +393,59 @@ pub struct EventRow {
     /// 名字是**现在**的名字，不是事发时的名字：世界切片里地点不会改名，所以两者相同；
     /// 如果将来会改名，这里要改成"事发时的名字"，否则界面就在叙述一件没发生过的事。
     pub place_name: Option<String>,
-    /// Human-readable one-line description, rendered by the server.
+    /// 人类可读的一行描述，由服务器渲染。
     ///
-    /// §5.3 fixes the field, not the text: clients must treat it as opaque display text
-    /// and must not parse it. This batch renders `<kind> by <actor>` (for example
-    /// `being.contact by entity:CPT0...`), deterministically from the event envelope.
+    /// §5.3 固定的是字段，而非文本：客户端必须把它当作不透明的展示文本，
+    /// 不得解析。本批次由事件信封确定性地渲染 `<kind> by <actor>`（例如
+    /// `being.contact by entity:CPT0...`）。
     pub summary: String,
 }
 
-/// One world listed by [`list_worlds`] (§5.3 rule 11).
+/// [`list_worlds`] 列出的一个世界（§5.3 规则 11）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WorldSummary {
-    /// The world id, 32-digit lowercase hex.
+    /// 世界 id，32 位小写十六进制。
     pub world_id: String,
-    /// Display name of the world.
+    /// 世界的显示名。
     pub name: String,
-    /// Current tick as a decimal string (u64).
+    /// 当前 tick，为十进制字符串（u64）。
     pub tick: String,
-    /// Current revision as a decimal string (u64).
+    /// 当前 revision，为十进制字符串（u64）。
     pub revision: String,
 }
 
-/// The storage seam behind [`list_worlds`].
+/// [`list_worlds`] 背后的存储接缝。
 ///
-/// The host (which owns the SQLite catalog) implements this trait; `app-api` deliberately
-/// knows nothing about SQLite, sessions or the filesystem, which keeps this crate
-/// testable with a hand-written fake and keeps the dependency rules satisfied.
+/// 宿主（拥有 SQLite 目录）实现该 trait；`app-api` 刻意对
+/// SQLite、会话或文件系统一无所知，这使本 crate 可用手写假件测试，
+/// 也让依赖规则保持满足。
 pub trait WorldCatalog {
-    /// Every world the catalog currently exposes.
+    /// 目录当前公开的每个世界。
     ///
-    /// Order is irrelevant: [`list_worlds`] sorts and validates the result, so a catalog
-    /// that iterates a hash map is still deterministic on the wire.
+    /// 顺序无关：[`list_worlds`] 会排序并校验结果，所以遍历哈希表的目录
+    /// 在线缆上仍然是确定性的。
     fn worlds(&self) -> Vec<WorldSummary>;
 }
 
-/// Query one page of a projection view (§5.3).
+/// 查询投影视图的一页（§5.3）。
 ///
-/// This is the only projection entry point: there is no generic `query(view, Value)`
-/// form, because a bare `serde_json::Value` parameter would move the view's shape out of
-/// the type system (`docs/05-domain-runtime-contracts.md` §11 forbids the same pattern
-/// for patches).
+/// 这是唯一的投影入口：不存在泛型的 `query(view, Value)` 形式，
+/// 因为裸的 `serde_json::Value` 参数会把视图的形状移出类型系统
+/// （`docs/05-domain-runtime-contracts.md` §11 对 patch 禁止同一模式）。
+/// 该函数是纯的、在内存中完成：它读取 `state`，不进行任何 IO，每个
+/// 拒绝都是文档化的 [`ApiError`] 码。
 ///
-/// The function is pure and in-memory: it reads `state`, performs no IO, and every
-/// rejection is a documented [`ApiError`] code.
+/// # 错误
 ///
-/// # Errors
-///
-/// - [`ErrorCode::InvalidArgument`] for a missing/malformed/mismatched `world_id`, an
-///   unknown view, `limit = 0`, `limit > 500`, or a malformed cursor;
-/// - [`ErrorCode::StaleRevision`] when a cursor's revision is no longer the world's
-///   revision. The error's `details.page` holds the full first page at the current
-///   revision with `reset: true`, because the caller must be able to act on it;
-/// - [`ErrorCode::ProjectionPayloadTooLarge`] when the encoded page exceeds
-///   [`MAX_PAGE_BYTES`]; `details.suggested_limit` names the smaller page size to retry
-///   with, and no row is ever dropped silently;
-/// - [`ErrorCode::Internal`] only for a world state whose clock cannot be projected.
+/// - [`ErrorCode::InvalidArgument`]：`world_id` 缺失/格式错误/不匹配、
+///   未知视图、`limit = 0`、`limit > 500`，或游标格式错误；
+/// - [`ErrorCode::StaleRevision`]：游标的 revision 不再是世界的
+///   revision。该错误的 `details.page` 携带当前 revision 下的完整第一页，
+///   且 `reset: true`，因为调用方必须能据此行动；
+/// - [`ErrorCode::ProjectionPayloadTooLarge`]：编码后的页面超过
+///   [`MAX_PAGE_BYTES`]；`details.suggested_limit` 给出可重试的更小页面大小，
+///   绝不静默丢行；
+/// - [`ErrorCode::Internal`]：仅当某世界状态的时钟无法投影时。
 pub fn projection_query(
     state: &WorldState,
     request: &ProjectionRequest,
@@ -385,15 +453,15 @@ pub fn projection_query(
     projection_query_with_correlation_id(state, request, UNBOUND_CORRELATION_ID)
 }
 
-/// [`projection_query`] with the caller's correlation id.
+/// 带调用方关联 id 的 [`projection_query`]。
 ///
-/// The frozen §5.3 request has no `correlation_id` field, so the host passes the id it
-/// logged for the command here. [`projection_query`] is the same query with
-/// [`UNBOUND_CORRELATION_ID`] stamped on any error.
+/// 冻结的 §5.3 请求没有 `correlation_id` 字段，所以宿主在此传入它为
+/// 该命令记录的 id。[`projection_query`] 是同一个查询，只是任一错误都盖上
+/// [`UNBOUND_CORRELATION_ID`]。
 ///
-/// # Errors
+/// # 错误
 ///
-/// Same codes as [`projection_query`].
+/// 与 [`projection_query`] 同码。
 pub fn projection_query_with_correlation_id(
     state: &WorldState,
     request: &ProjectionRequest,
@@ -402,13 +470,13 @@ pub fn projection_query_with_correlation_id(
     projection_query_with_history(state, request, None, correlation_id)
 }
 
-/// [`projection_query_with_correlation_id`], with the archive in reach.
+/// [`projection_query_with_correlation_id`]，但能够触达归档。
 ///
 /// `event_feed` 只翻内存里的活日志——保留策略把更老的记录搬进归档之后，那些历史就再也翻不
 /// 到了（JOB-0090）。宿主把归档打开、以 [`EventHistory`] 递进来，翻到活日志尽头时这一页会
 /// 继续往归档里走。投影仍然是纯的：它只调用传进来的口子，自己不开文件。
 ///
-/// # Errors
+/// # 错误
 ///
 /// 与 [`projection_query`] 同码；另外归档读坏（魔数、版本、链、截断）报
 /// [`ErrorCode::Internal`]——那里没有「历史到此为止」这个诚实答案。
@@ -418,11 +486,11 @@ pub fn projection_query_with_history(
     history: Option<&mut (dyn EventHistory + 'static)>,
     correlation_id: &str,
 ) -> Result<ProjectionPage, ApiError> {
-    // The counting seam: one place turns "a page was asked for" into a counter, and one
-    // place turns "the page was refused" into a row in the recent-error ring. Both are
-    // behind `diagnostics.enabled`, so a user who turned diagnostics off pays nothing.
-    // `projection.query` counts attempts; `projection.pages` counts the pages that were
-    // actually served, so a refused query moves one counter and not the other.
+    // 计数接缝：一处把「有人请求了一页」变成计数器，另一处
+    // 把「这页被拒绝」变成最近错误环里的一行。两者都在
+    // `diagnostics.enabled` 之后，所以关掉诊断的用户不付任何代价。
+    // `projection.query` 计尝试次数；`projection.pages` 计实际提供的页面数，
+    // 所以一次被拒绝的查询只动一个计数器而不动另一个。
     let outcome = projection_query_inner(state, request, history, correlation_id);
     crate::diagnostics::record_op(crate::diagnostics::DiagnosticsOp::ProjectionQuery);
     match &outcome {
@@ -432,7 +500,7 @@ pub fn projection_query_with_history(
     outcome
 }
 
-/// The body of [`projection_query_with_history`], without the counting seam.
+/// [`projection_query_with_history`] 的主体，不含计数接缝。
 fn projection_query_inner(
     state: &WorldState,
     request: &ProjectionRequest,
@@ -453,8 +521,8 @@ fn projection_query_inner(
     if let Some(cursor) = &cursor
         && cursor.revision != revision
     {
-        // §5.3 rule 7: only a stale revision invalidates a cursor, and the caller
-        // gets the first page it must restart from — not an empty error.
+        // §5.3 规则 7：只有过期的 revision 会使游标失效，调用方
+        // 得到的是它必须重起的第一页——而非一个空错误。
         let page = build_page(
             state,
             view,
@@ -476,20 +544,20 @@ fn projection_query_inner(
     build_page(state, view, after, limit, false, history, correlation_id)
 }
 
-/// List the worlds a catalog exposes (§5.3 rule 11).
+/// 列出目录公开的世界（§5.3 规则 11）。
 ///
-/// The result is sorted by `world_id` ascending so the wire order does not depend on the
-/// host's iteration order, and every record is validated before it reaches the UI: a
-/// `world_id` that is not canonical lowercase hex, or a `tick`/`revision` that is not a
-/// canonical decimal `u64`, is a bug in the host (the only implementer of
-/// [`WorldCatalog`]) and is reported as `INTERNAL` with the offending field and value.
+/// 结果按 `world_id` 升序排序，使线缆顺序不依赖宿主的遍历顺序，
+/// 并且每条记录在到达 UI 前都会校验：不是规范小写十六进制的
+/// `world_id`，或不是规范十进制 `u64` 的 `tick`/`revision`，
+/// 都是宿主的 bug（宿主是 [`WorldCatalog`] 的唯一实现者），
+/// 会以 `INTERNAL` 报出并带上出错的字段与值。
 ///
-/// # Errors
+/// # 错误
 ///
-/// - [`ErrorCode::Internal`] when the catalog returns a record the contract cannot carry.
+/// - [`ErrorCode::Internal`]：当目录返回了契约无法承载的记录。
 ///
-/// The host may stamp its own `correlation_id` on the returned [`ApiError`] (the field is
-/// public), because this signature is fixed by §5.3 and has no id parameter.
+/// 宿主可为返回的 [`ApiError`] 盖上自己的 `correlation_id`（该字段是公开的），
+/// 因为此签名由 §5.3 固定、没有 id 参数。
 pub fn list_worlds(catalog: &dyn WorldCatalog) -> Result<Vec<WorldSummary>, ApiError> {
     let outcome = list_worlds_inner(catalog);
     crate::diagnostics::record_op(crate::diagnostics::DiagnosticsOp::WorldList);
@@ -499,7 +567,7 @@ pub fn list_worlds(catalog: &dyn WorldCatalog) -> Result<Vec<WorldSummary>, ApiE
     outcome
 }
 
-/// The body of [`list_worlds`], without the counting seam.
+/// [`list_worlds`] 的主体，不含计数接缝。
 fn list_worlds_inner(catalog: &dyn WorldCatalog) -> Result<Vec<WorldSummary>, ApiError> {
     let mut worlds = catalog.worlds();
     for (index, world) in worlds.iter().enumerate() {
@@ -509,25 +577,25 @@ fn list_worlds_inner(catalog: &dyn WorldCatalog) -> Result<Vec<WorldSummary>, Ap
     Ok(worlds)
 }
 
-/// The continuation point a cursor pins: the last row the caller already has.
+/// 游标钉住的续读点：调用方已持有的最后一行。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Continuation {
-    /// Resume after this being id (ascending order).
+    /// 在该 being id 之后继续（升序）。
     Being(EntityId),
-    /// Resume after this `(tick, sequence)` pair (descending order).
+    /// 在该 `(tick, sequence)` 对之后继续（降序）。
     Event { tick: Tick, sequence: EventSequence },
 }
 
-/// A cursor after validation: which revision it was issued at, and where to continue.
+/// 校验后的游标：它在哪个 revision 签发，以及从哪里继续。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct ParsedCursor {
-    /// The revision of the page the cursor came from.
+    /// 该游标来自的那一页的 revision。
     revision: Revision,
-    /// The last row of that page.
+    /// 那一页的最后一行。
     continuation: Continuation,
 }
 
-/// Rejects a request whose `world_id` is missing, malformed or names another world.
+/// 拒绝 `world_id` 缺失、格式错误或指向另一个世界的请求。
 pub(crate) fn validate_world_id(
     state: &WorldState,
     text: &str,
@@ -558,7 +626,7 @@ pub(crate) fn validate_world_id(
     Ok(parsed)
 }
 
-/// The `INVALID_ARGUMENT` for an unknown view name, naming the legal set.
+/// 未知视图名对应的 `INVALID_ARGUMENT`，并给出合法集合。
 fn unknown_view(text: &str, correlation_id: &str) -> ApiError {
     ApiError::invalid_argument(
         format!(
@@ -568,7 +636,7 @@ fn unknown_view(text: &str, correlation_id: &str) -> ApiError {
     )
 }
 
-/// Applies §5.3 rule 2: default 100, reject 0 and anything above 500.
+/// 应用 §5.3 规则 2：缺省 100，拒绝 0 及任何大于 500 的值。
 fn effective_limit(requested: Option<u32>, correlation_id: &str) -> Result<u32, ApiError> {
     let limit = requested.unwrap_or(DEFAULT_LIMIT);
     if limit == 0 {
@@ -586,11 +654,11 @@ fn effective_limit(requested: Option<u32>, correlation_id: &str) -> Result<u32, 
     Ok(limit)
 }
 
-/// Decodes and validates a cursor against the request and the loaded world.
+/// 对照请求与已加载的世界解码并校验游标。
 ///
-/// A cursor binds `(world_id, view, revision, last key)`. The world id is part of the
-/// binding even though §5.3 lists only the other three: a cursor minted for world A must
-/// never page world B, and revisions alone cannot tell them apart.
+/// 游标绑定 `(world_id, view, revision, last key)`。世界 id 也属于
+/// 绑定的一部分，尽管 §5.3 只列出另外三项：为世界 A 铸造的游标绝不可翻世界 B，
+/// 而单凭 revision 无法区分二者。
 fn decode_cursor(
     text: &str,
     world_id: WorldId,
@@ -692,11 +760,11 @@ fn decode_cursor(
     })
 }
 
-/// Encodes the continuation point of a page as an opaque cursor.
+/// 把一页的续读点编码为不透明游标。
 ///
-/// The format is `p1.<world_id>.<view>.<revision>.<key>`: the key is a base32 being id
-/// for `being_list` and `<tick>-<sequence>` for `event_feed`. Clients must not parse it;
-/// every component is validated on the way back in.
+/// 格式为 `p1.<world_id>.<view>.<revision>.<key>`：其中 key 对 `being_list` 是 base32 being id，
+/// 对 `event_feed` 是 `<tick>-<sequence>`。客户端不得解析它；
+/// 每个组成部分在回传时都会被校验。
 fn encode_cursor(
     world_id: WorldId,
     view: ProjectionView,
@@ -717,12 +785,11 @@ fn encode_cursor(
     )
 }
 
-/// Builds one page, enforcing the row order and the payload budget.
+/// 构建一页，强制行序与载荷预算。
 ///
-/// `after` is the continuation a cursor pinned; `reset` may only be `true` for a page
-/// built for an invalidated cursor (§5.3 rule 6). `history` is the archive, if the host
-/// had one to hand: only `event_feed` uses it, and only to reach past the live log
-/// (JOB-0090).
+/// `after` 是游标钉住的续读点；`reset` 只有当这一页是为失效游标构建时才可为
+/// `true`（§5.3 规则 6）。`history` 是归档（若宿主手上有）：
+/// 只有 `event_feed` 会用它，且只为触达活日志之外（JOB-0090）。
 #[allow(clippy::too_many_arguments)]
 fn build_page(
     state: &WorldState,
@@ -784,7 +851,7 @@ fn build_page(
     enforce_payload_budget(page, view, limit, correlation_id)
 }
 
-/// Builds the `world_overview` page content (exactly one row, §5.3's `1 / 1`).
+/// 构建 `world_overview` 的页面内容（恰好一行，§5.3 的 `1 / 1`）。
 fn overview_row(state: &WorldState, correlation_id: &str) -> Result<WorldOverviewRow, ApiError> {
     let clock = &state.meta.clock;
     let tick = state.meta.tick;
@@ -819,7 +886,141 @@ fn overview_row(state: &WorldState, correlation_id: &str) -> Result<WorldOvervie
     })
 }
 
-/// Builds one `being_list` page in `being_id` ascending order.
+/// 按出生户号汇总只读摘要；户号 0、找不到 being 或没有台账的记录不参与。
+fn household_summaries(state: &WorldState) -> BTreeMap<u32, HouseholdSummary> {
+    #[derive(Default)]
+    struct Accumulator {
+        member_count: u32,
+        alive_count: u32,
+        head: Option<(i64, EntityId)>,
+        locations: BTreeMap<EntityId, u32>,
+    }
+
+    let mut members_by_household: BTreeMap<u32, BTreeSet<EntityId>> = BTreeMap::new();
+    for (household_id, household) in &state.society.households {
+        if *household_id == 0 {
+            continue;
+        }
+        members_by_household
+            .entry(*household_id)
+            .or_default()
+            .extend(household.members.iter().copied());
+    }
+    // 回退：只有仍没有实体户的旧状态才按出生台账分组；实体户不再从台账追加，
+    // 否则同一成员会被成员表与台账各计一次。
+    for (id, record) in &state.society.births {
+        if record.household_id == 0 || state.society.households.contains_key(&record.household_id) {
+            continue;
+        }
+        members_by_household
+            .entry(record.household_id)
+            .or_default()
+            .insert(*id);
+    }
+
+    let mut accumulators: BTreeMap<u32, Accumulator> = BTreeMap::new();
+    for (household_id, members) in members_by_household {
+        for id in members {
+            let Some(being) = state.society.beings.get(&id) else {
+                continue;
+            };
+            let Some(record) = state.society.births.get(&id) else {
+                continue;
+            };
+            let accumulator = accumulators.entry(household_id).or_default();
+            accumulator.member_count = accumulator.member_count.saturating_add(1);
+            if !being.alive {
+                continue;
+            }
+            accumulator.alive_count = accumulator.alive_count.saturating_add(1);
+            let candidate = (record.birth_day, id);
+            if accumulator.head.is_none_or(|current| candidate < current) {
+                accumulator.head = Some(candidate);
+            }
+            let count = accumulator.locations.entry(being.location).or_insert(0);
+            *count = count.saturating_add(1);
+        }
+    }
+
+    accumulators
+        .into_iter()
+        .map(|(household_id, accumulator)| {
+            let head = accumulator.head.and_then(|(birth_day, id)| {
+                let being = state.society.beings.get(&id)?;
+                let record = state.society.births.get(&id)?;
+                Some((
+                    id,
+                    being.name.clone(),
+                    age_years_at(state, record.birth_day),
+                    birth_day,
+                ))
+            });
+            let mut best_location: Option<(EntityId, u32)> = None;
+            for (location, count) in &accumulator.locations {
+                let better = best_location.is_none_or(|(best, best_count)| {
+                    *count > best_count || (*count == best_count && *location < best)
+                });
+                if better {
+                    best_location = Some((*location, *count));
+                }
+            }
+            let location_name = best_location.map(|(location, _)| {
+                state
+                    .physical
+                    .locations
+                    .get(&location)
+                    .map_or_else(|| location.to_base32(), |place| place.name.clone())
+            });
+            let summary = HouseholdSummary {
+                head_id: head.as_ref().map(|(id, _, _, _)| id.to_base32()),
+                head_name: head.as_ref().map(|(_, name, _, _)| name.clone()),
+                head_age_years: head.as_ref().map(|(_, _, age, _)| *age),
+                member_count: accumulator.member_count,
+                alive_count: accumulator.alive_count,
+                current_location_id: best_location.map(|(location, _)| location.to_base32()),
+                current_location_name: location_name,
+            };
+            (household_id, summary)
+        })
+        .collect()
+}
+
+/// 出生日到当前世界日的整岁数；与 `birth_row` 的派生规则共用，避免两套算法。
+fn age_years_at(state: &WorldState, birth_day: i64) -> u16 {
+    let current_day = i64::from(world_sim::culture::day_of(state, state.meta.tick));
+    let age_days = u32::try_from(current_day.saturating_sub(birth_day).max(0)).unwrap_or(u32::MAX);
+    let days_per_year = state.rules.days_per_year.max(1);
+    u16::try_from(age_days / days_per_year).unwrap_or(u16::MAX)
+}
+
+/// 把一个 being 投影为它的线缆行。
+fn being_row(
+    state: &WorldState,
+    id: EntityId,
+    being: &Being,
+    households: &BTreeMap<u32, HouseholdSummary>,
+) -> BeingRow {
+    let location_name = state.physical.locations.get(&being.location).map_or_else(
+        || being.location.to_base32(),
+        |location| location.name.clone(),
+    );
+    BeingRow {
+        being_id: id.to_base32(),
+        name: being.name.clone(),
+        location_id: being.location.to_base32(),
+        location_name,
+        hunger_bp: being.hunger.get(),
+        energy_bp: being.energy.get(),
+        alive: being.alive,
+        birth: state
+            .society
+            .births
+            .get(&id)
+            .map(|record| birth_row(state, record, households)),
+    }
+}
+
+/// 按 `being_id` 升序构建一页 `being_list`。
 fn being_page(
     state: &WorldState,
     after: Option<EntityId>,
@@ -829,6 +1030,7 @@ fn being_page(
     let mut rows = Vec::new();
     let mut last: Option<EntityId> = None;
     let mut has_more = false;
+    let households = household_summaries(state);
 
     for (id, being) in &state.society.beings {
         if let Some(after) = after
@@ -840,7 +1042,12 @@ fn being_page(
             has_more = true;
             break;
         }
-        rows.push(ProjectionRow::Being(being_row(state, *id, being)));
+        rows.push(ProjectionRow::Being(being_row(
+            state,
+            *id,
+            being,
+            &households,
+        )));
         last = Some(*id);
     }
 
@@ -852,11 +1059,11 @@ fn being_page(
     (rows, continuation)
 }
 
-/// Builds one `event_feed` page ordered `(tick desc, sequence desc)`.
+/// 构建一页按 `(tick desc, sequence desc)` 排序的 `event_feed`。
 ///
-/// The narrative vector is in append order, which is *not* the wire order: the fixture
-/// and a replayed state may hold events whose ticks interleave. Sorting happens here,
-/// server-side, as §5.3 rule 9 requires.
+/// 叙事向量按追加序存放，这*不是*线缆顺序：测试夹具
+/// 与重放状态可能持有 tick 交错的事件。排序在服务端于此进行，
+/// 正如 §5.3 规则 9 所要求。
 ///
 /// 活日志翻到头并不等于历史到头：保留策略把更老的记录搬进了归档（JOB-0090）。有 `history`
 /// 时这一页会接着往归档里走，所以同一条游标能一路翻到世界的第一条事件。
@@ -941,7 +1148,7 @@ fn event_page(
     Ok((rows, continuation))
 }
 
-/// Projects one archived event into its wire row.
+/// 把一个归档事件投影为它的线缆行。
 ///
 /// 归档只存了信封的身份与载荷，展示文本要在这里重新渲染：摘要与活日志同一个公式，地点用
 /// **现在**的名字——和 [`EventRow::place_name`] 的既有约定一致，历史行不该显示一个界面上
@@ -970,24 +1177,50 @@ fn is_ascending_by_key(events: &[EventEnvelope]) -> bool {
         .all(|pair| (pair[0].tick(), pair[0].sequence()) <= (pair[1].tick(), pair[1].sequence()))
 }
 
-/// Projects one being into its wire row.
-fn being_row(state: &WorldState, id: EntityId, being: &Being) -> BeingRow {
-    let location_name = state.physical.locations.get(&being.location).map_or_else(
-        || being.location.to_base32(),
-        |location| location.name.clone(),
-    );
-    BeingRow {
-        being_id: id.to_base32(),
-        name: being.name.clone(),
-        location_id: being.location.to_base32(),
-        location_name,
-        hunger_bp: being.hunger.get(),
-        energy_bp: being.energy.get(),
-        alive: being.alive,
+/// 把出生台账展开为只读线缆行；四柱编码只在 `fate-engine` 的常量表里转文本。
+fn birth_row(
+    state: &WorldState,
+    record: &world_sim::birth::BirthRecord,
+    households: &BTreeMap<u32, HouseholdSummary>,
+) -> BirthRow {
+    use fate_engine::constants::{EARTHLY_BRANCHES, HEAVENLY_STEMS};
+
+    let current_day = i64::from(world_sim::culture::day_of(state, state.meta.tick));
+    let age_days =
+        u32::try_from(current_day.saturating_sub(record.birth_day).max(0)).unwrap_or(u32::MAX);
+    let age_years = age_years_at(state, record.birth_day);
+    let household = households.get(&record.household_id).cloned().map(Box::new);
+    let household_size = household.as_ref().map_or(0, |summary| summary.alive_count);
+    let pillar = |[stem, branch]: [u8; 2]| {
+        let stem = HEAVENLY_STEMS
+            .get(usize::from(stem))
+            .copied()
+            .unwrap_or("?");
+        let branch = EARTHLY_BRANCHES
+            .get(usize::from(branch))
+            .copied()
+            .unwrap_or("?");
+        format!("{stem}{branch}")
+    };
+    BirthRow {
+        birth_day: record.birth_day,
+        birth_hour: record.birth_hour,
+        birth_minute: record.birth_minute,
+        sex: record.sex.as_str().to_string(),
+        father_id: record.father.map(EntityId::to_base32),
+        mother_id: record.mother.map(EntityId::to_base32),
+        ancestral_virtue: record.ancestral_virtue,
+        pillars: record.bazi.pillars.map(pillar),
+        element_counts: record.bazi.element_counts,
+        age_days,
+        age_years,
+        household_id: record.household_id,
+        household_size,
+        household,
     }
 }
 
-/// Projects one event into its wire row.
+/// 把一个事件投影为它的线缆行。
 fn event_row(state: &WorldState, event: &EventEnvelope) -> EventRow {
     let place = event.place();
     EventRow {
@@ -1012,15 +1245,15 @@ fn place_name(state: &WorldState, id: EntityId) -> String {
     id.to_base32()
 }
 
-/// The one-line summary of an event: `<kind> by <actor>`.
+/// 事件的一行摘要：`<kind> by <actor>`。
 ///
-/// The payload is opaque per-system bytes, so the summary is rendered from the envelope
-/// fields that are stable across systems. Clients treat it as display text only.
+/// 载荷是各系统间不透明的字节，所以摘要只从跨系统稳定的信封字段渲染。
+/// 客户端只把它当作展示文本。
 fn summary_text(event: &EventEnvelope) -> String {
     format!("{} by {}", event.kind(), actor_text(event.actor()))
 }
 
-/// Renders the actor of an event for [`EventRow::summary`].
+/// 为 [`EventRow::summary`] 渲染事件的执行者。
 fn actor_text(actor: EventActor) -> String {
     match actor {
         EventActor::System(system) => format!("system:{}", system.get()),
@@ -1029,11 +1262,10 @@ fn actor_text(actor: EventActor) -> String {
     }
 }
 
-/// Rejects a page whose encoded form is over [`MAX_PAGE_BYTES`] (§5.3 rule 8).
+/// 拒绝编码后超过 [`MAX_PAGE_BYTES`] 的一页（§5.3 规则 8）。
 ///
-/// The byte count is the size of the JSON the client would receive, so the check covers
-/// the envelope and the cursor too, not just the rows. Nothing is ever truncated: the
-/// error names the next smaller page size from [`SHRINK_STEPS`].
+/// 字节数是客户端将收到的 JSON 大小，所以检查也覆盖信封与游标，
+/// 而不只是行。绝不截断：该错误给出 [`SHRINK_STEPS`] 中更小的下一个页面大小。
 fn enforce_payload_budget(
     page: ProjectionPage,
     view: ProjectionView,
@@ -1050,9 +1282,8 @@ fn enforce_payload_budget(
         return Ok(page);
     }
 
-    // A single-row view has nothing to shrink: suggesting `limit: 25` would send the
-    // client after a page that still cannot exist, so the suggestion is only made for
-    // views whose page is actually a slice of a longer list.
+    // 单行视图无处可缩：建议 `limit: 25` 会让客户端去追一个
+    // 依旧不可能存在的页面，所以只对页面确实是更长列表切片的视图给出建议。
     let suggested = match view {
         ProjectionView::WorldOverview => None,
         ProjectionView::BeingList | ProjectionView::EventFeed => next_shrink_step(limit),
@@ -1086,17 +1317,17 @@ fn enforce_payload_budget(
     )
 }
 
-/// The next smaller page size from [`SHRINK_STEPS`], or `None` at the floor.
+/// [`SHRINK_STEPS`] 中更小的下一个页面大小，到底部时为 `None`。
 fn next_shrink_step(limit: u32) -> Option<u32> {
     SHRINK_STEPS.iter().copied().find(|step| *step < limit)
 }
 
-/// The `STALE_REVISION` error, carrying the full first page in its details.
+/// `STALE_REVISION` 错误，在 details 中携带完整的第一页。
 ///
-/// §5.3 rule 7 makes `STALE_REVISION` the only invalidator of a cursor and pairs it with
-/// `reset: true`. An [`ApiError`] has no row fields, so the page travels in
-/// `details.page`; that keeps the code the client matches on *and* gives it the rows to
-/// restart from, instead of an empty failure it would have to re-request.
+/// §5.3 规则 7 使 `STALE_REVISION` 成为游标唯一的失效原因，并配以
+/// `reset: true`。[`ApiError`] 没有行字段，所以页面放在 `details.page` 里；
+/// 这既保留了客户端用于匹配的码，*又*给了它可重起的行，
+/// 而非一个它得重新请求的空失败。
 fn stale_revision_error(
     cursor_revision: Revision,
     current_revision: Revision,
@@ -1125,7 +1356,7 @@ fn stale_revision_error(
     }))
 }
 
-/// Validates one [`WorldSummary`] the host returned.
+/// 校验宿主返回的一条 [`WorldSummary`]。
 fn validate_world_summary(index: usize, summary: &WorldSummary) -> Result<(), ApiError> {
     let invalid = |field: &str, value: &str, reason: &str| {
         ApiError::internal(
@@ -1157,28 +1388,28 @@ fn validate_world_summary(index: usize, summary: &WorldSummary) -> Result<(), Ap
     Ok(())
 }
 
-/// Parses a canonical decimal `u64`: no sign, no leading zeros, no whitespace.
+/// 解析规范的十进制 `u64`：无符号、无前导零、无空白。
 fn parse_canonical_u64(text: &str) -> Option<u64> {
     let value = text.parse::<u64>().ok()?;
     (value.to_string() == text).then_some(value)
 }
 
-/// Parses a canonical decimal `u32`, the domain width of an event sequence.
+/// 解析规范的十进制 `u32`，即事件序号的领域宽度。
 fn parse_canonical_u32(text: &str) -> Option<u32> {
     let value = text.parse::<u32>().ok()?;
     (value.to_string() == text).then_some(value)
 }
 
-/// Saturating `usize -> u32`: a count that cannot fit the wire type is clamped, because
-/// no world state can hold more entities than the row type can describe.
+/// 饱和的 `usize -> u32`：装不进线缆类型的计数会被夹紧，
+/// 因为没有任何世界状态能容纳超出该行类型可描述范围的实体。
 fn saturating_u32(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)
 }
 
-/// Shortens an opaque client value for an error message.
+/// 缩短不透明的客户端值以用于错误信息。
 ///
-/// A malformed cursor is attacker-controlled text; echoing it unbounded would let one
-/// bad request bloat every log line that prints the error.
+/// 格式错误的游标是攻击者可控的文本；无界地回显它，会让一个
+/// 坏请求撑大每一条打印该错误的日志行。
 fn brief(text: &str) -> String {
     const MAX: usize = 64;
     if text.len() <= MAX {

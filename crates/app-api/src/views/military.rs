@@ -1,10 +1,10 @@
-//! Read model for the military layer — systems 31/32.
+//! 军事层的读模型 —— 系统 31/32。
 //!
-//! [`WarLedger`] folds declarations, battles and peaces; [`RankLedger`] folds promotions; and
-//! [`SiegeLedger`] is *derived* from the war ledger rather than folded from its own kind — a
-//! siege is what a battle looks like when the defender stayed inside walls. [`MilitaryView`]
-//! composes all three and adds the layer's standing numbers (equipment, army strength) that
-//! the crates compute from current state rather than from the log.
+//! [`WarLedger`] 折叠宣战、战斗与和约；[`RankLedger`] 折叠晋升；而
+//! [`SiegeLedger`] 是从战争账本*派生*出来的，而非由它自己的种类折叠 —— 当守方据守
+//! 城墙之内时，战斗呈现出的样子就是围城。[`MilitaryView`] 组合这三者，并加入本层的
+//! 存量数字（装备、兵力），这些数字由各 crate 从当前状态
+//! 算出，而非来自日志。
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -20,150 +20,150 @@ use world_sim::state::WorldState;
 use super::coverage::{Coverage, FactDecoder, coverage_of};
 use super::display_name;
 
-/// One declared war, as the UI shows it.
+/// 一场宣战，按 UI 展示的样子。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WarRow {
-    /// First side, in the layer's canonical pair order.
+    /// 第一方，按本层的规范配对顺序。
     pub first: String,
-    /// That side's name, when the world knows it.
+    /// 该方的名称，世界知晓时给出。
     pub first_name: Option<String>,
-    /// Second side.
+    /// 第二方。
     pub second: String,
-    /// That side's name, when the world knows it.
+    /// 该方的名称，世界知晓时给出。
     pub second_name: Option<String>,
-    /// Cause wire name.
+    /// 起因的 wire 名称。
     pub cause: String,
-    /// Day war was declared.
+    /// 宣战当日。
     pub day: u32,
 }
 
-/// One battle, as the UI shows it.
+/// 一场战斗，按 UI 展示的样子。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct BattleRow {
-    /// First side, in the layer's canonical pair order.
+    /// 第一方，按本层的规范配对顺序。
     pub first: String,
-    /// Second side.
+    /// 第二方。
     pub second: String,
-    /// Day it was fought.
+    /// 交战当日。
     pub day: u32,
-    /// Intensity wire name.
+    /// 烈度的 wire 名称。
     pub intensity: String,
-    /// Whether the canonical first side won.
+    /// 规范顺序中的第一方是否获胜。
     pub low_won: bool,
-    /// Whether it was fought at a wall.
+    /// 是否在城墙下交战。
     pub siege: bool,
-    /// Attacker strength.
+    /// 攻方兵力。
     pub attacker: u32,
-    /// Defender strength.
+    /// 守方兵力。
     pub defender: u32,
-    /// Casualties, `0..=8`.
+    /// 伤亡数，`0..=8`。
     pub casualties: u8,
-    /// The winner, resolved by the layer.
+    /// 胜者，由本层裁决。
     pub winner: String,
-    /// The loser, resolved by the layer.
+    /// 败者，由本层裁决。
     pub loser: String,
 }
 
-/// One peace, as the UI shows it.
+/// 一份和约，按 UI 展示的样子。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PeaceRow {
-    /// First side.
+    /// 第一方。
     pub first: String,
-    /// Second side.
+    /// 第二方。
     pub second: String,
-    /// Day peace was made.
+    /// 议和当日。
     pub day: u32,
-    /// How many days it lasted.
+    /// 持续了多少天。
     pub days: u16,
 }
 
-/// One promotion, as the UI shows it.
+/// 一次晋升，按 UI 展示的样子。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct RankRow {
-    /// The promoted being.
+    /// 被晋升的 being。
     pub being: String,
-    /// That being's name, when the world knows it.
+    /// 该 being 的名称，世界知晓时给出。
     pub being_name: Option<String>,
-    /// Rung reached, `1..=6`.
+    /// 达到的品级，`1..=6`。
     pub rung: u8,
-    /// That rung's name, e.g. `百夫长`.
+    /// 该品级的名称，例如 `百夫长`。
     pub rung_name: String,
-    /// Day of promotion.
+    /// 晋升当日。
     pub day: u32,
-    /// Cause wire name.
+    /// 起因的 wire 名称。
     pub cause: String,
 }
 
-/// One siege, as the UI shows it.
+/// 一场围城，按 UI 展示的样子。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SiegeRow {
-    /// First side, in the layer's canonical pair order.
+    /// 第一方，按本层的规范配对顺序。
     pub first: String,
-    /// Second side.
+    /// 第二方。
     pub second: String,
-    /// Day it was fought.
+    /// 交战当日。
     pub day: u32,
-    /// Outcome wire name.
+    /// 结果的 wire 名称。
     pub outcome: String,
-    /// Attacker strength.
+    /// 攻方兵力。
     pub attacker: u32,
-    /// Defender strength.
+    /// 守方兵力。
     pub defender: u32,
-    /// Casualties, `0..=8`.
+    /// 伤亡数，`0..=8`。
     pub casualties: u8,
 }
 
-/// One faction's standing army, as the UI shows it.
+/// 一个派系的常备军，按 UI 展示的样子。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ArmyRow {
-    /// The faction.
+    /// 该派系。
     pub faction: String,
-    /// That faction's name, when the world knows it.
+    /// 该派系的名称，世界知晓时给出。
     pub faction_name: Option<String>,
-    /// Strength the layer computes for it right now.
+    /// 本层此刻为它算出的兵力。
     pub strength: u32,
 }
 
-/// Everything the military layer has done, folded out of the fact log.
+/// 军事层做过的一切，从事实日志中折叠而来。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct MilitaryView {
-    /// What the log held and what could be read of it.
+    /// 日志里存了什么，以及能从中读出什么。
     pub coverage: Coverage,
-    /// Declared wars, oldest first.
+    /// 已宣战的战争，最早的在前。
     pub wars: Vec<WarRow>,
-    /// Fought battles, oldest first.
+    /// 已发生的战斗，最早的在前。
     pub battles: Vec<BattleRow>,
-    /// Made peaces, oldest first.
+    /// 已缔结的和约，最早的在前。
     pub peaces: Vec<PeaceRow>,
-    /// Promotions, oldest first.
+    /// 晋升记录，最早的在前。
     pub ranks: Vec<RankRow>,
-    /// Promotion records folded.
+    /// 折叠出的晋升记录条数。
     pub promotions: u32,
-    /// Distinct beings that currently hold a rank.
+    /// 当前持有品级的不同 being 数量。
     ///
-    /// [`RankLedger::count`] answers this, not the number of rows in `ranks`: a being promoted
-    /// twice is one ranked being and two promotions.
+    /// 由 [`RankLedger::count`] 给出，而不是 `ranks` 中的行数：一个 being 被
+    /// 晋升两次，算一个带品级的 being、两条晋升记录。
     pub ranked_beings: u32,
-    /// Sieges derived from the battles above.
+    /// 由上方的战斗派生出的围城。
     pub sieges: Vec<SiegeRow>,
-    /// Sieges recorded.
+    /// 记录的围城数。
     pub siege_count: u32,
-    /// Sieges the attacker took.
+    /// 攻方攻下的围城数。
     pub sieges_taken: u32,
-    /// Sieges the defender held.
+    /// 守方守住的围城数。
     pub sieges_held: u32,
-    /// Current equipment level, `0..=5`.
+    /// 当前装备等级，`0..=5`。
     pub equipment_level: u8,
-    /// Bonus the equipment level grants, in basis points.
+    /// 装备等级提供的加成，单位为基点。
     pub equipment_bonus_bp: i32,
-    /// Each faction's army strength, in faction id order.
+    /// 每个派系的兵力，按派系 id 顺序。
     pub armies: Vec<ArmyRow>,
 }
 
-/// The kinds this view folds, each with the crate's own decoder.
+/// 本视图折叠的事件种类，每种都用 crate 自带的解码器。
 ///
-/// Sieges are absent on purpose: a siege is not a fact kind, it is [`SiegeLedger::fold`] over
-/// the war ledger, so there is nothing to decode.
+/// 这里故意不含围城：围城不是一种事实种类，而是对战争账本执行 [`SiegeLedger::fold`]
+/// 的结果，因此没有什么可解码的。
 const MILITARY_KINDS: &[(&str, FactDecoder)] = &[
     (EVENT_KIND_WAR, decodes_war),
     (EVENT_KIND_BATTLE, decodes_battle),
@@ -187,7 +187,7 @@ fn decodes_rank(event: &EventEnvelope) -> bool {
     Rank::from_event(event).is_some()
 }
 
-/// Folds the military layer out of `state`'s fact log.
+/// 从 `state` 的事实日志中折叠出军事层。
 #[must_use]
 pub fn military_view(state: &WorldState) -> MilitaryView {
     let wars = WarLedger::fold(state);
@@ -280,14 +280,14 @@ pub fn military_view(state: &WorldState) -> MilitaryView {
     }
 }
 
-/// The canonical pair order this layer uses, exposed so a caller can key its own cache the
-/// same way the facts do.
+/// 本层使用的规范配对顺序，对外暴露，便于调用方按与事实一致的
+/// 方式为自己的缓存建键。
 #[must_use]
 pub fn pair_of(left: EntityId, right: EntityId) -> (EntityId, EntityId) {
     world_sim::military::pair_key(left, right)
 }
 
-/// A siege that the crate itself vouches for, when a caller needs one rather than a row.
+/// 由 crate 本身担保的围城，供调用方需要围城值而非一行记录时使用。
 #[must_use]
 pub fn siege_of(battle: &Battle) -> Option<Siege> {
     Siege::of(battle)

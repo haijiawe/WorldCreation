@@ -1,88 +1,88 @@
 /**
- * The transport for `advance_world` (JOB-0064): run ticks on one world and report where it now
+ * `advance_world`（JOB-0064）的传输层：在一个世界上跑 tick，并报告它现在
  * stands.
  *
- * # Local DTOs, not generated bindings
+ * # 本地 DTO，而不是生成的绑定
  *
- * `AdvanceReport` is a host-internal type: the generated
- * `packages/contracts/src/generated/bindings.ts` is built from a frozen 63-type list that
- * deliberately excludes it, the same way it excludes `GrowthExportReport`. This file declares its
- * own interface instead of editing or regenerating the generated file.
+ * `AdvanceReport` 是宿主内部类型：生成的
+ * `packages/contracts/src/generated/bindings.ts` 由一份冻结的 63 类型清单生成，
+ * 该清单刻意排除了它，正如排除 `GrowthExportReport` 一样。本文件
+ * 声明自己的接口，而不是编辑或重新生成生成文件。
  *
- * # snake_case on the wire
+ * # 线路上是 snake_case
  *
- * The host command is `#[tauri::command(rename_all = "snake_case")]`, so the argument names are
- * `world_id` and `ticks`. A camelCase key does not fail loudly — it arrives as a missing argument
- * and the host answers `INVALID_ARGUMENT` — so the request object below is named after the wire
+ * 宿主 command 是 `#[tauri::command(rename_all = "snake_case")]`，所以参数名是
+ * `world_id` 和 `ticks`。camelCase 键不会响亮失败 —— 它会作为缺失参数到达，
+ * 宿主回答 `INVALID_ARGUMENT` —— 所以下面的请求对象按线路名命名。
  * spelling.
  *
- * # Why the report is checked rather than trusted
+ * # 为什么报告要校验而不是信任
  *
- * This is the only command that *writes*, and its report is the only evidence the UI has that
- * anything moved. Three claims have to hold for a report to be displayable:
+ * 这是唯一*写入*的 command，它的报告是 UI 关于是否动过的唯一证据。
+ * 一份报告要可显示，三条主张必须成立：
  *
- *   * `to_tick >= from_tick`, and the difference is at most `ADVANCE_MAX_TICKS` — the command
- *     cannot have run more ticks than it accepts;
- *   * both ticks and the hash are well formed (decimal `u64`, 32-digit / 64-digit lowercase hex) —
- *     a malformed id or hash would be rendered as text that no other command produced;
- *   * the ticks are safe integers — a `u64` above 2^53 arriving through `JSON.parse` has already
- *     lost precision, and a tick that quietly changed value is worse than a refusal.
+ *   * `to_tick >= from_tick`，且差值至多 `ADVANCE_MAX_TICKS` —— 该 command
+ *     不可能跑了比它接受更多的 tick；
+ *   * 两个 tick 和哈希都格式良好（十进制 `u64`、32 位 / 64 位小写十六进制）——
+ *     畸形的 id 或哈希会被渲染成其他 command 从未产出的文本；
+ *   * tick 是安全整数 —— 超过 2^53 的 `u64` 经 `JSON.parse` 到达时已经
+ *     丢了精度，而悄悄变值的 tick 比一次拒绝更糟。
  *
- * A report that fails any of these becomes an `AdvanceDecodeError`, which is a contract bug, not a
- * user condition. The panel says so instead of drawing a plausible-looking tick.
+ * 任何一条不成立的报告变成 `AdvanceDecodeError`，那是契约 bug，不是
+ * 用户状况。面板照实说明，而不是画一个看似合理的 tick。
  */
 import { invoke } from '@tauri-apps/api/core';
 
-/** The registered command name; a test in `apps/studio/src-tauri/src/lib.rs` pins the set. */
+/** 已注册的命令名；`apps/studio/src-tauri/src/lib.rs` 中的测试固定了这组名字。 */
 export const ADVANCE_WORLD_COMMAND = 'advance_world';
 
 /**
- * The most ticks one call accepts, mirroring `app_api::advance::ADVANCE_MAX_TICKS`.
+ * 一次调用接受的最多 tick 数，与 `app_api::advance::ADVANCE_MAX_TICKS` 一致。
  *
- * Duplicated on purpose: the panel offers the same steps the host accepts, and a UI that offered
- * a step the host refuses would produce a failure the user could have avoided.
+ * 刻意重复：面板提供的步长与宿主接受的一致，而 UI 若提供一个
+ * 宿主拒绝的步长，会产生用户本可避免的失败。
  */
 export const ADVANCE_MAX_TICKS = 1000;
 
-/** The `details.reason` the host attaches when the request asked for more than the cap. */
+/** 请求超过上限时宿主附带的 `details.reason`。 */
 export const REASON_ADVANCE_TOO_MANY_TICKS = 'advance_too_many_ticks';
 
-/** The `details.reason` the host attaches when the request asked for zero ticks. */
+/** 请求推进零个 tick 时宿主附带的 `details.reason`。 */
 export const REASON_ADVANCE_NOTHING_TO_DO = 'advance_zero_ticks';
 
 /**
- * What `advance_world` answered.
+ * `advance_world` 回答的内容。
  *
- * Field names are the wire names. Both ticks are decimal strings for the same reason
- * `WorldOverviewRow.tick` is: a `u64` above 2^53 does not survive `JSON.parse` as a number.
+ * 字段名就是线路名。两个 tick 都是十进制字符串，理由同
+ * `WorldOverviewRow.tick`：超过 2^53 的 `u64` 作为数字无法挺过 `JSON.parse`。
  */
 export interface AdvanceReport {
-  /** The world that moved, 32-digit lowercase hex. */
+  /** 被推进的世界，32 位小写十六进制。 */
   readonly world_id: string;
-  /** The tick the world stood at before this call, as a decimal string. */
+  /** 本次调用之前世界所处的 tick，为十进制字符串。 */
   readonly from_tick: string;
-  /** The tick it stands at now, as a decimal string. */
+  /** 它现在所处的 tick，为十进制字符串。 */
   readonly to_tick: string;
-  /** Events appended by the ticks this call ran. */
+  /** 本次调用所跑的 tick 追加的 event。 */
   readonly events: number;
-  /** Wall-clock milliseconds this call spent moving the clock, including its one save. */
+  /** 本次调用推进时钟所花的墙钟毫秒，包含那一次保存。 */
   readonly elapsed_ms: number;
-  /** The world's state hash after the advance, 64 lowercase hex digits. */
+  /** 推进之后世界的状态哈希，64 个小写十六进制字符。 */
   readonly state_hash: string;
 }
 
-/** The dependency-injection seam: tests pass a stub, the app passes the Tauri client. */
+/** 依赖注入接缝：测试传入桩，应用传入 Tauri 客户端。 */
 export interface AdvanceClient {
   /**
-   * Run `ticks` ticks on `worldId`.
+   * 在 `worldId` 上跑 `ticks` 个 tick。
    *
-   * `worldId === null` lets the host advance the world on screen; the panel always passes a
-   * concrete id because it only exists inside a selected world.
+   * `worldId === null` 让宿主推进屏幕上的世界；面板总是传具体 id，
+   * 因为它只存在于一个被选中的世界内。
    */
   advance(worldId: string | null, ticks: number): Promise<AdvanceReport>;
 }
 
-/** A decoded value did not satisfy the host's own contract. Never a user error. */
+/** 解码出的值未满足宿主自身的契约。永远不是用户错误。 */
 export class AdvanceDecodeError extends Error {
   constructor(message: string) {
     super(message);
@@ -90,7 +90,7 @@ export class AdvanceDecodeError extends Error {
   }
 }
 
-/** The request could not be built, so nothing was sent. Never a host answer. */
+/** 请求无法构造，因此什么都没发出。永远不是宿主答复。 */
 export class AdvanceRequestError extends Error {
   constructor(message: string) {
     super(message);
@@ -132,7 +132,7 @@ function readString(record: Record<string, unknown>, field: string, what: string
   return value;
 }
 
-/** A non-negative safe integer (a `u64` count or elapsed time that survived JSON). */
+/** 非负安全整数（经受住 JSON 的 `u64` 计数或耗时）。 */
 function readCount(record: Record<string, unknown>, field: string, what: string): number {
   const value = record[field];
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
@@ -144,10 +144,10 @@ function readCount(record: Record<string, unknown>, field: string, what: string)
 }
 
 /**
- * A `u64` rendered as a decimal string, returned as the number it denotes.
+ * 以十进制字符串表示的 `u64`，按其表示的数字返回。
  *
- * The string is the wire form; the number is what the panel compares and prints. A value that
- * cannot be held exactly is refused rather than rounded.
+ * 字符串是线路形态；数字是面板比较和打印所用。无法精确持有的值
+ * 被拒绝而不是舍入。
  */
 function readTick(record: Record<string, unknown>, field: string, what: string): number {
   const text = readString(record, field, what);
@@ -167,7 +167,7 @@ function readTick(record: Record<string, unknown>, field: string, what: string):
   return value;
 }
 
-/** Lowercase hex of exactly `length` digits. */
+/** 恰好 `length` 位的小写十六进制。 */
 function readHex(value: string, field: string, what: string, length: number): string {
   if (value.length !== length || !/^[0-9a-f]+$/.test(value)) {
     throw new AdvanceDecodeError(
@@ -178,10 +178,10 @@ function readHex(value: string, field: string, what: string, length: number): st
 }
 
 /**
- * Decode one `AdvanceReport`, checking the invariants the host guarantees.
+ * 解码一个 `AdvanceReport`，检查宿主保证的不变量。
  *
- * Strict on purpose: the numbers on screen are the only record a user has of a write that already
- * happened on disk.
+ * 刻意严格：屏幕上的数字是用户对一次已发生在磁盘上的写入
+ * 的唯一记录。
  */
 export function parseAdvanceReport(value: unknown): AdvanceReport {
   const what = ADVANCE_WORLD_COMMAND;
@@ -216,20 +216,20 @@ export function parseAdvanceReport(value: unknown): AdvanceReport {
 }
 
 /**
- * How many ticks a report says actually ran.
+ * 报告说实际跑了多少个 tick。
  *
- * Equal to the requested count unless the host's deadline stopped the loop early, which is the
- * one case where the panel must not say "done" without qualification.
+ * 等于请求数，除非宿主的截止时间提前停止了循环 —— 那是
+ * 面板不得不加限定地说"完成"的唯一情形。
  */
 export function ticksRun(report: AdvanceReport): number {
   return Number(report.to_tick) - Number(report.from_tick);
 }
 
 /**
- * The production client: one `invoke`, then a strict decode.
+ * 生产客户端：一次 `invoke`，然后严格解码。
  *
- * `world_id` is omitted rather than sent as null when there is no world, matching the host's
- * `Option<String>`: a present-but-empty string would read as a real id.
+ * 没有世界时 `world_id` 是省略而不是传 null，与宿主的
+ * `Option<String>` 一致：一个存在但空的字符串会被读成真实 id。
  */
 export function createTauriAdvanceClient(): AdvanceClient {
   return {
@@ -253,8 +253,8 @@ export function createTauriAdvanceClient(): AdvanceClient {
 
       const raw = await invoke<unknown>(ADVANCE_WORLD_COMMAND, request);
       const report = parseAdvanceReport(raw);
-      // Echo check: the host must have advanced the world that was asked for, or the tick printed
-      // below belongs to a different world than the one on screen.
+      // 回声检查：宿主必须推进了所请求的那个世界，否则下面打印的 tick
+      // 属于屏幕之外的另一个世界。
       if (worldId !== null && report.world_id !== worldId) {
         throw new AdvanceDecodeError(
           `advance_world answered for world ${JSON.stringify(report.world_id)} but ` +
@@ -266,23 +266,23 @@ export function createTauriAdvanceClient(): AdvanceClient {
   };
 }
 
-/** What a test can inject. Deliberately narrow: no behaviour a test does not ask for. */
+/** 测试能注入的内容。刻意收窄：不提供测试未要求的行为。 */
 export interface StubAdvanceData {
-  /** The report(s) to answer with, in call order. The last one repeats. */
+  /** 按调用顺序作答的 report；最后一个会重复使用。 */
   readonly reports?: readonly AdvanceReport[];
-  /** A value to throw instead of answering. */
+  /** 用来抛出以代替作答的值。 */
   readonly error?: unknown;
 }
 
-/** One recorded call to a stub client. */
+/** 对桩客户端的一次已记录调用。 */
 export interface AdvanceCall {
   readonly worldId: string | null;
   readonly ticks: number;
 }
 
 /**
- * A stub client that behaves like the real one: it validates through the same parser and throws
- * rather than inventing a report.
+ * 行为像真实客户端的桩客户端：它走同一个解析器校验，失败即抛，
+ * 而不是凭空造一份报告。
  */
 export function createStubAdvanceClient(data: StubAdvanceData): AdvanceClient & {
   readonly calls: readonly AdvanceCall[];
@@ -307,8 +307,8 @@ export function createStubAdvanceClient(data: StubAdvanceData): AdvanceClient & 
       if (chosen === undefined) {
         throw new AdvanceRequestError('createStubAdvanceClient: no report for this call');
       }
-      // Round-trip through the parser so a fixture that could not come off the wire fails in the
-      // test rather than passing a report the real client would have refused.
+      // 经解析器往返，使不可能来自线路的 fixture 在测试中失败，
+      // 而不是让真实客户端本会拒绝的报告通过。
       return parseAdvanceReport(chosen);
     },
   };

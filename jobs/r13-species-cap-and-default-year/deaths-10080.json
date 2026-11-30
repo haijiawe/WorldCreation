@@ -1,0 +1,74 @@
+{
+  "format": 3,
+  "world": "cd2a6558ef097276249197751a22a9d7",
+  "through": 53415,
+  "records": 10457,
+  "parsed": 5,
+  "rows": [
+    {
+      "sequence": 1611,
+      "tick": 216,
+      "kind": "being.died",
+      "actor": {
+        "tag": "system",
+        "id": 33
+      },
+      "subject": "19000000000000000000000000000004",
+      "place": "0d000000000000000000000000000009",
+      "payload": "d80000000000000000000000",
+      "causedBy": null
+    },
+    {
+      "sequence": 5004,
+      "tick": 720,
+      "kind": "being.died",
+      "actor": {
+        "tag": "system",
+        "id": 33
+      },
+      "subject": "0d000000000000000000000000000004",
+      "place": "07000000000000000000000000000009",
+      "payload": "d00200000000000000000000",
+      "causedBy": null
+    },
+    {
+      "sequence": 5599,
+      "tick": 816,
+      "kind": "being.died",
+      "actor": {
+        "tag": "system",
+        "id": 33
+      },
+      "subject": "11000000000000000000000000000004",
+      "place": "09000000000000000000000000000009",
+      "payload": "300300000000000000000000",
+      "causedBy": null
+    },
+    {
+      "sequence": 5749,
+      "tick": 840,
+      "kind": "being.died",
+      "actor": {
+        "tag": "system",
+        "id": 33
+      },
+      "subject": "05000000000000000000000000000004",
+      "place": "03000000000000000000000000000009",
+      "payload": "480300000000000000000000",
+      "causedBy": null
+    },
+    {
+      "sequence": 6798,
+      "tick": 1008,
+      "kind": "being.died",
+      "actor": {
+        "tag": "system",
+        "id": 33
+      },
+      "subject": "01000000000000000000000000000004",
+      "place": "01000000000000000000000000000009",
+      "payload": "f00300000000000000000000",
+      "causedBy": null
+    }
+  ]
+}

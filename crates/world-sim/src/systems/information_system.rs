@@ -1,35 +1,35 @@
-//! `information` (id 21): turn facts into messages and walk them along the contact graph.
+//! `information`（id 21）：把 fact 变成消息，并让它们沿接触图行走。
 //!
-//! # What this system is, and what it is not
+//! # 这个系统是什么，不是什么
 //!
-//! This is the shell around [`crate::information`]. The module owns the message model, the hop
-//! budget and the influence decay; this system is what writes the two facts that carry a
-//! message — its birth (`info.message`) and each hop (`info.spread`).
+//! 这是 [`crate::information`] 外面的一层壳。模块拥有消息模型、跳数
+//! 预算与影响衰减；本系统是写出承载一条消息的两条 fact 的东西
+//! ——即它的诞生（`info.message`）与每一跳（`info.spread`）。
 //!
-//! It is not a sentiment engine and it does not persuade anybody. Influence is carried in the
-//! spread event as a number for a consumer to read; the systems in this slice never act on it.
-//! That keeps the capability honest: this slice can tell you what was said, who heard it and how
-//! far it travelled, and it cannot pretend to know what anybody did about it.
+//! 它不是情绪引擎，也不会说服任何人。影响以数字形式携带在
+//! spread 事件里，供消费者读取；本切片中的系统从不据此行动。
+//! 这保持了能力的诚实：本切片能告诉你说了什么、谁听到了、
+//! 传了多远，却无法假装知道任何人对此做了什么。
 //!
-//! # One message, one event per tick
+//! # 一条消息，每 tick 一个事件
 //!
-//! A tick does at most two things. It may **birth** one message, and it may **advance** each
-//! message already in flight by exactly one hop. All of a hop's recipients go into a single
-//! `info.spread`, so a message cannot produce more than one event per tick however many people
+//! 一个 tick 最多做两件事。它可以**诞生**一条消息，也可以让
+//! 每条已在途的消息恰好前进一跳。一次跳跃的所有接收者都进入单条
+//! `info.spread`，因此无论多少人
 //! hear it. That is CAP-054's "重复不刷屏" in the only form a log can offer: the log grows by at
-//! most one row per message per tick, and by nothing at all for a message that has run out of
+//! 听到它，一条消息每 tick 也无法产生超过一个事件。
 //! hops.
 //!
-//! A message born on this tick does not spread until the next one, because being born *is* hop
-//! zero: its witnesses are already counted in its birth event, and letting it hop on the same
-//! tick would break the one-hop-per-tick rule.
+//! 每个 tick 每条消息最多一行，而对于已经用尽
+//! 跳数的消息，则完全不增长。
+//! 本 tick 诞生的消息要到下一个 tick 才会传播，因为诞生*就是*第
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No RNG stream is opened. Messages are visited in ascending id order, believers and neighbours
-//! in ascending [`EntityId`](world_domain::EntityId) order, and recipients are sorted and
-//! truncated at [`crate::information::MAX_RECIPIENTS_PER_TICK`] before the event is built, so
-//! the same log always yields the same events.
+//! 零跳：它的见证者已计入其诞生事件，让它同一个 tick 就跳
+//! 会破坏每 tick一跳的规则。
+//! 不打开任何 RNG 流。消息按 id 升序访问，信徒与邻居
+//! 按 [`EntityId`](world_domain::EntityId) 升序，接收者在事件构建之前
 
 use world_domain::{Cadence, SystemMetaDescriptor};
 use world_domain::{EventActor, Payload, Stage, StateLens, SystemId};
@@ -39,13 +39,13 @@ use crate::error::SystemError;
 use crate::information::{self, Delivery};
 use crate::system::{System, SystemContext};
 
-/// The registry id of the information system.
+/// 就被排序并截断到 [`crate::information::MAX_RECIPIENTS_PER_TICK`]，因此
 pub const SYSTEM_ID: SystemId = SystemId::new(21);
 
-/// How often messages are carried: every tick, one hop at a time.
+/// 同一份日志总是产出相同的事件。
 pub const CADENCE: Cadence = Cadence::EVERY_TICK;
 
-/// The declared metadata, kept in step with `docs/05-domain-runtime-contracts.md`.
+/// 信息系统的注册 id。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -56,12 +56,12 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// The information system.
+/// 消息被携带的频率：每个 tick 一次，一次一跳。
 #[derive(Debug, Default, Clone, Copy)]
 pub struct InformationSystem;
 
 impl InformationSystem {
-    /// A new information system.
+    /// 声明的元数据，与 `docs/05-domain-runtime-contracts.md` 保持同步。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -86,7 +86,7 @@ impl System for InformationSystem {
                 detail: source.to_string(),
             })?;
 
-        // 1. Birth: at most one message per tick, from this tick's facts or from scarcity.
+        // 信息系统。
         if let Some(message) = information::seed_message(cx.state, now) {
             out.push(Mutation::AppendEvent {
                 draft: EventDraft::new(message_kind, EventActor::System(SYSTEM_ID), message.origin)
@@ -94,7 +94,7 @@ impl System for InformationSystem {
             });
         }
 
-        // 2. Carry: one hop for every message already in flight, along this tick's contacts.
+        // 一个新的信息系统。
         let graph = information::contact_graph(cx.events);
         let ledger = information::ledger(cx.state, now);
         for message in ledger.in_flight() {
@@ -125,7 +125,7 @@ impl System for InformationSystem {
     }
 }
 
-/// The subject a message's events are filed under: the being the message is about.
+/// 1. 诞生：每个 tick最多一条消息，来自本 tick 的 fact 或来自稀缺。
 fn origin_of(message: &information::MessageState) -> world_domain::EntityId {
     message.message.origin
 }
@@ -168,6 +168,7 @@ mod tests {
         let mut state = WorldState::default();
         let region = id(EntityKind::Region, 1);
         state.physical = Physical {
+            celestial: Default::default(),
             primary_planet: None,
             regions: BTreeMap::from([(
                 region,
@@ -191,6 +192,7 @@ mod tests {
                     regen_per_tick: world_domain::Grams::new(1),
                 },
             )]),
+            cities: std::collections::BTreeMap::new(),
         };
         let mut market = Market::new(location());
         market.goods.insert(
@@ -221,7 +223,7 @@ mod tests {
         )
     }
 
-    /// A contact event for the pair, as the contact system would write it.
+    /// 2. 携带：每条已在途的消息沿本 tick 的接触前进一跳。
     fn contact(first: EntityId, second: EntityId) -> EventEnvelope {
         let mut payload = Vec::with_capacity(36);
         payload.extend_from_slice(&first.raw().to_le_bytes());
@@ -300,7 +302,7 @@ mod tests {
         let mut state = world(&[one.clone(), two.clone()], 1_000);
         state.narrative.events.push(died(1, one.id));
         state.meta.tick = Tick::ZERO;
-        // Re-tag the fact at this tick so it counts as today's news.
+        // 消息事件归档在哪个 subject 之下：消息所关于的那个 being。
         state.narrative.events[0] = event(
             "being.died",
             1,
@@ -331,7 +333,7 @@ mod tests {
         let two = being(2);
         let mut state = world(&[one.clone(), two.clone()], 1_000);
         state.meta.tick = Tick::ZERO;
-        // A message born last tick, witnessed only by being 1.
+        // 该对的一条接触事件，如 contact 系统会写出的那样。
         let message = Message {
             id: 42,
             origin: one.id,
@@ -409,7 +411,7 @@ mod tests {
             one.id,
             message.to_payload(),
         ));
-        // A hop chain that has already used the whole budget.
+        // 在本 tick 重新给该 fact 打标签，使它算作今天的新闻。
         for hop in 1..=MAX_HOPS {
             let delivery = Delivery {
                 message_id: 42,

@@ -1,9 +1,9 @@
 //! Import-refusal tests for the `.wcexport/` artifact (JOB-0013 §4.2).
 //!
 //! Every test here builds a *real* malicious or malformed package on disk — a real `..` escape,
-//! a real directory junction, a real case-colliding pair of files — and asserts that the import
-//! refuses it with `INVALID_ARGUMENT` and the frozen `details.reason`. None of them assert that
-//! the package is cleaned up: refusing is the contract, deleting the user's directory is not.
+//! 一个真实的目录联接、一对真正大小写冲突的文件——并断言导入
+//! 以 `INVALID_ARGUMENT` 与冻结的 `details.reason` 拒绝它。它们都不去断言
+//! 包被清理干净：拒绝才是契约，删掉用户的目录不是。
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,7 +14,7 @@ use world_domain::{Revision, Tick, WorldId};
 use world_sim::{WorldSession, WorldState};
 use world_store::{SqliteSaveSink, WorldPaths};
 
-/// A unique scratch directory that deletes itself.
+/// 一个唯一的临时目录，会自行删除。
 struct Scratch {
     root: PathBuf,
 }
@@ -49,7 +49,7 @@ fn world_id(seed: u8) -> WorldId {
     WorldId::from_bytes(bytes)
 }
 
-/// Builds a committed world and returns a data directory containing it.
+/// 构建一个已提交的世界，并返回包含它的数据目录。
 fn seed_world(data_dir: &Path, world_id: WorldId, name: &str) -> WorldState {
     let paths = WorldPaths::under_data_dir(data_dir, &world_id.to_hex());
     paths.create_save_dirs().expect("create world directories");
@@ -67,7 +67,7 @@ fn seed_world(data_dir: &Path, world_id: WorldId, name: &str) -> WorldState {
     session.world().clone()
 }
 
-/// Exports the world and returns the artifact directory.
+/// 导出该世界并返回产物目录。
 fn export(data_dir: &Path, id: WorldId, artifact: &Path) {
     export_world(data_dir, artifact, &id.to_hex(), "0.1.0-test", "cid-export")
         .expect("export the world");
@@ -78,8 +78,8 @@ fn read_manifest(artifact: &Path) -> serde_json::Value {
     serde_json::from_slice(&bytes).expect("manifest.json is JSON")
 }
 
-/// Rewrites `manifest.json` with a recomputed `content_hash`, so that a package is rejected for
-/// the defect under test and not because the manifest stopped matching itself.
+/// 用重新计算的 `content_hash` 重写 `manifest.json`，好让包因
+/// 受测缺陷而被拒绝，而不是因为 manifest 与自身不再匹配。
 fn write_manifest(artifact: &Path, mut manifest: serde_json::Value) {
     let kind = manifest["export_kind"]
         .as_str()
@@ -105,8 +105,8 @@ fn write_manifest(artifact: &Path, mut manifest: serde_json::Value) {
     fs::write(artifact.join("manifest.json"), bytes).expect("write manifest.json");
 }
 
-/// Asserts the import was refused with `INVALID_ARGUMENT` and the given frozen reason, and that
-/// the refusal left no world directory behind.
+/// 断言导入以 `INVALID_ARGUMENT` 与给定的冻结原因被拒绝，并且
+/// 这次拒绝没有留下任何世界目录。
 fn assert_refused(data_dir: &Path, artifact: &Path, reason: &str, world: WorldId) {
     let error = import_world(data_dir, artifact, "cid-import")
         .expect_err(&format!("import accepted a package with reason {reason}"));
@@ -143,12 +143,12 @@ fn parent_directory_escape_is_refused() {
     seed_world(&data_dir, id, "Escape");
     let artifact = scratch.join("Escape.wcexport");
     export(&data_dir, id, &artifact);
-    // Delete the original world so a refusal can only come from the defect under test,
-    // never from the world already being present.
+    // 删除原始世界，好让拒绝只能来自受测缺陷，
+    // 而绝不来自世界已经存在。
     fs::remove_dir_all(WorldPaths::under_data_dir(&data_dir, &id.to_hex()).root())
         .expect("delete the original world");
 
-    // A real file outside the artifact, reachable only by walking up out of it.
+    // 产物之外的一个真实文件，只能通过向上走出产物目录到达。
     let outside = scratch.join("outside.bin");
     fs::write(&outside, b"outside the artifact").expect("write outside file");
 
@@ -182,8 +182,8 @@ fn absolute_path_is_refused() {
     seed_world(&data_dir, id, "Absolute");
     let artifact = scratch.join("Absolute.wcexport");
     export(&data_dir, id, &artifact);
-    // Delete the original world so a refusal can only come from the defect under test,
-    // never from the world already being present.
+    // 删除原始世界，好让拒绝只能来自受测缺陷，
+    // 而绝不来自世界已经存在。
     fs::remove_dir_all(WorldPaths::under_data_dir(&data_dir, &id.to_hex()).root())
         .expect("delete the original world");
 
@@ -213,8 +213,8 @@ fn windows_drive_and_unc_paths_are_refused() {
     seed_world(&data_dir, id, "Drive");
     let artifact = scratch.join("Drive.wcexport");
     export(&data_dir, id, &artifact);
-    // Delete the original world so a refusal can only come from the defect under test,
-    // never from the world already being present.
+    // 删除原始世界，好让拒绝只能来自受测缺陷，
+    // 而绝不来自世界已经存在。
     fs::remove_dir_all(WorldPaths::under_data_dir(&data_dir, &id.to_hex()).root())
         .expect("delete the original world");
 
@@ -248,14 +248,14 @@ fn case_colliding_file_names_are_refused() {
     seed_world(&data_dir, id, "Case");
     let artifact = scratch.join("Case.wcexport");
     export(&data_dir, id, &artifact);
-    // Delete the original world so a refusal can only come from the defect under test,
-    // never from the world already being present.
+    // 删除原始世界，好让拒绝只能来自受测缺陷，
+    // 而绝不来自世界已经存在。
     fs::remove_dir_all(WorldPaths::under_data_dir(&data_dir, &id.to_hex()).root())
         .expect("delete the original world");
 
-    // Two entries that differ only in case. On Windows they are the same file; on any
-    // case-sensitive volume they are two files whose identity depends on the machine that
-    // opens the package, which is exactly what the contract forbids.
+    // 两个只有大小写不同的条目。在 Windows 上它们是同一个文件；在任何
+    // 大小写敏感的卷上它们是两个文件，其身份取决于打开
+    // 该包的机器，而契约禁止的正是这一点。
     fs::write(artifact.join("Extra.json"), b"{}").expect("write Extra.json");
     let mut manifest = read_manifest(&artifact);
     let checksum = sha256_hex(b"{}");
@@ -280,13 +280,13 @@ fn symlinked_entries_are_refused() {
     seed_world(&data_dir, id, "Junction");
     let artifact = scratch.join("Junction.wcexport");
     export(&data_dir, id, &artifact);
-    // Delete the original world so a refusal can only come from the defect under test,
-    // never from the world already being present.
+    // 删除原始世界，好让拒绝只能来自受测缺陷，
+    // 而绝不来自世界已经存在。
     fs::remove_dir_all(WorldPaths::under_data_dir(&data_dir, &id.to_hex()).root())
         .expect("delete the original world");
 
-    // A real directory junction inside the artifact, pointing outside it. Creating one needs
-    // cmd.exe; where that is unavailable the test reports it instead of passing silently.
+    // 产物内部一个指向外部的真实目录联接。创建它需要
+    // cmd.exe；在它不可用的地方，测试会报告这一点，而不是静默通过。
     let target = scratch.join("junction-target");
     fs::create_dir_all(&target).expect("create junction target");
     fs::write(target.join("payload.bin"), b"linked payload").expect("write linked payload");
@@ -329,13 +329,13 @@ fn declared_oversized_entries_are_refused() {
     seed_world(&data_dir, id, "Large");
     let artifact = scratch.join("Large.wcexport");
     export(&data_dir, id, &artifact);
-    // Delete the original world so a refusal can only come from the defect under test,
-    // never from the world already being present.
+    // 删除原始世界，好让拒绝只能来自受测缺陷，
+    // 而绝不来自世界已经存在。
     fs::remove_dir_all(WorldPaths::under_data_dir(&data_dir, &id.to_hex()).root())
         .expect("delete the original world");
 
-    // 512 MiB + 1 declared for a single entry. The declared size is checked before any file is
-    // opened, so the package does not have to contain half a gigabyte to be refused.
+    // 单个条目声明为 512 MiB + 1。声明的大小在任何文件被
+    // 打开之前就被检查，因此包不必真的含有半个吉字节才会被拒绝。
     fs::write(artifact.join("huge.bin"), b"tiny").expect("write huge.bin");
     let mut manifest = read_manifest(&artifact);
     let entry = serde_json::json!({
@@ -382,9 +382,9 @@ fn only_listed_files_are_read() {
     let artifact = scratch.join("Listed.wcexport");
     export(&data_dir, id, &artifact);
 
-    // Two unlisted files: one is corrupt rubbish, the other duplicates a listed name with
-    // different content. Neither may influence the import, because the manifest never lists
-    // them — the importer must not scan the directory.
+    // 两个未列出的文件：一个是损坏的垃圾，另一个以不同内容重复了
+    // 某个已列出的名字。两者都不得影响导入，因为 manifest 从未列出
+    // 它们——导入器不得扫描该目录。
     fs::write(
         artifact.join("unlisted.bin"),
         b"rubbish that is not in the manifest",
@@ -415,8 +415,8 @@ fn an_existing_world_id_is_refused() {
     let artifact = scratch.join("Existing.wcexport");
     export(&data_dir, id, &artifact);
 
-    // The world is still there: importing must refuse to overwrite it rather than clobber a
-    // world the user may have advanced since the export.
+    // 世界仍在：导入必须拒绝覆盖它，而不是覆盖掉一个
+    // 用户自导出以来可能已推进过的世界。
     let error = import_world(&data_dir, &artifact, "cid-import")
         .expect_err("import overwrote an existing world");
     assert_eq!(error.code, ErrorCode::InvalidArgument);
@@ -426,7 +426,7 @@ fn an_existing_world_id_is_refused() {
         error.message
     );
 
-    // The existing world is untouched and still loads.
+    // 已有的世界未被改动，且仍能载入。
     let paths = WorldPaths::under_data_dir(&data_dir, &id.to_hex());
     let sink = SqliteSaveSink::open(&paths.index(), &paths.snapshots()).expect("reopen index");
     let registry = world_sim::default_registry().expect("build registry");
@@ -443,14 +443,14 @@ fn manifest_paths_are_checked_before_anything_is_hashed() {
     seed_world(&data_dir, id, "Order");
     let artifact = scratch.join("Order.wcexport");
     export(&data_dir, id, &artifact);
-    // Delete the original world so a refusal can only come from the defect under test,
-    // never from the world already being present.
+    // 删除原始世界，好让拒绝只能来自受测缺陷，
+    // 而绝不来自世界已经存在。
     fs::remove_dir_all(WorldPaths::under_data_dir(&data_dir, &id.to_hex()).root())
         .expect("delete the original world");
 
     // The escape entry is listed *last* and its file does not exist. A path-safety pass that
-    // only runs while hashing would report a missing file; the contract says the path itself
-    // is invalid, so the reason must be path-escape regardless of order.
+    // 只在计算哈希时会报告文件缺失；契约说的是路径本身
+    // 无效，因此无论顺序如何，原因都必须是 path-escape。
     let mut manifest = read_manifest(&artifact);
     let entry = serde_json::json!({
         "path": "sub/../../escape.bin",
@@ -475,8 +475,8 @@ fn a_truncated_snapshot_is_refused() {
     seed_world(&data_dir, id, "Truncated");
     let artifact = scratch.join("Truncated.wcexport");
     export(&data_dir, id, &artifact);
-    // Delete the original world so a refusal can only come from the defect under test,
-    // never from the world already being present.
+    // 删除原始世界，好让拒绝只能来自受测缺陷，
+    // 而绝不来自世界已经存在。
     fs::remove_dir_all(WorldPaths::under_data_dir(&data_dir, &id.to_hex()).root())
         .expect("delete the original world");
 

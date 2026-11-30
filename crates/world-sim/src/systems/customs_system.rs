@@ -1,45 +1,45 @@
-//! `customs` (id 26): regional customs, taboos, funeral rites and language.
+//! `customs`（id 26）：地区风俗、禁忌、葬礼仪式与语言。
 //!
-//! # What this system is, and what it is not
+//! # 这个系统是什么，不是什么
 //!
-//! This is the shell around [`crate::customs`]. The module owns the record model and the tables;
-//! this system decides *which* record gets written on a tick.
+//! 这是 [`crate::customs`] 外面的一层壳。记录模型和表由该模块拥有；
+//! 本系统决定在某个 tick 上*哪条*记录会被写入。
 //!
-//! A region has no culture field and a being has no ethnicity field, and neither may grow one.
-//! The customs of a region are therefore a **pure function of its identity**
-//! ([`crate::customs::customs_for`]), and the system's job is only to publish that derivation as a
-//! fact the first time it can. The same is true of the language: the dialect is derived from the
-//! region, and the script only ever moves up the seven-rung ladder.
+//! region 没有文化字段，being 也没有族群字段，两者都不允许长出这样的字段。
+//! 因此一个 region 的风俗是**其身份的纯函数**
+//! （[`crate::customs::customs_for`]），本系统的职责只是把这个推导发布成
+//! 一条 fact，且在首次能算出时。语言同理：方言由
+//! region 推导而来，文字则只会沿着七级阶梯向上移动。
 //!
-//! # The two properties the capability is judged on
+//! # 衡量这项能力的两个性质
 //!
 //! **区域/族群映射完整** — [`crate::customs::missing_regions`] and
-//! [`crate::customs::undescribed_languages`] are the query; they are empty exactly when every
-//! region in the state has both records. Because the record is a derivation of the region, a
-//! region that gains one cannot disagree with itself.
+//! 查询就是 [`crate::customs::undescribed_languages`]；它为空恰好等价于
+//! state 里每个 region 都拥有这两条记录。由于记录是对 region 的推导，
+//! 获得记录的 region 不会自相矛盾。
 //!
 //! **违反事件有界** — a being may break at most one taboo per local year
-//! ([`crate::customs::CustomsLedger::violated_in`]), and the system additionally caps a tick at
-//! [`crate::customs::MAX_TABOO_VIOLATIONS_PER_TICK`]. Both bounds are folds over the log, so a
-//! restart cannot smuggle a second violation past them.
+//! （[`crate::customs::CustomsLedger::violated_in`]），本系统另外把单个 tick 的上限设为
+//! [`crate::customs::MAX_TABOO_VIOLATIONS_PER_TICK`]。两个上界都是对日志的折叠，因此
+//! 重启也无法绕过它们偷带进第二次违规。
 //!
-//! # Order of business in one tick
+//! # 一个 tick 内的事务顺序
 //!
-//! 1. **Rites** — every death gets the funeral rite its region prescribes, once.
-//! 2. **Customs** — a region without one gets it, at most one region per tick.
-//! 3. **Language** — a region without one gets its initial record; a region whose year's roll
-//!    succeeds reforms its script.
-//! 4. **Violations** — on the first day of a season, a being may break a taboo.
+//! 1. **仪式** —— 每一次死亡都会得到其 region 规定的葬礼仪式，且只一次。
+//! 2. **风俗** —— 尚无风俗的 region 会得到它，每个 tick 最多一个 region。
+//! 3. **语言** —— 尚无语言的 region 得到其初始记录；年度掷骰
+//!    成功的 region 会改革自己的文字。
+//! 4. **违规** —— 在某个季节的第一天，being 可能打破一条禁忌。
 //!
-//! Rites come first and run on **every** tick, not only the first tick of a day: a rite reacts to
-//! a death the needs system committed, and a death is not a probability that needs a gate. The
-//! other three arms are gated.
+//! 仪式排在最前，且在**每个** tick 都运行，而不只是某天的第一个 tick：仪式回应的是
+//! needs 系统已提交的一次死亡，而死亡不是需要门控的概率。
+//! 其余三个分支都受门控。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no `HashMap`. Regions and beings are visited in ascending identifier order,
-//! and the only randomness is the system's own [`world_rng`] stream, keyed per region or per
-//! being. Every loop is capped.
+//! 无时钟、无浮点、无 `HashMap`。region 与 being 按标识符升序访问，
+//! 唯一的随机性来自系统自己的 [`world_rng`] 流，按 region 或按
+//! being 作为键。每个循环都有上限。
 
 use world_domain::{
     Cadence, EntityId, EventActor, KindId, Payload, SchemaVersion, Stage, StateLens, SystemId,
@@ -54,13 +54,13 @@ use crate::customs::{
 use crate::error::SystemError;
 use crate::system::{System, SystemContext};
 
-/// The registry id of the customs system.
+/// 风俗系统的注册 id。
 pub const SYSTEM_ID: SystemId = SystemId::new(26);
 
-/// How often customs are reviewed: every tick, so a death gets its rite on the day it happens.
+/// 风俗的检查频率：每个 tick 一次，因此死亡当天就能得到仪式。
 pub const CADENCE: Cadence = Cadence::EVERY_TICK;
 
-/// The declared metadata, kept in step with `docs/05-domain-runtime-contracts.md`.
+/// 声明的元数据，与 `docs/05-domain-runtime-contracts.md` 保持同步。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -75,15 +75,15 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// One full basis-point scale, for rolls compared against a `*_BP` probability.
+/// 一个完整的基点尺度，用于与 `*_BP` 概率比较的掷骰。
 const BP_SCALE: u32 = 10_000;
 
-/// The customs system.
+/// 风俗系统。
 #[derive(Debug, Default, Clone, Copy)]
 pub struct CustomsSystem;
 
 impl CustomsSystem {
-    /// A new customs system.
+    /// 一个新的风俗系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -106,13 +106,13 @@ impl System for CustomsSystem {
         let days_per_year = u32::try_from(crate::culture::days_per_year(cx.state)).unwrap_or(0);
         let ledger = customs::ledger(cx.state, now);
 
-        // A rite is not a probability: it reacts to a death fact committed earlier in the same
-        // tick, so it runs on every tick and never waits for a gate.
+        // 仪式不是概率：它回应的是同一 tick 内更早提交的死亡 fact，
+        // 因此每个 tick 都运行，从不等待门控。
         write_rites(cx, &ledger, day, &rite_kind, out);
 
-        // Everything below is quoted per local year or per local season, so it works on the first
-        // tick of a local day and leaves the other twenty-three ticks alone. Without this gate a
-        // five-per-cent chance a year is rolled once a tick and becomes a certainty inside a day.
+        // 以下一切都以本地年或本地季节为计量，因此只在本地日的第一个
+        // tick 上工作，其余二十三个 tick 不动。若没有这道门控，
+        // 一年百分之五的概率会被每个 tick 掷一次，一天之内就变成必然。
         if !crate::tick::is_first_tick_of_day(cx.state, now) {
             return Ok(());
         }
@@ -129,7 +129,7 @@ impl System for CustomsSystem {
     }
 }
 
-/// Resolve a fact kind, turning a naming failure into a system error.
+/// 解析一个 fact kind，把命名失败转成系统错误。
 fn resolve(source: Result<KindId, world_domain::DomainError>) -> Result<KindId, SystemError> {
     source.map_err(|source| SystemError::InvalidChange {
         system: SYSTEM_ID,
@@ -137,7 +137,7 @@ fn resolve(source: Result<KindId, world_domain::DomainError>) -> Result<KindId, 
     })
 }
 
-/// Push one fact carrying `payload` about `subject`.
+/// 推送一条关于 `subject`、携带 `payload` 的 fact。
 fn push(out: &mut ChangeSet, kind: &KindId, subject: EntityId, payload: Vec<u8>) {
     out.push(Mutation::AppendEvent {
         draft: EventDraft::new(kind.clone(), EventActor::System(SYSTEM_ID), subject)
@@ -145,7 +145,7 @@ fn push(out: &mut ChangeSet, kind: &KindId, subject: EntityId, payload: Vec<u8>)
     });
 }
 
-/// Draw one basis-point roll from `stream`, as the `i32` the rules take.
+/// 从 `stream` 掷一次基点，得到规则所需的 `i32`。
 fn draw(stream: &mut world_rng::RngStream) -> Result<i32, SystemError> {
     let roll = stream
         .next_u32_below(BP_SCALE)
@@ -156,7 +156,7 @@ fn draw(stream: &mut world_rng::RngStream) -> Result<i32, SystemError> {
     Ok(i32::try_from(roll).unwrap_or(i32::MAX))
 }
 
-/// Honour every death of this tick with the rite its region prescribes, once per being.
+/// 为本次 tick 的每一次死亡按其 region 的规定举行仪式，每个 being 一次。
 fn write_rites(
     cx: &SystemContext<'_>,
     ledger: &CustomsLedger,
@@ -175,8 +175,8 @@ fn write_rites(
         if written >= customs::MAX_RITES_PER_TICK {
             break;
         }
-        // A rite is written once. The ledger is the permanent record of who has one, so a restart
-        // cannot bury the same being twice.
+        // 仪式只写一次。账本是“谁已有仪式”的永久记录，因此重启
+        // 无法把同一个 being 埋葬两次。
         if ledger.has_rite(deceased) {
             continue;
         }
@@ -191,14 +191,14 @@ fn write_rites(
             mourning_days: customs::mourning_days(rite),
             day,
         };
-        // The deceased is the subject: the rite is about this being, and the being is still a
-        // known entity after death (dead beings are kept for history).
+        // 死者就是 subject：仪式关于这个 being，而这个 being 在死后
+        // 仍是已知实体（死去的 being 会为历史留存）。
         push(out, kind, deceased, record.to_payload());
         written = written.saturating_add(1);
     }
 }
 
-/// Publish the customs of a region that has none yet, at most one region per tick.
+/// 为一个尚无风俗的 region 发布风俗，每个 tick 最多一个 region。
 fn write_customs(
     cx: &SystemContext<'_>,
     ledger: &CustomsLedger,
@@ -218,7 +218,7 @@ fn write_customs(
     }
 }
 
-/// Give a region its language, and let a region that already has one reform its script.
+/// 给 region 赋予语言，并让已有语言的 region 改革其文字。
 fn write_languages(
     cx: &SystemContext<'_>,
     ledger: &CustomsLedger,
@@ -245,8 +245,8 @@ fn write_languages(
     if written >= customs::MAX_LANGUAGE_PER_TICK {
         return Ok(());
     }
-    // A language only evolves on its region's own day of the year: rolling every day would turn
-    // the old engine's five-per-cent chance a year into a certainty.
+    // 语言只在其 region 自己的年度之日演化：每天都掷会把
+    // 旧引擎一年百分之五的概率变成必然。
     let day_of_year = crate::culture::day_of_year(cx.state, cx.tick);
     for (region, current) in ledger.languages.iter() {
         if written >= customs::MAX_LANGUAGE_PER_TICK {
@@ -277,7 +277,7 @@ fn write_languages(
     Ok(())
 }
 
-/// On the first day of a season, let a being break one of its region's taboos.
+/// 在某个季节的第一天，让一个 being 打破其 region 的一条禁忌。
 fn write_violations(
     cx: &SystemContext<'_>,
     ledger: &CustomsLedger,
@@ -290,8 +290,8 @@ fn write_violations(
     if customs::MAX_TABOO_VIOLATIONS_PER_TICK == 0 {
         return Ok(());
     }
-    // The old engine scanned once a season. A season boundary in the local calendar is what keeps
-    // a per-season chance from being rolled four hundred and eighty times a year.
+    // 旧引擎每季扫描一次。本地日历中的季节边界正是
+    // 让每季一次的概率不会被一年掷四百八十次的原因。
     let day_of_year = crate::culture::day_of_year(cx.state, now);
     if !day_of_year.is_multiple_of(customs::DAYS_PER_SEASON) {
         return Ok(());
@@ -308,7 +308,7 @@ fn write_violations(
         let Some(region) = customs::region_of_being(cx.state, being.id) else {
             continue;
         };
-        // One violation per being per local year, answered by the log rather than by a flag.
+        // 每个 being 每个本地年一次违规，由日志而非标志位来回答。
         if ledger.violated_in(being.id, year_start_day, days_per_year) {
             continue;
         }
@@ -342,7 +342,7 @@ fn write_violations(
     Ok(())
 }
 
-/// A region's customs as the state can derive them, for callers that want one without the log.
+/// state 能推导出的某个 region 的风俗，供不想读日志的调用方使用。
 #[must_use]
 pub fn derived_customs(region: EntityId) -> RegionCustoms {
     customs::customs_for(region)

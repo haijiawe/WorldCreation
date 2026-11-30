@@ -30,13 +30,13 @@ use crate::material::{
 use crate::state::{GoodId, WorldState};
 use crate::system::{System, SystemContext};
 
-/// Identifier of the land system.
+/// 土地系统的标识符。
 pub const SYSTEM_ID: SystemId = SystemId::new(38);
 
 /// 一天等于二十四 tick（默认时钟十二 tick 半天）。
 pub const RUN_EVERY_TICKS: u32 = 24;
 
-/// Cadence: once a day.
+/// 节奏：一天一次。
 pub const CADENCE: Cadence = match Cadence::every(RUN_EVERY_TICKS) {
     Ok(cadence) => cadence,
     Err(_) => Cadence::EVERY_TICK,
@@ -57,7 +57,7 @@ pub const RENT_BP: BasisPoints = BasisPoints::new(500);
 /// 全部地块面积的合计上限，与 applier 的校验同一个数。
 pub const LOCATION_AREA_CAP_BP: u32 = 10_000;
 
-/// Static description of the land system.
+/// 土地系统的静态描述。
 ///
 /// 读地形（气候）、人（谁要地）与物质层已有的地，只写物质层。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
@@ -75,7 +75,7 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
 pub struct LandSystem;
 
 impl LandSystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -265,6 +265,7 @@ mod tests {
         let region_id = id(EntityKind::Region, 1);
         let mut state = WorldState {
             physical: Physical {
+                celestial: Default::default(),
                 primary_planet: None,
                 regions: BTreeMap::from([(
                     region_id,
@@ -288,6 +289,7 @@ mod tests {
                         regen_per_tick: Grams::new(1),
                     },
                 )]),
+                cities: std::collections::BTreeMap::new(),
             },
             ..WorldState::default()
         };

@@ -1,5 +1,5 @@
-//! The registry accepts honest declarations and refuses the ones a parallel scheduler
-//! could not execute safely.
+//! 注册表接受诚实的声明，拒绝那些并行调度器
+//! 无法安全执行的声明。
 
 mod common;
 
@@ -49,9 +49,9 @@ fn society_writer_and_reader(
 
 #[test]
 fn a_self_read_modify_write_system_is_accepted() {
-    // Reading a segment and then writing it is what every read-modify-write system does.
-    // `SystemMetaDescriptor::validate` allows the overlap on purpose; the registry must not
-    // contradict the domain layer about it.
+    // 先读一段状态、随后再写同一段，是每个读—改—写系统都会做的事。
+    // `SystemMetaDescriptor::validate` 有意允许这种重叠；注册表不得
+    // 在这一点上与领域层相矛盾。
     let system = common::FixedSystem::with_lenses(
         SystemId::new(42),
         Stage::ResolveDomains,
@@ -69,8 +69,8 @@ fn a_self_read_modify_write_system_is_accepted() {
 
 #[test]
 fn a_parallel_safe_system_may_not_conflict_with_a_stage_peer() {
-    // These two systems read and write the same lens in the same stage. Because the writer
-    // says a scheduler may run it concurrently, the pair is unsound and must be rejected.
+    // 这两个系统在同一阶段读写同一个 lens。由于写者声明调度器
+    // 可以并发运行它，这一对并不健全，必须被拒绝。
     let error = SystemRegistry::new(society_writer_and_reader(true, false))
         .expect_err("a parallel-safe writer must not race a reader in its stage");
     assert!(
@@ -88,8 +88,8 @@ fn a_parallel_safe_system_may_not_conflict_with_a_stage_peer() {
 
 #[test]
 fn serial_systems_may_conflict_and_the_conflicts_are_listed() {
-    // The same pair, with neither system claiming parallel safety: legal, because the flag
-    // is what grants the right to conflict. The registry still reports the conflict so a
+    // 同一对系统，若两个都不声明并行安全：合法，因为正是这个标志
+    // 才授予冲突的权利。注册表仍会报告这一冲突，以便
     // reviewer (or a future scheduler) can see it.
     let registry = SystemRegistry::new(society_writer_and_reader(false, false))
         .expect("serial systems may conflict: that is what parallel_safe: false means");
@@ -120,7 +120,7 @@ fn serial_systems_may_conflict_and_the_conflicts_are_listed() {
 
 #[test]
 fn parallel_conflicts_are_listed_in_a_deterministic_order() {
-    // Two conflicting pairs in two stages, registered out of order. The listing must be
+    // 两个阶段里的两对冲突，注册顺序被打乱。清单必须
     // ordered by stage, then by `(a, b)` system id, then by lens discriminant.
     let systems: Vec<Box<dyn world_sim::System>> = vec![
         // Stage::ResolveDomains (code 5): id 21 writes Physical and reads Society, id 20
@@ -202,11 +202,11 @@ fn parallel_conflicts_are_listed_in_a_deterministic_order() {
 
 #[test]
 fn the_shipped_registry_has_no_parallel_safe_system() {
-    // This slice runs every system serially, stage by stage, so no shipped system can
-    // honestly claim it is safe to run concurrently with a peer of its stage: the flag only
-    // becomes meaningful once a scheduler honours it, and none does yet.
+    // 这个切片逐阶段串行运行每个系统，所以没有任何已出货系统可以
+    // 诚实地声明它能与该阶段的同类系统并发运行：这个标志只有
+    // 在调度器真正尊重它之后才有意义，而目前还没有这样的调度器。
     let registry = world_sim::default_registry().expect("the shipped registry builds");
-    assert_eq!(registry.len(), 49);
+    assert_eq!(registry.len(), 52);
     for system in registry.systems() {
         let meta = system.meta();
         assert!(
@@ -217,31 +217,31 @@ fn the_shipped_registry_has_no_parallel_safe_system() {
     }
 }
 
-/// The exact conflict set the shipped forty-eight-system registry declares.
+/// 已出货的四十八系统注册表所声明的确切冲突集合。
 ///
 /// `default_registry()` is the configuration the product actually runs, so its conflict set
-/// is part of the contract: it is what a future parallel scheduler would have to serialise.
-/// Nothing else pins it - `the_shipped_registry_has_no_parallel_safe_system` only asserts the
-/// `parallel_safe` flag - so an edit that silently moves a system onto another [`StateLens`]
+/// 属于契约的一部分：它正是未来并行调度器必须串行化的东西。
+/// 没有别的东西钉住它——`the_shipped_registry_has_no_parallel_safe_system` 只断言
+/// `parallel_safe` 标志——因此若有编辑悄悄把某个系统挪到另一个 [`StateLens`]
 /// (for example making the calendar write `Society`) would change the kernel's conflict
-/// fingerprint without any test noticing. This test is that guard.
+/// 指纹上而没有任何测试察觉。本测试就是那道防线。
 ///
 /// Every conflict lives in `ResolveDomains` except the calendar/narrative pair in
-/// `CommitFacts`, because that is where most of the systems that write `Society` or the
-/// `Narrative` run. `DerivePhysical` now holds `NatureWorldSystem` alone, so it contributes
-/// no conflict at all. They are not
-/// accidents; each one says something about the data flow of a tick.
+/// `CommitFacts`，因为大多数写 `Society` 或
+/// `Narrative` 的系统都在那里运行。`DerivePhysical` 现在只持有 `NatureWorldSystem`，所以它贡献
+/// 的冲突为零。它们不是
+/// 偶然；每一条都说明了某个 tick 的数据流。
 ///
 /// # The cognition slice (ids 15 and 16)
 ///
 /// * `(3, 15) Society WriteWrite` - `MovementSystem` and `CognitionSystem` both run in
-///   `DecideLocal` and both write `Society`: cognition writes the intent, movement reads it and
+///   `DecideLocal`，而两者都写 `Society`：认知写 intent，移动读它，这不是
 ///   writes the location a being walked to. This is a **real serial ordering**, not an
-///   accident of declaration - movement must see the intent cognition just decided, which is
-///   exactly why the two are not allowed to run concurrently. It is the only conflict that
-///   lives in `DecideLocal`.
+///   声明的偶然——移动必须看到认知刚刚决定的 intent，而这正是
+///   两者不允许并发运行的原因。它是唯一
+///   存在于 `DecideLocal` 中的冲突。
 /// * `(1, 16)` and `(6, 16)` `Narrative WriteWrite` - `ChronicleSystem` joins `CalendarSystem`
-///   and `NarrativeSystem` in `CommitFacts`, and all three append to the one narrative event
+///   以及 `CommitFacts` 里的 `NarrativeSystem`，而三者都向同一个叙事事件
 ///   log.
 ///
 /// # The economy (ids 2 to 10)
@@ -249,15 +249,15 @@ fn the_shipped_registry_has_no_parallel_safe_system() {
 /// * `(2, 4) Society` - `NeedsSystem` and `ResourceSystem` both write `Society` (hunger and
 ///   forage).
 /// * `(2, 8) Society` - `NeedsSystem` writes `Society`, `ProductionSystem` reads it: the miller
-///   needs to know who is alive.
+///   需要知道谁还活着。
 /// * `(2, 9) Society` - `NeedsSystem` writes `Society` (hunger), `ConsumptionSystem` writes it
 ///   back (eating relieves hunger).
 /// * `(4, 7) Physical` - `ResourceSystem` writes `location.food_stock`, `AgricultureSystem`
-///   reads `location.food_capacity`: the same physical section, two different fields.
+///   读 `location.food_capacity`：同一个物理区段，两个不同字段。
 /// * `(4, 8) Society` - `ResourceSystem` writes `Society`, `ProductionSystem` reads it.
 /// * `(4, 9) Society` - both write `Society`.
 /// * `(7, 8)`, `(7, 9)`, `(7, 10)`, `(8, 9)`, `(8, 10)`, `(9, 10)` `Economy` - grain and meal
-///   are written by four systems in one stage, which is exactly why none of them is allowed to
+///   由同一阶段的四个系统写入，这正是它们都不被允许
 ///   claim `parallel_safe`, and why the ids order them 7, 8, 9, 10 (produce, mill, eat,
 ///   price).
 /// * `(8, 9) Society` - `ProductionSystem` reads `Society` (who works) while
@@ -268,28 +268,28 @@ fn the_shipped_registry_has_no_parallel_safe_system() {
 /// * `(2, 11)`, `(2, 12)`, `(4, 12)`, `(9, 12)`, `(11, 12)` `Society WriteWrite` - five
 ///   systems write the society section inside one stage. Births (`PopulationSystem`) and
 ///   faction strength (`FactionSystem`) both live there, and so do the hunger and forage
-///   writes that were already there.
+///   容忍那些早已存在的写入。
 /// * `(2, 13)`, `(2, 14)`, `(9, 13)`, `(9, 14)`, `(11, 13)`, `(11, 14)`, `(12, 13)`,
 ///   `(12, 14)` `Society WriteRead` - the technology and stage systems read the population and
-///   the tech prefix but write only `Civilization`, so they conflict with every society writer
-///   as readers.
+///   技术前缀但只写 `Civilization`，所以它们与每个社会写者冲突
+///   作为读者。
 /// * `(4, 11)`, `(8, 11)`, `(9, 11)`, `(7, 11)`, `(10, 11)` `Economy WriteWrite` - a birth is
-///   paid for in grain, so the population system writes the same market ledgers the food chain
-///   and the market write.
+///   以谷物支付，所以人口系统写的是食物链与
+///   市场所写的同一批市场账本。
 /// * `(4, 11)`, `(4, 13)` `Physical WriteRead` - the resource system regenerates the physical
 ///   section, and both the midwife and the inventor read it (carrying capacity, crowding).
 /// * `(4, 14)` `Society WriteRead` - the stage system reads the population the resource system
-///   may have moved.
+///   可能已经移动。
 /// * `(13, 14) Civilization WriteWrite` - technology and the stage both write the one
-///   `Civilization` section: the ladder and the ratchet are different views of the same
+///   `Civilization` 区段：阶梯与棘轮是同一份东西的不同视图。
 ///   record.
 /// * `(1, 6) Narrative` - unchanged from the pre-economy registry: `CalendarSystem` and
-///   `NarrativeSystem` both append to the narrative in `CommitFacts`.
+///   `NarrativeSystem` 都在 `CommitFacts` 里向叙事追加。
 ///
 /// # The law and information slice (ids 20 and 21)
 ///
 /// * `(20, *) Society`, `(20, *) Economy`, `(20, *) Polity`, `(20, *) Narrative` -
-///   `LawSystem` sits in `ResolveDomains` and touches four lenses, so it meets most of the
+///   `LawSystem` 位于 `ResolveDomains` 并触及四个 lens，所以它遇到大多数
 ///   stage. The `Society` pairs are writes (it jails beings and pulls a prisoner's hunger back
 ///   to the ration line), the `Economy` pairs are reads (it looks for grain at the market the
 ///   prisoner stands on and the market where the thief stole), the `Polity` pairs are writes
@@ -297,28 +297,28 @@ fn the_shipped_registry_has_no_parallel_safe_system() {
 ///   `Narrative` pairs are writes (every verdict is a fact).
 /// * `(21, *) Narrative` **WriteWrite** with ids 18, 19 and 20 - the information system
 ///   appends `info.message`/`info.spread` facts next to the nature log, the law log and the
-///   other narrative writers. It is the only thing `InformationSystem` writes.
+///   其他叙事写者。它是 `InformationSystem` 唯一写的东西。
 /// * `(21, *) Society` and `(21, *) Economy` **WriteRead** - spreading a message reads who
 ///   stands where (the contact graph), and seeding a rumour reads the grain shortage.
 /// * `(20, 21)` **Narrative WriteWrite / Society WriteRead** - the pair that shows the
-///   direction of the slice: law writes the verdict, information reads it and turns it into a
-///   message, so the two can never share a scheduling slot.
+///   切片的方向：法律写判决，信息读它并把它变成
+///   一条消息，所以两者永远不能共享一个调度槽。
 ///
 /// # The social slice (ids 22, 23 and 24)
 ///
-/// The three JOB-0032 systems all write the `Narrative` log and nothing else, so every one of
+/// JOB-0032 的三个系统都只写 `Narrative` 日志、别的什么都不写，所以它们每一个
 /// their conflicts is a *read* of some other lens against the stage it shares. None of them is
-/// an artefact of a declaration: each pair below names what the new system actually looks at.
+/// 都是声明的产物：下面每一对都指明了新系统实际看什么。
 ///
 /// * `(8, 22)`, `(8, 23)`, `(8, 24)` **Narrative WriteRead** - `ProductionSystem` declares
-///   `Narrative` in its reads to skip prisoners; the three new systems append to that same log,
-///   so production must run before them or it would read a log that is still being written.
+///   在其读取中纳入 `Narrative` 以跳过囚犯；三个新系统向同一个日志追加，
+///   所以生产必须先于它们运行，否则它会读到一个仍在被写的日志。
 /// * `(11, 22)`, `(11, 23)`, `(11, 24)` **Narrative WriteWrite** - `PopulationSystem` appends
-///   birth and death facts, and all three new systems append their own. They share the log.
+///   出生与死亡事实，而三个新系统各自追加自己的。它们共享这个日志。
 /// * `(22, *) Society/Physical`, `(23, *) Society`, `(24, *) Society/Physical` **WriteRead** -
-///   life reads who is alive and where the clinic is, the underworld reads hunger and holdings,
-///   culture reads the settlement's capacity and stock. Every one of those is a lens another
-///   system of the stage writes, so the pair is real in both directions.
+///   生活读谁活着、诊所在哪；地下世界读饥饿与财物，
+///   文化读聚落的容量与库存。这些每一样都是另一个
+///   该阶段系统写入的 lens，所以这一对在两个方向上都是真实的。
 /// * `(19, 2x)` **Narrative WriteWrite**, `(20, 2x)` **Narrative WriteWrite**, `(21, 2x)`
 ///   **Narrative WriteWrite** - the nature, law and information logs are the same log.
 /// * `(22, 23)`, `(22, 24)`, `(23, 24)` **Narrative WriteWrite** - the three arrive together and
@@ -329,65 +329,65 @@ fn the_shipped_registry_has_no_parallel_safe_system() {
 ///
 /// The three CAP-061/063/064 systems are shaped exactly like the social slice: they declare
 /// `[Society, Physical, Narrative]` in their reads and only `Narrative` in their writes, so
-/// each of their conflicts is either a read of a lens a peer of the stage writes, or a write of
-/// the one log every other narrative writer also appends to.
+/// 它们的每个冲突要么是读一个同阶段同类系统写入的 lens，要么是写
+/// 每个其他叙事写者也会追加的那一个日志。
 ///
 /// * `(2, 2x)`, `(4, 2x)`, `(9, 2x)`, `(11, 2x)`, `(12, 2x)`, `(19, 2x)`, `(20, 2x)` **Society/
 ///   Physical WriteRead** - the religion, customs and sports systems all read who is alive,
-///   where they stand and how hungry they are: a conversion needs a crowd, a taboo needs a
-///   being in a region, a tournament needs two living entrants. Every one of those lenses is
-///   written by a peer of the same stage, which is the whole reason the pair is real.
+///   它们站在哪里、有多饿：一次皈依需要人群，一条禁忌需要一个
+///   身处某个区域的 being，一场比赛需要两名活着的参赛者。这些 lens 每一个都
+///   由同一阶段的同类系统写入，而这正是这一对真实存在的全部原因。
 /// * `(21, 2x)`, `(22, 2x)`, `(23, 2x)`, `(24, 2x)` **Narrative WriteWrite** - information, life,
-///   the underworld and culture already append to the one narrative log; religion, customs and
-///   sports append to it too, so no two of them may share a scheduling slot.
+///   地下世界与文化已经在向同一个叙事日志追加；宗教、习俗与
+///   体育也向它追加，所以它们中任何两个都不能共享一个调度槽。
 /// * `(25, 26)`, `(25, 27)`, `(26, 27)` **Narrative WriteWrite** - the three arrive together and
-///   are ordered 25 before 26 before 27 for a reason: a sect can deify a being the customs
-///   system buried under a rite, and a hero is crowned at a festival the calendar already
-///   scheduled. The ordering is a real dependency, not a numbering accident.
+///   按 25 在 26 之前、26 在 27 之前排序是有原因的：一个教派可以把习俗
+///   系统以仪式埋葬的 being 神化，而一位英雄在历法早已
+///   排定的节庆上被加冕。这个顺序是真实的依赖，不是编号的偶然。
 ///
 /// # The politics slice (ids 28, 29 and 30)
 ///
 /// The three JOB-0041 systems read `[Society, Physical, Polity, Narrative]` and write only
-/// `Narrative`, so each conflict is either a read of a lens a peer of the stage writes, or a
-/// write of the one log that every narrative writer appends to.
+/// `Narrative`，所以每个冲突要么是读一个同阶段同类系统写入的 lens，要么是
+/// 写每个叙事写者都会追加的那一个日志。
 ///
 /// * `(2, 2x)`, `(4, 2x)`, `(9, 2x)`, `(11, 2x)`, `(12, 2x)` **Society WriteRead** and
 ///   `(4, 2x)`, `(11, 2x)`, `(19, 2x)` **Physical WriteRead** - the court reads who is alive
 ///   and where they stand (an examination needs a candidate, an envoy needs a member), and
-///   every one of those lenses is written by a peer of the same stage.
+///   这些 lens 每一个都由同一阶段的同类系统写入。
 /// * `(10, 2x)`, `(17, 2x)`, `(20, 2x)` **Polity WriteRead** - the court spends the world
-///   treasury, so it reads the lens the market, the trade routes and the fines already write.
+///   国库，所以它读的是市场、贸易路线与罚金已经写入的那个 lens。
 /// * `(19, 28)`, `(19, 29)`, `(19, 30)` **Narrative WriteWrite** and every other narrative
-///   writer against 28, 29 and 30 - the mandate, the envoy's answer and the appointment are
-///   facts in the same log as the sect, the tournament and the sentence.
+///   写者相对 28、29 和 30——授权、使节答复与任命都是
+///   与教派、比赛和判决同一个日志里的事实。
 /// * `(28, 29)`, `(28, 30)`, `(29, 30)` **Narrative WriteWrite** - the three arrive together
-///   and are ordered 28 before 29 before 30 for a reason: an examination seats the official
-///   whose embezzlement the court then records, and a dynasty falls only after the court has
-///   spent the treasury. The ordering is a real dependency, not a numbering accident.
+///   并且按 28 在 29 之前、29 在 30 之前排序是有原因的：一次考试安置了那位官员，
+///   其贪腐随后被法庭记录在案，而一个王朝只有在法庭
+///   花光国库之后才会崩塌。这个顺序是真实的依赖，不是编号的偶然。
 ///
-/// The count went from sixty-seven to one hundred and ten when the law and information slice
-/// arrived, from one hundred and ten to one hundred and fifty-six when the social slice did,
-/// from one hundred and fifty-six to two hundred and thirteen when the social-c slice did, and
-/// from two hundred and thirteen to two hundred and eighty-eight when the politics slice did, and
-/// from two hundred and eighty-eight to three hundred and fifty-two when the military slice did, and
-/// from three hundred and fifty-two to four hundred and twenty-two when the exploration slice did,
-/// from four hundred and twenty-two to four hundred and eighty-three when the stage slice did, and
-/// from four hundred and eighty-three to 523 when the industry slice did, and
-/// from 523 to 541 when CAP-044 gave the market system the two lenses the charter rule
+/// 当法律与信息切片到来时，计数从六十七变成一百一十，
+/// 当社会切片到来时从一百一十变成一百五十六，
+/// 当社会-c 切片到来时从一百五十六变成二百一十三，而
+/// 当政治切片到来时从二百一十三变成二百八十八，而
+/// 当军事切片到来时从二百八十八变成三百五十二，而
+/// 当探索切片到来时从三百五十二变成四百二十二，
+/// 当 stage 切片到来时从四百二十二变成四百八十三，而
+/// 当工业切片到来时从四百八十三变成 523，而
+/// 当 CAP-044 把宪章规则所需的两个 lens 交给市场系统时，从 523 变成 541，
 /// reads (`Physical` for a location's capacity, `Society` for who stands on it) and gave
-/// consumption a `Polity` write for the money a meal costs;
+/// 让消费为一顿饭所费的钱得到一次 `Polity` 写入；
 ///
-/// JOB-0092 gave `MovementSystem` a `Narrative` write so a tick of walking leaves one
+/// JOB-0092 让 `MovementSystem` 得到一次 `Narrative` 写入，好让一个 tick 的行走留下一条
 /// aggregate event, which turns the `(3, 15)` `DecideLocal` pair's `Narrative` conflict from
-/// `WriteRead` into `WriteWrite`; the count stays 541 because the pair already conflicted on
-/// `Society`, so the two systems could never share a scheduling slot anyway.
+/// `WriteRead` 变成 `WriteWrite`；计数仍是 541，因为这一对已经在
+/// `Society` 上冲突，所以这两个系统本来也永远不能共享一个调度槽。
 ///
 /// JOB-0100 added `MaintenanceSystem` (45) to `ResolveDomains`, writing `Material` and
 /// `Economy` (it spends timber and clay from the local market ledger when it repairs a
 /// house), which took the count from 600 to 625: it conflicts with every other
 /// `ResolveDomains` writer on those two lenses, and with `LandSystem` (38) on `Material`.
 /// `(39, 45)` and `(38, 45)` are the two new `Material` `WriteWrite` pairs; the rest are
-/// `Economy` pairs against the producers and the market.
+/// `Economy` 与生产者及市场配对。
 ///
 /// JOB-0102 把 `FarmingSystem`（47）加进 `ResolveDomains`，它写 `Material`（田块的生长进度）
 /// 与 `Economy`（收成进本地账本、扣种子），冲突数从 625 涨到 655：凡是同一阶段写这两个
@@ -423,20 +423,46 @@ fn the_shipped_registry_has_no_parallel_safe_system() {
 /// 而 lens 从来就是粗粒度的调度工具，不是逐字段的借用检查器。此前 `DerivePhysical` 里只有
 /// 18 一个系统，因此该阶段一条冲突都没有；51 进来之后它有了第一条，并且按
 /// `(stage, a, b)` 顺序排在整个列表的最前面。
-/// the number is
+/// 这个数字是
 /// 这个数是**重新生成**出来的，从 `parallel_conflicts()` 直接导出，从不手工删减；每一组上方的
 /// 文档注释才是「这一对是真会撞、而不是声明出来的产物」的理由。
 ///
 /// 顺序即 `parallel_conflicts` 的既定顺序：先 stage，再 `(a, b)` 两个系统 id，
 /// 再 lens 的判别值，最后是 `ConflictKind::rank`。
+/// R12 让 `AgingSystem`（46）的写面多了 `Narrative`：粗死亡要发 `being.died`，于是
+/// 它与 `DecideLocal` 里已有的三个 `Narrative` 写者/读者（3、15、44）各成一对，
+/// 冲突数从 924 涨到 927。前两条是 `WriteWrite`（双方都写叙事），第三条
+/// `(44, 46)` 是 `WriteRead`（44 读叙事、46 写叙事）；三条都是真的会撞。
+///
+/// R27 把 `FamilySystem`（53）加进 `ResolveDomains`，它只读写 `Society`（婚姻表、
+/// 监护表、出生台账、户成员与地点），因此与同阶段所有读写 `Society` 的系统各成一对，
+/// 共 **37** 条，冲突数从 927 涨到 964。它不写 `Narrative`，所以不碰任何叙事镜头。
+///
+/// R29 让 `SeirSystem`（52）多读一个 `Physical`（地点医疗容量）、多写一个 `Society`
+/// （免疫到期表与暴露后的精力），于是它与同阶段所有在这两个镜头上相交的系统各成一对，
+/// 共新增 **29** 条，冲突数从 964 涨到 993。`Physical` 那几对是真的：治疗位要按地点容量
+/// 排序；`Society` 那几对也是真的：免疫和精力都写进 `Society` 与 `health` 的同一份状态。
+///
+/// R51 让 `PolitySystem`（54）进 `CommitFacts`，读 `Polity`/`Society`/`Economy`/`Narrative`、
+/// 写 `Polity`/`Narrative`。同阶段另外三家（1 日历、6 叙事、16 编年）都写 `Narrative`，
+/// 而 54 也写 `Narrative`，所以各成一对 `WriteWrite`，共新增 **3** 条，冲突数从 993
+/// 涨到 996。三条都只落在 `Narrative` 上；`Polity`/`Economy`/`Society` 三个镜头在
+/// `CommitFacts` 里没有别的写者，所以不添新对。
+///
+/// R52 让 `OpinionSystem`（55）也进 `CommitFacts`，读 `Society`/`Polity`/`Narrative`、
+/// 写 `Society`/`Narrative`。它与同阶段四家各有一对 `Narrative` 的 `WriteWrite`（四家都写
+/// 叙事）；又因为 1、6、16 读 `Society`、54 读 `Society` 与写 `Polity`，多出五条
+/// `WriteRead`（`(1,55)`/`(6,55)`/`(16,55)`/`(54,55)` 的 `Society` 与 `(54,55)` 的 `Polity`）。
+/// 合计新增 **9** 条，冲突数从 996 涨到 1005。九条都是真的会撞：55 与四家写同一份
+/// `Narrative`，而它的舆论状态又会被 54 的合法性读到。
 #[test]
 fn the_shipped_registry_pins_its_exact_conflict_set() {
     let registry = world_sim::default_registry().expect("the shipped registry builds");
     let conflicts = registry.parallel_conflicts();
     assert_eq!(
         conflicts.len(),
-        924,
-        "出货注册表必须恰好声明 924 条镜头冲突，实际得到 {conflicts:?}"
+        1005,
+        "出货注册表必须恰好声明 1005 条镜头冲突，实际得到 {conflicts:?}"
     );
     assert_eq!(
         conflicts,
@@ -485,6 +511,13 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
             },
             ParallelConflict {
                 stage: Stage::DecideLocal,
+                a: SystemId::new(3),
+                b: SystemId::new(46),
+                lens: StateLens::Narrative,
+                kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::DecideLocal,
                 a: SystemId::new(15),
                 b: SystemId::new(44),
                 lens: StateLens::Society,
@@ -513,6 +546,13 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
             },
             ParallelConflict {
                 stage: Stage::DecideLocal,
+                a: SystemId::new(15),
+                b: SystemId::new(46),
+                lens: StateLens::Narrative,
+                kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::DecideLocal,
                 a: SystemId::new(44),
                 b: SystemId::new(46),
                 lens: StateLens::Economy,
@@ -524,6 +564,13 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 b: SystemId::new(46),
                 lens: StateLens::Society,
                 kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::DecideLocal,
+                a: SystemId::new(44),
+                b: SystemId::new(46),
+                lens: StateLens::Narrative,
+                kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -957,13 +1004,20 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 a: SystemId::new(2),
                 b: SystemId::new(52),
                 lens: StateLens::Society,
-                kind: ConflictKind::WriteRead,
+                kind: ConflictKind::WriteWrite,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(2),
                 b: SystemId::new(52),
                 lens: StateLens::Narrative,
+                kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(2),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
                 kind: ConflictKind::WriteWrite,
             },
             ParallelConflict {
@@ -1397,8 +1451,22 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(4),
                 b: SystemId::new(52),
-                lens: StateLens::Society,
+                lens: StateLens::Physical,
                 kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(4),
+                b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(4),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteWrite,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -1859,7 +1927,21 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(8),
                 b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(8),
+                b: SystemId::new(52),
                 lens: StateLens::Narrative,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(8),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
                 kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
@@ -2287,7 +2369,14 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 a: SystemId::new(9),
                 b: SystemId::new(52),
                 lens: StateLens::Society,
-                kind: ConflictKind::WriteRead,
+                kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(9),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteWrite,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -2428,6 +2517,20 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 b: SystemId::new(50),
                 lens: StateLens::Economy,
                 kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(10),
+                b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(10),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -2903,13 +3006,20 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 a: SystemId::new(11),
                 b: SystemId::new(52),
                 lens: StateLens::Society,
-                kind: ConflictKind::WriteRead,
+                kind: ConflictKind::WriteWrite,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(11),
                 b: SystemId::new(52),
                 lens: StateLens::Narrative,
+                kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(11),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
                 kind: ConflictKind::WriteWrite,
             },
             ParallelConflict {
@@ -3120,7 +3230,14 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 a: SystemId::new(12),
                 b: SystemId::new(52),
                 lens: StateLens::Society,
-                kind: ConflictKind::WriteRead,
+                kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(12),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteWrite,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -3173,6 +3290,20 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
+                a: SystemId::new(13),
+                b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(13),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
                 a: SystemId::new(14),
                 b: SystemId::new(19),
                 lens: StateLens::Society,
@@ -3208,6 +3339,20 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
+                a: SystemId::new(14),
+                b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(14),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
                 a: SystemId::new(17),
                 b: SystemId::new(19),
                 lens: StateLens::Physical,
@@ -3826,8 +3971,15 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(19),
                 b: SystemId::new(52),
-                lens: StateLens::Society,
+                lens: StateLens::Physical,
                 kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(19),
+                b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteWrite,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -3838,6 +3990,13 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
+                a: SystemId::new(19),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
                 a: SystemId::new(20),
                 b: SystemId::new(21),
                 lens: StateLens::Society,
@@ -4261,13 +4420,20 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 a: SystemId::new(20),
                 b: SystemId::new(52),
                 lens: StateLens::Society,
-                kind: ConflictKind::WriteRead,
+                kind: ConflictKind::WriteWrite,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(20),
                 b: SystemId::new(52),
                 lens: StateLens::Narrative,
+                kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(20),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
                 kind: ConflictKind::WriteWrite,
             },
             ParallelConflict {
@@ -4491,8 +4657,22 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(21),
                 b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(21),
+                b: SystemId::new(52),
                 lens: StateLens::Narrative,
                 kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(21),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -4652,8 +4832,22 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(22),
                 b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(22),
+                b: SystemId::new(52),
                 lens: StateLens::Narrative,
                 kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(22),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -4806,8 +5000,22 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(23),
                 b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(23),
+                b: SystemId::new(52),
                 lens: StateLens::Narrative,
                 kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(23),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -4953,8 +5161,22 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(24),
                 b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(24),
+                b: SystemId::new(52),
                 lens: StateLens::Narrative,
                 kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(24),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -5093,8 +5315,22 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(25),
                 b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(25),
+                b: SystemId::new(52),
                 lens: StateLens::Narrative,
                 kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(25),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -5226,8 +5462,22 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(26),
                 b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(26),
+                b: SystemId::new(52),
                 lens: StateLens::Narrative,
                 kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(26),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -5352,8 +5602,22 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(27),
                 b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(27),
+                b: SystemId::new(52),
                 lens: StateLens::Narrative,
                 kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(27),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -5555,8 +5819,22 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(28),
                 b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(28),
+                b: SystemId::new(52),
                 lens: StateLens::Narrative,
                 kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(28),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -5674,8 +5952,22 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(29),
                 b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(29),
+                b: SystemId::new(52),
                 lens: StateLens::Narrative,
                 kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(29),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -5786,8 +6078,22 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(30),
                 b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(30),
+                b: SystemId::new(52),
                 lens: StateLens::Narrative,
                 kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(30),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -5976,13 +6282,20 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 a: SystemId::new(31),
                 b: SystemId::new(52),
                 lens: StateLens::Society,
-                kind: ConflictKind::WriteRead,
+                kind: ConflictKind::WriteWrite,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(31),
                 b: SystemId::new(52),
                 lens: StateLens::Narrative,
+                kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(31),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
                 kind: ConflictKind::WriteWrite,
             },
             ParallelConflict {
@@ -6066,8 +6379,22 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(32),
                 b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(32),
+                b: SystemId::new(52),
                 lens: StateLens::Narrative,
                 kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(32),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -6221,13 +6548,20 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 a: SystemId::new(33),
                 b: SystemId::new(52),
                 lens: StateLens::Society,
-                kind: ConflictKind::WriteRead,
+                kind: ConflictKind::WriteWrite,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(33),
                 b: SystemId::new(52),
                 lens: StateLens::Narrative,
+                kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(33),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
                 kind: ConflictKind::WriteWrite,
             },
             ParallelConflict {
@@ -6290,8 +6624,22 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(34),
                 b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(34),
+                b: SystemId::new(52),
                 lens: StateLens::Narrative,
                 kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(34),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -6346,8 +6694,22 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(35),
                 b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(35),
+                b: SystemId::new(52),
                 lens: StateLens::Narrative,
                 kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(35),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -6395,8 +6757,22 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(36),
                 b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(36),
+                b: SystemId::new(52),
                 lens: StateLens::Narrative,
                 kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(36),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -6486,8 +6862,22 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(37),
                 b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(37),
+                b: SystemId::new(52),
                 lens: StateLens::Narrative,
                 kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(37),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -6533,6 +6923,20 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
+                a: SystemId::new(38),
+                b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(38),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
                 a: SystemId::new(39),
                 b: SystemId::new(43),
                 lens: StateLens::Economy,
@@ -6640,8 +7044,22 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(39),
                 b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(39),
+                b: SystemId::new(52),
                 lens: StateLens::Narrative,
                 kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(39),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -6708,6 +7126,20 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
+                a: SystemId::new(43),
+                b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(43),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
                 a: SystemId::new(45),
                 b: SystemId::new(47),
                 lens: StateLens::Economy,
@@ -6780,8 +7212,22 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(45),
                 b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(45),
+                b: SystemId::new(52),
                 lens: StateLens::Narrative,
                 kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(45),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -6836,8 +7282,22 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(47),
                 b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(47),
+                b: SystemId::new(52),
                 lens: StateLens::Narrative,
                 kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(47),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -6871,8 +7331,22 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(48),
                 b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(48),
+                b: SystemId::new(52),
                 lens: StateLens::Narrative,
                 kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(48),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
                 stage: Stage::ResolveDomains,
@@ -6885,7 +7359,42 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 stage: Stage::ResolveDomains,
                 a: SystemId::new(49),
                 b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(49),
+                b: SystemId::new(52),
                 lens: StateLens::Narrative,
+                kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(49),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(50),
+                b: SystemId::new(52),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(50),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::ResolveDomains,
+                a: SystemId::new(52),
+                b: SystemId::new(53),
+                lens: StateLens::Society,
                 kind: ConflictKind::WriteWrite,
             },
             ParallelConflict {
@@ -6904,8 +7413,92 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
             },
             ParallelConflict {
                 stage: Stage::CommitFacts,
+                a: SystemId::new(1),
+                b: SystemId::new(54),
+                lens: StateLens::Narrative,
+                kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::CommitFacts,
+                a: SystemId::new(1),
+                b: SystemId::new(55),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::CommitFacts,
+                a: SystemId::new(1),
+                b: SystemId::new(55),
+                lens: StateLens::Narrative,
+                kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::CommitFacts,
                 a: SystemId::new(6),
                 b: SystemId::new(16),
+                lens: StateLens::Narrative,
+                kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::CommitFacts,
+                a: SystemId::new(6),
+                b: SystemId::new(54),
+                lens: StateLens::Narrative,
+                kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::CommitFacts,
+                a: SystemId::new(6),
+                b: SystemId::new(55),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::CommitFacts,
+                a: SystemId::new(6),
+                b: SystemId::new(55),
+                lens: StateLens::Narrative,
+                kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::CommitFacts,
+                a: SystemId::new(16),
+                b: SystemId::new(54),
+                lens: StateLens::Narrative,
+                kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::CommitFacts,
+                a: SystemId::new(16),
+                b: SystemId::new(55),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::CommitFacts,
+                a: SystemId::new(16),
+                b: SystemId::new(55),
+                lens: StateLens::Narrative,
+                kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::CommitFacts,
+                a: SystemId::new(54),
+                b: SystemId::new(55),
+                lens: StateLens::Society,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::CommitFacts,
+                a: SystemId::new(54),
+                b: SystemId::new(55),
+                lens: StateLens::Polity,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::CommitFacts,
+                a: SystemId::new(54),
+                b: SystemId::new(55),
                 lens: StateLens::Narrative,
                 kind: ConflictKind::WriteWrite,
             },

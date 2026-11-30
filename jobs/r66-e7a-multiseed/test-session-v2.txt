@@ -1,0 +1,35 @@
+   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.15s
+     Running unittests src\lib.rs (target\debug\deps\world_sim-486f1c4f1550b9d4.exe)
+
+running 27 tests
+test session::tests::a_call_boundary_is_not_a_retention_boundary ... ok
+test session::tests::a_command_lands_before_the_tick_and_survives_replay ... ok
+test session::tests::a_corrupted_trace_is_reported_as_a_divergence_at_its_tick ... ok
+test session::tests::a_failed_session_can_still_be_recovered_or_closed ... ok
+test session::tests::a_loading_session_has_no_world_until_the_load_finishes ... ok
+test session::tests::a_long_run_replays_across_daily_retention_boundaries ... ok
+test session::tests::a_new_session_is_ready_with_the_world_it_was_built_from ... ok
+test session::tests::a_pause_drops_the_backpressure_debt ... ok
+test session::tests::a_pause_runs_no_tick_and_a_resume_replays_none ... ok
+test session::tests::a_persisted_decision_is_returned_instead_of_duplicate_command ... ok
+test session::tests::a_request_inside_the_budget_never_reports_backpressure ... ok
+test session::tests::a_request_over_budget_reports_backpressure_and_owes_the_rest ... ok
+test session::tests::a_revision_that_does_not_match_is_a_divergence_too ... ok
+test session::tests::a_tick_error_keeps_the_session_running_at_the_failed_tick ... ok
+test session::tests::a_world_less_session_cannot_be_finished_twice ... ok
+test session::tests::a_zero_tick_request_runs_nothing_and_keeps_the_world ... ok
+test session::tests::advance_is_refused_in_every_state_but_running ... ok
+test session::tests::backpressure_accepts_the_retry_of_the_pending_tick ... ok
+test session::tests::close_is_idempotent_and_terminal ... ok
+test session::tests::load_and_replay_are_refused_while_loading_or_closed ... ok
+test session::tests::pause_and_resume_name_the_state_they_need ... ok
+test session::tests::replay_refuses_a_target_outside_the_verifiable_window ... ok
+test session::tests::replay_reproduces_every_tick_it_recorded ... ok
+test session::tests::save_is_refused_outside_ready_running_and_paused ... ok
+test session::tests::start_pause_and_resume_follow_the_contract_edges ... ok
+test session::tests::submitting_the_same_command_twice_is_idempotent ... ok
+test session::tests::world_sim_does_not_touch_the_clock_the_filesystem_or_a_database ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 988 filtered out; finished in 5.62s
+

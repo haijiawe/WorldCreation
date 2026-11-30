@@ -1,14 +1,14 @@
-//! JOB-0007 batch 1: the nature and economy slice, end to end through the kernel.
+//! JOB-0007 批次 1：自然与经济切片，端到端穿过内核。
 //!
 //! The unit tests inside `economy.rs` and `systems/*_system.rs` pin the arithmetic. This file
 //! pins the *wiring*: that the four systems run in causal order inside one tick, that their
-//! writes survive the applier, that the tax reaches `Polity::treasury`, and that the
+//! 写入能活过 applier，税能到达 `Polity::treasury`，并且
 //! load-bearing properties the job contract asks for (price responds to stock, the season
 //! changes the harvest, eating lowers the stock) are observable through the public API rather
-//! than only inside a unit test.
+//! 而不只是单元测试里。
 //!
-//! Every test builds its own world instead of reusing `common`, because the economy needs a
-//! world whose regions and locations it understands down to the gram.
+//! 每个测试都构建自己的世界，而不是复用 `common`，因为经济需要
+//! 一个连区域和地点的克数都清楚的世界。
 
 use std::collections::BTreeMap;
 
@@ -28,7 +28,7 @@ use world_sim::{
 };
 
 // ---------------------------------------------------------------------------------------
-// World builders
+// 世界构建器
 // ---------------------------------------------------------------------------------------
 
 fn entity(kind: EntityKind, counter: u128) -> EntityId {
@@ -47,18 +47,28 @@ fn being_id(counter: u128) -> EntityId {
     entity(EntityKind::Being, counter)
 }
 
-/// A world of one region and one location with `capacity` grams of standing food capacity.
+/// 一个只有一地区、一地点，常备食物容量为 `capacity` 克的世界。
 ///
 /// `climate_code` 8 is oceanic, whose yield multiplier is neutral (`10_000` bp), so a test can
-/// reason about the harvest without also reasoning about the climate table. One producer
-/// species with reference biomass makes the ecology multiplier neutral too, which leaves the
-/// season as the only variable in the harvest.
+/// 推断收成时不必同时推断气候表。一种生产者
+/// 物种配上参考生物量，让生态乘数也变成中性，于是
+/// 季节成为收成中唯一的变量。
+///
+/// # R10：`capacity` 仍是旧口径的「两天产量」
+///
+/// 本文件所有场景都是按「600 公斤容量的地一季收 135 公斤」写的。R10 把
+/// [`world_sim::state::Location::food_capacity`] 的语义改成**一年产量**之后，同一块地的
+/// 年产量是 `600 × 365 / 2 = 109,500`。这里就地换算，场景（收成多少、吃掉多少、磨掉多少）
+/// 一条都不用改写；仓里的 `food_stock` 仍然用传入的 `capacity`，因为它代表的是**现粮**，
+/// 与年产量的口径无关。
 fn world(capacity: i64, climate_code: u8, beings: u32) -> WorldState {
+    let annual_capacity = capacity.saturating_mul(365) / 2;
     let mut state = WorldState::default();
     state.meta.world_seed = 7;
 
     let region = region_id();
     state.physical = Physical {
+        celestial: Default::default(),
         primary_planet: None,
         regions: BTreeMap::from([(
             region,
@@ -66,7 +76,7 @@ fn world(capacity: i64, climate_code: u8, beings: u32) -> WorldState {
                 id: region,
                 name: "north".to_owned(),
                 climate_code,
-                food_capacity: Grams::new(capacity),
+                food_capacity: Grams::new(annual_capacity),
                 x: 0,
                 y: 0,
             },
@@ -78,10 +88,11 @@ fn world(capacity: i64, climate_code: u8, beings: u32) -> WorldState {
                 region,
                 name: "north site 1".to_owned(),
                 food_stock: Grams::new(capacity),
-                food_capacity: Grams::new(capacity),
+                food_capacity: Grams::new(annual_capacity),
                 regen_per_tick: Grams::new(1),
             },
         )]),
+        cities: std::collections::BTreeMap::new(),
     };
 
     let species = entity(EntityKind::CreatureSpecies, 1);
@@ -110,7 +121,7 @@ fn world(capacity: i64, climate_code: u8, beings: u32) -> WorldState {
             },
         );
     }
-    // Without this the next being would be issued an id that is already taken.
+    // 否则下一个 being 会被分配一个已被占用的 id。
     state
 }
 
@@ -156,17 +167,17 @@ fn registry(systems: Vec<Box<dyn System>>) -> SystemRegistry {
     SystemRegistry::new(systems).expect("the test registry is valid")
 }
 
-/// Runs exactly one tick and returns the state.
+/// 恰好运行一个 tick 并返回状态。
 fn tick(state: &mut WorldState, registry: &SystemRegistry) {
     advance_once(state, registry).expect("the tick succeeds");
 }
 
 // ---------------------------------------------------------------------------------------
-// A scripted system, for the wiring tests the four shipped systems cannot express
+// 一个脚本化系统，用于四个已出货系统无法表达的接线测试
 // ---------------------------------------------------------------------------------------
 
-/// A system that emits a fixed change set. Used to prove applier-level properties that the
-/// shipped systems only exercise indirectly.
+/// 一个发出固定变更集的系统。用来证明那些
+/// 已出货系统只能间接走到的 applier 层性质。
 struct Scripted {
     meta: &'static SystemMetaDescriptor,
     emit: fn(&WorldState) -> Vec<Mutation>,
@@ -203,13 +214,13 @@ fn scripted(id: u16, emit: fn(&WorldState) -> Vec<Mutation>) -> Box<dyn System> 
 }
 
 // ---------------------------------------------------------------------------------------
-// Applier wiring
+// applier 接线
 // ---------------------------------------------------------------------------------------
 
 #[test]
 fn two_goods_of_one_market_are_written_in_one_change_set() {
     // The duplicate-write guard keys on `(ordinal, aggregate, subject, field)`. Two goods share
-    // ordinal, aggregate and subject, so this test fails the moment the field is dropped from
+    // 序号、聚合与主体，所以一旦某个字段从
     // the key: `SetGoodStock{meal}` would be rejected as a duplicate of `SetGoodStock{grain}`.
     let state = with_ledger(world(600, 8, 0), GoodId::GRAIN, 10, 20);
     let mut target = state.clone();
@@ -250,9 +261,9 @@ fn two_goods_of_one_market_are_written_in_one_change_set() {
 
 #[test]
 fn two_systems_adding_to_the_treasury_both_land() {
-    // `AddPolityTreasury` is accumulating, not assigning: two systems in one tick must not
-    // overwrite each other. This is the reason the variant carries a delta rather than an
-    // absolute value.
+    // `AddPolityTreasury` 是累加而不是赋值：同一个 tick 里的两个系统不得
+    // 互相覆盖。这就是该变体携带增量而不是
+    // 绝对值的原因。
     let state = world(600, 8, 0);
     assert_eq!(state.polity.treasury, Money::ZERO);
     let registry = registry(vec![
@@ -278,8 +289,8 @@ fn two_systems_adding_to_the_treasury_both_land() {
 
 #[test]
 fn a_rejected_economy_mutation_rolls_the_whole_tick_back() {
-    // A system that writes a good stock and then an impossible price: the applier validates
-    // the whole set first, so the tick lands nothing at all, not even the valid part.
+    // 一个先写好库存再写不可能价格的系统：applier 先校验
+    // 整个集合，所以这个 tick 什么都没落地，连合法的部分也没有。
     let state = world(600, 8, 0);
     let before = state_hash(&state);
     let registry = registry(vec![scripted(41, |_| {
@@ -318,8 +329,8 @@ fn a_rejected_economy_mutation_rolls_the_whole_tick_back() {
 
 #[test]
 fn a_market_is_created_by_the_first_write_that_needs_it() {
-    // Nothing seeds `Economy::markets`: the first system that writes a ledger creates the
-    // market, and the applier is what does it.
+    // 没有任何东西预置 `Economy::markets`：第一个写账本的系统创建
+    // 市场，而做这件事的是 applier。
     let state = world(600, 8, 0);
     assert!(
         state.economy.markets.is_empty(),
@@ -339,7 +350,7 @@ fn a_market_is_created_by_the_first_write_that_needs_it() {
 }
 
 // ---------------------------------------------------------------------------------------
-// The four load-bearing mutations
+// 四个承重变更
 // ---------------------------------------------------------------------------------------
 
 #[test]
@@ -371,8 +382,8 @@ fn price_responds_to_stock() {
 
 #[test]
 fn a_quote_never_jumps_more_than_ten_percent() {
-    // The rate limit is a separate promise from the band: from a base quote, an empty market
-    // may not teleport to the ceiling.
+    // 限速和区间是两项不同的承诺：从基础报价出发，一个空市场
+    // 不得瞬间跳到天花板。
     let market = registry(vec![Box::new(market_system::MarketSystem::new())]);
     let base = world_sim::economy::spec(GoodId::GRAIN).expect("grain").base;
     let mut empty = with_ledger(world(600, 8, 0), GoodId::GRAIN, 0, base.get());
@@ -390,11 +401,11 @@ fn the_season_changes_the_harvest() {
     let vanilla = world(600, 8, 0);
 
     let mut spring = vanilla.clone();
-    spring.meta.tick = Tick::new(0); // day 0 of a 360-day year: spring
+    spring.meta.tick = Tick::new(0); // day 0 of a 365-day year: spring
     tick(&mut spring, &harvest);
 
     let mut winter = vanilla;
-    winter.meta.tick = Tick::new(270 * 24); // day 270: winter
+    winter.meta.tick = Tick::new(274 * 24); // day 274: winter of a 365-day year
     tick(&mut winter, &harvest);
 
     let spring_stock = ledger(&spring, GoodId::GRAIN).expect("grain").stock.get();
@@ -446,8 +457,8 @@ fn a_market_settles_its_window_without_touching_purses_or_the_treasury() {
 #[test]
 fn eating_lowers_the_stock_it_ate() {
     // MUTATION 4 (consumption relieves hunger without decrementing the ledger) must turn this
-    // red: the being still gets fed, but the grain never leaves the market, so food never
-    // becomes scarce and the population never feels the land.
+    // 红色：being 仍然能得到食物，但谷物从不离开市场，所以食物从不
+    // 变得稀缺，人口也永远感受不到土地。
     let state = with_ledger(world(600, 8, 1), GoodId::MEAL, 100, 50);
     let mut target = state.clone();
     let registry = registry(vec![Box::new(consumption_system::ConsumptionSystem::new())]);
@@ -466,19 +477,19 @@ fn eating_lowers_the_stock_it_ate() {
 }
 
 // ---------------------------------------------------------------------------------------
-// The whole chain, in one tick
+// 整条链，在一个 tick 内
 // ---------------------------------------------------------------------------------------
 
 #[test]
 fn the_food_chain_runs_in_one_tick_in_causal_order() {
-    // The four systems share `ResolveDomains`, so execution order is `SystemId` order:
-    // 7 agriculture → 8 production → 9 consumption → 10 market. This test is the contract on
-    // that ordering. With two hungry beings on one location of a 600 g capacity:
+    // 四个系统共用 `ResolveDomains`，所以执行顺序是 `SystemId` 顺序：
+    // 7 农业 → 8 生产 → 9 消费 → 10 市场。本测试就是关于
+    // 这个顺序的契约。在一个 600 克容量的地点上放两个饥饿的 being：
     //
     //   agriculture 150 g * 9000/10000 (spring) = 135 g of grain into the market
     //   production  2 workers / labour 2 = 1 batch: -10 g grain, +7 g meal
     //   consumption 两人各吃一公斤口粮 + 一公斤谷物（R9 的上限按货分别生效）
-    //   market      quotes both goods and taxes the 10 g of grain and 6 g of meal traded
+    //   market      为两种商品报价，并对交易的 10 克谷物和 6 克饭食征税
     let registry = registry(vec![
         Box::new(agriculture_system::AgricultureSystem::new()),
         Box::new(production_system::ProductionSystem::new()),
@@ -536,8 +547,8 @@ fn the_food_chain_runs_in_one_tick_in_causal_order() {
 
 #[test]
 fn a_world_with_no_producers_still_yields_something() {
-    // The ecology floor, seen from outside: absence of recorded biomass is absence of evidence,
-    // not of plants, so the harvest falls to half — it does not become zero.
+    // 从外部看生态下限：没有记录生物量是没有证据，
+    // 而不是没有植物，所以收成降到一半——并不会变成零。
     let mut state = world(600, 8, 0);
     state.ecology.species.clear();
     state.ecology.biomass.clear();
@@ -551,7 +562,7 @@ fn a_world_with_no_producers_still_yields_something() {
 }
 
 // ---------------------------------------------------------------------------------------
-// Determinism and layout
+// 确定性与布局
 // ---------------------------------------------------------------------------------------
 
 #[test]
@@ -584,8 +595,8 @@ fn the_economy_tick_is_deterministic() {
 
 #[test]
 fn the_default_registry_runs_a_populated_world_without_failing() {
-    // The shipped registry is what the product runs: ten systems, four of them economic, on a
-    // world that has beings, food, a market and a treasury. Fifty ticks is long enough for
+    // 已出货注册表才是产品实际运行的东西：十个系统，其中四个经济的，跑在
+    // 一个有 being、食物、市场和国库的世界上。五十个 tick 足够
     // every cadence (1, 6, 12) to fire several times.
     let registry = world_sim::default_registry().expect("the shipped registry builds");
     let mut state = world(600, 8, 6);

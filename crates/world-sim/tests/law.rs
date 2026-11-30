@@ -1,23 +1,23 @@
-//! Law: whether a court, a sentence and a review behave the way the capability claims.
+//! 法律：法庭、判决与复审是否按能力所声称的方式运作。
 //!
-//! [`crate::law`] holds the rules as pure functions and [`crate::systems::law_system`] is the
-//! system that turns a rule into facts. Their unit tests pin one decision at a time. This file
-//! pins the promises the capability matrix makes, at the scale of a whole tick driven by
+//! [`crate::law`] 把规则作为纯函数持有，而 [`crate::systems::law_system`] 是
+//! 把规则变成事实的系统。它们的单元测试一次钉住一个决定。本文件
+//! 钉住能力矩阵所做出的承诺，尺度由
 //! [`advance_once`]:
 //!
 //! * **a verdict is reproducible** — the same world twice gives the same fact log, bit for bit;
 //! * **the same crime is punished once** — a second review of a decided case adds no verdict and
 //!   takes no second fine, which is the whole of "AI 复核不重复处罚";
 //! * **a prisoner produces nothing, and works again once released** — a standing prison fact
-//!   removes a being from the workforce, and the day the term ends it is back;
+//!   把 being 从劳动力中移除，而刑期结束那天它又回来了；
 //! * **a starving crowd is not jailed for being hungry** — the crime table needs a victim with
-//!   something to take, otherwise a famine would put a whole settlement behind bars.
+//!   有东西可拿，否则一场饥荒会把整个聚落关进牢里。
 //!
-//! Two of these need a fixture the granary cannot produce. A hungry being standing on grain
+//! 其中两个需要粮仓造不出的夹具。一个饥饿的 being 站在谷物上
 //! *steals*, and a thief is either fined or excused, never jailed (`adjudicate` in `law.rs`),
-//! so a prison term can only be born where there is no food to take. The workforce test
-//! therefore plants the verdict fact directly: the fact log is the interface production reads,
-//! and the point under test is what production does when the fact is there.
+//! 所以监禁只可能诞生在没有食物可拿的地方。劳动力测试
+//! 因此直接植入判决事实：事实日志是生产读取的接口，
+//! 而被测的点是事实存在时生产会做什么。
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -34,12 +34,12 @@ use world_sim::systems::{LawSystem, NeedsSystem, ProductionSystem};
 use world_sim::{ChangeSet, Mutation, System, SystemContext, SystemRegistry, advance_once, law};
 
 /// How many ticks the workforce arms run: production is due on ticks `0, 12, 24, …`, so this
-/// window covers the ticks before the sentence, and the one after release at 48.
+/// 窗口覆盖判决之前的那些 tick，以及 48 释放之后的那个。
 const BEFORE_RELEASE: u64 = 37;
 const AFTER_RELEASE: u64 = 49;
 
-/// The id of the test-only review channel: it sits in `ApplyAcceptedProposals`, before the
-/// court, which is where a real reviewer's accepted proposal would land.
+/// 仅测试用的复审通道的 id：它位于 `ApplyAcceptedProposals` 中，在
+/// 法庭之前，那正是真实复审者被接受的 proposal 会落地的地方。
 const SYSTEM_REVIEW_CLERK: SystemId = SystemId::new(999);
 
 fn entity(kind: EntityKind, counter: u128) -> EntityId {
@@ -54,7 +54,7 @@ fn farm() -> EntityId {
     entity(EntityKind::Location, 1)
 }
 
-/// A settlement with no market at all: grain cannot be stolen because there is none for sale.
+/// 一个完全没有市场的聚落：谷物不能被偷，因为根本没有可卖的。
 fn town() -> EntityId {
     entity(EntityKind::Location, 1)
 }
@@ -63,11 +63,12 @@ fn being_id(counter: u128) -> EntityId {
     entity(EntityKind::Being, counter)
 }
 
-/// One region and one location with no market, holding nothing but the beings the test adds.
+/// 一个区域和一个没有市场的地点，除了测试添加的 being 之外什么都没有。
 fn town_world(beings: &[(u128, i32)]) -> WorldState {
     let mut state = WorldState::default();
     state.meta.world_seed = 26;
     state.physical = Physical {
+        celestial: Default::default(),
         primary_planet: None,
         regions: BTreeMap::from([(
             region(),
@@ -91,6 +92,7 @@ fn town_world(beings: &[(u128, i32)]) -> WorldState {
                 regen_per_tick: Grams::ZERO,
             },
         )]),
+        cities: std::collections::BTreeMap::new(),
     };
     for (counter, hunger) in beings {
         let id = being_id(*counter);
@@ -109,11 +111,12 @@ fn town_world(beings: &[(u128, i32)]) -> WorldState {
     state
 }
 
-/// A granary: one location, one market, grain to mill and meal to show for it.
+/// 一个粮仓：一个地点，一个市场，有谷物可磨，也有饭可显。
 fn granary_world(beings: &[(u128, i32)]) -> WorldState {
     let mut state = WorldState::default();
     state.meta.world_seed = 26;
     state.physical = Physical {
+        celestial: Default::default(),
         primary_planet: None,
         regions: BTreeMap::from([(
             region(),
@@ -137,6 +140,7 @@ fn granary_world(beings: &[(u128, i32)]) -> WorldState {
                 regen_per_tick: Grams::ZERO,
             },
         )]),
+        cities: std::collections::BTreeMap::new(),
     };
     let mut market = Market::new(farm());
     market.goods.insert(
@@ -168,7 +172,7 @@ fn granary_world(beings: &[(u128, i32)]) -> WorldState {
     state
 }
 
-/// Files a prison term into the log before the first tick, the way a court would have.
+/// 在第一个 tick 之前把一条监禁刑期归入日志，就像法庭本会做的那样。
 fn with_prison_fact(mut state: WorldState, prisoner: EntityId, at: Tick) -> WorldState {
     let cause = law::CrimeCause {
         being: prisoner,
@@ -211,7 +215,7 @@ fn needs_production_and_law() -> SystemRegistry {
     .expect("the law set is a valid registry")
 }
 
-/// Meal on the farm's market, or zero when nobody milled anything.
+/// 农场市场上有饭，或无人磨面时为零。
 fn meal(state: &WorldState) -> i64 {
     state
         .economy
@@ -221,7 +225,7 @@ fn meal(state: &WorldState) -> i64 {
         .map_or(0, |ledger| ledger.stock.get())
 }
 
-/// The verdict facts in the log, decoded.
+/// 日志里的判决事实，已解码。
 fn verdicts(state: &WorldState) -> Vec<law::Verdict> {
     state
         .narrative
@@ -232,12 +236,12 @@ fn verdicts(state: &WorldState) -> Vec<law::Verdict> {
         .collect()
 }
 
-// ------------------------------------------------------------- the court in a driven tick
+// ------------------------------------------------------------- 驱动 tick 中的法庭
 
 #[test]
 fn a_hungry_being_who_assaults_a_neighbour_is_imprisoned() {
-    // A starving neighbour and a fed one, no market between them: the hungry being cannot
-    // steal, so it turns on the one who still has something.
+    // 一个挨饿的邻居和一个吃饱的邻居，两者之间没有市场：饥饿的 being 无法
+    // 偷窃，于是它转向那个还有东西的人。
     let mut state = town_world(&[(1, 9_500), (2, 300)]);
     let registry = needs_production_and_law();
     advance_once(&mut state, &registry).expect("the tick runs");
@@ -265,10 +269,10 @@ fn a_hungry_being_who_assaults_a_neighbour_is_imprisoned() {
 
 #[test]
 fn a_famine_does_not_jail_the_whole_settlement() {
-    // Everybody starving, nobody fed: there is no victim with anything to take, so nobody is
-    // charged. Twelve hungry ticks would otherwise fill the log with assault verdicts and take
+    // 所有人都挨饿，没人吃饱：没有带东西可拿的受害者，所以没人
+    // 被指控。否则十二个饥饿 tick 会让日志塞满袭击判决，并
     // the whole settlement out of production, which is the failure mode `tests/cognition.rs`
-    // caught when this rule was too loose.
+    // 在规则太宽时被抓个正着。
     let mut state = town_world(&[(1, 9_000), (2, 9_000), (3, 9_000)]);
     let registry = needs_production_and_law();
     for _ in 0..12 {
@@ -286,13 +290,13 @@ fn a_famine_does_not_jail_the_whole_settlement() {
     );
 }
 
-// --------------------------------------------------------------- the practice of a sentence
+// --------------------------------------------------------------- 刑期的实践
 
 #[test]
 fn a_prisoner_produces_no_meal_while_the_sentence_runs() {
     let prisoner = being_id(1);
-    // Two workers and grain: two is exactly one milling batch, so losing one worker means
-    // losing the batch entirely.
+    // 两个工人和谷物：二正好是一个磨面批次，所以失去一个工人就意味着
+    // 整个批次都失去。
     let state = with_prison_fact(granary_world(&[(1, 300), (2, 300)]), prisoner, Tick::ZERO);
 
     let control = {
@@ -359,7 +363,7 @@ fn a_released_prisoner_works_again() {
     );
 }
 
-/// A granary world driven for `ticks`, returned for the release assertion.
+/// 一个被驱动 `ticks` 个 tick 的粮仓世界，返回以用于释放断言。
 fn state_after(prisoner: EntityId, ticks: u64) -> WorldState {
     let mut state = with_prison_fact(granary_world(&[(1, 300), (2, 300)]), prisoner, Tick::ZERO);
     let registry = needs_production_and_law();
@@ -371,12 +375,12 @@ fn state_after(prisoner: EntityId, ticks: u64) -> WorldState {
 
 // ------------------------------------------------------------- no double punishment (the AI)
 
-/// A stand-in for the world-ai reviewer: every tick it asks the court about the most recent
-/// verdict it can see, exactly as an accepted review proposal would.
+/// 世界-ai 复审者的替身：每个 tick 它都向法庭询问它能看到的最近
+/// 一条判决，正如一份被接受的复审 proposal 会做的那样。
 ///
-/// It writes only a `law.review` fact. If the court honoured every review it would punish the
-/// same crime again on every tick — which is precisely the bug this trait implementation exists
-/// to catch.
+/// 它只写一条 `law.review` 事实。如果法庭尊重每一次复审，它就会在每个 tick 上再次惩罚
+/// 同一个罪行——而这正是这个 trait 实现存在
+/// 所要抓的 bug。
 #[derive(Clone, Copy, Debug, Default)]
 struct ReviewClerk;
 
@@ -487,7 +491,7 @@ fn a_review_of_a_decided_case_never_punishes_it_twice() {
         "a review must not take a second fine"
     );
 
-    // And no case was decided twice, whichever arm it came from.
+    // 而且没有任何案件被裁决两次，无论它来自哪个分支。
     for facts in [&with_review, &without_review] {
         let ids: Vec<u64> = verdicts(facts)
             .iter()
@@ -500,8 +504,8 @@ fn a_review_of_a_decided_case_never_punishes_it_twice() {
 
 #[test]
 fn one_crime_is_charged_once_per_cooldown() {
-    // The court meets the same hungry being every tick for a hundred ticks. The cooldown is
-    // what stops that from becoming a hundred verdicts.
+    // 在一百个 tick 里，法庭每个 tick 都遇到同一个饥饿的 being。冷却
+    // 正是阻止这件事变成一百条判决的东西。
     let mut state = town_world(&[(1, 9_500), (2, 300)]);
     let registry = needs_production_and_law();
     for _ in 0..100 {

@@ -1,15 +1,15 @@
 /**
- * The batch-export runner, without a DOM.
+ * 批量导出 runner，不带 DOM。
  *
- * What this file is really pinning:
+ * 这个文件真正钉住的是：
  *
- *   * **one host call at a time** — the deferred client below hands out promises by
- *     hand, so "how many calls are in flight" is an observable fact rather than a
- *     guess about microtask ordering;
- *   * **a failure is an entry, not an abort** — the cards behind a broken one still run;
- *   * **selection order is report order** — the caller's array order is preserved;
- *   * **one directory per card** — a single shared destination cannot work, because
- *     the host refuses to overwrite a directory holding a different card
+ *   * **同一时刻只有一次 host 调用**——下面的延迟 client 手工发放
+ *     promise，所以“有多少调用在途”是可观测的事实，而不是
+ *     对微任务顺序的猜测；
+ *   * **失败是一条记录，不是中止**——坏掉那张卡片后面的卡片仍会运行；
+ *   * **选择顺序就是报告顺序**——调用方的数组顺序得以保留；
+ *   * **每张卡片一个目录**——单一的共享目标行不通，因为
+ *     host 拒绝覆盖装有另一张卡片的目录；
  *     (`crates/app-api/src/export/cards/artifact.rs:505`).
  */
 import { describe, expect, it } from 'vitest';
@@ -59,17 +59,17 @@ function report(options: CardExportOptions, created = true): CharacterCardReport
   };
 }
 
-/** Every method the batch runner must never reach refuses loudly. */
+/** 批量 runner 绝不能触达的每个方法都会大声拒绝。 */
 function refuse(name: string): never {
   throw new Error(`runCardBatchExport must not call ${name}`);
 }
 
 /**
- * A client that records the call and then parks it on a promise the test resolves.
+ * 一个记录调用、然后把它挂到测试会 resolve 的 promise 上的 client。
  *
- * The call is recorded *before* the promise is created, so `calls` is the list of
- * requests the host saw even while they are still unanswered — the same
- * record-before-delegate rule the card edit form's tests state.
+ * 调用在 promise 创建*之前*就被记录，所以 `calls` 就是
+ * host 看到的请求列表，即便它们还没有被应答——与
+ * 卡片编辑表单测试所声明的“先记录再委托”规则相同。
  */
 function deferredClient() {
   const calls: CardExportOptions[] = [];
@@ -93,7 +93,7 @@ function deferredClient() {
   return { client, calls, resolveNext, rejectNext };
 }
 
-/** Let every pending microtask (and the queued `await`s behind it) run. */
+/** 让所有待处理的微任务（以及其背后的排队 `await`）跑完。 */
 function flush(): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, 0);
@@ -128,7 +128,7 @@ describe('runCardBatchExport', () => {
     });
 
     await flush();
-    // Sequential, not `Promise.all`: exactly one request has left the page.
+    // 顺序执行，而不是 `Promise.all`：离开页面的请求恰好只有一个。
     expect(host.calls.map((call) => call.cardId)).toEqual(['A']);
 
     host.resolveNext[0](report(host.calls[0]));
@@ -172,7 +172,7 @@ describe('runCardBatchExport', () => {
     const running = runCardBatchExport({
       client: host.client,
       worldId: WORLD_ID,
-      // Ticked B first, then A: the report must follow the ticks, not the list.
+      // 先 tick 了 B，然后才是 A：报告必须跟随 tick，而不是跟随列表。
       cards: [card('B'), card('A')],
       destination: '/tmp/out',
     });
@@ -196,8 +196,8 @@ describe('runCardBatchExport', () => {
       cards: [card('A'), card('B'), card('C')],
     });
 
-    // A exported, B refused for the reason the Rust side actually returns when the
-    // parent directory is missing (`ops.rs:175`, `REASON_CARD_DESTINATION_NOT_WRITABLE`).
+    // A 导出成功，B 因 Rust 侧在以下情形实际返回的原因被拒绝：
+    // 父目录缺失（`ops.rs:175`、`REASON_CARD_DESTINATION_NOT_WRITABLE`）。
     await flush();
     host.resolveNext[0](report(host.calls[0]));
     await flush();
@@ -206,7 +206,7 @@ describe('runCardBatchExport', () => {
       details: { reason: 'card-destination-not-writable' },
     });
     await flush();
-    // C still runs: a refusal is one entry, not the end of the batch.
+    // C 仍然运行：一次拒绝只是一条记录，不是批次的终点。
     expect(host.calls.map((call) => call.cardId)).toEqual(['A', 'B', 'C']);
 
     host.resolveNext[2](report(host.calls[2]));
@@ -226,8 +226,8 @@ describe('runCardBatchExport', () => {
       throw new Error('the second entry must be the failure');
     }
     expect(failed.cardId).toBe('B');
-    // The frozen reason word reaches the reader as the catalog's Chinese line, and
-    // the word itself stays greppable in the title.
+    // 冻结的原因词以目录的中文行到达读者，
+    // 而这个词本身仍可在标题里被 grep 到。
     expect(failed.failure.explanation).toBe('卡片写入目标不可写');
     expect(failed.failure.title).toContain('card-destination-not-writable');
   });
@@ -266,7 +266,7 @@ describe('runCardBatchExport', () => {
 
     expect(batchSummaryText(outcome)).toBe('共 1 张，成功导出 1 张。');
     expect(failedCardLabels(outcome)).toEqual([]);
-    // `created: false` is the host's idempotent re-verification, not a silent success.
+    // `created: false` 是 host 的幂等复核，不是无声的成功。
     const entry = outcome.entries[0];
     expect(entry.kind === 'exported' && entry.created).toBe(false);
   });

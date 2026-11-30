@@ -1,40 +1,40 @@
-//! Diagnostics: process sampling, counters, the recent-error ring and the `.wcdiag` package
-//! (CAP-114 / CAP-115).
+//! 诊断：进程采样、计数器、近期错误环与 `.wcdiag` 包
+//! （CAP-114 / CAP-115）。
 //!
-//! # What lives here, and why it is one module
+//! # 这里有什么，以及为什么它是一个模块
 //!
-//! Three frozen seams of the release contract meet in this module:
+//! 发布契约的三个冻结接缝在此汇合：
 //!
-//! * [`sample`] — §4.3: resident set size, handle count, thread count and cumulative CPU
-//!   time, plus the explicit [`DiagnosticsSession`] that is the only thing allowed to
-//!   turn cumulative CPU time into a percentage. It reads no wall clock.
-//! * [`metrics`] — §4.4: the eight counters, as `AtomicU64`s, plus the reproducible
-//!   [`MetricsSnapshot`] the error panel renders. Latency histograms are deliberately
-//!   impossible to express here.
-//! * [`errors`] — §4.4: the last twenty errors that were actually surfaced, so the panel
-//!   cannot invent a second error source.
-//! * [`redact`] — §4.3: the one redaction authority. Nothing in this module redacts at
-//!   insertion time; every outbound byte goes through [`Redactor::redact`] once, at
+//! * [`sample`]——§4.3：常驻内存集大小、句柄数、线程数与累计 CPU
+//!   时间，加上显式的 [`DiagnosticsSession`]，它是唯一被允许
+//!   把累计 CPU 时间变成百分比的东西。它不读墙钟。
+//! * [`metrics`]——§4.4：八个计数器，以 `AtomicU64` 表示，加上错误面板所渲染的
+//!   可复现 [`MetricsSnapshot`]。延迟直方图在这里被刻意
+//!   设计成无法表达。
+//! * [`errors`]——§4.4：最后二十条确实浮现过的错误，因此面板
+//!   不可能发明第二个错误来源。
+//! * [`redact`]——§4.3：唯一的脱敏权威。本模块中没有任何东西在
+//!   插入时脱敏；每一条出站字节都在导出时经过 [`Redactor::redact`]
 //!   export.
 //!
-//! Three seams were added by JOB-0030 on top of that base:
+//! 在这层基础之上，JOB-0030 追加了三个接缝：
 //!
-//! * [`switch`] — `diagnostics.enabled`: the gate production code counts through. Off means
-//!   [`record`] is a no-op and [`package::export_diagnostics`] refuses with a stable reason;
-//!   the error ring keeps working, because a fault is evidence the user asked for by
-//!   reporting it.
-//! * [`ops`] — six lifecycle counters (`world.list`, `world.open`, `projection.query`,
-//!   `world.export`, `world.import`, `narrative.query`). They are a separate closed set
-//!   because the §4.4 metric set is frozen at eight and none of those eight can say "the
-//!   user pressed export".
-//! * [`package`] — the `.wcdiag` package: one `diagnostics.json` payload plus a
-//!   `manifest.json` with per-file digests and no timestamp anywhere.
+//! * [`switch`]——`diagnostics.enabled`：生产代码借以计数的门禁。关闭意味着
+//!   [`record`] 是空操作，且 [`package::export_diagnostics`] 以稳定原因拒绝；
+//!   错误环继续工作，因为一次故障是用户通过上报它所要的
+//!   上报它所要的证据。
+//! * [`ops`]——六个生命周期计数器（`world.list`、`world.open`、`projection.query`、
+//!   `world.export`、`world.import`、`narrative.query`）。它们是独立的闭集，
+//!   因为 §4.4 的指标集冻结在八个，而那八个中没有一个能说「用户按了
+//!   导出」。
+//! * [`package`]——`.wcdiag` 包：一个 `diagnostics.json` payload 加一个
+//!   `manifest.json`，后者带逐文件 digest，且任何地方都没有时间戳。
 //!
-//! # Why the exports are re-exported at the module root
+//! # 为什么这些导出在模块根部被再导出
 //!
-//! The host command layer (`studio-host`) and the UI contract generator both spell these
-//! types; a single stable path (`app_api::diagnostics::ProcessSample`) keeps the host from
-//! reaching into a submodule that is free to be reorganized.
+//! 宿主命令层（`studio-host`）与 UI 契约生成器都拼写这些
+//! 类型；一条稳定的路径（`app_api::diagnostics::ProcessSample`）让宿主不必
+//! 伸进一个随时可被重组的子模块。
 
 pub mod errors;
 pub mod metrics;
@@ -75,10 +75,10 @@ mod tests {
 
     #[test]
     fn every_public_type_is_reachable_from_the_module_root() {
-        // One compile-time assertion per exported type: if a re-export disappears, this
-        // stops compiling, which is a louder failure than a runtime miss. A generic sink
-        // keeps the check from needing either a seventeen-element tuple (which trips
-        // `clippy::type_complexity`) or seventeen arguments (`too_many_arguments`).
+        // 每个导出类型一条编译期断言：如果一个再导出消失，这里
+        // 就不再编译，这比运行期漏掉更响亮。一个泛型 sink
+        // 让该检查既不需要一个十七元素的元组（会触发
+        // `clippy::type_complexity`），也不需要十七个参数（`too_many_arguments`）。
         fn assert_type<T>(_: T) {}
 
         let sample: ProcessSample = sample_process();

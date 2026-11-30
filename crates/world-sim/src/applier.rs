@@ -1,29 +1,29 @@
-//! Validation-first application of a [`ChangeSet`] to the world state.
+//! 对 [`ChangeSet`] 做校验先行的应用，落进世界状态。
 //!
-//! [`apply`] has two phases and they never interleave:
+//! [`apply`] 有两个阶段，它们从不交错：
 //!
-//! 1. **Plan** — the whole change set is validated against the current state and the
-//!    landing order is computed. This phase cannot mutate the state.
-//! 2. **Land** — the mutations are written in the fixed order
+//! 1. **Plan** —— 整个 change set 拿当前状态校验，并
+//!    计算落地顺序。此阶段不能改动状态。
+//! 2. **Land** —— 按固定顺序写入 mutation
 //!    `(stage, system_id, aggregate_kind, entity_id, mutation_sequence)`.
 //!
-//! If any mutation fails validation, [`apply`] returns an error and the state is
-//! byte-identical to what it was on entry: a rejected tick leaves no partial facts
-//! behind. That property is what makes "the tick either commits or it does not" true for
-//! the whole kernel, not just per system.
+//! 若任何 mutation 校验失败，[`apply`] 返回错误，状态与
+//! 进入时逐字节相同：被拒的 tick 不留任何部分事实。
+//! 正是这一性质让"tick 要么提交要么不提交"对整个
+//! 整个内核，而不只是对单个系统成立。
 //!
-//! Within one change set a field may be written once. Writing the same field of the same
-//! entity twice is a [`ApplyError::DuplicateWrite`] rather than "last write wins", because
-//! silent overwrites are how non-deterministic systems hide.
+//! 在一个 change set 中，一个字段只能写一次。对同一实体的同一字段
+//! 写两次会得到 [`ApplyError::DuplicateWrite`]，而不是"后写胜出"，因为
+//! 静默覆盖正是不确定系统藏身之处。
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use world_domain::{BasisPoints, EntityId, EntityKind, Grams, Money, Stage, SystemId, Tick};
 
-/// How far ahead an anchor may be filed, in ticks: one world year plus its grace.
+/// anchor 最多可以提前登记多少 tick：一个世界年另加宽限。
 ///
-/// An anchor that applies further out than this would be invisible to every reader and
-/// would only grow the map. The bound is checked by `validate`, not by a comment.
+/// 比这更远的 anchor 对任何读者都不可见，
+/// 只会让地图变大。该边界由 `validate` 检查，不是靠注释。
 pub const ANCHOR_WINDOW_TICKS: u64 = 4 * 400 * 24;
 
 use crate::change::{ChangeSet, world_aggregate};
@@ -33,28 +33,28 @@ use crate::event;
 use crate::society::{CivilizationStage, Faction};
 use crate::state::{Being, Market, WorldState};
 
-/// Minimum accepted value of a basis-point field (`0` = no hunger, no energy).
+/// 基点字段可接受的最小值（`0` = 不饥饿、无能量）。
 const BASIS_POINTS_MIN: i64 = 0;
 
-/// Longest human-readable name a faction or a being may carry, in UTF-8 bytes.
+/// 一个派系或一个 being 可携带的最长人类可读名，以 UTF-8 字节计。
 ///
-/// Bounded so a name cannot be used as an unbounded payload: the state is serialised and
-/// cloned once per tick, and the narrative id is derived from it.
+/// 加以限制，使名字不能被当作无界 payload：状态每 tick 都要序列化和
+/// 克隆一次，而叙事 id 由它派生。
 const NAME_MAX_BYTES: usize = 64;
 
-/// Context the kernel must supply when applying a change set.
+/// 内核在应用 change set 时必须提供的上下文。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ApplyContext {
-    /// The tick being simulated. Must equal [`crate::state::WorldMeta::tick`].
+    /// 正在模拟的 tick。必须等于 [`crate::state::WorldMeta::tick`]。
     pub tick: Tick,
-    /// The system whose change set this is.
+    /// 该 change set 所属的 system。
     pub system_id: SystemId,
-    /// The stage the system runs in, used as the primary commit-order key.
+    /// 该 system 运行的阶段，用作主要的提交顺序键。
     pub stage: Stage,
 }
 
 impl ApplyContext {
-    /// Creates an application context.
+    /// 创建一个应用上下文。
     #[must_use]
     pub const fn new(tick: Tick, system_id: SystemId, stage: Stage) -> Self {
         Self {
@@ -65,21 +65,21 @@ impl ApplyContext {
     }
 }
 
-/// What one successful application did.
+/// 一次成功应用做了什么。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ApplyReport {
-    /// Mutations landed, including the caller's own `SetLastRun`.
+    /// 已落地的 mutation，含调用方自己的 `SetLastRun`。
     pub applied: usize,
-    /// Events appended to the narrative.
+    /// 追加到叙事的 event。
     pub events_appended: usize,
 }
 
-/// Validates and lands `changes` against `state`.
+/// 拿 `state` 校验并落地 `changes`。
 ///
 /// # Errors
 ///
-/// Returns the first [`ApplyError`] the plan phase finds. The state is not modified in
-/// that case: validation always completes before the first write.
+/// 返回 plan 阶段发现的第一个 [`ApplyError`]。该情形下状态不被改动：
+/// 校验总在第一次写入之前完成。
 pub fn apply(
     state: &mut WorldState,
     changes: &ChangeSet,
@@ -87,10 +87,10 @@ pub fn apply(
 ) -> Result<ApplyReport, ApplyError> {
     let order = plan(state, changes, ctx)?;
 
-    // `refresh_mood` asks how crowded the being's location is, and the uncached answer is an
-    // O(beings) scan. A change set that refreshes a thousand moods would therefore rescan the
-    // world a thousand times. The index is built once and dropped the moment a mutation lands
-    // that can move or kill a being, so a refresh never reads a stale crowd.
+    // `refresh_mood` 会询问该 being 所在地点有多拥挤，未缓存的答案是
+    // 一次 O(beings) 扫描。刷新一千次 mood 的 change set 因此会把世界重扫
+    // 一千次。索引只构建一次，并在任何可能移动或杀死 being 的 mutation
+    // 落地时立即丢弃，所以刷新永远读不到过时的人群。
     let mut crowd: Option<crate::cognition::Crowd> = None;
 
     let mut report = ApplyReport::default();
@@ -105,7 +105,7 @@ pub fn apply(
     Ok(report)
 }
 
-/// Validates every mutation and returns the landing order as indices into `changes`.
+/// 校验每个 mutation，并把落地顺序作为 `changes` 的索引返回。
 fn plan(
     state: &WorldState,
     changes: &ChangeSet,
@@ -132,19 +132,19 @@ fn plan(
         )
     });
 
-    // The duplicate check below used a `Vec::contains`, which is O(k) per mutation and
-    // therefore O(k^2) for a change set of k mutations — a thousand-being cognition tick
-    // proposes two to three thousand, so the scan dominated `apply`. A set makes each check
-    // O(log k). The rejection is unchanged: the same key, detected at the same mutation,
-    // because the scan order over `order` is untouched.
+    // 下面的重复检查曾用 `Vec::contains`，每个 mutation 是 O(k)，
+    // 因而 k 个 mutation 的 change set 是 O(k^2) —— 一千个 being 的认知 tick
+    // 会提出两到三千个，所以扫描压过了 `apply`。改用集合让每次检查
+    // 降到 O(log k)。拒绝行为不变：同一键、在同一 mutation 处发现，
+    // 因为对 `order` 的扫描顺序未变。
     // 第四维之后还有一维 `discriminator`：`SetSoilWater` 的 1,000 格共用一个字段名，
     // 靠格号区分（见 `Mutation::discriminator`）。其余变体返回 `None`，键与以前逐位相同。
     let mut written: BTreeSet<(u8, &'static str, u128, &'static str, Option<u32>)> =
         BTreeSet::new();
-    // Births are the one aggregate this pass creates rather than updates, so validation needs
-    // to know how many it has already approved: the k-th birth of the change set must carry
-    // `being_id_after(state, k)`. The offset is local to this call and dies with it, and it is
-    // still derived from state — the caller cannot choose an id, only take the next ones in
+    // 出生是本趟唯一创建而非更新的聚合，所以校验需要
+    // 知道已批准了多少个：change set 的第 k 次出生必须携带
+    // `being_id_after(state, k)`。offset 是本次调用的局部量，用完即灭，且
+    // 仍从 state 派生 —— 调用方不能选 id，只能按顺序取接下来的。
     // order.
     // 出生、物种、地块、建筑、田块都是「本 pass 创建而不是更新」的聚合：第 k 个必须带
     // `*_id_after(state, k)`，所以调用方只能按顺序取下一个号，不能自己挑。五个计数器装进
@@ -157,11 +157,11 @@ fn plan(
         if let Some(subject) = mutation.subject()
             && writes_one_field(mutation)
         {
-            // The field is part of the key because one aggregate can hold several
-            // independently writable fields of the same family: a market has one ledger per
-            // good, so grain and meal stock of one location must not collide. For the eight
-            // pre-existing variants the ordinal already names exactly one field, so widening
-            // the key cannot reject a change set it used to accept.
+            // 字段是键的一部分，因为一个聚合可以持有同一族的多个
+            // 可独立写入的字段：一个市场每种商品一本账，所以同一地点的
+            // 谷物和餐食库存不能相撞。对八个
+            // 既有变体，序数本就恰好命名一个字段，所以放宽
+            // 因此扩充键不会拒绝它过去能接受的变更集。
             let key = (
                 mutation.ordinal(),
                 mutation.aggregate_kind(),
@@ -169,8 +169,8 @@ fn plan(
                 mutation.field(),
                 mutation.discriminator(),
             );
-            // `insert` reports whether the key was new, so it is the duplicate check and the
-            // recording in one lookup rather than a `contains` followed by a `push`.
+            // `insert` 会报告键是否为新，所以它用一次查找同时完成重复检查和
+            // 记录，而不是先 `contains` 再 `push`。
             if !written.insert(key) {
                 return Err(ApplyError::DuplicateWrite {
                     aggregate: mutation.aggregate_kind(),
@@ -184,10 +184,10 @@ fn plan(
     Ok(order)
 }
 
-/// Returns `true` when the mutation overwrites a single field of one aggregate.
+/// mutation 覆盖一个聚合的单个字段时返回 `true`。
 ///
-/// `AppendEvent` grows a list instead of overwriting a value, and `SetLastRun` is
-/// idempotent, so neither participates in duplicate-write detection.
+/// `AppendEvent` 增长列表而不是覆盖值，`SetLastRun` 是
+/// 幂等的，所以两者都不参与重复写检测。
 fn writes_one_field(mutation: &crate::change::Mutation) -> bool {
     !matches!(
         mutation,
@@ -212,11 +212,11 @@ struct Planned {
     vehicles: u64,
 }
 
-/// Validates one mutation against the pre-tick state.
+/// 拿 pre-tick 状态校验一个 mutation。
 ///
-/// `planned.births` counts the `AddBeing` mutations this change set has already approved; the
-/// k-th one must carry [`crate::society::being_id_after`]`(state, k)`, which is exactly
-/// [`crate::society::next_being_id`] for the first (and for a single) birth.
+/// `planned.births` 计本 change set 已批准的 `AddBeing` 数；第 k 个
+/// 必须携带 [`crate::society::being_id_after`]`(state, k)`，对第一个（也即唯一一个）出生
+/// 这恰好就是 [`crate::society::next_being_id`]。
 fn validate(
     state: &WorldState,
     mutation: &crate::change::Mutation,
@@ -287,23 +287,27 @@ fn validate(
             Ok(())
         }
         Mutation::SetBeingIntent { id, .. } => {
-            // The channel check comes first: a plain system emitting this mutation is a
-            // structural violation (intent is an input, not a fact a simulation may invent),
-            // so it must be reported as such even when the subject is also unknown. The
-            // error variant is `UnexpectedSystem`, whose `Display` still talks about
-            // recording a run for a system; it is the closest existing shape and the error
-            // enum lives outside this crate's writable set.
+            // 通道检查排在最前：一个普通 system 发出此 mutation 是
+            // 结构性违规（intent 是输入，不是模拟可以凭空发明的事实），
+            // 所以即使主语也未知，也必须按此报告。用的是
+            // `UnexpectedSystem` 错误变体，它的 `Display` 仍在说
+            // 记录一次运行；这是现有最接近的形态，而该错误
+            // 枚举位于本 crate 的可写集合之外。
             //
-            // Two channels are allowed, and only two:
+            // 只允许两个通道，且仅两个：
             //
-            // * the proposal intake lands what `world-ai` proposed for a being;
-            // * the cognition system fills in for every being the model did not speak for,
-            //   so a world with no model still moves.
+            // * proposal 入口落地 `world-ai` 为某个 being 提出的内容；
+            // * cognition system 为模型没有代言的每个 being 补齐，
+            //   所以没有模型的世界仍在前进；
+            // * 玩家命令通道落地操作者在 Studio 里明确下达的指令（R31）。
             //
-            // Any other author is still refused. Which of the two wrote first this tick is
-            // recorded by `land`, not decided here.
+            // 任何其他作者仍被拒绝。本 tick 两个通道谁先写，由 `land` 记录，
+            // 不在这里决定。
             let author = ctx.system_id;
-            if author != crate::proposal::SYSTEM_PROPOSAL_INTAKE && author != SYSTEM_COGNITION {
+            if author != crate::proposal::SYSTEM_PROPOSAL_INTAKE
+                && author != SYSTEM_COGNITION
+                && author != crate::command::SYSTEM_PLAYER_COMMAND
+            {
                 return Err(ApplyError::UnexpectedSystem {
                     expected: crate::proposal::SYSTEM_PROPOSAL_INTAKE,
                     found: author,
@@ -389,9 +393,9 @@ fn validate(
                     field: "faction",
                 });
             }
-            // A faction is founded now or in the past, never in the future: `founded_tick` is
-            // narrative history, and a system that backdates it further than the tick it runs
-            // in is inventing a past the world never lived through.
+            // 派系现在或过去创立，永不在未来：`founded_tick` 是
+            // 叙事历史，把它倒推到运行 tick 之前的 system 是在
+            // 凭空发明一个世界从未经历过的过去。
             let founded = founded_tick.get();
             if founded > ctx.tick.get() {
                 return Err(ApplyError::ValueOutOfRange {
@@ -416,9 +420,9 @@ fn validate(
             require_basis_points("faction", *id, "strength", *strength)
         }
         Mutation::SetCivilizationStage { stage } => {
-            // The stage is a one-way ratchet: equal or lower is a violation, not an
-            // idempotent no-op, because silently accepting a regression would make the
-            // "civilizations never go backwards" invariant unfalsifiable.
+            // 阶段是单向棘轮：相等或更低是违规，而不是
+            // 幂等空操作，因为静默接受回退会让
+            // “文明从不倒退”这一不变量无法被证伪。
             let current = state.civilization.stage;
             if stage.ordinal() <= current.ordinal() {
                 return Err(ApplyError::ValueOutOfRange {
@@ -440,9 +444,9 @@ fn validate(
                     field: "tech",
                 });
             }
-            // The ladder is cumulative: a rung is only reachable when every rung below it has
-            // been discovered. With a prefix discovered, the only legal next ordinal is
-            // `discovered.len()`, which is what the error range reports.
+            // 阶梯是累积的：一级只有在它下方的每一级
+            // 都已发现时才可达。已有前缀被发现时，唯一合法的下一个序数是
+            // `discovered.len()`，这正是错误范围所报告的。
             if tech
                 .prerequisites()
                 .iter()
@@ -467,9 +471,9 @@ fn validate(
             energy,
         } => {
             require_entity_kind("being", *id, EntityKind::Being, "kind")?;
-            // §4.7.1 (revision 2): the id is not the caller's to choose. It must be exactly the
-            // next id this world would issue, counting the births this change set has already
-            // approved — validation sees the pre-tick state, never the post-landing one.
+            // §4.7.1（修订 2）：id 不由调用方选择。它必须恰好是
+            // 该世界会发放的下一个 id，计入本 change set 已批准的
+            // 出生 —— 校验看到的是 pre-tick 状态，永远不是落地后的状态。
             let expected = crate::society::being_id_after(state, planned.births);
             if *id != expected {
                 let value = i64::try_from(id.counter()).unwrap_or(i64::MAX);
@@ -548,6 +552,15 @@ fn validate(
                 ("abstracted_ml_year", value.abstracted_ml_year.len()),
                 ("to_channel_ml_year", value.to_channel_ml_year.len()),
                 ("lost_ml_year", value.lost_ml_year.len()),
+                ("transferred_in_ml_day", value.transferred_in_ml_day.len()),
+                ("transferred_out_ml_day", value.transferred_out_ml_day.len()),
+                ("transfer_lost_ml_day", value.transfer_lost_ml_day.len()),
+                ("transferred_in_ml_year", value.transferred_in_ml_year.len()),
+                (
+                    "transferred_out_ml_year",
+                    value.transferred_out_ml_year.len(),
+                ),
+                ("transfer_lost_ml_year", value.transfer_lost_ml_year.len()),
             ] {
                 if length != blocks {
                     return Err(ApplyError::ValueOutOfRange {
@@ -607,9 +620,9 @@ fn validate(
             Ok(())
         }
         Mutation::SetBiomass { species, value } => {
-            // Only a species that is on the roster has a ledger entry to write. Writing biomass
-            // for an unknown id would invent a ghost species that no roster lists and no view can
-            // explain, so it is an unknown entity rather than an implicit insertion.
+            // 只有在名册上的物种才有可写的账目条目。为未知 id 写生物量
+            // 会发明一个没有名册列出、没有视图能解释的幽灵物种，
+            // 所以它是未知实体，而不是隐式插入。
             if !crate::nature::ecology::is_known_species(state, *species) {
                 return Err(ApplyError::UnknownEntity {
                     aggregate: "ecology",
@@ -617,6 +630,86 @@ fn validate(
                 });
             }
             require_non_negative_grams("ecology", *species, "biomass", *value)
+        }
+        Mutation::SetCohorts {
+            species,
+            juvenile,
+            adult,
+            elder,
+        } => {
+            // 与 `SetBiomass` 同一个存在性理由：只有名册上的物种才有细分可写。
+            // 校验看到的是 pre-tick 状态，所以同一条通路刚发放的新物种也要认——
+            // `AddSpecies` 的 id 必须精确等于 `species_id_after(state, k)`，于是
+            // 「本批计划过的前 `planned.species` 个 id」就是全部的合法新生。
+            let born_in_batch = (0..planned.species)
+                .any(|k| crate::nature::ecology::species_id_after(state, k) == *species);
+            if !born_in_batch && !crate::nature::ecology::is_known_species(state, *species) {
+                return Err(ApplyError::UnknownEntity {
+                    aggregate: "ecology",
+                    id: *species,
+                });
+            }
+            require_non_negative_grams("ecology", *species, "juvenile", *juvenile)?;
+            require_non_negative_grams("ecology", *species, "adult", *adult)?;
+            require_non_negative_grams("ecology", *species, "elder", *elder)
+        }
+        Mutation::SetSuccession {
+            region,
+            maturity_bp,
+        } => {
+            if !state.physical.regions.contains_key(region) {
+                return Err(ApplyError::UnknownEntity {
+                    aggregate: "region",
+                    id: *region,
+                });
+            }
+            if !(0..=10_000).contains(maturity_bp) {
+                return Err(ApplyError::ValueOutOfRange {
+                    aggregate: "region",
+                    id: *region,
+                    field: "succession",
+                    value: i64::from(*maturity_bp),
+                    min: 0,
+                    max: 10_000,
+                });
+            }
+            Ok(())
+        }
+        Mutation::SetPolityStanding {
+            legitimacy_bp,
+            tax_compliance_bp,
+            unrest_bp,
+        } => {
+            for (field, value) in [
+                ("legitimacy_bp", legitimacy_bp),
+                ("tax_compliance_bp", tax_compliance_bp),
+                ("unrest_bp", unrest_bp),
+            ] {
+                if *value > 10_000 {
+                    return Err(ApplyError::ValueOutOfRange {
+                        aggregate: "polity",
+                        id: world_aggregate(),
+                        field,
+                        value: i64::from(*value),
+                        min: 0,
+                        max: 10_000,
+                    });
+                }
+            }
+            Ok(())
+        }
+        Mutation::SetTreasuryAtLastDay { amount } => {
+            if amount.get() < 0 {
+                return Err(ApplyError::ValueOutOfRange {
+                    aggregate: "polity",
+                    id: world_aggregate(),
+                    field: "treasury_at_last_day",
+                    value: amount.get(),
+                    min: 0,
+                    max: i64::MAX,
+                });
+            }
+            Ok(())
         }
         Mutation::SetRegionCapacity { id, food_capacity } => {
             if !state.physical.regions.contains_key(id) {
@@ -648,9 +741,9 @@ fn validate(
             biomass,
         } => {
             require_entity_kind("ecology", *id, EntityKind::CreatureSpecies, "kind")?;
-            // The id is not the caller's to choose, exactly as with `AddBeing`: it must be the
-            // next id this world would issue, counting the species this change set has already
-            // approved. Validation sees the pre-tick state, never the post-landing one.
+            // id 不由调用方选择，与 `AddBeing` 完全一样：它必须是
+            // 该世界会发放的下一个 id，计入本 change set 已批准的
+            // 物种。校验看到的是 pre-tick 状态，永远不是落地后的状态。
             let expected = crate::nature::ecology::species_id_after(state, planned.species);
             if *id != expected {
                 let value = i64::try_from(id.counter()).unwrap_or(i64::MAX);
@@ -693,9 +786,9 @@ fn validate(
         } => {
             require_being(state, *being)?;
             require_being_alive(state, *being)?;
-            // An anchor filed for a tick already decided would rewrite history, so the window
-            // is open-only. The window is also bounded: an anchor that applies ten years from
-            // now changes nothing a reader can see.
+            // 为已决定的 tick 登记 anchor 会改写历史，所以窗口
+            // 只对未决定的 tick 开放。窗口也是有界的：从今往后十年才生效的
+            // 现在才生效的锚点，改不动任何读者能看见的东西。
             if *tick < ctx.tick {
                 return Err(ApplyError::ValueOutOfRange {
                     aggregate: "being",
@@ -1045,6 +1138,204 @@ fn validate(
         Mutation::SetBeingSkill { id, skill_bp } => {
             require_being(state, *id)?;
             require_basis_points("being", *id, "skill_bp", *skill_bp)
+        }
+        Mutation::SetBeingBirth { id, record } => {
+            require_being_or_planned_birth(state, *id, planned)?;
+            if state.society.births.contains_key(id) {
+                return Err(ApplyError::DuplicateWrite {
+                    aggregate: "being",
+                    id: *id,
+                    field: "birth",
+                });
+            }
+            for parent in [record.father, record.mother].into_iter().flatten() {
+                require_being(state, parent)?;
+            }
+            Ok(())
+        }
+        Mutation::AddMarriage { id, first, second } => {
+            if first >= second {
+                return Err(ApplyError::ValueOutOfRange {
+                    aggregate: "society",
+                    id: *first,
+                    field: "marriage_order",
+                    value: i64::try_from(first.raw()).unwrap_or(i64::MAX),
+                    min: 0,
+                    max: i64::try_from(second.raw()).unwrap_or(i64::MAX) - 1,
+                });
+            }
+            if state.society.marriages.contains_key(id) {
+                return Err(ApplyError::DuplicateWrite {
+                    aggregate: "society",
+                    id: *first,
+                    field: "marriage",
+                });
+            }
+            for spouse in [first, second] {
+                require_being(state, *spouse)?;
+                if crate::family::spouse_of(state, *spouse).is_some() {
+                    return Err(ApplyError::DuplicateWrite {
+                        aggregate: "society",
+                        id: *spouse,
+                        field: "marriage",
+                    });
+                }
+                if !state.society.births.contains_key(spouse) {
+                    return Err(ApplyError::DanglingReference {
+                        aggregate: "society",
+                        id: *first,
+                        field: "birth_sex",
+                        target: *spouse,
+                    });
+                }
+            }
+            let first_sex = state.society.births.get(first).map(|record| record.sex);
+            let second_sex = state.society.births.get(second).map(|record| record.sex);
+            if first_sex.is_none() || first_sex == second_sex {
+                return Err(ApplyError::DanglingReference {
+                    aggregate: "society",
+                    id: *first,
+                    field: "opposite_sex",
+                    target: *second,
+                });
+            }
+            Ok(())
+        }
+        Mutation::EndMarriage { id } => {
+            let active = state
+                .society
+                .marriages
+                .get(id)
+                .is_some_and(|marriage| marriage.is_active());
+            if !active {
+                return Err(ApplyError::InvalidEvent {
+                    detail: format!("marriage {id} is not active"),
+                });
+            }
+            Ok(())
+        }
+        Mutation::SetGuardian { ward, guardian } => {
+            require_being(state, *ward)?;
+            if let Some(guardian) = guardian {
+                require_being(state, *guardian)?;
+                if ward == guardian {
+                    return Err(ApplyError::DanglingReference {
+                        aggregate: "society",
+                        id: *ward,
+                        field: "guardian",
+                        target: *guardian,
+                    });
+                }
+                let Some(age) = crate::family::age_years(state, *ward) else {
+                    return Err(ApplyError::DanglingReference {
+                        aggregate: "society",
+                        id: *ward,
+                        field: "guardian_birth",
+                        target: *ward,
+                    });
+                };
+                if age >= crate::family::ADULT_FROM_YEARS {
+                    return Err(ApplyError::ValueOutOfRange {
+                        aggregate: "society",
+                        id: *ward,
+                        field: "guardian_age",
+                        value: i64::from(age),
+                        min: 0,
+                        max: i64::from(crate::family::ADULT_FROM_YEARS) - 1,
+                    });
+                }
+                let ward_house = crate::family::household_of(state, *ward);
+                let guardian_house = crate::family::household_of(state, *guardian);
+                if ward_house.is_none()
+                    || guardian_house.is_none()
+                    || ward_house.map(|household| household.id)
+                        != guardian_house.map(|household| household.id)
+                {
+                    return Err(ApplyError::DanglingReference {
+                        aggregate: "society",
+                        id: *ward,
+                        field: "guardian_household",
+                        target: *guardian,
+                    });
+                }
+            }
+            Ok(())
+        }
+        Mutation::SetCivilLaw { law } => {
+            // 法律要么整条合法，要么整条拒绝；这里再跑一次校验，挡住绕过命令层的写入。
+            law.validate()
+                .map_err(|defect| ApplyError::CivilLawOutOfRange {
+                    field: defect.field,
+                    value: defect.value,
+                })?;
+            Ok(())
+        }
+        Mutation::SetOpinion {
+            region,
+            trust_bp,
+            rumor_bp,
+            distortion_bp,
+        } => {
+            if !state.physical.regions.contains_key(region) {
+                return Err(ApplyError::UnknownEntity {
+                    aggregate: "region",
+                    id: *region,
+                });
+            }
+            for (field, value) in [
+                ("trust_bp", trust_bp),
+                ("rumor_bp", rumor_bp),
+                ("distortion_bp", distortion_bp),
+            ] {
+                if *value > 10_000 {
+                    return Err(ApplyError::ValueOutOfRange {
+                        aggregate: "region",
+                        id: *region,
+                        field,
+                        value: i64::from(*value),
+                        min: 0,
+                        max: 10_000,
+                    });
+                }
+            }
+            Ok(())
+        }
+        Mutation::SetCensorship { region, level_bp } => {
+            if !state.physical.regions.contains_key(region) {
+                return Err(ApplyError::UnknownEntity {
+                    aggregate: "region",
+                    id: *region,
+                });
+            }
+            if *level_bp > 10_000 {
+                return Err(ApplyError::ValueOutOfRange {
+                    aggregate: "region",
+                    id: *region,
+                    field: "censorship_bp",
+                    value: i64::from(*level_bp),
+                    min: 0,
+                    max: 10_000,
+                });
+            }
+            Ok(())
+        }
+        Mutation::SetImmunity { id, until_day } => {
+            require_being_alive(state, *id)?;
+            let today = crate::culture::day_of(state, state.meta.tick);
+            if let Some(until) = until_day
+                && *until <= today
+            {
+                // 免疫只能安排在未来：写入“今天或更早到期”没有意义，通常是调用了错误的日界。
+                return Err(ApplyError::ValueOutOfRange {
+                    aggregate: "being",
+                    id: *id,
+                    field: "immunity_until",
+                    value: i64::from(*until),
+                    min: i64::from(today) + 1,
+                    max: i64::from(u32::MAX),
+                });
+            }
+            Ok(())
         }
         Mutation::SetBeingLife {
             id,
@@ -1751,11 +2042,11 @@ fn validate(
     }
 }
 
-/// Writes one validated mutation. Existence was proven by [`validate`].
+/// 写入一个已校验的 mutation。存在性已由 [`validate`] 证明。
 ///
-/// `crowd` is the location -> living-count index shared across one [`apply`] call; the arms
-/// that can change a location's living count set it to `None` so the next mood refresh
-/// rebuilds it instead of reading a stale crowd.
+/// `crowd` 是一次 [`apply`] 调用内共享的 地点 -> 存活数 索引；
+/// 可能改变某地点存活数的分支把它置为 `None`，让下一次 mood 刷新
+/// 重建索引，而不是读到过时的人群。
 fn land(
     state: &mut WorldState,
     mutation: &crate::change::Mutation,
@@ -1802,31 +2093,31 @@ fn land(
             Ok(())
         }
         Mutation::SetBeingIntent { id, intent } => {
-            // `Being` is deliberately untouched: the intent lives in
-            // `Society::intents`, next to the being rather than inside it. Channel and
-            // subject were proven by `validate`.
+            // `Being` 刻意不动：intent 存于
+            // `Society::intents`，在 being 旁边而不是其内部。通道和
+            // 主体已由 `validate` 证明。
             state.society.intents.insert(*id, *intent);
-            // Record *when*. Both channels land through this arm, so this one write is the
-            // single fact that tells `cognition_system` somebody already spoke for this
-            // being on this tick — whichever of the two spoke. Writing it anywhere else
-            // would let a model proposal be overwritten in the same tick, or leave an expired
-            // intent in place forever.
+            // 记录*何时*。两个通道都经由这一支落地，所以这一次写入
+            // 就是告诉 `cognition_system` 本 tick 已有人为这个
+            // being 发声的唯一事实 —— 无论发声的是两者中的哪一个。写在别处
+            // 会让模型 proposal 在同一 tick 被覆盖，或让一个过期的
+            // intent 永久滞留。
             state.society.intents_decided_at.insert(*id, ctx.tick);
             Ok(())
         }
         Mutation::SetMindGoal { id, goal } => {
-            // Existence and life were proven by `validate`. A being's goal is authored;
-            // its mood is not, which is why the refresh happens here rather than as a
-            // mutation of its own (see `crate::cognition`).
+            // 存在性和生命已由 `validate` 证明。being 的目标是作者设定的；
+            // 它的 mood 不是，这就是刷新发生在这里、而不是作为自己
+            // 的 mutation 的原因（见 `crate::cognition`）。
             state.narrative.minds.entry(*id).or_default().goal = *goal;
             let index = crowd.get_or_insert_with(|| crate::cognition::Crowd::of(state));
             crate::cognition::refresh_mood_with(state, index, *id);
             Ok(())
         }
         Mutation::PushMemory { id, memory } => {
-            // `remember` enforces `MEMORY_CAP` by dropping the oldest recollection, so a
-            // world that runs for ten thousand ticks still holds at most
-            // `MEMORY_CAP` memories per being.
+            // `remember` 通过丢弃最旧的回忆来强制 `MEMORY_CAP`，所以运行
+            // 一万 tick 的世界每个 being 仍至多持有
+            // `MEMORY_CAP` 条记忆。
             state
                 .narrative
                 .minds
@@ -1865,9 +2156,9 @@ fn land(
             Ok(())
         }
         Mutation::AddPolityTreasury { delta } => {
-            // Accumulating, not assigning: the treasury is a running balance and two
-            // collectors may reach it in one tick. Overflow is an error, never a saturating
-            // clamp — money that silently disappears is worse than a refused tick.
+            // 是累加而不是赋值：国库是流动余额，两个征收者
+            // 可能在同 tick 触及它。溢出是错误，绝不是饱和
+            // 钳制——静默消失的钱比被拒绝的 tick 更糟。
             let Some(next) = state.polity.treasury.checked_add(*delta) else {
                 return Err(ApplyError::ValueOutOfRange {
                     aggregate: "polity",
@@ -1921,8 +2212,8 @@ fn land(
             Ok(())
         }
         Mutation::SetCivilizationStage { stage } => {
-            // `stage_since` is the tick the rung was reached, so it moves with the rung and
-            // only when the applier has accepted a strictly higher one.
+            // `stage_since` 是达到该级的 tick，所以它随阶段移动，
+            // 且只在 applier 接受了严格更高一级时移动。
             state.civilization.stage = *stage;
             state.civilization.stage_since = ctx.tick;
             Ok(())
@@ -1938,9 +2229,9 @@ fn land(
             hunger,
             energy,
         } => {
-            // `alive: true` is the only value a birth may take. Nothing here can kill: death
+            // `alive: true` 是出生唯一可取的值。这里没有任何东西能致死：
             // is `Mutation::SetBeingAlive`；needs / aging / war / exploration 四个系统都发它。
-            // A birth adds a living being to a location, so the crowd index is stale after this.
+            // 出生给一个地点增加一个活着的 being，所以之后人群索引已过时。
             *crowd = None;
             state.society.beings.insert(
                 *id,
@@ -1987,10 +2278,58 @@ fn land(
             Ok(())
         }
         Mutation::SetBiomass { species, value } => {
-            // The roster proved the species exists; an entry per species was already maintained
-            // by whoever created it, and inserting here keeps the ledger's key set equal to the
-            // roster's id set.
+            // 名册证明了物种存在；每个物种的条目已由
+            // 创建者维护，在这里插入让账目的键集等于
+            // 名册的 id 集合。
             state.ecology.biomass.insert(*species, *value);
+            Ok(())
+        }
+        Mutation::SetCohorts {
+            species,
+            juvenile,
+            adult,
+            elder,
+        } => {
+            // 名册证明物种存在；三项非负已在 plan 阶段查过。cohorts 只是生物量的
+            // 细分（见 `state::Cohorts` 的文档），所以这里不做「和等于总量」的
+            // 校验——总量由 `SetBiomass` 单独写，细分允许滞后一次通路。
+            state.ecology.cohorts.insert(
+                *species,
+                crate::state::Cohorts {
+                    juvenile: *juvenile,
+                    adult: *adult,
+                    elder: *elder,
+                },
+            );
+            Ok(())
+        }
+        Mutation::SetSuccession {
+            region,
+            maturity_bp,
+        } => {
+            // 区域存在与范围 `0..=10_000` 已在 plan 阶段查过。
+            state.ecology.succession.insert(
+                *region,
+                crate::state::Succession {
+                    maturity_bp: *maturity_bp,
+                },
+            );
+            Ok(())
+        }
+        Mutation::SetPolityStanding {
+            legitimacy_bp,
+            tax_compliance_bp,
+            unrest_bp,
+        } => {
+            // 三个值的 `<= 10_000` 已在 plan 阶段查过。
+            state.polity.legitimacy_bp = *legitimacy_bp;
+            state.polity.tax_compliance_bp = *tax_compliance_bp;
+            state.polity.unrest_bp = *unrest_bp;
+            Ok(())
+        }
+        Mutation::SetTreasuryAtLastDay { amount } => {
+            // 非负已在 plan 阶段查过。
+            state.polity.treasury_at_last_day = *amount;
             Ok(())
         }
         Mutation::SetRegionCapacity { id, food_capacity } => {
@@ -2016,9 +2355,9 @@ fn land(
             };
             location.food_capacity = *food_capacity;
             location.regen_per_tick = *regen_per_tick;
-            // Shrinking a location's capacity must not leave its stock above the ceiling:
-            // `SetFoodStock` promises `0..=capacity`, and a violation here would make that
-            // promise false for every later tick without any system having written a bad value.
+            // 缩小地点的容量不得让它的存量高于上限：
+            // `SetFoodStock` 承诺 `0..=capacity`，这里违反会让该承诺在每个
+            // 此后的 tick 都为假，而没有任何 system 写入过坏值。
             location.food_stock = location
                 .food_stock
                 .min(*food_capacity)
@@ -2045,10 +2384,10 @@ fn land(
             anchor,
             tick,
         } => {
-            // Existence and life were proven by `validate`. The map is keyed by tick so the
-            // cognition layer finds an anchor for the tick it is deciding with one lookup; the
-            // inner vector keeps authoring order, so the first anchor written for a being on a
-            // tick is the one that wins (see `crate::state::Narrative::anchors`).
+            // 存在性和生命已由 `validate` 证明。地图按 tick 作键，所以
+            // 认知层一次查找就能找到它正在决策的 tick 的 anchor；
+            // 内部向量保持撰写顺序，
+            // 因此某 being 在某 tick 写入的第一个锚点即为胜出者（见 `crate::state::Narrative::anchors`）。
             let _ = being;
             state
                 .narrative
@@ -2214,6 +2553,84 @@ fn land(
                 .society
                 .lives
                 .insert(*id, crate::aging::Life::new(*age_days, *lifespan_days));
+            Ok(())
+        }
+        Mutation::SetBeingBirth { id, record } => {
+            state.society.births.insert(*id, *record);
+            crate::birth::enroll_in_household(state, *id, record.household_id);
+            Ok(())
+        }
+        Mutation::AddMarriage { id, first, second } => {
+            state.society.marriages.insert(
+                *id,
+                crate::family::Marriage {
+                    id: *id,
+                    first: *first,
+                    second: *second,
+                    started_tick: state.meta.tick,
+                    ended_tick: None,
+                },
+            );
+            Ok(())
+        }
+        Mutation::EndMarriage { id } => {
+            if let Some(marriage) = state.society.marriages.get_mut(id)
+                && marriage.is_active()
+            {
+                marriage.ended_tick = Some(state.meta.tick);
+            }
+            Ok(())
+        }
+        Mutation::SetGuardian { ward, guardian } => {
+            match guardian {
+                Some(guardian) => {
+                    state.society.guardians.insert(*ward, *guardian);
+                }
+                None => {
+                    state.society.guardians.remove(ward);
+                }
+            }
+            Ok(())
+        }
+        Mutation::SetCivilLaw { law } => {
+            // 整条替换：一次裁决要么全过要么全拒，不留半套法律。
+            state.rules.civil = *law;
+            Ok(())
+        }
+        Mutation::SetOpinion {
+            region,
+            trust_bp,
+            rumor_bp,
+            distortion_bp,
+        } => {
+            state.public_opinion.regions.insert(
+                *region,
+                crate::opinion::Opinion {
+                    trust_bp: *trust_bp,
+                    rumor_bp: *rumor_bp,
+                    distortion_bp: *distortion_bp,
+                },
+            );
+            Ok(())
+        }
+        Mutation::SetCensorship { region, level_bp } => {
+            if *level_bp == 0 {
+                // 归零就删键：空段与「全不审查」是同一个世界，不靠一堆 0 撑字节。
+                state.public_opinion.censorship.remove(region);
+            } else {
+                state.public_opinion.censorship.insert(*region, *level_bp);
+            }
+            Ok(())
+        }
+        Mutation::SetImmunity { id, until_day } => {
+            match until_day {
+                Some(day) => {
+                    state.health.immunity_until.insert(*id, *day);
+                }
+                None => {
+                    state.health.immunity_until.remove(id);
+                }
+            }
             Ok(())
         }
         Mutation::FoundField {
@@ -2418,7 +2835,7 @@ fn land(
     }
 }
 
-/// Runs `write` against the being `id`, or reports it missing.
+/// 对 being `id` 运行 `write`，或报告它缺失。
 fn with_being(
     state: &mut WorldState,
     id: EntityId,
@@ -2456,7 +2873,7 @@ fn require_being_or_planned_birth(
     })
 }
 
-/// Requires that `id` is a being in this state.
+/// 要求 `id` 是本状态中的一个 being。
 fn require_being(state: &WorldState, id: EntityId) -> Result<(), ApplyError> {
     if state.society.beings.contains_key(&id) {
         Ok(())
@@ -2468,16 +2885,16 @@ fn require_being(state: &WorldState, id: EntityId) -> Result<(), ApplyError> {
     }
 }
 
-/// Requires that `id` is a being in this state **and is still alive**.
+/// 要求 `id` 是本状态中的一个 being **且仍然活着**。
 ///
-/// Only the mind writes use this: dying stops a being but never deletes it, so "exists" and
-/// "exists and is alive" are different questions and the mind writes ask the stronger one. A
-/// corpse has no new goal and forms no new memories; its existing ones stay (see
+/// 只有心智写入用它：死亡让 being 停止而从不删除它，所以"存在"和
+/// "存在且活着"是两个不同的问题，心智写入问的是更强的那个。一具
+/// 尸体没有新目标，也不形成新记忆；它已有的记忆保留（见
 /// [`crate::cognition::Mind`]).
 ///
-/// The two refusals stay distinct on purpose: [`ApplyError::UnknownEntity`] means there is no
-/// such row at all, [`ApplyError::NotAlive`] means the row is there but the being is dead. The
-/// map only ever grows (an id is never reissued), so the distinction is observable and worth
+/// 两种拒绝刻意保持区分：[`ApplyError::UnknownEntity`] 表示根本
+/// 没有这样一行，[`ApplyError::NotAlive`] 表示行在但 being 已死。
+/// 地图只增不减（id 永不重发），所以这个区分可观察且值得。
 /// keeping.
 fn require_being_alive(state: &WorldState, id: EntityId) -> Result<(), ApplyError> {
     match state.society.beings.get(&id) {
@@ -2493,7 +2910,7 @@ fn require_being_alive(state: &WorldState, id: EntityId) -> Result<(), ApplyErro
     }
 }
 
-/// Requires that `id` is a parcel in this state (JOB-0096)。
+/// 要求 `id` 是本状态中的一个地块（JOB-0096）。
 fn require_parcel(state: &WorldState, id: EntityId) -> Result<(), ApplyError> {
     if state.material.parcels.contains_key(&id) {
         Ok(())
@@ -2541,7 +2958,7 @@ fn require_vehicle(state: &WorldState, id: EntityId) -> Result<(), ApplyError> {
     }
 }
 
-/// Requires that `id` is a field in this state (JOB-0102).
+/// 要求 `id` 是本状态中的一个 field（JOB-0102）。
 fn require_field(state: &WorldState, id: EntityId) -> Result<(), ApplyError> {
     if state.material.fields.contains_key(&id) {
         Ok(())
@@ -2553,7 +2970,7 @@ fn require_field(state: &WorldState, id: EntityId) -> Result<(), ApplyError> {
     }
 }
 
-/// Requires that `id` is a being or a faction.
+/// 要求 `id` 是一个 being 或一个派系。
 ///
 /// 持有权归谁：人（活人，但允许已死者保留名下的地直到被收回）或派系。别的实体种类——
 /// 地点、物种、事件——不能当地主，否则「谁在收租」这个问题就没有答案。
@@ -2568,7 +2985,7 @@ fn require_being_or_faction(state: &WorldState, id: EntityId) -> Result<(), Appl
     }
 }
 
-/// Requires `value` to be inside `0..=10_000` basis points.
+/// 要求 `value` 在 `0..=10_000` 基点之内。
 fn require_basis_points(
     aggregate: &'static str,
     id: EntityId,
@@ -2589,7 +3006,7 @@ fn require_basis_points(
     Ok(())
 }
 
-/// Requires `value` to be inside `0..=capacity` grams.
+/// 要求 `value` 在 `0..=capacity` 克之内。
 fn require_food_stock(id: EntityId, value: Grams, capacity: Grams) -> Result<(), ApplyError> {
     let value = value.get();
     if value < 0 || value > capacity.get() {
@@ -2605,12 +3022,12 @@ fn require_food_stock(id: EntityId, value: Grams, capacity: Grams) -> Result<(),
     Ok(())
 }
 
-/// Requires `id` to carry `expected` as its [`world_domain::EntityKind`].
+/// 要求 `id` 以 [`world_domain::EntityKind`] 携带 `expected`。
 ///
-/// Ids of the wrong kind are not "unknown entities": the aggregate's namespace is a type, and
-/// a faction id issued as a being (or vice versa) is a caller bug that would only surface much
-/// later as a membership that never matches. The check is reported as a range violation because
-/// [`ApplyError`] has no kind variant and that enum lives outside this crate's writable set.
+/// kind 错的 id 不是"未知实体"：该聚合的命名空间是一个类型，
+/// 以 being 发放的派系 id（或反之）是调用方 bug，只会在很久
+/// 之后以永不匹配的成员关系浮现。该检查报为范围违规，因为
+/// [`ApplyError`] 没有 kind 变体，而那个枚举在本 crate 的可写范围之外。
 fn require_entity_kind(
     aggregate: &'static str,
     id: EntityId,
@@ -2632,7 +3049,7 @@ fn require_entity_kind(
     })
 }
 
-/// Requires a human-readable `name` to be non-empty and at most [`NAME_MAX_BYTES`] long.
+/// 要求人类可读的 `name` 非空，且长度不超过 [`NAME_MAX_BYTES`]。
 fn require_name(
     aggregate: &'static str,
     id: EntityId,
@@ -2653,10 +3070,10 @@ fn require_name(
     Ok(())
 }
 
-/// Requires that `location` exists in `physical.locations`.
+/// 要求 `location` 存在于 `physical.locations`。
 ///
-/// Markets are created on demand when first written, so there is nothing else to check here:
-/// a market cannot exist for a location that does not.
+/// 市场在首次写入时按需创建，所以这里没有别的可查：
+/// 不存在的所在地不会有市场。
 fn require_market_location(state: &WorldState, location: EntityId) -> Result<(), ApplyError> {
     if state.physical.locations.contains_key(&location) {
         Ok(())
@@ -2668,7 +3085,7 @@ fn require_market_location(state: &WorldState, location: EntityId) -> Result<(),
     }
 }
 
-/// Requires `good` to be a code [`crate::economy`] defines.
+/// 要求 `good` 是 [`crate::economy`] 定义的编码。
 fn require_known_good(location: EntityId, good: crate::state::GoodId) -> Result<(), ApplyError> {
     if good.is_known() {
         Ok(())
@@ -2684,7 +3101,7 @@ fn require_known_good(location: EntityId, good: crate::state::GoodId) -> Result<
     }
 }
 
-/// Requires `value` to be a non-negative number of grams.
+/// 要求 `value` 是非负的克数。
 fn require_non_negative_grams(
     aggregate: &'static str,
     id: EntityId,
@@ -2704,7 +3121,7 @@ fn require_non_negative_grams(
     Ok(())
 }
 
-/// Requires `value` to be a non-negative amount of money.
+/// 要求 `value` 是非负的金额。
 fn require_non_negative_money(
     aggregate: &'static str,
     id: EntityId,
@@ -2724,10 +3141,10 @@ fn require_non_negative_money(
     Ok(())
 }
 
-/// Requires that adding `delta` to the treasury cannot overflow.
+/// 要求给国库加上 `delta` 不会溢出。
 ///
-/// Validation runs before any write, so a change set whose deltas sum out of range is refused
-/// whole rather than half-landed: the world either banks all of it or none of it.
+/// 校验在任何写入之前运行，所以增量之和越界的 change set 会被整体
+/// 拒绝而不是半落地：世界要么全部入账，要么一分不记。
 fn require_treasury_delta(state: &WorldState, delta: Money) -> Result<(), ApplyError> {
     let treasury = state.polity.treasury;
     if treasury.checked_add(delta).is_some() {
@@ -2743,7 +3160,7 @@ fn require_treasury_delta(state: &WorldState, delta: Money) -> Result<(), ApplyE
     })
 }
 
-/// Borrows the market of `location`, creating it if this is the first write to it.
+/// 借出 `location` 的市场，若这是首次写入则创建它。
 fn market_mut(state: &mut WorldState, location: EntityId) -> Result<&mut Market, ApplyError> {
     // 新市场的税率取这一世界的规则（JOB-0114）：内容包换了税率，市场就跟着换。
     let tax_bp = state.rules.default_tax_bp;
@@ -2754,7 +3171,7 @@ fn market_mut(state: &mut WorldState, location: EntityId) -> Result<&mut Market,
         .or_insert_with(|| Market::with_tax(location, tax_bp)))
 }
 
-/// Borrows one good's ledger at `location`, creating the market and the ledger as needed.
+/// 借出 `location` 处某一种商品的账目，按需创建市场和账目。
 fn ledger_mut(
     state: &mut WorldState,
     location: EntityId,

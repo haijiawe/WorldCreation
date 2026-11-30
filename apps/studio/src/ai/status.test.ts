@@ -1,24 +1,24 @@
 /**
- * The `AiStatus` decoder is the only place the UI trusts the sidecar's wire shape
- * (JOB-0005 §4.6). These tests pin two things at once:
+ * `AiStatus` 解码器是 UI 信任 sidecar 线上形状的唯一位置
+ * （JOB-0005 §4.6）。这些测试一次钉住两件事：
  *
- * 1. The five decode rules — u64 counters stay decimal strings, u32 counts are
- *    bounded integers, the three `Option`s are present-and-null rather than
- *    omitted, `mode` is one of the frozen five, and an unknown extra key is
- *    tolerated (the sidecar may grow fields additively).
- * 2. The exact field set, sorted, against the §4.6 table. That is also the guard
- *    for the hand-written interface in `ai/status.ts`: when `m3-app-ai` lands and
- *    `AiStatusDto` is generated into `packages/contracts`, swapping the interface
- *    for a re-export must not change what this test sees.
+ * 1. 五条解码规则——u64 计数器保持十进制字符串，u32 计数是
+ *    有界整数，三个 `Option` 是存在且为 null，而不是
+ *    被省略，`mode` 是冻结那五个之一，未知的额外键
+ *    被容忍（sidecar 可能以追加方式长出字段）。
+ * 2. 排序后的精确字段集合，对照 §4.6 的表。它同时也是
+ *    `ai/status.ts` 里手写接口的守卫：当 `m3-app-ai` 落地、
+ *    `AiStatusDto` 被生成进 `packages/contracts` 后，把这个接口换成
+ *    再导出，也不得改变本测试看到的内容。
  *
- * A bad shape must raise `AiDecodeError`, never produce `undefined` that later
- * renders as a blank field.
+ * 一个坏形状必须抛出 `AiDecodeError`，绝不产生 `undefined` 然后
+ * 被渲染成空白字段。
  */
 import { describe, expect, it } from 'vitest';
 
 import { AiDecodeError, isModelUnavailable, modeLabel, parseAiStatus } from './status';
 
-/** A complete, contract-shaped payload. Tests override exactly one field. */
+/** 一份完整且符合契约形态的 payload。测试只覆盖其中一个字段。 */
 const VALID = {
   enabled: true,
   mode: 'ready',
@@ -60,7 +60,7 @@ describe('parseAiStatus / frozen §4.6 shape', () => {
       model_id: 'qwen2.5-7b-instruct',
       last_latency_ms: 412,
     });
-    // 2^53 + 1 would already be wrong as a number; it must survive as text.
+    // 2^53 + 1 作为数字本来就已失真；它必须以文本存活。
     expect(status.proposals_accepted).toBe('9007199254740993');
     expect(typeof status.proposals_accepted).toBe('string');
   });
@@ -95,7 +95,7 @@ describe('parseAiStatus / frozen §4.6 shape', () => {
     expect(() => parseAiStatus(withField('proposals_accepted', 5))).toThrow(
       /proposals_accepted must be a u64 decimal string/,
     );
-    // Same rule for every u64 field, including the dropped-request counter.
+    // 每个 u64 字段同理，包括被丢弃的请求计数器。
     expect(() => parseAiStatus(withField('requests_dropped', 0))).toThrow(AiDecodeError);
     expect(() => parseAiStatus(withField('proposals_expired', '1.5'))).toThrow(AiDecodeError);
     expect(() => parseAiStatus(withField('proposals_rejected', '-1'))).toThrow(AiDecodeError);
@@ -128,7 +128,7 @@ describe('parseAiStatus / frozen §4.6 shape', () => {
     expect(() => parseAiStatus(withField('queued', 1.5))).toThrow(/u32/);
     expect(() => parseAiStatus(withField('in_flight', 4_294_967_296))).toThrow(/u32/);
     expect(() => parseAiStatus(withField('in_flight', '2'))).toThrow(/u32/);
-    // The ceiling itself is legitimate.
+    // 上限本身是合法的。
     expect(parseAiStatus(withField('in_flight', 4_294_967_295)).in_flight).toBe(4_294_967_295);
   });
 
@@ -153,7 +153,7 @@ describe('AI mode helpers', () => {
     expect(isModelUnavailable('no_model')).toBe(true);
     expect(isModelUnavailable('degraded')).toBe(true);
     expect(isModelUnavailable('failing')).toBe(true);
-    // Switched off by the user is not a model failure, and ready is ready.
+    // 被用户关掉不是模型故障，ready 就是 ready。
     expect(isModelUnavailable('disabled')).toBe(false);
     expect(isModelUnavailable('ready')).toBe(false);
   });

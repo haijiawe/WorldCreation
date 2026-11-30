@@ -1,39 +1,34 @@
-//! A small, strict JSON Schema subset for tool inputs.
+//! 面向工具输入的一个小巧而严格的 JSON Schema 子集。
 //!
-//! # Why not a full JSON Schema crate
+//! # 为什么不用完整的 JSON Schema crate
 //!
-//! The dependency freeze leaves no JSON Schema crate, and a full implementation would be far
-//! more code than this slice needs. What is needed is narrower and stricter: validate at
-//! startup that a tool's `schema_json` is a schema this runtime can actually enforce, and
-//! validate each call's arguments against it. Unknown keywords are rejected rather than
-//! ignored — silently ignoring a constraint a tool author believed was enforced is the
-//! dangerous direction to fail in.
+//! 依赖冻结后没有可用的 JSON Schema crate，而完整实现所需的代码远超这一小块的需要。这里需要的
+//! 东西更窄也更严：在启动时校验某个工具的 `schema_json` 确实是本运行时能够执行的 schema，并在
+//! 每次调用时按它校验参数。无法识别的关键字会被拒绝而非忽略——对工具作者以为已被执行的约束
+//! 默不作声地忽略，是最危险的失败方向。
 //!
-//! # Supported keywords
+//! # 支持的关键字
 //!
-//! `type` (string or array of strings), `properties`, `required`, `additionalProperties`
-//! (boolean only), `items`, `enum` (scalar members), `minLength`, `maxLength`, `minimum`,
-//! `maximum`, plus the annotations `$schema`, `title` and `description` (recorded in the text,
-//! not interpreted; nothing is ever fetched over the network).
+//! `type`（字符串或字符串数组）、`properties`、`required`、`additionalProperties`（仅布尔）、
+//! `items`、`enum`（标量成员）、`minLength`、`maxLength`、`minimum`、`maximum`，以及注解
+//! `$schema`、`title` 和 `description`（仅记录在文本中，不做解释；绝不会从网络获取任何东西）。
 //!
-//! # Root shape
+//! # 根结构
 //!
-//! A tool's arguments are named fields, so the root must be an object schema
-//! (`"type": "object"`). That matches `docs/08-security-capabilities.md` §6, which wants an
-//! approval prompt to show "参数摘要和影响范围": anonymous positional arguments have no summary
-//! to show.
+//! 工具的参数都是具名字段，因此根必须是对象 schema（`"type": "object"`）。这与
+//! `docs/08-security-capabilities.md` §6 一致：审批提示要展示"参数摘要和影响范围"，而匿名的
+//! 位置参数根本没有摘要可展示。
 //!
-//! # Ordering guarantee
+//! # 顺序保证
 //!
-//! [`Schema::validate`] recurses over the argument tree in step with the schema. That is safe
-//! only because the runtime calls [`untrusted::check_value`](crate::untrusted::check_value)
-//! first, which bounds the tree depth at 16. Do not call `validate` on unbounded input.
+//! [`Schema::validate`] 会与 schema 同步地递归遍历参数树。这样做之所以安全，仅仅是因为运行时
+//! 会先调用 [`untrusted::check_value`](crate::untrusted::check_value)，把树的深度限制在 16 以内。
+//! 切勿对无界的输入调用 `validate`。
 //!
-//! # Numbers
+//! # 数字
 //!
-//! Comparisons use `f64`, as JSON numbers do. `minimum`/`maximum` are inclusive bounds. An
-//! `integer` type accepts a JSON number whose fractional part is zero, which mirrors how
-//! `serde_json` represents `1.0`.
+//! 比较使用 `f64`，与 JSON 数字一致。`minimum`/`maximum` 是闭区间边界。`integer` 类型会接受
+//! 小数部分为零的 JSON 数字，这对应 `serde_json` 表示 `1.0` 的方式。
 
 use std::collections::BTreeMap;
 
@@ -41,42 +36,42 @@ use serde_json::{Map, Value};
 
 use crate::untrusted::sanitise_key;
 
-/// Maximum nesting depth of a *schema*. Schemas are authored by tool developers, so the bound
-/// is about legibility as much as safety: anything deeper is unreadable in an approval prompt.
+/// *schema* 允许的最大嵌套深度。Schema 由工具开发者编写，所以这个上限既关乎安全，也同样关乎
+/// 可读性：更深的层级在审批提示里根本没法看。
 pub const MAX_SCHEMA_DEPTH: usize = 8;
 
-/// Maximum length of a property name in a schema.
+/// 属性名在 schema 中的最大长度。
 pub const MAX_PROPERTY_NAME_LEN: usize = 64;
 
-/// A schema that passed startup validation.
+/// 已通过启动校验的 schema。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Schema {
-    /// The parsed root. Private: a `Schema` can only come from [`Schema::parse`], so an
-    /// unvalidated tree can never be used as one.
+    /// 解析后的根节点。私有字段：`Schema` 只能由 [`Schema::parse`] 产生，因此未经校验的树
+    /// 永远无法被当作 `Schema` 使用。
     root: NodeSpec,
 }
 
-/// The type names JSON Schema defines and this subset accepts.
+/// JSON Schema 定义、且本子集接受的类型名。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum JsonType {
-    /// A JSON object.
+    /// JSON 对象。
     Object,
-    /// A JSON array.
+    /// JSON 数组。
     Array,
-    /// A JSON string.
+    /// JSON 字符串。
     String,
-    /// A JSON number (integer or fractional).
+    /// JSON 数字（整数或小数）。
     Number,
-    /// A JSON number with no fractional part.
+    /// 没有小数部分的 JSON 数字。
     Integer,
-    /// `true` or `false`.
+    /// `true` 或 `false`。
     Boolean,
-    /// `null`.
+    /// `null`。
     Null,
 }
 
 impl JsonType {
-    /// Parse one type name.
+    /// 解析单个类型名。
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
@@ -91,7 +86,7 @@ impl JsonType {
         }
     }
 
-    /// The JSON Schema spelling.
+    /// JSON Schema 中的写法。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -105,7 +100,7 @@ impl JsonType {
         }
     }
 
-    /// Whether `value` has this type.
+    /// `value` 是否属于此类型。
     #[must_use]
     pub fn matches(self, value: &Value) -> bool {
         match (self, value) {
@@ -125,33 +120,33 @@ impl JsonType {
     }
 }
 
-/// One validated schema node.
+/// 一个已校验的 schema 节点。
 #[derive(Debug, Clone, PartialEq)]
 struct NodeSpec {
-    /// Accepted types; empty means "any type".
+    /// 接受的类型；为空表示"任意类型"。
     types: Vec<JsonType>,
-    /// Permitted values, when `enum` was given.
+    /// 允许的取值，仅在给出 `enum` 时存在。
     enum_values: Vec<Value>,
-    /// Declared properties, in sorted order for deterministic reporting.
+    /// 声明的属性，按排序存放以保证报告结果确定。
     properties: BTreeMap<String, NodeSpec>,
-    /// Property names that must be present.
+    /// 必须出现的属性名。
     required: Vec<String>,
-    /// Whether undeclared properties are forbidden.
+    /// 是否禁止未声明的属性。
     deny_additional: bool,
-    /// Schema for array elements.
+    /// 数组元素的 schema。
     items: Option<Box<NodeSpec>>,
-    /// Minimum string length in Unicode scalar values.
+    /// 字符串最小长度，单位为 Unicode 标量值。
     min_length: Option<usize>,
-    /// Maximum string length in Unicode scalar values.
+    /// 字符串最大长度，单位为 Unicode 标量值。
     max_length: Option<usize>,
-    /// Inclusive lower bound for numbers.
+    /// 数字的闭区间下界。
     minimum: Option<f64>,
-    /// Inclusive upper bound for numbers.
+    /// 数字的闭区间上界。
     maximum: Option<f64>,
 }
 
 impl NodeSpec {
-    /// An unconstrained node (`{}`).
+    /// 一个不受约束的节点（`{}`）。
     fn any() -> Self {
         Self {
             types: Vec::new(),
@@ -167,91 +162,90 @@ impl NodeSpec {
         }
     }
 
-    /// Whether a declared type list includes `wanted`.
+    /// 声明的类型列表是否包含 `wanted`。
     fn declares(&self, wanted: JsonType) -> bool {
         self.types.contains(&wanted)
     }
 }
 
-/// Why a schema was rejected at startup.
+/// schema 在启动时被拒绝的原因。
 ///
-/// Every variant names the JSON path, because the fix has to happen in the tool's source and
-/// "invalid schema" alone sends the author hunting.
+/// 每个变体都会写明 JSON 路径，因为修复必须落到工具的源码里，只给一句"invalid schema"会让
+/// 作者漫无头绪地四处排查。
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum SchemaError {
-    /// The text is not valid JSON.
+    /// 文本不是合法的 JSON。
     #[error("schema is not valid JSON at {path}: {reason}")]
     NotJson {
-        /// Where the parser gave up.
+        /// 解析器放弃的位置。
         path: String,
-        /// The parser's message.
+        /// 解析器的报错信息。
         reason: String,
     },
 
-    /// The root is not an object schema with `"type": "object"`.
+    /// 根不是带 `"type": "object"` 的对象 schema。
     #[error("schema root {path} must be an object schema with \"type\": \"object\": {reason}")]
     InvalidRoot {
-        /// The offending path.
+        /// 出问题的路径。
         path: String,
-        /// What was wrong.
+        /// 具体错在哪里。
         reason: String,
     },
 
-    /// A keyword this runtime does not implement — rejected rather than ignored.
+    /// 本运行时未实现的关键字——直接拒绝而非忽略。
     #[error("unsupported schema keyword {keyword:?} at {path}")]
     UnknownKeyword {
-        /// The keyword text.
+        /// 关键字的文本。
         keyword: String,
-        /// Where it appeared.
+        /// 它出现的位置。
         path: String,
     },
 
-    /// A keyword's value has the wrong shape or an impossible type name.
+    /// 某个关键字的值形状不对，或类型名不可能存在。
     #[error("invalid value for {keyword:?} at {path}: {reason}")]
     InvalidKeywordValue {
-        /// The keyword whose value was rejected.
+        /// 值被拒绝的那个关键字。
         keyword: &'static str,
-        /// Where it appeared.
+        /// 它出现的位置。
         path: String,
-        /// What was wrong.
+        /// 具体错在哪里。
         reason: String,
     },
 
-    /// `required` names a property that `properties` never declares.
+    /// `required` 指定了 `properties` 从未声明的属性。
     ///
-    /// JSON Schema allows it (the property is simply required and unconstrained), but for a
-    /// tool input it is almost always a typo, and a typo here means a required argument is
-    /// silently unvalidated.
+    /// JSON Schema 允许这样做（该属性只是必填且不受约束），但对工具输入而言这几乎总是拼写错误，
+    /// 而这里的一个拼写错误，就意味着某个必填参数被无声地漏掉了校验。
     #[error("required property {name:?} at {path} is not declared in \"properties\"")]
     RequiredNotDeclared {
-        /// The undeclared name.
+        /// 未声明的属性名。
         name: String,
-        /// Where the `required` array is.
+        /// `required` 数组所在的位置。
         path: String,
     },
 
-    /// The schema nests deeper than [`MAX_SCHEMA_DEPTH`].
+    /// schema 的嵌套深度超过了 [`MAX_SCHEMA_DEPTH`]。
     #[error("schema at {path} nests deeper than the limit of {limit}")]
     TooDeep {
-        /// Where the limit was crossed.
+        /// 越过上限的位置。
         path: String,
-        /// The limit.
+        /// 该上限。
         limit: usize,
     },
 }
 
-/// Why an argument was rejected by a schema.
+/// 参数被 schema 拒绝的原因。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SchemaViolation {
-    /// Where in the argument tree, sanitised for logging.
+    /// 在参数树中的位置，已为记录日志做过净化。
     pub path: String,
-    /// What the schema wanted, in words.
+    /// schema 期望的内容（用文字描述）。
     pub expectation: String,
 }
 
 impl SchemaViolation {
-    /// Build a violation.
+    /// 构造一个违规项。
     fn new(path: &str, expectation: impl Into<String>) -> Self {
         Self {
             path: path.to_owned(),
@@ -259,7 +253,7 @@ impl SchemaViolation {
         }
     }
 
-    /// A one-line summary safe to put in a trace detail.
+    /// 可安全放入 trace 详情的一行摘要。
     #[must_use]
     pub fn summary(&self) -> String {
         format!("{} at {}", self.expectation, self.path)
@@ -275,12 +269,12 @@ impl core::fmt::Display for SchemaViolation {
 impl std::error::Error for SchemaViolation {}
 
 impl Schema {
-    /// Parse and validate schema text.
+    /// 解析并校验 schema 文本。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`SchemaError`] when the text is not JSON, is not an object schema, uses a keyword this
-    /// subset does not implement, or carries a value that cannot be enforced.
+    /// 当文本不是 JSON、不是对象 schema、使用了本子集未实现的关键字，或携带了无法执行的值时，
+    /// 返回 [`SchemaError`]。
     pub fn parse(text: &str) -> Result<Self, SchemaError> {
         let value: Value = serde_json::from_str(text).map_err(|error| SchemaError::NotJson {
             path: "$".to_owned(),
@@ -303,30 +297,29 @@ impl Schema {
         Ok(Self { root: spec })
     }
 
-    /// Validate one parsed argument tree against this schema.
+    /// 用本 schema 校验一棵已解析的参数树。
     ///
-    /// The caller must have depth-bounded `value` first (see the module docs).
+    /// 调用方必须先对 `value` 做过深度限制（见模块文档）。
     #[must_use = "a schema violation must not be discarded"]
     pub fn validate(&self, value: &Value) -> Result<(), SchemaViolation> {
         validate_node(&self.root, value, "$")
     }
 
-    /// The root object's declared property names, sorted.
+    /// 根对象已声明的属性名，已排序。
     ///
-    /// Used to render an approval prompt ("arguments: `note`, `kind`") without exposing the
-    /// schema tree itself.
+    /// 用于渲染审批提示（"arguments: `note`, `kind`"），而不必暴露 schema 树本身。
     pub fn root_fields(&self) -> impl Iterator<Item = &str> + '_ {
         self.root.properties.keys().map(String::as_str)
     }
 
-    /// Whether the root schema forbids undeclared properties.
+    /// 根 schema 是否禁止未声明的属性。
     #[must_use]
     pub fn denies_additional_root_fields(&self) -> bool {
         self.root.deny_additional
     }
 }
 
-/// Keywords this subset implements, plus the annotations it tolerates.
+/// 本子集实现的关键字，以及它容忍的注解。
 fn parse_node(
     object: &Map<String, Value>,
     path: &str,
@@ -373,7 +366,7 @@ fn parse_node(
             "maxLength" => spec.max_length = Some(parse_count(value, "maxLength", path)?),
             "minimum" => spec.minimum = Some(parse_number(value, "minimum", path)?),
             "maximum" => spec.maximum = Some(parse_number(value, "maximum", path)?),
-            // Annotations: validated for shape, otherwise not interpreted.
+            // 注解：只校验形状，不做其它解释。
             "$schema" | "title" | "description" => {
                 if !value.is_string() {
                     return Err(SchemaError::InvalidKeywordValue {
@@ -395,8 +388,7 @@ fn parse_node(
     Ok(spec)
 }
 
-/// Reject keyword/type combinations that can never apply, which are almost always authoring
-/// mistakes.
+/// 拒绝永远不可能生效的关键字/类型组合，这类组合几乎总是编写时的失误。
 fn check_keyword_coherence(spec: &NodeSpec, path: &str) -> Result<(), SchemaError> {
     let typed = !spec.types.is_empty();
     if (spec.min_length.is_some() || spec.max_length.is_some())
@@ -617,7 +609,7 @@ fn parse_number(value: &Value, keyword: &'static str, path: &str) -> Result<f64,
         })
 }
 
-/// Check one value against one node.
+/// 用一个节点校验一个值。
 fn validate_node(spec: &NodeSpec, value: &Value, path: &str) -> Result<(), SchemaViolation> {
     if !spec.types.is_empty() && !spec.types.iter().any(|t| t.matches(value)) {
         let expected = spec
@@ -717,7 +709,7 @@ fn validate_node(spec: &NodeSpec, value: &Value, path: &str) -> Result<(), Schem
     Ok(())
 }
 
-/// The JSON name of a value's type, for violation messages.
+/// 值类型的 JSON 名称，用于违规提示信息。
 fn type_name_of(value: &Value) -> &'static str {
     match value {
         Value::Null => "null",
@@ -979,7 +971,7 @@ mod tests {
 
     #[test]
     fn schemas_deeper_than_the_limit_are_rejected() {
-        // Build an object schema nested MAX_SCHEMA_DEPTH + 2 levels deep.
+        // 构造一个嵌套深度为 MAX_SCHEMA_DEPTH + 2 的对象 schema。
         let mut text = String::from(r#"{"type":"string"}"#);
         for _ in 0..MAX_SCHEMA_DEPTH + 2 {
             text = format!(r#"{{"type":"object","properties":{{"p":{text}}}}}"#);

@@ -1,0 +1,199 @@
+   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+   Compiling app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 47.91s
+     Running unittests src\lib.rs (target\debug\deps\app_api-6a3a10b83b4adb3b.exe)
+
+running 22 tests
+test materialise::tests::every_archetype_name_round_trips_through_the_parser ... ok
+test materialise::tests::the_climate_code_is_the_documented_order ... ok
+test materialise::tests::the_reasons_are_distinct_and_kebab_case ... ok
+test materialise::tests::an_unknown_archetype_lists_the_legal_set ... ok
+test materialise::tests::whole_truncates_toward_zero ... ok
+test materialise::tests::a_zero_seed_is_refused_as_a_bad_argument ... ok
+test materialise::tests::an_unknown_ruleset_is_refused_with_the_available_ids ... ok
+test materialise::tests::the_world_id_is_the_first_sixteen_digest_bytes ... ok
+test materialise::tests::start_population_rejects_zero_unknown_region_and_over_cap ... ok
+test materialise::tests::materialised_state_has_regions_locations_and_a_clock ... ok
+test materialise::tests::a_pack_without_a_rules_section_materialises_the_default_rules ... ok
+test materialise::tests::a_named_world_carries_the_name_into_the_state ... ok
+test materialise::tests::an_800_mm_location_yields_107_tonnes_a_year_and_seats_about_1468 ... ok
+test materialise::tests::a_chosen_ruleset_layers_on_top_of_the_pack_rules ... ok
+test materialise::tests::a_pack_that_states_rules_moves_the_world_rules_and_the_clock ... ok
+test materialise::tests::start_population_places_the_requested_number_in_the_chosen_region ... ok
+test materialise::tests::every_founder_carries_a_birth_record_without_parents ... ok
+test materialise::tests::the_materialised_world_keeps_the_cli_recorded_state_hash ... ok
+test materialise::tests::start_population_defaults_to_the_r19_twenty_eight ... ok
+test materialise::tests::the_standard_ruleset_materialises_the_same_world_as_no_ruleset ... ok
+test materialise::tests::generation_is_deterministic_for_a_seed_and_archetype ... ok
+test materialise::tests::start_population_scales_to_one_thousand_with_birth_records ... ok
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 290 filtered out; finished in 0.05s
+
+     Running tests\advance.rs (target\debug\deps\advance-da99b9f63c9953d3.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests\ai_isolation.rs (target\debug\deps\ai_isolation-8333bad95b7fd167.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests\ai_pump.rs (target\debug\deps\ai_pump-7416e9203a68e00d.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+     Running tests\approval.rs (target\debug\deps\approval-44123c040ce220ce.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests\approval_host.rs (target\debug\deps\approval_host-4fdba3957836fb85.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests\card_export.rs (target\debug\deps\card_export-ea2bf96cb055ef04.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+     Running tests\diagnostics.rs (target\debug\deps\diagnostics-236d14a975485975.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+     Running tests\diagnostics_export.rs (target\debug\deps\diagnostics_export-5dc8eff765064c6a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+     Running tests\diagnostics_production.rs (target\debug\deps\diagnostics_production-2dcfa8b3803f0d61.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+     Running tests\export_import_safety.rs (target\debug\deps\export_import_safety-b4d00f1e9a0ff6f0.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s
+
+     Running tests\export_round_trip.rs (target\debug\deps\export_round_trip-3174d560608499fa.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests\fate_chart_export.rs (target\debug\deps\fate_chart_export-2ed6d6828958a241.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests\growth.rs (target\debug\deps\growth-8019da80d6bdbcdf.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\media.rs (target\debug\deps\media-ef36873061599fce.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\narrative.rs (target\debug\deps\narrative-4b17c4c9bac7b856.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\narrative_determinism.rs (target\debug\deps\narrative_determinism-039345c8bab8e98e.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests\narrative_read.rs (target\debug\deps\narrative_read-469d613d3c946d40.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.00s
+
+     Running tests\narrative_real_model.rs (target\debug\deps\narrative_real_model-871f94078029cb2a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests\projection.rs (target\debug\deps\projection-200fea417a95d4a5.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 26 filtered out; finished in 0.00s
+
+     Running tests\state_view.rs (target\debug\deps\state_view-30b1b97b066d79cf.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 26 filtered out; finished in 0.00s
+
+     Running tests\tech_identity.rs (target\debug\deps\tech_identity-471638d78dc9ce14.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests\universe_map.rs (target\debug\deps\universe_map-dd09716b5a736104.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.00s
+
+     Running tests\views_culture.rs (target\debug\deps\views_culture-aebbc64016a4d1ea.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests\views_exploration.rs (target\debug\deps\views_exploration-0578ab911963ca95.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests\views_industry.rs (target\debug\deps\views_industry-c1eed8150a2a5339.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests\views_military.rs (target\debug\deps\views_military-039d32659d3cfbfc.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests\views_politics.rs (target\debug\deps\views_politics-531ae2700d66b320.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests\views_stage.rs (target\debug\deps\views_stage-537e75d9e1cb425b.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+

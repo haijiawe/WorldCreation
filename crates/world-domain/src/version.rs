@@ -1,77 +1,71 @@
-//! Distinct version numbers (`docs/05-domain-runtime-contracts.md` §2.2).
+//! 各自独立的版本号（`docs/05-domain-runtime-contracts.md` §2.2）。
 //!
-//! Generators, snapshots, events, proposals, datasets and model artifacts version
-//! independently. They are separate newtypes on purpose: a single vague `version`
-//! parameter would let a snapshot version be passed where a generator version belongs.
+//! 生成器、快照、事件、提案、数据集与模型产物各自独立编号。刻意采用不同的 newtype：
+//! 若只有一个含糊的 `version` 参数，就可能把快照版本误传给本该用生成器版本的地方。
 
 u32_version! {
-    /// Version of the world generator that produced an initial state.
+    /// 产生初始状态的世界生成器的版本。
     ///
-    /// Changing generator behaviour is a new generator version, so that a snapshot can
-    /// be explained by the code that produced it.
+    /// 改变生成器行为就要提升生成器版本，这样每个快照都能由产生它的代码来解释。
     pub struct GeneratorVersion,
 }
 
 u32_version! {
-    /// Version of the snapshot payload schema.
+    /// 快照载荷 schema 的版本。
     ///
-    /// This is the version *inside* the payload. The snapshot file header carries its own
-    /// container format version (`docs/10` §2.3), which belongs to `world-store`.
+    /// 这是载荷*内部*的版本。快照文件头有它自己的容器格式版本（`docs/10` §2.3），
+    /// 那属于 `world-store`。
     pub struct SnapshotVersion,
 }
 
 u32_version! {
-    /// Version of a committed event schema.
+    /// 已提交事件 schema 的版本。
     pub struct EventVersion,
 }
 
 u32_version! {
-    /// Version of a proposal schema.
+    /// 提案 schema 的版本。
     pub struct ProposalVersion,
 }
 
 u32_version! {
-    /// Version of an exported dataset schema.
+    /// 导出数据集 schema 的版本。
     pub struct DatasetVersion,
 }
 
 u32_version! {
-    /// Version of a model artifact (prompt, adapter or weights bundle).
+    /// 模型产物（提示词、适配器或权重包）的版本。
     pub struct ModelArtifactVersion,
 }
 
 u32_version! {
-    /// Version of a schema crossing a module boundary.
+    /// 跨模块边界的 schema 版本。
     ///
-    /// The kernel DTO schema starts at 1. Semantic changes raise it and require a
-    /// migration; unknown versions are rejected, never guessed
-    /// ([`SchemaVersion::is_supported`]).
+    /// 内核 DTO schema 从 1 开始。语义变化会提升版本并要求迁移；未知版本一律拒绝，
+    /// 绝不猜测（见 [`SchemaVersion::is_supported`]）。
     pub struct SchemaVersion,
 }
 
 impl SchemaVersion {
-    /// The schema version this build implements.
+    /// 本构建实现的 schema 版本。
     ///
-    /// Bumped four times, all of them because postcard is a positional encoding: a
-    /// payload written by an older build does not fail to parse under a newer
-    /// layout, it silently parses into different values. So every layout change
-    /// raises this number and older payloads are refused, never guessed (there is
-    /// still no migrator).
+    /// 已多次提升，全部源于 postcard 是按位置编码：旧构建写出的载荷在新布局下
+    /// 不会解析失败，而是悄悄解析成不同的值。因此每次布局变化都会提升该数字，
+    /// 旧载荷一律拒绝、绝不猜测（目前仍没有迁移器）。
     ///
-    /// * `2` — JOB-0005: `world-sim`'s `Society` gained `intents`, moving the
-    ///   layout of every saved world.
-    /// * `3` — JOB-0007: `Economy` gained `markets`/`recipes` and `Polity` gained
-    ///   `treasury`, moving the layout again.
-    /// * `4` — JOB-0008: `Society` gained `factions`, and `Civilization` gained
-    ///   `stage`/`stage_since`/`discovered`.
-    /// * `5` — JOB-0009: `Society` gained `intents_decided_at`, and `Narrative` gained
-    ///   `minds`/`anchors`.
-    /// * `6` — JOB-0064: `Physical`'s `Region` gained `x`/`y`, the world grid the
-    ///   transport network measures distance over.
-    /// * `7` — JOB-0073: `Narrative` gained `archived_through`/`archive_digest`, the
-    ///   watermark and chain digest of the narrative archive (OPEN-25). The log itself
-    ///   is no longer the whole history, so a payload that does not say how far it
-    ///   archived cannot be read as one that does.
+    /// * `2` — JOB-0005：`world-sim` 的 `Society` 增加了 `intents`，
+    ///   所有已存世界的布局因此发生变化。
+    /// * `3` — JOB-0007：`Economy` 增加了 `markets`/`recipes`，`Polity` 增加了
+    ///   `treasury`，布局再次变化。
+    /// * `4` — JOB-0008：`Society` 增加了 `factions`，`Civilization` 增加了
+    ///   `stage`/`stage_since`/`discovered`。
+    /// * `5` — JOB-0009：`Society` 增加了 `intents_decided_at`，`Narrative` 增加了
+    ///   `minds`/`anchors`。
+    /// * `6` — JOB-0064：`Physical` 的 `Region` 增加了 `x`/`y`，
+    ///   运输网络据此在世界网格上量测距离。
+    /// * `7` — JOB-0073：`Narrative` 增加了 `archived_through`/`archive_digest`，
+    ///   即叙事归档的水印与链摘要（OPEN-25）。日志本身不再是全部历史，
+    ///   因此没有注明归档到何处的载荷，不能再被当作注明过的载荷来读。
     /// * `8` — CAP-044: `Economy` gained `purses`, one wallet per being (工资与购食付款的
     ///   落点)。货币从"只有国库持有"变成"国库 + 每个人的钱包"，这是布局变化，所以升一档。
     /// * `9` — JOB-0087: `EventEnvelope` 追加了 `place`。事件从此自带「发生在哪里」，
@@ -120,12 +114,52 @@ impl SchemaVersion {
     ///   放水；日账的闭合式因此从 `产流 = 取水 + 进河道` 变成
     ///   `产流 − 取水 − 进河道 = 蓄水变化`。存量是随世界变化的 25 个数，重放必须读回来，
     ///   与 `hydro` 段的逐格土壤水同一条判据。布局变了，旧 payload 一律拒绝，理由与前几次相同。
-    pub const CURRENT: Self = Self::new(25);
+    /// * `26` — R19: `Society` 末尾追加了 `births`（`BirthRecord`：出生日、时、分、四柱、
+    ///   性别、父母与祖德）。出生从此是世界事实，不再由年龄反推；重放必须把出生台账读回来，
+    ///   否则同一个人的八字与性别会在读档后漂移。布局变了，旧 payload 一律拒绝，理由与前几次相同。
+    /// * `27` — R22: `BirthRecord` 末尾追加了 `household_id`（出生户号；0 表示未立户）。
+    ///   它记录出生时所在的户，不是当前住址；重放必须读回，否则同一批新生儿的户号会漂移。
+    ///   布局变了，旧 payload 一律拒绝，理由与前几次相同。
+    /// * `28` — R26: `Society` 末尾追加了 `households`（`Household` 实体：户号、成立 tick、
+    ///   成员表含死者）。户从台账标签变成真实成员事实；重放必须读回成员表，否则同户摘要
+    ///   会退回台账分组。布局变了，旧 payload 一律拒绝，理由与前几次相同。
+    /// * `29` — R27: `Society` 末尾追加了 `marriages`（婚姻）与 `guardians`（监护）。
+    ///   婚姻与监护是模拟事实，重放必须读回，否则配偶优先与未成年继承份额会在读档后漂移。
+    ///   布局变了，旧 payload 一律拒绝，理由与前几次相同。
+    /// * `30` — R28: `Physical` 末尾追加了 `cities`（`City`：区域、地点集合、可选现实参照）。
+    ///   城市从名称分组变成真实实体，重放必须读回，否则地点归属与城市投影会在读档后漂移。
+    ///   布局变了，旧 payload 一律拒绝，理由与前几次相同。
+    /// * `31` — R29: `WorldState` 末尾追加了 `health`（免疫到期日表）。免疫是跨日状态，
+    ///   归档折叠后无法从日志重建；重放必须读回，否则同一次暴露会在读档后重新感染。
+    ///   布局变了，旧 payload 一律拒绝，理由与前几次相同。
+    /// * `32` — R38: `Physical` 末尾追加了 `celestial`（`Celestial`：黄赤交角与可选月球
+    ///   轨道）。太阳的倾角与月亮的朔望周期从此属于世界，而不是代码里的常数；换一个世界
+    ///   可以换一套天体参数，重放必须读回。布局变了，旧 payload 一律拒绝，理由与前几次相同。
+    /// * `34` — R46: `WaterNet` 末尾追加六个数组（`transferred_in/out_ml_day`、
+    ///   `transfer_lost_ml_day` 与三者的累计）。文明层跨块调水从此是世界事实：调出扣蓄水、
+    ///   调入进供给、路上损失单列；重放必须读回，否则同一笔调水在读档后会凭空多出或消失。
+    ///   布局变了，旧 payload 一律拒绝，理由与前几次相同。
+    /// * `35` — R47: `WorldRules` 末尾追加 `civil`（文明法：成年年龄、婚配年龄差、
+    ///   每日婚配上上限、男女可婚上限、遗产税率、继承顺序第一层）。婚姻与继承从
+    ///   代码常量变成世界事实，换一套法律就要读回一套法律；布局变了，旧 payload
+    ///   一律拒绝，理由与前几次相同。
+    /// * `36` — R49: `Ecology` 末尾追加 `cohorts`（三龄级细分）与 `succession`（区域
+    ///   演替成熟度）。种群结构与演替从「一个总数 + 一个常数」变成可读回的世界事实，
+    ///   因为承载能力会因此改变；布局变了，旧 payload 一律拒绝，理由与前几次相同。
+    /// * `37` — R51: `Polity` 末尾追加 `legitimacy_bp`、`tax_compliance_bp`、
+    ///   `unrest_bp` 与 `treasury_at_last_day`。政治从「只有一个国库的 facts-only 层」变成
+    ///   有状态、有失败路径的机制：合法性决定税收遵从率，遵从率直接乘进市场抽税；
+    ///   布局变了，旧 payload 一律拒绝，理由与前几次相同。
+    /// * `38` — R52: `WorldState` 末尾追加 `public_opinion`（每个区域的信任、传言、
+    ///   失真与审查级别）。舆论从 facts-only 的折叠账本变成可读回的状态：信任会回头
+    ///   修合法性，审查会压传言、抬失真；布局变了，旧 payload 一律拒绝，理由与
+    ///   前几次相同。
+    pub const CURRENT: Self = Self::new(38);
 
-    /// Whether this build can interpret a payload declaring version `self`.
+    /// 本构建能否解释声明版本为 `self` 的载荷。
     ///
-    /// Today only exactly [`Self::CURRENT`] is supported: there is no migration path yet,
-    /// so an older or newer payload is refused rather than misread.
+    /// 目前只支持恰好等于 [`Self::CURRENT`]：尚无迁移路径，
+    /// 因此更旧或更新的载荷都会被拒绝，而不是被误读。
     pub const fn is_supported(self) -> bool {
         self.get() == Self::CURRENT.get()
     }
@@ -153,9 +187,8 @@ mod tests {
 
     #[test]
     fn schema_version_rejects_unknown_versions() {
-        // The number is not the contract; that it is supported while every
-        // older version is not, is. Pinning the literal would only have to be
-        // edited by every future bump.
+        // 契约不在具体数字，而在于当前版本受支持、其它旧版本都不受支持。
+        // 钉死字面值只会在未来每次升版时都要改。
         assert!(SchemaVersion::CURRENT.get() >= 1, "versions are one-based");
         assert!(SchemaVersion::CURRENT.is_supported());
         assert!(!SchemaVersion::ZERO.is_supported());

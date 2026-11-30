@@ -12,14 +12,14 @@ import { invoke } from '@tauri-apps/api/core';
 
 import type { CharacterCardReport } from '../cards/client';
 
-/** The command names, spelled once each. */
+/** 命令名，每个只拼写一次。 */
 export const EXPORT_WORLD_COMMAND = 'export_world';
 export const IMPORT_WORLD_COMMAND = 'import_world';
 export const EXPORT_FATE_CHART_COMMAND = 'export_fate_chart';
 /**
- * The command a fate-chart *import* control would call. It is **not registered** in the host —
- * kept as a name so the missing registration is greppable, and used by the disabled control below.
- * See `FateChartImportControl`'s comment for the check that established this.
+ * 命理图*导入*控件本会调用的命令。它**未在宿主注册**——
+ * 留着这个名字是为了让缺失的注册能被 grep 到，下面的禁用控件也用它。
+ * 关于确认这一点的检查，见 `FateChartImportControl` 的注释。
  */
 export const IMPORT_FATE_CHART_COMMAND = 'import_fate_chart';
 export const EXPORT_CHARACTER_CARD_COMMAND = 'export_character_card';
@@ -28,10 +28,10 @@ export const EXPORT_WORLD_CARD_COMMAND = 'export_world_card';
 export const IMPORT_WORLD_CARD_COMMAND = 'import_world_card';
 
 /**
- * What `export_world_card` answers (`app_api::export::cards::WorldCardReport`).
+ * `export_world_card` 的应答（`app_api::export::cards::WorldCardReport`）。
  *
- * A world card describes the *world* — its seed and generator — not a being, which is why it lives
- * here rather than in the card panel: the card panel's artifacts are about people.
+ * 世界卡描述的是 *世界*——它的种子与生成器——而不是某个 being，这就是它
+ * 放在这里而不是卡片面板的原因：卡片面板的产物是关于人的。
  */
 export interface WorldCardReport {
   readonly manifest_schema_version: number;
@@ -43,17 +43,17 @@ export interface WorldCardReport {
   readonly generator_version: string;
   readonly directory: string;
   readonly content_hash: string;
-  /** False when an identical world card already existed (`card_id` is content-derived). */
+  /** 当一张相同的世界卡已存在时为 false（`card_id` 由内容派生）。 */
   readonly created: boolean;
   readonly correlation_id: string;
 }
 
 /**
- * What `export_fate_chart` answers (`app_api::export::fate::FateExportReport`).
+ * `export_fate_chart` 的应答（`app_api::export::fate::FateExportReport`）。
  *
- * Both digests are kept: `content_hash` binds the file set and `chart_hash` binds `chart.json`
- * alone, and a support paste with only one of them cannot distinguish "the chart changed" from
- * "a file beside the chart changed".
+ * 两个摘要都保留：`content_hash` 绑定文件集，`chart_hash` 只绑定 `chart.json`，
+ * 而只带其中一个的支持粘贴无法区分“图变了”与
+ * “图旁边某个文件变了”。
  */
 export interface FateChartExportReport {
   readonly schema_version: number;
@@ -72,7 +72,7 @@ export interface FateChartExportReport {
   readonly correlation_id: string;
 }
 
-/** What `export_world` answers (`app_api::export::ExportReport`). */
+/** `export_world` 的应答（`app_api::export::ExportReport`）。 */
 export interface WorldExportReport {
   readonly schema_version: number;
   readonly export_kind: string;
@@ -86,7 +86,7 @@ export interface WorldExportReport {
   readonly correlation_id: string;
 }
 
-/** What `import_world` answers (`app_api::export::ImportReport`). */
+/** `import_world` 的应答（`app_api::export::ImportReport`）。 */
 export interface WorldImportReport {
   readonly schema_version: number;
   readonly export_kind: string;
@@ -101,38 +101,38 @@ export interface WorldImportReport {
   readonly correlation_id: string;
 }
 
-/** The seam, so a panel test does not need a desktop runtime. */
+/** 接缝，这样面板测试就不需要桌面运行时。 */
 export interface WorldTransferClient {
   exportWorld(options: { readonly worldId: string; readonly destination: string }): Promise<WorldExportReport>;
   importWorld(options: { readonly source: string }): Promise<WorldImportReport>;
-  /** Exports one being's fate chart into `<worlds>/<world_id>/exports/fate-<being_id>/`. */
+  /** 把某个 being 的命理图导出到 `<worlds>/<world_id>/exports/fate-<being_id>/`。 */
   exportFateChart(options: {
     readonly worldId: string;
     readonly beingId: string;
   }): Promise<FateChartExportReport>;
-  /** Exports one card out of the world, to a caller-chosen directory. */
+  /** 把一张卡从世界里导出到调用方指定的目录。 */
   exportCharacterCard(options: {
     readonly worldId: string;
     readonly cardId: string;
     readonly destination: string;
   }): Promise<CharacterCardReport>;
-  /** Imports a card directory into the world's `cards/`. */
+  /** 把卡片目录导入到世界的 `cards/`。 */
   importCharacterCard(options: {
     readonly worldId: string;
     readonly source: string;
   }): Promise<CharacterCardReport>;
-  /** Writes the world's own card (seed, generator, summary) into its `cards/` directory. */
+  /** 把世界自己的卡（种子、生成器、摘要）写进它的 `cards/` 目录。 */
   exportWorldCard(options: {
     readonly worldId: string;
     readonly summary?: string;
   }): Promise<WorldCardReport>;
   /**
-   * Copies a world-card directory back into the world it describes.
+   * 把世界卡目录复制回它所描述的那个世界。
    *
-   * `worldId` is the *target* world, exactly like `importCharacterCard`: the host verifies the
-   * card against that world and refuses a card that describes a different one
-   * (`details.reason = "card-world-mismatch"`). Unlike a character card, a world card is not
-   * portable between worlds — it is the world's identity (id, seed, generator version).
+   * `worldId` 是*目标* 世界，与 `importCharacterCard` 完全一样：宿主会拿那张卡
+   * 对照该世界校验，并拒绝描述另一个世界的卡
+   * （`details.reason = "card-world-mismatch"`）。与角色卡不同，世界卡不能
+   * 在世界之间搬移——它就是世界的身份（id、种子、生成器版本）。
    */
   importWorldCard(options: {
     readonly worldId: string;
@@ -140,7 +140,7 @@ export interface WorldTransferClient {
   }): Promise<WorldCardReport>;
 }
 
-/** Production client: two `invoke` calls, each passing the frozen snake_case arguments. */
+/** 生产客户端：两次 `invoke` 调用，各自传入冻结的 snake_case 参数。 */
 export function createTauriWorldTransferClient(): WorldTransferClient {
   return {
     async exportWorld(options) {
@@ -172,8 +172,8 @@ export function createTauriWorldTransferClient(): WorldTransferClient {
       });
     },
     async exportWorldCard(options) {
-      // `summary` is `Option<String>` on the host: omit it rather than sending `null`, which the
-      // host's `deny_unknown_fields`/`Option` pair reads as a decode error rather than as "none".
+      // `summary` 在宿主上是 `Option<String>`：省略它，而不是发送 `null`，后者会被
+      // 宿主的 `deny_unknown_fields`/`Option` 组合读成解码错误，而不是“没有”。
       const request: Record<string, unknown> = { world_id: options.worldId };
       const summary = options.summary?.trim();
       if (summary !== undefined && summary.length > 0) {

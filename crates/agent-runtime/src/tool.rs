@@ -1,28 +1,25 @@
-//! Tool declarations, the tool trait, and the registry that validates them at startup.
+//! 工具声明、工具 trait，以及启动时对它们做校验的注册表。
 //!
-//! # A tool sees almost nothing
+//! # 工具几乎看不到任何东西
 //!
-//! [`AgentTool::call`] receives the parsed arguments and a [`ToolContext`] holding three things:
-//! which session is calling, the current tick, and — only when this call passed an approval
-//! gate — the approval. It does not receive the runtime, the ACL, the budget, the trace, or the
-//! session's messages. That is deliberate: `docs/08-security-capabilities.md` §6 requires that
-//! neither the model nor a tool can widen its own authority, and the cheapest way to guarantee
-//! that is to never hand out a handle that could.
+//! [`AgentTool::call`] 只收到解析好的参数，以及一个 [`ToolContext`]——它装着三样东西：
+//! 谁在发起调用、当前 tick，以及——仅当本次调用通过了审批门——那份审批。
+//! 它拿不到运行时、ACL、预算、trace，也拿不到会话的消息。这是有意为之：
+//! `docs/08-security-capabilities.md` §6 要求模型和工具都不能扩大自身权限，
+//! 而保证这一点最省事的办法，就是根本不交出任何可能被用来扩权的句柄。
 //!
-//! # Startup validation
+//! # 启动时校验
 //!
-//! [`ToolRegistry::register`] is the only way a tool enters the runtime, and it validates at
-//! that moment:
+//! [`ToolRegistry::register`] 是工具进入运行时的唯一途径，并会在那一刻完成校验：
 //!
-//! * the name is lowercase snake_case, non-empty, and at most [`MAX_TOOL_NAME_LEN`] bytes;
-//! * the description is non-empty and at most [`MAX_TOOL_DESCRIPTION_BYTES`] bytes;
-//! * `schema_json` parses into a [`Schema`] this runtime can enforce — a broken schema fails
-//!   registration rather than every later call;
-//! * `writes_world` implies `requires_approval`, per contract §4 ("true 的工具一律需要审批").
+//! * 名称必须是小写 snake_case、非空，且不超过 [`MAX_TOOL_NAME_LEN`] 字节；
+//! * 描述必须非空，且不超过 [`MAX_TOOL_DESCRIPTION_BYTES`] 字节；
+//! * `schema_json` 能解析成本运行时可以强制执行的 [`Schema`]——损坏的 schema 会在注册时失败，
+//!   而不是拖到之后每次调用才失败；
+//! * `writes_world` 蕴含 `requires_approval`，依据契约 §4（"true 的工具一律需要审批"）。
 //!
-//! A registry is built before any session exists, so registration failures are startup
-//! failures: they happen once, loudly, instead of surfacing as a denial in the middle of a
-//! conversation.
+//! 注册表在任何会话存在之前就已构建，因此注册失败就是启动失败：
+//! 它只发生一次、而且很显眼，不会等到对话进行到一半时才以拒绝的形式冒出来。
 
 use core::fmt;
 use std::collections::BTreeMap;
@@ -35,88 +32,83 @@ use crate::error::{AgentError, ToolError};
 use crate::schema::Schema;
 use crate::session::AgentSessionId;
 
-/// Maximum length of a tool name in bytes.
+/// 工具名允许的最大字节长度。
 pub const MAX_TOOL_NAME_LEN: usize = 64;
 
-/// Maximum length of a tool description in bytes.
+/// 工具描述允许的最大字节长度。
 pub const MAX_TOOL_DESCRIPTION_BYTES: usize = 1024;
 
-/// What a tool declares about itself.
+/// 一个工具对自身的声明。
 ///
-/// The contract freezes these five fields in this order. Two of them carry policy, not
-/// documentation: `requires_approval` and `writes_world` are read by the dispatch path on every
-/// call, so a tool cannot change its own approval requirements at run time — they are
-/// `&'static` values baked into the binary.
+/// 契约按此顺序冻结这五个字段。其中两个承载的是策略而非文档：
+/// 派发路径每次调用都会读取 `requires_approval` 与 `writes_world`，
+/// 因此工具无法在运行时改动自己的审批要求——它们是编进二进制的 `&'static` 值。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ToolSpec {
-    /// Unique tool name, lowercase snake_case: `spawn_entity`, not `SpawnEntity`.
+    /// 唯一的工具名，小写 snake_case：用 `spawn_entity`，不用 `SpawnEntity`。
     pub name: &'static str,
-    /// One paragraph an approval prompt can show. Not interpreted.
+    /// 审批提示可以展示的一段文字。不做任何解释。
     pub description: &'static str,
-    /// Whether a call needs an approval that is in effect at the call's tick.
+    /// 一次调用是否需要在该调用所属 tick 上已生效的审批。
     pub requires_approval: bool,
-    /// Whether a call may change the world. Always implies `requires_approval`, and needs the
-    /// ACL to allow world writes as well.
+    /// 一次调用是否可以改变世界。总是蕴含 `requires_approval`，并且还需要 ACL 允许世界写入。
     pub writes_world: bool,
-    /// JSON Schema text for the arguments, validated by [`ToolRegistry::register`].
+    /// 参数的 JSON Schema 文本，由 [`ToolRegistry::register`] 校验。
     pub schema_json: &'static str,
 }
 
 impl ToolSpec {
-    /// Whether this tool needs an approval at all.
+    /// 该工具是否根本需要审批。
     ///
-    /// `writes_world` implies `requires_approval` and registration enforces it, but the
-    /// dispatch path checks this widened predicate anyway: defence in depth for a spec that was
-    /// constructed by hand and never registered.
+    /// `writes_world` 蕴含 `requires_approval`，注册时也会强制这一点，但派发路径仍会检查
+    /// 这个更宽的判定：为的是对手工构造、从未注册过的 spec 做纵深防御。
     #[must_use]
     pub const fn needs_approval(&self) -> bool {
         self.requires_approval || self.writes_world
     }
 }
 
-/// What a tool produced.
+/// 工具的产出。
 ///
-/// This slice has no structured output channel: the result is text that the runtime appends to
-/// the session as a [`AgentRole::Tool`](crate::AgentRole) message, so the transcript stays the
-/// single record of what happened. A later slice that needs typed results should add a field
-/// here rather than inventing a side channel.
+/// 这一片还没有结构化输出通道：结果就是一段文本，运行时把它作为
+/// [`AgentRole::Tool`](crate::AgentRole) 消息追加到会话上，因此 transcript 始终是
+/// 发生过什么的唯一记录。后续分片若需要带类型的结果，应在此处新增字段，而不是另造侧信道。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolOutput {
-    /// The result text shown to the agent and recorded in the transcript.
+    /// 展示给 agent 并记录进 transcript 的结果文本。
     pub text: String,
 }
 
 impl ToolOutput {
-    /// Build an output from its text.
+    /// 用文本构造一个输出。
     #[must_use]
     pub fn new(text: impl Into<String>) -> Self {
         Self { text: text.into() }
     }
 
-    /// The result text.
+    /// 结果文本。
     #[must_use]
     pub fn text(&self) -> &str {
         &self.text
     }
 }
 
-/// What a tool is told about the call it is serving.
+/// 工具在被服务的那次调用中所获得的上下文信息。
 ///
-/// The contract freezes these three fields. `approval` is `Some` only when this call actually
-/// passed an approval gate — a tool must not read "no approval" as "approval was waived and I
-/// may do more".
+/// 契约冻结了这三个字段。只有本次调用确实通过了审批门，`approval` 才是 `Some`——
+/// 工具不得把 “没有审批” 解读成 “审批被免除、我还能多做一点”。
 #[derive(Debug, Clone, Copy)]
 pub struct ToolContext<'a> {
-    /// The session the call belongs to.
+    /// 本次调用所属的会话。
     pub session: &'a AgentSessionId,
-    /// The tick the call is attributed to, taken from the host's logical clock.
+    /// 本次调用归属的 tick，取自宿主的逻辑时钟。
     pub tick: Tick,
-    /// The approval that authorised this call, if one was required and found valid.
+    /// 授权本次调用的审批；当需要且校验有效时才存在。
     pub approval: Option<&'a Approval>,
 }
 
 impl<'a> ToolContext<'a> {
-    /// Build a context. The runtime does this; tools only read it.
+    /// 构造一个上下文。运行时来做这件事；工具只读取它。
     #[must_use]
     pub const fn new(
         session: &'a AgentSessionId,
@@ -131,37 +123,35 @@ impl<'a> ToolContext<'a> {
     }
 }
 
-/// One callable tool.
+/// 一个可调用的工具。
 ///
-/// Implementations are stateless with respect to policy: they cannot see the ACL, the budget or
-/// the trace, and they must not panic (a panic unwinds out of the runtime; the trace has already
-/// recorded the attempt, but the caller gets no [`ToolOutput`]).
+/// 各实现在策略上是无状态的：看不到 ACL、预算或 trace，并且不得 panic
+/// （panic 会从运行时中展开出去；trace 虽已记录这次尝试，调用方却拿不到任何 [`ToolOutput`]）。
 pub trait AgentTool {
-    /// The tool's frozen declaration.
+    /// 工具被冻结的声明。
     fn spec(&self) -> &'static ToolSpec;
 
-    /// Run the tool on already-validated arguments.
+    /// 在已完成校验的参数上运行工具。
     ///
-    /// By the time this is called the name is known, the arguments parsed, depth-checked and
-    /// schema-validated, the budget reserved, the ACL consulted and any approval verified.
-    /// A tool therefore only needs to handle its own domain failures.
+    /// 走到这一步时，名称已知，参数已解析、做过深度检查并完成 schema 校验，预算已预留，
+    /// ACL 已查询，任何审批也都已验证。因此工具只需处理自己领域内的失败。
     fn call(&self, input: &Value, ctx: &ToolContext<'_>) -> Result<ToolOutput, ToolError>;
 }
 
-/// A tool plus the schema parsed from its spec at registration.
+/// 一个工具，以及注册时从其 spec 解析出的 schema。
 struct RegisteredTool {
     tool: Box<dyn AgentTool>,
     schema: Schema,
 }
 
-/// The startup registry: name to tool, with each schema already validated.
+/// 启动注册表：从名称到工具，每个 schema 都已校验。
 pub struct ToolRegistry {
     tools: BTreeMap<&'static str, RegisteredTool>,
 }
 
 impl ToolRegistry {
-    /// An empty registry. Every call is [`DenyCode::UnknownTool`](crate::DenyCode::UnknownTool)
-    /// until something is registered.
+    /// 一个空注册表。在注册任何东西之前，每次调用都会是
+    /// [`DenyCode::UnknownTool`](crate::DenyCode::UnknownTool)。
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -169,14 +159,14 @@ impl ToolRegistry {
         }
     }
 
-    /// Validate and register one tool.
+    /// 校验并注册一个工具。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// * [`AgentError::InvalidToolSpec`] when the name, description or schema is unusable, or
-    ///   when `writes_world` is set without `requires_approval`;
-    /// * [`AgentError::DuplicateTool`] when the name is already registered (a duplicate would
-    ///   make "which implementation ran" unanswerable from the trace alone).
+    /// * 名称、描述或 schema 不可用，或设置了 `writes_world` 却没有 `requires_approval`
+    ///   时，返回 [`AgentError::InvalidToolSpec`]；
+    /// * 名称已被注册时返回 [`AgentError::DuplicateTool`]（重复会让“究竟是哪个实现跑了”
+    ///   无法仅凭 trace 回答）。
     pub fn register(&mut self, tool: Box<dyn AgentTool>) -> Result<(), AgentError> {
         let spec = tool.spec();
         let schema = validate_spec(spec)?;
@@ -188,36 +178,36 @@ impl ToolRegistry {
         Ok(())
     }
 
-    /// Look a tool up by name.
+    /// 按名称查找工具。
     #[must_use]
     pub fn get(&self, name: &str) -> Option<&dyn AgentTool> {
         self.tools.get(name).map(|entry| entry.tool.as_ref())
     }
 
-    /// The validated schema for a registered tool.
+    /// 已注册工具经校验的 schema。
     #[must_use]
     pub fn schema(&self, name: &str) -> Option<&Schema> {
         self.tools.get(name).map(|entry| &entry.schema)
     }
 
-    /// The frozen spec for a registered tool.
+    /// 已注册工具被冻结的 spec。
     #[must_use]
     pub fn spec(&self, name: &str) -> Option<&'static ToolSpec> {
         self.tools.get(name).map(|entry| entry.tool.spec())
     }
 
-    /// Every registered spec, in name order. Read-only view for diagnostics and UI.
+    /// 所有已注册的 spec，按名称排序。供诊断和 UI 使用的只读视图。
     pub fn specs(&self) -> impl Iterator<Item = &'static ToolSpec> + '_ {
         self.tools.values().map(|entry| entry.tool.spec())
     }
 
-    /// How many tools are registered.
+    /// 已注册的工具数量。
     #[must_use]
     pub fn len(&self) -> usize {
         self.tools.len()
     }
 
-    /// Whether nothing is registered.
+    /// 是否没有任何工具注册。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.tools.is_empty()
@@ -239,7 +229,7 @@ impl fmt::Debug for ToolRegistry {
     }
 }
 
-/// Validate a spec and return the schema it declares.
+/// 校验 spec 并返回它声明的 schema。
 fn validate_spec(spec: &ToolSpec) -> Result<Schema, AgentError> {
     if !is_snake_case(spec.name) {
         return Err(AgentError::InvalidToolSpec {
@@ -276,7 +266,7 @@ fn validate_spec(spec: &ToolSpec) -> Result<Schema, AgentError> {
     })
 }
 
-/// Whether `name` is `[a-z][a-z0-9_]{0,63}`.
+/// `name` 是否为 `[a-z][a-z0-9_]{0,63}` 形式。
 #[must_use]
 pub fn is_snake_case(name: &str) -> bool {
     let mut bytes = name.bytes();
@@ -290,7 +280,7 @@ pub fn is_snake_case(name: &str) -> bool {
 
 #[cfg(test)]
 pub(crate) mod test_support {
-    //! Tool fixtures shared by this module's tests and the integration tests' helpers.
+    //! 供本模块测试与集成测试辅助代码共用的工具夹具。
 
     use serde_json::Value;
 

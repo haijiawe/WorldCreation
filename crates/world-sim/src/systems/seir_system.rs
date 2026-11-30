@@ -1,23 +1,22 @@
-//! `seir`（id 52）：暴露、发病、康复与病死的四段事实链（R7a）。
+//! `seir`（id 52）：暴露、发病、康复与病死的四段事实链（R7a，R29 接入免疫、分年龄
+//! CFR 与医疗容量）。
 //!
 //! # 本系统是什么，以及不是什么
 //!
 //! 这是 [`crate::seir`] 的外壳。模块持有记录模型、编解码与折叠；本系统决定**哪个 tick
-//! 写哪条记录**。它不给人加健康值、不加年龄、不改 `Being::alive` —— [`crate::state::Being`]
-//! 里根本没有这些东西，加进去会改变每份快照的 postcard 布局，那是
-//! [`world_domain::SchemaVersion`] 的所有者的事，不是传染病的事。
-//!
-//! 代价明写：一次感染不会让人变虚弱，也不会让人饿得更快，因为这两件事在本切片里没有
-//! 健康通道可以走。消费者可以从事实里推导效果，本系统不假装自己做到了。
+//! 写哪条记录**。R29 起，康复会写一条跨日的免疫到期日到 [`crate::state::WorldState::health`]，
+//! 暴露会在同一条 change set 里扣一点精力；`Being::alive` 仍不归它写——`seir.died` 是事实，
+//! 由 [`crate::systems::aging_system`] 在下一个日界收口。
 //!
 //! # 一个 tick 里的办事顺序
 //!
-//! 1. **外部引入** —— 只在当地日的第一个 tick、且日志里一条 `seir.*` 事实都还没有时，
-//!    才掷一次零号病例。没有这一条，SEIR 永远没有入口；允许每天都掷，那不是一场流行，
-//!    那是一台永动机。
-//! 2. **传播** —— 每一位开着的**传染期**病例，向同处一位从未被记录过的 being 掷一次传播。
-//!    已经有事实的人不会再被传，这就是本仓的免疫：它不是状态字段，是日志的函数。
-//! 3. **恢复或病死** —— 病程到期的病例掷一次病死，写 `seir.died`，否则写 `seir.recovered`。
+//! 1. **外部引入** —— 只在当地日的第一个 tick、且当前没有活跃病例时，掷一次 0.5% 的
+//!    零号病例。没有这一条，SEIR 永远没有入口；允许每天都掷但没有活跃病例才算，
+//!    才不是一台永动机。
+//! 2. **传播** —— 每一位开着的**传染期**病例，向同处一位既不在活跃病例、也不在免疫期的
+//!    being 掷一次传播。免疫是状态（180 天），不是“感染过就终身免疫”。
+//! 3. **恢复或病死** —— 病程到期的病例按年龄 CFR 掷一次病死；当天排在该地点治疗位
+//!    前面的病例按 40% CFR 计。
 //! 4. **分舱汇总** —— 在当地日的第一个 tick 上写一条 `seir.census`。A′ 的全部意义在这一条：
 //!    它把「折叠需要全部历史」降成「折叠只需要最近一天」（见 [`crate::seir`] 的模块文档）。
 //!
@@ -41,18 +40,18 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use world_domain::{
-    Cadence, EntityId, EventActor, KindId, Payload, SchemaVersion, Stage, StateLens, SystemId,
-    SystemMetaDescriptor, Tick,
+    BasisPoints, Cadence, EntityId, EventActor, KindId, Payload, SchemaVersion, Stage, StateLens,
+    SystemId, SystemMetaDescriptor, Tick,
 };
 use world_rng::Purpose;
 
 use crate::change::{ChangeSet, EventDraft, Mutation};
 use crate::error::SystemError;
+use crate::health;
 use crate::seir::{
-    self, CASE_FATALITY_BP, Case, CaseStage, INCUBATION_DAYS_MAX, INCUBATION_DAYS_MIN,
-    INFECTION_PROBABILITY_BP, INFECTIOUS_DAYS_MAX, INFECTIOUS_DAYS_MIN,
-    INTRODUCTION_PROBABILITY_BP, MAX_CENSUS_PER_TICK, MAX_TRANSITIONS_PER_TICK, Transition,
-    TransitionKind,
+    self, Case, CaseStage, INCUBATION_DAYS_MAX, INCUBATION_DAYS_MIN, INFECTION_PROBABILITY_BP,
+    INFECTIOUS_DAYS_MAX, INFECTIOUS_DAYS_MIN, INTRODUCTION_PROBABILITY_BP, MAX_CENSUS_PER_TICK,
+    MAX_TRANSITIONS_PER_TICK, Transition, TransitionKind,
 };
 use crate::state::WorldState;
 use crate::system::{System, SystemContext};
@@ -63,8 +62,9 @@ pub const SYSTEM_ID: SystemId = SystemId::new(52);
 /// 每个 tick 都跑：一场流行是按天推进的，而「谁到期了」必须每天看一次。
 pub const CADENCE: Cadence = Cadence::EVERY_TICK;
 
-/// 声明的元数据。只读 [`StateLens::Meta`]（tick 与本地日历）与 [`StateLens::Society`]
-/// （谁活着、在哪），只写 [`StateLens::Narrative`]。
+/// 声明的元数据。只读 [`StateLens::Meta`]（tick 与本地日历）、[`StateLens::Society`]
+/// （谁活着、在哪、年龄）与 [`StateLens::Physical`]（地点医疗容量），写
+/// [`StateLens::Narrative`]（SEIR 事实）与 [`StateLens::Society`]（免疫表与精力）。
 ///
 /// `parallel_safe: false` 与本 crate 的其余 48 个系统一致：本切片全部串行执行
 /// （`crates/world-sim/tests/registry_validation.rs` 的
@@ -72,8 +72,8 @@ pub const CADENCE: Cadence = Cadence::EVERY_TICK;
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
-    &[StateLens::Meta, StateLens::Society],
-    &[StateLens::Narrative],
+    &[StateLens::Meta, StateLens::Society, StateLens::Physical],
+    &[StateLens::Narrative, StateLens::Society],
     CADENCE,
     SchemaVersion::CURRENT,
     false,
@@ -180,16 +180,8 @@ impl System for SeirSystem {
         let kinds = Kinds::resolve()?;
         let day = seir_day_of(cx.state, cx.tick);
         let day_start = crate::tick::is_first_tick_of_day(cx.state, cx.tick);
-        let events = &cx.state.narrative.events;
-
-        // 「谁已经有事实了」与「谁的病例还开着」都是日志的函数，不是状态字段。
-        let mut touched: BTreeSet<EntityId> = BTreeSet::new();
-        for event in events {
-            if let Some(transition) = Transition::from_event(event) {
-                touched.insert(transition.to);
-            }
-        }
-        let open = seir::open_cases(events);
+        // “谁还开着”是日志的函数；免疫是状态里的到期日。R29 不再把所有历史转移当免疫。
+        let open = seir::open_cases(cx.state.narrative.folded_events());
 
         let mut alive_by_location: BTreeMap<EntityId, Vec<EntityId>> = BTreeMap::new();
         let mut alive = Vec::new();
@@ -205,18 +197,17 @@ impl System for SeirSystem {
 
         let mut written = Written::default();
 
-        // 1. 外部引入：一个世界只引入一次，且只在当地日的第一个 tick 上掷。
-        if day_start && touched.is_empty() && !alive.is_empty() {
+        // 1. 外部引入：当天第一个 tick、当前没有活跃病例时才掷；免疫期里的人不作为零号。
+        if day_start && open.is_empty() && !alive.is_empty() {
             introduce(cx, day, &alive, &kinds, &mut written, out)?;
         }
 
-        // 2. 传播：开着的传染期病例把病传给同处的易感者。
-        let alone = open.clone();
+        // 2. 传播：开着的传染期病例把病传给同处、不在活跃病例也不在免疫期的易感者。
         spread(
             cx,
-            &alone,
+            day,
+            &open,
             &alive_by_location,
-            &mut touched,
             &kinds,
             &mut written,
             out,
@@ -252,7 +243,14 @@ fn introduce(
     written: &mut Written,
     out: &mut ChangeSet,
 ) -> Result<(), SystemError> {
-    let anchor = alive[0];
+    let eligible: Vec<EntityId> = alive
+        .iter()
+        .copied()
+        .filter(|id| !cx.state.health.is_immune(*id, day))
+        .collect();
+    let Some(anchor) = eligible.first().copied() else {
+        return Ok(());
+    };
     let mut stream = cx.rng.stream(anchor, Purpose::Event);
     let chance = draw(&mut stream)?;
     if !seir::triggers(i64::from(chance), INTRODUCTION_PROBABILITY_BP) {
@@ -260,14 +258,14 @@ fn introduce(
     }
     let index = usize::try_from(
         stream
-            .next_u32_below(seir::count_u32(alive.len()))
+            .next_u32_below(seir::count_u32(eligible.len()))
             .map_err(|source| SystemError::Rng {
                 system: SYSTEM_ID,
                 source,
             })?,
     )
     .unwrap_or(0);
-    let Some(subject) = alive.get(index).copied() else {
+    let Some(subject) = eligible.get(index).copied() else {
         return Ok(());
     };
     let transition = Transition {
@@ -282,19 +280,24 @@ fn introduce(
     }
     push(out, kinds.of(transition.kind), transition, subject);
     written.take(transition);
+    pay_energy_cost(cx, subject, out);
     Ok(())
 }
 
 /// 开着的传染期病例向同处的易感者掷一次传播。
+///
+/// 易感 = 活着、不在 `open`（当前病例）、不在免疫期、且本 tick 还没被另一位病例刚传过。
+/// 最后一项用 `claimed` 局部集合，而不是“所有历史转移”：历史转移不再等于免疫。
 fn spread(
     cx: &SystemContext<'_>,
+    day: u32,
     open: &BTreeMap<EntityId, Case>,
     alive_by_location: &BTreeMap<EntityId, Vec<EntityId>>,
-    touched: &mut BTreeSet<EntityId>,
     kinds: &Kinds,
     written: &mut Written,
     out: &mut ChangeSet,
 ) -> Result<(), SystemError> {
+    let mut claimed: BTreeSet<EntityId> = BTreeSet::new();
     let mut considered = 0usize;
     for case in open.values() {
         if case.stage != CaseStage::Infectious {
@@ -318,7 +321,7 @@ fn spread(
         let Some(target) = members
             .iter()
             .copied()
-            .find(|candidate| !touched.contains(candidate))
+            .find(|candidate| is_susceptible(cx.state, open, day, &claimed, *candidate))
         else {
             continue;
         };
@@ -331,19 +334,23 @@ fn spread(
             from: case.being,
             to: target,
             kind: TransitionKind::Exposed,
-            day: case.since_day,
+            day,
         };
         if !written.has_room(transition.kind) {
             break;
         }
         push(out, kinds.of(transition.kind), transition, target);
         written.take(transition);
-        touched.insert(target);
+        claimed.insert(target);
+        pay_energy_cost(cx, target, out);
     }
     Ok(())
 }
 
-/// 潜伏期满的进入传染期；传染期满的康复或病死。
+/// 潜伏期满的进入传染期；传染期满的按年龄 CFR 康复或病死。
+///
+/// 治疗位由「地点医疗档位」派生：同地点开着的病例按 being id 升序排，序号小于
+/// `treatment_slots(food_capacity)` 的算在治，CFR 按 40% 计。没有医疗档位的地点容量为零。
 fn resolve_cases(
     cx: &SystemContext<'_>,
     day: u32,
@@ -352,6 +359,7 @@ fn resolve_cases(
     written: &mut Written,
     out: &mut ChangeSet,
 ) -> Result<(), SystemError> {
+    let treated = treated_cases(cx.state, open);
     let mut considered = 0usize;
     for case in open.values() {
         if considered >= MAX_CASES_CONSIDERED_PER_TICK {
@@ -403,7 +411,13 @@ fn resolve_cases(
                     continue;
                 }
                 let fatal = draw(&mut stream)?;
-                let kind = if seir::triggers(i64::from(fatal), CASE_FATALITY_BP) {
+                let base_cfr =
+                    health::case_fatality_bp_for_age(age_years_of(cx.state, case.being, day));
+                let cfr = health::case_fatality_bp_with_treatment(
+                    base_cfr,
+                    treated.contains(&case.being),
+                );
+                let kind = if seir::triggers(i64::from(fatal), cfr) {
                     TransitionKind::Died
                 } else {
                     TransitionKind::Recovered
@@ -419,10 +433,84 @@ fn resolve_cases(
                 }
                 push(out, kinds.of(transition.kind), transition, case.being);
                 written.take(transition);
+                if kind == TransitionKind::Recovered {
+                    out.push(Mutation::SetImmunity {
+                        id: case.being,
+                        until_day: Some(day.saturating_add(health::IMMUNITY_DAYS)),
+                    });
+                }
             }
         }
     }
     Ok(())
+}
+
+/// 一个候选者是否还能被传染：不是当前病例、本 tick 没被刚传过、且不在免疫期。
+fn is_susceptible(
+    state: &WorldState,
+    open: &BTreeMap<EntityId, Case>,
+    day: u32,
+    claimed: &BTreeSet<EntityId>,
+    candidate: EntityId,
+) -> bool {
+    !open.contains_key(&candidate)
+        && !claimed.contains(&candidate)
+        && !state.health.is_immune(candidate, day)
+}
+
+/// 当天在治的病例：按地点聚、按 being id 排序、取前 `treatment_slots` 位。
+fn treated_cases(state: &WorldState, open: &BTreeMap<EntityId, Case>) -> BTreeSet<EntityId> {
+    let mut by_location: BTreeMap<EntityId, Vec<EntityId>> = BTreeMap::new();
+    for case in open.values() {
+        let Some(being) = state.society.beings.get(&case.being) else {
+            continue;
+        };
+        if being.alive {
+            by_location
+                .entry(being.location)
+                .or_default()
+                .push(case.being);
+        }
+    }
+    let mut treated = BTreeSet::new();
+    for (location, mut cases) in by_location {
+        cases.sort_unstable();
+        let slots = usize::from(
+            state
+                .physical
+                .locations
+                .get(&location)
+                .map_or(0, |place| health::treatment_slots(place.food_capacity)),
+        );
+        treated.extend(cases.into_iter().take(slots));
+    }
+    treated
+}
+
+/// 这个人现在多少整岁：出生台账优先，其次既有 `Life`；两者都没有就是未知。
+fn age_years_of(state: &WorldState, being: EntityId, day: u32) -> Option<u32> {
+    let days_per_year = state.rules.days_per_year.max(1);
+    if let Some(record) = state.society.births.get(&being) {
+        let age_days = i64::from(day).saturating_sub(record.birth_day).max(0);
+        let years = age_days / i64::from(days_per_year);
+        return Some(u32::try_from(years).unwrap_or(u32::MAX));
+    }
+    crate::family::age_years(state, being)
+}
+
+/// 暴露时立刻扣 15% 精力，最低为零；同一条 change set 里写。
+fn pay_energy_cost(cx: &SystemContext<'_>, being: EntityId, out: &mut ChangeSet) {
+    let Some(record) = cx.state.society.beings.get(&being) else {
+        return;
+    };
+    let value = BasisPoints::new(
+        record
+            .energy
+            .get()
+            .saturating_sub(health::DISEASE_ENERGY_COST_BP)
+            .max(0),
+    );
+    out.push(Mutation::SetBeingEnergy { id: being, value });
 }
 
 /// 写当天的一条分舱汇总。
@@ -439,7 +527,7 @@ fn write_census(
     out: &mut ChangeSet,
 ) -> Result<(), SystemError> {
     const { assert!(MAX_CENSUS_PER_TICK >= 1, "一天至少写得下一条 census") };
-    let mut census = seir::fold(&state.narrative.events);
+    let mut census = seir::fold(state.narrative.folded_events());
     let mut moved: BTreeSet<(EntityId, TransitionKind)> = BTreeSet::new();
     for transition in own {
         census.apply(*transition, &mut moved);
@@ -540,6 +628,7 @@ mod tests {
         state.meta.world_seed = 11;
         state.meta.clock.day_length_ticks = 24;
         state.physical = Physical {
+            celestial: Default::default(),
             primary_planet: None,
             regions: [(
                 region,
@@ -567,6 +656,7 @@ mod tests {
             )]
             .into_iter()
             .collect(),
+            cities: std::collections::BTreeMap::new(),
         };
         state.physical.primary_planet = None;
         for counter in 1..=beings {
@@ -739,7 +829,7 @@ mod tests {
             .run(&context(&state, Tick::ZERO), &mut changes)
             .expect("seir run");
         commit(&mut state, &changes);
-        let folded = seir::fold(&state.narrative.events);
+        let folded = seir::fold(state.narrative.folded_events());
         assert_eq!(folded.day, 0);
         assert_eq!(folded.susceptible + folded.exposed, 12);
     }
@@ -765,5 +855,142 @@ mod tests {
                 .collect()
         }
         assert_eq!(run(), run(), "the same seed must write the same facts");
+    }
+
+    #[test]
+    fn immunity_blocks_a_candidate_until_its_expiry_day() {
+        let mut state = state(2, 1);
+        let a = id(EntityKind::Being, 1);
+        let b = id(EntityKind::Being, 2);
+        state.health.grant_immunity(b, 10);
+        let mut open = BTreeMap::new();
+        let claimed = BTreeSet::new();
+        assert!(is_susceptible(&state, &open, 9, &claimed, a));
+        assert!(!is_susceptible(&state, &open, 9, &claimed, b));
+        assert!(is_susceptible(&state, &open, 190, &claimed, b));
+        open.insert(
+            a,
+            Case {
+                being: a,
+                stage: CaseStage::Exposed,
+                since_day: 0,
+            },
+        );
+        assert!(!is_susceptible(&state, &open, 0, &claimed, a));
+    }
+
+    #[test]
+    fn recovery_writes_an_immunity_deadline() {
+        // 一个成年病例在第 10 天到期；CFR 5bp 只有 0.05%，循环种子直到至少一次康复。
+        let mut found = false;
+        for seed in 1..=16 {
+            let mut state = state(1, 1);
+            state.meta.world_seed = seed;
+            state.meta.tick = Tick::new(24 * 10);
+            state.society.lives.insert(
+                id(EntityKind::Being, 1),
+                crate::aging::Life::new(30 * 365, 90 * 365),
+            );
+            push_test_transition(&mut state, TransitionKind::Exposed, 0, 1);
+            push_test_transition(&mut state, TransitionKind::Infectious, 0, 1);
+            let mut changes = ChangeSet::new();
+            SeirSystem::new()
+                .run(&context(&state, Tick::new(24 * 10)), &mut changes)
+                .expect("seir run");
+            let has_recovery = changes.as_slice().iter().any(|mutation| {
+                matches!(
+                    mutation,
+                    Mutation::AppendEvent { draft }
+                        if draft.kind.as_str() == seir::EVENT_KIND_RECOVERED
+                )
+            });
+            if !has_recovery {
+                continue;
+            }
+            assert!(
+                changes.as_slice().iter().any(|mutation| {
+                    matches!(
+                        mutation,
+                        Mutation::SetImmunity { id: being, until_day: Some(190) }
+                            if *being == id(EntityKind::Being, 1)
+                    )
+                }),
+                "a recovery must set immunity to day + 180"
+            );
+            found = true;
+            break;
+        }
+        assert!(found, "at least one seed must produce a recovery");
+    }
+
+    #[test]
+    fn treatment_slots_take_the_lowest_ids_first() {
+        let state = state(3, 1);
+        let mut open = BTreeMap::new();
+        for counter in 1..=3 {
+            let being = id(EntityKind::Being, counter);
+            open.insert(
+                being,
+                Case {
+                    being,
+                    stage: CaseStage::Infectious,
+                    since_day: 0,
+                },
+            );
+        }
+        let treated = treated_cases(&state, &open);
+        assert_eq!(treated.len(), 1, "test location has one treatment slot");
+        assert!(treated.contains(&id(EntityKind::Being, 1)));
+        assert!(!treated.contains(&id(EntityKind::Being, 2)));
+    }
+
+    #[test]
+    fn exposure_costs_energy_without_going_below_zero() {
+        let mut state = state(1, 1);
+        let being = id(EntityKind::Being, 1);
+        let cx = context(&state, Tick::ZERO);
+        let mut changes = ChangeSet::new();
+        pay_energy_cost(&cx, being, &mut changes);
+        let Mutation::SetBeingEnergy { value, .. } = changes.as_slice()[0] else {
+            panic!("expected energy mutation");
+        };
+        assert_eq!(value.get(), 8_500);
+
+        if let Some(record) = state.society.beings.get_mut(&being) {
+            record.energy = BasisPoints::new(100);
+        }
+        let cx = context(&state, Tick::ZERO);
+        let mut changes = ChangeSet::new();
+        pay_energy_cost(&cx, being, &mut changes);
+        let Mutation::SetBeingEnergy { value, .. } = changes.as_slice()[0] else {
+            panic!("expected energy mutation");
+        };
+        assert_eq!(value.get(), 0);
+    }
+
+    fn push_test_transition(state: &mut WorldState, kind: TransitionKind, day: u32, counter: u128) {
+        let being = id(EntityKind::Being, counter);
+        let transition = Transition {
+            from: being,
+            to: being,
+            kind,
+            day,
+        };
+        let sequence = state.narrative.next_sequence;
+        state
+            .narrative
+            .events
+            .push(world_domain::EventEnvelope::new(
+                world_domain::EventId::new(format!("evt_{}", sequence.get())).expect("event id"),
+                state.meta.world_id,
+                state.meta.tick,
+                sequence,
+                KindId::new(kind.event_kind()).expect("kind"),
+                EventActor::System(SYSTEM_ID),
+                being,
+                Payload::new(transition.to_payload()),
+                None,
+            ));
+        state.narrative.next_sequence = sequence.checked_next().expect("sequence room");
     }
 }

@@ -515,13 +515,18 @@ pub fn frontier_violations(report: &Report, tolerance: &Tolerance, arm: &Arm) ->
     let mut failures = Vec::new();
     let total: u32 = report.deaths_by_location.values().sum();
     if total == 0 {
-        // A run with no deaths is a broken measurement — unless the arm is measured in the
-        // natural layer, where it is the measurement: `nature_world_system` keeps every location
-        // above the stock at which hunger binds, so nothing starves. The claim this gate makes
-        // (deaths concentrate on the cold frontier) then has no deaths to be a share of, so it is
-        // not made. That collapse is JOB-0069's finding, recorded in docs/11 §3.6 — not something
-        // to paper over with a band.
-        if !arm.nature {
+        // 一场零死亡的运行是不是「坏测量」，要看**基线本来预期有没有死亡**：
+        //
+        // * 自然层臂（`arm.nature`）：`nature_world_system` 把每个地点的存量顶在饥饿线之上，
+        //   零死亡就是测量本身（JOB-0069 的发现，记在 docs/11 §3.6）。
+        // * **基线自己就记 0 死亡的臂**（`arm.deaths == 0`）：R9/R10 把食物按 1:1 重标之后，
+        //   这些臂的粮足够养活所有人，零死亡是**预期结果**，不是坏测量。此时「死亡集中在冷区」
+        //   这条主张没有死亡可算份额，于是不作主张——与自然层同一条道理。
+        // * 其余情况（基线预期有死亡、实测却为 0）：那才是坏测量，照旧报红。
+        //
+        // 这不是放宽守卫：贸易臂的对照主张（trade_off 对 trade_on）由基线 deaths > 0 保住，
+        // 一旦它测出 0 仍然会红。改的只是「别把食物充足导致的合法零死亡误判成坏测量」。
+        if !arm.nature && arm.deaths > 0 {
             failures.push("frontier: the run recorded no deaths at all".to_owned());
         }
         return failures;

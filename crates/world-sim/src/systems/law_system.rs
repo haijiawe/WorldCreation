@@ -1,47 +1,47 @@
-//! `law` (id 20): charge crimes the world state implies, decide them locally, feed prisoners.
+//! `law`（id 20）：指控世界状态所隐含的罪行，就地裁决，并供养囚犯。
 //!
-//! # What this system is, and what it is not
+//! # 本系统是什么，又不是什么
 //!
-//! This is the shell around [`crate::law`]. The module owns the crime table, the verdict rule
-//! table and the idempotence contract; this system is what turns a [`crate::law::Verdict`] into
-//! a committed fact, collects restitution into [`crate::state::Polity::treasury`], and keeps
-//! prisoners fed.
+//! 这是 [`crate::law`] 的外壳。模块拥有犯罪表、裁决规则表
+//! 与幂等契约；本系统则把 [`crate::law::Verdict`] 转成
+//! 一条已提交事实，把赔偿收进 [`crate::state::Polity::treasury`]，并让
+//! 囚犯有饭吃。
 //!
-//! It is *not* a model call and it is not a judge with discretion. The verdict is a pure
-//! function of the world state at the tick the crime is noticed, so a replay reaches the same
-//! verdict, and the same case is adjudicated exactly once no matter how often it is reviewed.
+//! 它*不是*一次模型调用，也不是一个可自由裁量的法官。裁决是
+//! 罪行被发现那个 tick 的世界状态的纯函数，因此回放到达同一个
+//! 裁决，且同一案件无论被复核多少次都恰好裁决一次。
 //!
-//! # Order of business in one tick
+//! # 一个 tick 内的办事顺序
 //!
-//! 1. **Detect.** [`crate::law::detect_crimes`] reads hunger, market stock and the treasury
-//!    shortfall and returns at most [`crate::law::MAX_CRIMES_PER_TICK`] cases.
-//! 2. **Review.** Any `law.review` fact committed earlier in the same tick is put to
-//!    [`crate::law::review`]. A case already in the log comes back as
-//!    [`crate::law::ReviewOutcome::AlreadyAdjudicated`] and is *dropped*: a review is a request
-//!    to look, never a second punishment. Reviews and detections share one `decided` set, so a
-//!    case cannot be punished twice inside one tick either.
-//! 3. **Collect.** Fines are summed and applied as one
-//!    [`Mutation::AddPolityTreasury`], because two treasury mutations in one change set would
-//!    collide on the same field.
-//! 4. **Feed.** On a ration day, every prisoner draws [`crate::law::PRISON_RATION_GRAMS`] from
-//!    the market of the location they are held at — aggregated per location, one
-//!    [`Mutation::SetGoodStock`] each — and is held at or below
-//!    [`crate::law::PRISON_RATION_HUNGER_BP`]. A prison that cannot feed an inmate does not
-//!    pretend to: no grain, no ration.
+//! 1. **检测。** [`crate::law::detect_crimes`] 读取饥饿、市场存货与国库
+//!    缺口，至多返回 [`crate::law::MAX_CRIMES_PER_TICK`] 个案件。
+//! 2. **复核。** 同一 tick 内较早提交的任何 `law.review` 事实都会交给
+//!    [`crate::law::review`]。已在日志中的案件会以
+//!    [`crate::law::ReviewOutcome::AlreadyAdjudicated`] 返回并被*丢弃*：复核是请求
+//!    查看，绝不是第二次惩罚。复核与检测共用同一个 `decided` 集合，因此
+//!    案件在一个 tick 内也不可能被惩罚两次。
+//! 3. **收缴。** 罚款先汇总，再作为一次
+//!    [`Mutation::AddPolityTreasury`] 施加，因为一个变更集里的两次国库变更
+//!    会在同一字段上冲突。
+//! 4. **配给。** 在配给日，每名囚犯从其所在
+//!    地点的市场抽取 [`crate::law::PRISON_RATION_GRAMS`]——按地点汇总，每处一次
+//!    [`Mutation::SetGoodStock`]——并将饥饿压在或低于
+//!    [`crate::law::PRISON_RATION_HUNGER_BP`]。养不起犯人的监狱不会
+//!    假装供养：没有粮食就没有配给。
 //!
-//! # Why a prison term is visible to other systems
+//! # 为何刑期对其他系统可见
 //!
-//! There is no `prisoners` field in [`crate::state::WorldState`]. A term is visible because it
-//! is a verdict in the narrative log, and the systems that must respect it
-//! ([`crate::systems::production_system`], [`crate::systems::movement_system`]) declare
-//! [`StateLens::Narrative`] in their reads and ask [`crate::law::prison_terms`]. That keeps the
-//! state schema at version 5 while still making the sentence bite.
+//! [`crate::state::WorldState`] 中没有 `prisoners` 字段。刑期之所以可见，是因为它
+//! 是叙事日志中的一条裁决，而必须尊重它的系统
+//! （[`crate::systems::production_system`]、[`crate::systems::movement_system`]）在读取中声明
+//! [`StateLens::Narrative`] 并查询 [`crate::law::prison_terms`]。这使
+//! 状态 schema 保持在版本 5，同时让刑罚仍然生效。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! Beings are visited in [`std::collections::BTreeMap`] order, cases are capped, fines are
-//! integer [`Money`], and no RNG stream is opened at all. Two runs of the same seed commit the
-//! same verdict bytes in the same order.
+//! being 按 [`std::collections::BTreeMap`] 顺序遍历，案件数有上限，罚款为
+//! 整数 [`Money`]，且完全不开任何 RNG 流。同一随机种子的两次运行提交
+//! 同样的裁决字节，顺序也相同。
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -55,13 +55,13 @@ use crate::state::{GoodId, WorldState};
 use crate::system::{System, SystemContext};
 use world_domain::EventActor;
 
-/// The registry id of the law system.
+/// law 系统的注册表 id。
 pub const SYSTEM_ID: SystemId = SystemId::new(20);
 
-/// How often the court sits: every tick, so a crime is noticed the tick its cause appears.
+/// 开庭的频率：每个 tick，因此罪行在其成因出现的那一 tick 就被发现。
 pub const CADENCE: Cadence = Cadence::EVERY_TICK;
 
-/// The declared metadata, kept in step with `docs/05-domain-runtime-contracts.md`.
+/// 声明的元数据，与 `docs/05-domain-runtime-contracts.md` 保持同步。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -77,12 +77,12 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// The law system.
+/// law 系统。
 #[derive(Debug, Default, Clone, Copy)]
 pub struct LawSystem;
 
 impl LawSystem {
-    /// A new law system.
+    /// 一个新的 law 系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -110,7 +110,7 @@ impl System for LawSystem {
         let mut charges: BTreeMap<EntityId, i64> = BTreeMap::new();
         let mut fines: i64 = 0;
 
-        // 1. Cases the world state implies.
+        // 1. 世界状态所隐含的案件。
         for cause in law::detect_crimes(cx.state, now) {
             let verdict = law::adjudicate(&cause);
             if !decided.insert(verdict.crime_id) {
@@ -121,12 +121,12 @@ impl System for LawSystem {
             commit(&verdict_kind, &verdict, out);
         }
 
-        // 2. Cases a reviewer asked about earlier in this tick.
+        // 2. 复核者在本 tick 较早时问及的案件。
         for request in reviews_in(cx.events) {
             let outcome = law::review(cx.state, &request);
             if !outcome.is_new() {
-                // Already decided. The review was a question, and the answer is the standing
-                // verdict: no second fine, no second sentence, no second event.
+                // 已裁决。复核是一个问题，答案是现行
+                // 裁决：没有第二次罚款、没有第二次刑罚、没有第二条事件。
                 continue;
             }
             let verdict = outcome.verdict();
@@ -167,8 +167,8 @@ impl System for LawSystem {
             });
         }
 
-        // 4. The ration. A prison feeds its inmates every tick; the granary is only debited on
-        // a ration day, which is where the cost is recorded.
+        // 4. 配给。监狱每个 tick 都供养其囚犯；粮仓只在
+        // 配给日扣减，成本也记在那里。
         hold_prisoners(cx.state, now, out);
         if law::is_ration_day(cx.state, now) {
             feed_prisoners(cx.state, now, &ration_kind, out);
@@ -178,7 +178,7 @@ impl System for LawSystem {
     }
 }
 
-/// Writes one verdict fact.
+/// 写入一条裁决事实。
 fn commit(kind: &KindId, verdict: &Verdict, out: &mut ChangeSet) {
     out.push(Mutation::AppendEvent {
         draft: EventDraft::new(kind.clone(), EventActor::System(SYSTEM_ID), verdict.being)
@@ -186,18 +186,18 @@ fn commit(kind: &KindId, verdict: &Verdict, out: &mut ChangeSet) {
     });
 }
 
-/// Every well-formed review request among the events committed earlier this tick.
+/// 本 tick 较早提交的事件中所有格式良好的复核请求。
 fn reviews_in(events: &[world_domain::EventEnvelope]) -> Vec<LawReview> {
     events.iter().filter_map(LawReview::from_event).collect()
 }
 
-/// Draws a ration for every prisoner and holds each of them at the ration hunger line.
-/// Keeps every prisoner at the ration line, on every tick.
+/// 为每名囚犯抽取配给，并把每人保持在配给饥饿线。
+/// 在每个 tick 都把每名囚犯保持在配给线。
 ///
-/// This is the "minimum ration" half of a sentence: a term takes a being out of production and
-/// migration, but never out of being fed. Holding the line here rather than only on ration days
-/// is what makes the guarantee a guarantee — a being jailed at ninety-five percent hunger would
-/// otherwise be dead before the next ration day came round.
+/// 这是刑期的“最低配给”一半：刑期让一个 being 退出生产与
+/// 迁徙，但绝不退出被供养。在此处而非只在配给日守住这条线，
+/// 才使该保证成为真正的保证——一个在 95% 饥饿时入狱的 being，
+/// 否则在下个配给日到来之前就已死去。
 fn hold_prisoners(state: &WorldState, now: Tick, out: &mut ChangeSet) {
     for (prisoner, _term) in law::prison_terms(state, now) {
         let Some(being) = state.society.beings.get(&prisoner) else {
@@ -213,7 +213,7 @@ fn hold_prisoners(state: &WorldState, now: Tick, out: &mut ChangeSet) {
     }
 }
 
-/// Books the daily ration: one grain debit per camp, one `law.ration` fact per prisoner.
+/// 记账当日配给：每处营地一次粮食扣减，每名囚犯一条 `law.ration` 事实。
 fn feed_prisoners(state: &WorldState, now: Tick, kind: &KindId, out: &mut ChangeSet) {
     let mut debits: BTreeMap<EntityId, Grams> = BTreeMap::new();
     for (prisoner, term) in law::prison_terms(state, now) {
@@ -269,9 +269,9 @@ fn feed_prisoners(state: &WorldState, now: Tick, kind: &KindId, out: &mut Change
     }
 }
 
-/// The hunger a prisoner is allowed to reach before the ration pulls them back.
+/// 囚犯在被配给拉回之前允许达到的饥饿值。
 ///
-/// Exposed so a reader of the docs can see the number the system actually enforces.
+/// 公开出来，使文档读者能看到系统实际执行的数字。
 pub const RATION_HUNGER_CEILING: BasisPoints = law::PRISON_RATION_HUNGER_BP;
 
 #[cfg(test)]
@@ -306,7 +306,7 @@ mod tests {
         }
     }
 
-    /// A being record with a fixed hunger, for tests that already hold the id.
+    /// 一条固定饥饿值的 being 记录，供已持有 id 的测试使用。
     fn being_record(counter: u128, hunger: i32) -> Being {
         being(counter, hunger)
     }
@@ -315,6 +315,7 @@ mod tests {
         let mut state = WorldState::default();
         let region = id(EntityKind::Region, 1);
         state.physical = Physical {
+            celestial: Default::default(),
             primary_planet: None,
             regions: BTreeMap::from([(
                 region,
@@ -338,6 +339,7 @@ mod tests {
                     regen_per_tick: Grams::new(1),
                 },
             )]),
+            cities: std::collections::BTreeMap::new(),
         };
         let mut market = Market::new(location());
         market.goods.insert(
@@ -351,6 +353,7 @@ mod tests {
         state.polity = Polity {
             schema_version: world_domain::SchemaVersion::CURRENT,
             treasury,
+            ..Polity::default()
         };
         for record in beings {
             state.society.beings.insert(record.id, record.clone());
@@ -495,12 +498,12 @@ mod tests {
     #[test]
     fn a_review_of_a_decided_case_adds_no_verdict() {
         let being = id(EntityKind::Being, 1);
-        // A quiet world: nobody is hungry enough to steal or strike, and the treasury is above
-        // the floor, so the only thing that could put a verdict in the change set is the review
-        // itself. That is what makes this test about double punishment and nothing else.
+        // 一个安静的世界：没人饥饿到要偷窃或斗殴，国库也高于
+        // 下限，因此唯一可能把裁决放进变更集的只有复核
+        // 本身。这正是让该测试只关乎重复惩罚、别无其他的原因。
         let mut state = world(&[being_record(1, 100)], 0, Money::new(500));
         state.meta.tick = Tick::new(10);
-        // The case was decided two ticks ago; the review names it.
+        // 该案件在两个 tick 前已裁决；复核指名了它。
         let cause = CrimeCause {
             being,
             crime: law::Crime::Assault,
@@ -525,7 +528,7 @@ mod tests {
         )
         .expect("prior verdict applies");
 
-        // A review event sits in this tick's window; the court must not punish again.
+        // 一条复核事件位于本 tick 的窗口内；法庭不得再次惩罚。
         let review_event = envelope(
             law::review_kind().expect("kind"),
             being,
@@ -585,7 +588,7 @@ mod tests {
             )
             .with_payload(Payload::new(law::adjudicate(&cause).to_payload())),
         });
-        // Hunger above the ration line so the cap is observable.
+        // 饥饿值高于配给线，以便观察上限。
         seed.push(Mutation::SetBeingHunger {
             id: being,
             value: BasisPoints::new(9_500),
@@ -597,9 +600,9 @@ mod tests {
             &ApplyContext::new(seed_tick, SYSTEM_ID, Stage::ResolveDomains),
         )
         .expect("seed applies");
-        // The next ration tick: a ration day is the first tick of the day, so this has to be a
-        // multiple of the clock's day length (24) rather than simply the tick after the verdict.
-        // The sentence runs to tick 48, so the prisoner is still inside.
+        // 下一个配给 tick：配给日是当天的第一个 tick，因此它必须是
+        // 时钟日长（24）的整数倍，而不是简单地取裁决之后的那个 tick。
+        // 刑期持续到 tick 48，因此囚犯仍在服刑中。
         state.meta.tick = Tick::new(24);
 
         let changes = run(&state);
@@ -620,7 +623,7 @@ mod tests {
     #[test]
     fn a_free_being_on_a_ration_day_gets_no_ration() {
         let state = world(&[being(1, 9_500)], 1_000, Money::new(500));
-        // Not a ration tick: nothing about prison happens at all.
+        // 不是配给 tick：与监狱有关的事一概不发生。
         let mut state = state;
         state.meta.tick = Tick::new(1);
         let changes = run(&state);

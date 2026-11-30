@@ -1,38 +1,38 @@
-//! The stage mood: a war, a disaster or a festival leaves the world in a mood for a few days
-//! (CAP-024; the old `StageDirectorEngine` and `stageDirectorLogic`).
+//! 舞台情绪：一场战争、一次灾难或一个节庆，会让世界在几天内带着某种情绪
+//! （CAP-024；源自旧的 `StageDirectorEngine` 与 `stageDirectorLogic`）。
 //!
-//! # What the old engine did, and what survives
+//! # 旧引擎做了什么，又有什么存活下来
 //!
-//! The old engine subscribed to the event bus, folded war / disaster / festival events into one
+//! 旧引擎订阅事件总线，把战争 / 灾难 / 节庆事件折叠成一种
 //! of three moods (肃杀 *stern*, 压抑 *oppressive*, 欢腾 *festive*), and pushed the result into
-//! `setStageAmbiance` for rendering. All of it was a *display* concern, so no causal event was
-//! emitted and the mood never entered the world.
+//! `setStageAmbiance` 供渲染使用。这一切都只关乎*显示*，因此不发出任何因果事件，
+//! 情绪也从未进入世界。
 //!
-//! Here the mood is a fact in [`crate::state::Narrative::events`], which makes it replayable
-//! and projectable. The three profiles, their base intensities, their TTLs and the "bad news
-//! wins" tie-break are the old numbers verbatim:
+//! 在这里，情绪是 [`crate::state::Narrative::events`] 中的一条事实，因此可回放
+//! 也可投影。三套剖面、它们的基础强度、TTL，以及“坏消息先行”的
+//! 并列决胜规则，都逐字沿用旧数字：
 //!
-//! | mood | lighting | intensity | TTL |
+//! | 情绪 | 光照 | 强度 | TTL |
 //! |------|----------|-----------|-----|
-//! | stern | crimson | 0.9 | 6 days |
-//! | oppressive | dark blue | 0.8 | 5 days |
-//! | festive | warm gold | 0.7 | 3 days |
+//! | stern | 猩红 | 0.9 | 6 天 |
+//! | oppressive | 深蓝 | 0.8 | 5 天 |
+//! | festive | 暖金 | 0.7 | 3 天 |
 //!
-//! The old `scaleOf(weight)` mapped a `0..1` magnitude to `[0.6, 1]` for **both** intensity and
-//! duration, and the floor was 0.6 on purpose: a small skirmish must still be felt
-//! (`0.9 × 0.6 = 0.54` still clears the mood threshold of `0.5`), otherwise the mechanism is
-//! blind to small events. [`scale_bp_for`] keeps that floor.
+//! 旧的 `scaleOf(weight)` 把 `0..1` 的量度映射到 `[0.6, 1]`，**同时**用于强度与
+//! 时长，且下限刻意取 0.6：一场小规模遭遇战也必须被感知到
+//! （`0.9 × 0.6 = 0.54` 仍能越过 `0.5` 的情绪阈值），否则该机制就
+//! 对小事件视而不见。[`scale_bp_for`] 保留了这一下限。
 //!
-//! # What is deliberately dropped
+//! # 刻意舍弃的东西
 //!
-//! * **no lighting strings in a fact.** The colour lives in [`AmbianceKind::lighting`] as a
-//!   constant of the profile, not in the payload. Nothing generated per run enters a fact (see
-//!   `docs/05` §9.6, D-NARR-1).
-//! * **no subscriber table.** The old engine iterated a group table to subscribe. A kernel
-//!   system reads the committed log instead, so "which events matter" is
-//!   [`reason_for_kind`] — a pure function over the kinds this world actually emits.
-//! * **no stacking.** The old engine refreshed intensity and expiry on a repeat instead of
-//!   multiplying them. That is now structural: a fold holds at most one filing per mood.
+//! * **事实中不带光照字符串。** 颜色作为剖面常量存在于 [`AmbianceKind::lighting`]，
+//!   而不在 payload 中。任何按运行生成的内容都不进入事实（见
+//!   `docs/05` §9.6，D-NARR-1）。
+//! * **没有订阅表。** 旧引擎遍历分组表来订阅。内核系统改为读取
+//!   已提交日志，因此“哪些事件重要”就是 [`reason_for_kind`]——一个针对本世界
+//!   实际发出的事件类型的纯函数。
+//! * **不叠加。** 旧引擎在重复时刷新强度与到期时间，而不是
+//!   相乘。现在这是结构性的：每个情绪至多保留一条归档。
 
 use world_domain::{
     Cadence, DomainError, EventActor, EventEnvelope, KindId, Payload, SchemaVersion, Stage,
@@ -46,18 +46,18 @@ use crate::system::{System, SystemContext};
 
 use super::{BP_SCALE, event_matches, half, word4};
 
-/// The fact kind for one mood filing.
+/// 一次情绪归档的事实类型。
 pub const EVENT_KIND_AMBIANCE: &str = "stage.ambiance";
 
-/// Frozen payload length: kind(1) + weight(2) + day(4) + expire_day(4) + reason(1) = 12.
+/// 冻结的 payload 长度：kind(1) + weight(2) + day(4) + expire_day(4) + reason(1) = 12。
 pub const AMBIANCE_LEN: usize = 1 + 2 + 4 + 4 + 1;
 
-/// The floor of the magnitude scale: `0.6`, in basis points.
+/// 量度标尺的下限：`0.6`，以 basis points 计。
 ///
-/// The old engine picked 0.6 rather than 0 so that a small skirmish still colours the stage.
+/// 旧引擎选 0.6 而非 0，是为了让一场小遭遇战仍能给舞台染上颜色。
 pub const AMBIANCE_MIN_SCALE_BP: i32 = 6_000;
 
-/// The mood a world event puts the stage in.
+/// 一个世界事件使舞台进入的情绪。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AmbianceKind {
     /// 肃杀 — a war, a siege, an open revolt. Crimson, strongest, longest.
@@ -69,10 +69,10 @@ pub enum AmbianceKind {
 }
 
 impl AmbianceKind {
-    /// Every kind, in wire-code order.
+    /// 全部类型，按 wire code 顺序。
     pub const ALL: [Self; 3] = [Self::Stern, Self::Oppressive, Self::Festive];
 
-    /// The stable wire code. Never reassign an existing number.
+    /// 稳定的 wire code。已有编号永不重新分配。
     #[must_use]
     pub const fn code(self) -> u8 {
         match self {
@@ -82,7 +82,7 @@ impl AmbianceKind {
         }
     }
 
-    /// Inverse of [`Self::code`].
+    /// [`Self::code`] 的逆运算。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -93,7 +93,7 @@ impl AmbianceKind {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -103,7 +103,7 @@ impl AmbianceKind {
         }
     }
 
-    /// The base intensity, in basis points (`0.9` / `0.8` / `0.7`).
+    /// 基础强度，以 basis points 计（`0.9` / `0.8` / `0.7`）。
     #[must_use]
     pub const fn base_intensity_bp(self) -> i32 {
         match self {
@@ -113,7 +113,7 @@ impl AmbianceKind {
         }
     }
 
-    /// The base duration, in world days (`6` / `5` / `3`).
+    /// 基础时长，以世界天数计（`6` / `5` / `3`）。
     #[must_use]
     pub const fn base_ttl_days(self) -> u32 {
         match self {
@@ -123,7 +123,7 @@ impl AmbianceKind {
         }
     }
 
-    /// The colour a renderer should use. A constant of the profile, never of the world.
+    /// 渲染器应使用的颜色。它是剖面的常量，绝不来自世界。
     #[must_use]
     pub const fn lighting(self) -> &'static str {
         match self {
@@ -134,29 +134,29 @@ impl AmbianceKind {
     }
 }
 
-/// Why the stage changed mood. A closed set, so a fact cannot invent a reason.
+/// 舞台为何改变情绪。封闭集合，因此事实无法凭空造出理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AmbianceReason {
-    /// A war was declared or fought.
+    /// 宣战或交战。
     War = 0,
-    /// An uprising or a turf war.
+    /// 一场起义或地盘之争。
     Unrest = 1,
-    /// A disaster struck.
+    /// 灾难降临。
     Disaster = 2,
-    /// A plague broke out.
+    /// 瘟疫爆发。
     Plague = 3,
-    /// A famine, or its warning.
+    /// 饥荒，或它的预警。
     Famine = 4,
-    /// A festival was held.
+    /// 举行了节庆。
     Festival = 5,
-    /// A champion was crowned.
+    /// 一位冠军被加冕。
     Champion = 6,
-    /// A dynasty took power.
+    /// 一个王朝掌权。
     Coronation = 7,
 }
 
 impl AmbianceReason {
-    /// Every reason, in wire-code order.
+    /// 全部理由，按 wire code 顺序。
     pub const ALL: [Self; 8] = [
         Self::War,
         Self::Unrest,
@@ -168,7 +168,7 @@ impl AmbianceReason {
         Self::Coronation,
     ];
 
-    /// The stable wire code. Never reassign an existing number.
+    /// 稳定的 wire code。已有编号永不重新分配。
     #[must_use]
     pub const fn code(self) -> u8 {
         match self {
@@ -183,7 +183,7 @@ impl AmbianceReason {
         }
     }
 
-    /// Inverse of [`Self::code`].
+    /// [`Self::code`] 的逆运算。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -199,7 +199,7 @@ impl AmbianceReason {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -214,7 +214,7 @@ impl AmbianceReason {
         }
     }
 
-    /// The mood this reason normally puts the stage in.
+    /// 该理由通常使舞台进入的情绪。
     #[must_use]
     pub const fn mood(self) -> AmbianceKind {
         match self {
@@ -225,12 +225,12 @@ impl AmbianceReason {
     }
 }
 
-/// Which reason a committed fact kind implies, if any.
+/// 某个已提交事实类型所暗示的理由（若有）。
 ///
-/// This replaces the old `STAGE_AMBIANCE_EVENT_GROUPS`: it maps the kinds **this** kernel
-/// emits onto the old reasons, instead of listing subscriptions. The old table named event
-/// types this project never had (`faction.war`, `war.battle`, `disaster.struck`,
-/// `plague.outbreak`, `world.festival`, …); each of those has a real counterpart here.
+/// 它取代了旧的 `STAGE_AMBIANCE_EVENT_GROUPS`：把**本**内核
+/// 发出的事件类型映射到旧理由，而不是列出订阅。旧表列出了
+/// 本项目从未拥有的事件类型（`faction.war`、`war.battle`、`disaster.struck`、
+/// `plague.outbreak`、`world.festival`、……）；其中的每一个在此都有真实对应物。
 #[must_use]
 pub fn reason_for_kind(kind: &str) -> Option<AmbianceReason> {
     match kind {
@@ -246,13 +246,13 @@ pub fn reason_for_kind(kind: &str) -> Option<AmbianceReason> {
     }
 }
 
-/// The mood a committed fact kind implies, honouring the old heavenfall reclassification.
+/// 某个已提交事实类型所暗示的情绪，并遵循旧的天降异象重新分类。
 ///
-/// A meteor or a volcano is a heaven-sent omen — awe and fear — and colours *stern*; an
-/// earthquake or a flood is the weariness of the season and colours *oppressive*. The old
-/// engine did this by sniffing a `disasterType` string; here `nature.disaster.start` is the
-/// omen channel and `nature.weather.extreme` is the seasonal one, so the distinction rides on
-/// the kind itself.
+/// 流星或火山是天降的征兆——敬畏与恐惧——给舞台染上 *stern*；
+/// 地震或洪水是时节的疲惫，染上 *oppressive*。旧引擎靠嗅探
+/// `disasterType` 字符串做到这点；这里 `nature.disaster.start` 是
+/// 征兆通道，`nature.weather.extreme` 是季节通道，于是区分本身就基于
+/// 事件类型。
 #[must_use]
 pub fn ambiance_kind_for_event(kind: &str) -> Option<AmbianceKind> {
     let reason = reason_for_kind(kind)?;
@@ -262,7 +262,7 @@ pub fn ambiance_kind_for_event(kind: &str) -> Option<AmbianceKind> {
     Some(reason.mood())
 }
 
-/// The magnitude scale for a `0..=BP_SCALE` weight, in basis points, floored at
+/// 把 `0..=BP_SCALE` 的权重映射为 basis points 量度的标尺，下限为
 /// [`AMBIANCE_MIN_SCALE_BP`].
 #[must_use]
 pub fn scale_bp_for(weight_bp: u16) -> i32 {
@@ -270,16 +270,16 @@ pub fn scale_bp_for(weight_bp: u16) -> i32 {
     AMBIANCE_MIN_SCALE_BP + (BP_SCALE - AMBIANCE_MIN_SCALE_BP) * weight / BP_SCALE
 }
 
-/// The intensity a mood shows at a given magnitude, in basis points.
+/// 某种情绪在给定量度下呈现的强度，以 basis points 计。
 #[must_use]
 pub fn intensity_bp_for(kind: AmbianceKind, weight_bp: u16) -> i32 {
     kind.base_intensity_bp() * scale_bp_for(weight_bp) / BP_SCALE
 }
 
-/// How many days a mood lasts at a given magnitude.
+/// 某种情绪在给定量度下持续多少天。
 ///
-/// Never zero, and never more than the profile's base: a mood that expires on the day it is
-/// filed would be unfalsifiable, and a mood that outlives its profile is not the profile.
+/// 永不为零，也永不超过剖面的基础值：一个在归档当天就到期的情绪
+/// 将无法被证伪，而一个超出其剖面的情绪也不是该剖面。
 #[must_use]
 pub fn ttl_days_for(kind: AmbianceKind, weight_bp: u16) -> u32 {
     let base = kind.base_ttl_days();
@@ -291,23 +291,23 @@ pub fn ttl_days_for(kind: AmbianceKind, weight_bp: u16) -> u32 {
     1 + u32::try_from(extra).unwrap_or(0)
 }
 
-/// One mood filing: the stage was in `kind` on `day`, because of `reason`, until `expire_day`.
+/// 一次情绪归档：舞台在 `day` 处于 `kind`，因为 `reason`，直到 `expire_day`。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AmbianceFact {
-    /// Which mood.
+    /// 哪种情绪。
     pub kind: AmbianceKind,
-    /// The magnitude it was filed at, `0..=BP_SCALE`.
+    /// 归档时的量度，`0..=BP_SCALE`。
     pub weight_bp: u16,
-    /// The first day it applies to.
+    /// 它开始适用的第一天。
     pub day: u32,
-    /// The first day it no longer applies to (exclusive).
+    /// 它不再适用的第一天（不含该日）。
     pub expire_day: u32,
-    /// What put the stage in this mood.
+    /// 是什么让舞台进入这种情绪。
     pub reason: AmbianceReason,
 }
 
 impl AmbianceFact {
-    /// Creates a fact, deriving the expiry from the profile and the magnitude.
+    /// 创建一条事实，依据剖面与量度推导到期时间。
     #[must_use]
     pub fn new(kind: AmbianceKind, weight_bp: u16, day: u32, reason: AmbianceReason) -> Self {
         let weight = weight_bp.min(u16::try_from(BP_SCALE).unwrap_or(u16::MAX));
@@ -320,19 +320,19 @@ impl AmbianceFact {
         }
     }
 
-    /// Whether the mood still applies on `day`.
+    /// 该情绪在 `day` 是否仍然适用。
     #[must_use]
     pub const fn covers(&self, day: u32) -> bool {
         self.day <= day && day < self.expire_day
     }
 
-    /// The intensity this filing shows, in basis points.
+    /// 本次归档呈现的强度，以 basis points 计。
     #[must_use]
     pub fn intensity_bp(&self) -> i32 {
         intensity_bp_for(self.kind, self.weight_bp)
     }
 
-    /// The frozen payload bytes.
+    /// 冻结的 payload 字节。
     #[must_use]
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(AMBIANCE_LEN);
@@ -344,7 +344,7 @@ impl AmbianceFact {
         payload
     }
 
-    /// Decodes a fact from a committed event, or `None` when the event is not one.
+    /// 从已提交事件解码事实；事件不是该类事实时返回 `None`。
     #[must_use]
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if !event_matches(event, EVENT_KIND_AMBIANCE, AMBIANCE_LEN) {
@@ -372,45 +372,45 @@ impl AmbianceFact {
     }
 }
 
-/// The kind qualification for the ambiance fact.
+/// 氛围事实的类型限定。
 ///
 /// # Errors
 ///
-/// Returns [`DomainError`] when [`EVENT_KIND_AMBIANCE`] is not a valid kind literal.
+/// 当 [`EVENT_KIND_AMBIANCE`] 不是有效的类型字面量时返回 [`DomainError`]。
 pub fn ambiance_kind() -> Result<KindId, DomainError> {
     KindId::new(EVENT_KIND_AMBIANCE)
 }
 
-/// The folded mood history: at most one filing per mood, newest filing kept.
+/// 折叠后的情绪历史：每个情绪至多一条归档，保留最新的一条。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AmbianceLedger {
     facts: Vec<AmbianceFact>,
 }
 
 impl AmbianceLedger {
-    /// All filings the ledger holds, in mood-code order.
+    /// 账本持有的全部归档，按情绪编码顺序排列。
     #[must_use]
     pub fn facts(&self) -> &[AmbianceFact] {
         &self.facts
     }
 
-    /// How many filings the ledger holds.
+    /// 账本持有多少条归档。
     #[must_use]
     pub fn len(&self) -> usize {
         self.facts.len()
     }
 
-    /// Whether the ledger is empty.
+    /// 账本是否为空。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.facts.is_empty()
     }
 
-    /// The mood showing on `day`, by "strongest intensity, then bad news first".
+    /// `day` 当天呈现的情绪，规则为“强度最高者优先，坏消息在前”。
     ///
-    /// The tie-break is [`AmbianceKind::code`]'s ascending order, which is exactly the old
+    /// 决胜依据是 [`AmbianceKind::code`] 的升序，这恰好就是旧的
     /// `AMBIANCE_KIND_ORDER = ["肃杀", "压抑", "欢腾"]`: when two moods are equally strong the
-    /// worse one wins, so a world at war never looks festive.
+    /// 更坏者胜，因此处于战争的世界绝不会显得喜庆。
     #[must_use]
     pub fn active(&self, day: u32) -> Option<&AmbianceFact> {
         self.facts
@@ -424,9 +424,9 @@ impl AmbianceLedger {
             })
     }
 
-    /// Files a mood. Filing the same kind again **replaces** the earlier filing rather than
+    /// 归档一种情绪。再次归档同一类型会**替换**较早的那条，而非
     /// stacking: the old note "同气氛重复触发只刷新强度与到期日，不叠加成倍率" is now
-    /// structural, because this fold holds one filing per mood.
+    /// 结构性使然，因为这个 fold 对每种情绪只保留一条归档。
     pub fn file(&mut self, fact: AmbianceFact) {
         if let Some(slot) = self
             .facts
@@ -440,13 +440,13 @@ impl AmbianceLedger {
         self.facts.sort_by_key(|fact| fact.kind.code());
     }
 
-    /// The newest filing of `kind`, if any.
+    /// `kind` 最新的一条归档（若有）。
     #[must_use]
     pub fn filing(&self, kind: AmbianceKind) -> Option<&AmbianceFact> {
         self.facts.iter().find(|fact| fact.kind == kind)
     }
 
-    /// Whether a filing for `day` of `kind` already exists.
+    /// `day` 当天是否已存在 `kind` 的归档。
     #[must_use]
     pub fn filed_on(&self, kind: AmbianceKind, day: u32) -> bool {
         self.facts
@@ -454,13 +454,13 @@ impl AmbianceLedger {
             .any(|fact| fact.kind == kind && fact.day == day)
     }
 
-    /// Folds [`crate::state::Narrative::events`] at `now`.
+    /// 在 `now` 时折叠 [`crate::state::Narrative::events`]。
     #[must_use]
     pub fn fold(state: &WorldState, now: Tick) -> Self {
         let day = crate::culture::day_of(state, now);
         let floor = day.saturating_sub(super::AMBIANCE_WINDOW_DAYS);
         let mut ledger = Self::default();
-        for event in &state.narrative.events {
+        for event in state.narrative.folded_events() {
             let Some(fact) = AmbianceFact::from_event(event) else {
                 continue;
             };
@@ -473,14 +473,14 @@ impl AmbianceLedger {
     }
 }
 
-/// The stage system: files one mood fact per local day (CAP-024).
+/// 舞台系统：每个本地日归档一条情绪事实（CAP-024）。
 pub const SYSTEM_ID: SystemId = SystemId::new(35);
 
-/// Cadence: the old engine reacted to events as they arrived, so this runs every tick and
-/// only *writes* on a day boundary.
+/// 节奏：旧引擎在事件到达时即时反应，因此本系统每个 tick 都运行，
+/// 只在日界线处*写入*。
 pub const CADENCE: Cadence = Cadence::EVERY_TICK;
 
-/// What the stage system declares it reads and writes.
+/// 舞台系统声明它读取和写入什么。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -495,12 +495,12 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// The system that turns committed events into staged moods.
+/// 把已提交事件转成舞台情绪的系统。
 #[derive(Debug, Default)]
 pub struct StageSystem;
 
 impl StageSystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub fn new() -> Self {
         Self
@@ -518,9 +518,9 @@ impl System for StageSystem {
         if days_per_year == 0 {
             return Ok(());
         }
-        // A mood is filed once per local day. The day boundary is the only moment the window's
-        // expiry can change, so checking on every tick would re-file the same fact 24 times and
-        // inflate the log for no new information.
+        // 情绪每个本地日归档一次。日界线是窗口到期时间可能
+        // 变化的唯一时刻，因此每个 tick 都检查会把同一事实重复归档 24 次，
+        // 徒然撑大日志而不带来新信息。
         if !crate::tick::is_first_tick_of_day(cx.state, now) {
             return Ok(());
         }
@@ -538,14 +538,14 @@ impl System for StageSystem {
             }
         };
         let ledger = AmbianceLedger::fold(cx.state, now);
-        // The strongest event of the **previous** local day decides today's mood. Yesterday,
-        // not today: the day's events are still arriving when the boundary is crossed, and a
-        // mood filed before the last battle of the day lands would be a guess.
+        // **前一个**本地日中最强的事件决定今天的情绪。是昨天，
+        // 而非今天：跨越边界时当天的事件仍在陆续到达，若在当日最后一战
+        // 落地前就归档情绪，那只是一种猜测。
         let previous = day.saturating_sub(1);
         let ticks_per_day = crate::culture::ticks_per_day(cx.state).max(1);
         let floor = now.get().saturating_sub(ticks_per_day);
         let mut best: Option<AmbianceFact> = None;
-        for event in &cx.state.narrative.events {
+        for event in cx.state.narrative.folded_events() {
             if event.tick().get() < floor || event.tick() >= now {
                 continue;
             }
@@ -555,9 +555,9 @@ impl System for StageSystem {
             let Some(mood) = ambiance_kind_for_event(event.kind().as_str()) else {
                 continue;
             };
-            // The magnitude comes from the event's own size when it reports one. A payload this
-            // module cannot read is not a failure: the mood is still worth filing at full
-            // magnitude, and a guessed number would be worse than the default.
+            // 当事件自带量度时，就采用它。本模块读不懂的 payload
+            // 不算失败：该情绪仍值得按满量度归档，而一个猜出来的数字
+            // 只会比默认值更糟。
             let weight_bp = weight_of(event).unwrap_or(u16::try_from(BP_SCALE).unwrap_or(0));
             let fact = AmbianceFact::new(mood, weight_bp, previous, reason);
             let replace = match &best {
@@ -575,7 +575,7 @@ impl System for StageSystem {
         let Some(fact) = best else {
             return Ok(());
         };
-        // A filing for this mood on this day is not filed twice.
+        // 本日对本情绪已归档过，就不再归档第二次。
         if ledger.filed_on(fact.kind, fact.day) {
             return Ok(());
         }
@@ -587,11 +587,11 @@ impl System for StageSystem {
     }
 }
 
-/// The magnitude an event reports about itself, in basis points, when it reports one.
+/// 事件自述的量度，以 basis points 计（若它自述的话）。
 ///
-/// Two shapes are read and both are honest: a casualty count (`military.battle`, whose last
-/// payload byte is `casualties`) and a severity byte (`nature.disaster.start`,
-/// `nature.plague.start`). Anything else falls back to the default magnitude.
+/// 读取两种形态，两者都诚实：伤亡计数（`military.battle`，其
+/// payload 末字节为 `casualties`）与严重程度字节（`nature.disaster.start`、
+/// `nature.plague.start`）。其余一律回落到默认量度。
 #[must_use]
 fn weight_of(event: &EventEnvelope) -> Option<u16> {
     let payload = event.payload().as_bytes();
@@ -613,7 +613,7 @@ fn weight_of(event: &EventEnvelope) -> Option<u16> {
     }
 }
 
-/// Maps a small count onto the `0..=BP_SCALE` magnitude scale.
+/// 把一个小计数映射到 `0..=BP_SCALE` 的量度标尺。
 fn scale_hint(value: u32, full_at: u32) -> u16 {
     let bound = full_at.max(1);
     let clamped = value.min(bound);
@@ -677,7 +677,7 @@ mod tests {
         assert_eq!(scale_bp_for(u16::try_from(BP_SCALE).unwrap_or(0)), BP_SCALE);
         assert_eq!(scale_bp_for(u16::MAX), BP_SCALE);
         // The old note: stern at zero magnitude is 0.9 x 0.6 = 0.54, still above the 0.5
-        // threshold that decides whether a mood is visible at all.
+        // 即决定某种情绪是否可见的阈值。
         assert_eq!(
             intensity_bp_for(AmbianceKind::Stern, 0),
             9_000 * AMBIANCE_MIN_SCALE_BP / BP_SCALE
@@ -717,7 +717,7 @@ mod tests {
             "the payload length is frozen"
         );
 
-        // Wrong kind, wrong length, unknown codes and a non-advancing expiry are all refused.
+        // 类型错误、长度错误、未知编码以及不会推进的到期时间，一律拒绝。
         let wrong_kind = envelope("stage.other", 0, region(1), fact.to_payload());
         assert_eq!(AmbianceFact::from_event(&wrong_kind), None);
         let short = envelope(EVENT_KIND_AMBIANCE, 0, region(1), vec![0; AMBIANCE_LEN - 1]);
@@ -741,11 +741,11 @@ mod tests {
     #[test]
     fn the_tie_break_prefers_the_bad_news() {
         let day = 365;
-        // Two facts of *different* profiles are only equal when the weaker mood is filed at a
-        // higher magnitude, so the tie is built rather than asserted: stern at 0 is
+        // *不同*剖面的两条事实只有在较弱情绪以更高
+        // 量度归档时才相等，因此这种并列是构造出来的而非断言的：stern 在 0 处
         // 9_000 x 0.6 = 5_400, and oppressive reaches the same 5_400 at weight 1_875 because
         // 8_000 x 0.675 = 5_400. If either profile number moves, this test stops tying and
-        // says so instead of silently passing.
+        // 会明确说明，而不是悄悄通过。
         let stern = AmbianceFact::new(AmbianceKind::Stern, 0, day, AmbianceReason::War);
         let oppressive =
             AmbianceFact::new(AmbianceKind::Oppressive, 1_875, day, AmbianceReason::Famine);
@@ -756,8 +756,8 @@ mod tests {
         let mut ledger = AmbianceLedger::default();
         ledger.file(oppressive);
         ledger.file(stern);
-        // On a tie the lower code wins, which is the old `AMBIANCE_KIND_ORDER`: stern (0)
-        // beats oppressive (1) regardless of which was filed last.
+        // 并列时编码较小者获胜，也就是旧的 `AMBIANCE_KIND_ORDER`：stern（0）
+        // 胜过 oppressive（1），无论谁最后归档。
         assert_eq!(
             ledger.active(day).map(|fact| fact.kind),
             Some(AmbianceKind::Stern)
@@ -768,7 +768,7 @@ mod tests {
             only_oppressive.active(day).map(|fact| fact.kind),
             Some(AmbianceKind::Oppressive)
         );
-        // A stronger mood still wins on intensity, not on code order.
+        // 更强的情绪仍按强度取胜，而非按编码顺序。
         let mut mixed = AmbianceLedger::default();
         mixed.file(AmbianceFact::new(
             AmbianceKind::Festive,
@@ -793,9 +793,9 @@ mod tests {
         ledger.file(second);
         assert_eq!(ledger.len(), 1, "one filing per mood, never a stack");
         assert_eq!(ledger.filing(AmbianceKind::Stern), Some(&second));
-        // 9_000 is the *magnitude*, not the intensity: the intensity is the profile's 0.9
+        // 9_000 是*量度*，不是强度：强度是该剖面的 0.9
         // scaled by `scale_bp_for(9_000)` = 9_600, so 8_640. The point of the assertion is
-        // that it equals one filing rather than the sum of two.
+        // 从而它等于一条归档，而不是两条之和。
         assert_eq!(second.intensity_bp(), 8_640);
         assert_eq!(
             ledger.active(20).map(|fact| fact.intensity_bp()),
@@ -908,7 +908,7 @@ mod tests {
     #[test]
     fn a_war_yesterday_colours_the_stage_today_once_and_only_once() {
         let mut state = stage_world();
-        // Put a war fact on the day before the first day boundary.
+        // 在第一个日界线之前的那一天放入一条战争事实。
         let day = crate::culture::ticks_per_day(&state).max(1);
         let battle = envelope(
             "military.war",
@@ -917,7 +917,7 @@ mod tests {
             vec![0; crate::military::WAR_LEN],
         );
         let _ = battle;
-        // A declaration is enough: `military.war` colours the stage without a battle payload.
+        // 一份宣战记录就足够：`military.war` 无需战役 payload 即可给舞台染色。
         state.narrative.events.push(envelope(
             "military.war",
             0,
@@ -926,7 +926,7 @@ mod tests {
         ));
         state.narrative.next_sequence = world_domain::EventSequence::new(2);
         let system = StageSystem::new();
-        // Run to the first day boundary (tick `day`), where the previous local day is 0.
+        // 运行到第一个日界线（tick `day`），此时前一个本地日为 0。
         let mut filed = 0;
         for _ in 0..=day {
             let out = run_once(&mut state, &system);

@@ -1,5 +1,5 @@
 //! Integration tests for CAP-091 (`剧本/场景编辑`): the scene data model, its closed validation
-//! gate, the deterministic executor and the capability gate.
+//! 闸门、确定性执行器与能力闸门。
 //!
 //! These tests only use what `agent-runtime` itself depends on (`serde_json`, `world-domain`), so
 //! they add nothing to the crate's dependency set that `tests/dependency_freeze.rs` pins.
@@ -59,7 +59,7 @@ fn script(scenes: Vec<Scene>, start: &str) -> SceneScript {
     }
 }
 
-/// A two-scene script that validates: `a` speaks, then branches into `b`.
+/// 一个可校验的双场景脚本：`a` 说话，然后分支到 `b`。
 fn speak_then_branch() -> SceneScript {
     let mut first = scene(
         "a",
@@ -83,7 +83,7 @@ fn speak_then_branch() -> SceneScript {
 }
 
 // ---------------------------------------------------------------------------------------------
-// 1. model and serialisation shape
+// 1. 模型与序列化形状
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -173,13 +173,13 @@ fn flags_and_visited_serialise_in_sorted_order() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// 2. the validation gate: one table, two readouts
+// 2. 校验闸门：一张表、两种读数
 // ---------------------------------------------------------------------------------------------
 
-/// Every script that must be refused, and the code it must be refused with.
+/// 每个必须被拒绝的脚本，以及它必须被拒绝的代码。
 ///
 /// The table is deliberately written as data so that one test can assert the *code* of each case
-/// and another can assert that the 32-code set has no unreachable member.
+/// 而另一个断言 32 个码的集合没有不可达成员。
 fn refused_scripts() -> Vec<(&'static str, SceneScript, SceneErrorCode)> {
     let mut cases: Vec<(&'static str, SceneScript, SceneErrorCode)> = Vec::new();
 
@@ -651,7 +651,7 @@ fn validation_reports_the_documented_code() {
 fn every_error_code_is_reachable() {
     let mut seen: BTreeSet<SceneErrorCode> = BTreeSet::new();
 
-    // InvalidId can only come from the newtype: a script cannot even hold a bad id.
+    // InvalidId 只能来自 newtype：脚本甚至无法持有坏 id。
     seen.insert(SceneId::new("bad id").expect_err("invalid id").code());
 
     for (name, candidate, expected) in refused_scripts() {
@@ -660,7 +660,7 @@ fn every_error_code_is_reachable() {
         assert_eq!(error.code(), expected, "{name}: {error}");
     }
 
-    // Runtime codes.
+    // 运行时错误码。
     let valid = speak_then_branch();
     let start = SceneState::start(&valid).expect("start");
 
@@ -767,7 +767,7 @@ fn every_error_code_is_reachable() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// 3. the executor: one event, one step
+// 3. 执行器：一个事件、一步
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -1034,7 +1034,7 @@ fn a_jump_into_a_scene_whose_precondition_fails_is_refused() {
     let error = advance(&guarded, &state, SceneEvent::Advance).expect_err("closed door");
     assert_eq!(error.code(), SceneErrorCode::PreconditionUnsatisfied);
 
-    // The same jump succeeds once the flag the precondition tests has been set.
+    // 一旦前置条件所测试的标志被设置，同样的跳转就成功。
     let mut open = state.clone();
     open.flags.insert(flag("open"));
     let jumped = advance(&guarded, &open, SceneEvent::Advance).expect("open door");
@@ -1054,7 +1054,7 @@ fn a_state_pointing_past_the_last_step_is_refused_not_panicked() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// 4. determinism and re-entrancy
+// 4. 确定性与可重入
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -1101,7 +1101,7 @@ fn a_state_survives_a_json_round_trip_and_continues_identically() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// 5. the capability gate: no side channel, no refusal without an audit event
+// 5. 能力闸门：没有侧信道，也没有不带审计事件的拒绝
 // ---------------------------------------------------------------------------------------------
 
 fn permitted_gate() -> SceneGate {
@@ -1246,7 +1246,7 @@ fn a_runtime_refuses_a_script_that_the_gate_would_refuse() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// 6. error reporting
+// 6. 错误报告
 // ---------------------------------------------------------------------------------------------
 
 #[test]

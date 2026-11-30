@@ -1,48 +1,41 @@
-//! CAP-015: the planet LOD data model — three tiers, one record, no UI-side dropping.
+//! CAP-015：行星 LOD 数据模型——三个层级、一条记录，丢字段不在 UI 侧发生。
 //!
-//! # Why the generator, not the UI, decides what a planet carries
+//! # 为什么由生成器而非 UI 决定一颗行星承载多少
 //!
-//! A universe holds up to [`crate::universe::MAX_UNIVERSE_SYSTEMS`] systems and up to
-//! [`crate::universe::MAX_PLANETS_PER_SYSTEM`] planets each. Generating a full
-//! [`WorldOutput`] (L0..L6) for every one of them would be both a CPU budget failure
-//! and an encoding failure: a stored universe would carry dozens of worlds nobody
-//! looked at. The old studio did the opposite — it generated everything and let the
-//! map view throw fields away — which is why "how much do we know about this planet"
-//! was unanswerable from the data.
+//! 一个宇宙最多包含 [`crate::universe::MAX_UNIVERSE_SYSTEMS`] 个恒星系，每个系最多
+//! [`crate::universe::MAX_PLANETS_PER_SYSTEM`] 颗行星。若为其中每一颗都生成完整的
+//! [`WorldOutput`]（L0..L6），既会撑爆 CPU 预算，也会撑爆编码预算：存下来的宇宙将
+//! 携带几十个无人查看的世界。旧 studio 的做法正好相反——它先全都生成，再让地图
+//! 视图把字段丢弃——这正是“我们对这颗行星了解多少”无法从数据中得到答案的原因。
 //!
-//! This module makes that answer a field, [`PlanetRecord::lod`], with a closed set of
-//! three tiers:
+//! 本模块把这个答案做成一个字段 [`PlanetRecord::lod`]，其取值是一个封闭的三层集合：
 //!
-//! | tier | what the generator computed | `detail` |
+//! | tier | 生成器计算了什么 | `detail` |
 //! |---|---|---|
-//! | [`PlanetLod::Full`] | the whole `WorldOutput` (L0..L6) | `Some(Box<WorldOutput>)` |
-//! | [`PlanetLod::Reduced`] | per-planet draws: kind, mass, temperature, life | `None` |
-//! | [`PlanetLod::Aggregate`] | a modal classification per orbital zone, no draws | `None` |
+//! | [`PlanetLod::Full`] | 完整的 `WorldOutput`（L0..L6） | `Some(Box<WorldOutput>)` |
+//! | [`PlanetLod::Reduced`] | 逐行星抽取：类型、质量、温度、生命 | `None` |
+//! | [`PlanetLod::Aggregate`] | 每个轨道分区一个众数分类，不做任何抽取 | `None` |
 //!
-//! # The invariant, in one sentence
+//! # 一句话概括的不变量
 //!
-//! `detail.is_some()` **iff** `lod == PlanetLod::Full`. That is enforced by
-//! construction ([`PlanetRecord::new_summary`] never takes a detail,
-//! [`PlanetRecord::new_detailed`] always produces one) and re-checked by
-//! [`crate::universe::Universe::validate`], so a UI can branch on `lod` alone and a
-//! store can trust the `Option` without re-deriving the tier.
+//! `detail.is_some()` **当且仅当** `lod == PlanetLod::Full`。这一点由构造过程保证
+//! （[`PlanetRecord::new_summary`] 从不接收 detail，[`PlanetRecord::new_detailed`]
+//! 总是产出一个），并由 [`crate::universe::Universe::validate`] 复核，因此 UI 只凭
+//! `lod` 即可分支，存储也可以信任这个 `Option` 而无需重新推导层级。
 //!
-//! # Relationship to `celestial::PlanetKind`
+//! # 与 `celestial::PlanetKind` 的关系
 //!
-//! L1 already has a detailed [`crate::layers::celestial::PlanetKind`] with eight
-//! variants (`Terrestrial`, `IceGiant`, `Lava`, `Gaia`, ...). The universe index does
-//! not need that resolution: a star map colours a dot. [`PlanetClass`] here is the
-//! *coarse* classification used by the map, and [`PlanetClass::from_celestial`] is the
-//! one documented projection from the detailed enum. Keeping two types is deliberate:
-//! collapsing them would force the universe index to carry L1's vocabulary and make
-//! every future L1 variant a breaking change for the map.
+//! L1 已经有一个详细的 [`crate::layers::celestial::PlanetKind`]，包含八个变体
+//! （`Terrestrial`、`IceGiant`、`Lava`、`Gaia` 等）。宇宙索引不需要这个分辨率：
+//! 星图只是给一个点着色。这里的 [`PlanetClass`] 是地图所用的*粗粒度*分类，
+//! [`PlanetClass::from_celestial`] 是从详细枚举到此的唯一有文档记录的投影。保留两种
+//! 类型是有意为之：合并二者会迫使宇宙索引携带 L1 的词汇，并让将来每个 L1 变体都
+//! 成为对地图的破坏性变更。
 //!
-//! # No floats in state
+//! # 状态中不用浮点数
 //!
-//! Every stored quantity is an integer or [`Fixed`]. [`to_milli`] converts a `Fixed`
-//! to thousandths with integer arithmetic only, so the projection from a generated
-//! world into an index record cannot introduce a rounding difference between
-//! platforms.
+//! 每个存储量都是整数或 [`Fixed`]。[`to_milli`] 只用整数运算把 `Fixed` 换算为千分位，
+//! 因此从生成世界到索引记录的投影不会在不同平台之间引入舍入差异。
 
 use serde::{Deserialize, Serialize};
 use world_domain::EntityId;
@@ -52,28 +45,28 @@ use crate::layers::celestial::PlanetKind as CelestialPlanetKind;
 use crate::output::WorldOutput;
 use crate::types::{Fixed, Layer};
 
-/// How much of a planet the generator actually computed.
+/// 生成器对一颗行星实际计算了多少。
 ///
-/// The discriminants are the tier order: `0` is the most detail, `2` the least.
-/// Never renumber — [`PlanetLod::rank`] and the serde representation both use them.
+/// 判别值就是层级顺序：`0` 表示最详细，`2` 表示最粗略。
+/// 切勿重新编号——[`PlanetLod::rank`] 与 serde 表示都依赖它们。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
 pub enum PlanetLod {
-    /// The focused planet: a complete [`WorldOutput`] travels in
-    /// [`PlanetRecord::detail`].
+    /// 焦点行星：完整的 [`WorldOutput`] 存放于
+    /// [`PlanetRecord::detail`]。
     Full = 0,
-    /// Per-planet draws, no world pipeline run.
+    /// 逐行星抽取，不跑世界管线。
     Reduced = 1,
-    /// A modal classification per orbital zone; not even one RNG draw per planet.
+    /// 每个轨道分区一个众数分类；对每颗行星连一次 RNG 抽取都不做。
     Aggregate = 2,
 }
 
 impl PlanetLod {
-    /// Every tier, most detailed first.
+    /// 所有层级，最详细的在前。
     pub const ALL: [Self; 3] = [Self::Full, Self::Reduced, Self::Aggregate];
 
-    /// Stable machine-readable name (`full`, `reduced`, `aggregate`).
+    /// 稳定的机器可读名称（`full`、`reduced`、`aggregate`）。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -83,43 +76,43 @@ impl PlanetLod {
         }
     }
 
-    /// The tier order: `0` for [`Self::Full`], `2` for [`Self::Aggregate`].
+    /// 层级顺序：`0` 对应 [`Self::Full`]，`2` 对应 [`Self::Aggregate`]。
     #[must_use]
     pub const fn rank(self) -> u8 {
         self as u8
     }
 
-    /// Whether a record of this tier must carry a [`PlanetRecord::detail`].
+    /// 该层级的记录是否必须携带 [`PlanetRecord::detail`]。
     ///
-    /// This is the whole LOD contract as one predicate: [`Self::Full`] carries one,
-    /// the other two must not.
+    /// 整个 LOD 契约浓缩成这一个谓词：[`Self::Full`] 携带一个，
+    /// 其余两个必须不携带。
     #[must_use]
     pub const fn carries_detail(self) -> bool {
         matches!(self, Self::Full)
     }
 }
 
-/// The coarse planet classification used by the universe index.
+/// 宇宙索引所用的粗粒度行星分类。
 ///
-/// See the module docs for why this is not
-/// [`crate::layers::celestial::PlanetKind`].
+/// 它为何不是 [`crate::layers::celestial::PlanetKind`]，
+/// 见模块文档。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PlanetClass {
-    /// Solid, mostly rock and metal.
+    /// 固态，以岩石和金属为主。
     Rocky,
-    /// Hydrogen/helium envelope, no surface.
+    /// 氢/氦包层，无表面。
     GasGiant,
-    /// Volatile-dominated, frozen or icy.
+    /// 挥发物为主，冻结或覆冰。
     Ice,
-    /// Liquid-water dominated surface.
+    /// 液态水主导的表面。
     Ocean,
-    /// Airless or near-airless rock.
+    /// 无大气或近无大气的岩石。
     Barren,
 }
 
 impl PlanetClass {
-    /// Every kind, in the order the map legend lists them.
+    /// 所有类别，按地图图例列出的顺序排列。
     pub const ALL: [Self; 5] = [
         Self::Rocky,
         Self::GasGiant,
@@ -128,7 +121,7 @@ impl PlanetClass {
         Self::Barren,
     ];
 
-    /// Stable machine-readable name (`rocky`, `gas_giant`, ...).
+    /// 稳定的机器可读名称（`rocky`、`gas_giant` 等）。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -140,16 +133,15 @@ impl PlanetClass {
         }
     }
 
-    /// Projects L1's detailed kind down to the map's coarse kind.
+    /// 把 L1 的详细类别投影为地图的粗粒度类别。
     ///
-    /// The mapping is total and documented per variant:
+    /// 该映射是全函数，并逐变体注明：
     ///
-    /// * `Terrestrial`, `Desert`, `Lava`, `Gaia` → [`Self::Rocky`] (a solid surface
-    ///   with an atmosphere; the map does not distinguish "temperate" from "molten",
-    ///   the full record does),
-    /// * `GasGiant`, `IceGiant` → [`Self::GasGiant`],
-    /// * `Ocean` → [`Self::Ocean`],
-    /// * `Ice` → [`Self::Ice`].
+    /// * `Terrestrial`、`Desert`、`Lava`、`Gaia` → [`Self::Rocky`]（带大气的固态
+    ///   表面；地图不区分“温带”与“熔融”，完整记录才区分），
+    /// * `GasGiant`、`IceGiant` → [`Self::GasGiant`]，
+    /// * `Ocean` → [`Self::Ocean`]，
+    /// * `Ice` → [`Self::Ice`]。
     #[must_use]
     pub const fn from_celestial(kind: CelestialPlanetKind) -> Self {
         match kind {
@@ -163,11 +155,10 @@ impl PlanetClass {
         }
     }
 
-    /// Lowest plausible mass for this kind, in thousandths of an Earth mass.
+    /// 该类别合理的最小质量，单位为地球质量的千分之一。
     ///
-    /// Used only by the [`PlanetLod::Reduced`] and [`PlanetLod::Aggregate`] summary
-    /// paths: a [`PlanetLod::Full`] planet takes its mass from the generated world
-    /// instead, so these bounds never overwrite a real value.
+    /// 仅用于 [`PlanetLod::Reduced`] 与 [`PlanetLod::Aggregate`] 的摘要路径：
+    /// [`PlanetLod::Full`] 行星的质量取自生成世界，因此这些边界永远不会覆盖真实值。
     #[must_use]
     pub const fn min_mass_milli(self) -> u32 {
         match self {
@@ -179,7 +170,7 @@ impl PlanetClass {
         }
     }
 
-    /// Highest plausible mass for this kind, in thousandths of an Earth mass.
+    /// 该类别合理的最大质量，单位为地球质量的千分之一。
     #[must_use]
     pub const fn max_mass_milli(self) -> u32 {
         match self {
@@ -191,75 +182,71 @@ impl PlanetClass {
         }
     }
 
-    /// Whether a planet of this kind can support life at all.
+    /// 该类别行星究竟能否支持生命。
     ///
-    /// A gas giant and an airless rock cannot, at any temperature; this is used by
-    /// the [`PlanetLod::Reduced`] life rule.
+    /// 气态巨行星和无大气岩石在任何温度下都不能；[`PlanetLod::Reduced`] 的生命规则会用到它。
     #[must_use]
     pub const fn can_host_life(self) -> bool {
         matches!(self, Self::Rocky | Self::Ocean)
     }
 }
 
-/// The physical facts a summary record states, bundled.
+/// 摘要记录所陈述的物理事实，打包在一起。
 ///
-/// Grouping them keeps [`PlanetRecord::new_summary`] to a readable arity and makes
-/// the four values a summary may claim visible in one place. A
-/// [`PlanetLod::Full`] planet does not take one of these: it derives all four from
-/// its [`WorldOutput`], so the summary and the detail cannot drift apart.
+/// 归组后 [`PlanetRecord::new_summary`] 的参数个数保持可读，也让摘要可以声称的四个值
+/// 集中可见。一颗 [`PlanetLod::Full`] 行星不接收它：这四个值全部从它的
+/// [`WorldOutput`] 推导，因此摘要与详情不会彼此漂移。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanetSummary {
-    /// The map's coarse classification.
+    /// 地图的粗粒度分类。
     pub kind: PlanetClass,
-    /// Mean surface temperature, in degrees Celsius.
+    /// 平均地表温度，单位为摄氏度。
     pub mean_temperature_c: Fixed,
-    /// Mass in thousandths of an Earth mass.
+    /// 质量，单位为地球质量的千分之一。
     pub mass_earth_milli: u32,
-    /// Whether the planet has a biosphere.
+    /// 该行星是否有生物圈。
     pub has_life: bool,
 }
 
-/// One planet in the universe index.
+/// 宇宙索引中的一颗行星。
 ///
-/// The record is the *summary*; [`Self::detail`] is the full world, and only a
-/// [`PlanetLod::Full`] planet has one. `orbit_index` is the 0-based position in its
-/// system and is unique per system (checked by
-/// [`crate::universe::Universe::validate`]).
+/// 记录本身是*摘要*；[`Self::detail`] 才是完整世界，且只有 [`PlanetLod::Full`]
+/// 行星才有。`orbit_index` 是其所在恒星系内 0 起的轨道位置，在每个系内唯一（由
+/// [`crate::universe::Universe::validate`] 校验）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanetRecord {
-    /// Stable identity, unique across the universe.
+    /// 稳定标识，在整个宇宙中唯一。
     pub id: EntityId,
-    /// Display name, drawn from [`world_content::ChannelId::PlaceName`].
+    /// 显示名称，取自 [`world_content::ChannelId::PlaceName`]。
     pub name: String,
-    /// 0-based orbital position inside its system.
+    /// 在其系统内 0 起的轨道位置。
     pub orbit_index: u8,
-    /// How much the generator computed for this planet.
+    /// 生成器为这颗行星计算了多少。
     pub lod: PlanetLod,
-    /// The map's coarse classification.
+    /// 地图的粗粒度分类。
     pub kind: PlanetClass,
-    /// Mean surface temperature, in degrees Celsius.
+    /// 平均地表温度，单位为摄氏度。
     pub mean_temperature_c: Fixed,
-    /// Mass in thousandths of an Earth mass.
+    /// 质量，单位为地球质量的千分之一。
     pub mass_earth_milli: u32,
-    /// Whether the planet has a biosphere. Always `false` at
-    /// [`PlanetLod::Aggregate`], where the generator has not looked.
+    /// 该行星是否有生物圈。在 [`PlanetLod::Aggregate`] 下恒为 `false`，
+    /// 因为生成器尚未查看那里。
     pub has_life: bool,
-    /// The complete world. `Some` iff [`Self::lod`] is [`PlanetLod::Full`].
+    /// 完整世界。当且仅当 [`Self::lod`] 为 [`PlanetLod::Full`] 时为 `Some`。
     pub detail: Option<Box<WorldOutput>>,
 }
 
 impl PlanetRecord {
-    /// A summary record ([`PlanetLod::Reduced`] or [`PlanetLod::Aggregate`]).
+    /// 一条摘要记录（[`PlanetLod::Reduced`] 或 [`PlanetLod::Aggregate`]）。
     ///
-    /// Takes no [`WorldOutput`] by design: this constructor *cannot* produce a
-    /// record with a detail, so the LOD invariant cannot be broken from the summary
-    /// path.
+    /// 有意不接收 [`WorldOutput`]：这个构造函数*不可能*产出一条带 detail 的记录，
+    /// 因此从摘要路径无法破坏 LOD 不变量。
     ///
     /// # Errors
     ///
-    /// [`GenError::Invariant`] when `lod` is [`PlanetLod::Full`]: a full planet
-    /// without a detail is exactly the state the model forbids, so it is refused
-    /// instead of being written with `detail: None`.
+    /// 当 `lod` 为 [`PlanetLod::Full`] 时返回 [`GenError::Invariant`]：一颗没有
+    /// detail 的完整行星正是模型所禁止的状态，因此予以拒绝，而不是以 `detail: None`
+    /// 写入。
     pub fn new_summary(
         id: EntityId,
         name: String,
@@ -286,17 +273,15 @@ impl PlanetRecord {
         })
     }
 
-    /// A [`PlanetLod::Full`] record, projected from the world it carries.
+    /// 一条 [`PlanetLod::Full`] 记录，从它所承载的世界投影而来。
     ///
-    /// The summary fields are *derived from* `detail` rather than passed in
-    /// alongside it, so the two views of the same planet cannot disagree: a caller
-    /// cannot describe a gas giant while handing over an ocean world.
+    /// 摘要字段是*从* `detail` *推导*出来的，而不是随它一起传入，因此同一颗行星的两种
+    /// 视图不会相互矛盾：调用方无法一边描述气态巨行星一边交来一颗海洋世界。
     ///
     /// # Errors
     ///
-    /// [`GenError::Invariant`] when the world has no primary planet (L1 always
-    /// produces one, so this means the pipeline and this projection disagree), and
-    /// [`GenError::Quantise`] if a temperature conversion leaves the Q20 range.
+    /// 当世界没有主行星时返回 [`GenError::Invariant`]（L1 总会产出一颗，所以这意味
+    /// 着管线与本投影不一致）；若温度换算超出 Q20 范围则返回 [`GenError::Quantise`]。
     pub fn new_detailed(
         id: EntityId,
         name: String,
@@ -320,44 +305,40 @@ impl PlanetRecord {
         })
     }
 
-    /// The full world, if this planet is [`PlanetLod::Full`].
+    /// 若这颗行星是 [`PlanetLod::Full`]，返回其完整世界。
     #[must_use]
     pub fn detail(&self) -> Option<&WorldOutput> {
         self.detail.as_deref()
     }
 
-    /// Whether the record satisfies the LOD invariant on its own.
+    /// 该记录自身是否满足 LOD 不变量。
     ///
-    /// `detail.is_some()` must equal `lod.carries_detail()`. Kept as a method (not
-    /// only as a [`crate::universe::Universe::validate`] check) so a test can point
-    /// at one planet.
+    /// `detail.is_some()` 必须等于 `lod.carries_detail()`。保留为方法（而不只是
+    /// [`crate::universe::Universe::validate`] 的检查）是为了让测试能针对单颗行星断言。
     #[must_use]
     pub fn lod_is_consistent(&self) -> bool {
         self.detail.is_some() == self.lod.carries_detail()
     }
 }
 
-/// Converts a [`Fixed`] value to thousandths, integer-only.
+/// 把 [`Fixed`] 值换算为千分位，仅用整数运算。
 ///
-/// The arithmetic is `raw * 1000 / 2^20` in `i128`, with half of the divisor added
-/// first so the result rounds to nearest (an exact `.5` rounds upward). No `f64`
-/// appears anywhere in the conversion: a projection that went through floating point
-/// could differ by one thousandth between targets, and this projection feeds stored
-/// index fields.
+/// 算术为 `i128` 中的 `raw * 1000 / 2^20`，先加上除数的一半，使结果四舍五入到最近
+/// （正好的 `.5` 向上取整）。换算全程不出现 `f64`：经过浮点的投影可能在不同目标间
+/// 相差一个千分位，而这个投影会写入已存储的索引字段。
 #[must_use]
 pub fn to_milli(value: Fixed) -> i64 {
     let raw = i128::from(value.raw()) * 1000;
     let half = 1_i128 << (world_math::SCALE_BITS - 1);
     let scaled = (raw + half) >> world_math::SCALE_BITS;
-    // `i64::MAX * 1000 / 2^20` is far inside `i64`, so the cast cannot truncate.
+    // `i64::MAX * 1000 / 2^20` 远在 `i64` 范围内，因此该转换不会截断。
     i64::try_from(scaled).unwrap_or(i64::MAX)
 }
 
-/// Converts a [`Fixed`] value to thousandths, saturating at the `u32` range.
+/// 把 [`Fixed`] 值换算为千分位，并在 `u32` 范围内饱和。
 ///
-/// Used for masses and other non-negative index fields; a negative value collapses
-/// to `0` rather than wrapping, because a negative mass is a generator bug that the
-/// index should record as "unknown" instead of "4 billion Earth masses".
+/// 用于质量等非负的索引字段；负值会塌缩为 `0` 而非回绕，因为负质量属于生成器缺陷，
+/// 索引应把它记为“未知”，而不是“40 亿倍地球质量”。
 #[must_use]
 pub fn to_milli_u32(value: Fixed) -> u32 {
     u32::try_from(to_milli(value)).unwrap_or(0)
@@ -368,7 +349,7 @@ mod tests {
     use super::{PlanetClass, PlanetLod, to_milli, to_milli_u32};
     use crate::types::Fixed;
 
-    /// The tier order is part of the wire contract (discriminants 0, 1, 2).
+    /// 层级顺序是线上契约的一部分（判别值 0、1、2）。
     #[test]
     fn lod_ranks_are_full_reduced_aggregate() {
         assert_eq!(PlanetLod::Full.rank(), 0);
@@ -380,7 +361,7 @@ mod tests {
         assert_eq!(PlanetLod::Aggregate.as_str(), "aggregate");
     }
 
-    /// Only `Full` may carry a detail.
+    /// 只有 `Full` 可以携带 detail。
     #[test]
     fn only_full_carries_a_detail() {
         assert!(PlanetLod::Full.carries_detail());
@@ -388,7 +369,7 @@ mod tests {
         assert!(!PlanetLod::Aggregate.carries_detail());
     }
 
-    /// The Fixed → thousandths projection is exact for the values the index uses.
+    /// 对索引所用的取值，Fixed → 千分位投影是精确的。
     #[test]
     fn fixed_converts_to_thousandths_without_floats() {
         assert_eq!(to_milli(Fixed::ZERO), 0);
@@ -400,7 +381,7 @@ mod tests {
         assert_eq!(to_milli_u32(Fixed::from_whole(1)), 1000);
     }
 
-    /// Every coarse kind has a machine id and a non-empty mass window.
+    /// 每个粗粒度类别都有机器 id 和一个非空的质量区间。
     #[test]
     fn planet_kinds_are_total_and_ordered() {
         for kind in PlanetClass::ALL {

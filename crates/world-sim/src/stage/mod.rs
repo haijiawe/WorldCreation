@@ -1,38 +1,38 @@
-//! The stage layer: world mood, the dilemma grammar and the fate-anchor schedule (CAP-024).
+//! 舞台层：世界情绪、困境语法与命运锚点排程（CAP-024）。
 //!
-//! Three things live here, and all three are *derived* rather than stored as new fields:
+//! 这里有三种东西，三者都是*推导*出来的，而不是存储为新字段：
 //!
-//! * [`ambiance`] turns committed facts (a war, a disaster, a festival) into a short-lived
-//!   **stage mood** that expires on its own. This is the old `StageDirectorEngine`'s job
-//!   (war 6 days / disaster 5 / festival 3, intensity scaled from magnitude) rebuilt so the
-//!   mood is a **fact in the log**, not a mutable field on the state;
-//! * [`dilemma`] is the choice grammar: a closed set of ten actions and three risk tiers, the
-//!   sane bounds on an option, and the arithmetic that turns "what it is" into "how far it
-//!   goes". Content (the words a model prints) is not this layer's business, and numbers a
-//!   model prints are never believed;
-//! * [`anchor`] is the fate-anchor schedule: which beings get a story-level anchor, when one
-//!   is due, when the grace runs out. The [old service][`old`] rolled a dice per world year;
-//!   the reason it was a service rather than an engine is the same reason it is a system here:
-//!   it happens once a year, not once a tick.
+//! * [`ambiance`] 把已提交的事实（一场战争、一场灾害、一个节庆）转化为一段短命的
+//!   **舞台情绪**，它会自行过期。这是旧 `StageDirectorEngine` 的工作
+//!   （战争 6 天 / 灾害 5 / 节庆 3，强度由量级缩放）的重建版，使
+//!   情绪成为**日志中的事实**，而不是状态上的可变字段；
+//! * [`dilemma`] 是选择语法：十种行动的闭集与三个风险层级、
+//!   一个选项的合理边界，以及把「它是什么」变成「它走多远」的算术。内容（模型印出的
+//!   文字）不归本层管；
+//!   模型印出的数字从不被采信；
+//! * [`anchor`] 是命运锚点排程：哪些 being 得到一个故事级锚点、何时
+//!   到期、宽限何时耗尽。[旧服务][`old`] 每个世界年掷一次骰；
+//!   它之所以是一个服务而不是引擎，与它在这里之所以是一个系统原因相同：
+//!   它一年发生一次，而不是每 tick 一次。
 //!
-//! # Why the mood is a fact
+//! # 情绪为什么是事实
 //!
-//! The old engine kept `ambianceOverride` on a store and pushed it into rendering. That made
-//! the mood invisible to the simulation and impossible to replay. Here the mood is an
+//! 旧引擎把 `ambianceOverride` 存在一个 store 上并推入渲染。那使
+//! 情绪对模拟不可见、也无法回放。这里情绪是
 //! [`crate::stage::ambiance::AmbianceFact`] in
-//! [`crate::state::Narrative::events`], so a snapshot replays it, a projection renders it,
-//! and the fold that decides "which mood is showing" is a pure function of the log.
+//! [`crate::stage::ambiance::AmbianceFact`]，因此快照能回放它、投影能渲染它，
+//! 而决定「正在显示哪种情绪」的折叠是日志的纯函数。
 //!
-//! The one thing that stays out of the state is the *lighting colour* and the prose: the
-//! profile carries a stable ASCII-ish label for the archive view, and nothing generated per
-//! run goes into a fact. See `docs/05` §9.6 (D-NARR-1).
+//! 唯一留在状态之外的是*光照颜色*与散文：
+//! profile 为一个归档视图携带稳定的类 ASCII 标签，而每次运行生成的东西
+//! 都不进入事实。见 `docs/05` §9.6（D-NARR-1）。
 //!
-//! # What this layer does not do
+//! # 本层不做什么
 //!
-//! * It does not call a model. The dilemma layer adjudicates options a model may propose, and
-//!   the proposal intake owns that round trip; here there is no IO (this crate is `io_free`).
-//! * It does not write being fields. Ambiance, dilemmas and anchors are all facts about the
-//!   world or about a being's *story*, never `hunger`/`energy`/`alive`.
+//! * 它不调用模型。困境层裁决模型可能提出的选项，
+//!   而 proposal 接收拥有那次往返；这里没有 IO（本 crate 是 `io_free`）。
+//! * 它不写 being 字段。情绪、困境与锚点全都是关于
+//!   世界或某个 being 的*故事*的事实，绝不是 `hunger`/`energy`/`alive`。
 //!
 //! [`old`]: crate::stage
 
@@ -56,74 +56,74 @@ pub use dilemma::{
     OptionEffect, RiskProfile, adjudicate, resolve_effect, risk_profile,
 };
 
-/// Basis-point scale for every ratio this module stores.
+/// 本模块存储的每个比率所用的基点刻度。
 pub const BP_SCALE: i32 = 10_000;
 
-/// One world day, in world ticks, as the stage layer assumes it.
+/// 一个世界日，以世界 tick 计，按舞台层的假定。
 ///
-/// This is deliberately a *fallback*: the calendar owns the real day length and
-/// [`crate::culture::ticks_per_day`] answers from it. The constant exists for the pure
-/// functions, which must stay callable without a [`crate::state::WorldState`].
+/// 这刻意是一个*兜底*：日历拥有真实的一天长度，
+/// [`crate::culture::ticks_per_day`] 从它回答。该常量存在是为了那些纯
+/// 函数，它们必须在没有 [`crate::state::WorldState`] 时仍可调用。
 pub const DEFAULT_TICKS_PER_DAY: u64 = 24;
 
-/// The trailing window an ambiance fold reads, in world days.
+/// 情绪折叠读取的末尾窗口，以世界日计。
 ///
-/// Bigger than the longest profile TTL ([`AmbianceKind::base_ttl_days`] of 6) with room to
-/// spare, so a fold never misses the fact that is keeping a mood alive.
+/// 大于最长的 profile TTL（[`AmbianceKind::base_ttl_days`] 为 6）并留有余量，
+/// 因此折叠永远不会漏掉让一种情绪存续的那条事实。
 pub const AMBIANCE_WINDOW_DAYS: u32 = 24;
 
-/// How many days of facts an anchor fold remembers. Three grace years of 360 days, plus slack.
+/// 锚点折叠记住多少天的事实。三个宽限年 × 360 天，另加余量。
 pub const ANCHOR_WINDOW_DAYS: u32 = 1_200;
 
-/// Reads a 16-byte block out of a payload as an [`EntityId`], if the bytes decode.
+/// 从 payload 中读取一个 16 字节块作为 [`EntityId`]，前提是字节能解码。
 ///
 /// # Errors
 ///
-/// Returns `None` when the slice is short or the raw value is not a valid identifier; callers
-/// treat that as "this fact does not decode" rather than an error to propagate.
+/// 当切片过短或原始值不是合法标识符时返回 `None`；调用方
+/// 把它视为「这条事实无法解码」，而不是要向上传播的错误。
 #[must_use]
 pub fn id_at(payload: &[u8], offset: usize) -> Option<EntityId> {
-    // Bounds-checked before delegating: the politics helper indexes the slice directly, so a
-    // fact from another schema would abort the tick instead of merely failing to decode.
+    // 在委托之前先做边界检查：politics 的辅助函数直接索引切片，因此
+    // 来自另一种 schema 的事实只会解码失败，而不会中止整个 tick。
     if payload.len() < offset.saturating_add(16) {
         return None;
     }
     crate::politics::id_at(payload, offset)
 }
 
-/// Reads a 4-byte little-endian word out of a payload.
+/// 从 payload 中读取一个 4 字节小端字。
 ///
 /// # Panics
 ///
-/// Panics when `payload` is shorter than `offset + 4`; callers always check the payload
-/// length against the fact's frozen `*_LEN` first.
+/// 当 `payload` 短于 `offset + 4` 时 panic；调用方总是先按事实冻结的
+/// `*_LEN` 检查 payload 长度。
 #[must_use]
 pub fn word4(payload: &[u8], offset: usize) -> [u8; 4] {
     crate::politics::word4(payload, offset)
 }
 
-/// Reads a 2-byte little-endian word out of a payload.
+/// 从 payload 中读取一个 2 字节小端字。
 ///
 /// # Panics
 ///
-/// Panics when `payload` is shorter than `offset + 2`; callers always check the payload
-/// length against the fact's frozen `*_LEN` first.
+/// 当 `payload` 短于 `offset + 2` 时 panic；调用方总是先按事实冻结的
+/// `*_LEN` 检查 payload 长度。
 #[must_use]
 pub fn half(payload: &[u8], offset: usize) -> [u8; 2] {
     crate::politics::half(payload, offset)
 }
 
-/// Whether `event` carries `kind` with exactly `len` payload bytes.
+/// `event` 是否携带恰好 `len` 个 payload 字节的 `kind`。
 #[must_use]
 pub fn event_matches(event: &EventEnvelope, kind: &str, len: usize) -> bool {
     crate::politics::event_matches(event, kind, len)
 }
 
-/// The kind helper every fact module in the kernel exposes.
+/// 内核中每个事实模块都会暴露的 kind 辅助函数。
 ///
 /// # Errors
 ///
-/// Returns [`DomainError`] when `name` is not a valid kind literal.
+/// 当 `name` 不是合法的 kind 字面量时返回 [`DomainError`]。
 pub fn kind_of(name: &str) -> Result<KindId, DomainError> {
     KindId::new(name)
 }
@@ -145,8 +145,8 @@ mod tests {
             Some(region),
             "a 16-byte block decodes whole"
         );
-        // A read that would run off the end is refused rather than panicking: a truncated
-        // payload is a fact from another schema, not a reason to abort a tick.
+        // 会冲出末尾的读取被拒绝而不是 panic：被截断的
+        // payload 是来自另一种 schema 的事实，不是中止一个 tick 的理由。
         assert_eq!(id_at(&payload, 9), None);
         assert_eq!(id_at(&payload, payload.len()), None);
     }
@@ -158,14 +158,14 @@ mod tests {
             .map(AmbianceKind::base_ttl_days)
             .max()
             .expect("three kinds");
-        // The window has to cover the longest ttl a profile can carry, and it is a constant
-        // relation, so it is checked at compile time rather than at run time.
+        // 窗口必须覆盖 profile 可能携带的最长 ttl，而它是一个常量
+        // 关系，因此在编译期而非运行期检查。
         const { assert!(AMBIANCE_WINDOW_DAYS >= 6) };
         assert!(AMBIANCE_WINDOW_DAYS >= longest_ttl);
-        // A record lives from the day it was filed until its grace runs out, which is
-        // `ANCHOR_GRACE_YEARS` world years. The year length is data, so the window is sized
-        // for the longest calendar the generator can produce (400 days, see `climate.rs`),
-        // not for the classic 360.
+        // 一条记录从它被归档的那天存活到它的宽限耗尽，即
+        // `ANCHOR_GRACE_YEARS` 个世界年。年长是数据，因此窗口按
+        // 生成器能产出的最长日历经尺寸（400 天，见 `climate.rs`），
+        // 而不是按经典的 360。
         const { assert!(ANCHOR_WINDOW_DAYS >= ANCHOR_GRACE_YEARS * 400) };
     }
 

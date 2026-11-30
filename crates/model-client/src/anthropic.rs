@@ -1,46 +1,46 @@
-//! The Anthropic Messages adapter: the second [`ModelPort`] implementation.
+//! Anthropic Messages 适配器：第二个 [`ModelPort`] 实现。
 //!
-//! Owned by the `anthropic` subagent (contract §5). Frozen by
-//! `jobs/JOB-0005-model-sidecar/contract.md` §4.8, whose measurements are
-//! reproduced here because this provider differs from the local `llama-server`
-//! in *contract*, not in implementation detail:
+//! 由 `anthropic` 子代理负责（契约 §5）。冻结依据为
+//! `jobs/JOB-0005-model-sidecar/contract.md` §4.8；此处复述其测量数据，
+//! 是因为本提供方与本地 `llama-server` 的差异在于*契约*，
+//! 而非实现细节：
 //!
-//! * Exactly one endpoint: `POST {base}/v1/messages`, with `x-api-key` and
-//!   `anthropic-version: 2023-06-01` (the provider also accepts an
-//!   `authorization: Bearer` header, which we deliberately do not use).
-//! * The body must carry `thinking: {"type":"disabled"}`. That switch is private
-//!   to this provider: the upstream enables a hidden chain of thought by default,
-//!   spends the entire `max_tokens` budget on it, and answers **HTTP 200 with an
-//!   empty text block and `usage.output_tokens == 0`** (measured 20/20 before the
-//!   switch, 12/12 clean JSON after). The field must never enter [`ModelRequest`]
-//!   or the `llama-server` body: that endpoint is OpenAI-compatible, and an
-//!   unknown field there is either rejected or silently ignored — both wrong.
-//! * That failure mode is *invisible*, so it is judged explicitly: `200` plus an
-//!   empty (trimmed) text **or** `output_tokens == 0` becomes
-//!   [`ModelError::EmptyCompletion`], which is not retryable. Without this check
-//!   the AI loop would keep producing empty proposals while every gate stayed
-//!   green — the most dangerous shape a bug can have.
-//! * Structured output is not dependable on this channel: both `tools` /
-//!   `tool_choice` and the OpenAI-style `response_format` came back empty. This
-//!   adapter therefore sends no tool definitions and ignores
-//!   [`ModelRequest::json_schema`] without failing; strict validation stays in
-//!   `world-ai::proposal`, which already treats a reply as untrusted input.
-//! * Field tolerance, all measured: `stop_reason` is *missing* on every reply
-//!   (not `null`), error bodies have no top-level `type` and an empty `code`, an
-//!   unknown model answers **403** (not 404), and `usage` may carry an extra
-//!   `billing_usage` object that must be ignored.
+//! * 只有一个端点：`POST {base}/v1/messages`，携带 `x-api-key` 和
+//!   `anthropic-version: 2023-06-01`（该提供方也接受
+//!   `authorization: Bearer` 头，但我们有意不用它）。
+//! * 请求体必须携带 `thinking: {"type":"disabled"}`。该开关是本提供方私有的：
+//!   上游默认会启用隐藏的思维链，
+//!   把整个 `max_tokens` 预算都花在它上面，然后返回 **HTTP 200，正文是
+//!   空文本块且 `usage.output_tokens == 0`**（加开关前实测 20/20，
+//!   加开关后 12/12 输出干净 JSON）。该字段绝不能进入 [`ModelRequest`]
+//!   或 `llama-server` 的请求体：那个端点是 OpenAI 兼容的，
+//!   那里出现未知字段要么被拒绝、要么被静默忽略——两者都是错的。
+//! * 这种失败模式是*不可见的*，因此要显式判定：`200` 加上
+//!   空（trim 后）文本**或** `output_tokens == 0` 会变成
+//!   [`ModelError::EmptyCompletion`]，它不可重试。没有这项检查，
+//!   AI 循环就会不断产出空 proposal，而所有门禁却一直
+//!   显示绿灯——这是 bug 最危险的形态。
+//! * 结构化输出在这个通道上不可靠：`tools` /
+//!   `tool_choice` 以及 OpenAI 风格的 `response_format` 都返回了空。
+//!   因此本适配器不发送任何工具定义，并忽略
+//!   [`ModelRequest::json_schema`] 而不报错；严格校验仍留在
+//!   `world-ai::proposal`，它本就把回复当作不可信输入。
+//! * 字段容忍度，均为实测：`stop_reason` 在每条回复里都*缺失*
+//!   （不是 `null`），错误正文没有顶层 `type` 且 `code` 为空，
+//!   未知模型返回 **403**（不是 404），并且 `usage` 可能多带一个
+//!   `billing_usage` 对象，必须忽略。
 //!
-//! The wire mapping lives in four pure functions — [`build_body`],
-//! [`parse_messages_response`], [`parse_error_body`] and
-//! [`error_for_status`] — so the format is pinned by offline tests. The socket
-//! half is only about timeouts, cancellation and which error a transport failure
-//! becomes, exactly as in [`crate::llama`].
+//! 线上格式的映射放在四个纯函数里——[`build_body`]、
+//! [`parse_messages_response`]、[`parse_error_body`] 和
+//! [`error_for_status`]——这样格式就被离线测试固定住了。
+//! socket 那半部分只涉及超时、取消，以及传输失败会变成哪种错误，
+//! 与 [`crate::llama`] 完全一致。
 //!
-//! Secrets: the key comes from [`API_KEY_ENV_VAR`] and from nowhere else. It is
-//! never stored in a log line, an error message, a fixture or a `Debug` dump
-//! (see the manual [`std::fmt::Debug`] impl), and configured URLs are stripped of
-//! userinfo and query before they are remembered, so no error we produce can echo
-//! a credential back.
+//! 机密：密钥只来自 [`API_KEY_ENV_VAR`]，别无他处。它
+//! 绝不会存进日志行、错误消息、测试夹具或 `Debug` 转储
+//! （见手写的 [`std::fmt::Debug`] 实现），并且配置的 URL 会在被记住之前剥掉
+//! userinfo 和 query，因此我们产生的任何错误都不可能把
+//! 凭证回显出去。
 
 use std::time::{Duration, Instant};
 
@@ -53,66 +53,66 @@ use crate::types::{
     ChatRole, FinishReason, Latency, ModelError, ModelHealth, ModelRequest, ModelResponse, Usage,
 };
 
-/// The environment variable the API key is read from.
+/// 读取 API key 的环境变量。
 ///
-/// The only source. It is never echoed: not in errors, not in health details, not
-/// in `Debug`, not in a test fixture.
+/// 唯一的来源。它从不会被回显：不在错误里，不在健康详情里，
+/// 不在 `Debug` 里，也不在测试夹具里。
 pub const API_KEY_ENV_VAR: &str = "WORLDCREATION_MODEL_API_KEY";
 
-/// The protocol version header every request must carry.
+/// 每个请求都必须携带的协议版本头。
 pub const ANTHROPIC_VERSION: &str = "2023-06-01";
 
-/// The prefix of every [`ModelResponse::config_id`] from this provider.
+/// 本提供方每个 [`ModelResponse::config_id`] 的前缀。
 ///
-/// The contract writes `config_id = "anthropic-messages@{base_url}"`, so unlike
-/// the llama adapter the model is not part of it: the configuration *is* the
-/// provider, and the model travels in [`ModelResponse::model_id`].
+/// 契约写作 `config_id = "anthropic-messages@{base_url}"`，因此与
+/// llama 适配器不同，模型不属于它的一部分：配置*就是*
+/// 提供方，而模型通过 [`ModelResponse::model_id`] 传递。
 pub const CONFIG_ID_PREFIX: &str = "anthropic-messages@";
 
-/// How long `/health` may take before the backend counts as down.
+/// `/health` 可以花多长时间，超过后即视为后端不可用。
 ///
-/// Matches [`crate::llama::HEALTH_TIMEOUT_MS`]'s intent, but this adapter does not
-/// probe the network at all (see [`AnthropicMessagesPort::health`]).
+/// 与 [`crate::llama::HEALTH_TIMEOUT_MS`] 的意图一致，但本适配器根本
+/// 不探测网络（见 [`AnthropicMessagesPort::health`]）。
 pub const HEALTH_TIMEOUT_MS: u64 = 2_000;
 
-/// The connect timeout for every request, so a dead host fails even when the
-/// per-call deadline is generous.
+/// 每个请求的连接超时，这样即使单次调用期限很宽裕，
+/// 死掉的主机也会失败。
 const CONNECT_TIMEOUT_MS: u64 = 2_000;
 
-/// How much of an unwanted body is quoted back in an error message.
+/// 错误消息里最多回引多少字符的无关正文。
 const DETAIL_LIMIT: usize = 240;
 
-/// A [`ModelPort`] backed by one Anthropic Messages endpoint.
+/// 由单个 Anthropic Messages 端点支撑的 [`ModelPort`]。
 ///
-/// Construction never fails and never panics: an unusable base URL, an
-/// unbuildable HTTP client or a missing key is remembered and reported as
-/// [`ModelError::Unavailable`] / [`ModelHealth::down`] on every call, so a
-/// misconfiguration degrades the AI instead of crashing the host — the same
-/// contract as [`crate::llama::LlamaServerPort::new`].
+/// 构造永不失败也永不 panic：不可用的 base URL、
+/// 无法构建的 HTTP 客户端或缺失的密钥都会被记住，并在每次调用时报告为
+/// [`ModelError::Unavailable`] / [`ModelHealth::down`]，这样一处
+/// 错误配置只会让 AI 降级，而不会让宿主崩溃——
+/// 与 [`crate::llama::LlamaServerPort::new`] 契约相同。
 #[derive(Clone)]
 pub struct AnthropicMessagesPort {
-    /// `{base}` in `{base}/v1/messages`, without credentials, query or a trailing
-    /// slash. Every message this type produces is built from this string, so it
-    /// is sanitised once, here.
+    /// `{base}/v1/messages` 中的 `{base}`，不含凭证、query 或结尾
+    /// 斜杠。本类型产生的每条消息都由这个字符串构建，所以它
+    /// 只在这里被净化一次。
     base_url: String,
-    /// Model name substituted when a request leaves `model` empty.
+    /// 当请求的 `model` 为空时替换使用的模型名。
     default_model: String,
-    /// Upper bound layered on top of each request's own `timeout_ms`.
+    /// 叠加在每个请求自身 `timeout_ms` 之上的上限。
     deadline_cap_ms: Option<u64>,
-    /// The key read from [`API_KEY_ENV_VAR`] at construction, if any.
+    /// 构造时从 [`API_KEY_ENV_VAR`] 读取的密钥（若有）。
     api_key: Option<String>,
-    /// The HTTP client, or the reason it could not be built.
+    /// HTTP 客户端，或它无法被构建的原因。
     client: Result<reqwest::Client, String>,
-    /// Why this port cannot talk at all, when the base URL is unusable.
+    /// 当 base URL 不可用时，本端口为何完全无法通信。
     setup_error: Option<String>,
 }
 
 impl std::fmt::Debug for AnthropicMessagesPort {
-    /// Hand-written so the key can never be printed.
+    /// 手写实现，确保密钥永远不会被打印。
     ///
-    /// `#[derive(Debug)]` would dump `api_key: Some("sk-…")` into any log line,
-    /// panic message or `dbg!` a future author adds. Only whether a key is
-    /// present is observable; the value is replaced by a marker.
+    /// `#[derive(Debug)]` 会把 `api_key: Some("sk-…")` 倾倒进任何日志行、
+    /// panic 消息，或将来作者添加的 `dbg!` 里。只有密钥是否
+    /// 存在是可观察的；其值被替换成一个标记。
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("AnthropicMessagesPort")
@@ -127,16 +127,16 @@ impl std::fmt::Debug for AnthropicMessagesPort {
 }
 
 impl AnthropicMessagesPort {
-    /// Point at `base_url` (for example `https://api.example.com`).
+    /// 指向 `base_url`（例如 `https://api.example.com`）。
     ///
-    /// `default_model` is used when a request's [`ModelRequest::model`] is empty;
-    /// otherwise the request's model is passed through untouched. The API key is
-    /// read from [`API_KEY_ENV_VAR`] and never from an argument: there is no code
-    /// path that accepts a key from a config file, a command line or a literal.
+    /// 当请求的 [`ModelRequest::model`] 为空时使用 `default_model`；
+    /// 否则请求中的模型原样透传。API key
+    /// 从 [`API_KEY_ENV_VAR`] 读取，绝不来自参数：没有任何代码
+    /// 路径会从配置文件、命令行或字面量接受密钥。
     pub fn new(base_url: impl Into<String>, default_model: impl Into<String>) -> Self {
         let raw = base_url.into();
-        // Sanitise first: even if the URL is unusable, the text we keep (and
-        // quote in errors) must not carry a token or a `user:password@`.
+        // 先净化：即使 URL 不可用，我们保留（并在错误里引用）的文本也
+        // 绝不能携带 token 或 `user:password@`。
         let base_url = sanitize_base_url(&raw);
         let setup_error = validate_base_url(&base_url).err();
         Self {
@@ -149,35 +149,35 @@ impl AnthropicMessagesPort {
         }
     }
 
-    /// Cap every call at `timeout_ms`, on top of the request's own deadline.
+    /// 在请求自身期限之上，把每次调用都限制在 `timeout_ms` 以内。
     ///
-    /// The effective deadline is `min(request.timeout_ms, timeout_ms)`; the
-    /// smaller of the two always wins, so this can only ever tighten (see
-    /// [`crate::llama::LlamaServerPort::with_timeout`]).
+    /// 实际生效的期限是 `min(request.timeout_ms, timeout_ms)`；
+    /// 两者中较小者永远胜出，所以这只会收紧、不会放宽（见
+    /// [`crate::llama::LlamaServerPort::with_timeout`]）。
     pub fn with_timeout(mut self, timeout_ms: u64) -> Self {
         self.deadline_cap_ms = Some(timeout_ms);
         self
     }
 
-    /// The base URL this port talks to, stripped of credentials and query.
+    /// 本端口通信所用的 base URL，已剥除凭证和 query。
     pub fn base_url(&self) -> &str {
         &self.base_url
     }
 
-    /// The model name used when a request leaves `model` empty.
+    /// 当请求的 `model` 为空时使用的模型名。
     pub fn default_model(&self) -> &str {
         &self.default_model
     }
 
-    /// Whether a non-empty key was found in the environment at construction.
+    /// 构造时是否在环境里找到了非空密钥。
     ///
-    /// The boolean is all that is ever exposed: the key itself has no accessor,
-    /// on purpose.
+    /// 暴露出来的永远只有这个布尔值：密钥本身没有访问器，
+    /// 这是有意为之。
     pub fn has_api_key(&self) -> bool {
         self.api_key.is_some()
     }
 
-    /// The deadline actually applied to `requested_ms`, see [`Self::with_timeout`].
+    /// 实际施加到 `requested_ms` 上的期限，见 [`Self::with_timeout`]。
     fn effective_timeout_ms(&self, requested_ms: u64) -> u64 {
         let requested = if requested_ms == 0 {
             DEFAULT_REQUEST_TIMEOUT_MS
@@ -190,8 +190,8 @@ impl AnthropicMessagesPort {
         }
     }
 
-    /// Everything that can stop this port before a socket is touched, in one
-    /// place, so `complete` reports the first real reason instead of a timeout.
+    /// 所有可能在碰到 socket 之前就拦住本端口的因素，集中在
+    /// 一处，这样 `complete` 会报告第一个真实原因，而不是报超时。
     fn ready(&self) -> Result<(&reqwest::Client, &str), ModelError> {
         if let Some(why) = &self.setup_error {
             return Err(ModelError::Unavailable {
@@ -218,7 +218,7 @@ impl AnthropicMessagesPort {
         Ok((client, key))
     }
 
-    /// The model name to actually put on the wire for `req`.
+    /// 实际要放到线路上发送的、针对 `req` 的模型名。
     fn wire_model(&self, req: &ModelRequest) -> String {
         if req.model.trim().is_empty() {
             self.default_model.clone()
@@ -239,8 +239,8 @@ impl ModelPort for AnthropicMessagesPort {
         let model = self.wire_model(&req);
         let limit_ms = self.effective_timeout_ms(req.timeout_ms);
 
-        // `build_body` is pure and only reads the request, so the default-model
-        // substitution happens on a copy here (same shape as the llama adapter).
+        // `build_body` 是纯函数、只读取请求，因此默认模型的
+        // 替换在这里发生在副本上（与 llama 适配器形状相同）。
         let mut wire = req.clone();
         wire.model = model.clone();
         let body = build_body(&wire);
@@ -248,14 +248,14 @@ impl ModelPort for AnthropicMessagesPort {
         let url = format!("{}/v1/messages", self.base_url);
         let started = Instant::now();
 
-        // Everything that touches the socket, including reading the body, so the
-        // deadline covers the whole exchange rather than just the connect.
+        // 把所有碰 socket 的操作（包括读取正文）都包进来，这样
+        // 期限覆盖整个往返，而不只是连接。
         let call = async {
             let response = client
                 .post(&url)
                 .header("x-api-key", key)
                 .header("anthropic-version", ANTHROPIC_VERSION)
-                // `.json` also sets `content-type: application/json`.
+                // `.json` 还会设置 `content-type: application/json`。
                 .json(&body)
                 .send()
                 .await
@@ -268,16 +268,16 @@ impl ModelPort for AnthropicMessagesPort {
                     detail: format!("the reply body could not be read: {err}"),
                 })?;
             if !status.is_success() {
-                // 401/403/404/5xx are all `Http` here by contract: an unknown
-                // model answers 403 on this provider and must not be guessed
-                // into a configuration error.
+                // 按契约，401/403/404/5xx 在这里都是 `Http`：未知
+                // 模型在本提供方返回 403，绝不能把它猜成
+                // 配置错误。
                 return Err(error_for_status(status.as_u16(), &text));
             }
             let mut parsed = match parse_messages_response(&text) {
                 Ok(parsed) => parsed,
-                // The 200-but-empty verdict is made by the parser, which does
-                // not know which model we asked for; fill that in from the
-                // request, exactly as the success path does.
+                // “200 但为空”的判定由解析器做出，而它
+                // 并不知道我们请求的是哪个模型；这里从
+                // 请求里补上，正如成功路径所做的那样。
                 Err(ModelError::EmptyCompletion {
                     model_id,
                     finish_reason,
@@ -290,14 +290,14 @@ impl ModelPort for AnthropicMessagesPort {
                 Err(other) => return Err(other),
             };
             parsed.request_id = req.request_id.clone();
-            // `model_id` is the model from the reply when it names one, else the
-            // one we asked for.
+            // `model_id` 在回复指名了模型时取回复中的模型，否则取
+            // 我们请求的那个。
             if parsed.model_id.is_empty() {
                 parsed.model_id = model.clone();
             }
             parsed.config_id = format!("{CONFIG_ID_PREFIX}{}", self.base_url);
-            // Non-streaming: there is no separate first-token moment, so ttft is
-            // the time to the whole reply (see [`Latency::ttft_ms`]).
+            // 非流式：没有单独的首 token 时刻，所以 ttft 就是
+            // 拿到整条回复的时间（见 [`Latency::ttft_ms`]）。
             let total_ms = started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64;
             parsed.latency = Latency {
                 enqueue_ms: 0,
@@ -307,8 +307,8 @@ impl ModelPort for AnthropicMessagesPort {
             Ok(parsed)
         };
 
-        // `biased` so a cancelled call is reported as cancelled, never as a sick
-        // model, when both become ready in the same poll.
+        // 用 `biased`，这样当两者在同一轮轮询同时就绪时，被取消的调用会
+        // 报告为已取消，而绝不报告为模型生病。
         tokio::select! {
             biased;
             () = wait_for_cancel(&cancel) => Err(ModelError::Cancelled),
@@ -319,14 +319,14 @@ impl ModelPort for AnthropicMessagesPort {
         }
     }
 
-    /// A *configuration* check, not a network probe.
+    /// 一项*配置*检查，而非网络探测。
     ///
-    /// Contract §4.8 defines exactly one endpoint, `POST /v1/messages`, and
-    /// calling it to test liveness would spend tokens (and can legitimately come
-    /// back as an empty completion). So `ready` means "this port could be used":
-    /// usable base URL, buildable client, a key is present. It never claims the
-    /// endpoint answered. `HEALTH_TIMEOUT_MS` is kept for shape-compatibility
-    /// with the llama adapter's contract, but nothing here waits.
+    /// 契约 §4.8 只定义一个端点 `POST /v1/messages`，
+    /// 调用它来测活性会消耗 token（而且完全可能
+    /// 返回空补全）。所以 `ready` 的意思是“本端口可用”：
+    /// 可用的 base URL、可构建的客户端、密钥存在。它从不声称
+    /// 端点已应答。`HEALTH_TIMEOUT_MS` 保留，是为了与
+    /// llama 适配器的契约保持形状兼容，但这里什么都不等待。
     async fn health(&self) -> ModelHealth {
         if let Some(why) = &self.setup_error {
             return ModelHealth::down(format!("{} is not usable: {why}", self.base_url));
@@ -354,27 +354,27 @@ impl ModelPort for AnthropicMessagesPort {
     }
 }
 
-/// Build the `POST /v1/messages` body for `req`.
+/// 为 `req` 构建 `POST /v1/messages` 的请求体。
 ///
-/// Pure: no clock, no socket, no randomness, no environment. Fields that belong
-/// to the caller (`request_id`, `timeout_ms`, `priority`, `metadata`) are
-/// deliberately not sent — they are our bookkeeping, not the model's business.
+/// 纯函数：无时钟、无 socket、无随机、无环境。属于调用方的字段
+/// （`request_id`、`timeout_ms`、`priority`、`metadata`）
+/// 有意不发送——它们是我们的记账，不是模型该管的事。
 ///
-/// Mapping, against contract §4.8:
+/// 映射关系，对照契约 §4.8：
 ///
-/// * `system` messages are lifted into the top-level `system` string, joined by
-///   blank lines, because the Messages protocol has no `system` role inside
-///   `messages`.
-/// * Every other message becomes
+/// * `system` 消息被提升到顶层 `system` 字符串，
+///   以空行连接，因为 Messages 协议在
+///   `messages` 里没有 `system` 角色。
+/// * 其余每条消息都变成
 ///   `{"role":"user"|"assistant","content":[{"type":"text","text":…}]}`.
-/// * `thinking: {"type":"disabled"}` is always present. See the module docs: it
-///   is the difference between a usable reply and `200` with an empty body.
-/// * `temperature`/`top_p` are converted from thousandths to the float the
-///   protocol wants and clamped to `0..=1` (Anthropic's range; the DTO allows up
-///   to 2.0 for llama.cpp, where a 400 would otherwise wait for us).
-/// * `json_schema` is **ignored without failing**, and no `tools`/`tool_choice`
-///   is ever sent: structured output is not dependable on this channel.
-/// * `sampling.seed` is ignored: the Messages protocol has no seed field.
+/// * `thinking: {"type":"disabled"}` 始终存在。见模块文档：它
+///   是“可用回复”与“200 但空正文”的分界线。
+/// * `temperature`/`top_p` 从千分数换算成协议要求的浮点数，
+///   并夹紧到 `0..=1`（Anthropic 的范围；DTO 允许到
+///   2.0 以适配 llama.cpp，否则一个 400 就会等着我们）。
+/// * `json_schema` 会被**忽略且不报错**，
+///   且从不发送 `tools`/`tool_choice`：结构化输出在这个通道上不可靠。
+/// * `sampling.seed` 被忽略：Messages 协议没有 seed 字段。
 pub fn build_body(req: &ModelRequest) -> Value {
     let mut system = String::new();
     let mut messages: Vec<Value> = Vec::new();
@@ -398,16 +398,16 @@ pub fn build_body(req: &ModelRequest) -> Value {
         "model": req.model,
         "max_tokens": req.sampling.max_tokens,
         "messages": messages,
-        // The provider-private switch. Without it the upstream spends the whole
-        // `max_tokens` budget on a hidden chain of thought and answers 200 with
-        // an empty text block (measured 20/20). Never add this to a shared body:
-        // `llama-server` is OpenAI-compatible and rejects or ignores it.
+        // 提供方私有的开关。没有它，上游会把整个
+        // `max_tokens` 预算花在隐藏的思维链上，并返回 200，
+        // 正文是空文本块（实测 20/20）。绝不要把它加进共享的请求体：
+        // `llama-server` 是 OpenAI 兼容的，会拒绝或忽略它。
         "thinking": { "type": "disabled" },
         "temperature": fixed_point(req.sampling.temperature_milli),
         "top_p": fixed_point(req.sampling.top_p_milli),
     });
 
-    // The protocol spells a missing system prompt as an absent field, not `""`.
+    // 协议把缺失的 system prompt 表示为一个不存在的字段，而不是 `""`。
     if !system.trim().is_empty() {
         body["system"] = json!(system);
     }
@@ -415,24 +415,24 @@ pub fn build_body(req: &ModelRequest) -> Value {
     body
 }
 
-/// Decode one `POST /v1/messages` reply, and judge it.
+/// 解码一条 `POST /v1/messages` 回复，并对其作出判定。
 ///
-/// Two of [`ModelResponse`]'s fields are the caller's, not the body's, so they are
-/// left for [`AnthropicMessagesPort::complete`] to fill: `request_id` (not in the
-/// reply) and `config_id` (the endpoint is not in the reply). `latency` is left
-/// zero because this function has no clock. `model_id` comes from the reply's
-/// `model` when present.
+/// [`ModelResponse`] 有两个字段属于调用方、而非正文，因此
+/// 留给 [`AnthropicMessagesPort::complete`] 填：`request_id`（不在
+/// 回复里）和 `config_id`（端点不在回复里）。`latency` 保持
+/// 为零，因为本函数没有时钟。`model_id` 来自回复的
+/// `model`（当它存在时）。
 ///
-/// The empty-completion verdict is made here, because it is a property of the
-/// body: `200` plus empty (trimmed) text **or** `output_tokens == 0` is
-/// [`ModelError::EmptyCompletion`], carrying the provider's raw `stop_reason`
-/// when it sent one. `model_id` is the reply's model, possibly empty — the caller
-/// substitutes the requested model.
+/// “空补全”的判定在这里做出，因为它是正文的属性：
+/// `200` 加上空（trim 后）文本**或** `output_tokens == 0` 即为
+/// [`ModelError::EmptyCompletion`]，当提供方给了原始 `stop_reason` 时
+/// 一并携带。`model_id` 是回复的模型，可能为空——由调用方
+/// 替换为请求的模型。
 ///
-/// Tolerance, all measured on the real endpoint. A missing `stop_reason` is not
-/// an error and never panics; `usage.billing_usage` and any other unknown field
-/// are ignored; only `content[].text` is the answer (a `thinking` block is not
-/// pasted into a proposal).
+/// 容忍度，均已在真实端点上实测。缺失 `stop_reason` 不是
+/// 错误，也永不 panic；`usage.billing_usage` 以及其他任何未知字段
+/// 都被忽略；只有 `content[].text` 才是答案（`thinking` 块
+/// 不会被粘贴进 proposal）。
 pub fn parse_messages_response(body: &str) -> Result<ModelResponse, ModelError> {
     let trimmed = body.trim();
     if trimmed.is_empty() {
@@ -447,8 +447,8 @@ pub fn parse_messages_response(body: &str) -> Result<ModelResponse, ModelError> 
         ),
     })?;
 
-    // A 200 carrying an error object: the transport is fine, the body is not a
-    // completion. Quote the provider's own message — it is the actionable part.
+    // 200 却携带错误对象：传输没问题，但正文不是
+    // 补全。引用提供方自己的消息——那才是有可操作价值的部分。
     if let Some(error) = value.get("error") {
         return Err(ModelError::BadResponse {
             detail: format!(
@@ -468,8 +468,8 @@ pub fn parse_messages_response(body: &str) -> Result<ModelResponse, ModelError> 
             ),
         })?;
 
-    // Only text blocks carry the answer. Anything else (a `thinking` block in
-    // particular) is ignored rather than concatenated into a proposal.
+    // 只有 text 块携带答案。其他任何东西（尤其是
+    // `thinking` 块）都被忽略，而不会被拼进 proposal。
     let mut text = String::new();
     for block in content {
         if let Some(part) = block.get("text").and_then(Value::as_str) {
@@ -477,8 +477,8 @@ pub fn parse_messages_response(body: &str) -> Result<ModelResponse, ModelError> 
         }
     }
 
-    // `usage` may carry an extra `billing_usage` object; unknown fields are
-    // ignored by construction, only these two names are read.
+    // `usage` 可能多带一个 `billing_usage` 对象；未知字段
+    // 从结构上就被忽略，只读取这两个名字。
     let usage = value.get("usage").map(|usage| Usage {
         prompt_tokens: token_count(usage.get("input_tokens")),
         completion_tokens: token_count(usage.get("output_tokens")),
@@ -488,11 +488,11 @@ pub fn parse_messages_response(body: &str) -> Result<ModelResponse, ModelError> 
     let finish = match stop_reason {
         Some("end_turn" | "stop_sequence") => FinishReason::Stop,
         Some("max_tokens") => FinishReason::Length,
-        // `tool_use` is unreachable (no tools are sent); any other value is one we
-        // do not model. Neither is a failure — see `FinishReason::Unknown`.
+        // `tool_use` 不可达（不发送任何工具）；其他任何值都是我们
+        // 未建模的值。两者都不是失败——见 `FinishReason::Unknown`。
         Some(_) => FinishReason::Unknown,
-        // This gateway omits `stop_reason` on every reply, so this arm is the
-        // normal path, not the exceptional one. `Unknown` says exactly that.
+        // 这个网关在每条回复里都省略 `stop_reason`，所以这个分支是
+        // 常规路径，而非异常路径。`Unknown` 正是表达这一点。
         None => FinishReason::Unknown,
     };
 
@@ -521,11 +521,11 @@ pub fn parse_messages_response(body: &str) -> Result<ModelResponse, ModelError> 
     })
 }
 
-/// The `detail` of an [`ModelError::Http`] built from a non-2xx reply.
+/// 由非 2xx 回复构建的 [`ModelError::Http`] 的 `detail`。
 ///
-/// Contract §4.8: take `error.message`; when there is no usable message, quote
-/// the first 240 characters of the raw body. Never invents an interpretation —
-/// in particular an unknown-model 403 stays a 403 with the provider's text.
+/// 契约 §4.8：取 `error.message`；当没有可用消息时，引用
+/// 原始正文的前 240 个字符。绝不臆造解释——
+/// 特别是未知模型的 403 仍是 403，并带上提供方的文本。
 pub fn parse_error_body(body: &str) -> String {
     let trimmed = body.trim();
     if trimmed.is_empty() {
@@ -542,11 +542,11 @@ pub fn parse_error_body(body: &str) -> String {
     truncate(trimmed, DETAIL_LIMIT)
 }
 
-/// Map a non-2xx reply to the variant the contract allows.
+/// 把非 2xx 回复映射到契约允许的变体。
 ///
-/// Every status — 400, 401, 403 (unknown model, measured), 404, 429, 5xx — is
-/// [`ModelError::Http`]. A 403 is *not* re-guessed into a configuration error:
-/// the provider decides what a token may access, and we only report it.
+/// 每个状态——400、401、403（未知模型，已实测）、404、429、5xx——都
+/// 是 [`ModelError::Http`]。403 *不会*被重新猜测成配置错误：
+/// 提供方决定某个 token 能访问什么，我们只如实报告。
 pub fn error_for_status(status: u16, body: &str) -> ModelError {
     ModelError::Http {
         status,
@@ -554,9 +554,9 @@ pub fn error_for_status(status: u16, body: &str) -> ModelError {
     }
 }
 
-/// Read the key from [`API_KEY_ENV_VAR`], trimmed, empty-as-absent.
+/// 从 [`API_KEY_ENV_VAR`] 读取密钥，做 trim，空串视为不存在。
 ///
-/// The only credential source in this crate.
+/// 本 crate 中唯一的凭证来源。
 pub fn api_key_from_env() -> Option<String> {
     std::env::var(API_KEY_ENV_VAR)
         .ok()
@@ -564,11 +564,11 @@ pub fn api_key_from_env() -> Option<String> {
         .filter(|key| !key.is_empty())
 }
 
-/// The text of an error object, when it has a usable one.
+/// 错误对象的文本，当它有可用文本时。
 ///
-/// Handles the three shapes seen in the wild: `{"message":…}` (this provider),
-/// a bare string (some gateways return `{"error":"…"}`), and an object without a
-/// message (the caller falls back to quoting the raw body).
+/// 处理实践中见过的三种形态：`{"message":…}`（本提供方）、
+/// 裸字符串（某些网关返回 `{"error":"…"}`），以及没有
+/// message 的对象（调用方会退回到引用原始正文）。
 fn error_message(error: &Value) -> Option<String> {
     error
         .get("message")
@@ -579,28 +579,28 @@ fn error_message(error: &Value) -> Option<String> {
         .map(str::to_string)
 }
 
-/// Trim whitespace and trailing slashes, so `{base}/v1/...` never doubles up.
+/// 去除空白和结尾斜杠，这样 `{base}/v1/...` 不会出现重复斜杠。
 fn normalize_base_url(raw: &str) -> String {
     raw.trim().trim_end_matches('/').to_string()
 }
 
-/// Strip credentials, query and fragment from a configured base URL.
+/// 从配置的 base URL 中剥除凭证、query 和 fragment。
 ///
-/// What this port remembers — and therefore every error message and every
-/// `config_id` it builds — comes from here, so a token passed in a query string
-/// or a `user:password@` prefix can never be echoed into a log. Deliberately
-/// textual: it must also work on a string that does not parse as a URL, where a
-/// `Url`-based rewrite would throw away nothing and leave the secret in place.
+/// 本端口记住的东西——因此也是它产生的每条错误消息和每个
+/// `config_id`——都来自这里，所以在 query string 里传入的 token
+/// 或 `user:password@` 前缀绝不可能被回显进日志。这里有意
+/// 采用文本处理：它也必须能处理无法解析为 URL 的字符串，
+/// 此时基于 `Url` 的重写什么也丢不掉，反而会把秘密留在原处。
 fn sanitize_base_url(raw: &str) -> String {
     let mut text = normalize_base_url(raw);
 
-    // Query and fragment: a `?token=…` must not survive into an error message.
+    // Query 和 fragment：`?token=…` 绝不能残留进错误消息。
     if let Some(cut) = text.find(['?', '#']) {
         text.truncate(cut);
     }
 
-    // Userinfo: drop everything before the last `@` of the authority component,
-    // and only there — a path segment may legitimately contain `@`.
+    // Userinfo：丢弃 authority 组件中最后一个 `@` 之前的一切，
+    // 且只在那里——路径段完全可能合法地含有 `@`。
     if let Some(scheme_end) = text.find("://") {
         let authority_start = scheme_end + 3;
         let authority_end = text[authority_start..]
@@ -614,10 +614,10 @@ fn sanitize_base_url(raw: &str) -> String {
     text.trim_end_matches('/').to_string()
 }
 
-/// Reject a base URL that no HTTP client could use.
+/// 拒绝任何 HTTP 客户端都用不了的 base URL。
 ///
-/// The message is deliberately URL-free: the reason alone is safe to print, and
-/// the caller prefixes it with the sanitised base URL.
+/// 消息有意不含 URL：仅凭原因就是可安全打印的，
+/// 调用方会在它前面加上已净化的 base URL。
 fn validate_base_url(raw: &str) -> Result<(), String> {
     if raw.trim().is_empty() {
         return Err(String::from("the base URL is empty"));
@@ -632,12 +632,12 @@ fn validate_base_url(raw: &str) -> Result<(), String> {
     }
 }
 
-/// Build the one HTTP client this port uses.
+/// 构建本端口使用的唯一 HTTP 客户端。
 ///
-/// Failure is stored, not panicked on: `new` is infallible by contract, and a host
-/// that cannot build a TLS backend should lose AI, not crash. The crate compiles
-/// `reqwest` with `rustls-tls` (webpki roots), so an `https` base URL needs no
-/// system certificate store — see README for what was and was not measured.
+/// 失败被存下来，而不是 panic：按契约 `new` 不会失败，
+/// 一个构建不了 TLS 后端的宿主应当失去 AI，而不是崩溃。本 crate 编译
+/// `reqwest` with `rustls-tls`（webpki 根证书），所以 `https` base URL 不需要
+/// 系统证书库——哪些测过、哪些没测过见 README。
 fn build_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_millis(CONNECT_TIMEOUT_MS))
@@ -645,11 +645,11 @@ fn build_client() -> Result<reqwest::Client, String> {
         .map_err(|err| err.to_string())
 }
 
-/// Turn a `reqwest` failure into the one variant that describes it.
+/// 把 `reqwest` 失败转换成能描述它的那个变体。
 fn map_send_error(err: reqwest::Error, limit_ms: u64) -> ModelError {
     if err.is_connect() {
-        // Includes the connect timeout: nothing is listening, which is
-        // "unavailable", not "this request was too slow".
+        // 包含连接超时：没有东西在监听，这属于
+        // “不可用”，而不是“这个请求太慢”。
         ModelError::Unavailable {
             detail: format!("could not connect to the model server: {err}"),
         }
@@ -670,24 +670,24 @@ fn map_send_error(err: reqwest::Error, limit_ms: u64) -> ModelError {
     }
 }
 
-/// Fixed-point thousandths → the float the protocol expects, clamped to `0..=1`.
+/// 定点千分数 → 协议期望的浮点数，夹紧到 `0..=1`。
 ///
-/// Anthropic rejects `temperature`/`top_p` above 1, while the DTO allows up to
-/// 2000 thousandths because llama.cpp accepts that range. Clamping keeps a greedy
-/// request greedy and never turns a whole tick into a 400.
+/// Anthropic 会拒绝大于 1 的 `temperature`/`top_p`，而 DTO 允许到
+/// 2000 千分数，因为 llama.cpp 接受那个范围。夹紧能让贪婪请求保持贪婪，
+/// 并且绝不会把整个 tick 变成一个 400。
 fn fixed_point(milli: i32) -> f64 {
     (f64::from(milli) / 1_000.0).clamp(0.0, 1.0)
 }
 
-/// A `u32` token count from an optional JSON number, clamped instead of failing.
+/// 从可选 JSON 数字得到 `u32` token 计数，夹紧而非失败。
 fn token_count(value: Option<&Value>) -> u32 {
     value
         .and_then(Value::as_u64)
         .map_or(0, |count| u32::try_from(count).unwrap_or(u32::MAX))
 }
 
-/// Quote at most `limit` characters of an unwanted body, on a character boundary,
-/// so an error message stays readable and a huge body never lands in a log line.
+/// 最多引用无关正文的 `limit` 个字符，按字符边界截断，
+/// 这样错误消息保持可读，巨大的正文也绝不会落进一行日志。
 fn truncate(text: &str, limit: usize) -> String {
     let trimmed = text.trim();
     if trimmed.chars().count() <= limit {

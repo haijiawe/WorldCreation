@@ -1,7 +1,7 @@
-//! The card artifact on disk: one payload document plus a `manifest.json` that binds it.
+//! 磁盘上的卡工件：一份 payload 文档，外加一个绑定它的 `manifest.json`。
 //!
-//! A card directory is a *closed* artifact. It holds exactly two files, and the manifest is what
-//! makes them meaningful:
+//! 卡目录是一个 *封闭* 工件。它恰好容纳两个文件，而清单正是
+//! 使它们有意义的东西：
 //!
 //! ```text
 //! worlds/<world_id>/cards/character-<card_id>/
@@ -9,11 +9,11 @@
 //!     manifest.json
 //! ```
 //!
-//! The manifest lists `files[]` (path, sha256, byte length) and carries a `content_hash` computed
-//! *from that list*, so neither half can be changed without the other disagreeing. Reading a card
-//! back therefore proves three things at once: every byte matches its digest, the file set is the
-//! one the manifest names, and the manifest is the one that produced the content hash. Nothing
-//! here reads a clock or a tick — the same card written twice is the same bytes twice.
+//! 清单列出 `files[]`（路径、sha256、字节长度），并携带一个
+//! *由该列表* 计算出的 `content_hash`，因此任何一半被改动，另一半都会与之不符。读回一张卡
+//! 因此同时证明三件事：每个字节都匹配其摘要、文件集合正是清单所指
+//! 的那一套、清单正是产生该内容哈希的那一份。这里没有任何
+//! 东西读取时钟或 tick——同一张卡写两次就是同样的字节两次。
 
 use std::fs;
 use std::io;
@@ -33,48 +33,48 @@ use super::{
 };
 use crate::ApiError;
 
-/// Prefix inside the content hash, so a card hash can never be mistaken for a world export hash.
+/// 内容哈希中的前缀，使卡哈希绝不会被误认为世界导出哈希。
 const CARD_CONTENT_HASH_PREFIX: &str = "wccard/1";
 
-/// One payload file of a card artifact.
+/// 卡工件的一份 payload 文件。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct CardFile {
-    /// Path relative to the card directory (`card.json` / `world-card.json`).
+    /// 相对于卡目录的路径（`card.json` / `world-card.json`）。
     pub path: String,
-    /// Lowercase hex SHA-256 of the file's bytes.
+    /// 该文件字节的小写十六进制 SHA-256。
     pub sha256: String,
-    /// File length in bytes.
+    /// 文件长度，单位为字节。
     pub bytes: u64,
 }
 
-/// The `manifest.json` of a card artifact.
+/// 卡工件的 `manifest.json`。
 ///
-/// Exactly seven fields, and none of them is a timestamp: two exports of the same card must be the
-/// same bytes, which a wall clock or a world tick would both break. `generator_version` is the
-/// *world generator* version that produced the world the card came from, preserved verbatim on
-/// import, so it is a fact about the world rather than about when the export happened.
+/// 恰好七个字段，且没有一个是时间戳：同一张卡的两次导出必须是
+/// 同样的字节，而挂钟或世界 tick 都会破坏这一点。`generator_version` 是
+/// 产生该卡所属世界的 *世界生成器* 版本，在导入时逐字保留，
+/// 因此它是关于世界的事实，而不是关于导出何时发生的事实。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct CardManifest {
-    /// Manifest schema version written (`1` today).
+    /// 写入的清单 schema 版本（今天是 `1`）。
     pub schema_version: u32,
     /// `character-card` or `world-card`.
     pub export_kind: String,
-    /// Canonical decimal `u32` generator version of the world.
+    /// 世界的规范十进制 `u32` 生成器版本。
     pub generator_version: String,
-    /// The world the card lives in, 32 lowercase hex digits.
+    /// 卡所在的世界，32 位小写十六进制。
     pub world_id: String,
-    /// The card's content-derived identity.
+    /// 卡的内容派生身份。
     pub card_id: String,
-    /// Digest binding `export_kind`, `world_id`, `card_id` and `files[]`.
+    /// 绑定 `export_kind`、`world_id`、`card_id` 与 `files[]` 的摘要。
     pub content_hash: String,
-    /// The payload files, sorted by path when hashed.
+    /// payload 文件，哈希时按路径排序。
     pub files: Vec<CardFile>,
 }
 
 impl CardManifest {
-    /// Builds a manifest for `payload` and computes its content hash.
+    /// 为 `payload` 构建清单并计算其内容哈希。
     pub(crate) fn new(
         export_kind: &str,
         generator_version: &str,
@@ -100,11 +100,11 @@ impl CardManifest {
         }
     }
 
-    /// The digest a manifest with these fields must carry.
+    /// 具有这些字段的清单必须携带的摘要。
     ///
-    /// The framing is deliberately the same shape as the world export (`wcexport/1`): a header of
-    /// fixed fields, then one line per file sorted by path. Including `card_id` is what stops a
-    /// verified manifest from being re-pointed at a different card while keeping a valid digest.
+    /// 定界刻意与世界导出（`wcexport/1`）同形：先是固定
+    /// 字段的头部，然后每个文件按路径排序一行。包含 `card_id` 正是阻止一份
+    /// 已校验的清单被重新指向另一张卡而仍保持有效摘要的原因。
     fn expected_content_hash(&self) -> String {
         content_hash(
             self.export_kind.as_str(),
@@ -114,7 +114,7 @@ impl CardManifest {
         )
     }
 
-    /// The exact bytes written to `manifest.json`.
+    /// 写入 `manifest.json` 的确切字节。
     pub(crate) fn to_bytes(&self, correlation_id: &str) -> Result<Vec<u8>, ApiError> {
         let mut bytes = serde_json::to_vec_pretty(self).map_err(|error| {
             ApiError::internal(
@@ -126,7 +126,7 @@ impl CardManifest {
         Ok(bytes)
     }
 
-    /// Parses and validates a `manifest.json` read from disk.
+    /// 解析并校验从磁盘读到的 `manifest.json`。
     pub(crate) fn parse(bytes: &[u8], correlation_id: &str) -> Result<Self, ApiError> {
         let manifest: Self = serde_json::from_slice(bytes).map_err(|error| {
             reason_error(
@@ -139,7 +139,7 @@ impl CardManifest {
         Ok(manifest)
     }
 
-    /// Every rule a card manifest must satisfy on its own.
+    /// 卡清单自身必须满足的每一条规则。
     pub(crate) fn validate(&self, correlation_id: &str) -> Result<(), ApiError> {
         if self.schema_version != CARD_MANIFEST_SCHEMA_VERSION {
             return Err(reason_error(
@@ -275,17 +275,17 @@ impl CardManifest {
     }
 }
 
-/// A card artifact that has been read back and verified.
+/// 一个已被读回并校验的卡工件。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct CardArtifact {
-    /// The verified manifest.
+    /// 已校验的清单。
     pub(crate) manifest: CardManifest,
-    /// The payload document's bytes, exactly as they are on disk.
+    /// payload 文档的字节，与它们磁盘上的样子完全一致。
     pub(crate) payload: Vec<u8>,
 }
 
 impl CardArtifact {
-    /// Path of the payload document, relative to the card directory.
+    /// payload 文档的路径，相对于卡目录。
     pub(crate) fn payload_path(&self) -> &str {
         match self.manifest.files.first() {
             Some(file) => file.path.as_str(),
@@ -294,7 +294,7 @@ impl CardArtifact {
     }
 }
 
-/// The payload file name a given export kind must use.
+/// 给定导出类型必须使用的 payload 文件名。
 pub(crate) fn payload_name(export_kind: &str) -> &'static str {
     if export_kind == super::WORLD_CARD_KIND {
         super::WORLD_CARD_FILE
@@ -303,11 +303,11 @@ pub(crate) fn payload_name(export_kind: &str) -> &'static str {
     }
 }
 
-/// Computes a card content hash.
+/// 计算卡内容哈希。
 ///
-/// `files` is sorted here rather than trusted to be sorted by the caller, so a manifest whose
-/// `files[]` was reordered still hashes to the same value (and its digest cannot depend on JSON
-/// array order).
+/// `files` 在此被排序，而不是信任调用方已排序，因此一份
+/// `files[]` 被重排过的清单仍散列出相同的值（其摘要也无法依赖 JSON
+/// 数组顺序）。
 fn content_hash(export_kind: &str, world_id: &str, card_id: &str, files: &[CardFile]) -> String {
     let mut sorted: Vec<&CardFile> = files.iter().collect();
     sorted.sort_by(|left, right| left.path.cmp(&right.path));
@@ -332,10 +332,10 @@ fn content_hash(export_kind: &str, world_id: &str, card_id: &str, files: &[CardF
     super::super::hash::to_hex(&hasher.finish())
 }
 
-/// Reads a card directory and proves manifest and payload agree.
+/// 读取一个卡目录并证明清单与 payload 一致。
 ///
-/// `expected_kind` is what the caller intends to read; a directory holding the other kind is a
-/// `card-manifest-invalid` rather than a successful read of an unexpected artifact.
+/// `expected_kind` 是调用方打算读取的类型；持有另一种类型的目录是
+/// `card-manifest-invalid`，而不是对意外工件的成功读取。
 pub(crate) fn read_verified(
     directory: &Path,
     expected_kind: &str,
@@ -460,10 +460,10 @@ pub(crate) fn read_verified(
     Ok(CardArtifact { manifest, payload })
 }
 
-/// Refuses a card directory that holds anything besides its manifest and payload.
+/// 拒绝持有除清单与 payload 之外任何东西的卡目录。
 ///
-/// The file set is part of the artifact's meaning: a directory with extra files is not the
-/// artifact the manifest describes, even if every listed file still matches.
+/// 文件集合是工件含义的一部分：带有多余文件的目录不是
+/// 清单所描述的工件，即使列出的每个文件仍然匹配。
 fn reject_unknown_files(directory: &Path, correlation_id: &str) -> Result<(), ApiError> {
     let entries = fs::read_dir(directory).map_err(|error| {
         ApiError::internal(
@@ -495,13 +495,13 @@ fn reject_unknown_files(directory: &Path, correlation_id: &str) -> Result<(), Ap
     Ok(())
 }
 
-/// Publishes a card artifact at `destination`, idempotently.
+/// 在 `destination` 以幂等方式发布一个卡工件。
 ///
-/// Returns `Ok(true)` when this call created the directory and `Ok(false)` when an identical
-/// artifact was already there. A directory holding *different* content is refused instead of
-/// overwritten: card ids are content addresses, so a different card under the same directory name
-/// means the caller is confused about which card it is writing, and silently replacing it would
-/// destroy the earlier one.
+/// 本次调用创建了该目录时返回 `Ok(true)`，当相同
+/// 工件已经存在时返回 `Ok(false)`。持有 *不同* 内容的目录会被拒绝，而不是
+/// 被覆盖：卡 id 是内容地址，因此同一目录名下出现不同的卡
+/// 意味着调用方搞不清楚自己在写哪张卡，静默替换会
+/// 毁掉更早的那一张。
 pub(crate) fn publish(
     destination: &Path,
     payload_path: &str,
@@ -552,7 +552,7 @@ pub(crate) fn publish(
                     correlation_id,
                 )
             })?;
-            // Read back what was actually written, so a successful create is never merely assumed.
+            // 读回实际写入的内容，因此一次成功的创建绝不只是被假定。
             read_verified(destination, manifest.export_kind.as_str(), correlation_id)?;
             Ok(true)
         }
@@ -566,7 +566,7 @@ pub(crate) fn publish(
     }
 }
 
-/// Whether the directory already holds exactly these two files.
+/// 该目录是否已经恰好持有这两个文件。
 fn identical_artifact(
     directory: &Path,
     payload_path: &str,

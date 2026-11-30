@@ -1,20 +1,20 @@
-//! The stage and fate layers: whether the two systems keep the promises CAP-024 claims.
+//! 舞台与命运两层：这两个系统是否兑现 CAP-024 所声称的承诺。
 //!
-//! [`crate::stage`] holds the pure models — the mood scale, the dilemma grammar, the anchor
+//! [`crate::stage`] 持有纯模型——心情量表、困境语法、锚点
 //! schedule — and [`crate::stage::ambiance`]/[`crate::stage::anchor`] hold the two systems that
-//! turn them into facts. Their unit tests pin one decision at a time. This file pins the
-//! promises at the scale of a whole tick driven by [`advance_once`]:
+//! 把它们变成事实。它们的单元测试每次钉住一个决策。本文件钉住
+//! 由 [`advance_once`] 驱动的整个 tick 尺度上的承诺：
 //!
 //! * **a mood is filed once a day, from yesterday's news, and never from today's** — the day's
-//!   events are still arriving when the boundary is crossed, so a mood filed on the same day
-//!   would be a guess about a day that has not finished;
+//!   跨越边界时事件仍在到达，所以同一天归档的心情
+//!   会是对一个尚未结束的日子的猜测；
 //! * **the worst news wins** — a world at war never looks festive even when it is also feasting;
 //! * **a mood never outlives its profile** — the stage returns to its base when the ttl runs out;
 //! * **an anchor is filed for the decision it can still change** — the cognition layer decides
-//!   before the fate engine runs in the same tick, so an anchor keyed at the filing tick is
-//!   written into a slot nothing will ever read;
+//!   在同一个 tick 里命运引擎运行之前，所以以归档 tick 为键的锚点
+//!   被写进一个永远不会被读取的槽位；
 //! * **a grace runs out exactly once** — an expired anchor is a fact, and it is not re-filed
-//!   every tick for the rest of the window;
+//!   窗口里剩下的每个 tick；
 //! * **a year files no more anchors than the cap allows**.
 //!
 //! The systems act on the first tick of a local day (and the fate engine only on the first day
@@ -40,13 +40,13 @@ use world_sim::systems::{FateSystem, StageSystem};
 use world_sim::{ApplyContext, Mutation, SystemRegistry, advance_once};
 use world_sim::{anchor_for, apply};
 
-/// One local day on the default clock.
+/// 默认时钟下的一个本地日。
 const DAY: u64 = 24;
 
-/// The id of the stage system, for filtering facts by actor.
+/// 舞台系统的 id，用于按 actor 过滤事实。
 const STAGE_SYSTEM: u16 = 35;
 
-/// The id of the fate engine, for filtering facts by actor.
+/// 命运引擎的 id，用于按 actor 过滤事实。
 const FATE_SYSTEM: u16 = 36;
 
 fn entity(kind: EntityKind, counter: u128) -> EntityId {
@@ -65,7 +65,7 @@ fn being_id(counter: u128) -> EntityId {
     entity(EntityKind::Being, counter)
 }
 
-/// A world with two regions and two locations; every being lives in the first town.
+/// 一个有两个区域、两个地点的世界；每个 being 都住在第一个城镇。
 fn staging_world(beings: u32) -> WorldState {
     let mut state = WorldState::default();
     state.meta.world_seed = 73;
@@ -103,24 +103,26 @@ fn staging_world(beings: u32) -> WorldState {
         );
     }
     state.physical = Physical {
+        celestial: Default::default(),
         primary_planet: None,
         regions,
         locations,
+        cities: std::collections::BTreeMap::new(),
     };
     for counter in 1..=u128::from(beings) {
         let id = being_id(counter);
-        // One being per town. Two living beings at one location is already enough for the
-        // `Belong` goal, which makes every one of them decide `Socialize` on its own — an
-        // anchor would then be indistinguishable from the crowd. Alone, a fed and rested being
-        // decides `Idle`, so whatever the anchor does is visible in what it changes.
+        // 每个城镇一个 being。同一地点有两只活着的 being 就足以构成
+        // `Belong` 目标，它让每一个都自行决定 `Socialize`——一个
+        // 锚点到时就与人群无法区分。独自一人时，一只吃饱且休息够的 being
+        // 会决定 `Idle`，所以锚点做了什么，从它改变了什么就能看出来。
         state.society.beings.insert(
             id,
             Being {
                 id,
                 name: format!("resident {counter}"),
                 location: location(counter),
-                // Fed enough not to forage and rested enough not to stop: the only thing left
-                // that can move the decision is the anchor.
+                // 吃得够饱不必觅食、休息得够足不必停下：唯一剩下的
+                // 能改变决策的东西就是锚点。
                 hunger: BasisPoints::new(2_500),
                 energy: BasisPoints::new(9_000),
                 alive: true,
@@ -130,7 +132,7 @@ fn staging_world(beings: u32) -> WorldState {
     state
 }
 
-/// Append a fact as if a system had written it, and advance the sequence counter.
+/// 像某个系统写过一样追加一条事实，并推进序列计数器。
 fn plant(state: &mut WorldState, kind: &str, subject: EntityId, payload: Vec<u8>) {
     let sequence = state.narrative.next_sequence;
     let event = EventEnvelope::new(
@@ -148,19 +150,19 @@ fn plant(state: &mut WorldState, kind: &str, subject: EntityId, payload: Vec<u8>
     state.narrative.next_sequence = sequence.checked_next().expect("next sequence");
 }
 
-/// The stage registry: only the system under test.
+/// 舞台注册表：只有被测系统。
 fn stage_registry() -> SystemRegistry {
     SystemRegistry::new(vec![Box::new(StageSystem::new())])
         .expect("the stage system is a valid registry")
 }
 
-/// The fate registry: only the fate engine.
+/// 命运注册表：只有命运引擎。
 fn fate_registry() -> SystemRegistry {
     SystemRegistry::new(vec![Box::new(FateSystem::new())])
         .expect("the fate engine is a valid registry")
 }
 
-/// Step the world `days` local days forward, one tick at a time.
+/// 把世界向前推进 `days` 个本地日，一次一个 tick。
 fn run_days(state: &mut WorldState, registry: &SystemRegistry, days: u64) {
     for _ in 0..days {
         let until = state.meta.tick.get().saturating_add(DAY);
@@ -170,7 +172,7 @@ fn run_days(state: &mut WorldState, registry: &SystemRegistry, days: u64) {
     }
 }
 
-/// Every fact of `kind` whose actor is `system`.
+/// `kind` 的、actor 为 `system` 的每一条事实。
 fn facts_of(state: &WorldState, system: u16, kind: &str) -> Vec<EventEnvelope> {
     state
         .narrative
@@ -185,11 +187,11 @@ fn facts_of(state: &WorldState, system: u16, kind: &str) -> Vec<EventEnvelope> {
         .collect()
 }
 
-/// A mood is filed once a day, and it describes the day that has just finished.
+/// 心情每天归档一次，描述的是刚刚结束的那一天。
 #[test]
 fn a_mood_is_filed_once_a_day_from_yesterdays_news() {
     let mut state = staging_world(4);
-    // A war breaks out on the first local day.
+    // 第一个本地日爆发战争。
     plant(&mut state, "military.war", region(1), Vec::new());
     let registry = stage_registry();
     run_days(&mut state, &registry, 6);
@@ -206,7 +208,7 @@ fn a_mood_is_filed_once_a_day_from_yesterdays_news() {
     assert_eq!(fact.kind, AmbianceKind::Stern);
 }
 
-/// The worst news of the day wins the stage, even when there is good news too.
+/// 当天最坏的消息占据舞台，即使同时也有好消息。
 #[test]
 fn the_worst_news_of_the_day_wins_the_stage() {
     let mut state = staging_world(4);
@@ -225,10 +227,10 @@ fn the_worst_news_of_the_day_wins_the_stage() {
     );
 }
 
-/// A heavenfall is an omen and colours the stage stern; a seasonal storm is mere weather.
+/// 天降是征兆，会把舞台染得严峻；季节性风暴只是天气。
 #[test]
 fn a_heavenfall_is_stern_and_a_seasonal_storm_is_oppressive() {
-    // The omen channel: `nature.disaster.start`, at full severity.
+    // 征兆通道：`nature.disaster.start`，满严重度。
     let mut omen = staging_world(4);
     plant(&mut omen, "nature.disaster.start", region(1), vec![5]);
     let registry = stage_registry();
@@ -242,7 +244,7 @@ fn a_heavenfall_is_stern_and_a_seasonal_storm_is_oppressive() {
         "a heavenfall is an omen, not the weariness of the season"
     );
 
-    // The seasonal channel: `nature.weather.extreme`.
+    // 季节通道：`nature.weather.extreme`。
     let mut storm = staging_world(4);
     plant(&mut storm, "nature.weather.extreme", region(1), Vec::new());
     run_days(&mut storm, &registry, 3);
@@ -252,7 +254,7 @@ fn a_heavenfall_is_stern_and_a_seasonal_storm_is_oppressive() {
     assert_eq!(fact.kind, AmbianceKind::Oppressive);
 }
 
-/// A mood returns the stage to its base when its profile's ttl runs out.
+/// 当心情的 profile ttl 耗尽时，舞台回到它的基线。
 #[test]
 fn a_mood_returns_the_stage_to_its_base() {
     let mut state = staging_world(4);
@@ -274,16 +276,16 @@ fn a_mood_returns_the_stage_to_its_base() {
     );
 }
 
-/// An anchor is filed for the decision it can still change, never for the tick that filed it.
+/// 锚点归档给它仍能改变的决策，而绝不是归档它的那个 tick。
 ///
-/// `DecideLocal` runs before `ResolveDomains`, so a being has already decided by the time the
-/// fate engine writes anything in the same tick. An anchor keyed at the filing tick is therefore
-/// written into a slot no decision will ever read — it would be a fact that is permanently
-/// invisible to the only consumer it exists for.
+/// `DecideLocal` 在 `ResolveDomains` 之前运行，所以等到
+/// 命运引擎在同一个 tick 里写入任何东西时，being 已经决定了。因此，以归档 tick 为键的锚点
+/// 被写进任何决策都不会读取的槽位——它将成为一条永久
+/// 对唯一需要它的消费者不可见的事实。
 #[test]
 fn an_anchor_is_filed_for_the_next_decision() {
     let mut state = staging_world(6);
-    // One world year: the fate engine only selects on the first day of a local year.
+    // 一个世界年：命运引擎只在本地年的第一天做挑选。
     let registry = fate_registry();
     run_days(&mut state, &registry, 360);
 
@@ -313,13 +315,13 @@ fn an_anchor_is_filed_for_the_next_decision() {
              no later decision can see it",
             filed_at.get()
         );
-        // The record the fact carries is the record the map should hold.
+        // 事实携带的记录，应当就是映射应当持有的记录。
         assert_eq!(readable.len(), 1, "one open anchor a being: {readable:?}");
         let _ = record;
     }
 }
 
-/// An anchor that landed is read by the decision on its tick, and it overrides the instinct.
+/// 落地的锚点会在它那个 tick 被决策读取，并覆盖本能。
 #[test]
 fn a_landed_anchor_overrides_the_decision() {
     let mut state = staging_world(4);
@@ -338,7 +340,7 @@ fn a_landed_anchor_overrides_the_decision() {
     assert_eq!(report.applied, 1);
     assert_eq!(record.as_anchor().kind, AnchorKind::TurningPoint);
 
-    // The decision on that tick reads the anchor, and the anchor's kind names the intent.
+    // 那个 tick 的决策读取锚点，而锚点的 kind 指明 intent。
     assert_eq!(
         anchor_for(&state, being_id(1), tick),
         Some(record.as_anchor())
@@ -353,7 +355,7 @@ fn a_landed_anchor_overrides_the_decision() {
         BeingIntent::Idle,
         "a being with no anchor decided as if an anchor had landed for it"
     );
-    // The anchor beats the hunger rule, which would otherwise send a starving being to forage.
+    // 锚点胜过饥饿规则，否则饥饿规则会把挨饿的 being 赶去觅食。
     let mut starving = state.clone();
     if let Some(record) = starving.society.beings.get_mut(&being_id(1)) {
         record.hunger = BasisPoints::new(9_500);
@@ -364,7 +366,7 @@ fn a_landed_anchor_overrides_the_decision() {
         "the anchor did not override the instinct it exists to override"
     );
 
-    // A dead being has no story to turn: the write is refused, not silently dropped.
+    // 死去的 being 没有故事可转：写入被拒绝，而不是被静默丢弃。
     let mut dead = staging_world(4);
     dead.meta.tick = tick;
     if let Some(record) = dead.society.beings.get_mut(&being_id(1)) {
@@ -382,7 +384,7 @@ fn a_landed_anchor_overrides_the_decision() {
         Err(world_sim::ApplyError::NotAlive { .. })
     ));
 
-    // And an anchor can never be written into a tick that has already been decided.
+    // 而且锚点永远不能写进一个已经做过决策的 tick。
     let mut past = ChangeSet::new();
     past.push(Mutation::TakeAnchor {
         being: being_id(2),
@@ -402,12 +404,12 @@ fn a_landed_anchor_overrides_the_decision() {
     );
 }
 
-/// A year files no more anchors than the cap, and none for the same being twice.
+/// 一年归档的锚点不超过上限，也不会对同一个 being 归档两次。
 #[test]
 fn a_year_files_no_more_anchors_than_the_cap() {
-    // Two hundred beings, against a roll that selects a quarter of its candidates: without a
-    // cap the year would file around fifty anchors, so eight is a real ceiling rather than a
-    // number the odds happen to respect.
+    // 两百个 being，面对只挑中四分之一候选的掷选：如果没有
+    // 上限，这一年会归档大约五十个锚点，所以 8 是真正的天花板，而不是
+    // 概率碰巧尊重的数字。
     let mut state = staging_world(200);
     let registry = fate_registry();
     run_days(&mut state, &registry, 360);
@@ -439,7 +441,7 @@ fn a_year_files_no_more_anchors_than_the_cap() {
     }
 }
 
-/// An anchor whose grace runs out is recorded as missed exactly once.
+/// 宽限期耗尽的锚点只被记录为错过一次。
 #[test]
 fn a_grace_runs_out_exactly_once() {
     let mut state = staging_world(4);
@@ -448,8 +450,8 @@ fn a_grace_runs_out_exactly_once() {
         kind: AnchorKind::Doom,
         cause: AnchorCause::Disaster,
         day: 0,
-        // A moment strictly ahead of the day it was selected: the decoder refuses a record
-        // whose window is not ordered, and a record due the day it was filed is no story.
+        // 一个严格晚于它被选中那天的时刻：解码器会拒绝
+        // 窗口无序的记录，而在归档当天就到期的记录算不上故事。
         due_day: 1,
         grace_day: 2,
         resolved: false,
@@ -472,7 +474,7 @@ fn a_grace_runs_out_exactly_once() {
     );
     assert_eq!(missed[0].subject(), being_id(1));
     assert!(missed[0].payload().as_bytes().len() == ANCHOR_OUTCOME_LEN);
-    // And the ledger agrees, so the fact is not merely in the log.
+    // 账本也一致，所以这条事实不只是在日志里。
     let ledger = AnchorLedger::fold(&state, state.meta.tick);
     assert!(
         ledger.lapsed_on(9).is_empty(),
@@ -480,20 +482,20 @@ fn a_grace_runs_out_exactly_once() {
     );
 }
 
-/// An anchor is paid off when its own cause reaches its own subject.
+/// 当锚点自己的原因触及它自己的主体时，锚点就算兑现。
 #[test]
 fn an_anchor_resolves_when_its_cause_reaches_its_subject() {
     let mut state = staging_world(4);
     let registry = fate_registry();
-    // Step to day one so the resolution tick is unambiguous.
+    // 步进到第一天，让兑现的 tick 没有歧义。
     run_days(&mut state, &registry, 1);
     let record = AnchorRecord {
         subject: being_id(1),
         kind: AnchorKind::TurningPoint,
         cause: AnchorCause::Conflict,
         day: 0,
-        // The moment is day one, the day this test steps into: an anchor pays off only from
-        // its due day onward.
+        // 这个时刻是第一天，也就是本测试步入的那天：锚点只会从
+        // 它的到期日起兑现。
         due_day: 1,
         grace_day: 100,
         resolved: false,
@@ -505,7 +507,7 @@ fn an_anchor_resolves_when_its_cause_reaches_its_subject() {
         being_id(1),
         due_payload(&record),
     );
-    // The quarrel lands on the being on this very tick.
+    // 争执就在这个 tick 落在该 being 身上。
     plant(&mut state, "military.battle", being_id(1), Vec::new());
     advance_once(&mut state, &registry).expect("the tick runs");
 
@@ -513,7 +515,7 @@ fn an_anchor_resolves_when_its_cause_reaches_its_subject() {
     assert_eq!(resolved.len(), 1, "the cause arrived and nothing resolved");
     assert_eq!(resolved[0].subject(), being_id(1));
     // A cause that arrives *before* the moment pays nothing off: an anchor is a turn in the
-    // story, and a story cannot end before it starts.
+    // 故事，而故事不能在开始之前结束。
     let mut early = staging_world(4);
     let not_yet = AnchorRecord {
         due_day: 40,
@@ -531,7 +533,7 @@ fn an_anchor_resolves_when_its_cause_reaches_its_subject() {
         facts_of(&early, FATE_SYSTEM, EVENT_KIND_ANCHOR_RESOLVED).is_empty(),
         "an anchor was paid off before its due day"
     );
-    // A different being's quarrel does not resolve this being's anchor.
+    // 另一个 being 的争执不会兑现这个 being 的锚点。
     let mut other = staging_world(4);
     plant(
         &mut other,
@@ -547,7 +549,7 @@ fn an_anchor_resolves_when_its_cause_reaches_its_subject() {
     );
 }
 
-/// The two facts this layer writes have the byte lengths the reader expects.
+/// 这一层写出的两条事实，字节长度符合读取方的预期。
 #[test]
 fn the_payloads_are_the_frozen_lengths() {
     assert_eq!(AMBIANCE_LEN, 12);
@@ -562,7 +564,7 @@ fn the_payloads_are_the_frozen_lengths() {
         filed[0].tick().get() >= DAY,
         "a mood was filed before the day it describes had finished"
     );
-    // The three fate kinds are distinct literals, so a reader can tell a resolution from an
-    // expiry by its kind alone.
+    // 三种命运 kind 是不同的字面量，所以读取方只凭 kind 就能区分兑现与
+    // 过期。
     assert!(world_domain::KindId::new(EVENT_KIND_ANCHOR_DUE).is_ok());
 }

@@ -1,0 +1,18 @@
+   Compiling world-store v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-store)
+   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+   Compiling app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
+   Compiling worldctl v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl)
+   Compiling perf-baseline v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\performance)
+   Compiling kernel-vectors v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\kernel-vectors)
+   Compiling boundary-check v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\boundary-check)
+   Compiling contracts-gen v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\contracts-gen)
+   Compiling fault-harness v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\fault-injection\harness)
+   Compiling repo-map v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\repo-map)
+error[E0599]: no method named `is_rejected` found for enum `CommandDecision` in the current scope
+   --> crates\world-store\src\decision_log.rs:166:33
+    |
+166 |                 record.decision.is_rejected() || record.command.issued_at_tick() < baseline
+    |                                 ^^^^^^^^^^^ method not found in `CommandDecision`
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `world-store` (lib test) due to 1 previous error

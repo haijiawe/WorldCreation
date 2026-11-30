@@ -1,36 +1,36 @@
-//! Bureaucracy: offices, examinations, reviews, corruption and party strife (CAP-065).
+//! 官僚制：官职、科举考核、考评、腐败与党争（CAP-065）。
 //!
-//! This is the ledger behind [`crate::systems::bureaucracy_system`]. An office is a **fact**, not
-//! a [`crate::state::WorldState`] field: the state carries no `rank`, no `office` and no
-//! `loyalty`, and adding one would move [`world_domain::SchemaVersion`]. "Who holds which grade
-//! today" is therefore a fold over the appointment and removal records, and a replay reaches the
-//! same answer.
+//! 这是 [`crate::systems::bureaucracy_system`] 背后的账本。官职是一项**事实**，而不是
+//! [`crate::state::WorldState`] 的字段：状态里既没有 `rank`，也没有 `office`，更没有
+//! `loyalty`，新增任何一个都会推动 [`world_domain::SchemaVersion`]。“今天谁居何品级”
+//! 因此是对任命与免职记录的一次折叠，而回放会得到
+//! 相同的答案。
 //!
-//! # The old table, and the four substitutions
+//! # 旧的官阶表，以及四处替代
 //!
-//! The old court had nine grades (`GRADE_MAX = 9`), entered at the bottom by an examination every
-//! third year, moved one grade a year by a review of the top and bottom fifth, and drained by
-//! embezzlement. The port keeps the grade axis, the examination interval, the review shares and
-//! the corruption roll. It documents — rather than hides — what it could not keep:
+//! 旧朝廷有九级官阶（`GRADE_MAX = 9`），通过每
+//! 三年的科举从最低一级进入，又靠对首尾五分之一官员的考评每年挪动一级，并因
+//! 侵吞而流失。移植保留了品级轴、科举间隔、考评比例与
+//! 腐败判定。它记录——而不是掩盖——哪些东西没能保留：
 //!
-//! * **Age has no field.** The old engine examined candidates aged eighteen to thirty-five and
-//!   seated nobody before thirty. [`crate::state::Being`] has hunger, energy, a place and a name,
-//!   so candidacy is vigour plus "holds no office", and the age window is **not** modelled. This
-//!   is a semantic downgrade: two candidates with equal vigour are indistinguishable.
-//! * **Literacy has no field.** Scholarship is sustained vigour, reusing
-//!   [`crate::life::EDUCATION_MIN_ENERGY_BP`], the same proxy the life-cycle layer uses.
-//! * **Power has no field.** The old `faction.power -= 10` on party strife has nothing to write.
-//!   Strife is filed as a fact and its effect is left to whoever derives standing — here the
-//!   census ([`crate::politics::power_score`]) — so the port cannot pretend a penalty landed.
-//! * **Rank within a grade** (`RANK_MAX = 18`) is dropped: it was a sorting detail no rule could
-//!   observe in a fold.
+//! * **年龄没有对应字段。** 旧引擎考察十八到三十五岁的候选人，并且
+//!   三十岁之前不授任何职。[`crate::state::Being`] 只有饥饿、精力、位置与名字，
+//!   因此候选资格就是精力加上“未任官职”，年龄窗口**没有**建模。这
+//!   是一种语义降级：两个精力相同的候选人无法区分。
+//! * **识字没有对应字段。** 学识被当作持续精力，复用
+//!   [`crate::life::EDUCATION_MIN_ENERGY_BP`]，即生命周期层使用的同一个代理量。
+//! * **权力没有对应字段。** 旧代码党争时的 `faction.power -= 10` 没有可写之处。
+//!   党争作为事实归档，其效果留给推导声望的一方——这里就是
+//!   普查（[`crate::politics::power_score`]）——因此移植无法假装惩罚已经落地。
+//! * **品级内的名次**（`RANK_MAX = 18`）被丢弃：那只是排序细节，没有任何规则能
+//!   在折叠里观测到它。
 //!
-//! # The property the capability is judged on
+//! # 该能力据以评判的性质
 //!
 //! "科举、任免、考核都有确定规则" — each is a closed table over the grade axis and each record
-//! carries the day it happened, so an auditor can replay the rule without knowing the calendar.
-//! [`promote`] and [`demote`] are total over `GRADE_MIN..=GRADE_MAX`, and every transition is a
-//! fact rather than a mutation of a hidden counter.
+//! 都带有发生当日，因此审计者无需知道历法就能回放该规则。
+//! [`promote`] 与 [`demote`] 在 `GRADE_MIN..=GRADE_MAX` 上是全函数，且每次转变都是
+//! 一项事实，而不是对隐藏计数器的变更。
 
 use std::collections::BTreeMap;
 
@@ -41,108 +41,108 @@ use crate::politics::{
 };
 use crate::state::WorldState;
 
-/// Fact kind: a being was appointed to a grade.
+/// 事实种类：某 being 被任命到某个品级。
 pub const EVENT_KIND_APPOINTMENT: &str = "politics.appointment";
-/// Fact kind: a being lost an office.
+/// 事实种类：某 being 失去了官职。
 pub const EVENT_KIND_REMOVAL: &str = "politics.removal";
-/// Fact kind: a being sat an examination and scored.
+/// 事实种类：某 being 参加了科举并得分。
 pub const EVENT_KIND_EXAM: &str = "politics.exam";
-/// Fact kind: an official's annual review moved them.
+/// 事实种类：某官员的年度考评使其发生变动。
 pub const EVENT_KIND_REVIEW: &str = "politics.review";
-/// Fact kind: an official took public money.
+/// 事实种类：某官员侵占了公款。
 pub const EVENT_KIND_CORRUPTION: &str = "politics.corruption";
-/// Fact kind: party strife inside a faction.
+/// 事实种类：派系内部的党争。
 pub const EVENT_KIND_FACTIONALISM: &str = "politics.factionalism";
 
-/// The local years between two examinations: the old engine examined every third year.
+/// 两次科举之间的当地年数：旧引擎每三年举行一次科举。
 pub const EXAM_INTERVAL_YEARS: u32 = 3;
 
-/// The share of ranked examinees that gets seated, in per-mille.
+/// 上榜考生中被授职的比例，按千分比。
 pub const EXAM_TOP_PER_MILLE: u16 = 100;
 
-/// The share of officials an annual review promotes, in per-mille.
+/// 年度考评晋升的官员比例，按千分比。
 pub const REVIEW_TOP_PER_MILLE: u16 = 200;
 
-/// The share of officials an annual review demotes, in per-mille.
+/// 年度考评降职的官员比例，按千分比。
 pub const REVIEW_BOTTOM_PER_MILLE: u16 = 200;
 
-/// The yearly chance an official takes public money, in basis points.
+/// 官员每年侵占公款的概率，按基点。
 pub const CORRUPTION_PROBABILITY_BP: i64 = 3_000;
 
-/// The share of embezzlements that is discovered, in basis points.
+/// 贪污被查出的比例，按基点。
 pub const CORRUPTION_CAUGHT_BP: i64 = 1_000;
 
-/// The least one embezzlement moves, in treasury minor units.
+/// 单次贪污转移的最小额，按国库最小单位。
 pub const CORRUPTION_MIN_AMOUNT: i64 = 10;
 
-/// The most one embezzlement moves, in treasury minor units.
+/// 单次贪污转移的最大额，按国库最小单位。
 pub const CORRUPTION_MAX_AMOUNT: i64 = 50;
 
-/// The yearly chance of party strife inside one faction, in basis points.
+/// 单个派系内每年发生党争的概率，按基点。
 pub const FACTIONALISM_PROBABILITY_BP: i64 = 3_000;
 
-/// How many factions must exist before party strife is possible at all.
+/// 至少存在多少个派系才可能发生党争。
 pub const FACTIONALISM_MIN_FACTIONS: usize = 4;
 
-/// The most officials the bureaucracy holds at once.
+/// 官僚机构同时容纳的官员上限。
 pub const MAX_OFFICIALS: usize = 500;
 
-/// The most examination records one fold keeps.
+/// 一次折叠保留的科举记录上限。
 pub const MAX_EXAM_HISTORY: usize = 100;
 
-/// The most records one fold keeps per flow kind (examinations, reviews, embezzlements, strife).
+/// 每种流事实（科举、考评、贪污、党争）一次折叠保留的记录上限。
 pub const MAX_RECORDS_PER_KIND: usize = 4_096;
 
-/// Examinations written per tick at most.
+/// 每 tick 最多写入的科举记录数。
 pub const MAX_EXAMS_PER_TICK: usize = 4;
 
-/// Appointments written per tick at most.
+/// 每 tick 最多写入的任命记录数。
 pub const MAX_APPOINTMENTS_PER_TICK: usize = 4;
 
-/// Removals written per tick at most.
+/// 每 tick 最多写入的免职记录数。
 pub const MAX_REMOVALS_PER_TICK: usize = 2;
 
-/// Reviews written per tick at most.
+/// 每 tick 最多写入的考评记录数。
 pub const MAX_REVIEWS_PER_TICK: usize = 4;
 
-/// Embezzlements written per tick at most.
+/// 每 tick 最多写入的贪污记录数。
 pub const MAX_CORRUPTION_PER_TICK: usize = 2;
 
-/// Party-strife records written per tick at most.
+/// 每 tick 最多写入的党争记录数。
 pub const MAX_FACTIONALISM_PER_TICK: usize = 1;
 
-/// Payload length of an appointment.
+/// 任命记录的 payload 长度。
 pub const APPOINTMENT_LEN: usize = 16 + 1 + 1 + 4;
-/// Payload length of a removal.
+/// 免职记录的 payload 长度。
 pub const REMOVAL_LEN: usize = 16 + 1 + 4;
-/// Payload length of an examination.
+/// 科举记录的 payload 长度。
 pub const EXAM_LEN: usize = 16 + 1 + 2 + 4;
-/// Payload length of a review.
+/// 考评记录的 payload 长度。
 pub const REVIEW_LEN: usize = 16 + 1 + 1 + 4;
-/// Payload length of an embezzlement.
+/// 贪污记录的 payload 长度。
 pub const CORRUPTION_LEN: usize = 16 + 8 + 1 + 4;
-/// Payload length of a party-strife record.
+/// 党争记录的 payload 长度。
 pub const FACTIONALISM_LEN: usize = 16 + 2 + 4;
-/// Payload length of a fact holding one identifier and one day.
+/// 只含一个标识符与一条日的记录 payload 长度。
 pub const ID_DAY_LEN: usize = 16 + 4;
 
-/// Which ladder an office belongs to.
+/// 官职属于哪一条仕途阶梯。
 ///
-/// The old world had two: a court (`皇帝` down to `衙役`) and a sect (`掌门` down to `杂役`). The
-/// grade axis is shared, so the path is a one-byte tag rather than a second table.
+/// The old 世界 had two: a court (`皇帝` down to `衙役`) and a sect (`掌门` down to `杂役`). The
+/// 品级轴是共用的，因此该路径是一个单字节标签，而不是第二张表。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum OfficePath {
-    /// The imperial court.
+    /// 朝廷。
     Court,
-    /// A sect's internal hierarchy.
+    /// 某教派的内部等级。
     Cultivation,
 }
 
 impl OfficePath {
-    /// Every variant, in code order.
+    /// 全部变体，按编码顺序。
     pub const ALL: [Self; 2] = [Self::Court, Self::Cultivation];
 
-    /// The stable byte code.
+    /// 稳定的字节码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Court => 0,
@@ -150,7 +150,7 @@ impl OfficePath {
         }
     }
 
-    /// Decode a byte code, or `None` outside the closed set.
+    /// 解码一个字节码；不在封闭集合内时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Court),
@@ -159,7 +159,7 @@ impl OfficePath {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Court => "court",
@@ -168,23 +168,23 @@ impl OfficePath {
     }
 }
 
-/// Why an office was lost.
+/// 官职失去的原因。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum RemovalCause {
-    /// The annual review demoted past the last grade.
+    /// 年度考评降到了最后一级之下。
     Demoted,
-    /// The being died.
+    /// 该 being 死亡。
     Died,
-    /// The law layer recorded a conviction.
+    /// 法律层记录了定罪。
     Convicted,
-    /// The being resigned.
+    /// 该 being 辞职。
     Resigned,
-    /// The dynastic cycle swept the office away.
+    /// 王朝周期把该官职一并扫除。
     Dynasty,
 }
 
 impl RemovalCause {
-    /// Every variant, in code order.
+    /// 全部变体，按编码顺序。
     pub const ALL: [Self; 5] = [
         Self::Demoted,
         Self::Died,
@@ -193,7 +193,7 @@ impl RemovalCause {
         Self::Dynasty,
     ];
 
-    /// The stable byte code.
+    /// 稳定的字节码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Demoted => 0,
@@ -204,7 +204,7 @@ impl RemovalCause {
         }
     }
 
-    /// Decode a byte code, or `None` outside the closed set.
+    /// 解码一个字节码；不在封闭集合内时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Demoted),
@@ -216,7 +216,7 @@ impl RemovalCause {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Demoted => "demoted",
@@ -228,21 +228,21 @@ impl RemovalCause {
     }
 }
 
-/// One appointment: `being` holds `grade` on `path` from `day` on.
+/// 一条任命：`being` 从 `day` 起在 `path` 上持有 `grade`。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Appointment {
-    /// The office holder.
+    /// 任职者。
     pub being: EntityId,
-    /// The grade; grade one is the highest office.
+    /// 品级；一品为最高官职。
     pub grade: u8,
-    /// Which ladder.
+    /// 属于哪条阶梯。
     pub path: OfficePath,
-    /// The local day of the appointment.
+    /// 任命的当地日。
     pub day: u32,
 }
 
 impl Appointment {
-    /// Encode this fact as payload bytes.
+    /// 把该事实编码为 payload 字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(APPOINTMENT_LEN);
         payload.extend_from_slice(&self.being.raw().to_le_bytes());
@@ -252,7 +252,7 @@ impl Appointment {
         payload
     }
 
-    /// Decode an appointment, or `None` when the kind, length or a value is wrong.
+    /// 解码一条任命；种类、长度或某个取值不对时返回 `None`。
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if !event_matches(event, EVENT_KIND_APPOINTMENT, APPOINTMENT_LEN) {
             return None;
@@ -275,19 +275,19 @@ impl Appointment {
     }
 }
 
-/// One removal: `being` lost an office on `day` for `cause`.
+/// 一条免职：`being` 于 `day` 因 `cause` 失去官职。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Removal {
-    /// The former office holder.
+    /// 原任职者。
     pub being: EntityId,
-    /// Why the office was lost.
+    /// 失去官职的原因。
     pub cause: RemovalCause,
-    /// The local day of the removal.
+    /// 免职的当地日。
     pub day: u32,
 }
 
 impl Removal {
-    /// Encode this fact as payload bytes.
+    /// 把该事实编码为 payload 字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(REMOVAL_LEN);
         payload.extend_from_slice(&self.being.raw().to_le_bytes());
@@ -296,7 +296,7 @@ impl Removal {
         payload
     }
 
-    /// Decode a removal, or `None` when the kind, length or a value is wrong.
+    /// 解码一条免职；种类、长度或某个取值不对时返回 `None`。
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if !event_matches(event, EVENT_KIND_REMOVAL, REMOVAL_LEN) {
             return None;
@@ -310,21 +310,21 @@ impl Removal {
     }
 }
 
-/// One examination: `being` scored `score` per-mille and was seated at `grade`, or not at all.
+/// 一条科举：`being` 得分 `score` 千分比，并被授职于 `grade`，或未获授职。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Exam {
-    /// The examinee.
+    /// 考生。
     pub being: EntityId,
-    /// The grade they were seated at; zero means "failed".
+    /// 其所授的品级；零表示“落榜”。
     pub grade: u8,
-    /// The score, `0..=1_000` per-mille.
+    /// 得分，`0..=1_000` 千分比。
     pub score: u16,
-    /// The local day of the examination.
+    /// 科举的当地日。
     pub day: u32,
 }
 
 impl Exam {
-    /// Encode this fact as payload bytes.
+    /// 把该事实编码为 payload 字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(EXAM_LEN);
         payload.extend_from_slice(&self.being.raw().to_le_bytes());
@@ -334,7 +334,7 @@ impl Exam {
         payload
     }
 
-    /// Decode an examination, or `None` when the kind, length or a value is wrong.
+    /// 解码一条科举；种类、长度或某个取值不对时返回 `None`。
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if !event_matches(event, EVENT_KIND_EXAM, EXAM_LEN) {
             return None;
@@ -356,27 +356,27 @@ impl Exam {
         })
     }
 
-    /// Whether the examination seated the being.
+    /// 该科举是否给该 being 授了职。
     pub const fn seated(&self) -> bool {
         self.grade != 0
     }
 }
 
-/// One annual review: `being` moved from `before` to `after` on `day`.
+/// 一次年度考评：`being` 于 `day` 从 `before` 变动到 `after`。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Review {
-    /// The reviewed official.
+    /// 被考评的官员。
     pub being: EntityId,
-    /// The grade held before the review.
+    /// 考评前所持的品级。
     pub before: u8,
-    /// The grade held after it; equal to `before` when nothing moved.
+    /// 考评后所持的品级；未发生变动时与 `before` 相同。
     pub after: u8,
-    /// The local day of the review.
+    /// 考评的当地日。
     pub day: u32,
 }
 
 impl Review {
-    /// Encode this fact as payload bytes.
+    /// 把该事实编码为 payload 字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(REVIEW_LEN);
         payload.extend_from_slice(&self.being.raw().to_le_bytes());
@@ -386,7 +386,7 @@ impl Review {
         payload
     }
 
-    /// Decode a review, or `None` when the kind, length or a value is wrong.
+    /// 解码一次考评；种类、长度或某个取值不对时返回 `None`。
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if !event_matches(event, EVENT_KIND_REVIEW, REVIEW_LEN) {
             return None;
@@ -405,27 +405,27 @@ impl Review {
         })
     }
 
-    /// Whether the review left the official where they were.
+    /// 该考评是否让官员留在原位。
     pub const fn unchanged(&self) -> bool {
         self.before == self.after
     }
 }
 
-/// One embezzlement: `being` moved `amount` out of the treasury on `day`.
+/// 一次贪污：`being` 于 `day` 把 `amount` 移出国库。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Corruption {
-    /// The official who took the money.
+    /// 侵占公款的官员。
     pub being: EntityId,
-    /// How much left the treasury, in minor units.
+    /// 移出国库的金额，按最小单位。
     pub amount: i64,
-    /// Whether it was discovered.
+    /// 是否被查出。
     pub caught: bool,
-    /// The local day it happened.
+    /// 发生的当地日。
     pub day: u32,
 }
 
 impl Corruption {
-    /// Encode this fact as payload bytes.
+    /// 把该事实编码为 payload 字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(CORRUPTION_LEN);
         payload.extend_from_slice(&self.being.raw().to_le_bytes());
@@ -435,7 +435,7 @@ impl Corruption {
         payload
     }
 
-    /// Decode an embezzlement, or `None` when the kind, length or a value is wrong.
+    /// 解码一次贪污；种类、长度或某个取值不对时返回 `None`。
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if !event_matches(event, EVENT_KIND_CORRUPTION, CORRUPTION_LEN) {
             return None;
@@ -461,19 +461,19 @@ impl Corruption {
     }
 }
 
-/// One party-strife record: `faction` suffered a purge on `day`.
+/// 一条党争记录：`faction` 于 `day` 遭受一次清洗。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Factionalism {
-    /// The faction the strife happened in.
+    /// 党争所在的派系。
     pub faction: EntityId,
-    /// How many of its members were swept out.
+    /// 其成员被扫出局的人数。
     pub casualties: u16,
-    /// The local day of the strife.
+    /// 党争的当地日。
     pub day: u32,
 }
 
 impl Factionalism {
-    /// Encode this fact as payload bytes.
+    /// 把该事实编码为 payload 字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(FACTIONALISM_LEN);
         payload.extend_from_slice(&self.faction.raw().to_le_bytes());
@@ -482,7 +482,7 @@ impl Factionalism {
         payload
     }
 
-    /// Decode a strife record, or `None` when the kind, length or a value is wrong.
+    /// 解码一条党争记录；种类、长度或某个取值不对时返回 `None`。
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if !event_matches(event, EVENT_KIND_FACTIONALISM, FACTIONALISM_LEN) {
             return None;
@@ -496,20 +496,20 @@ impl Factionalism {
     }
 }
 
-/// One being holding no office any more, filed under the being.
+/// 一位不再持有官职的 being，按该 being 归档。
 ///
-/// This is the record the dynasty layer writes when it sweeps a court away; it carries no cause
-/// of its own because [`Removal`] already does.
+/// 这是王朝层扫除朝廷时写入的记录；它自身不带原因，
+/// 因为 [`Removal`] 已经带了。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Dismissal {
-    /// The former office holder.
+    /// 原任职者。
     pub being: EntityId,
-    /// The local day of the dismissal.
+    /// 罢免的当地日。
     pub day: u32,
 }
 
 impl Dismissal {
-    /// Encode this fact as payload bytes.
+    /// 把该事实编码为 payload 字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(ID_DAY_LEN);
         payload.extend_from_slice(&self.being.raw().to_le_bytes());
@@ -517,7 +517,7 @@ impl Dismissal {
         payload
     }
 
-    /// Decode a dismissal, or `None` when the kind, length or a value is wrong.
+    /// 解码一条罢免；种类、长度或某个取值不对时返回 `None`。
     pub fn from_event(event: &EventEnvelope, kind: &str) -> Option<Self> {
         if !event_matches(event, kind, ID_DAY_LEN) {
             return None;
@@ -530,10 +530,10 @@ impl Dismissal {
     }
 }
 
-/// The grade one step better than `grade`, or `None` at the top.
+/// 比 `grade` 高一级的品级；已在顶端时返回 `None`。
 ///
-/// Grade one is the highest office, so promotion is a subtraction. The function is total over
-/// `GRADE_MIN..=GRADE_MAX` and is the only place the direction is expressed.
+/// 一品是最高官职，因此晋升是一次减法。该函数在
+/// `GRADE_MIN..=GRADE_MAX` 上是全函数，也是唯一表达方向的地方。
 pub const fn promote(grade: u8) -> Option<u8> {
     if grade > GRADE_MIN {
         Some(grade - 1)
@@ -542,7 +542,7 @@ pub const fn promote(grade: u8) -> Option<u8> {
     }
 }
 
-/// The grade one step worse than `grade`, or `None` at the bottom.
+/// 比 `grade` 低一级的品级；已在底端时返回 `None`。
 pub const fn demote(grade: u8) -> Option<u8> {
     if grade < GRADE_MAX {
         Some(grade + 1)
@@ -551,9 +551,9 @@ pub const fn demote(grade: u8) -> Option<u8> {
     }
 }
 
-/// Whether a being is a scholar today: alive, and at least the schooling vigour floor.
+/// 某 being 今天是否为读书人：存活，且精力不低于求学门槛。
 ///
-/// This substitutes for the old engine's literacy field; see the module docs.
+/// 这替代了旧引擎的识字字段；见模块文档。
 pub fn candidate_is_scholar(state: &WorldState, being: EntityId) -> bool {
     let Some(entry) = state.society.beings.get(&being) else {
         return false;
@@ -561,11 +561,11 @@ pub fn candidate_is_scholar(state: &WorldState, being: EntityId) -> bool {
     entry.alive && i64::from(entry.energy.get()) >= crate::life::EDUCATION_MIN_ENERGY_BP
 }
 
-/// The examination score a being would earn today, `0..=1_000` per-mille.
+/// 某 being 今天会取得的科举分数，`0..=1_000` 千分比。
 ///
-/// Vigour is the only measurable input the state carries, so the score is vigour normalised onto
-/// the per-mille scale. A pure function of the state, which is what makes a replayed examination
-/// produce the same grade.
+/// 精力是状态携带的唯一可测输入，因此分数就是把精力归一化到
+/// 千分比刻度。它是状态的纯函数，这正是回放的科举能
+/// 产出相同品级的原因。
 pub fn exam_score(state: &WorldState, being: EntityId) -> Option<u16> {
     let entry = state.society.beings.get(&being)?;
     if !entry.alive {
@@ -575,80 +575,80 @@ pub fn exam_score(state: &WorldState, being: EntityId) -> Option<u16> {
     Some(u16::try_from(vigour / 10).unwrap_or(0))
 }
 
-/// How many of `ranked` candidates an examination seats.
+/// 一次科举从 `ranked` 名考生中授职多少人。
 ///
-/// At least one when there is anyone worth seating: a rule that can seat nobody silently
-/// disables the capability on a small world.
+/// 只要有人值得授职就至少一名：一条谁都授不了的规则会悄悄
+/// 让该能力在小世界上失效。
 pub fn seats_for(ranked: usize) -> usize {
     let seats = ranked.saturating_mul(usize::from(EXAM_TOP_PER_MILLE)) / 1_000;
     if seats == 0 && ranked > 0 { 1 } else { seats }
 }
 
-/// How many officials an annual review promotes.
+/// 年度考评晋升多少名官员。
 pub fn promotions_for(officials: usize) -> usize {
     officials.saturating_mul(usize::from(REVIEW_TOP_PER_MILLE)) / 1_000
 }
 
-/// How many officials an annual review demotes.
+/// 年度考评降职多少名官员。
 ///
-/// Demotions never overlap the promotions on a small court: one official reviewed twice would
-/// make the record contradict itself.
+/// 在小朝廷里降职与晋升绝不重叠：同一位官员被考评两次会
+/// 让记录自相矛盾。
 pub fn demotions_for(officials: usize) -> usize {
     let share = officials.saturating_mul(usize::from(REVIEW_BOTTOM_PER_MILLE)) / 1_000;
     share.min(officials.saturating_sub(promotions_for(officials)))
 }
 
-/// Whether the local year `year` holds an examination.
+/// 当地年份 `year` 是否举行科举。
 pub fn is_exam_year(year: u32) -> bool {
     year.is_multiple_of(EXAM_INTERVAL_YEARS)
 }
 
-/// The ledger folded from the committed log.
+/// 从已提交日志折叠出的账本。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BureaucracyLedger {
-    /// The office each serving being holds.
+    /// 每位在任 being 所持的官职。
     pub offices: BTreeMap<EntityId, Appointment>,
-    /// Every removal in committed order.
+    /// 按提交顺序的每一条免职。
     pub removals: Vec<Removal>,
-    /// Every examination in committed order.
+    /// 按提交顺序的每一条科举。
     pub exams: Vec<Exam>,
-    /// Every review in committed order.
+    /// 按提交顺序的每一次考评。
     pub reviews: Vec<Review>,
-    /// Every embezzlement in committed order.
+    /// 按提交顺序的每一次贪污。
     pub corruption: Vec<Corruption>,
-    /// Every party-strife record in committed order.
+    /// 按提交顺序的每一条党争记录。
     pub factionalism: Vec<Factionalism>,
 }
 
 impl BureaucracyLedger {
-    /// The office `being` holds, if any.
+    /// `being` 所持的官职（若有）。
     pub fn office_of(&self, being: EntityId) -> Option<Appointment> {
         self.offices.get(&being).copied()
     }
 
-    /// The grade `being` holds, if any.
+    /// `being` 所持的品级（若有）。
     pub fn grade_of(&self, being: EntityId) -> Option<u8> {
         self.offices
             .get(&being)
             .map(|appointment| appointment.grade)
     }
 
-    /// Whether `being` holds an office.
+    /// `being` 是否持有官职。
     pub fn is_official(&self, being: EntityId) -> bool {
         self.offices.contains_key(&being)
     }
 
-    /// Every office holder, ascending by identifier.
+    /// 全部任职者，按标识符升序。
     pub fn officials(&self) -> Vec<EntityId> {
         self.offices.keys().copied().collect()
     }
 
-    /// How many officials serve.
+    /// 在任官员的数量。
     pub fn official_count(&self) -> usize {
         self.offices.len()
     }
 
-    /// Whether `being` already sat an examination in the local year starting at `year_start_day`.
+    /// `being` 是否已在自 `year_start_day` 起算的当地年份参加过科举。
     pub fn examined_this_year(
         &self,
         being: EntityId,
@@ -662,7 +662,7 @@ impl BureaucracyLedger {
         })
     }
 
-    /// Whether `being` was already reviewed in the local year starting at `year_start_day`.
+    /// `being` 是否已在自 `year_start_day` 起算的当地年份被考评过。
     pub fn reviewed_this_year(
         &self,
         being: EntityId,
@@ -676,7 +676,7 @@ impl BureaucracyLedger {
         })
     }
 
-    /// Every embezzlement in the local year starting at `year_start_day`.
+    /// 自 `year_start_day` 起算的当地年份内的每一次贪污。
     pub fn corruption_in(&self, year_start_day: u32, days_per_year: u32) -> Vec<Corruption> {
         self.corruption
             .iter()
@@ -688,7 +688,7 @@ impl BureaucracyLedger {
             .collect()
     }
 
-    /// The money embezzled in the local year starting at `year_start_day`.
+    /// 自 `year_start_day` 起算的当地年份内被贪污的金额。
     pub fn embezzled_in(&self, year_start_day: u32, days_per_year: u32) -> i64 {
         self.corruption_in(year_start_day, days_per_year)
             .iter()
@@ -696,7 +696,7 @@ impl BureaucracyLedger {
             .sum()
     }
 
-    /// Every party-strife record in the local year starting at `year_start_day`.
+    /// 自 `year_start_day` 起算的当地年份内的每一条党争记录。
     pub fn factionalism_in(&self, year_start_day: u32, days_per_year: u32) -> Vec<Factionalism> {
         self.factionalism
             .iter()
@@ -708,7 +708,7 @@ impl BureaucracyLedger {
             .collect()
     }
 
-    /// Whether `faction` already suffered strife in that local year.
+    /// `faction` 是否已在那个当地年份遭受党争。
     pub fn factionalism_in_year(
         &self,
         faction: EntityId,
@@ -720,71 +720,71 @@ impl BureaucracyLedger {
             .any(|fact| fact.faction == faction)
     }
 
-    /// Whether `being` already left office.
+    /// `being` 是否已经离任。
     pub fn removed(&self, being: EntityId) -> bool {
         self.removals.iter().any(|removal| removal.being == being)
     }
 }
 
-/// The fact kind of an appointment.
+/// 任命记录的事实种类。
 ///
 /// # Errors
 ///
-/// See [`EVENT_KIND_APPOINTMENT`](EVENT_KIND_APPOINTMENT).
+/// 见 [`EVENT_KIND_APPOINTMENT`](EVENT_KIND_APPOINTMENT)。
 pub fn appointment_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_APPOINTMENT)
 }
 
-/// The fact kind of a removal.
+/// 免职记录的事实种类。
 ///
 /// # Errors
 ///
-/// See [`EVENT_KIND_REMOVAL`](EVENT_KIND_REMOVAL).
+/// 见 [`EVENT_KIND_REMOVAL`](EVENT_KIND_REMOVAL)。
 pub fn removal_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_REMOVAL)
 }
 
-/// The fact kind of an examination.
+/// 科举记录的事实种类。
 ///
 /// # Errors
 ///
-/// See [`EVENT_KIND_EXAM`](EVENT_KIND_EXAM).
+/// 见 [`EVENT_KIND_EXAM`](EVENT_KIND_EXAM)。
 pub fn exam_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_EXAM)
 }
 
-/// The fact kind of a review.
+/// 考评记录的事实种类。
 ///
 /// # Errors
 ///
-/// See [`EVENT_KIND_REVIEW`](EVENT_KIND_REVIEW).
+/// 见 [`EVENT_KIND_REVIEW`](EVENT_KIND_REVIEW)。
 pub fn review_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_REVIEW)
 }
 
-/// The fact kind of an act of corruption.
+/// 腐败行为的事实种类。
 ///
 /// # Errors
 ///
-/// See [`EVENT_KIND_CORRUPTION`](EVENT_KIND_CORRUPTION).
+/// 见 [`EVENT_KIND_CORRUPTION`](EVENT_KIND_CORRUPTION)。
 pub fn corruption_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_CORRUPTION)
 }
 
-/// The fact kind of party strife.
+/// 党争的事实种类。
 ///
 /// # Errors
 ///
-/// See [`EVENT_KIND_FACTIONALISM`](EVENT_KIND_FACTIONALISM).
+/// 见 [`EVENT_KIND_FACTIONALISM`](EVENT_KIND_FACTIONALISM)。
 pub fn factionalism_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_FACTIONALISM)
 }
-/// Fold the bureaucracy ledger from `state`'s committed log.
+/// 从 `state` 的已提交日志折叠出官僚制账本。
 ///
-/// Appointments and removals are permanent and are read for the whole log. Examinations, reviews,
-/// embezzlements and strife are flow facts read only inside [`LEDGER_WINDOW_YEARS`] of `now`, and
-/// each list keeps at most [`MAX_RECORDS_PER_KIND`] of the newest records, so a long world cannot
-/// grow the fold without bound.
+/// 任命与免职是永久的，会读取整个日志。科举、考评、
+/// 贪污与党争是流事实，只在 `now` 的 [`LEDGER_WINDOW_YEARS`] 之内读取，
+/// 每个列表最多保留最新的 [`MAX_RECORDS_PER_KIND`] 条记录，因此长期运行的世界不会
+/// 让折叠无界增长。
 pub fn ledger(state: &WorldState, now: Tick) -> BureaucracyLedger {
     let days_per_year = crate::culture::days_per_year(state);
     let day_now = crate::culture::day_of(state, now);
@@ -794,7 +794,7 @@ pub fn ledger(state: &WorldState, now: Tick) -> BureaucracyLedger {
     let window_start = day_now.saturating_sub(window);
 
     let mut folded = BureaucracyLedger::default();
-    for event in &state.narrative.events {
+    for event in state.narrative.folded_events() {
         match event.kind().as_str() {
             EVENT_KIND_APPOINTMENT => {
                 if let Some(appointment) = Appointment::from_event(event) {
@@ -803,8 +803,8 @@ pub fn ledger(state: &WorldState, now: Tick) -> BureaucracyLedger {
             }
             EVENT_KIND_REMOVAL => {
                 if let Some(removal) = Removal::from_event(event) {
-                    // A removal only lands when an appointment of that being was seen first; the
-                    // log is read in commit order, so this cannot disagree with the office map.
+                    // 免职只在该 being 的任命先被看到时才落地；
+                    // 日志按提交顺序读取，因此这不会与官职映射相冲突。
                     if folded.offices.remove(&removal.being).is_some() {
                         folded.removals.push(removal);
                     }
@@ -848,7 +848,7 @@ pub fn ledger(state: &WorldState, now: Tick) -> BureaucracyLedger {
     folded
 }
 
-/// Keep only the newest [`MAX_RECORDS_PER_KIND`] records of `list`.
+/// 只保留 `list` 中最新的 [`MAX_RECORDS_PER_KIND`] 条记录。
 fn trim_to_newest<T>(list: &mut Vec<T>) {
     let excess = list.len().saturating_sub(MAX_RECORDS_PER_KIND);
     if excess > 0 {
@@ -856,7 +856,7 @@ fn trim_to_newest<T>(list: &mut Vec<T>) {
     }
 }
 
-/// Resolve a fact kind name, or explain why it is not one.
+/// 解析事实种类名，或说明它为何不是。
 pub fn kind_name(kind: &str) -> Result<&str, String> {
     if kind.contains('.') && !kind.starts_with('.') && !kind.ends_with('.') {
         Ok(kind)

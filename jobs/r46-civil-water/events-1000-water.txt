@@ -1,0 +1,18 @@
+# 1000 人世界（seed 20261129、tick 1000）最近 200 条事件里的水事件
+
+- 窗口内 water.transfer：1 条
+- 窗口内 water.shortage：9 条
+
+## water.transfer
+- tick 984 seq 7731 受水 oceanic site 1（AJAAAAAAAAAAAAAAAAAAAAAAAJ）summary=water.transfer by system:51
+
+## water.shortage
+- tick 984 seq 7734 地点 continental_dry site 1（AJAAAAAAAAAAAAAAAAAAAAAAAL）summary=water.shortage by system:51
+- tick 984 seq 7733 地点 oceanic site 2（AJAAAAAAAAAAAAAAAAAAAAAAAK）summary=water.shortage by system:51
+- tick 984 seq 7732 地点 oceanic site 1（AJAAAAAAAAAAAAAAAAAAAAAAAJ）summary=water.shortage by system:51
+- tick 984 seq 7730 地点 tropical_savanna site 2（AJAAAAAAAAAAAAAAAAAAAAAAAI）summary=water.shortage by system:51
+- tick 984 seq 7729 地点 tropical_savanna site 1（AJAAAAAAAAAAAAAAAAAAAAAAAH）summary=water.shortage by system:51
+- tick 984 seq 7728 地点 tropical_monsoon site 2（AJAAAAAAAAAAAAAAAAAAAAAAAG）summary=water.shortage by system:51
+- tick 984 seq 7727 地点 tropical_monsoon site 1（AJAAAAAAAAAAAAAAAAAAAAAAAF）summary=water.shortage by system:51
+- tick 984 seq 7726 地点 tropical_rainforest site 2（AJAAAAAAAAAAAAAAAAAAAAAAAC）summary=water.shortage by system:51
+- tick 984 seq 7725 地点 tropical_rainforest site 1（AJAAAAAAAAAAAAAAAAAAAAAAAB）summary=water.shortage by system:51

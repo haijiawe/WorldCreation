@@ -1,9 +1,9 @@
-//! Shared helpers for the integration tests.
+//! 集成测试共用的辅助函数。
 //!
-//! Everything here is about the *fixture* server that ships with this crate (a real child process,
-//! built from `src/bin/fake_mcp_server.rs`) and about waiting without guessing: every wait in these
-//! tests has an upper bound and re-checks its condition, so a slow machine makes a test slower, not
-//! flakier.
+//! 这里的一切都与本 crate 随附的 *fixture* 服务器（一个真实子进程，
+//! 由 `src/bin/fake_mcp_server.rs` 构建）有关，也与「靠等待而不靠猜」有关：这些测试里的
+//! 每次等待都有上界并会重新检查条件，因此慢机器只会让测试更慢，
+//! 而不会让它更不稳定。
 
 #![allow(dead_code)]
 
@@ -11,21 +11,21 @@ use mcp_client::{McpClient, ServerSpec};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-/// The longest any single wait in these tests may take before the test fails.
+/// 这些测试中任何一次等待在被判失败之前允许花费的最长时间。
 pub const PATIENCE: Duration = Duration::from_secs(20);
 
-/// How often a bounded wait looks again.
+/// 有界等待重新查看的间隔。
 pub const TICK: Duration = Duration::from_millis(10);
 
-/// The fixture server binary cargo built for this test run.
+/// 本次测试运行中 cargo 构建出的 fixture 服务器可执行文件。
 ///
-/// A `[[bin]]` target rather than an example, because cargo then names it here and because
-/// `--all-targets` builds it: no test has to know the package's private target directory.
+/// 用 `[[bin]]` 目标而不是 example，因为 cargo 会在此处给出它的名字，也因为
+/// `--all-targets` 会构建它：这样没有哪个测试需要知道包的私有目标目录。
 pub fn fixture_exe() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_fake-mcp-server"))
 }
 
-/// The directory the fixture lives in: used as the server's working directory.
+/// fixture 所在的目录：用作服务器的工作目录。
 pub fn fixture_dir() -> PathBuf {
     fixture_exe()
         .parent()
@@ -33,18 +33,18 @@ pub fn fixture_dir() -> PathBuf {
         .to_path_buf()
 }
 
-/// A spec that starts the fixture in `mode`.
+/// 一个以 `mode` 启动 fixture 的 spec。
 pub fn spec(mode: &str) -> ServerSpec {
     ServerSpec::new(fixture_exe(), fixture_dir())
         .with_arguments(["--mode".to_owned(), mode.to_owned()])
 }
 
-/// A spec for a mode that is expected to survive its handshake.
+/// 一个用于预期能挺过握手的那种模式的 spec。
 pub fn start(mode: &str) -> McpClient {
     McpClient::start(spec(mode)).expect("the fixture handshakes")
 }
 
-/// Waits until `condition` holds, or fails the test once [`PATIENCE`] is spent.
+/// 等到 `condition` 成立，或在 [`PATIENCE`] 耗尽后让测试失败。
 pub fn wait_until(what: &str, mut condition: impl FnMut() -> bool) {
     let deadline = Instant::now() + PATIENCE;
     while Instant::now() < deadline {
@@ -56,10 +56,10 @@ pub fn wait_until(what: &str, mut condition: impl FnMut() -> bool) {
     panic!("waited {PATIENCE:?} for {what} and it never happened");
 }
 
-/// Whether a process id is still running, asked of the operating system rather than assumed.
+/// 一个进程 id 是否仍在运行，向操作系统询问而不是凭猜测。
 ///
-/// Windows answers through `tasklist`, whose output is matched against the id as a whole token so
-/// the check does not depend on the console language. Other platforms use `kill -0`.
+/// Windows 通过 `tasklist` 作答，其输出按整词与该 id 匹配，
+/// 使检查不依赖控制台语言。其它平台使用 `kill -0`。
 pub fn process_is_running(pid: u32) -> bool {
     if cfg!(windows) {
         let filter = format!("PID eq {pid}");
@@ -67,8 +67,8 @@ pub fn process_is_running(pid: u32) -> bool {
             .args(["/FI", &filter, "/NH"])
             .output()
         else {
-            // The check could not be made. Saying "gone" would make a zombie look like a pass, so
-            // the caller is told the truth: unknown counts as running, and the assertion fails.
+            // 这个检查做不成。说「已经没了」会让僵尸进程看起来像通过，因此
+            // 如实告诉调用方：未知按「仍在运行」计，断言因此失败。
             return true;
         };
         let text = String::from_utf8_lossy(&output.stdout);

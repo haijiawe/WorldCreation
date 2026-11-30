@@ -1,25 +1,25 @@
 /**
- * The submit form: queue a new request (JOB-0061).
+ * 提交表单：把一条新请求放进队列（JOB-0061）。
  *
- * # There is no "requester" field, and this form says so
+ * # 没有“请求人”字段，本表单也如实说明
  *
- * `ApprovalSubmitRequest` is `{ tool, granted_at, expires_at, scope, note }` — the host has no
- * agent identity, no task id, no caller column. So the form does not invent one: it tells the
- * operator that the free-text `note` *is* where "who is asking and what for" goes, because that
+ * `ApprovalSubmitRequest` 是 `{ tool, granted_at, expires_at, scope, note }` —— 宿主没有
+ * agent 身份、没有 task id、没有调用者这一列。所以表单不去编造一个：它告诉
+ * 操作者，自由文本 `note` *就是* 该写“谁在请求、请求什么”的地方，因为那个
  * note is what the deciding human will read. A fabricated "申请人" input would look authoritative
- * in the UI and then be discarded on the wire.
+ * 字段只存在于 UI 里、然后在 wire 上被丢弃才是真正要紧的事。
  *
- * # Submitting never grants
+ * # 提交从不授予权限
  *
  * The button says 提交到队列, and the parent words the receipt around `pending`. That is not
- * politeness: `ApprovalService` holds only the queue and never a runtime, so a submit cannot
- * produce a live capability, and the wire answer for it is `state: "pending"` — a client that
- * ever saw anything else there would be reading a reply to a different call.
+ * 出于礼貌：`ApprovalService` 只持有队列，从不持有运行时，所以提交不可能
+ * 产出一个可用的 capability，而这件事在 wire 上的回答是 `state: "pending"` —— 任何
+ * 在此处看到别的值的客户端，都是在读另一次调用的回复。
  *
- * `noteByteLength` counts UTF-8 bytes to match the host's `MAX_NOTE_BYTES` check, which counts
- * bytes and not characters: one Chinese character is three bytes, so a 512-character note is
- * refused by the host while looking short on screen. The counter warns before the submit is
- * refused rather than after.
+ * `noteByteLength` 计的是 UTF-8 字节，以匹配宿主的 `MAX_NOTE_BYTES` 检查，后者数的是
+ * 字节而非字符：一个中文字符是三个字节，所以一条 512 字符的 note 屏幕上看
+ * 很短，却会被宿主拒绝。计数器在提交被拒之前就发出警告，
+ * 而不是之后。
  */
 import type { FormEvent } from 'react';
 

@@ -1,14 +1,14 @@
 /**
- * The five card-draft limits, and the one validator that enforces them.
+ * 五条卡片 draft 限制，以及强制执行它们的那个校验器。
  *
- * Why this file exists at all: before the forge form there were two homes for one rule — the
- * constants in `client.ts` and a hard-coded `maxLength={128}` in the create form — and nothing
- * caught it when they disagreed, because the create form's tests only ever asserted that *some*
- * refusal reached the page. These tests pin the numbers against the host's own source
- * (`crates/app-api/src/export/cards/mod.rs:103-118`), pin the boundary at exactly the limit, and
- * pin the UTF-8 byte count that a character count gets wrong for Chinese names.
+ * 为什么这个文件存在：在 forge 表单之前，同一条规则有两个住处——
+ * `client.ts` 里的常量与创建表单里硬编码的 `maxLength={128}`——而
+ * 两者不一致时没有任何东西抓住它，因为创建表单的测试只断言过*某种*
+ * 拒绝到达了页面。这些测试把数字钉在 host 自己的源码上
+ * （`crates/app-api/src/export/cards/mod.rs:103-118`），把边界钉在恰好等于限制处，并
+ * 钉住按字符数计会对中文名算错的 UTF-8 字节数。
  *
- * No client, no DOM: this module is pure, which is why the rule could be moved here.
+ * 没有 client，没有 DOM：这个模块是纯的，所以这条规则才能搬到这里。
  */
 import { describe, expect, it } from 'vitest';
 
@@ -28,17 +28,17 @@ import {
   utf8Length,
 } from './cardLimits';
 
-/** Repeat a character `count` times without `String.repeat`'s surrogate surprises. */
+/** 把某个字符重复 `count` 次，同时避开 `String.repeat` 的代理对意外。 */
 function say(character: string, count: number): string {
   return Array.from({ length: count }, () => character).join('');
 }
 
 /**
- * "The host would accept this" as a boolean.
+ * 把“host 会接受这个”当作布尔值。
  *
- * The module deliberately exposes the problems rather than a boolean, because the client needs the
- * first message and the forms want all of them; a boolean wrapper here keeps the assertions reading
- * as the question they ask.
+ * 模块故意暴露问题列表而不是一个布尔值，因为 client 需要
+ * 第一条消息，而各表单需要全部；这里的布尔包装让断言读起来
+ * 就是它们所问的那个问题。
  */
 function accepted(candidate: DraftCandidate): boolean {
   return draftProblems(candidate).length === 0;
@@ -55,8 +55,8 @@ function draft(overrides: Partial<CharacterCardDraft> = {}): CharacterCardDraft 
 
 describe('cardLimits / the numbers mirror the host', () => {
   it('pins the five limits to the values in crates/app-api/src/export/cards/mod.rs:103-118', () => {
-    // If the host changes a limit, this test should fail rather than let the two sides drift: the
-    // panel would otherwise accept a draft the host refuses, or refuse one it accepts.
+    // 宿主若改动某个上限，这个测试应当失败，而不是让两边漂移：否则
+    // 面板会接受宿主拒绝的草稿，或拒绝宿主接受的草稿。
     expect(MAX_NAME_BYTES).toBe(128); // mod.rs:103
     expect(MAX_EPITHET_BYTES).toBe(128); // mod.rs:106
     expect(MAX_DESCRIPTION_BYTES).toBe(4096); // mod.rs:109
@@ -77,12 +77,12 @@ describe('cardLimits / the numbers mirror the host', () => {
   });
 
   it('gives the two text fields a maxLength and leaves the two list-sized fields without one', () => {
-    // The character cap is a *loose* bound (characters ≤ bytes in UTF-8), so it must equal the byte
-    // limit and never be delivered as a second, tighter rule.
+    // 字符上限是*宽松*界（UTF-8 中字符数 ≤ 字节数），所以它必须等于字节
+    // 上限，且永不作为第二条更紧的规则下发。
     expect(cardFieldLimit('name').maxChars).toBe(MAX_NAME_BYTES);
     expect(cardFieldLimit('epithet').maxChars).toBe(MAX_EPITHET_BYTES);
-    // Deliberately absent: the description had no character cap before this batch, and adding one
-    // would refuse text the old form accepted. The tags field has no single-value cap either.
+    // 故意缺席：本批次之前 description 没有字符上限，加上一个
+    // 会拒绝旧表单接受的文本。tags 字段同样没有单值上限。
     expect(cardFieldLimit('description').maxChars).toBeNull();
     expect(cardFieldLimit('tags').maxChars).toBeNull();
   });
@@ -99,7 +99,7 @@ describe('cardLimits / utf8Length counts bytes, not characters', () => {
     expect(utf8Length('abc')).toBe(3);
     expect(utf8Length('守')).toBe(3);
     expect(utf8Length('é')).toBe(2);
-    // The exact case the panel got wrong before: 43 characters, 129 bytes.
+    // 正是面板此前搞错的情形：43 个字符，129 个字节。
     expect(utf8Length(say('守', 43))).toBe(129);
   });
 });
@@ -171,8 +171,8 @@ describe('cardLimits / draftProblems', () => {
   });
 
   it('reports every broken field at once rather than stopping at the first', () => {
-    // The client still throws the first one (that is its old behaviour, kept exactly), but the
-    // validator is able to tell a caller about all of them.
+    // 客户端仍然抛出第一个（那是它的旧行为，原样保留），但
+    // validator 能把全部冲突都告知调用方。
     const problems = draftProblems({
       name: say('守', 43),
       description: say('a', MAX_DESCRIPTION_BYTES + 1),
@@ -228,9 +228,9 @@ describe('cardLimits / sameDraftContent', () => {
   });
 
   it('counts a provenance or binding change as a different card, because the id hashes them', () => {
-    // `character_card_id` frames created_by and a being_id presence flag
-    // (crates/app-api/src/export/cards/schema.rs:516-536). Same sentences, new id, real second card —
-    // so "unchanged" must be false or the pre-submit hint would be a lie.
+    // `character_card_id` 框住 created_by 和一个 being_id 存在标志
+    // （crates/app-api/src/export/cards/schema.rs:516-536）。同样的句子、新 id、真正的第二张卡片——
+    // 所以 "unchanged" 必须为 false，否则提交前的提示就是假的。
     const same = { name: 'Ilya', epithet: 'the Quiet', description: 'A cartographer.', tags: ['cartographer', 'coast'] };
     expect(sameDraftContent(card, { ...same, created_by: 'manual' })).toBe(true);
     expect(sameDraftContent(card, { ...same, created_by: 'ai' })).toBe(false);

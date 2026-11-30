@@ -1,16 +1,16 @@
 /**
- * The diagnostics transport's decode rules (JOB-0030).
+ * 诊断传输层的解码规则（JOB-0030）。
  *
- * The panel is a support surface: a number it shows is a number support will
- * quote back, so the parsers here are strict on purpose. Counter values and
- * `bytes_written` arrive as decimal *strings* (they are u64 in Rust) and are
- * never converted to `Number`; a missing sample field is `null`, never `0`; and
- * a duplicate counter name is a decode failure, because two rows with one name
- * would misreport how many counters exist.
+ * 面板是一个支援用的界面：它显示的数字就是支援时会被
+ * 原样引用的数字，所以这里的解析器是刻意严格的。计数器值与
+ * `bytes_written` 以十进制*字符串*到达（在 Rust 里是 u64），从不
+ * 被转成 `Number`；缺失的采样字段是 `null`，绝不是 `0`；而
+ * 重复的计数器名是解码失败，因为两行同一名字
+ * 会误报究竟有多少个计数器。
  *
- * These types are hand-written (packages/contracts is out of this job's scope),
- * so this file is also the place where a shape drift from app-api fails: every
- * rejection below is a case the panel must not render as data.
+ * 这些类型是手写的（packages/contracts 不在本 job 的范围内），
+ * 所以本文件也是与 app-api 的形状漂移会失败的地方：下面每一条
+ * 拒绝都是面板绝不能当作数据渲染的情形。
  */
 import { describe, expect, it } from 'vitest';
 
@@ -41,7 +41,7 @@ const OPERATION_NAMES = [
   'world.open',
 ];
 
-/** A wire-shaped report; overrides replace whole top-level keys. */
+/** 一份传输形态的报告；覆盖项会整体替换顶层键。 */
 function wireReport(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     schema_version: 1,
@@ -94,8 +94,8 @@ describe('parseDiagnosticsReport / the frozen wire shape', () => {
   });
 
   it('keeps a u64 counter as the exact decimal string it arrived as', () => {
-    // 2^64 - 1: `Number` would round this to 18446744073709552000 and the panel
-    // would then quote a number the process never counted.
+    // 2^64 - 1：`Number` 会把它舍入成 18446744073709552000，面板
+    // 于是会引用一个该进程从未计数的数字。
     const report = parseDiagnosticsReport(
       wireReport({
         metrics: [{ name: 'model.calls', value: '18446744073709551615' }],

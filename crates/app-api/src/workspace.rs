@@ -1,25 +1,22 @@
-//! The single open world session behind the §5.3 projection.
+//! §5.3 投影背后的那个唯一的开放世界会话。
 //!
-//! §5.3 projects `WorldState` through this crate, and loading a world is not free: the save
-//! index, the snapshot and the decoded state all cost work the UI must not repeat on every
-//! page request. So this workspace keeps **at most one** [`WorldSession`] open and reopens
-//! only when the selected `world_id` changes.
+//! §5.3 通过本 crate 投影 `WorldState`，而加载一个世界并不便宜：存档索引、快照和
+//! 解码后的状态都要花功夫，UI 不能每收到一次页面请求就重复一遍。所以这个工作区
+//! 保持**至多一个** [`WorldSession`] 打开，只有选中的 `world_id` 变了才重开。
 //!
-//! # Why a thread instead of a `Mutex<WorldSession>`
+//! # 为什么用线程而不是 `Mutex<WorldSession>`
 //!
-//! The kernel's session is deliberately single-threaded: `WorldSession` holds a
-//! `SystemRegistry`, which owns `Box<dyn System>` — deliberately **not** `Send` — because
-//! world state has exactly one writer and that writer is one thread. A `Mutex<WorldSession>`
-//! therefore cannot be handed to Tauri as managed state (that requires `Send + Sync`), and
-//! wrapping it in an `unsafe impl Send` is not available to a crate that does not use
-//! `unsafe`.
+//! 内核的会话是刻意做成单线程的：`WorldSession` 持有一个 `SystemRegistry`，它拥有
+//! `Box<dyn System>` —— 刻意**不是** `Send` —— 因为世界状态恰好只有一个写者，而这个
+//! 写者就是一个线程。所以 `Mutex<WorldSession>` 无法作为托管状态交给 Tauri（那要求
+//! `Send + Sync`），而把它包进 `unsafe impl Send` 对一个不使用 `unsafe` 的 crate
+//! 又不可用。
 //!
-//! Confining the session to its own thread and talking to it over a channel keeps the
-//! kernel's own invariant (one thread owns the world) instead of fighting it: the session is
-//! created inside the thread, never moved across one, and never handed out. Only the §5.3
-//! DTOs ([`ProjectionPage`]) and [`ApiError`] cross the channel, which is also what keeps
-//! the webview boundary clean: no `WorldState`, `WorldSession` or `SaveMeta` is reachable
-//! from the caller.
+//! 把会话限制在它自己的线程里、通过通道与它对话，是顺着内核自己的不变量（一个线程
+//! 拥有世界）走，而不是去对抗它：会话在线程内部创建，从不跨线程移动，也从不外借。
+//! 跨通道的只有 §5.3 的 DTO（[`ProjectionPage`]）和 [`ApiError`]，这也正是让
+//! webview 边界保持干净的原因：调用方够不到任何 `WorldState`、`WorldSession` 或
+//! `SaveMeta`。
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, SyncSender};
@@ -54,24 +51,23 @@ use crate::narrative::{
 use crate::projection::{ProjectionPage, ProjectionRequest};
 use crate::state_view::{StateLayerKind, StateViewRequest, WorldStateViewDto};
 
-/// How long a command waits for the world thread before reporting `INTERNAL`.
+/// 一条命令等待世界线程多久之后报 `INTERNAL`。
 ///
-/// A projection is a bounded read over an already-loaded state; the only way it can take
-/// this long is a broken disk or a deadlocked driver, and hanging the UI window would be the
-/// worse failure.
+/// 一次投影是对已经加载好的状态做有界读取；它能花这么久，只可能是磁盘坏了或驱动
+/// 死锁，而把 UI 窗口挂住会是更糟的失败。
 pub const REPLY_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// Whether a page reused the open session or had to open one.
+/// 一次分页是复用了已打开的会话，还是不得不开一个。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SessionUse {
-    /// The request hit the world that was already open.
+    /// 请求命中的是已经打开的那个世界。
     Reused,
-    /// The request named another world, so the previous session was closed and this one opened.
+    /// 请求点名的是另一个世界，于是上一个会话被关掉、这个被打开。
     Opened,
 }
 
 impl SessionUse {
-    /// The word used in the command's single `studio:` log line.
+    /// 命令那条唯一的 `studio:` 日志行里用到的词。
     pub const fn as_str(self) -> &'static str {
         match self {
             SessionUse::Reused => "reused",
@@ -80,21 +76,21 @@ impl SessionUse {
     }
 }
 
-/// One projected page plus how its session was obtained.
+/// 一块投影页面，以及它的会话是怎么来的。
 #[derive(Debug)]
 pub struct ProjectionAnswer {
-    /// The §5.3 page; the only part that reaches the webview.
+    /// §5.3 页面；唯一会到 webview 的部分。
     pub page: ProjectionPage,
-    /// Logged by the command so a support log shows whether the session was warm.
+    /// 命令打日志用，支持日志里能看到会话是不是热的。
     pub session: SessionUse,
 }
 
-/// One layer's read model plus how its session was obtained.
+/// 一个层的读模型，以及它的会话是怎么来的。
 #[derive(Debug)]
 pub struct LayerViewAnswer {
-    /// The layer envelope; the only part that reaches the webview.
+    /// 层封套；唯一会到 webview 的部分。
     pub view: WorldLayerViewDto,
-    /// Logged by the command so a support log shows whether the session was warm.
+    /// 命令打日志用，支持日志里能看到会话是不是热的。
     pub session: SessionUse,
 }
 
@@ -103,6 +99,15 @@ pub struct LayerViewAnswer {
 pub struct StateViewAnswer {
     /// 响应封套；只有这一部分会到 webview。
     pub view: WorldStateViewDto,
+    /// 命令打日志用，支持日志里能看到会话是不是热的。
+    pub session: SessionUse,
+}
+
+/// 一屏天空（公历/节气/月相/各城日照），以及这份会话是怎么来的。
+#[derive(Debug)]
+pub struct SkyViewAnswer {
+    /// 响应封套；只有这一部分会到 webview。
+    pub view: crate::sky::SkyViewDto,
     /// 命令打日志用，支持日志里能看到会话是不是热的。
     pub session: SessionUse,
 }
@@ -116,21 +121,30 @@ pub struct EntityHistoryAnswer {
     pub session: SessionUse,
 }
 
-/// What a growth export produced plus how its session was obtained.
+/// 一次成长导出产出了什么，以及它的会话是怎么来的。
 #[derive(Debug)]
 pub struct GrowthExportAnswer {
-    /// Paths, counts and reasons; the only part that reaches the webview.
+    /// 路径、计数和原因；唯一会到 webview 的部分。
     pub report: GrowthExportReport,
-    /// Logged by the command so a support log shows whether the session was warm.
+    /// 命令打日志用，支持日志里能看到会话是不是热的。
     pub session: SessionUse,
 }
 
-/// What one advance did plus how its session was obtained.
+/// 一次玩家命令的裁决，以及它的会话是怎么来的。
+#[derive(Debug)]
+pub struct PlayerCommandAnswer {
+    /// 接受或拒绝的结果；唯一会到 webview 的部分。
+    pub result: crate::command::PlayerCommandResult,
+    /// 命令打日志用，支持日志里能看到会话是不是热的。
+    pub session: SessionUse,
+}
+
+/// 一次推进做了什么，以及它的会话是怎么来的。
 #[derive(Debug)]
 pub struct AdvanceAnswer {
-    /// Ticks, events, elapsed time and state hash; the only part that reaches the webview.
+    /// 回合数、事件、耗时和状态哈希；唯一会到 webview 的部分。
     pub report: AdvanceReport,
-    /// Logged by the command so a support log shows whether the session was warm.
+    /// 命令打日志用，支持日志里能看到会话是不是热的。
     pub session: SessionUse,
 }
 
@@ -143,39 +157,38 @@ pub struct CreatedWorldAnswer {
     pub session: SessionUse,
 }
 
-/// Owns the world thread and, through it, the one open [`WorldSession`].
+/// 拥有世界线程，并通过它拥有那个唯一打开的 [`WorldSession`]。
 ///
-/// It also owns the [`AiPump`], because the two are halves of one loop: the pump decides
-/// what to ask the model, and the world thread is the only place a proposal can be turned
-/// into a fact. Keeping them in one place is what lets `pump_ai` be one call from the
-/// tick loop instead of a two-phase protocol the host would have to get right.
+/// 它也拥有 [`AiPump`]，因为两者是同一个循环的两半：pump 决定要问模型什么，而世界
+/// 线程是唯一能把一个 proposal 变成事实的地方。把它们放在一起，正是 `pump_ai` 能从
+/// tick 循环里一次调用完成，而不是变成一个宿主必须自己搞对的两阶段协议的原因。
 #[derive(Debug, Default)]
 pub struct Workspace {
     data_dir: Option<PathBuf>,
     worker: Option<Worker>,
     ai: AiPump,
     narrative: NarrativeAttach,
-    /// The approval queue and the `agent.sqlite` behind it, opened lazily per data directory.
+    /// 审批队列及其背后的 `agent.sqlite`，按数据目录惰性打开。
     ///
-    /// It is not per world: an approval is a capability grant, and the file the runtime records
-    /// it in belongs to the installation (`<data_dir>/agent/agent.sqlite`), not to a save. That
-    /// is why [`Self::stop`] leaves it open — closing a world does not close the queue.
+    /// 它不是按世界的：一次审批是一份能力授予，而运行时记录它的那个文件属于这次安装
+    /// （`<data_dir>/agent/agent.sqlite`），不属于某个存档。正因如此 [`Self::stop`] 才把它
+    /// 留着打开 —— 关掉一个世界并不会关掉这个队列。
     approvals: ApprovalAttach,
-    /// The world the last successful [`Self::projection_query`] opened.
+    /// 上一次成功的 [`Self::projection_query`] 打开的那个世界。
     ///
-    /// A narrative read that does not name a world means "the one on screen", and this is what
-    /// "on screen" is: the world the last projected page described. It is cleared with the
-    /// worker, because a stopped thread has no open world to mean.
+    /// 一次没有点名世界的叙事读取，意思就是「屏幕上那个」，而这就是「屏幕上」的含义：
+    /// 上一块投影页面所描述的世界。它随 worker 一起清空，因为一个已停止的线程没有打开的
+    /// 世界可指。
     current_world: Option<WorldId>,
 }
 
 impl Workspace {
-    /// A workspace with no world open and no thread started.
+    /// 一个没有打开世界、也没有启动线程的工作区。
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// The data directory the open thread belongs to, if any.
+    /// 这个打开的线程所属的数据目录（如果有的话）。
     pub fn data_dir(&self) -> Option<&Path> {
         self.data_dir.as_deref()
     }
@@ -193,9 +206,9 @@ impl Workspace {
     /// 生成与 materialise 只碰内存；目录一旦建出来就由守卫看着，落盘之后任何一步失败都会把
     /// 新目录删掉，所以失败不会在 worlds/ 下留下一个打不开的世界。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [ApiError] with:
+    /// [ApiError]，含：
     /// - [crate::ErrorCode::InvalidArgument] 当种子不是十进制 u64（details.reason =
     ///   "unusable-seed"）、档案名不认识（"unknown-archetype"）、内容包不存在或读不出来
     ///   （"unknown-content-pack" / "content-pack-unreadable"）、内容包的 dataset_version 与本
@@ -215,6 +228,14 @@ impl Workspace {
         ruleset: Option<&str>,
         correlation_id: &str,
     ) -> Result<CreatedWorldAnswer, ApiError> {
+        let role = crate::access::current_role();
+        if !role.can_write() {
+            return Err(crate::access::denied(
+                role,
+                "create a world",
+                correlation_id,
+            ));
+        }
         self.ensure_worker(data_dir, correlation_id)?;
 
         let Some(worker) = self.worker.as_ref() else {
@@ -267,16 +288,16 @@ impl Workspace {
         crate::diagnostics::record_op(crate::diagnostics::DiagnosticsOp::WorldOpen);
         Ok(answer)
     }
-    /// Projects one page, reopening the session only when `request.world_id` changes.
+    /// 投影一块页面，只在 `request.world_id` 变化时才重开会话。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`ApiError`] with:
-    /// - [`crate::ErrorCode::InvalidArgument`] for a missing/malformed/unknown `world_id`
-    ///   or any request `app-api` itself rejects (view, limit, cursor, stale revision);
-    /// - [`crate::ErrorCode::ProjectionPayloadTooLarge`] when §5.3 rule 8 applies;
-    /// - [`crate::ErrorCode::Internal`] when the session cannot be opened, the world
-    ///   thread has stopped, or it fails to answer within [`REPLY_TIMEOUT`].
+    /// [`ApiError`]，含：
+    /// - [`crate::ErrorCode::InvalidArgument`]：`world_id` 缺失/格式错/不存在，
+    ///   或任何 `app-api` 自己拒绝的请求（view、limit、cursor、过期 revision）；
+    /// - [`crate::ErrorCode::ProjectionPayloadTooLarge`]：§5.3 第 8 条规则适用时；
+    /// - [`crate::ErrorCode::Internal`]：会话打不开、世界线程已停止，
+    ///   或超过 [`REPLY_TIMEOUT`] 仍未作答。
     pub fn projection_query(
         &mut self,
         data_dir: &Path,
@@ -322,34 +343,33 @@ impl Workspace {
             )),
         }?;
 
-        // The page is the authority on which world is open: it comes from the thread that just
-        // opened it, so a narrative read that omits `world_id` cannot disagree with the panel.
+        // 页面才是「现在开着哪个世界」的权威：它来自刚打开它的那个线程，所以一次省略了
+        // `world_id` 的叙事读取不可能与面板所说的相矛盾。
         if let Ok(world_id) = WorldId::from_hex(&answer.page.world_id) {
             self.current_world = Some(world_id);
         }
-        // Counting seam: a world was just opened through the workspace. The op is separate
-        // from `projection.pages` because "the app opened a world" and "the app built a page"
-        // answer different questions when a user reports that the world never appeared.
+        // 计数接缝：刚刚通过工作区打开了一个世界。这个 op 与 `projection.pages` 分开，
+        // 是因为当用户报告世界始终没出现时，「应用打开了世界」和「应用造出了一块页面」
+        // 回答的是不同的问题。
         crate::diagnostics::record_op(crate::diagnostics::DiagnosticsOp::WorldOpen);
         Ok(answer)
     }
 
-    /// Reads one layer's read model (politics, military, exploration, stage, industry or
-    /// culture).
+    /// 读取一个层的读模型（政治、军事、探索、舞台、工业或文化）。
     ///
-    /// This is [`Self::projection_query`] with a different fold: same worker, same
-    /// reopen-only-on-a-world-change rule, same [`REPLY_TIMEOUT`], same error shapes. The fold
-    /// itself is [`crate::views`]'s — the world thread only chooses which of the six to run, on
-    /// the session it already has open.
+    /// 这就是换了一种 fold 的 [`Self::projection_query`]：同一个 worker、同一条
+    /// 「同一个世界就复用会话，换世界才重开」的规则、同一个 [`REPLY_TIMEOUT`]、同样的错误形状。
+    /// fold 本身是 [`crate::views`] 的 —— 世界线程只在它已经打开的那个会话上选择运行六个里的
+    /// 哪一个。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`ApiError`] with:
-    /// - [`crate::ErrorCode::InvalidArgument`] and `details.reason = "unknown-layer"` for a
-    ///   `layer` outside [`crate::layer_view::LayerKind::NAMES`], plus the same
-    ///   missing/malformed/unknown `world_id` errors a projection reports;
-    /// - [`crate::ErrorCode::Internal`] when the session cannot be opened, the world thread has
-    ///   stopped, or it fails to answer within [`REPLY_TIMEOUT`].
+    /// [`ApiError`]，含：
+    /// - [`crate::ErrorCode::InvalidArgument`]，`details.reason = "unknown-layer"`，当 `layer`
+    ///   不在 [`crate::layer_view::LayerKind::NAMES`] 里；外加 projection 报告的那一套
+    ///   `world_id` 缺失/格式错/不存在错误；
+    /// - [`crate::ErrorCode::Internal`]：会话打不开、世界线程已停止，
+    ///   或超过 [`REPLY_TIMEOUT`] 仍未作答。
     pub fn layer_view(
         &mut self,
         data_dir: &Path,
@@ -395,9 +415,9 @@ impl Workspace {
             )),
         }?;
 
-        // Same two side effects as a projection, for the same reasons: the answer names the world
-        // the thread actually folded, so it is the authority on what is open, and opening a world
-        // through a layer read is still "the app opened a world" to the diagnostics counters.
+        // 与投影同样的两个副作用，理由也相同：答案说的是线程实际 fold 的那个世界，所以它才是
+        // 「现在开着谁」的权威；而一次层读取把世界打开，对诊断计数器来说仍然是一次
+        // 「应用打开了世界」。
         if let Ok(world_id) = WorldId::from_hex(&answer.view.world_id) {
             self.current_world = Some(world_id);
         }
@@ -412,7 +432,7 @@ impl Workspace {
     /// 两个副作用都相同。差别只在读模型本身：这里读内存里的权威状态，不 fold 事件日志，
     /// 所以没有 coverage，也不会因为日志被裁剪而少东西。
     ///
-    /// # Errors
+    /// # 错误
     ///
     /// [`ApiError`]：
     /// - [`crate::ErrorCode::InvalidArgument`]，`layer` 不在
@@ -474,13 +494,78 @@ impl Workspace {
         Ok(answer)
     }
 
+    /// 读一屏天空（R37）：公历时刻、节气、月相与各城日照。
+    ///
+    /// 与 [`Workspace::state_view`] 同一条会话路径、同一套错误码、同样的两个副作用；
+    /// 差别只在读的东西：不是那五层之一，而是同一份状态的公历与天文投影。
+    ///
+    /// # Errors
+    ///
+    /// - [`crate::ErrorCode::InvalidArgument`]：`world_id` 缺失、格式错或不存在——与
+    ///   projection、layer view、state view 完全同一套错误路径；
+    /// - [`crate::ErrorCode::Internal`]：会话打不开、世界线程已停、超过 [`REPLY_TIMEOUT`]，
+    ///   或世界历不是 24 小时本地日（消息里带底层原因）。
+    pub fn sky_view(
+        &mut self,
+        data_dir: &Path,
+        world_id: &str,
+        correlation_id: &str,
+    ) -> Result<SkyViewAnswer, ApiError> {
+        let world_id = parse_world_id(world_id, correlation_id)?;
+        self.ensure_worker(data_dir, correlation_id)?;
+
+        let Some(worker) = self.worker.as_ref() else {
+            return Err(ApiError::internal(
+                "the world session worker is not running",
+                correlation_id,
+            ));
+        };
+
+        let (reply, answers) = mpsc::sync_channel(1);
+        worker
+            .requests
+            .send(Command::SkyView {
+                world_id,
+                correlation_id: correlation_id.to_string(),
+                reply,
+            })
+            .map_err(|_| {
+                ApiError::internal(
+                    "the world session worker stopped accepting requests",
+                    correlation_id,
+                )
+            })?;
+
+        let answer = match answers.recv_timeout(REPLY_TIMEOUT) {
+            Ok(answer) => answer,
+            Err(RecvTimeoutError::Timeout) => Err(ApiError::internal(
+                format!(
+                    "the world session did not answer within {} ms",
+                    REPLY_TIMEOUT.as_millis()
+                ),
+                correlation_id,
+            )),
+            Err(RecvTimeoutError::Disconnected) => Err(ApiError::internal(
+                "the world session worker stopped before answering",
+                correlation_id,
+            )),
+        }?;
+
+        // 与 projection / layer view / state view 同样的两个副作用。
+        if let Ok(world_id) = WorldId::from_hex(&answer.view.world_id) {
+            self.current_world = Some(world_id);
+        }
+        crate::diagnostics::record_op(crate::diagnostics::DiagnosticsOp::WorldOpen);
+        Ok(answer)
+    }
+
     /// 按实体读一段履历（JOB-0109），答案回在 `reply` 上。
     ///
     /// 走的是和 [`Workspace::state_view`] 同一条路：同一个工作线程、同一个 [`REPLY_TIMEOUT`]、
     /// 同一条「同一个世界就复用会话，换世界才重开」的规则。差别只在数据来源多了归档一层：
     /// 活事件日志只留最近一段，更早的行按实体过滤只能顺序扫归档文件。
     ///
-    /// # Errors
+    /// # 错误
     ///
     /// [`ApiError`]：
     /// - [`crate::ErrorCode::InvalidArgument`]，`entity_id` 缺失或不是 base32
@@ -542,24 +627,22 @@ impl Workspace {
         Ok(answer)
     }
 
-    /// Writes one world's prose side channel into its growth journal (JOB-0063).
+    /// 把一个世界的散文副通道写进它的成长日志（JOB-0063）。
     ///
-    /// The export needs the world *state* to name the people it writes about and to decide which
-    /// rows are about a being at all, and the state exists only on the world thread. So this goes
-    /// through the same worker as a projection, with the same reopen-only-on-a-world-change rule
-    /// and the same [`REPLY_TIMEOUT`].
+    /// 导出需要世界的*状态*来点名它写到的那些人、并判断哪些行才真的是关于某个 being 的，
+    /// 而状态只存在于世界线程上。所以这里和投影一样走同一个 worker，同一条
+    /// 「同一个世界就复用会话，换世界才重开」的规则，同一个 [`REPLY_TIMEOUT`]。
     ///
-    /// The files land outside the session: `journal.jsonl` and `names.json` are a projection of
-    /// stored prose, so writing them changes no world and needs no save.
+    /// 文件落在会话之外：`journal.jsonl` 和 `names.json` 是对已存散文的投影，所以写它们
+    /// 不改变任何世界，也不需要存档。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`ApiError`] with:
-    /// - [`crate::ErrorCode::InvalidArgument`] for a missing, malformed or unknown `world_id`,
-    ///   including "no world is open" when the request omits it and nothing has been projected;
-    /// - [`crate::ErrorCode::Internal`] when the side channel exists but cannot be read, when the
-    ///   export directory cannot be written (`details.reason = "growth-dir-unwritable"`), or when
-    ///   the world thread has stopped or times out.
+    /// [`ApiError`]，含：
+    /// - [`crate::ErrorCode::InvalidArgument`]：`world_id` 缺失、格式错或不存在，
+    ///   包括请求省略它且此前什么都还没投影时的「没有世界打开」；
+    /// - [`crate::ErrorCode::Internal`]：副通道存在却读不出来、导出目录写不进去
+    ///   （`details.reason = "growth-dir-unwritable"`），或世界线程已停止、超时。
     pub fn growth_export(
         &mut self,
         data_dir: &Path,
@@ -606,38 +689,36 @@ impl Workspace {
             )),
         }?;
 
-        // Exporting through a session is still "the app opened a world": the counters that make a
-        // support log usable should say so, for the same reason a layer read does.
+        // 通过一个会话做导出，仍然算「应用打开了世界」：那些让支持日志变得可用的计数器
+        // 应该说明这一点，理由和一次层读取相同。
         self.current_world = Some(world_id);
         crate::diagnostics::record_op(crate::diagnostics::DiagnosticsOp::WorldOpen);
         Ok(answer)
     }
 
-    /// Advances one world's clock by `ticks` ticks (JOB-0064).
+    /// 把一个世界的时钟推进 `ticks` 个回合（JOB-0064）。
     ///
-    /// This is the only command that moves a clock, and it has to happen here: the state belongs
-    /// to the world thread, and [`crate::advance`] must run on the very [`WorldSession`] every
-    /// projection reads, or the UI would be reading a world that is not the one that moved.
+    /// 这是唯一移动时钟的命令，而且必须发生在这里：状态属于世界线程，而 [`crate::advance`]
+    /// 必须在每一次投影都会读的那个 [`WorldSession`] 上运行，否则 UI 读到的会是一个并非真正
+    /// 推进过的世界。
     ///
-    /// # Why the tick count is checked before anything else
+    /// # 为什么先校验回合数
     ///
-    /// The refusal in [`crate::advance::check_ticks`] is evaluated **before** the worker is
-    /// started and before a world is opened, so a request that asks for too many ticks has no
-    /// side effect at all: no thread is spawned, no save index is read, no session is resumed and
-    /// no tick runs. That is what "refused, and the world did not move" means literally rather
-    /// than by inspection of the tick afterwards. The world thread checks again on its own, so an
-    /// oversized request that somehow reached it would still be refused.
+    /// [`crate::advance::check_ticks`] 里的拒绝是在 worker 启动**之前**、世界打开之前求值的，
+    /// 所以一个要求回合数过多的请求完全没有任何副作用：不 spawn 线程、不读存档索引、不恢复
+    /// 会话、不跑任何 tick。这才是「被拒绝，且世界没有动」的字面含义，而不是事后去查 tick 得出
+    /// 的。世界线程还会自己再查一遍，所以一个不知怎么溜过前一道关的超大请求仍然会被拒绝。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`ApiError`] with:
-    /// - [`crate::ErrorCode::InvalidArgument`] for a missing, malformed or unknown `world_id`,
-    ///   including "no world is open" when the request omits it and nothing has been projected;
-    /// - [`crate::ErrorCode::InvalidArgument`] and `details.reason = "advance_too_many_ticks"` or
-    ///   `"advance_zero_ticks"` for a tick count outside `1..=ADVANCE_MAX_TICKS`;
-    /// - [`crate::ErrorCode::Internal`] when the world thread has stopped, when it times out, when
-    ///   the session cannot be resumed, when the kernel refuses a tick, or when the save after the
-    ///   ticks fails (the message says the ticks ran but are not durable).
+    /// [`ApiError`]，含：
+    /// - [`crate::ErrorCode::InvalidArgument`]：`world_id` 缺失、格式错或不存在，
+    ///   包括请求省略它且此前什么都还没投影时的「没有世界打开」；
+    /// - [`crate::ErrorCode::InvalidArgument`]，`details.reason = "advance_too_many_ticks"` 或
+    ///   `"advance_zero_ticks"`，当回合数落在 `1..=ADVANCE_MAX_TICKS` 之外；
+    /// - [`crate::ErrorCode::Internal`]：世界线程已停止、超时、会话无法恢复、内核拒绝某个
+    ///   tick，或推进之后的存档失败（消息会说明回合已跑过但并未持久化）；命令输入日志
+    ///   写失败也在这里，消息会说明世界没有推进。
     pub fn advance_world(
         &mut self,
         data_dir: &Path,
@@ -645,7 +726,15 @@ impl Workspace {
         ticks: u32,
         correlation_id: &str,
     ) -> Result<AdvanceAnswer, ApiError> {
-        // Before the worker, before the open: a refused count must leave no trace.
+        let role = crate::access::current_role();
+        if !role.can_write() {
+            return Err(crate::access::denied(
+                role,
+                "advance a world",
+                correlation_id,
+            ));
+        }
+        // 在 worker 之前、在打开之前：被拒绝的回合数不能留下任何痕迹。
         crate::advance::check_ticks(ticks, correlation_id)?;
 
         let world_id = self.narrative_world(world_id, correlation_id)?;
@@ -692,35 +781,96 @@ impl Workspace {
         }?;
 
         self.current_world = Some(world_id);
-        // The closed op set has no "advance" counter and the set is deliberately closed, so this
-        // counts as what it also is: the command obtained a world session and it stayed open.
+        // 封闭的 op 集合里没有「advance」这一项，而这个集合是刻意封闭的，所以这里记成它同时
+        // 也是的东西：该命令取得了一个世界会话，而且它保持打开。
         crate::diagnostics::record_op(crate::diagnostics::DiagnosticsOp::WorldOpen);
         Ok(answer)
     }
 
-    /// Reads a page of a world's narrative side channel (JOB-0025, §3.2).
+    /// 向已打开的世界提交一条玩家命令（R31）。
     ///
-    /// This is the read half of the channel [`crate::narrative::submit_narrated`] writes. It
-    /// opens the side channel for the length of one query and closes it again: prose is prose
-    /// whether or not a world session happens to be open, so the read does not require the
-    /// workspace to hold a session and never touches the world thread.
+    /// 命令只在下一个 tick 落地：`ACCEPTED` 表示已排队，世界线程保留着会话，所以
+    /// 随后的一次 [`Self::advance_world`] 会把它写进世界。本命令自己不写状态、
+    /// 也不保存 —— 它只把一条输入交给同一线程里那个会话。
     ///
-    /// # A world with no side channel
+    /// # 错误
     ///
-    /// A world that never narrated has no `narrative.sqlite`, and that is not a failure: the
-    /// answer is an empty page. Reading must not create the file either — the writer only opens
-    /// the side channel when a turn actually carries prose, and a read that materialised an
-    /// empty database would change the user's data directory just by looking at it.
+    /// 世界不存在或请求字段不合法时是 [`crate::ErrorCode::InvalidArgument`]；
+    /// 线程未运行或超时是 [`crate::ErrorCode::Internal`]。
+    pub fn submit_player_command(
+        &mut self,
+        data_dir: &Path,
+        world_id: Option<&str>,
+        request: crate::command::PlayerCommandRequest,
+        correlation_id: &str,
+    ) -> Result<PlayerCommandAnswer, ApiError> {
+        let world_id = self.narrative_world(world_id, correlation_id)?;
+        self.ensure_worker(data_dir, correlation_id)?;
+
+        let Some(worker) = self.worker.as_ref() else {
+            return Err(ApiError::internal(
+                "the world session worker is not running",
+                correlation_id,
+            ));
+        };
+
+        let (reply, answers) = mpsc::sync_channel(1);
+        worker
+            .requests
+            .send(Command::PlayerInput {
+                world_id,
+                request,
+                correlation_id: correlation_id.to_string(),
+                reply,
+            })
+            .map_err(|_| {
+                ApiError::internal(
+                    "the world session worker stopped accepting requests",
+                    correlation_id,
+                )
+            })?;
+
+        let answer = match answers.recv_timeout(REPLY_TIMEOUT) {
+            Ok(answer) => answer,
+            Err(RecvTimeoutError::Timeout) => Err(ApiError::internal(
+                format!(
+                    "the world session did not answer within {} ms",
+                    REPLY_TIMEOUT.as_millis()
+                ),
+                correlation_id,
+            )),
+            Err(RecvTimeoutError::Disconnected) => Err(ApiError::internal(
+                "the world session worker stopped before answering",
+                correlation_id,
+            )),
+        }?;
+
+        self.current_world = Some(world_id);
+        crate::diagnostics::record_op(crate::diagnostics::DiagnosticsOp::WorldOpen);
+        Ok(answer)
+    }
+
+    /// 读取一个世界叙事副通道的一页（JOB-0025，§3.2）。
     ///
-    /// # Errors
+    /// 这是 [`crate::narrative::submit_narrated`] 所写通道的读的一半。它只在一次查询的
+    /// 期间打开副通道，随后又关掉：散文就是散文，与是否恰好有一个世界会话打开无关，所以
+    /// 这次读取不要求工作区持有会话，也从不去碰世界线程。
     ///
-    /// [`ApiError`] with:
-    /// - [`crate::ErrorCode::InvalidArgument`] and `details.reason = "world-not-found"` for a
-    ///   missing, malformed or unknown `world_id`, including "no world is open" when the request
-    ///   omits it and nothing has been projected yet;
-    /// - [`crate::ErrorCode::Internal`] and `details.reason = NARRATIVE_STORE_UNAVAILABLE` when
-    ///   the side channel exists but cannot be opened as a store;
-    /// - [`crate::ErrorCode::Internal`] with the store's own message when a read fails.
+    /// # 没有副通道的世界
+    ///
+    /// 一个从不叙事的世界没有 `narrative.sqlite`，而这并不是失败：答案就是一块空页面。
+    /// 读取也不能创建这个文件 —— 写者只在一回合确实带着散文时才打开副通道，而一次读取若
+    /// 物化出一个空数据库，光是看它一眼就会改变用户的数据目录。
+    ///
+    /// # 错误
+    ///
+    /// [`ApiError`]，含：
+    /// - [`crate::ErrorCode::InvalidArgument`]，`details.reason = "world-not-found"`，当
+    ///   `world_id` 缺失、格式错或不存在，包括请求省略它且此前什么都还没投影时的
+    ///   「没有世界打开」；
+    /// - [`crate::ErrorCode::Internal`]，`details.reason = NARRATIVE_STORE_UNAVAILABLE`，当
+    ///   副通道存在却无法作为 store 打开；
+    /// - [`crate::ErrorCode::Internal`]，携带 store 自己的消息，当读取失败时。
     pub fn narrative_query(
         &mut self,
         data_dir: &Path,
@@ -731,8 +881,8 @@ impl Workspace {
         let tick = request.tick.map(Tick::new);
         let paths = world_paths(data_dir, world_id);
 
-        // Existence is the catalog's rule, the same one `open_requested_world` applies, so a
-        // narrative read and a projection agree on what "that world does not exist" means.
+        // 存在性是目录的规则，与 `open_requested_world` 用的是同一条，所以一次叙事读取和一次
+        // 投影对「那个世界不存在」的含义是一致的。
         let index = paths.index();
         if !index.is_file() {
             return Err(world_not_found(
@@ -769,19 +919,17 @@ impl Workspace {
         )
     }
 
-    /// Queues one approval and records it in `<data_dir>/agent/agent.sqlite`.
+    /// 把一个审批排入队列，并记录在 `<data_dir>/agent/agent.sqlite` 里。
     ///
-    /// Queueing is not granting: this returns the new request's id and state, and the only way
-    /// that request becomes a capability is [`ApprovalService::granted_approval`] after a
-    /// separate [`Self::approval_decide`] approved it. Nothing here touches the world thread, so
-    /// an approval can be queued while no world is open — the queue outlives the session.
+    /// 排队不是授予：这里返回新请求的 id 和状态，而该请求变成一份能力的唯一途径，是在
+    /// 一次单独的 [`Self::approval_decide`] 批准它之后经 [`ApprovalService::granted_approval`]。
+    /// 这里什么也不碰世界线程，所以即使没有世界打开也能排一个审批 —— 队列比会话活得久。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`crate::ErrorCode::InvalidArgument`] with `details.reason` one of the queue's own codes
-    /// for an unknown tool/scope/decision, an empty time window or a full queue;
-    /// [`crate::ErrorCode::Internal`] with `details.reason = AGENT_STORE_UNAVAILABLE` when the
-    /// request could not be written to disk.
+    /// [`crate::ErrorCode::InvalidArgument`]，`details.reason` 为队列自己的某个码，对应未知的
+    /// 工具/范围/决定、空的时间窗或已满的队列；[`crate::ErrorCode::Internal`]，
+    /// `details.reason = AGENT_STORE_UNAVAILABLE`，当请求写不进磁盘时。
     pub fn approval_submit(
         &mut self,
         data_dir: &Path,
@@ -792,12 +940,12 @@ impl Workspace {
         host.submit(request.clone(), correlation_id)
     }
 
-    /// The approval queue's current page, read from the open database.
+    /// 审批队列的当前一页，从已打开的数据库读取。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`crate::ErrorCode::Internal`] with `details.reason = AGENT_STORE_UNAVAILABLE` when the
-    /// database cannot be opened; the page itself never fails beyond that.
+    /// [`crate::ErrorCode::Internal`]，`details.reason = AGENT_STORE_UNAVAILABLE`，当数据库
+    /// 打不开时；除此之外这一页本身不会失败。
     pub fn approval_list(
         &mut self,
         data_dir: &Path,
@@ -808,17 +956,16 @@ impl Workspace {
         Ok(host.batch(limit))
     }
 
-    /// Approves or denies one queued request and records the decision.
+    /// 批准或拒绝一个排队的请求，并记录这个决定。
     ///
-    /// Approving still grants nothing on its own: it moves the request to `approved`, and the
-    /// tool run that follows must ask the service for the grant at the tick it needs it.
+    /// 批准本身仍然不授予任何东西：它把请求移到 `approved`，随后那次工具运行必须在它需要的
+    /// 那个 tick 向服务索要这份授予。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`crate::ErrorCode::InvalidArgument`] with `details.reason` from the queue for an unknown
-    /// id, an already decided request, a decision word the wire does not define, or a missing /
-    /// unexpected denial reason; [`crate::ErrorCode::Internal`] with
-    /// `details.reason = AGENT_STORE_UNAVAILABLE` when the decision could not be written.
+    /// [`crate::ErrorCode::InvalidArgument`]，`details.reason` 来自队列，对应未知的 id、
+    /// 已决定过的请求、wire 未定义的判决词，或缺失/意外的拒绝理由；
+    /// [`crate::ErrorCode::Internal`]，`details.reason = AGENT_STORE_UNAVAILABLE`，当决定写不进时。
     pub fn approval_decide(
         &mut self,
         data_dir: &Path,
@@ -829,12 +976,11 @@ impl Workspace {
         host.decide(request.clone(), correlation_id)
     }
 
-    /// Opens (or reuses) the approval queue for `data_dir`.
+    /// 为 `data_dir` 打开（或复用）审批队列。
     ///
-    /// Same discipline as [`Self::ensure_worker`]: an open database is reused only while the data
-    /// directory is unchanged, and a different directory closes the old one first, so two
-    /// installations are never mixed in one queue. Opening is lazy, so a command that never
-    /// mentions approvals never creates the file.
+    /// 与 [`Self::ensure_worker`] 同一条纪律：打开的数据库只在数据目录不变时才复用，换一个
+    /// 目录会先关掉旧的，所以两套安装永远不会混在一个队列里。打开是惰性的，所以一条从不
+    /// 提及审批的命令永远不会创建这个文件。
     fn ensure_approvals(
         &mut self,
         data_dir: &Path,
@@ -849,15 +995,15 @@ impl Workspace {
             .ok_or_else(|| ApiError::internal("the approval queue is not open", correlation_id))
     }
 
-    /// Resolves the world a narrative read names, defaulting to the world on screen.
+    /// 解析一次叙事读取点名的世界，默认取屏幕上那个。
     fn narrative_world(
         &self,
         requested: Option<&str>,
         correlation_id: &str,
     ) -> Result<WorldId, ApiError> {
         match requested.map(str::trim).filter(|text| !text.is_empty()) {
-            // A malformed id names no world either, so it gets the same reason as a valid id
-            // that no save index backs: the panel's remedy (pick another world) is the same.
+            // 格式错的 id 同样点不出任何世界，所以它拿到的理由与一个没有存档索引支撑的合法
+            // id 相同：面板的补救办法（另选一个世界）是一样的。
             Some(text) => parse_world_id(text, correlation_id)
                 .map_err(|error| world_not_found(error.message, correlation_id)),
             None => self.current_world.ok_or_else(|| {
@@ -869,7 +1015,7 @@ impl Workspace {
         }
     }
 
-    /// Starts the world thread for `data_dir`, replacing one bound to another directory.
+    /// 为 `data_dir` 启动世界线程，替换掉绑定到另一个目录的那个。
     fn ensure_worker(&mut self, data_dir: &Path, correlation_id: &str) -> Result<(), ApiError> {
         if self.worker.is_some() && self.data_dir() == Some(data_dir) {
             return Ok(());
@@ -880,11 +1026,10 @@ impl Workspace {
         Ok(())
     }
 
-    /// Closes the open session (if any) by stopping the world thread.
+    /// 通过停止世界线程来关闭已打开的会话（如果有的话）。
     ///
-    /// The AI runtime thread deliberately survives: switching worlds must not tear down a
-    /// model request that is already in flight, and a reopened world keeps the same queue
-    /// counters so the panel does not reset on every world switch.
+    /// AI 运行时线程刻意存活下来：切换世界不能拆掉一个已经在飞行中的模型请求，而重开的
+    /// 世界沿用同一份队列计数器，所以面板不会每次切世界就重置。
     pub fn stop(&mut self) {
         if let Some(worker) = self.worker.take() {
             worker.stop();
@@ -893,32 +1038,31 @@ impl Workspace {
         self.current_world = None;
     }
 
-    /// The AI panel's snapshot (§4.7.1). Never touches the model.
+    /// AI 面板的快照（§4.7.1）。从不碰模型。
     pub fn ai_status(&self) -> AiStatusDto {
         self.ai.status()
     }
 
-    /// Enables or disables AI proposals, returning the snapshot after the change.
+    /// 启用或禁用 AI proposal，返回变更后的快照。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`ApiError`] with [`crate::ErrorCode::Internal`] when the AI runtime thread could not
-    /// be started, or [`crate::ErrorCode::InvalidArgument`] when `enabled` is true and the
-    /// queue settings are invalid.
+    /// [`ApiError`]，含 [`crate::ErrorCode::Internal`]，当 AI 运行时线程无法启动时；
+    /// 或 [`crate::ErrorCode::InvalidArgument`]，当 `enabled` 为 true 而队列设置无效时。
     pub fn set_ai_enabled(&mut self, enabled: bool) -> Result<AiStatusDto, ApiError> {
         self.ai.set_enabled(enabled)
     }
 
-    /// Installs the model backend (or removes it). `None` puts the pump in `no_model`.
+    /// 安装模型后端（或移除它）。`None` 让 pump 进入 `no_model`。
     pub fn set_ai_model(&mut self, model: Option<AiModel>) {
         self.ai.set_model(model);
     }
 
-    /// Replaces the AI queue limits (they come from the application settings).
+    /// 替换 AI 队列的上限（它们来自应用设置）。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`ApiError`] with [`crate::ErrorCode::InvalidArgument`] when a limit is zero.
+    /// [`ApiError`]，含 [`crate::ErrorCode::InvalidArgument`]，当某个上限为零时。
     pub fn set_ai_queue_settings(
         &mut self,
         settings: world_ai::queue::AiQueueSettings,
@@ -926,40 +1070,37 @@ impl Workspace {
         self.ai.reconfigure(settings)
     }
 
-    /// The model id the pump is currently driving, if any.
+    /// pump 当前正在驱动的模型 id（如果有的话）。
     pub fn ai_model_id(&self) -> Option<&str> {
         self.ai.model_id()
     }
 
-    /// One non-blocking AI step: submit what finished, then plan at most one tick of work.
+    /// 一步非阻塞的 AI 推进：提交已完成的，然后至多规划一个 tick 的工作。
     ///
-    /// The tick loop calls this once per tick (§4.6). It never waits for the model: finished
-    /// responses are collected with `try_recv`, and a request that is still out simply stays
-    /// in flight until a later call. What *can* block is the world thread round trip, which
-    /// is the same bounded, model-free wait [`Workspace::projection_query`] already pays.
+    /// tick 循环每个 tick 调用它一次（§4.6）。它从不等待模型：已完成的响应用 `try_recv`
+    /// 收走，仍然在外的请求就让它继续在飞行中，直到之后的某次调用。*可能*阻塞的是世界线程
+    /// 的往返，那就是 [`Workspace::projection_query`] 早已支付过的、有界且无模型的等待。
     pub fn pump_ai(&mut self, tick: Tick, world_day: u32) -> AiPumpReport {
         let mut report = AiPumpReport::default();
         let mut envelopes = self.ai.take_deferred();
         report.completed = self.ai.drain(tick, &mut envelopes);
 
-        // Nothing finished and nothing can be started: keep the tick free of any round trip,
-        // so a disabled or model-less pump costs one branch per tick.
+        // 没有完成的、也没有能启动的：让这个 tick 不付任何往返，这样一个被禁用或没有模型的
+        // pump 每个 tick 只花一个分支。
         if envelopes.is_empty() && !self.ai.can_dispatch() {
             return report;
         }
 
-        // Pair each drained sentence with the envelope it justifies. Pairing is by proposal id,
-        // which `world-ai` derives deterministically, so a sentence can only ever travel with
-        // the decision it was written for. A sentence whose envelope did not survive the drain
-        // (a fallback proposal has no prose) is simply not paired.
+        // 把每一句收上来的话与它所佐证的 envelope 配对。配对按 proposal id 进行，而 `world-ai`
+        // 是确定性地推导出这个 id 的，所以一句话永远只会伴随它为之写下的那个决定一起走。
+        // 一个其 envelope 没能在收拢中存活下来的句子（兜底 proposal 没有散文）就不配对了。
         let pending = self.ai.take_pending_narratives();
         let candidates = pair_narratives(envelopes, pending);
 
         let max_contexts = self.ai.max_contexts();
         let Some(answer) = self.ai_turn(&candidates, tick, max_contexts) else {
-            // The world thread did not answer. Keep the decisions for a later tick instead of
-            // dropping a decision the queue has already recorded as complete — and keep the
-            // sentences with them, or a later tick would store prose for a different proposal.
+            // 世界线程没有作答。把这些决定留到之后的 tick，而不是丢掉一个队列已经记为完成的
+            // 决定 —— 并让句子跟着它们一起留下，否则之后的 tick 会把散文存到另一个 proposal 名下。
             let (envelopes, pending) = unpair_narratives(candidates);
             self.ai.defer(envelopes);
             self.ai.restore_pending_narratives(pending);
@@ -982,33 +1123,32 @@ impl Workspace {
         report
     }
 
-    /// Switches narrative mode on or off for the model pump.
+    /// 为模型 pump 打开或关闭叙事模式。
     ///
-    /// Off by default: see [`AiPump::set_narrative`]. Turning it on changes what the model is
-    /// asked for, never what the world is allowed to do with the answer.
+    /// 默认关闭：见 [`AiPump::set_narrative`]。打开它改变的是向模型索要什么，而绝不是世界
+    /// 被允许对答案做什么。
     pub fn set_ai_narrative(&mut self, enabled: bool) {
         self.ai.set_narrative(enabled);
     }
 
-    /// Whether narrative mode is on.
+    /// 叙事模式是否打开。
     #[must_use]
     pub fn ai_narrative(&self) -> bool {
         self.ai.narrative()
     }
 
-    /// How much prose this workspace has attached or refused since it was created.
+    /// 这个工作区自创建以来附上了或拒绝了多少散文。
     ///
-    /// Cumulative rather than per-tick because it describes the side channel, which is
-    /// cumulative too. It is deliberately *not* part of the frozen §4.7.1 status record: the
-    /// counters describe proposals, and prose is an attachment, not a decision.
+    /// 是累计的而非每 tick 的，因为它描述的是副通道，而副通道也是累计的。它刻意*不*属于
+    /// 已冻结的 §4.7.1 状态记录：那些计数器描述的是 proposal，而散文是一种附加，不是决定。
     #[must_use]
     pub fn narrative_report(&self) -> NarrativeAttach {
         self.narrative.clone()
     }
 
-    /// Hands one AI turn to the world thread: submit proposals, collect contexts.
+    /// 把一轮 AI 交给世界线程：提交 proposal，收集上下文。
     ///
-    /// `None` means there is no live world thread, so there is nothing to decide about.
+    /// `None` 表示没有活着的世界线程，于是没有什么可决定的。
     fn ai_turn(
         &self,
         candidates: &[NarratedCandidate],
@@ -1030,11 +1170,11 @@ impl Workspace {
     }
 }
 
-/// Pairs drained sentences with the envelopes they belong to.
+/// 把收上来的句子与它们所属的 envelope 配对。
 ///
-/// `world-ai` stashes a sentence under the proposal id it derived, and the same id is on the
-/// envelope, so this is a join on a key the model cannot influence. A sentence with no envelope
-/// is dropped: the world never accepted that proposal, so there is nothing to describe.
+/// `world-ai` 把一句话藏到它推导出的 proposal id 下，而同一个 id 也在 envelope 上，所以这
+/// 是在一个模型无法影响的键上做 join。一个没有 envelope 的句子会被丢弃：世界从未接受那个
+/// proposal，于是没有什么可描述的。
 fn pair_narratives(
     envelopes: Vec<ProposalEnvelope>,
     pending: Vec<PendingNarrative>,
@@ -1054,7 +1194,7 @@ fn pair_narratives(
         .collect()
 }
 
-/// Splits the candidates back into the two halves [`AiPump`] keeps.
+/// 把候选们拆回 [`AiPump`] 保存的那两半。
 fn unpair_narratives(
     candidates: Vec<NarratedCandidate>,
 ) -> (Vec<ProposalEnvelope>, Vec<PendingNarrative>) {
@@ -1075,21 +1215,21 @@ fn unpair_narratives(
 
 impl Drop for Workspace {
     fn drop(&mut self) {
-        // Joining here means the session's snapshot handles are released before the process
-        // exits or the data directory moves, rather than whenever the OS gets to it.
+        // 在此 join 意味着会话的快照句柄会在进程退出或数据目录移动之前释放，而不是等操作
+        // 系统什么时候高兴才释放。
         self.stop();
     }
 }
 
-/// What the world thread accepts.
+/// 世界线程接受的东西。
 enum Command {
-    /// Project one page and answer on `reply`.
+    /// 投影一块页面，在 `reply` 上作答。
     Project {
         request: ProjectionRequest,
         correlation_id: String,
         reply: SyncSender<Result<ProjectionAnswer, ApiError>>,
     },
-    /// Fold one layer's read model and answer on `reply`.
+    /// fold 一个层的读模型，在 `reply` 上作答。
     LayerView {
         request: LayerViewRequest,
         correlation_id: String,
@@ -1101,27 +1241,39 @@ enum Command {
         correlation_id: String,
         reply: SyncSender<Result<StateViewAnswer, ApiError>>,
     },
+    /// 读一屏天空并回在 `reply` 上（R37）。
+    SkyView {
+        world_id: WorldId,
+        correlation_id: String,
+        reply: SyncSender<Result<SkyViewAnswer, ApiError>>,
+    },
     /// 读一个实体这一生的履历并回在 `reply` 上（JOB-0109）。
     EntityHistory {
         request: HistoryRequest,
         correlation_id: String,
         reply: SyncSender<Result<EntityHistoryAnswer, ApiError>>,
     },
-    /// Export one world's growth journal and answer on `reply`.
+    /// 导出一个世界的成长日志，在 `reply` 上作答。
     GrowthExport {
         world_id: WorldId,
         correlation_id: String,
         reply: SyncSender<Result<GrowthExportAnswer, ApiError>>,
     },
-    /// Run `ticks` ticks on one world and answer on `reply`.
+    /// 在一个世界上跑 `ticks` 个 tick，在 `reply` 上作答。
     ///
-    /// The only command that writes; every other one observes the session this one leaves
-    /// `Running`.
+    /// 唯一会写的命令；其它每一条都只是观察这个命令让会话保持 `Running` 的状态。
     Advance {
         world_id: WorldId,
         ticks: u32,
         correlation_id: String,
         reply: SyncSender<Result<AdvanceAnswer, ApiError>>,
+    },
+    /// 提交一条玩家命令（R31）：只排队，不移动时钟、不保存。
+    PlayerInput {
+        world_id: WorldId,
+        request: crate::command::PlayerCommandRequest,
+        correlation_id: String,
+        reply: SyncSender<Result<PlayerCommandAnswer, ApiError>>,
     },
     /// 用指定内容包建出一个世界，建好后直接成为当前会话。
     CreateWorld {
@@ -1134,18 +1286,18 @@ enum Command {
         correlation_id: String,
         reply: SyncSender<Result<CreatedWorldAnswer, ApiError>>,
     },
-    /// Submit finished AI proposals, then report the subjects a tick could ask about.
+    /// 提交已完成的 AI proposal，然后报告这个 tick 可能问到的主题。
     AiPump {
         candidates: Vec<NarratedCandidate>,
         tick: Tick,
         max_contexts: usize,
         reply: SyncSender<AiPumpAnswer>,
     },
-    /// Close the session and exit the thread.
+    /// 关闭会话并退出线程。
     Stop,
 }
 
-/// What one AI turn produced: the proposals the session took, and the subjects to ask about.
+/// 一轮 AI 产出了什么：会话收下的 proposal，以及要问到的主题。
 #[derive(Debug, Default)]
 struct AiPumpAnswer {
     submission: Submission,
@@ -1153,7 +1305,7 @@ struct AiPumpAnswer {
     contexts: Vec<AiContext>,
 }
 
-/// Handle to the world thread.
+/// 世界线程的句柄。
 #[derive(Debug)]
 struct Worker {
     requests: Sender<Command>,
@@ -1177,13 +1329,13 @@ impl Worker {
 
     fn stop(self) {
         let _ = self.requests.send(Command::Stop);
-        // A panicking world thread already told the caller through a disconnected channel;
-        // the join error itself has nothing to add.
+        // 一个 panic 的世界线程已经通过断开的通道告诉了调用方；join 的错误本身没有更多
+        // 可说的。
         let _ = self.thread.join();
     }
 }
 
-/// The world thread: owns the session, answers one projection at a time.
+/// 世界线程：拥有会话，一次回答一个投影。
 fn serve(data_dir: &Path, inbox: &Receiver<Command>) {
     let mut open: Option<OpenWorld> = None;
     while let Ok(command) = inbox.recv() {
@@ -1195,7 +1347,7 @@ fn serve(data_dir: &Path, inbox: &Receiver<Command>) {
                 reply,
             } => {
                 let answer = project(data_dir, &mut open, &request, &correlation_id);
-                // A dropped receiver means the caller gave up (timeout); the answer is unused.
+                // 接收端被丢弃意味着调用方已放弃（超时）；答案无人使用。
                 let _ = reply.send(answer);
             }
             Command::LayerView {
@@ -1204,7 +1356,7 @@ fn serve(data_dir: &Path, inbox: &Receiver<Command>) {
                 reply,
             } => {
                 let answer = layer_view_of(data_dir, &mut open, &request, &correlation_id);
-                // A dropped receiver means the caller gave up (timeout); the answer is unused.
+                // 接收端被丢弃意味着调用方已放弃（超时）；答案无人使用。
                 let _ = reply.send(answer);
             }
             Command::StateView {
@@ -1213,7 +1365,16 @@ fn serve(data_dir: &Path, inbox: &Receiver<Command>) {
                 reply,
             } => {
                 let answer = state_view_of(data_dir, &mut open, &request, &correlation_id);
-                // A dropped receiver means the caller gave up (timeout); the answer is unused.
+                // 接收端被丢弃意味着调用方已放弃（超时）；答案无人使用。
+                let _ = reply.send(answer);
+            }
+            Command::SkyView {
+                world_id,
+                correlation_id,
+                reply,
+            } => {
+                let answer = sky_view_of(data_dir, &mut open, world_id, &correlation_id);
+                // 接收端被丢弃意味着调用方已放弃（超时）；答案无人使用。
                 let _ = reply.send(answer);
             }
             Command::EntityHistory {
@@ -1222,7 +1383,7 @@ fn serve(data_dir: &Path, inbox: &Receiver<Command>) {
                 reply,
             } => {
                 let answer = entity_history_of(data_dir, &mut open, &request, &correlation_id);
-                // A dropped receiver means the caller gave up (timeout); the answer is unused.
+                // 接收端被丢弃意味着调用方已放弃（超时）；答案无人使用。
                 let _ = reply.send(answer);
             }
             Command::GrowthExport {
@@ -1231,7 +1392,7 @@ fn serve(data_dir: &Path, inbox: &Receiver<Command>) {
                 reply,
             } => {
                 let answer = growth_export_of(data_dir, &mut open, world_id, &correlation_id);
-                // A dropped receiver means the caller gave up (timeout); the answer is unused.
+                // 接收端被丢弃意味着调用方已放弃（超时）；答案无人使用。
                 let _ = reply.send(answer);
             }
             Command::Advance {
@@ -1241,9 +1402,19 @@ fn serve(data_dir: &Path, inbox: &Receiver<Command>) {
                 reply,
             } => {
                 let answer = advance_of(data_dir, &mut open, world_id, ticks, &correlation_id);
-                // A dropped receiver means the caller gave up (timeout); the answer is unused,
-                // and the ticks it ran are still saved — a committed tick is a fact even when the
-                // caller stopped listening, and no tick is rolled back to match what was heard.
+                // 接收端被丢弃意味着调用方已放弃（超时）；答案无人使用，
+                // 而它跑过的那些 ticks 仍然被保存 —— 一个已提交的 tick 就是事实，即便调用方
+                // 早已不再听，也不会为了对齐听到的结果而回滚任何 tick。
+                let _ = reply.send(answer);
+            }
+            Command::PlayerInput {
+                world_id,
+                request,
+                correlation_id,
+                reply,
+            } => {
+                let answer =
+                    player_command_of(data_dir, &mut open, world_id, request, &correlation_id);
                 let _ = reply.send(answer);
             }
             Command::CreateWorld {
@@ -1276,19 +1447,18 @@ fn serve(data_dir: &Path, inbox: &Receiver<Command>) {
                 reply,
             } => {
                 let answer = ai_world_turn(&mut open, &candidates, data_dir, tick, max_contexts);
-                // A dropped receiver means the caller gave up (timeout); the answer is unused.
+                // 接收端被丢弃意味着调用方已放弃（超时）；答案无人使用。
                 let _ = reply.send(answer);
             }
         }
     }
-    // `open` drops here: the session and its index handle are released on this thread.
+    // `open` 在此 drop：会话及其索引句柄在这个线程上释放。
 }
 
-/// Submits the finished proposals, then reports the subjects this tick could ask about.
+/// 提交已完成的 proposal，然后报告这个 tick 可能问到的主题。
 ///
-/// Both halves need the session, which is why they happen together on this thread. With no
-/// world open there is nothing to submit to and nothing to ask about, so the answer is empty
-/// rather than an error: an idle app still gets a well-formed report.
+/// 两半都需要会话，所以它们在这个线程上一起发生。没有世界打开时既无可提交也无从询问，
+/// 于是答案为空而不是报错：一个闲置的应用仍然会得到一份格式良好的报告。
 fn ai_world_turn(
     open: &mut Option<OpenWorld>,
     candidates: &[NarratedCandidate],
@@ -1300,17 +1470,16 @@ fn ai_world_turn(
         return AiPumpAnswer::default();
     };
 
-    // Open the side channel lazily and only when this turn actually carries prose. A turn of
-    // fallbacks (the default mode, or a model that answered badly) creates no file at all,
-    // which is what keeps a non-narrative world byte-identical on disk as well as in state.
+    // 惰性打开副通道，且只在这一回合确实带着散文时。一回合全是兜底（默认模式，或回答得
+    // 很糟的模型）就根本不创建文件，这正是让一个非叙事世界在磁盘上和状态里都保持字节一致的
+    // 原因。
     let needs_store = candidates.iter().any(NarratedCandidate::has_text);
     if needs_store && current.narratives.is_none() {
         let path = world_paths(data_dir, current.world_id).narratives();
         match NarrativeStore::open(&path) {
             Ok(store) => current.narratives = Some(store),
-            // A side channel that cannot be opened must not stop the world from moving: the
-            // proposals are still submitted below, and every sentence is refused with
-            // `NARRATIVE_STORE_UNAVAILABLE` and reported to the caller.
+            // 打不开的副通道不能阻止世界前进：proposal 仍然会在下面被提交，而每一句话都会被
+            // 以 `NARRATIVE_STORE_UNAVAILABLE` 拒绝，并报告给调用方。
             Err(_) => current.narratives = None,
         }
     }
@@ -1328,16 +1497,16 @@ fn ai_world_turn(
     }
 }
 
-/// The one open session, with the world it belongs to.
+/// 那个唯一打开的会话，以及它所属的世界。
 #[derive(Debug)]
 struct OpenWorld {
     world_id: WorldId,
     session: WorldSession<SqliteSaveSink>,
-    /// The prose side channel for this world, opened on first narrating turn.
+    /// 这个世界的散文副通道，在第一次叙事回合时打开。
     narratives: Option<NarrativeStore>,
 }
 
-/// Reuses or replaces the open session, then projects the page.
+/// 复用或替换已打开的会话，然后投影这一页。
 fn project(
     data_dir: &Path,
     open: &mut Option<OpenWorld>,
@@ -1354,16 +1523,16 @@ fn project(
         ));
     };
 
-    // `projection_query_with_history` is the §5.3 entry point that lets the host's logged id
-    // and the UI's error id be the same string. Only `event_feed` can page past the live log,
-    // so only that view pays for opening the archive (JOB-0090).
+    // `projection_query_with_history` 是 §5.3 的入口，它让宿主打日志用的 id 和 UI 报错用的 id
+    // 是同一个字符串。只有 `event_feed` 能翻到活日志之前，所以只有那个视图会为打开归档付出
+    // 代价（JOB-0090）。
     let mut archive = if request.view == "event_feed" {
         open_event_archive(data_dir, current.world_id, correlation_id)?
     } else {
         None
     };
-    // The archive is read through the projection's narrow trait, not as an `ArchiveFile`:
-    // the projection layer must not learn about file formats, only about "older rows".
+    // 归档通过投影那个窄 trait 读取，而不是作为 `ArchiveFile`：投影层不该知道文件格式，
+    // 只知道「更早的行」。
     let history: Option<&mut (dyn crate::projection::EventHistory + 'static)> = archive
         .as_mut()
         .map(|open| open as &mut (dyn crate::projection::EventHistory + 'static));
@@ -1380,12 +1549,11 @@ fn project(
     })
 }
 
-/// Opens the world's archive so `event_feed` can page past the live log (JOB-0090).
+/// 打开世界的归档，好让 `event_feed` 能翻到活日志之前（JOB-0090）。
 ///
-/// The archive is optional by design: a world that never retained anything has no file, and
-/// that is not an error — it means the live log is the whole history. A file that exists but
-/// cannot be read *is* an error: the difference between "the history ends here" and "the
-/// history cannot be read" must not be swallowed, or the feed silently lies about the past.
+/// 归档按设计是可选的：一个从不保留任何东西的世界没有文件，而那不是错误 —— 它只意味着
+/// 活日志就是全部历史。存在却读不出来的文件*才*是错误：「历史到此为止」和「历史读不出来」
+/// 之间的区别不能被吞掉，否则这条流会对过去默默说谎。
 fn open_event_archive(
     data_dir: &Path,
     world_id: WorldId,
@@ -1401,11 +1569,10 @@ fn open_event_archive(
         )),
     }
 }
-/// Reuses or replaces the open session, then folds one layer's read model.
+/// 复用或替换已打开的会话，然后 fold 一个层的读模型。
 ///
-/// The layer name is validated before the world id on purpose: a typo in `layer` must not open
-/// a save file, let alone a whole session, before it is rejected. Both checks are cheap, but
-/// only the order decides whether the expensive one can be skipped.
+/// 层名先于 world id 校验是有意为之：一个写错的 `layer` 在被拒绝之前，不该打开存档文件，
+/// 更不该建起一个整会话。两个校验都很便宜，但只有顺序能决定贵的那个能不能被跳过。
 fn layer_view_of(
     data_dir: &Path,
     open: &mut Option<OpenWorld>,
@@ -1425,8 +1592,8 @@ fn layer_view_of(
     };
 
     Ok(LayerViewAnswer {
-        // The session, not the request, is the authority on which world is open: the reuse
-        // check above guarantees they agree, but the answer states which one it folded.
+        // 权威是会话而不是请求：上面的复用检查保证两者一致，但答案要说的正是「fold 的是
+        // 哪一个」。
         view: crate::layer_view::layer_view_dto(layer, current.world_id, current.session.world()),
         session: used,
     })
@@ -1461,7 +1628,36 @@ fn state_view_of(
     })
 }
 
-/// Reuses or replaces the open session, then reads one entity's history (JOB-0109).
+/// 复用或替换已打开的会话，然后读一屏天空（R37）。
+fn sky_view_of(
+    data_dir: &Path,
+    open: &mut Option<OpenWorld>,
+    world_id: WorldId,
+    correlation_id: &str,
+) -> Result<SkyViewAnswer, ApiError> {
+    let used = open_world(data_dir, open, world_id, correlation_id)?;
+
+    let Some(current) = open.as_ref() else {
+        return Err(ApiError::internal(
+            "the world session disappeared before the sky could be projected",
+            correlation_id,
+        ));
+    };
+
+    // 48 小时日之类的世界历在这里是显式失败，而不是截断成 24 小时：这不是参数错误，
+    // 而是这个世界的历法不支持节气/月相，所以走 internal 并把底层原因带出来。
+    let view = crate::sky::sky_view_dto(&current.world_id.to_hex(), current.session.world())
+        .map_err(|error| {
+            ApiError::internal(format!("sky projection failed: {error}"), correlation_id)
+        })?;
+
+    Ok(SkyViewAnswer {
+        view,
+        session: used,
+    })
+}
+
+/// 复用或替换已打开的会话，然后读一个实体这一生的履历（JOB-0109）。
 ///
 /// 实体 id 先于 world id 校验，理由与 [`state_view_of`] 相同：写错的 id 不该先把存档文件
 /// 打开、更不该先建一个整会话再被拒。实体是否存在只有进了世界才查得了，所以那条判断留到
@@ -1499,11 +1695,11 @@ fn entity_history_of(
     })
 }
 
-/// Reuses or replaces the open session, then writes that world's growth journal.
+/// 复用或替换已打开的会话，然后写那个世界的成长日志。
 ///
-/// The export reads the side channel through [`crate::growth::growth_export`], which decides
-/// "no side channel yet" itself: a world that never narrated gets an empty journal and the
-/// `narrative-store-missing` reason, not an error and not an empty `narrative.sqlite` left behind.
+/// 导出通过 [`crate::growth::growth_export`] 读取副通道，它自己判定「还没有副通道」：一个
+/// 从不叙事的世界会得到一份空日志和 `narrative-store-missing` 的理由，而不是一个错误，
+/// 也不会留下一个空的 `narrative.sqlite`。
 fn growth_export_of(
     data_dir: &Path,
     open: &mut Option<OpenWorld>,
@@ -1520,21 +1716,20 @@ fn growth_export_of(
     };
 
     Ok(GrowthExportAnswer {
-        // The session, not the request, is the authority on which world was exported.
+        // 权威是会话而不是请求，说的是导出的是哪一个世界。
         report: crate::growth::growth_export(data_dir, current.session.world(), current.world_id)?,
         session: used,
     })
 }
 
-/// Opens or reuses the session, then runs ticks on it and saves once.
+/// 打开或复用会话，然后在它上面跑 ticks 并保存一次。
 ///
-/// `current.session` must be `&mut`: this is the only place in the crate that hands the world
-/// thread's session a mutable borrow to move the clock with. Everything else reads
-/// [`OpenWorld::session`] through `&`.
+/// `current.session` 必须是 `&mut`：这是本 crate 里唯一一处给世界线程的会话一个可变借用、
+/// 用来移动时钟的地方。其它一切地方都通过 `&` 读 [`OpenWorld::session`]。
 ///
-/// A refused tick count returns before [`open_world`], so the request neither opens the save file
-/// nor touches the session that is already open — the world it named is untouched, which is what
-/// the atomicity test asserts by comparing ticks rather than by trusting this comment.
+/// 被拒绝的回合数在 [`open_world`] 之前就返回，所以请求既不会打开存档文件，也不会碰已经
+/// 打开的那个会话 —— 它点名的世界纹丝不动，而这正是原子性测试通过比较 ticks 而非相信本
+/// 注释所断言的东西。
 fn advance_of(
     data_dir: &Path,
     open: &mut Option<OpenWorld>,
@@ -1552,8 +1747,64 @@ fn advance_of(
         ));
     };
 
+    // 先把本会话的裁决与命令输入追加进日志，再推进并保存：两者都是“将被这次提交
+    // 落地”的旁证。写失败时世界不动；领先快照的尾巴由打开世界时的
+    // `load_committed(快照 tick)` 过滤。
+    crate::command::record_command_decisions(
+        world_paths(data_dir, world_id).root(),
+        &current.session,
+    )
+    .map_err(|error| {
+        ApiError::internal(
+            format!("世界没有推进：命令裁决台账没有写进去：{error}"),
+            correlation_id,
+        )
+    })?;
+    crate::command::record_command_history(
+        world_paths(data_dir, world_id).root(),
+        &current.session,
+    )
+    .map_err(|error| {
+        ApiError::internal(
+            format!("世界没有推进：命令输入日志没有写进去：{error}"),
+            correlation_id,
+        )
+    })?;
+
+    let result = crate::advance::advance_requested(&mut current.session, ticks, correlation_id)?;
+
     Ok(AdvanceAnswer {
-        report: crate::advance::advance_requested(&mut current.session, ticks, correlation_id)?,
+        report: result,
+        session: used,
+    })
+}
+
+/// 打开或复用会话，然后把一条玩家命令交给它排队（R31）。
+///
+/// 与 [`advance_of`] 共用同一份会话：命令排的队正是下一次推进要落地的队。这也是
+/// 命令队列不跨进程的原因 —— 它活在会话里，而不是存档里（OPEN-48）。
+fn player_command_of(
+    data_dir: &Path,
+    open: &mut Option<OpenWorld>,
+    world_id: WorldId,
+    request: crate::command::PlayerCommandRequest,
+    correlation_id: &str,
+) -> Result<PlayerCommandAnswer, ApiError> {
+    let used = open_world(data_dir, open, world_id, correlation_id)?;
+    let Some(current) = open.as_mut() else {
+        return Err(ApiError::internal(
+            "the world session disappeared before the command could be handed over",
+            correlation_id,
+        ));
+    };
+    let mut request = request;
+    request.world_id = world_id.to_hex();
+    Ok(PlayerCommandAnswer {
+        result: crate::command::submit_player_command(
+            &mut current.session,
+            &request,
+            correlation_id,
+        )?,
         session: used,
     })
 }
@@ -1711,12 +1962,11 @@ fn world_pack(
     };
     Ok((pack, label, origin.to_owned()))
 }
-/// Opens `world_id` on the world thread, or reuses the session that already holds it.
+/// 在世界线程上打开 `world_id`，或复用一个已经持有它的会话。
 ///
-/// Returns whether this was a reuse or an open, which the command logs: the single rule of
-/// the workspace is that at most one session exists, so a world change must drop the previous
-/// session *before* loading the next one — a failed load then leaves nothing open rather than
-/// leaving the old world alive under a request that asked for a different one.
+/// 返回这是一次复用还是一次打开，命令据此打日志：工作区的唯一规则是至多存在一个会话，
+/// 所以换世界必须在加载下一个*之前*丢掉上一个会话 —— 于是一次失败的加载会什么也不留，
+/// 而不是在一个要求另一个世界的请求之下让旧世界继续活着。
 fn open_world(
     data_dir: &Path,
     open: &mut Option<OpenWorld>,
@@ -1737,11 +1987,10 @@ fn open_world(
     Ok(SessionUse::Opened)
 }
 
-/// Validates the id the UI sent before touching the disk.
+/// 在碰磁盘之前校验 UI 发来的 id。
 ///
-/// `app-api` performs the same checks against a loaded state, but the caller must resolve the
-/// id to a directory first, so it cannot wait for the projection to speak. The wording
-/// mirrors the projection's own so a user sees one vocabulary for one mistake.
+/// `app-api` 会对着已加载的状态做同样的检查，但调用方必须先把 id 解析成一个目录，所以
+/// 它等不到投影开口。这里的措辞照搬投影自己的措辞，好让用户对同一个错误只看到一套说法。
 fn parse_world_id(text: &str, correlation_id: &str) -> Result<WorldId, ApiError> {
     if text.trim().is_empty() {
         return Err(ApiError::invalid_argument(
@@ -1757,11 +2006,10 @@ fn parse_world_id(text: &str, correlation_id: &str) -> Result<WorldId, ApiError>
     })
 }
 
-/// Opens the world a request named, distinguishing "no such world" from "broken world".
+/// 打开一个请求点名的世界，区分「没有这个世界」与「世界坏了」。
 ///
-/// A world id the catalog does not contain is the caller's mistake (`INVALID_ARGUMENT`: the
-/// UI is holding a stale list). Everything else — an unreadable index, a snapshot that does
-/// not decode — is `INTERNAL`, because no user action can fix it.
+/// 目录里没有的 world id 是调用方的错误（`INVALID_ARGUMENT`：UI 拿着一份过期的列表）。
+/// 其它一切 —— 读不出的索引、解码不了的快照 —— 都是 `INTERNAL`，因为没有哪个用户操作能修好它。
 fn open_requested_world(
     data_dir: &Path,
     world_id: WorldId,
@@ -1785,9 +2033,11 @@ fn open_requested_world(
 mod tests {
     use super::*;
     use crate::layer_view::{LayerView, REASON_UNKNOWN_LAYER};
-    use crate::test_support::{TempDataDir, load_world, seed_world};
-    use world_domain::{Revision, Tick};
+    use crate::test_support::{TempDataDir, load_world, seed_world, seed_world_with};
+    use world_domain::{BasisPoints, EntityId, EntityKind, Grams, Revision, Tick};
     use world_sim::projection::state_hash;
+    use world_sim::state::{Being, Location, Region};
+    use world_store::CommandLog;
 
     fn world(byte: u8) -> WorldId {
         WorldId::from_bytes([byte; 16])
@@ -1844,12 +2094,11 @@ mod tests {
         assert_eq!(workspace.data_dir(), None);
     }
 
-    /// A world change must drop the open session *before* it tries to open the next one.
+    /// 换世界必须在尝试打开下一个*之前*丢掉已打开的会话。
     ///
-    /// The ordering is observable through a switch that fails: if the previous session were
-    /// still open while the new world was being loaded, a failed load would leave it open,
-    /// and asking for the old world again would be a *reuse*. It has to be an open, because
-    /// "never hold two sessions" means the old one was already gone when the load failed.
+    /// 这个顺序可以通过一次失败的切换观察到：如果在加载新世界时上一个会话仍然开着，那么一次
+    /// 失败的加载会把它留在打开状态，再次请求旧世界就会是一次*复用*。它必须是一次打开，因为
+    /// 「永不持有两个会话」意味着加载失败时旧的已经没了。
     #[test]
     fn a_failed_world_change_leaves_no_session_open() {
         let data_dir = TempDataDir::new("workspace-drop-first");
@@ -1857,8 +2106,8 @@ mod tests {
         let broken = world(0x62);
         seed_world(data_dir.path(), first, "First", 3, 1);
 
-        // A catalog record whose save index exists but cannot be opened: the world is
-        // broken, not unknown, so the switch fails with INTERNAL after the drop.
+        // 一条目录记录，它的存档索引存在却打不开：这个世界是坏了而不是不存在，所以这次切换
+        // 在丢弃之后以 INTERNAL 失败。
         let broken_paths = world_paths(data_dir.path(), broken);
         std::fs::create_dir_all(broken_paths.root()).expect("create the broken world dir");
         std::fs::write(broken_paths.index(), b"not a database").expect("write the corrupt index");
@@ -1892,8 +2141,8 @@ mod tests {
 
     #[test]
     fn a_page_does_not_carry_the_world_state_across_the_channel() {
-        // The DTO that crosses the thread boundary is exactly §5.3's envelope: the world's
-        // own types (WorldState, SaveMeta) have no wire form here.
+        // 跨线程边界的 DTO 正是 §5.3 的封套：世界自己的类型（WorldState、SaveMeta）在这里
+        // 没有 wire 形态。
         let data_dir = TempDataDir::new("workspace-dto");
         let world_id = world(0x53);
         seed_world(data_dir.path(), world_id, "Envelope", 8, 4);
@@ -1915,7 +2164,7 @@ mod tests {
             .keys()
             .map(String::as_str)
             .collect();
-        // `serde_json::Map` sorts its keys by default, so compare as a set of names.
+        // `serde_json::Map` 默认对键排序，所以按名字集合来比较。
         fields.sort_unstable();
         let mut expected = vec![
             "world_id",
@@ -2039,9 +2288,8 @@ mod tests {
         );
     }
 
-    /// The acceptance criterion from the job: the workspace's page must be the same page
-    /// the §5.3 projection returns when called directly on the same state — for every view,
-    /// as a struct and on the wire.
+    /// 来自 job 的验收标准：工作区的页面，必须与 §5.3 投影在同一状态上被直接调用时返回的
+    /// 页面相同 —— 对每个视图，无论是结构体还是 wire 形态。
     #[test]
     fn projection_query_matches_app_api_on_the_same_state() {
         let data_dir = TempDataDir::new("workspace-parity");
@@ -2070,8 +2318,7 @@ mod tests {
         }
     }
 
-    /// Projecting is a read. If it advanced or saved the world, every page request would
-    /// silently change what the next one returns.
+    /// 投影是一次读。如果它推进或保存了世界，每次页面请求都会悄悄改变下一次返回的内容。
     #[test]
     fn projection_query_leaves_the_world_untouched() {
         let data_dir = TempDataDir::new("workspace-readonly");
@@ -2094,8 +2341,7 @@ mod tests {
             "the world state must be byte-identical after projecting"
         );
 
-        // A projection must not commit a save or advance time either: the catalog still
-        // reports the seeded tick and revision.
+        // 投影也不能提交存档或推进时间：目录仍然报告种子设置的 tick 和 revision。
         let catalog = crate::catalog::SaveIndexCatalog::open(data_dir.path(), "corr-readonly-list")
             .expect("catalog");
         let listed = crate::list_worlds(&catalog).expect("lists");
@@ -2107,9 +2353,9 @@ mod tests {
         assert_eq!(listed[0].tick, "30", "a projection must not advance time");
     }
 
-    /// The acceptance criterion for the layer read: what the world thread answers must be what
-    /// the layer's own entry point returns on the same state — for all six layers, as a struct
-    /// and on the wire. A drift here would mean the UI shows a different world than the fold.
+    /// 层读取的验收标准：世界线程作答的内容，必须与层自己的入口在同一状态上返回的内容相同
+    /// —— 对全部六个层，无论是结构体还是 wire 形态。这里一旦漂移，就意味着 UI 展示的世界
+    /// 与 fold 出来的世界不同。
     #[test]
     fn layer_view_matches_app_api_on_the_same_state() {
         let data_dir = TempDataDir::new("workspace-layer-parity");
@@ -2229,8 +2475,8 @@ mod tests {
         );
     }
 
-    /// A typo in `layer` is the caller's cheapest mistake and must be answered before a save is
-    /// opened: the unknown-layer verdict is the same whether or not the world exists.
+    /// `layer` 里的一个笔误是调用方最便宜的错误，必须在存档被打开之前就作答：无论那个世界
+    /// 是否存在，未知层的裁决都相同。
     #[test]
     fn an_unknown_layer_is_rejected_before_the_world_is_opened() {
         let data_dir = TempDataDir::new("workspace-layer-unknown");
@@ -2240,7 +2486,7 @@ mod tests {
             .layer_view(
                 data_dir.path(),
                 &LayerViewRequest {
-                    // Deliberately absent from disk as well: the layer must be what fails.
+                    // 也刻意让它在磁盘上不存在：失败的原因必须是这个层。
                     world_id: world(0x64).to_hex(),
                     layer: "politix".to_string(),
                 },
@@ -2259,8 +2505,7 @@ mod tests {
         assert_eq!(details["reason"], serde_json::json!(REASON_UNKNOWN_LAYER));
     }
 
-    /// A layer read is a read. If it advanced or saved the world, every later page would be
-    /// answering about a world the user never advanced.
+    /// 层读取是一次读。如果它推进或保存了世界，之后每一页都会在回答一个用户从未推进过的世界。
     #[test]
     fn layer_view_leaves_the_world_untouched() {
         let data_dir = TempDataDir::new("workspace-layer-readonly");
@@ -2340,7 +2585,7 @@ mod tests {
 
     #[test]
     fn reply_timeout_is_long_enough_to_be_a_failure_not_a_slow_page() {
-        // A projection is an in-memory read; anything near this bound is a broken machine.
+        // 投影是一次内存读取；任何接近这个上界的耗时都说明机器坏了。
         assert!(REPLY_TIMEOUT >= Duration::from_secs(5));
         assert_eq!(SessionUse::Reused.as_str(), "reused");
         assert_eq!(SessionUse::Opened.as_str(), "opened");
@@ -2348,7 +2593,7 @@ mod tests {
 
     #[test]
     fn tick_and_revision_helpers_agree_with_the_domain_types() {
-        // Guards the fixture: a wrong `Tick` would make every assertion above meaningless.
+        // 守住 fixture：一个错的 `Tick` 会让上面每条断言都失去意义。
         assert_eq!(Tick::new(42).to_string(), "42");
         assert_eq!(Revision::new(7).to_string(), "7");
     }
@@ -2555,5 +2800,272 @@ mod tests {
         };
         assert_eq!(leftovers, 0, "失败之后不该留下任何世界目录");
         workspace.stop();
+    }
+
+    fn order_request(
+        world_id: WorldId,
+        command_id: &str,
+        being: EntityId,
+    ) -> crate::command::PlayerCommandRequest {
+        crate::command::PlayerCommandRequest {
+            world_id: world_id.to_hex(),
+            command_id: command_id.to_owned(),
+            expected_revision: None,
+            kind: "order_being".to_owned(),
+            location: None,
+            region: None,
+            censorship_bp: None,
+            tax_bp: None,
+            being: Some(being.to_base32()),
+            amount: None,
+            intent: Some("forage".to_owned()),
+            field: None,
+            value: None,
+        }
+    }
+
+    fn seed_one_person_world(data_dir: &std::path::Path, world_id: WorldId) -> EntityId {
+        let region_id = EntityId::from_parts(EntityKind::Region, 1).expect("region id");
+        let location_id = EntityId::from_parts(EntityKind::Location, 1).expect("location id");
+        let being_id = EntityId::from_parts(EntityKind::Being, 1).expect("being id");
+        seed_world_with(data_dir, world_id, "Command Log", 0, 0, |state| {
+            state.physical.primary_planet =
+                Some(EntityId::from_parts(EntityKind::Planet, 1).expect("planet id"));
+            state.physical.regions.insert(
+                region_id,
+                Region {
+                    id: region_id,
+                    name: "Region".to_owned(),
+                    climate_code: 0,
+                    food_capacity: Grams::new(1_000_000),
+                    x: 0,
+                    y: 0,
+                },
+            );
+            state.physical.locations.insert(
+                location_id,
+                Location {
+                    id: location_id,
+                    region: region_id,
+                    name: "Site".to_owned(),
+                    food_stock: Grams::new(10_000),
+                    food_capacity: Grams::new(1_000_000),
+                    regen_per_tick: Grams::new(10),
+                },
+            );
+            state.society.beings.insert(
+                being_id,
+                Being {
+                    id: being_id,
+                    name: "A".to_owned(),
+                    location: location_id,
+                    hunger: BasisPoints::ZERO,
+                    energy: BasisPoints::HUNDRED_PERCENT,
+                    alive: true,
+                },
+            );
+        });
+        being_id
+    }
+
+    #[test]
+    fn advance_world_records_submitted_commands_before_the_advance() {
+        let data_dir = TempDataDir::new("workspace-command-log");
+        let world_id = world(0x71);
+        let being_id = seed_one_person_world(data_dir.path(), world_id);
+        let log = CommandLog::new(world_paths(data_dir.path(), world_id).root());
+
+        let mut workspace = Workspace::new();
+        let first = workspace
+            .submit_player_command(
+                data_dir.path(),
+                Some(&world_id.to_hex()),
+                order_request(world_id, "cmd-log-1", being_id),
+                "corr-command-log-1",
+            )
+            .expect("the command is queued");
+        assert!(first.result.accepted);
+        assert!(!log.exists(), "提交只排队，日志要等推进开始之前才写");
+
+        let retry = workspace
+            .submit_player_command(
+                data_dir.path(),
+                Some(&world_id.to_hex()),
+                order_request(world_id, "cmd-log-1", being_id),
+                "corr-command-log-2",
+            )
+            .expect("the same command id is idempotent");
+        assert_eq!(retry.result, first.result);
+
+        let advanced = workspace
+            .advance_world(
+                data_dir.path(),
+                Some(&world_id.to_hex()),
+                1,
+                "corr-command-log-3",
+            )
+            .expect("the queued command lands and saves");
+        assert_eq!(advanced.report.to_tick, "1");
+        let recorded = log.load().expect("the command log is readable");
+        assert_eq!(recorded.len(), 1);
+        assert_eq!(recorded[0].command_id().as_str(), "cmd-log-1");
+
+        // 没有新命令的推进不重复写：日志是输入历史，不是每 tick 的流水。
+        workspace
+            .advance_world(
+                data_dir.path(),
+                Some(&world_id.to_hex()),
+                1,
+                "corr-command-log-4",
+            )
+            .expect("a quiet tick still saves");
+        assert_eq!(log.load().expect("still readable").len(), 1);
+
+        // 被拒绝的命令也写 command.rejected，因此同样进日志。
+        let unknown = EntityId::from_parts(EntityKind::Being, 999).expect("unknown being id");
+        let rejected = workspace
+            .submit_player_command(
+                data_dir.path(),
+                Some(&world_id.to_hex()),
+                order_request(world_id, "cmd-log-2", unknown),
+                "corr-command-log-5",
+            )
+            .expect("a rejected command is still answered");
+        assert!(!rejected.result.accepted);
+        workspace
+            .advance_world(
+                data_dir.path(),
+                Some(&world_id.to_hex()),
+                1,
+                "corr-command-log-6",
+            )
+            .expect("the rejection is saved with the tick");
+        let recorded = log.load().expect("the log has both commands");
+        assert_eq!(recorded.len(), 2);
+        assert_eq!(recorded[1].command_id().as_str(), "cmd-log-2");
+        workspace.stop();
+    }
+
+    #[test]
+    fn advancing_a_world_without_commands_does_not_create_a_command_log() {
+        let data_dir = TempDataDir::new("workspace-command-log-empty");
+        let world_id = world(0x72);
+        seed_world(data_dir.path(), world_id, "No Commands", 0, 0);
+        let log = CommandLog::new(world_paths(data_dir.path(), world_id).root());
+
+        let mut workspace = Workspace::new();
+        workspace
+            .advance_world(
+                data_dir.path(),
+                Some(&world_id.to_hex()),
+                1,
+                "corr-command-log-empty",
+            )
+            .expect("a command-free world advances");
+        assert!(!log.exists(), "没有命令就不该造出空日志文件");
+        workspace.stop();
+    }
+
+    #[test]
+    fn a_command_log_write_failure_leaves_the_world_at_its_tick() {
+        let data_dir = TempDataDir::new("workspace-command-log-failure");
+        let world_id = world(0x73);
+        let being_id = seed_one_person_world(data_dir.path(), world_id);
+
+        let mut workspace = Workspace::new();
+        let submitted = workspace
+            .submit_player_command(
+                data_dir.path(),
+                Some(&world_id.to_hex()),
+                order_request(world_id, "cmd-log-failure", being_id),
+                "corr-command-log-failure-1",
+            )
+            .expect("the command is queued");
+        assert!(submitted.result.accepted);
+
+        // 把日志路径变成目录，`record_command_history` 的读取/追加必然失败。
+        let log_path = world_paths(data_dir.path(), world_id)
+            .root()
+            .join("inputs")
+            .join(world_store::COMMAND_LOG_FILE);
+        std::fs::create_dir_all(&log_path).expect("造一个不可写的日志路径");
+
+        let error = workspace
+            .advance_world(
+                data_dir.path(),
+                Some(&world_id.to_hex()),
+                1,
+                "corr-command-log-failure-2",
+            )
+            .expect_err("日志写不进去时推进必须失败");
+        assert!(
+            error.message.contains("世界没有推进"),
+            "错误必须说明世界没动：{}",
+            error.message
+        );
+
+        // 磁盘上的快照仍停在 tick 0；这条命令没有被保存。坏日志本身会拒绝打开，
+        // 先移走它，才能读到那份没被推进的存档。
+        std::fs::remove_dir_all(&log_path).expect("移走不可写的日志路径");
+        let session = crate::catalog::open_world_session(
+            data_dir.path(),
+            world_id,
+            "corr-command-log-failure-3",
+        )
+        .expect("世界仍能打开");
+        assert_eq!(session.tick(), Tick::new(0));
+        workspace.stop();
+    }
+
+    #[test]
+    fn reopening_a_world_returns_the_original_command_decision() {
+        let data_dir = TempDataDir::new("workspace-command-log-reopen");
+        let world_id = world(0x73);
+        let being_id = seed_one_person_world(data_dir.path(), world_id);
+        let request = order_request(world_id, "cmd-reopen-1", being_id);
+
+        let mut first = Workspace::new();
+        let accepted = first
+            .submit_player_command(
+                data_dir.path(),
+                Some(&world_id.to_hex()),
+                request.clone(),
+                "corr-command-reopen-1",
+            )
+            .expect("the first submission is queued");
+        assert!(accepted.result.accepted);
+        first
+            .advance_world(
+                data_dir.path(),
+                Some(&world_id.to_hex()),
+                1,
+                "corr-command-reopen-2",
+            )
+            .expect("the command lands and the decision log is written");
+        first.stop();
+
+        let decisions =
+            world_store::DecisionLog::new(world_paths(data_dir.path(), world_id).root())
+                .load()
+                .expect("the decision log is readable");
+        assert_eq!(decisions.len(), 1);
+        assert!(decisions[0].decision.is_accepted());
+
+        let mut second = Workspace::new();
+        let replayed = second
+            .submit_player_command(
+                data_dir.path(),
+                Some(&world_id.to_hex()),
+                request,
+                "corr-command-reopen-3",
+            )
+            .expect("a known id returns its original decision");
+        assert!(replayed.result.accepted);
+        assert_eq!(replayed.result.code, "ACCEPTED");
+        assert_eq!(
+            replayed.result.commands_applied, 0,
+            "返回原裁决不是一次新裁决"
+        );
+        second.stop();
     }
 }

@@ -1,11 +1,11 @@
-//! CAP-092: the four content skills, their permission gate, source attribution and bad-output
+//! CAP-092：四个内容技能、它们的权限闸门、来源归属与坏输出
 //! handling.
 //!
 //! The acceptance column for CAP-092 is "tool permissions, source attribution, bad output", and the
 //! tests are grouped by those three words. What is *not* tested here — because it does not exist in
-//! this crate — is a model call or a network fetch: `content_generation` returns a labelled
-//! deterministic placeholder and `research_assistant` relays sources its caller already collected.
-//! The verification record names that gap; the contract, the gate and the validation are complete.
+//! 本 crate——是一次模型调用或一次网络抓取：`content_generation` 返回带标签的
+//! 确定性占位，而 `research_assistant` 转发其调用方已经收集的来源。
+//! 验证记录点名了该缺口；契约、闸门与校验是完整的。
 
 use std::collections::BTreeSet;
 
@@ -18,12 +18,12 @@ use agent_runtime::{
 use agent_runtime::{CapabilityAuditLog, CapabilityGrant, ManifestErrorCode};
 use world_domain::Tick;
 
-/// A tick the tests use consistently.
+/// 测试统一使用的一个 tick。
 fn tick(value: u64) -> Tick {
     Tick::new(value)
 }
 
-/// A grant that lets every content skill work: scratch, asset read and the research host.
+/// 一份让每个内容技能都能工作的授予：scratch、资源读取与研究宿主。
 fn full_grant() -> CapabilityGrant {
     CapabilityGrant::deny_all()
         .allow_scope(FsScope::Scratch)
@@ -32,16 +32,16 @@ fn full_grant() -> CapabilityGrant {
         .expect("the research host is a valid host rule")
 }
 
-/// A runtime with [`full_grant`].
+/// 带 [`full_grant`] 的运行时。
 fn runtime() -> ContentRuntime {
     ContentRuntime::new(full_grant()).expect("the four skills register and declare")
 }
 
-/// The session id every test uses.
+/// 每个测试都使用的 session id。
 const SESSION: &str = "session-1";
 
 // ---------------------------------------------------------------------------------------------
-// The four skills exist and are registry tools
+// 四个技能存在且都是注册表工具
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -117,7 +117,7 @@ fn every_skill_declares_at_least_one_capability_so_every_call_is_audited() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Tool permission
+// 工具权限
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -154,7 +154,7 @@ fn a_deny_all_grant_refuses_every_skill_with_the_manifest_permission_code() {
     assert_eq!(runtime.audit().len(), 4, "four skills, one refusal each");
     assert_eq!(runtime.audit().count_denied(), 4);
     assert_eq!(runtime.audit().hash(), {
-        // The hash is a function of the events, so recomputing it from the same log agrees.
+        // 哈希是事件的函数，因此从同一日志重算会得到一致结果。
         runtime.audit().hash()
     });
 }
@@ -289,7 +289,7 @@ fn a_capability_error_maps_to_the_manifest_code_only_for_permission() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Running the skills
+// 运行这些技能
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -457,7 +457,7 @@ fn running_without_a_grant_fails_at_the_permission_step_not_at_the_tool() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Source attribution
+// 来源归属
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -547,8 +547,8 @@ fn a_source_origin_must_be_non_empty_bounded_and_control_free() {
 #[test]
 fn an_empty_source_list_is_marked_rather_than_refused() {
     // The design decision: validation *marks* an unsourced output, it does not reject it. A draft
-    // with no source is legitimate output for `content_generation`; the caller decides what to do
-    // with the mark. Refusing it here would make the marker unreachable.
+    // 没有来源对 `content_generation` 而言是合法输出；调用方决定如何处理
+    // 该标记。在此处拒绝它会让该标记不可达。
     let validated: ValidatedOutput = validate_output(
         ContentSkill::ContentGeneration,
         r#"{"text":"a draft","sources":[]}"#,
@@ -560,7 +560,7 @@ fn an_empty_source_list_is_marked_rather_than_refused() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Bad output
+// 坏输出
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -740,7 +740,7 @@ fn the_content_error_codes_are_closed_and_stable() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Continuity checking
+// 连续性检查
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -848,7 +848,7 @@ fn the_conflict_kind_codes_are_closed_and_stable() {
 
 #[test]
 fn a_continuity_report_is_bounded_to_the_conflict_ceiling() {
-    // Enough distinct one-character variants to exceed the ceiling.
+    // 足够多不同的单字符变体以超过上限。
     let mut incoming = String::new();
     let names = [
         "李明", "李铭", "李鸣", "李名", "李朋", "李盟", "李梦", "李蒙", "李萌", "李猛", "李孟",
@@ -866,13 +866,13 @@ fn a_continuity_report_is_bounded_to_the_conflict_ceiling() {
         report.len()
     );
 
-    // The tool output carries the same bound through validation.
+    // 工具输出经校验携带同样的上界。
     let _ = ConflictKind::ALL.len();
 }
 
 #[test]
 fn the_capability_audit_log_type_is_the_one_the_runtime_uses() {
-    // A compile-time statement that the runtime exposes the shared audit type, not a private copy.
+    // 一条编译期声明：运行时暴露的是共享审计类型，而不是私有副本。
     fn takes_log(_log: &CapabilityAuditLog) {}
     let runtime = runtime();
     takes_log(runtime.audit());

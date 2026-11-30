@@ -1,69 +1,63 @@
-//! The runtime: sessions, the gate chain every tool call passes, and the audit trace.
+//! 运行时：会话、每次工具调用都要穿过的门禁链，以及审计轨迹。
 //!
-//! # One door
+//! # 唯一入口
 //!
-//! `agent-runtime` is the only way an external agent reaches this world (contract §1). Every
-//! capability the agent has therefore reduces to [`AgentRuntime::call_tool`], which is why that
-//! one function carries all six non-negotiable rules from contract §4 and why it is written as
-//! an explicit, ordered gate chain rather than as a set of hooks.
+//! `agent-runtime` 是外部 agent 抵达这个世界的唯一途径（契约 §1）。因此 agent 拥有的每一项
+//! 能力都归结为 [`AgentRuntime::call_tool`]，这也正是这一函数承载契约 §4 全部六条不可协商
+//! 规则的原因，也是它被写成一条显式、有序的门禁链、而非一组钩子的原因。
 //!
-//! # The gate chain, in order
+//! # 门禁链，按顺序
 //!
-//! 1. **Session gate** — the session must exist and still be open. A closed session accepts
-//!    nothing: not messages, not approvals, not calls.
-//! 2. **Unknown tool** — the name must be in the [`ToolRegistry`]. That registry was validated
-//!    at startup, so this also guarantees a usable schema exists for the name.
-//! 3. **Size gate** — the raw argument text must be at most
-//!    [`MAX_INPUT_TEXT_BYTES`].
-//! 4. **Parse gate** — the text must be JSON at all; otherwise nothing can be validated.
-//! 5. **Untrusted-input gate** — no string over 8 KiB, no nesting deeper than 16 (rule 4).
-//! 6. **Schema gate** — the arguments must satisfy the tool's declared schema.
-//! 7. **Budget gate** — asked with a pure `would_exceed`, so a refused call consumes nothing
-//!    (rule 3).
-//! 8. **ACL gate** — default deny: a tool not explicitly allowed is `AclDenied` (rule 1).
-//! 9. **World-write gate** — a writing tool additionally needs the ACL's world-write
-//!    capability; without it the code is `WorldWriteForbidden`.
-//! 10. **Capability gate** — the capabilities the tool declared (network hosts, filesystem
-//!     scopes, process) must each be inside the host's [`CapabilityGrant`]; a declaration outside
-//!     it is refused. Every request is appended to the capability audit log, granted or refused,
-//!     which is why "the tool was allowed" and "the tool was refused" are both on the record.
-//!     A refusal is reported as `AclDenied` with the closed capability code in the reason
-//!     (`capability=<label> code=<code>`), because [`DenyCode`] is frozen at seven values; the
-//!     machine-readable code is the `code` field of the audit event, not that reason text.
-//! 11. **Approval gate** — a tool that needs approval needs one that (a) was granted through
-//!     this runtime, for this session, (b) names this tool, (c) is in effect at this tick, and
-//!     (d) still has quota. Expiry is `NotApproved` plus a separate `ApprovalExpired` event
-//!     (rule 2).
-//! 12. **Commit** — only now are budget and approval quota spent, the `ToolCalled` event
-//!     written, and the tool invoked.
+//! 1. **会话门禁** —— 会话必须存在且仍处于打开状态。已关闭的会话不接受任何东西：
+//!    不接受消息、不接受审批、不接受调用。
+//! 2. **未知工具** —— 名称必须存在于 [`ToolRegistry`] 中。该注册表在启动时已校验，
+//!    因此这一步也保证该名称存在可用的 schema。
+//! 3. **大小门禁** —— 原始参数文本不得超过
+//!    [`MAX_INPUT_TEXT_BYTES`]。
+//! 4. **解析门禁** —— 文本必须先是合法 JSON，否则什么都无法校验。
+//! 5. **不可信输入门禁** —— 不允许超过 8 KiB 的字符串，不允许嵌套深于 16（规则 4）。
+//! 6. **Schema 门禁** —— 参数必须满足工具声明的 schema。
+//! 7. **预算门禁** —— 以纯函数 `would_exceed` 询问，因此被拒绝的调用不消耗任何东西
+//!    （规则 3）。
+//! 8. **ACL 门禁** —— 默认拒绝：未被显式允许的工具即 `AclDenied`（规则 1）。
+//! 9. **世界写入门禁** —— 写入类工具还需要 ACL 的世界写入能力；
+//!    没有该能力则代码为 `WorldWriteForbidden`。
+//! 10. **能力门禁** —— 工具声明的能力（网络主机、文件系统作用域、进程）必须各自落在宿主的
+//!     [`CapabilityGrant`] 之内；落在范围之外的声明会被拒绝。每个请求无论获准还是被拒，都会
+//!     追加到能力审计日志，这正是“工具被允许”与“工具被拒绝”都留在记录中的原因。
+//!     拒绝以 `AclDenied` 上报，并在原因中带上闭合的能力代码
+//!     （`capability=<label> code=<code>`），因为 [`DenyCode`] 已冻结为七个值；
+//!     机器可读的代码是审计事件的 `code` 字段，而不是那段原因文本。
+//! 11. **审批门禁** —— 需要审批的工具，需要一个同时满足以下条件的审批：(a) 经由本运行时、
+//!     为本会话授予，(b) 指向本工具，(c) 在本 tick 生效，且 (d) 仍有配额。
+//!     过期即 `NotApproved`，外加一条单独的 `ApprovalExpired` 事件（规则 2）。
+//! 12. **提交** —— 只有到这时才消耗预算与审批配额、写入 `ToolCalled` 事件，
+//!     并调用工具。
 //!
-//! Two properties of that order are deliberate:
+//! 这个顺序有两个刻意为之的特性：
 //!
-//! * gates 1–9 only read state, and 7–11 are pure predicates. The one side effect among them is
-//!   the capability audit append, which records the decision instead of changing it. Nothing a
-//!   caller depends on is mutated before the commit: no budget is spent and no approval quota is
-//!   consumed, so a refusal leaves the session exactly as it was.
-//! * the budget is checked before the ACL and the approval. A session that has spent its budget
-//!   is refused for that reason whatever else it is allowed to do, which keeps the refusal
-//!   explainable: the operator sees "budget" and opens a new session instead of chasing a
-//!   permission problem that is not there.
+//! * 门禁 1–9 只读取状态，7–11 是纯谓词。它们之间唯一的副作用是
+//!   追加能力审计，那是记录决定而非改变决定。提交之前没有任何调用方依赖的东西
+//!   会被改动：不消耗预算，也不消耗审批配额，因此一次拒绝让会话保持原样。
+//! * 预算在 ACL 与审批之前检查。已经耗尽预算的会话，无论它还获准做什么，
+//!   都会因为这个原因被拒绝，这让拒绝易于解释：运维看到“预算”就去开一个新会话，
+//!   而不是去追一个并不存在的权限问题。
 //!
-//! # Every refusal is traced
+//! # 每次拒绝都有轨迹
 //!
-//! Rule 6: each denial appends exactly one `ToolDenied` event, and an expired approval appends
-//! `ApprovalExpired` immediately before it. [`AgentRuntime::trace_hash`] therefore changes on
-//! every refusal; the tests assert that rather than trusting it.
+//! 规则 6：每次拒绝恰好追加一条 `ToolDenied` 事件，过期的审批会在它之前紧接着追加
+//! `ApprovalExpired`。因此 [`AgentRuntime::trace_hash`] 在每次拒绝时都会变化；
+//! 测试对此作了断言，而不是凭空相信它。
 //!
-//! # Read-only policy (rule 5)
+//! # 只读策略（规则 5）
 //!
-//! The ACL and budget are queryable — [`AgentRuntime::acl`], [`AgentRuntime::budget_limits`] and
-//! [`AgentRuntime::budget`] hand out shared references only. `Acl` has no `&mut` mutator at all,
-//! and the only budget mutation is a `pub(crate)` reservation the gate chain performs after it
-//! has already approved the call. Nothing reachable from [`AgentTool`](crate::AgentTool) — which
-//! sees only a [`ToolContext`] — can touch either. That is what rule 5 needs
-//! from this slice: when a later slice adds a self-improvement loop, there is no write handle to
-//! widen, so "self-improvement cannot change permissions" stays a structural property instead of
-//! a review promise.
+//! ACL 与预算可查询 —— [`AgentRuntime::acl`]、[`AgentRuntime::budget_limits`] 和
+//! [`AgentRuntime::budget`] 只交出共享引用。`Acl` 完全没有 `&mut` 变更方法，
+//! 唯一的预算变更是一个 `pub(crate)` 预留，由门禁链在已经批准该调用之后执行。
+//! 从 [`AgentTool`](crate::AgentTool)（它只看得到一个 [`ToolContext`]）可达的任何东西都碰不到
+//! 这两者。这正是规则 5 对这一片的要求：当后续的某个切片加入自我改进循环时，
+//! 并不存在可被放宽的写入句柄，于是“自我改进无法改变权限”保持为一条结构性属性，
+//! 而不是一个评审时的承诺。
 
 use core::fmt;
 use std::collections::BTreeMap;
@@ -85,31 +79,30 @@ use crate::tool::{ToolContext, ToolOutput, ToolRegistry};
 use crate::trace::{TraceEvent, TraceKind, TraceLog};
 use crate::untrusted::{MAX_INPUT_TEXT_BYTES, check_value};
 
-/// How much of an untrusted tool name may appear in a trace detail.
+/// 不可信工具名在轨迹详情中最多可显示的长度。
 const MAX_REPORTED_TOOL_NAME: usize = 48;
 
-/// What the caller asks for: one tool call, with its arguments as the agent produced them.
+/// 调用方请求的内容：一次工具调用，参数为 agent 产生它们时的原样。
 ///
-/// The arguments stay raw JSON *text* rather than `serde_json::Value` so the runtime can bound
-/// the size of what it was handed before a parser touches it. Text becomes a `Value` only inside
-/// [`AgentRuntime::call_tool`], never in the session record: authoritative state is text, and
-/// `serde_json` is only the tool-input codec (contract §6).
+/// 参数保持为原始 JSON *文本*，而非 `serde_json::Value`，这样运行时可以在解析器触碰之前
+/// 先限定所收到内容的体积。文本只在 [`AgentRuntime::call_tool`] 内部转成 `Value`，
+/// 绝不在会话记录中转换：权威状态是文本，`serde_json` 只是工具输入的编解码器（契约 §6）。
 #[derive(Debug, Clone, Copy)]
 pub struct ToolRequest<'a> {
-    /// The tool name the agent asked for. Untrusted: it may be anything at all.
+    /// agent 请求的工具名。不可信：它可能是任何东西。
     pub tool: &'a str,
-    /// The arguments, as raw JSON text from the agent.
+    /// 参数，即来自 agent 的原始 JSON 文本。
     pub input_json: &'a str,
-    /// The approval the caller believes authorises this call.
+    /// 调用方认为可以授权本次调用的审批。
     ///
-    /// This is a *claim*, not a credential: the runtime honours it only if its ledger shows the
-    /// identical approval was granted through this runtime for this session. A model that writes
-    /// "already approved" into its own transcript cannot mint one.
+    /// 这是一个*声明*，而非凭证：只有当运行时的账本显示
+    /// 相同的审批是经由本运行时、为本会话授予时，它才会采信。一个把
+    /// “已批准”写进自己对话记录的模型，无法凭空造出一个审批。
     pub approval: Option<&'a Approval>,
 }
 
 impl<'a> ToolRequest<'a> {
-    /// A call claiming no approval.
+    /// 一次不声明任何审批的调用。
     #[must_use]
     pub const fn new(tool: &'a str, input_json: &'a str) -> Self {
         Self {
@@ -119,7 +112,7 @@ impl<'a> ToolRequest<'a> {
         }
     }
 
-    /// The same call, claiming `approval`.
+    /// 同一次调用，声明 `approval`。
     #[must_use]
     pub const fn with_approval(mut self, approval: &'a Approval) -> Self {
         self.approval = Some(approval);
@@ -127,43 +120,42 @@ impl<'a> ToolRequest<'a> {
     }
 }
 
-/// The result of one dispatched tool call.
+/// 一次已派发的工具调用的结果。
 ///
-/// A denial is a normal outcome, not a Rust error: the runtime is *expected* to refuse, and a
-/// caller matching on `Result` would end up conflating "the agent asked for something it may not
-/// have" with "this runtime is broken". [`ToolOutcome::decision`] renders the same distinction as
-/// the frozen [`Decision`] type.
+/// 拒绝是一种正常结果，而非 Rust 错误：运行时*本就应该*拒绝，如果一个调用方去匹配
+/// `Result`，就会把“agent 要了它不该有的东西”与“这个运行时坏了”混为一谈。
+/// [`ToolOutcome::decision`] 把同样的区分表达为冻结的 [`Decision`] 类型。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ToolOutcome {
-    /// The call passed every gate, ran, and produced output. That output is also appended to the
-    /// transcript as a `Tool` message.
+    /// 调用通过了每一道门禁、执行并产生了输出。该输出同时会作为一条 `Tool` 消息
+    /// 追加到对话记录中。
     Allowed {
-        /// What the tool returned.
+        /// 工具返回的内容。
         output: ToolOutput,
     },
-    /// The call was permitted and dispatched, but the tool itself failed. Budget and any
-    /// one-shot approval were spent: the call happened, it just did not succeed.
+    /// 调用被允许并已派发，但工具本身失败了。预算与任何一次性审批都已消耗：
+    /// 调用发生了，只是没有成功。
     Failed {
-        /// The tool's error.
+        /// 工具的错误。
         error: ToolError,
     },
-    /// The call was refused before reaching the tool. Nothing was consumed.
+    /// 调用在抵达工具之前就被拒绝。没有消耗任何东西。
     Denied {
-        /// Which rule refused it.
+        /// 是哪条规则拒绝了它。
         code: DenyCode,
-        /// A short explanation meant for an operator reading the trace.
+        /// 一段简短说明，供阅读轨迹的运维人员查看。
         reason: String,
     },
 }
 
 impl ToolOutcome {
-    /// Whether the call was permitted to reach the tool.
+    /// 该调用是否被允许抵达工具。
     #[must_use]
     pub const fn was_permitted(&self) -> bool {
         !matches!(self, Self::Denied { .. })
     }
 
-    /// The frozen [`Decision`] view of this outcome.
+    /// 此结果对应的冻结 [`Decision`] 视图。
     #[must_use]
     pub fn decision(&self) -> Decision {
         match self {
@@ -183,18 +175,18 @@ impl fmt::Display for ToolOutcome {
     }
 }
 
-/// Per-session state: the transcript, its budget, and its approvals.
+/// 每个会话的状态：对话记录、其预算，以及其审批。
 struct SessionState {
     session: AgentSession,
     budget: Budget,
     approvals: ApprovalLedger,
 }
 
-/// The agent boundary for one world.
+/// 一个世界的 agent 边界。
 ///
-/// Built once with a fixed policy (`acl`, budget limits, tool registry). It owns the sessions and
-/// the trace; the host passes the tick for every operation instead of the runtime reading a
-/// clock, so replaying a recorded sequence of ticks is deterministic.
+/// 以固定策略（`acl`、预算上限、工具注册表）构建一次。它拥有会话与
+/// 轨迹；每次操作都由宿主传入 tick，而不是由运行时去读时钟，
+/// 因此重放一段已记录的 tick 序列是确定性的。
 pub struct AgentRuntime {
     acl: Acl,
     budget_limits: Budget,
@@ -206,16 +198,15 @@ pub struct AgentRuntime {
 }
 
 impl AgentRuntime {
-    /// Build a runtime.
+    /// 构建一个运行时。
     ///
-    /// `budget` supplies the per-session limits; its `used_*` counters are ignored, because every
-    /// session starts with an unspent budget. A runtime built from the `Default`s — deny-all ACL,
-    /// empty registry — refuses everything, which is the intended resting state.
+    /// `budget` 提供每会话的上限；其 `used_*` 计数器会被忽略，因为每个会话都以未消耗的
+    /// 预算开始。用 `Default` 构建的运行时——全拒绝的 ACL、空注册表——拒绝一切，
+    /// 这正是它应有的静息状态。
     ///
-    /// The capability grant starts as [`CapabilityGrant::deny_all`], so a tool that declares any
-    /// capability is refused until the host installs a grant with
-    /// [`Self::with_capability_grant`]. That is the default-deny default: forgetting to grant is
-    /// a refusal, not a permission.
+    /// 能力授权初始为 [`CapabilityGrant::deny_all`]，因此声明了任何能力的工具都会被拒绝，
+    /// 直到宿主用 [`Self::with_capability_grant`] 装入一份授权。这就是默认拒绝的默认：
+    /// 忘记授权是一种拒绝，而不是一种许可。
     #[must_use]
     pub fn new(acl: Acl, budget: Budget, tools: ToolRegistry) -> Self {
         Self {
@@ -229,25 +220,23 @@ impl AgentRuntime {
         }
     }
 
-    /// Install the host's capability grant.
+    /// 装入宿主的能力授权。
     ///
-    /// A builder step rather than a setter: the grant is part of the policy the runtime was built
-    /// with, and after this call nothing reachable from a tool can move it (rule 5). Declarations
-    /// already recorded are re-adjudicated at the next call, so narrowing the grant here narrows
-    /// what those tools may do — there is no cached "was allowed once".
+    /// 这是一个构建器步骤而非 setter：授权是运行时构建时所用策略的一部分，调用之后，
+    /// 从工具可达的任何东西都无法移动它（规则 5）。已记录的声明会在下一次调用时重新裁决，
+    /// 因此在这里收窄授权，就会收窄那些工具可做的事——不存在“曾被允许过”的缓存。
     #[must_use]
     pub fn with_capability_grant(mut self, grant: CapabilityGrant) -> Self {
         self.capabilities = CapabilityRegistry::new(grant);
         self
     }
 
-    /// Record what a registered tool declares it needs.
+    /// 记录某个已注册工具声明它需要什么。
     ///
     /// # Errors
     ///
-    /// [`AgentError::InvalidToolSpec`] if `tool` is not registered. Declaring capabilities for a
-    /// tool that does not exist would put an entry in the audit log that no call can ever
-    /// produce, so it is refused at declaration time instead.
+    /// 若 `tool` 未注册，则返回 [`AgentError::InvalidToolSpec`]。为一个不存在的工具声明能力，
+    /// 会在审计日志里留下一条任何调用都无法产生的记录，所以这里在声明时就拒绝。
     pub fn declare_capabilities(
         &mut self,
         tool: &'static str,
@@ -263,73 +252,73 @@ impl AgentRuntime {
         Ok(())
     }
 
-    /// The capability declarations and the grant they are measured against. Read-only: rule 5.
+    /// 能力声明，以及用来衡量它们的授权。只读：规则 5。
     #[must_use]
     pub fn capabilities(&self) -> &CapabilityRegistry {
         &self.capabilities
     }
 
-    /// Every capability request audited so far, oldest first.
+    /// 迄今为止审计过的每个能力请求，最早的在前。
     #[must_use]
     pub fn capability_audit(&self) -> &[CapabilityAuditEvent] {
         self.capability_audit.events()
     }
 
-    /// The digest over the capability audit log.
+    /// 对能力审计日志的摘要。
     #[must_use]
     pub fn capability_audit_hash(&self) -> [u8; 32] {
         self.capability_audit.hash()
     }
 
-    /// The ACL in force. Read-only: rule 5.
+    /// 当前生效的 ACL。只读：规则 5。
     #[must_use]
     pub fn acl(&self) -> &Acl {
         &self.acl
     }
 
-    /// The budget every session starts with. Read-only: rule 5.
+    /// 每个会话开始时的预算。只读：规则 5。
     #[must_use]
     pub fn budget_limits(&self) -> &Budget {
         &self.budget_limits
     }
 
-    /// One session's budget counters, for an operator asking why a session is stuck.
+    /// 单个会话的预算计数器，供运维排查某会话为何卡住。
     #[must_use]
     pub fn budget(&self, session: &AgentSessionId) -> Option<&Budget> {
         self.sessions.get(session).map(|state| &state.budget)
     }
 
-    /// The registered tools, including their validated schemas.
+    /// 已注册的工具，包含其已校验的 schema。
     #[must_use]
     pub fn tools(&self) -> &ToolRegistry {
         &self.tools
     }
 
-    /// The audit trace, in order.
+    /// 按顺序排列的审计轨迹。
     #[must_use]
     pub fn trace(&self) -> &[TraceEvent] {
         self.trace.events()
     }
 
-    /// The digest over the audit trace.
+    /// 对审计轨迹的摘要。
     #[must_use]
     pub fn trace_hash(&self) -> [u8; 32] {
         self.trace.hash()
     }
 
-    /// One session's record, transcript included.
+    /// 单个会话的记录，包含对话记录。
     #[must_use]
     pub fn session(&self, id: &AgentSessionId) -> Option<&AgentSession> {
         self.sessions.get(id).map(|state| &state.session)
     }
 
-    /// How many sessions this runtime has ever opened.
+    /// 本运行时迄今打开过多少个会话。
     #[must_use]
     pub fn session_count(&self) -> usize {
         self.sessions.len()
     }
 
-    /// Whether a session exists and is still open.
+    /// 某个会话是否存在且仍处于打开状态。
     #[must_use]
     pub fn is_open(&self, id: &AgentSessionId) -> bool {
         self.sessions
@@ -337,13 +326,12 @@ impl AgentRuntime {
             .is_some_and(|state| !state.session.is_closed())
     }
 
-    /// Open a session with an unspent budget and an empty approval ledger.
+    /// 打开一个会话，带有未消耗的预算和空的审批账本。
     ///
     /// # Errors
     ///
-    /// [`AgentError::SessionAlreadyOpen`] if the id is already in use. Reusing an id after a
-    /// close is refused too: the trace of the first session would otherwise be indistinguishable
-    /// from the second's.
+    /// 若该 id 已被占用，则返回 [`AgentError::SessionAlreadyOpen`]。关闭之后复用同一个 id
+    /// 也会被拒绝：否则第一个会话的轨迹将无法与第二个区分。
     pub fn open_session(
         &mut self,
         id: AgentSessionId,
@@ -366,16 +354,16 @@ impl AgentRuntime {
         Ok(&self.sessions[&id].session)
     }
 
-    /// Append a message to a session's transcript.
+    /// 向会话的对话记录追加一条消息。
     ///
-    /// The host-facing entry point for `User` and `Assistant` messages; a tool's result is
-    /// appended by [`Self::call_tool`]. Both go through the same length check and the same
-    /// `MessageAppended` trace event, so the transcript and the trace cannot drift apart.
+    /// 这是面向宿主的入口，用于 `User` 与 `Assistant` 消息；工具的结果由
+    /// [`Self::call_tool`] 追加。两者都经过同样的长度检查和同一条
+    /// `MessageAppended` 轨迹事件，因此对话记录与轨迹不会彼此漂移。
     ///
     /// # Errors
     ///
-    /// [`AgentError::UnknownSession`], [`AgentError::SessionClosed`], or
-    /// [`AgentError::MessageTooLong`].
+    /// 返回 [`AgentError::UnknownSession`]、[`AgentError::SessionClosed`]，或
+    /// [`AgentError::MessageTooLong`]。
     pub fn append_message(
         &mut self,
         id: &AgentSessionId,
@@ -401,15 +389,15 @@ impl AgentRuntime {
         Ok(sequence)
     }
 
-    /// Grant an approval for a session.
+    /// 为一个会话授予审批。
     ///
-    /// The approval itself is built by the host — a UI click, a policy file — and handed here;
-    /// there is no path from the agent's text to this method. Granting is idempotent and never
-    /// re-arms a spent one-shot quota, so a replayed grant cannot hand out a second permission.
+    /// 审批本身由宿主构建——一次 UI 点击、一份策略文件——再交到这里；
+    /// 从 agent 的文本到本方法没有任何通路。授予是幂等的，且绝不会
+    /// 重新激活已消耗的一次性配额，因此重放的授予无法再发出第二个许可。
     ///
     /// # Errors
     ///
-    /// [`AgentError::UnknownSession`] or [`AgentError::SessionClosed`].
+    /// 返回 [`AgentError::UnknownSession`] 或 [`AgentError::SessionClosed`]。
     pub fn grant_approval(
         &mut self,
         id: &AgentSessionId,
@@ -434,12 +422,12 @@ impl AgentRuntime {
         Ok(())
     }
 
-    /// Close a session. Everything about it is revoked: later messages, approvals and calls are
-    /// refused, and its one-shot approvals can never be spent.
+    /// 关闭一个会话。与之相关的一切都被撤销：此后的消息、审批和调用都会被
+    /// 拒绝，它的一次性审批也永远无法被消耗。
     ///
     /// # Errors
     ///
-    /// [`AgentError::UnknownSession`], or [`AgentError::SessionClosed`] if it already was.
+    /// 返回 [`AgentError::UnknownSession`]，或若它本就已关闭则返回 [`AgentError::SessionClosed`]。
     pub fn close_session(&mut self, id: &AgentSessionId, tick: Tick) -> Result<(), AgentError> {
         {
             let state = self
@@ -456,13 +444,12 @@ impl AgentRuntime {
         Ok(())
     }
 
-    /// Read-only query: is this exact approval on record for a session?
+    /// 只读查询：这个确切的审批是否已在某个会话的记录中？
     ///
-    /// This answers "was this permission ever handed to the runtime", not "may this call
-    /// proceed" — expiry, world-write capability and one-shot consumption are still enforced by
-    /// [`Self::call_tool`]. Like [`Self::acl`] and [`Self::budget`] it takes `&self` and there is
-    /// no companion setter, so an agent-facing caller can inspect permissions but never widen
-    /// them (contract rule 5).
+    /// 它回答的是“这个许可是否曾被交给运行时”，而不是“本次调用是否可以继续” ——
+    /// 过期、世界写入能力和一次性消耗仍由 [`Self::call_tool`] 强制执行。
+    /// 与 [`Self::acl`] 和 [`Self::budget`] 一样，它接受 `&self` 且没有配套的 setter，
+    /// 因此面向 agent 的调用方可以查看权限，却永远无法放宽它们（契约规则 5）。
     #[must_use]
     pub fn is_approval_registered(&self, id: &AgentSessionId, approval: &Approval) -> bool {
         self.sessions
@@ -470,10 +457,10 @@ impl AgentRuntime {
             .is_some_and(|state| state.approvals.is_granted(approval))
     }
 
-    /// Dispatch one tool call through every gate.
+    /// 让一次工具调用穿过每一道门禁。
     ///
-    /// Returns a [`ToolOutcome`]: denials are values, and each one has appended exactly one
-    /// `ToolDenied` trace event. See the module docs for the chain and its order.
+    /// 返回一个 [`ToolOutcome`]：拒绝是值，每一次拒绝都恰好追加了一条
+    /// `ToolDenied` 轨迹事件。门禁链及其顺序见模块文档。
     pub fn call_tool(
         &mut self,
         id: &AgentSessionId,
@@ -482,7 +469,7 @@ impl AgentRuntime {
     ) -> ToolOutcome {
         let tool_name = shorten(request.tool, MAX_REPORTED_TOOL_NAME);
 
-        // 1. session gate
+        // 1. 会话门禁
         match self.sessions.get(id) {
             None => {
                 return self.deny(
@@ -505,7 +492,7 @@ impl AgentRuntime {
             Some(_) => {}
         }
 
-        // 2. unknown tool
+        // 2. 未知工具
         let Some(spec) = self.tools.spec(request.tool) else {
             return self.deny(
                 tick,
@@ -516,7 +503,7 @@ impl AgentRuntime {
             );
         };
 
-        // 3. size gate
+        // 3. 大小门禁
         if request.input_json.len() > MAX_INPUT_TEXT_BYTES {
             let reason = format!(
                 "input is {} bytes, over the {MAX_INPUT_TEXT_BYTES}-byte limit",
@@ -525,7 +512,7 @@ impl AgentRuntime {
             return self.deny(tick, id, &tool_name, DenyCode::UntrustedInput, reason);
         }
 
-        // 4. parse gate
+        // 4. 解析门禁
         let input: Value = match serde_json::from_str(request.input_json) {
             Ok(value) => value,
             Err(error) => {
@@ -537,13 +524,13 @@ impl AgentRuntime {
             }
         };
 
-        // 5. untrusted-input gate
+        // 5. 不可信输入门禁
         let untrusted_refusal = check_value(&input).err().map(|error| error.summary());
         if let Some(reason) = untrusted_refusal {
             return self.deny(tick, id, &tool_name, DenyCode::UntrustedInput, reason);
         }
 
-        // 6. schema gate
+        // 6. schema 门禁
         let schema_refusal = self
             .tools
             .schema(request.tool)
@@ -553,7 +540,7 @@ impl AgentRuntime {
             return self.deny(tick, id, &tool_name, DenyCode::SchemaInvalid, reason);
         }
 
-        // 7. budget gate — pure, so a refusal consumes nothing (rule 3)
+        // 7. 预算门禁 —— 纯函数，因此拒绝不消耗任何东西（规则 3）
         let budget_refusal = self.sessions.get(id).and_then(|state| {
             state.budget.would_exceed(spec.writes_world).then(|| {
                 format!(
@@ -569,7 +556,7 @@ impl AgentRuntime {
             return self.deny(tick, id, &tool_name, DenyCode::BudgetExceeded, reason);
         }
 
-        // 8. ACL gate — default deny (rule 1)
+        // 8. ACL 门禁 —— 默认拒绝（规则 1）
         if !self.acl.allows_tool(spec.name) {
             return self.deny(
                 tick,
@@ -580,7 +567,7 @@ impl AgentRuntime {
             );
         }
 
-        // 9. world-write capability gate
+        // 9. 世界写入能力门禁
         if spec.writes_world && !self.acl.allows_world_writes() {
             return self.deny(
                 tick,
@@ -591,9 +578,9 @@ impl AgentRuntime {
             );
         }
 
-        // 10. capability gate (CAP-094/CAP-095) — every request is audited, granted or refused.
-        // The audit is written for all outcomes *before* the refusal is returned, so a refusal
-        // cannot be recorded without the requests that produced it being on the record too.
+        // 10. 能力门禁（CAP-094/CAP-095）—— 每个请求无论获准还是被拒都会被审计。
+        // 审计会在返回拒绝之前针对所有结果写入，因此一条拒绝不可能
+        // 在产生它的那些请求未入记录的情况下被记录下来。
         let mut capability_refusal: Option<String> = None;
         for outcome in &self.capabilities.adjudicate(spec.name) {
             self.capability_audit.push(
@@ -617,7 +604,7 @@ impl AgentRuntime {
             return self.deny(tick, id, &tool_name, DenyCode::AclDenied, reason);
         }
 
-        // 11. approval gate (rule 2)
+        // 11. 审批门禁（规则 2）
         let mut granted: Option<Approval> = None;
         if spec.needs_approval() {
             let Some(claimed) = request.approval else {
@@ -702,13 +689,12 @@ impl AgentRuntime {
             }
         }
 
-        // 12. commit: spend budget, record the attempt, invoke the tool.
+        // 12. 提交：消耗预算，记录这次尝试，调用工具。
         if let Some(state) = self.sessions.get_mut(id) {
             state.budget.reserve(spec.writes_world);
         }
-        // The declared capabilities are named in the call record only when there are any, so the
-        // detail of a tool that declares nothing is byte-identical to what it was before this
-        // gate existed.
+        // 只有存在已声明能力时，调用记录才会列出它们，因此一个未声明任何能力的
+        // 工具的详情，与本门禁存在之前逐字节相同。
         let declared = self.capabilities.declared(spec.name);
         match declared {
             Some(set) if !set.is_empty() => self.trace.push(
@@ -733,8 +719,8 @@ impl AgentRuntime {
         let context = ToolContext::new(id, tick, granted.as_ref());
         let result = match self.tools.get(request.tool) {
             Some(tool) => tool.call(&input, &context),
-            // Unreachable: the same map was consulted at gate 2. Reported as a tool failure
-            // rather than a panic, because an unreachable panic here would abort the host.
+            // 不可达：同一张表在门禁 2 已查过。以工具失败而非 panic 的形式上报，
+            // 因为这里一旦发生不可达的 panic 会中止宿主。
             None => Err(ToolError::new(
                 "unknown_tool",
                 "tool disappeared from the registry",
@@ -763,10 +749,10 @@ impl AgentRuntime {
         }
     }
 
-    /// Record one refusal and return it.
+    /// 记录一次拒绝并返回它。
     ///
-    /// Every denial path goes through here, which is what makes rule 6 mechanical: there is no
-    /// way to return [`ToolOutcome::Denied`] without appending a `ToolDenied` event.
+    /// 每一条拒绝路径都经过这里，这正是规则 6 之所以机械可保的原因：
+    /// 不存在返回 [`ToolOutcome::Denied`] 而不追加 `ToolDenied` 事件的方式。
     fn deny(
         &mut self,
         tick: Tick,
@@ -807,7 +793,7 @@ impl fmt::Debug for AgentRuntime {
     }
 }
 
-/// Cut untrusted text down to something a log line can hold, on a character boundary.
+/// 在字符边界上把不可信文本裁剪到一行日志能容纳的长度。
 fn shorten(text: &str, max: usize) -> String {
     if text.len() <= max {
         return text.to_owned();
@@ -819,5 +805,5 @@ fn shorten(text: &str, max: usize) -> String {
     format!("{}...", &text[..cut])
 }
 
-// `MAX_MESSAGE_BYTES` is re-exported for tests that build an over-long message.
+// `MAX_MESSAGE_BYTES` 为构建超长消息的测试而重新导出。
 const _: usize = MAX_MESSAGE_BYTES;

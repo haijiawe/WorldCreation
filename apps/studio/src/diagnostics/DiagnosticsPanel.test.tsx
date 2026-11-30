@@ -1,23 +1,23 @@
 /**
- * Behaviour of the diagnostics panel (JOB-0030, CAP-114/115).
+ * 诊断面板的行为（JOB-0030，CAP-114/115）。
  *
- * The panel exists because a support conversation needs the counters, the last
- * failures and one local artifact — in text, on screen. So the assertions are
- * about what must not be smoothed over:
+ * 面板之所以存在，是因为一次支持对话需要计数器、最近的
+ * 失败以及一个本地产物——以文本形式，在屏幕上。所以断言针对的是
+ * 哪些东西不得被抹平：
  *
- *   1. every number shown is the number the IPC returned. A zero renders as `0`
- *      with an explanatory line, never as a hidden table or a plausible-looking
- *      sample, and the empty state hides the tables entirely;
- *   2. the ring is reversed for reading (newest first) while the wire stays
- *      oldest-first, so a support reader sees the latest failure at the top;
+ *   1. 每个展示的数字都是 IPC 返回的那个数字。零渲染成 `0`
+ *      并附一句说明，绝不作为一个隐藏的表格或一份看起来像真的
+ *      样例，空状态则完全隐藏表格；
+ *   2. 阅读时环形缓冲被反转（新的在前），而线上顺序仍保持
+ *      旧的在前，这样支持读者在顶部就看到最近一次失败；
  *   3. an unavailable sample shows 不可用, not a zero;
- *   4. the export button has exactly the three required states, and a new attempt
- *      clears the previous success;
- *   5. the footnote says data is local and contains no user prose.
+ *   4. 导出按钮恰好具备三种必需状态，并且新的尝试
+ *      会清除上一次的成功结果；
+ *   5. 脚注说明数据是本地的且不含用户散文。
  *
- * Every test injects a `DiagnosticsClient`; nothing mocks Tauri and nothing talks
- * to a real IPC bridge. Assertions use `textContent`/`toContain` rather than
- * jest-dom matchers, matching the rest of this suite.
+ * 每个测试都注入一个 `DiagnosticsClient`；没有东西 mock Tauri，也没有东西
+ * 连到真实的 IPC 桥。断言用 `textContent`/`toContain`，而不用
+ * jest-dom 匹配器，与本套件其余部分一致。
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -109,7 +109,7 @@ function exportReceipt(overrides: Partial<DiagnosticsExportReport> = {}): Diagno
   };
 }
 
-/** One ring row; the panel keys rows by position, so the code is enough. */
+/** 环形缓冲中的一行；面板按位置给行设 key，因此只给 code 就足够。 */
 function ringRow(code: string, message: string, correlation = 'studio-1'): RecentErrorRow {
   return { code, correlation_id: correlation, source: 'projection_query', message };
 }
@@ -122,7 +122,7 @@ describe('DiagnosticsPanel / ready state', () => {
 
     expect(screen.getByTestId('diagnostics-metric-projection.pages').textContent).toContain('12');
     expect(screen.getByTestId('diagnostics-metric-model.calls').textContent).toContain('3');
-    // A zero is rendered as zero, not hidden.
+    // 零被渲染成零，而不是被隐藏。
     expect(screen.getByTestId('diagnostics-metric-save.commits').textContent).toContain('0');
     expect(screen.getByTestId('diagnostics-operation-projection.query').textContent).toContain('9');
     expect(screen.queryByTestId('diagnostics-metrics-zero')).toBeNull();

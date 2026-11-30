@@ -1,0 +1,25 @@
+{
+  "total": 4065,
+  "pages": 9,
+  "matched": 2,
+  "rows": [
+    {
+      "kind": "being.died",
+      "place_id": "AJAAAAAAAAAAAAAAAAAAAAAAAE",
+      "place_name": "ice_cap site 2",
+      "sequence": "62702",
+      "subject_id": "AEAAAAAAAAAAAAAAAAAAAAAAAG",
+      "summary": "being.died by system:33",
+      "tick": "9984"
+    },
+    {
+      "kind": "being.died",
+      "place_id": "AJAAAAAAAAAAAAAAAAAAAAAAAI",
+      "place_name": "tropical_savanna site 2",
+      "sequence": "61803",
+      "subject_id": "AEAAAAAAAAAAAAAAAAAAAAAAAO",
+      "summary": "being.died by system:33",
+      "tick": "9840"
+    }
+  ]
+}

@@ -1741,6 +1741,7 @@ name = "world-hydro"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "serde_json",
  "world-domain",
 ]
 
@@ -1760,6 +1761,7 @@ name = "world-sim"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "fate-engine",
  "postcard",
  "serde",
  "serde_json",

@@ -1,72 +1,67 @@
-//! Conversations and streaming: the session state machine, the delta log, and the reconnect policy.
+//! 对话与流式传输：会话状态机、增量日志与重连策略。
 //!
-//! # What this module owns, and what it does not
+//! # 本模块负责什么，不负责什么
 //!
-//! CAP-100 spans a session store, a streaming API and a chat UI. None of that can live in an
-//! `io_free` crate, so this module owns exactly the part that is *pure judgement*:
+//! CAP-100 涵盖会话存储、流式 API 与聊天 UI。这些都无法放进一个 `io_free` 的 crate，
+//! 因此本模块只承担其中属于*纯判断*的那部分：
 //!
-//! * **the state machine** — which transitions are legal, and the guarantee that
-//!   [`Conversation::cancel`] reaches a terminal state from any state in a bounded number of steps,
-//!   every time it is called (cancellation is idempotent, not best-effort);
-//! * **the delta log** — sequence numbers are the contract. A stream that repeats a delta, skips
-//!   one, or arrives out of order is rejected with a closed code instead of being stitched together
-//!   and hoped over, and the accepted deltas keep enough order to rebuild the text exactly;
-//! * **resumption** — [`Conversation::resume_from`] answers "which deltas must be re-sent" for a
-//!   client that reconnects with the last sequence it acknowledged, and [`Conversation::deliver`]
-//!   deduplicates the re-sent ones;
-//! * **the reconnect policy** — [`ReconnectPolicy`] is a pure function from an attempt number to a
-//!   delay and a give-up decision. It reads no clock: the caller schedules the wait, because the
-//!   clock is IO and this crate is not allowed any.
+//! * **状态机** —— 哪些状态转移合法，以及保证 [`Conversation::cancel`] 从任意状态出发
+//!   都能在有限步内到达终态，且每次调用都如此（取消是幂等的，而非尽力而为）；
+//! * **增量日志** —— 序列号就是契约。一个流若重复了某条增量、跳过了某条、或乱序到达，
+//!   都会以封闭错误码拒绝，而不是拼接起来蒙混过去；被接受的增量保持足够的顺序，以便精确重建文本；
+//! * **恢复** —— [`Conversation::resume_from`] 回答“必须重发哪些增量”，供带着最后已确认序列号重连的
+//!   客户端使用，而 [`Conversation::deliver`] 会对重发的增量去重；
+//! * **重连策略** —— [`ReconnectPolicy`] 是从尝试次数到延迟与放弃决定的纯函数。
+//!   它不读时钟：等待由调用方安排，因为时钟属于 IO，而本 crate 不允许任何 IO。
 //!
-//! The transport (websocket framing, HTTP streaming, reconnection itself) is the missing layer, and
-//! `jobs/JOB-0028-import-session-and-content/verification.md` records it as such.
+//! 传输层（websocket 分帧、HTTP 流式传输、重连本身）是缺失的一层，
+//! `jobs/JOB-0028-import-session-and-content/verification.md` 已如实记录为缺失。
 //!
-//! # Why the delta log is a map
+//! # 为什么增量日志用映射存储
 //!
-//! Deltas are stored in a [`BTreeMap`] keyed by sequence, so rebuilding the partial text is a
-//! sorted walk rather than a replay of arrival order. That makes
-//! [`Conversation::rebuilt_partial_text`] independent of when things arrived, and makes a
-//! "duplicate plus out-of-order" stream produce the same text as a clean one.
+//! 增量存放在以序列号为键的 [`BTreeMap`] 中，因此重建部分文本是一次有序遍历，
+//! 而不是按到达顺序回放。这使得 [`Conversation::rebuilt_partial_text`] 与元素到达的先后无关，
+//! 也让“重复加乱序”的流产生与干净流一致的文本。
 
 use core::fmt;
 use std::collections::BTreeMap;
 
 use crate::message::{AgentRole, ToolCall};
 
-/// Largest accepted delta, in bytes.
+/// 允许的最长增量，单位为字节。
 pub const MAX_DELTA_BYTES: usize = 8 * 1024;
 
-/// Most deltas one conversation retains.
+/// 一个会话最多保留的增量条数。
 pub const MAX_DELTAS: usize = 4096;
 
-/// Most parts one [`ChatMessage`] may hold.
+/// 一条 [`ChatMessage`] 最多可持有的分段数。
 pub const MAX_PARTS_PER_MESSAGE: usize = 32;
 
-/// Largest accepted backoff factor.
+/// 允许的最大退避倍数。
 pub const MAX_BACKOFF_FACTOR: u32 = 16;
 
-/// Most reconnect attempts a policy may allow.
+/// 策略允许的最大重连尝试次数。
 pub const MAX_RECONNECT_ATTEMPTS: u32 = 32;
 
-/// Where a conversation is in its lifecycle.
+/// 会话在其生命周期中所处的位置。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ConversationState {
-    /// Created, not started.
+    /// 已创建，尚未开始。
     Idle,
-    /// Started and accepting deltas.
+    /// 已开始，正在接受增量。
     Running,
-    /// A cancellation was requested; the run is winding down.
+    /// 已请求取消；本轮运行正在收尾。
     Cancelling,
-    /// Cancelled. Terminal.
+    /// 已取消。终态。
     Cancelled,
-    /// Failed. Terminal.
+    /// 已失败。终态。
     Failed,
-    /// Finished normally. Terminal.
+    /// 正常结束。终态。
     Complete,
 }
 
 impl ConversationState {
-    /// Every variant, in declaration order.
+    /// 所有变体，按声明顺序。
     pub const ALL: [Self; 6] = [
         Self::Idle,
         Self::Running,
@@ -76,7 +71,7 @@ impl ConversationState {
         Self::Complete,
     ];
 
-    /// The stable lowercase name.
+    /// 稳定的小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -89,9 +84,9 @@ impl ConversationState {
         }
     }
 
-    /// Whether this state ends the conversation.
+    /// 该状态是否结束会话。
     ///
-    /// A terminal state never leaves: no delta is accepted and no transition applies.
+    /// 终态永不离开：不接受任何增量，也不适用任何状态转移。
     #[must_use]
     pub const fn is_terminal(self) -> bool {
         matches!(self, Self::Cancelled | Self::Failed | Self::Complete)
@@ -104,37 +99,37 @@ impl fmt::Display for ConversationState {
     }
 }
 
-/// Closed set of conversation and streaming failures.
+/// 会话与流式传输失败的封闭集合。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ChatErrorCode {
-    /// The transition is not legal from the current state.
+    /// 从当前状态出发，该转移不合法。
     InvalidTransition,
-    /// A delta arrived while the conversation was not running.
+    /// 会话未在运行时收到了一条增量。
     NotRunning,
-    /// A delta's sequence is below the expected one.
+    /// 某条增量的序列号低于预期值。
     DeltaOutOfOrder,
-    /// A delta's sequence is above the expected one.
+    /// 某条增量的序列号高于预期值。
     DeltaGap,
-    /// A delta's sequence was already accepted with the same text.
+    /// 某条增量的序列号已被接受，且文本相同。
     DeltaDuplicate,
-    /// A delta's sequence was already accepted with different text.
+    /// 某条增量的序列号已被接受，但文本不同。
     DeltaConflict,
-    /// A delta is larger than [`MAX_DELTA_BYTES`].
+    /// 某条增量大于 [`MAX_DELTA_BYTES`]。
     DeltaTooLarge,
-    /// The conversation already holds [`MAX_DELTAS`] deltas.
+    /// 会话已持有 [`MAX_DELTAS`] 条增量。
     TooManyDeltas,
-    /// An acknowledgement went backwards.
+    /// 确认回退了。
     AckOutOfOrder,
-    /// An acknowledgement named a delta that has not arrived.
+    /// 确认指向了一条尚未到达的增量。
     AckUnknownDelta,
-    /// A message already holds [`MAX_PARTS_PER_MESSAGE`] parts.
+    /// 消息已持有 [`MAX_PARTS_PER_MESSAGE`] 个分段。
     TooManyParts,
-    /// A reconnect policy parameter is out of range.
+    /// 重连策略的参数超出范围。
     InvalidPolicy,
 }
 
 impl ChatErrorCode {
-    /// Every variant, in declaration order.
+    /// 所有变体，按声明顺序。
     pub const ALL: [Self; 12] = [
         Self::InvalidTransition,
         Self::NotRunning,
@@ -150,7 +145,7 @@ impl ChatErrorCode {
         Self::InvalidPolicy,
     ];
 
-    /// The stable lowercase name.
+    /// 稳定的小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -176,7 +171,7 @@ impl fmt::Display for ChatErrorCode {
     }
 }
 
-/// One conversation or streaming failure, with a bounded detail.
+/// 一次会话或流式传输失败，附带长度受限的详情。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatError {
     code: ChatErrorCode,
@@ -184,10 +179,10 @@ pub struct ChatError {
 }
 
 impl ChatError {
-    /// Longest detail kept, in bytes.
+    /// 保留的详情最大长度，单位为字节。
     pub const MAX_DETAIL_BYTES: usize = 160;
 
-    /// Build an error, truncating the detail on a character boundary.
+    /// 构造一个错误，在字符边界上截断详情。
     #[must_use]
     pub fn new(code: ChatErrorCode, detail: impl Into<String>) -> Self {
         let detail = detail.into();
@@ -206,13 +201,13 @@ impl ChatError {
         Self { code, detail }
     }
 
-    /// The code.
+    /// 错误码。
     #[must_use]
     pub const fn code(&self) -> ChatErrorCode {
         self.code
     }
 
-    /// The detail.
+    /// 详情。
     #[must_use]
     pub fn detail(&self) -> &str {
         &self.detail
@@ -227,17 +222,17 @@ impl fmt::Display for ChatError {
 
 impl std::error::Error for ChatError {}
 
-/// What [`Conversation::deliver`] did with a delta.
+/// [`Conversation::deliver`] 对一条增量做了什么。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DeliveryOutcome {
-    /// The delta was new and is now part of the stream.
+    /// 该增量是新的，现已并入流中。
     Applied,
-    /// The delta was an exact repeat of one already stored; nothing changed.
+    /// 该增量与已存储的某条完全相同，没有任何改变。
     DuplicateIgnored,
 }
 
 impl DeliveryOutcome {
-    /// The stable lowercase name.
+    /// 稳定的小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -253,38 +248,36 @@ impl fmt::Display for DeliveryOutcome {
     }
 }
 
-/// A contiguous range of delta sequences that must be re-sent.
+/// 一段必须重发的连续增量序列区间。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ResumeRange {
-    /// First sequence to re-send (inclusive).
+    /// 要重发的第一个序列号（含）。
     pub from: u64,
-    /// Last sequence to re-send (inclusive).
+    /// 要重发的最后一个序列号（含）。
     pub to: u64,
 }
 
 impl ResumeRange {
-    /// How many deltas the range covers.
+    /// 该区间覆盖多少条增量。
     #[must_use]
     pub const fn len(&self) -> u64 {
         self.to.saturating_sub(self.from).saturating_add(1)
     }
 
-    /// Whether the range is empty (it never is when returned by [`Conversation::resume_from`], but
-    /// the check keeps callers total).
+    /// 区间是否为空（由 [`Conversation::resume_from`] 返回时永不为空，但这个检查让调用方保持完备）。
     #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.to < self.from
     }
 
-    /// Whether `seq` falls inside the range.
+    /// `seq` 是否落在区间内。
     #[must_use]
     pub const fn contains(&self, seq: u64) -> bool {
         seq >= self.from && seq <= self.to
     }
 }
 
-/// A conversation's streaming state: the deltas accepted so far and how far the client has
-/// acknowledged them.
+/// 一个会话的流式状态：目前已接受的增量，以及客户端已确认到何处。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Conversation {
     state: Option<ConversationState>,
@@ -295,7 +288,7 @@ pub struct Conversation {
 }
 
 impl Conversation {
-    /// A new conversation in [`ConversationState::Idle`].
+    /// 一个处于 [`ConversationState::Idle`] 的新会话。
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -307,35 +300,35 @@ impl Conversation {
         }
     }
 
-    /// The current state.
+    /// 当前状态。
     #[must_use]
     pub fn state(&self) -> ConversationState {
         self.state.unwrap_or(ConversationState::Idle)
     }
 
-    /// Whether the conversation has ended.
+    /// 会话是否已结束。
     #[must_use]
     pub fn is_terminal(&self) -> bool {
         self.state().is_terminal()
     }
 
-    /// Why the conversation failed, if it did.
+    /// 会话失败的原因（若失败过）。
     #[must_use]
     pub fn failure_reason(&self) -> Option<&str> {
         self.failure.as_deref()
     }
 
-    /// The transition this conversation is in, as a stable string.
+    /// 会话当前所处的转移，以稳定字符串表示。
     #[must_use]
     pub fn state_str(&self) -> &'static str {
         self.state().as_str()
     }
 
-    /// Move from [`ConversationState::Idle`] to [`ConversationState::Running`].
+    /// 从 [`ConversationState::Idle`] 转移到 [`ConversationState::Running`]。
     ///
     /// # Errors
     ///
-    /// [`ChatErrorCode::InvalidTransition`] from any state but `Idle`.
+    /// 从除 `Idle` 之外的任意状态返回 [`ChatErrorCode::InvalidTransition`]。
     pub fn start(&mut self) -> Result<(), ChatError> {
         if self.state() != ConversationState::Idle {
             return Err(ChatError::new(
@@ -347,14 +340,14 @@ impl Conversation {
         Ok(())
     }
 
-    /// Ask a running conversation to cancel: `Running` (or `Idle`) becomes `Cancelling`.
+    /// 请求一个运行中的会话取消：`Running`（或 `Idle`）变为 `Cancelling`。
     ///
-    /// This is the cooperative half. The guarantee that the conversation actually ends belongs to
-    /// [`Self::cancel`], which is the one a UI's cancel button should call.
+    /// 这只是协作式的一半。会话真正结束的保证属于 [`Self::cancel`]，
+    /// UI 的取消按钮应当调用它。
     ///
     /// # Errors
     ///
-    /// [`ChatErrorCode::InvalidTransition`] when the conversation is already terminal.
+    /// 会话已处于终态时返回 [`ChatErrorCode::InvalidTransition`]。
     pub fn request_cancel(&mut self) -> Result<(), ChatError> {
         match self.state() {
             ConversationState::Idle | ConversationState::Running => {
@@ -371,12 +364,11 @@ impl Conversation {
         }
     }
 
-    /// Cancel, from any state, in one step.
+    /// 一步从任意状态取消。
     ///
-    /// Returns `true` when this call performed the transition and `false` when the conversation was
-    /// already terminal — so the second call is a no-op that still reports "not terminal any more".
-    /// A terminal state is reached from every non-terminal state, which is the property the tests
-    /// assert by enumerating [`ConversationState::ALL`].
+    /// 本次调用执行了转移时返回 `true`，会话已是终态时返回 `false`——因此第二次调用是空操作，
+    /// 但仍会报告“已不再是终态之前的状态”。从每个非终态都能到达终态，这正是测试通过
+    /// 枚举 [`ConversationState::ALL`] 所断言的性质。
     pub fn cancel(&mut self) -> bool {
         if self.is_terminal() {
             return false;
@@ -386,11 +378,11 @@ impl Conversation {
         true
     }
 
-    /// Finish a running conversation normally.
+    /// 正常结束一个运行中的会话。
     ///
     /// # Errors
     ///
-    /// [`ChatErrorCode::InvalidTransition`] unless the conversation is [`ConversationState::Running`].
+    /// 除非会话处于 [`ConversationState::Running`]，否则返回 [`ChatErrorCode::InvalidTransition`]。
     pub fn finish(&mut self) -> Result<(), ChatError> {
         if self.state() != ConversationState::Running {
             return Err(ChatError::new(
@@ -402,11 +394,11 @@ impl Conversation {
         Ok(())
     }
 
-    /// Fail a conversation, recording why.
+    /// 使会话失败，并记录原因。
     ///
     /// # Errors
     ///
-    /// [`ChatErrorCode::InvalidTransition`] when the conversation is already terminal.
+    /// 会话已处于终态时返回 [`ChatErrorCode::InvalidTransition`]。
     pub fn fail(&mut self, reason: impl Into<String>) -> Result<(), ChatError> {
         if self.is_terminal() {
             return Err(ChatError::new(
@@ -419,19 +411,19 @@ impl Conversation {
         Ok(())
     }
 
-    /// Append a delta that must be exactly the next expected sequence.
+    /// 追加一条必须恰好是下一个预期序列号的增量。
     ///
-    /// Strict on purpose: the streaming contract is that sequences are contiguous from zero, so a
-    /// gap is a transport bug the caller must resolve by resuming rather than by guessing.
+    /// 有意从严：流式契约要求序列号从零开始连续，因此出现缺口意味着传输层的 bug，
+    /// 调用方必须通过恢复来解决，而不是靠猜测。
     ///
     /// # Errors
     ///
-    /// * [`ChatErrorCode::NotRunning`] outside [`ConversationState::Running`];
-    /// * [`ChatErrorCode::DeltaTooLarge`] past [`MAX_DELTA_BYTES`];
-    /// * [`ChatErrorCode::TooManyDeltas`] past [`MAX_DELTAS`];
-    /// * [`ChatErrorCode::DeltaDuplicate`] when `seq` is already stored;
-    /// * [`ChatErrorCode::DeltaOutOfOrder`] when `seq` is below the expected sequence;
-    /// * [`ChatErrorCode::DeltaGap`] when `seq` is above it.
+    /// * 不在 [`ConversationState::Running`] 时返回 [`ChatErrorCode::NotRunning`]；
+    /// * 超过 [`MAX_DELTA_BYTES`] 时返回 [`ChatErrorCode::DeltaTooLarge`]；
+    /// * 超过 [`MAX_DELTAS`] 时返回 [`ChatErrorCode::TooManyDeltas`]；
+    /// * `seq` 已被存储时返回 [`ChatErrorCode::DeltaDuplicate`]；
+    /// * `seq` 低于预期序列号时返回 [`ChatErrorCode::DeltaOutOfOrder`]；
+    /// * `seq` 高于预期序列号时返回 [`ChatErrorCode::DeltaGap`]。
     pub fn append_delta(&mut self, seq: u64, text: impl Into<String>) -> Result<(), ChatError> {
         let text = text.into();
         self.check_delta(seq, &text)?;
@@ -440,17 +432,16 @@ impl Conversation {
         Ok(())
     }
 
-    /// Deliver a delta, tolerating an exact repeat.
+    /// 投递一条增量，容忍完全重复的情况。
     ///
-    /// This is what a reconnecting transport calls: after [`Self::resume_from`] the client re-sends
-    /// deltas the server already has, and those must be ignored rather than treated as duplicates.
-    /// A repeat with *different* text is not tolerated — that is two different streams and is
-    /// reported as [`ChatErrorCode::DeltaConflict`].
+    /// 重连的传输层会调用它：在 [`Self::resume_from`] 之后，客户端会重发服务器已有的增量，
+    /// 这些增量必须被忽略，而不能当作重复处理。文本*不同*的重复则不被容忍——
+    /// 那意味着两个不同的流，会返回 [`ChatErrorCode::DeltaConflict`]。
     ///
     /// # Errors
     ///
-    /// As [`Self::append_delta`], except that a repeat of stored text yields
-    /// [`DeliveryOutcome::DuplicateIgnored`] instead of an error.
+    /// 与 [`Self::append_delta`] 相同，只是重复的已存文本会返回
+    /// [`DeliveryOutcome::DuplicateIgnored`] 而非错误。
     pub fn deliver(
         &mut self,
         seq: u64,
@@ -472,7 +463,7 @@ impl Conversation {
         Ok(DeliveryOutcome::Applied)
     }
 
-    /// Validate a delta without storing it.
+    /// 校验一条增量但不存储它。
     fn check_delta(&self, seq: u64, text: &str) -> Result<(), ChatError> {
         if self.state() != ConversationState::Running {
             return Err(ChatError::new(
@@ -513,12 +504,12 @@ impl Conversation {
         Ok(())
     }
 
-    /// Acknowledge that the client has everything up to `seq`.
+    /// 确认客户端已拥有直到 `seq` 的全部内容。
     ///
     /// # Errors
     ///
-    /// * [`ChatErrorCode::AckUnknownDelta`] when `seq` has not arrived;
-    /// * [`ChatErrorCode::AckOutOfOrder`] when it is below an acknowledgement already made.
+    /// * `seq` 尚未到达时返回 [`ChatErrorCode::AckUnknownDelta`]；
+    /// * `seq` 低于此前已做出的确认时返回 [`ChatErrorCode::AckOutOfOrder`]。
     pub fn ack(&mut self, seq: u64) -> Result<(), ChatError> {
         if seq >= self.next_seq {
             return Err(ChatError::new(
@@ -538,16 +529,16 @@ impl Conversation {
         Ok(())
     }
 
-    /// The highest acknowledged sequence, if any.
+    /// 已确认的最高序列号（若有）。
     #[must_use]
     pub fn acked_seq(&self) -> Option<u64> {
         self.acked
     }
 
-    /// The deltas a reconnecting client must be sent again: everything after `last_ack_seq`.
+    /// 重连客户端必须重新接收的增量：`last_ack_seq` 之后的所有内容。
     ///
-    /// Returns `None` when nothing is outstanding. Deltas are re-sent in sequence order, as one
-    /// contiguous range — the accepted set is contiguous by construction, so no holes need naming.
+    /// 没有待发内容时返回 `None`。增量按序列号顺序作为一个连续区间重发——
+    /// 已接受的集合在构造上就是连续的，因此无需命名任何空洞。
     #[must_use]
     pub fn resume_from(&self, last_ack_seq: u64) -> Option<ResumeRange> {
         let from = self
@@ -562,34 +553,34 @@ impl Conversation {
         Some(ResumeRange { from, to })
     }
 
-    /// How many deltas are stored.
+    /// 存储了多少条增量。
     #[must_use]
     pub fn delta_count(&self) -> usize {
         self.deltas.len()
     }
 
-    /// The next sequence [`Self::append_delta`] will accept.
+    /// [`Self::append_delta`] 接下来将接受的序列号。
     #[must_use]
     pub const fn expected_seq(&self) -> u64 {
         self.next_seq
     }
 
-    /// One stored delta's text.
+    /// 某条已存储增量的文本。
     #[must_use]
     pub fn delta(&self, seq: u64) -> Option<&str> {
         self.deltas.get(&seq).map(String::as_str)
     }
 
-    /// The text built by appending deltas in sequence order.
+    /// 按序列号顺序拼接增量得到的文本。
     #[must_use]
     pub fn partial_text(&self) -> String {
         self.rebuilt_partial_text()
     }
 
-    /// The text rebuilt from the stored map, ignoring arrival order.
+    /// 从已存储的映射重建的文本，忽略到达顺序。
     ///
-    /// Equal to [`Self::partial_text`] by construction; the pair exists so a test can assert that a
-    /// duplicate-plus-out-of-order stream converges on the same text as a clean one.
+    /// 在构造上等于 [`Self::partial_text`]；保留这一对是为了让测试能断言：
+    /// “重复加乱序”的流会收敛到与干净流相同的文本。
     #[must_use]
     pub fn rebuilt_partial_text(&self) -> String {
         let mut text = String::new();
@@ -600,11 +591,10 @@ impl Conversation {
     }
 }
 
-/// Pure reconnect backoff: attempt number in, delay and give-up decision out.
+/// 纯重连退避：输入尝试次数，输出延迟与放弃决定。
 ///
-/// The policy reads no clock and sleeps nowhere. A host asks for [`Self::backoff`] and schedules the
-/// wait itself, which keeps this crate IO-free and makes the sequence of delays reproducible in a
-/// test.
+/// 该策略不读时钟、不在任何地方休眠。宿主向 [`Self::backoff`] 询问并将等待自行安排，
+/// 这使本 crate 保持无 IO，也让延迟序列在测试中可复现。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReconnectPolicy {
     base_ticks: u64,
@@ -614,12 +604,12 @@ pub struct ReconnectPolicy {
 }
 
 impl ReconnectPolicy {
-    /// Build a policy.
+    /// 构造一个策略。
     ///
     /// # Errors
     ///
-    /// [`ChatErrorCode::InvalidPolicy`] when `base_ticks` is zero, `factor` is outside `2..=16`,
-    /// `max_ticks` is below `base_ticks`, or `max_attempts` is outside `1..=32`.
+    /// 当 `base_ticks` 为零、`factor` 超出 `2..=16`、`max_ticks` 低于 `base_ticks`，
+    /// 或 `max_attempts` 超出 `1..=32` 时返回 [`ChatErrorCode::InvalidPolicy`]。
     pub fn new(
         base_ticks: u64,
         factor: u32,
@@ -658,34 +648,34 @@ impl ReconnectPolicy {
         })
     }
 
-    /// The base delay.
+    /// 基础延迟。
     #[must_use]
     pub const fn base_ticks(&self) -> u64 {
         self.base_ticks
     }
 
-    /// The multiplier.
+    /// 倍数。
     #[must_use]
     pub const fn factor(&self) -> u32 {
         self.factor
     }
 
-    /// The delay ceiling.
+    /// 延迟上限。
     #[must_use]
     pub const fn max_ticks(&self) -> u64 {
         self.max_ticks
     }
 
-    /// The attempt ceiling.
+    /// 尝试次数上限。
     #[must_use]
     pub const fn max_attempts(&self) -> u32 {
         self.max_attempts
     }
 
-    /// The delay for `attempt` (zero-based), capped at [`Self::max_ticks`].
+    /// `attempt`（从零开始）对应的延迟，封顶于 [`Self::max_ticks`]。
     ///
-    /// Exponential with a saturating multiply, so a large attempt cannot overflow into a short
-    /// delay — it saturates at the ceiling and stays there.
+    /// 采用饱和乘法的指数增长，因此很大的尝试次数不会溢出成很短的延迟——
+    /// 它会在上限处饱和并保持在那里。
     #[must_use]
     pub fn delay_ticks(&self, attempt: u32) -> u64 {
         let mut delay = self.base_ticks;
@@ -700,7 +690,7 @@ impl ReconnectPolicy {
         delay.min(self.max_ticks)
     }
 
-    /// Whether `attempt` is the last one allowed.
+    /// `attempt` 是否为允许的最后一次尝试。
     #[must_use]
     pub const fn should_give_up(&self, attempt: u32) -> bool {
         attempt >= self.max_attempts
@@ -718,39 +708,39 @@ impl Default for ReconnectPolicy {
     }
 }
 
-/// What a reconnect attempt should do.
+/// 一次重连尝试应当做什么。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Backoff {
-    /// How long to wait before this attempt.
+    /// 本次尝试前等待多久。
     pub delay_ticks: u64,
-    /// Whether the caller should stop retrying instead.
+    /// 调用方是否应改为停止重试。
     pub should_give_up: bool,
 }
 
-/// One piece of a message.
+/// 消息的一个分段。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Part {
-    /// Assistant or user prose.
+    /// 助手或用户的散文文本。
     Text {
-        /// The prose.
+        /// 文本内容。
         text: String,
     },
-    /// A tool invocation the model asked for.
+    /// 模型请求的一次工具调用。
     ToolCall {
-        /// The call.
+        /// 该调用。
         call: ToolCall,
     },
-    /// The result of a tool invocation.
+    /// 一次工具调用的结果。
     ToolResult {
-        /// Which call this answers.
+        /// 该结果回应的是哪次调用。
         call_id: String,
-        /// The result text.
+        /// 结果文本。
         text: String,
     },
 }
 
 impl Part {
-    /// The stable part name, used in traces and tests.
+    /// 稳定的分段名称，用于追踪与测试。
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
@@ -761,18 +751,18 @@ impl Part {
     }
 }
 
-/// One message, as an ordered list of parts.
+/// 一条消息，由有序的分段列表构成。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatMessage {
-    /// Who spoke.
+    /// 谁在说话。
     pub role: AgentRole,
-    /// The parts, in order. Order is part of the identity: two messages with the same parts in a
-    /// different order are different messages, which is what makes replay comparable.
+    /// 有序的分段。顺序是身份的一部分：两个分段相同但顺序不同的消息是不同的消息，
+    /// 这使回放具备可比性。
     pub parts: Vec<Part>,
 }
 
 impl ChatMessage {
-    /// An empty message from `role`.
+    /// 一条来自 `role` 的空消息。
     #[must_use]
     pub fn new(role: AgentRole) -> Self {
         Self {
@@ -781,11 +771,11 @@ impl ChatMessage {
         }
     }
 
-    /// Append one part.
+    /// 追加一个分段。
     ///
     /// # Errors
     ///
-    /// [`ChatErrorCode::TooManyParts`] past [`MAX_PARTS_PER_MESSAGE`].
+    /// 超过 [`MAX_PARTS_PER_MESSAGE`] 时返回 [`ChatErrorCode::TooManyParts`]。
     pub fn push(&mut self, part: Part) -> Result<(), ChatError> {
         if self.parts.len() >= MAX_PARTS_PER_MESSAGE {
             return Err(ChatError::new(
@@ -797,19 +787,19 @@ impl ChatMessage {
         Ok(())
     }
 
-    /// The parts, in order.
+    /// 有序的分段。
     #[must_use]
     pub fn parts(&self) -> &[Part] {
         &self.parts
     }
 
-    /// How many parts.
+    /// 分段数量。
     #[must_use]
     pub fn len(&self) -> usize {
         self.parts.len()
     }
 
-    /// Whether the message has no parts.
+    /// 消息是否没有任何分段。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.parts.is_empty()
@@ -817,10 +807,9 @@ impl ChatMessage {
 }
 
 impl ReconnectPolicy {
-    /// The delay and give-up decision for `attempt`.
+    /// `attempt` 对应的延迟与放弃决定。
     ///
-    /// The two are returned together so a caller cannot ask for a delay without also learning
-    /// whether it should stop.
+    /// 二者一起返回，这样调用方在询问延迟时无法不了解到是否应当停止。
     #[must_use]
     pub fn backoff(&self, attempt: u32) -> Backoff {
         Backoff {
@@ -830,14 +819,14 @@ impl ReconnectPolicy {
     }
 }
 
-/// An ordered log of messages, replayable.
+/// 一份有序、可回放的消息日志。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MessageLog {
     messages: Vec<ChatMessage>,
 }
 
 impl MessageLog {
-    /// An empty log.
+    /// 一份空日志。
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -845,34 +834,33 @@ impl MessageLog {
         }
     }
 
-    /// Append a message.
+    /// 追加一条消息。
     pub fn push(&mut self, message: ChatMessage) {
         self.messages.push(message);
     }
 
-    /// The messages, in order.
+    /// 有序的消息。
     #[must_use]
     pub fn messages(&self) -> &[ChatMessage] {
         &self.messages
     }
 
-    /// How many messages.
+    /// 消息数量。
     #[must_use]
     pub fn len(&self) -> usize {
         self.messages.len()
     }
 
-    /// Whether the log is empty.
+    /// 日志是否为空。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.messages.is_empty()
     }
 
-    /// Every part in message order, then part order.
+    /// 按消息顺序、再按分段顺序返回每个分段。
     ///
-    /// This is the replay a UI performs to redraw a transcript. Because the input order is the
-    /// stored order, the result is comparable: replaying a log twice yields equal vectors, and two
-    /// logs that differ only in part order replay differently.
+    /// 这是 UI 重绘对话记录时执行的回放。由于输入顺序即存储顺序，结果具备可比性：
+    /// 回放同一份日志两次会得到相等的向量，而仅在分段顺序上不同的两份日志则回放结果不同。
     #[must_use]
     pub fn replay(&self) -> Vec<Part> {
         let mut parts = Vec::new();

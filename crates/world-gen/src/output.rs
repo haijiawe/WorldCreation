@@ -1,20 +1,20 @@
-//! The world: the single value [`crate::pipeline::generate`] returns.
+//! 世界：`crate::pipeline::generate` 返回的单个值。
 //!
-//! # Why this file only *references* layer structs
+//! # 为什么本文件只*引用*层结构体
 //!
-//! Every layer owns its payload type ([`crate::layers::meta::MetaPhysics`],
-//! [`crate::layers::celestial::CelestialSystem`], ...). `WorldOutput` stores them by
-//! field, so an L2..L6 implementer who adds a field to *their* struct does not
-//! touch this file at all. The only things that live here are the fields that
-//! belong to no layer: the generator version, the seed, the world name and the
-//! cross-layer feedback.
+//! 每个层拥有自己的 payload 类型（[`crate::layers::meta::MetaPhysics`]、
+//! [`crate::layers::celestial::CelestialSystem`], ...）。`WorldOutput` 按
+//! 字段存储它们，因此 L2..L6 的实现者给*自己的*结构体加字段时不必
+//! 改动本文件。这里只放不属于任何层的字段：
+//! 生成器版本、种子、世界名称以及
+//! 跨层反馈。
 //!
-//! # Encoding order
+//! # 编码顺序
 //!
-//! The field order below is the `postcard` layout, and `postcard` is not
-//! self-describing: reordering fields silently changes the bytes of every stored
-//! world. Append new fields at the end, and bump
-//! [`crate::version::CURRENT_GENERATOR_VERSION`] when the world's content changes.
+//! 下面的字段顺序就是 `postcard` 布局，而 `postcard` 并非
+//! 自描述格式：重排字段会静默改变每一个已存储
+//! 世界的字节。新字段追加在末尾，并在世界内容变化时
+//! 提升 [`crate::version::CURRENT_GENERATOR_VERSION`]。
 
 use serde::{Deserialize, Serialize};
 use world_domain::DatasetVersion;
@@ -31,26 +31,26 @@ use crate::layers::narrative::Narrative;
 use crate::types::CrossLayerFeedback;
 use crate::version::{self, GeneratorVersion};
 
-/// A fully generated world.
+/// 一个完整生成的世界。
 ///
-/// Field order is the encoding order: append, never reorder.
+/// 字段顺序即编码顺序：只追加，绝不重排。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorldOutput {
-    /// The generator version that produced this world. Compare with
-    /// [`crate::version::CURRENT_GENERATOR_VERSION`]; see [`Self::verify_version`].
+    /// 生成本世界的生成器版本。与
+    /// [`crate::version::CURRENT_GENERATOR_VERSION`] 比较；参见 [`Self::verify_version`]。
     pub generator_version: GeneratorVersion,
-    /// The seed this world was generated from.
+    /// 生成该世界所用的种子。
     pub seed: WorldSeed,
-    /// The world's name.
+    /// 世界的名称。
     pub name: String,
-    /// Version of the content data pack (`assets/content`) this world was generated
+    /// 生成该世界时所用内容数据包（`assets/content`）的版本，
     /// from.
     ///
-    /// A world is only reproducible together with the dataset it was generated
-    /// from: the same seed against dataset 2 is a different world. This is a
-    /// distinct version from [`Self::generator_version`] on purpose
-    /// (`docs/02-directory-rules.md` §8), and it is recorded here so a stored world
-    /// can refuse to be compared against one built from other content.
+    /// 世界只有与其生成时所用的数据集一起才可复现：
+    /// 同一 seed 作用于数据集 2 会得到不同的世界。此版本与
+    /// [`Self::generator_version`] 故意保持独立
+    /// （`docs/02-directory-rules.md` §8），记录在此是为了让已存储的世界
+    /// 能够拒绝对照由其他内容构建的世界进行比较。
     pub dataset_version: DatasetVersion,
     /// L0.
     pub meta_physics: MetaPhysics,
@@ -60,14 +60,14 @@ pub struct WorldOutput {
     pub geology: Geology,
     /// L3.
     pub climate: Climate,
-    /// L4. Also the source of truth for
+    /// L4。同时也是以下内容的权威来源
     /// [`crate::layers::celestial::Planet::life_exists`].
     pub biosphere: Biosphere,
     /// L5.
     pub civilization: Civilization,
     /// L6.
     pub narrative: Narrative,
-    /// The cross-layer couplings observed while generating.
+    /// 生成过程中观测到的跨层耦合。
     pub feedback: CrossLayerFeedback,
     /// 这份生成物的溯源段：七层各自的出处与整条种子链。
     ///
@@ -85,19 +85,19 @@ pub struct WorldOutput {
 }
 
 impl WorldOutput {
-    /// Checks that this world was produced by the generator version this build
+    /// 检查该世界是否由当前构建所预期的生成器版本
     /// implements.
     ///
     /// # Errors
     ///
-    /// [`GenError::GeneratorVersionMismatch`]. A stored world from another version
-    /// must be migrated explicitly, never regenerated silently — see
+    /// 产生（[`GenError::GeneratorVersionMismatch`]）。来自其他版本的已存储世界
+    /// 必须显式迁移，绝不能静默重新生成 —— 参见
     /// [`crate::version`].
     pub fn verify_version(&self) -> Result<GeneratorVersion, GenError> {
         version::require_current(self.generator_version)
     }
 
-    /// The primary planet, if any.
+    /// 主行星（如果存在）。
     #[must_use]
     pub fn primary_planet(&self) -> Option<&crate::layers::celestial::Planet> {
         self.celestial.primary_planet()

@@ -1,0 +1,4 @@
+{"accepted":true,"code":"ACCEPTED","command_id":"cli-400-set_market_tax-400","command_kind":"set_market_tax","commands_applied":"1","commands_rejected":"0","detail":"","kind":"command","revision":"400","tick":"400"}
+{"command_id":"cli-400-set_market_tax-400","from_tick":"400","generation":"3","kind":"command_summary","revision":"401","state_hash":"505bf240b5443cae7c3d2fe3138b9e4213171951b495b363f0288adc7675d45a","ticks_applied":1,"to_tick":"401"}
+{"accepted":true,"code":"ACCEPTED","command_id":"cli-401-set_market_tax-401","command_kind":"set_market_tax","commands_applied":"1","commands_rejected":"0","detail":"","kind":"command","revision":"401","tick":"401"}
+{"command_id":"cli-401-set_market_tax-401","from_tick":"401","generation":"4","kind":"command_summary","revision":"402","state_hash":"2279e7acd3a92cfe5b49261cf07cc209a5c7eb4b28cb3850b73fba4c24776720","ticks_applied":1,"to_tick":"402"}

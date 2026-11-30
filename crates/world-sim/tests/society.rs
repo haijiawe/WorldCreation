@@ -1,13 +1,13 @@
-//! The society section: factions, technologies and the civilization stage.
+//! 社会部分：派系、技术与文明阶段。
 //!
 //! These tests drive the *applier* rather than the systems, because the applier is where the
-//! invariants of the slice live: a faction id of the wrong kind, a stage that goes backwards, a
-//! technology discovered out of order. A system proposes; only the applier decides what a world
-//! is allowed to record.
+//! 切片的不变量就在这里：kind 不对的派系 id、倒退的阶段、一个
+//! 乱序发现的技术。系统只提议；只有 applier 决定一个世界
+//! 被允许记录什么。
 //!
-//! Every test that asserts a refusal also asserts that the world is byte-identical afterwards
+//! 每个断言被拒绝的测试，同时断言此后世界逐字节不变
 //! (or, where that is overkill, that nothing of the change set landed): a validator that
-//! rejects the write but keeps half of the batch is worse than no validator at all.
+//! 拒绝写入却留下半批，比根本没有校验器更糟。
 
 mod common;
 
@@ -44,11 +44,12 @@ fn faction_id(counter: u128) -> EntityId {
     entity(EntityKind::Faction, counter)
 }
 
-/// A world with two locations and no beings.
+/// 一个有两个地点、没有 being 的世界。
 fn world() -> WorldState {
     let mut state = WorldState::default();
     state.meta.world_seed = 1;
     state.physical = Physical {
+        celestial: Default::default(),
         primary_planet: None,
         regions: BTreeMap::from([(
             region(),
@@ -85,11 +86,12 @@ fn world() -> WorldState {
                 },
             ),
         ]),
+        cities: std::collections::BTreeMap::new(),
     };
     state
 }
 
-/// A world of `count` living beings standing on `location`.
+/// 一个有 `count` 个活着的 being、都站在 `location` 上的世界。
 fn with_beings(mut state: WorldState, count: u32, location: EntityId) -> WorldState {
     for counter in 1..=u128::from(count) {
         let id = entity(EntityKind::Being, counter);
@@ -157,8 +159,8 @@ fn a_faction_is_recorded_with_the_name_and_strength_it_was_founded_with() {
 
 #[test]
 fn a_faction_id_of_the_wrong_kind_is_refused() {
-    // §4.7: the kind check is what keeps an `EntityId` from being usable as two things at once.
-    // An id minted as a settlement must not be able to name a faction.
+    // §4.7：kind 检查正是防止一个 `EntityId` 同时被当成两种东西用的东西。
+    // 以定居点身份生出的 id 不得用来指名派系。
     let mut state = world();
     let settlement = entity(EntityKind::Settlement, 1);
     let error = apply_all(&mut state, [add_faction(settlement, "Kalomi", 0)])
@@ -235,7 +237,7 @@ fn a_faction_name_must_be_present_and_short() {
         "{error:?}"
     );
 
-    // Exactly 64 bytes is legal: the bound is inclusive.
+    // 正好 64 字节是合法的：边界是闭区间。
     let longest = "k".repeat(64);
     apply_all(&mut state, [add_faction(faction_id(1), &longest, 0)])
         .expect("a 64-byte name is legal");
@@ -286,7 +288,7 @@ fn a_faction_that_does_not_exist_cannot_change_strength() {
 fn faction_strength_is_derived_from_the_members_not_from_the_average() {
     // Twenty-nine beings over three factions: the residues split 9 / 10 / 10, so the three
     // strengths differ. A system that wrote the population average (9.67 -> 2 418) would fail
-    // here even though every individual value looks plausible.
+    // 即便每个单独的值看起来都合理。
     let mut state = with_beings(world(), 29, farm());
     for counter in 1..=3u128 {
         state.society.factions.insert(
@@ -372,9 +374,9 @@ fn a_beings_faction_is_a_function_of_its_id_alone() {
 #[test]
 fn changing_the_faction_set_reshuffles_every_member() {
     // Membership is `being.id.counter() % factions.len()`: a total, disjoint partition of the
-    // beings that needs no member table, which is the only way to give a being a faction without
-    // changing `Being`. The price is pinned here — founding one more faction re-seats members who
-    // were already members, because the rank every being falls into depends on the faction count.
+    // being，且不需要成员表，这是不改动
+    // `Being` 就能给 being 一个派系的唯一办法。代价钉在这里——多建一个派系会让
+    // 本来就是成员的 being 重新落座，因为每个 being 归入的等级取决于派系数量。
     let mut state = with_beings(world(), 8, farm());
     for counter in 1..=2u128 {
         apply_all(
@@ -406,7 +408,7 @@ fn changing_the_faction_set_reshuffles_every_member() {
             moved.push(*being);
         }
     }
-    // Counters 1, 6 and 7 happen to keep their seat; the other five change faction.
+    // 计数器 1、6、7 恰好保住席位；其余五个换了派系。
     assert_eq!(
         moved.len(),
         5,
@@ -433,8 +435,8 @@ fn a_stage_may_advance_but_never_regress() {
         "the tick a stage began is recorded"
     );
 
-    // The same stage again is refused, not silently ignored: the contract wants a violation to
-    // be visible.
+    // 同一个阶段再来一次会被拒绝，而不是被静默忽略：契约要求违规
+    // 可见。
     let error = apply_all(
         &mut state,
         [Mutation::SetCivilizationStage {
@@ -498,7 +500,7 @@ fn a_stage_since_advances_with_the_stage() {
 #[test]
 fn the_technology_ladder_is_a_prefix() {
     let mut state = world();
-    // Fire first: the only rung with no prerequisites.
+    // 先有火：唯一没有前置条件的阶梯。
     apply_all(
         &mut state,
         [Mutation::DiscoverTech {
@@ -520,7 +522,7 @@ fn the_technology_ladder_is_a_prefix() {
 
 #[test]
 fn a_technology_cannot_be_discovered_out_of_order() {
-    // §4.3: skipping a rung is a violation, not a shortcut. Agriculture needs Fire.
+    // §4.3：跳级是违规，不是捷径。农业需要火。
     let mut state = world();
     let error = apply_all(
         &mut state,
@@ -545,7 +547,7 @@ fn a_technology_cannot_be_discovered_out_of_order() {
     );
     assert!(state.civilization.discovered.is_empty(), "nothing landed");
 
-    // Metallurgy needs both earlier rungs: Fire alone is not enough.
+    // 冶金需要前面两个阶梯：只有火不够。
     let mut state = world();
     apply_all(
         &mut state,
@@ -576,8 +578,8 @@ fn a_technology_cannot_be_discovered_out_of_order() {
 
 #[test]
 fn a_technology_cannot_be_discovered_twice() {
-    // §4.3 says discovery is explicitly not idempotent: a second `DiscoverTech` for the same
-    // rung is an error, so a replay cannot silently double-count progress.
+    // §4.3 明确说发现不是幂等的：对同一阶梯第二次 `DiscoverTech`
+    // 是错误，所以回放不能悄悄把进度算两遍。
     let mut state = world();
     apply_all(
         &mut state,
@@ -631,9 +633,9 @@ fn the_whole_ladder_can_be_walked_in_order() {
 
 #[test]
 fn the_stage_system_walks_a_big_world_up_the_ladder_and_never_back() {
-    // A thousand people with food: three hundred ticks of the real registry. The stage may
-    // only rise, the discovered set may only grow, and every discovered set must stay a prefix
-    // of the ladder.
+    // 一千人带着食物：真注册表跑三百个 tick。阶段只能
+    // 上升，已发现集合只能增长，并且每个已发现集合都必须是
+    // 阶梯的前缀。
     let mut state = with_beings(world(), 1_000, farm());
     let registry = world_sim::default_registry().expect("the shipped registry");
     let mut last_stage = state.civilization.stage.ordinal();
@@ -672,7 +674,7 @@ fn the_stage_system_walks_a_big_world_up_the_ladder_and_never_back() {
 #[test]
 fn a_faction_name_is_a_pure_function_of_the_seed_the_id_and_the_tick() {
     // §4.6: same (world_seed, faction_id, tick) -> same name, with no clock and no hash order.
-    // A hundred beings is exactly the formation population, so one faction forms.
+    // 一百个 being 正好是结成人口，所以会形成一个派系。
     let state = with_beings(world(), 100, farm());
     let mut names = Vec::new();
     for _ in 0..2 {
@@ -745,8 +747,8 @@ fn the_strength_per_member_constant_is_the_documented_one() {
 
 #[test]
 fn the_common_fixture_still_builds_a_valid_world() {
-    // The shared fixture is used by every other integration test; the birth path derives its
-    // next id from this map, so pin that the fixture's ids are dense from one.
+    // 共享夹具被其他每个集成测试使用；出生路径从
+    // 这张映射推导下一个 id，所以钉住夹具的 id 从 1 开始稠密。
     let state = common::sample_state(11);
     assert_eq!(state.society.beings.len(), common::BEING_COUNT);
     assert_eq!(

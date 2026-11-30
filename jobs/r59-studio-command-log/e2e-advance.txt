@@ -1,0 +1,1 @@
+{"world_id":"cd2a6558ef097276249197751a22a9d7","from_tick":"0","to_tick":"1","events":47,"elapsed_ms":10,"state_hash":"6d18cf34300f6546db95db6fc32cc499258a9941c2d63e16794c1c7d2528c2e8"}

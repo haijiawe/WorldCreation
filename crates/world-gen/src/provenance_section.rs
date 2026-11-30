@@ -173,7 +173,7 @@ impl WorldProvenance {
     /// 是作者数据，符合 `provenance.rs` 对 HYBRID「真实骨架 + 程序化补值」的定义。L4 的物种模板
     /// 虽然也来自内容包，但模板本身没有落进 `WorldOutput`（只有 id 与计数），所以仍是 SEEDED。
     ///
-    /// # Errors
+    /// # 错误
     ///
     /// [`ProvenanceError`]：某条出处不满足跨字段规则时返回。正常输入下不会发生——分辨率与版本
     /// 都是常量、内容包 id 非空，所以返回错误只可能是构造被改坏了。
@@ -306,7 +306,7 @@ impl WorldProvenance {
 
     /// 逐条校验层出处与数据集出处的跨字段规则。
     ///
-    /// # Errors
+    /// # 错误
     ///
     /// [`ProvenanceError`] 来自某一条出处的校验。
     pub fn validate(&self) -> Result<(), ProvenanceError> {

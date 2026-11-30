@@ -1,0 +1,44 @@
+/* R31 玩家命令面板：表单紧凑，裁决显眼。 */
+
+.command__form {
+  display: grid;
+  gap: var(--space-2, 8px);
+  max-width: 420px;
+}
+
+/* R31 时这七个 label 用了 `field`，但从来没有对应的 CSS 规则（2026-11-30 的
+   `ui-class-check` 才把它报出来）。改成有归属的 BEM 名，并补上竖排规则。 */
+.command__field {
+  display: grid;
+  gap: 4px;
+}
+
+.command__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 8px);
+}
+
+.command__ok,
+.command__refused,
+.command__failed {
+  margin-top: var(--space-3, 12px);
+  padding: var(--space-2, 8px) var(--space-3, 12px);
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid var(--border, #d0d5dd);
+}
+
+.command__ok {
+  border-color: var(--ok-border, #86c69b);
+  background: var(--ok-surface, #f2fbf4);
+}
+
+.command__refused {
+  border-color: var(--warn-border, #e0b36a);
+  background: var(--warn-surface, #fffaf0);
+}
+
+.command__failed {
+  border-color: var(--error-border, #d99);
+  background: var(--error-surface, #fff5f5);
+}

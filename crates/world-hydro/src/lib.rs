@@ -42,10 +42,12 @@
 
 pub mod basin;
 pub mod calibration;
+pub mod soil;
 pub mod storm;
 
 pub use basin::{Basin, CellFlux, Grid, RunoffCoefficient};
 pub use calibration::{ALPTAL_RUNOFF_PPM, Origin};
+pub use soil::{SoilProfile, SoilTexture};
 pub use storm::{Channel, StormReport, run_design_storm, run_storm, state_hash};
 
 /// 设计默认河道：宽 8.5 m、比降 0.002、Manning n = 0.030。

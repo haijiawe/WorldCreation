@@ -1,32 +1,32 @@
-//! The model download: one transfer per process, owned by the API layer rather than the host
-//! (CAP-111's missing caller).
+//! 模型下载：每个进程一次传输，由 API 层而非宿主层拥有
+//! （即 CAP-111 缺失的调用方）。
 //!
-//! # Why this lives in `app-api` and not in the desktop host
+//! # 为什么它位于 `app-api` 而不是桌面宿主
 //!
-//! `docs/dependency-rules.json` says `studio-host -> ["app-api"]`. The host may not depend on
-//! `model-client`, but `app-api` already does — it is the crate that owns the `ModelPort` edge. The
-//! first draft of this feature put the adapter in the host and failed to compile for exactly that
-//! reason; moving it here is not a preference, it is the boundary.
+//! `docs/dependency-rules.json` 规定 `studio-host -> ["app-api"]`。宿主不得依赖
+//! `model-client`，但 `app-api` 已经依赖了它——它正是拥有 `ModelPort` 边界的 crate。该特性的
+//! 初版把这个适配器放进宿主，正因为这个原因而无法编译通过；
+//! 把它移到这里不是偏好，而是边界。
 //!
-//! # What was missing, and what is not
+//! # 缺的是什么，什么并不缺
 //!
-//! `model-client::fetch` has been complete since JOB-0024: chunked transfer, resume from `.part`,
-//! pre-write space check, size + sha256 verification, atomic install, sixteen typed `FetchError`
-//! codes. `model-client::integrity` verifies a file on disk. **Neither had a caller in any product
-//! path.** This module is that caller; it adds no transfer logic of its own.
+//! `model-client::fetch` 自 JOB-0024 起就已完整：分块传输、从 `.part` 续传、
+//! 写入前空间检查、大小 + sha256 校验、原子安装、十六种类型化的 `FetchError`
+//! 错误码。`model-client::integrity` 校验磁盘上的文件。**两者在任何产品
+//! 路径中都没有调用方。** 本模块就是那个调用方；它自身不添加任何传输逻辑。
 //!
-//! # Polling, not events
+//! # 轮询，而非事件
 //!
-//! `status` and `cancel` take no argument because at most one transfer runs per process. A poll
-//! returns *state*, so a dropped sample or a page reload repairs itself, where a missed event leaves
-//! a progress bar frozen for ever. The transfer runs on its own thread, so no call blocks.
+//! `status` 与 `cancel` 不接受参数，因为每个进程至多运行一次传输。轮询
+//! 返回*状态*，因此丢失一次采样或页面重载都能自行修复，而错过一个事件会让
+//! 进度条永远冻结。传输在自己的线程上运行，因此没有调用会阻塞。
 //!
-//! # Two shapes this module and the panel had to agree on
+//! # 本模块与面板必须达成一致的两处形状
 //!
-//! * **Byte counts travel as decimal strings.** A 4 GB model exceeds JavaScript's exact integer
-//!   range, and this repository already sends `bytes_written`, `tick` and `revision` as strings.
-//! * **`fraction_milli` is thousandths (0–1000), not percent.** `FetchProgress::fraction_milli`
-//!   already computes that; converting here would make the host's 500 and the panel's 50% disagree.
+//! * **字节计数以十进制字符串传递。** 4 GB 的模型超出 JavaScript 的精确整数
+//!   范围，且本仓库已把 `bytes_written`、`tick` 与 `revision` 作为字符串发送。
+//! * **`fraction_milli` 是千分数（0–1000），不是百分比。** `FetchProgress::fraction_milli`
+//!   已经计算好了；在此换算会让宿主的 500 与面板的 50% 不一致。
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -36,24 +36,24 @@ use model_client::CancelToken;
 use model_client::fetch::{FetchProgress, FetchRequest, ModelFetcher};
 use model_client::integrity::ExpectedModelFile;
 
-/// Where a download is.
+/// 下载的状态。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DownloadState {
-    /// Nothing has been started in this process.
+    /// 本进程内尚未启动任何下载。
     Idle,
-    /// A worker thread is transferring.
+    /// 一个工作线程正在传输。
     Running,
-    /// The file is installed and verified.
+    /// 文件已安装并通过校验。
     Done,
-    /// The transfer stopped; `wire_code` says why.
+    /// 传输已停止；原因见 `wire_code`。
     Failed,
-    /// The caller fired the cancel token; the `.part` file is kept for a resume.
+    /// 调用方触发了取消令牌；`.part` 文件保留以便续传。
     Cancelled,
 }
 
 impl DownloadState {
-    /// The stable wire word the panel switches on.
+    /// 面板据以分支的稳定线上标识词。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -66,37 +66,37 @@ impl DownloadState {
     }
 }
 
-/// One snapshot of the transfer.
+/// 传输的一次快照。
 ///
-/// `Serialize` because this is a Tauri command's return value; the field names are the wire contract
-/// the panel was written against (`downloaded_bytes`, `fraction_milli`, …), so renaming one is a
-/// breaking change on both sides.
+/// 之所以实现 `Serialize`，是因为它是某个 Tauri 命令的返回值；字段名就是面板编写所依据的
+/// 线上契约（`downloaded_bytes`、`fraction_milli`、……），因此重命名其中一个，
+/// 对两端都是破坏性变更。
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct DownloadStatus {
-    /// Where the download is.
+    /// 下载的状态。
     pub state: DownloadState,
-    /// Bytes on disk, including any resumed prefix. Decimal string.
+    /// 磁盘上的字节数，包含任何续传的前缀。十进制字符串。
     pub downloaded_bytes: String,
-    /// Expected total when known. Decimal string.
+    /// 已知时的预期总量。十进制字符串。
     pub total_bytes: Option<String>,
-    /// Progress in thousandths (0–1000), or `None` when the total is unknown.
+    /// 以千分数表示的进度（0–1000），总量未知时为 `None`。
     pub fraction_milli: Option<u32>,
-    /// The path the verified file will occupy.
+    /// 校验通过的文件将占据的路径。
     pub target_path: Option<String>,
-    /// Lowercase hex sha256 of the installed file, once verified.
+    /// 已安装文件校验通过后的小写十六进制 sha256。
     pub sha256: Option<String>,
-    /// Bytes that came from a `.part` file instead of the network.
+    /// 来自 `.part` 文件而非网络的字节数。
     pub resumed_from_bytes: String,
-    /// `FetchError::wire_code()` when `state` is `Failed`.
+    /// `state` 为 `Failed` 时，这里是 `FetchError::wire_code()`。
     pub wire_code: Option<String>,
-    /// The backend's own message, verbatim, when `state` is `Failed`.
+    /// `state` 为 `Failed` 时，后端自己的原始消息。
     pub message: Option<String>,
-    /// Correlation id of the call that produced this snapshot.
+    /// 产生此快照的那次调用的关联 id。
     pub correlation_id: String,
 }
 
 impl DownloadStatus {
-    /// The snapshot before anything has been started.
+    /// 尚未启动任何下载时的快照。
     #[must_use]
     pub fn idle(correlation_id: &str) -> Self {
         Self {
@@ -113,11 +113,10 @@ impl DownloadStatus {
         }
     }
 
-    /// The snapshot the moment a transfer is accepted, before its first progress report.
+    /// 传输被接受那一刻、首次进度上报之前的快照。
     ///
-    /// Answering `Running` immediately matters: the panel's start button must not look dead while
-    /// the first chunk is in flight, and a freshly spawned worker that has not reported yet would
-    /// otherwise be indistinguishable from a refusal.
+    /// 立即返回 `Running` 很重要：首个分块还在传输时，面板的开始按钮不能看起来像失效了，
+    /// 否则刚派生、尚未上报的工作线程会与一次拒绝无法区分。
     #[must_use]
     pub fn starting(
         target_path: String,
@@ -139,61 +138,61 @@ impl DownloadStatus {
     }
 }
 
-/// What the worker records when it finishes.
+/// 工作线程结束时记录的内容。
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Outcome {
-    /// Installed and verified.
+    /// 已安装并通过校验。
     Done {
-        /// Where it landed.
+        /// 文件落地位置。
         target_path: String,
-        /// The digest that was verified.
+        /// 已校验的摘要。
         sha256: String,
-        /// Bytes that came from a `.part`.
+        /// 来自 `.part` 的字节数。
         resumed_from_bytes: u64,
     },
-    /// Stopped, with the backend's code.
+    /// 已停止，附带后端的错误码。
     Failed {
-        /// `FetchError::wire_code()`.
+        /// `FetchError::wire_code()`。
         wire_code: String,
-        /// The backend's message.
+        /// 后端的消息。
         message: String,
     },
 }
 
-/// The shared, single transfer slot.
+/// 共享的单一传输槽。
 ///
-/// A `Mutex` rather than atomics because a snapshot is several fields that must agree: a downloaded
-/// count from one instant beside a total from another is a bar that jumps backwards. The worker
-/// takes the lock only to write, never while transferring.
+/// 用 `Mutex` 而非原子量，因为一次快照是若干必须相互一致的字段：某一时刻的已下载计数
+/// 配另一时刻的总量，会让进度条倒退。工作线程只在写入时取锁，
+/// 传输过程中从不取锁。
 #[derive(Debug, Default)]
 pub struct DownloadSlot {
-    /// The current snapshot, if anything started.
+    /// 当前快照（若已启动过）。
     status: Mutex<Option<DownloadStatus>>,
-    /// The token the running worker polls, if one is running.
+    /// 正在运行的工作线程所轮询的令牌（若有运行中的线程）。
     cancel: Mutex<Option<CancelToken>>,
-    /// Whether a worker is in flight.
+    /// 是否有工作线程在运行。
     running: AtomicBool,
 }
 
 impl DownloadSlot {
-    /// An empty slot.
+    /// 一个空槽。
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Whether a transfer is in flight.
+    /// 是否有传输在进行。
     #[must_use]
     pub fn is_running(&self) -> bool {
         self.running.load(Ordering::SeqCst)
     }
 
-    /// The current snapshot, or the idle one when nothing has started.
+    /// 当前快照；未启动任何下载时返回空闲快照。
     ///
     /// # Panics
     ///
-    /// Panics if a previous caller panicked while holding the lock. That cannot leave a half-written
-    /// snapshot: every writer replaces the whole `Option` in one assignment.
+    /// 若先前的调用方在持锁时 panic，则此处会 panic。这不会留下写了一半的快照：
+    /// 每个写入方都在一次赋值中替换整个 `Option`。
     #[must_use]
     pub fn snapshot(&self, correlation_id: &str) -> DownloadStatus {
         let guard = self.status.lock().expect("download status lock");
@@ -207,10 +206,10 @@ impl DownloadSlot {
         }
     }
 
-    /// Fires the cancel token, if one exists, and answers the snapshot after firing.
+    /// 触发取消令牌（若存在），并在触发后返回快照。
     ///
-    /// The state is forced to `Cancelled` only while a transfer runs: cancelling a finished or idle
-    /// download must not rewrite `Done` into `Cancelled`.
+    /// 只有在传输运行时才把状态强制为 `Cancelled`：取消一个已完成或空闲的
+    /// 下载不得把 `Done` 改写为 `Cancelled`。
     pub fn cancel(&self, correlation_id: &str) -> DownloadStatus {
         if let Some(token) = self.cancel.lock().expect("cancel lock").as_ref() {
             token.fire();
@@ -223,10 +222,10 @@ impl DownloadSlot {
         self.snapshot(correlation_id)
     }
 
-    /// Reserves the slot for one transfer, or `None` when one is already running.
+    /// 为一次传输预留该槽；若已有传输在运行则返回 `None`。
     ///
-    /// `compare_exchange` rather than load-then-store: two callers can arrive together, and two
-    /// workers writing one file is the corruption the single-slot rule exists to prevent.
+    /// 用 `compare_exchange` 而非先加载再存储：两个调用方可能同时到达，而两个
+    /// 工作线程写同一个文件正是单一槽规则要防止的损坏。
     pub fn begin(&self, first: DownloadStatus) -> Option<CancelToken> {
         if self
             .running
@@ -241,16 +240,16 @@ impl DownloadSlot {
         Some(token)
     }
 
-    /// Records one progress report from the worker.
+    /// 记录来自工作线程的一次进度上报。
     fn record_progress(&self, progress: FetchProgress) {
-        // The guard is bound first: `lock().expect(..).as_mut()` in a `let ... else` drops the
-        // temporary guard at the end of the statement, so the borrow it handed out would outlive
-        // it. Naming the guard keeps it alive for the whole body.
+        // 先绑定守卫：在 `let ... else` 里写 `lock().expect(..).as_mut()` 会在该语句结束时
+        // 丢弃临时守卫，于是它交出的借用会活得更久。
+        // 给守卫命名可以让它存活于整个函数体。
         let mut guard = self.status.lock().expect("status lock");
         let Some(status) = guard.as_mut() else {
             return;
         };
-        // A worker still pushing progress after a cancel must not resurrect `Running`.
+        // 取消之后仍在上报进度的工作线程不得让 `Running` 复活。
         if status.state != DownloadState::Running {
             return;
         }
@@ -260,7 +259,7 @@ impl DownloadSlot {
         status.resumed_from_bytes = progress.resumed_from_bytes.to_string();
     }
 
-    /// Records the worker's outcome and frees the slot.
+    /// 记录工作线程的结果并释放该槽。
     fn finish(&self, outcome: Outcome) {
         if let Some(status) = self.status.lock().expect("status lock").as_mut() {
             match outcome {
@@ -273,7 +272,7 @@ impl DownloadSlot {
                     status.target_path = Some(target_path);
                     status.sha256 = Some(sha256);
                     status.resumed_from_bytes = resumed_from_bytes.to_string();
-                    // The file verified, so it is complete whatever the expectation said.
+                    // 文件已通过校验，因此无论预期值如何它都是完整的。
                     status.fraction_milli = Some(1_000);
                 }
                 Outcome::Failed { wire_code, message } => {
@@ -284,17 +283,16 @@ impl DownloadSlot {
             }
         }
         self.running.store(false, Ordering::SeqCst);
-        // Dropping the token makes the next cancel a no-op on a fresh transfer instead of firing a
-        // token nobody is listening to.
+        // 丢弃令牌能让下一次取消在新传输上变成空操作，而非触发一个
+        // 无人监听的令牌。
         *self.cancel.lock().expect("cancel lock") = None;
     }
 }
 
-/// Starts one transfer on a worker thread and returns the first snapshot, or `None` when a transfer
-/// is already running.
+/// 在工作线程上启动一次传输并返回首个快照；若已有传输在运行则返回 `None`。
 ///
-/// The worker owns its request, so the thread outlives the call that started it and the slot is the
-/// only thing the two sides share.
+/// 工作线程拥有自己的请求，因此该线程比启动它的调用活得更久，而槽是
+/// 双方便唯一共享的东西。
 pub fn start(
     slot: Arc<DownloadSlot>,
     url: String,
@@ -313,9 +311,9 @@ pub fn start(
     let worker_slot = Arc::clone(&slot);
     std::thread::spawn(move || {
         let request = FetchRequest::new(url, target_path, expected);
-        // A client per transfer rather than one shared across transfers: `ModelFetcher` owns its
-        // connection pool and its space probe, and a download that fails to build a client must not
-        // leave a half-configured one behind for the next attempt.
+        // 每次传输用一个客户端，而非跨传输共享一个：`ModelFetcher` 拥有自己的
+        // 连接池和空间探测，且一个构建客户端失败的下载不得
+        // 给下一次尝试留下半配置的客户端。
         let fetcher = match ModelFetcher::new() {
             Ok(fetcher) => fetcher,
             Err(error) => {

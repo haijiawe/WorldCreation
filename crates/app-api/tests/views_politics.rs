@@ -1,8 +1,8 @@
-//! Contract tests for the politics read model.
+//! 政治读模型的契约测试。
 //!
-//! The three politics ledgers are folded from a [`WorldState`] rather than from a bare slice, so
-//! every test here builds a real state with the factions and beings the ledgers resolve their
-//! records against, then commits the facts through the layer's own `to_payload`.
+//! 三个政治账本都是从 [`WorldState`] 而不是裸切片折叠而来，因此
+//! 此处的每个测试都会构建真实状态，包含账本解析其记录所依据的派系与 being，
+//! 然后通过该层自己的 `to_payload` 提交事实。
 
 use app_api::views::politics::politics_view;
 use world_domain::{
@@ -57,8 +57,8 @@ fn commit(state: &mut WorldState, event: EventEnvelope) {
     state.narrative.events.push(event);
 }
 
-/// A state with two named factions and three named beings, so the view can resolve displayed
-/// names instead of returning bare identifiers everywhere.
+/// 一个带两个具名派系和三个具名 being 的状态，使视图能够解析展示
+/// 名，而不是到处返回裸标识符。
 fn court() -> WorldState {
     let mut state = WorldState::default();
     for (id, name) in [
@@ -95,7 +95,7 @@ fn court() -> WorldState {
     state
 }
 
-/// One fact of every kind the politics layers write.
+/// 政治各层所写的每一种事实各一条。
 fn commit_a_full_court(state: &mut WorldState) -> u32 {
     let facts: Vec<(&str, EntityId, Vec<u8>)> = vec![
         (
@@ -109,8 +109,8 @@ fn commit_a_full_court(state: &mut WorldState) -> u32 {
             }
             .to_payload(),
         ),
-        // The second appointment exists so the removal below has an office to land on: the
-        // bureaucracy ledger only records a removal for a being it saw appointed first.
+        // 第二次任命存在，是为了让下面的免职有一个职位可落：
+        // 官僚账本只对先见过其任命的 being 记录免职。
         (
             EVENT_KIND_APPOINTMENT,
             being(2),
@@ -447,7 +447,7 @@ fn a_payload_that_decodes_to_an_invalid_record_is_reported() {
         ),
     );
     // Grade 0 is out of the crate's `GRADE_MIN..=GRADE_MAX` range, so the record does not decode
-    // even though the payload has the right length.
+    // 尽管 payload 长度正确。
     commit(
         &mut state,
         envelope(

@@ -43,14 +43,14 @@ export const EMPTY_FORM_FIELDS: ModelFormFields = {
 };
 
 /**
- * Local refusals, in the backend's own vocabulary.
+ * 本地拒绝，使用后端自己的词汇。
  *
- * `validate_source_url` exists upstream "because the UI wants the same answer
- * before it offers a download button", and this mirrors it: an empty field or a
- * bad digest is refused here with the same code the host would have used, so the
- * click produces an explanation immediately instead of after a round trip. The
- * codes are the backend's, not panel-invented ones, so a support paste reads the
- * same whichever side answered.
+ * `validate_source_url` 在上游存在，是因为「UI 希望在提供下载按钮之前
+ * 就拿到同样的答案」，这里与它对应：空字段或
+ * 坏的摘要在这里就用宿主本来会用的同一个错误码被拒绝，于是
+ * 一次点击立刻给出解释，而不是等一个往返。这些
+ * 错误码是后端的，不是面板编造的，所以一段来自支持人员的粘贴
+ * 无论由哪一侧应答读起来都一样。
  */
 export function validateDownloadFields(
   url: string,

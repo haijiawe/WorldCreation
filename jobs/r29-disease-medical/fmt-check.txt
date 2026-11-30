@@ -1,0 +1,195 @@
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\state_view\health.rs:169:
+ 
+ #[cfg(test)]
+ mod tests {
+[31m-    use world_domain::{BasisPoints, EntityKind, EntityId, Grams};
+[0m[32m+    use world_domain::{BasisPoints, EntityId, EntityKind, Grams};
+[0m     use world_sim::state::{Being, Location, Physical, Region, WorldState};
+ 
+     use super::*;
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\state_view\health.rs:259:
+     #[test]
+     fn death_counts_read_the_one_byte_cause_events() {
+         let mut state = state();
+[31m-        for (index, cause) in [DeathCause::Disease, DeathCause::Maternal, DeathCause::Infant]
+[0m[31m-            .into_iter()
+[0m[31m-            .enumerate()
+[0m[32m+        for (index, cause) in [
+[0m[32m+            DeathCause::Disease,
+[0m[32m+            DeathCause::Maternal,
+[0m[32m+            DeathCause::Infant,
+[0m[32m+        ]
+[0m[32m+        .into_iter()
+[0m[32m+        .enumerate()
+[0m         {
+             let kind = world_domain::KindId::new(EVENT_KIND_DEATH_CAUSE).expect("kind");
+[31m-            state.narrative.events.push(world_domain::EventEnvelope::new(
+[0m[31m-                world_domain::EventId::new(format!("evt_{index}")).expect("event id"),
+[0m[31m-                state.meta.world_id,
+[0m[31m-                state.meta.tick,
+[0m[31m-                world_domain::EventSequence::new(u32::try_from(index).expect("seq")),
+[0m[31m-                kind,
+[0m[31m-                world_domain::EventActor::System(world_sim::systems::seir_system::SYSTEM_ID),
+[0m[31m-                id(EntityKind::Being, 1),
+[0m[31m-                world_domain::Payload::new(vec![cause.code()]),
+[0m[31m-                None,
+[0m[31m-            ));
+[0m[32m+            state
+[0m[32m+                .narrative
+[0m[32m+                .events
+[0m[32m+                .push(world_domain::EventEnvelope::new(
+[0m[32m+                    world_domain::EventId::new(format!("evt_{index}")).expect("event id"),
+[0m[32m+                    state.meta.world_id,
+[0m[32m+                    state.meta.tick,
+[0m[32m+                    world_domain::EventSequence::new(u32::try_from(index).expect("seq")),
+[0m[32m+                    kind,
+[0m[32m+                    world_domain::EventActor::System(world_sim::systems::seir_system::SYSTEM_ID),
+[0m[32m+                    id(EntityKind::Being, 1),
+[0m[32m+                    world_domain::Payload::new(vec![cause.code()]),
+[0m[32m+                    None,
+[0m[32m+                ));
+[0m             state.narrative.next_sequence =
+                 world_domain::EventSequence::new(u32::try_from(index + 1).expect("seq"));
+         }
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\health.rs:195:
+     #[test]
+     fn treatment_slots_follow_the_existing_medical_level() {
+         assert_eq!(treatment_slots(Grams::new(0)), 1);
+[31m-        assert_eq!(treatment_slots(Grams::new(life::MEDICAL_LEVEL_GRAIN_STEP)), 2);
+[0m[32m+        assert_eq!(
+[0m[32m+            treatment_slots(Grams::new(life::MEDICAL_LEVEL_GRAIN_STEP)),
+[0m[32m+            2
+[0m[32m+        );
+[0m     }
+ }
+ 
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\aging_system.rs:334:
+     out: &mut ChangeSet,
+ ) -> Result<(), SystemError> {
+     let days_per_year = cx.state.rules.days_per_year.max(1);
+[31m-    let default_chance = health::infant_death_chance_per_million(
+[0m[31m-        health::INFANT_MORTALITY_PER_10_000,
+[0m[31m-        days_per_year,
+[0m[31m-    );
+[0m[32m+    let default_chance =
+[0m[32m+        health::infant_death_chance_per_million(health::INFANT_MORTALITY_PER_10_000, days_per_year);
+[0m     for being in cx.state.society.beings.values() {
+         if !being.alive || deaths.contains(&being.id) {
+             continue;
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\aging_system.rs:389:
+ /// 年龄天数：出生台账优先，其次既有 `Life` 的 `age_days`。
+ fn person_age_days(state: &WorldState, being: EntityId, current_day: u32) -> Option<u32> {
+     if let Some(record) = state.society.births.get(&being) {
+[31m-        let age = i64::from(current_day).saturating_sub(record.birth_day).max(0);
+[0m[32m+        let age = i64::from(current_day)
+[0m[32m+            .saturating_sub(record.birth_day)
+[0m[32m+            .max(0);
+[0m         return Some(u32::try_from(age).unwrap_or(u32::MAX));
+     }
+     state.society.lives.get(&being).map(|life| life.age_days)
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\aging_system.rs:422:
+         maternal_deaths(
+             cx,
+             current_day,
+[31m-            self.diagnostic_maternal_infant_chance.map(|chances| chances.0),
+[0m[32m+            self.diagnostic_maternal_infant_chance
+[0m[32m+                .map(|chances| chances.0),
+[0m             &mut deaths,
+             out,
+         )?;
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\aging_system.rs:429:
+         infant_deaths(
+             cx,
+             current_day,
+[31m-            self.diagnostic_maternal_infant_chance.map(|chances| chances.1),
+[0m[32m+            self.diagnostic_maternal_infant_chance
+[0m[32m+                .map(|chances| chances.1),
+[0m             &mut deaths,
+             out,
+         )?;
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\seir_system.rs:318:
+         let Some(members) = alive_by_location.get(&record.location) else {
+             continue;
+         };
+[31m-        let Some(target) = members.iter().copied().find(|candidate| {
+[0m[31m-            is_susceptible(cx.state, open, day, &claimed, *candidate)
+[0m[31m-        }) else {
+[0m[32m+        let Some(target) = members
+[0m[32m+            .iter()
+[0m[32m+            .copied()
+[0m[32m+            .find(|candidate| is_susceptible(cx.state, open, day, &claimed, *candidate))
+[0m[32m+        else {
+[0m             continue;
+         };
+         let mut stream = cx.rng.stream(case.being, Purpose::Event);
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\seir_system.rs:409:
+                     continue;
+                 }
+                 let fatal = draw(&mut stream)?;
+[31m-                let base_cfr = health::case_fatality_bp_for_age(age_years_of(
+[0m[31m-                    cx.state,
+[0m[31m-                    case.being,
+[0m[31m-                    day,
+[0m[31m-                ));
+[0m[32m+                let base_cfr =
+[0m[32m+                    health::case_fatality_bp_for_age(age_years_of(cx.state, case.being, day));
+[0m                 let cfr = health::case_fatality_bp_with_treatment(
+                     base_cfr,
+                     treated.contains(&case.being),
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\seir_system.rs:492:
+ fn age_years_of(state: &WorldState, being: EntityId, day: u32) -> Option<u32> {
+     let days_per_year = state.rules.days_per_year.max(1);
+     if let Some(record) = state.society.births.get(&being) {
+[31m-        let age_days = i64::from(day)
+[0m[31m-            .saturating_sub(record.birth_day)
+[0m[31m-            .max(0);
+[0m[32m+        let age_days = i64::from(day).saturating_sub(record.birth_day).max(0);
+[0m         let years = age_days / i64::from(days_per_year);
+         return Some(u32::try_from(years).unwrap_or(u32::MAX));
+     }
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\seir_system.rs:970:
+         assert_eq!(value.get(), 0);
+     }
+ 
+[31m-    fn push_test_transition(
+[0m[31m-        state: &mut WorldState,
+[0m[31m-        kind: TransitionKind,
+[0m[31m-        day: u32,
+[0m[31m-        counter: u128,
+[0m[31m-    ) {
+[0m[32m+    fn push_test_transition(state: &mut WorldState, kind: TransitionKind, day: u32, counter: u128) {
+[0m         let being = id(EntityKind::Being, counter);
+         let transition = Transition {
+             from: being,
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\seir_system.rs:984:
+             day,
+         };
+         let sequence = state.narrative.next_sequence;
+[31m-        state.narrative.events.push(world_domain::EventEnvelope::new(
+[0m[31m-            world_domain::EventId::new(format!("evt_{}", sequence.get())).expect("event id"),
+[0m[31m-            state.meta.world_id,
+[0m[31m-            state.meta.tick,
+[0m[31m-            sequence,
+[0m[31m-            KindId::new(kind.event_kind()).expect("kind"),
+[0m[31m-            EventActor::System(SYSTEM_ID),
+[0m[31m-            being,
+[0m[31m-            Payload::new(transition.to_payload()),
+[0m[31m-            None,
+[0m[31m-        ));
+[0m[32m+        state
+[0m[32m+            .narrative
+[0m[32m+            .events
+[0m[32m+            .push(world_domain::EventEnvelope::new(
+[0m[32m+                world_domain::EventId::new(format!("evt_{}", sequence.get())).expect("event id"),
+[0m[32m+                state.meta.world_id,
+[0m[32m+                state.meta.tick,
+[0m[32m+                sequence,
+[0m[32m+                KindId::new(kind.event_kind()).expect("kind"),
+[0m[32m+                EventActor::System(SYSTEM_ID),
+[0m[32m+                being,
+[0m[32m+                Payload::new(transition.to_payload()),
+[0m[32m+                None,
+[0m[32m+            ));
+[0m         state.narrative.next_sequence = sequence.checked_next().expect("sequence room");
+     }
+ }

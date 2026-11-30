@@ -1,0 +1,18 @@
+   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.56s
+     Running tests\registry_validation.rs (target\debug\deps\registry_validation-6194e0cfa352aafc.exe)
+
+running 10 tests
+test cadence_every_zero_is_refused_by_the_cadence_constructor ... ok
+test a_zero_cadence_cannot_be_constructed_so_the_registry_arm_is_defence_in_depth ... ok
+test a_parallel_safe_system_may_not_conflict_with_a_stage_peer ... ok
+test serial_systems_may_conflict_and_the_conflicts_are_listed ... ok
+test a_self_read_modify_write_system_is_accepted ... ok
+test registry_rejects_duplicate_ids ... ok
+test parallel_conflicts_are_listed_in_a_deterministic_order ... ok
+test registry_rejects_an_invalid_descriptor ... ok
+test the_shipped_registry_has_no_parallel_safe_system ... ok
+test the_shipped_registry_pins_its_exact_conflict_set ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

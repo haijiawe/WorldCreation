@@ -1,44 +1,38 @@
-//! Attaching model prose to the proposals the world actually accepted.
+//! 把模型生成的散文文本附加到世界真正接受的 proposal 上。
 //!
-//! # The shape of this module
+//! # 模块结构
 //!
-//! Two things happen per candidate and they must not be confused with each other:
+//! 每个候选都会发生两件事，二者不可混为一谈：
 //!
-//! 1. **The proposal is submitted.** `world-sim` decides — accepted, stale, expired, malformed.
-//!    This module has no opinion and no bypass; it calls the same
-//!    [`world_sim::WorldSession::submit_proposal`] every other author channel calls.
-//! 2. **The prose is attached, if and only if the proposal was accepted.** The text is written to
-//!    the side channel in `world-store`, keyed by the accepted proposal's observation tick and the
-//!    next free sequence for that tick.
+//! 1. **先提交 proposal。** 由 `world-sim` 裁决——accepted、stale、expired、malformed。
+//!    本模块不持意见、也不提供旁路；它调用的是与其它所有作者通道相同的
+//!    [`world_sim::WorldSession::submit_proposal`]。
+//! 2. **附加散文文本，且当且仅当 proposal 被接受时。** 文本写入 `world-store` 的
+//!    旁路通道，以被接受 proposal 的观察 tick 与该 tick 的下一个空闲序号为键。
 //!
-//! The order matters. Prose is written *after* the decision, never before, so a rejected proposal
-//! can never leave a sentence behind describing something that did not happen. And the text never
-//! enters [`world_sim`]'s state at all — it cannot, because the only thing this module hands the
-//! session is a [`ProposalEnvelope`], whose payload is a frozen intent record.
+//! 顺序很重要。散文写在裁决*之后*，绝不提前，因此被拒绝的 proposal 永远不会留下一句
+//! 描述未发生之事的文字。文本也从不进入 [`world_sim`] 的状态——它无法进入，因为本模块
+//! 交给会话的唯一东西是 [`ProposalEnvelope`]，其载荷是一份冻结的意图记录。
 //!
-//! # Why the store is optional
+//! # 为什么 store 是可选的
 //!
-//! A turn whose replies all failed validation carries no prose. In that case the caller passes
-//! `None` and this module never opens the side channel, which keeps the no-narrative path (the
-//! default: `AiPump::narrative` is off) byte-identical to what it was before narrative support
-//! existed. When a text *is* present but no store was opened, that is a caller bug, and it is
-//! reported as `NARRATIVE_STORE_UNAVAILABLE` rather than silently dropping the prose.
+//! 若一轮中所有回复都没通过校验，就没有散文可写。此时调用方传入 `None`，本模块也从不打开
+//! 旁路通道，从而保证无叙事路径（默认情形：`AiPump::narrative` 关闭）与叙事支持出现之前
+//! 逐字节一致。当确实存在文本、却没有打开 store 时，这是调用方的 bug，会以
+//! `NARRATIVE_STORE_UNAVAILABLE` 上报，而不是静默丢弃散文。
 //!
-//! # The read path
+//! # 读取路径
 //!
-//! Writing prose nobody can read is half a feature, so this module owns both halves of the side
-//! channel: the [`submit_narrated`] write above and the batch read below
-//! ([`NarrativeBatch`], served by [`crate::Workspace::narrative_query`] and the host's
-//! `narrative_query` command). Three rules shape the read side:
+//! 写出没人能读的散文只是半个功能，因此本模块掌管旁路通道的两半：上面的 [`submit_narrated`]
+//! 写入，以及下面的批量读取（[`NarrativeBatch`]，由 [`crate::Workspace::narrative_query`]
+//! 与宿主的 `narrative_query` 命令提供）。读取侧遵循三条规则：
 //!
-//! 1. **It never writes.** A read must not create the side channel, append a row or advance a
-//!    tick. A world that never narrated has no `narrative.sqlite`, and reading it answers "no
-//!    rows" instead of materialising an empty database behind the user's back.
-//! 2. **It never decides what is true.** `intact` is recomputed from the stored text and the
-//!    stored hash ([`NarrativeRow::is_intact`]) on every read, so the batch reports what the file
-//!    says rather than what the writer intended.
-//! 3. **It never hides a failure.** A side channel that exists but cannot be opened is an error
-//!    carrying a stable `details.reason`, never an empty list pretending success.
+//! 1. **从不写入。** 读取不得创建旁路通道、追加行或推进 tick。从未叙事的世界上不存在
+//!    `narrative.sqlite`，读取它返回「无行」，而不是在用户背后物化一个空数据库。
+//! 2. **从不裁决何为真。** `intact` 在每次读取时都由存储的文本与存储的哈希
+//!    （[`NarrativeRow::is_intact`]）重算，因此批量返回的是文件所述，而非写入者本意。
+//! 3. **从不掩盖失败。** 旁路通道存在却打不开是一种错误，携带稳定的 `details.reason`，
+//!    而不是一个假装成功的空列表。
 
 use serde::{Deserialize, Serialize};
 use world_domain::{ProposalEnvelope, Tick, WorldId};
@@ -48,7 +42,7 @@ use world_store::{NarrativeRow, NarrativeStore, SqliteSaveSink};
 use crate::ai::pump::Submission;
 use crate::error::ApiError;
 
-/// One proposal together with the prose the model produced for it, if any.
+/// 一个 proposal，以及模型为它生成的散文（若有）。
 #[derive(Debug, Clone)]
 pub struct NarratedCandidate {
     envelope: ProposalEnvelope,
@@ -56,7 +50,7 @@ pub struct NarratedCandidate {
 }
 
 impl NarratedCandidate {
-    /// A candidate with no prose: the deterministic path.
+    /// 无散文的候选：确定性路径。
     #[must_use]
     pub fn plain(envelope: ProposalEnvelope) -> Self {
         Self {
@@ -65,7 +59,7 @@ impl NarratedCandidate {
         }
     }
 
-    /// A candidate with the model's sentence attached.
+    /// 附带模型句子的候选。
     #[must_use]
     pub fn narrated(envelope: ProposalEnvelope, text: impl Into<String>) -> Self {
         Self {
@@ -74,68 +68,66 @@ impl NarratedCandidate {
         }
     }
 
-    /// The proposal to submit.
+    /// 要提交的 proposal。
     #[must_use]
     pub fn envelope(&self) -> &ProposalEnvelope {
         &self.envelope
     }
 
-    /// The prose, when there is any.
+    /// 散文（若有）。
     #[must_use]
     pub fn text(&self) -> Option<&str> {
         self.text.as_deref()
     }
 
-    /// `true` when this candidate carries prose that still has to be stored.
+    /// 当该候选带有尚需存储的散文时为 `true`。
     #[must_use]
     pub fn has_text(&self) -> bool {
         self.text.is_some()
     }
 
-    /// Splits the candidate back into its envelope and its prose.
+    /// 把候选拆回其 envelope 与散文。
     ///
-    /// Used when a turn has to be put back for a later tick: the pump keeps envelopes and
-    /// sentences in two separate lists, so both halves must be recovered, not just one.
+    /// 用于一轮需要放回、留待更晚 tick 的情形：pump 把 envelope 与句子保存在两个独立列表，
+    /// 因此两半都必须取回，而非只取一个。
     #[must_use]
     pub fn into_parts(self) -> (ProposalEnvelope, Option<String>) {
         (self.envelope, self.text)
     }
 }
 
-/// What happened to the prose in one turn.
+/// 一轮中散文的处理结果。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NarrativeAttach {
-    /// Rows written to the side channel.
+    /// 写入旁路通道的行数。
     pub attached: u32,
-    /// Prose that was refused, with the reason in [`Self::last_code`].
+    /// 被拒绝的散文数量，原因见 [`Self::last_code`]。
     pub refused: u32,
-    /// The stable code of the most recent refusal, if any.
+    /// 最近一次拒绝的稳定错误码（若有）。
     ///
-    /// One of `STALE_PROPOSAL` (the world refused the proposal, so the sentence describes
-    /// nothing), `DUPLICATE_NARRATIVE` (that proposal already has prose, or the slot was taken),
-    /// `NARRATIVE_STORE_UNAVAILABLE` (prose present but no store was opened).
+    /// 取值为 `STALE_PROPOSAL`（世界拒绝了该 proposal，故句子无所描述）、
+    /// `DUPLICATE_NARRATIVE`（该 proposal 已有散文，或槽位被占用）、
+    /// `NARRATIVE_STORE_UNAVAILABLE`（有散文但未打开 store）之一。
     pub last_code: Option<&'static str>,
 }
 
 impl NarrativeAttach {
-    /// Records one refusal.
+    /// 记录一次拒绝。
     fn refuse(&mut self, code: &'static str) {
         self.refused = self.refused.saturating_add(1);
         self.last_code = Some(code);
     }
 }
 
-/// Submits every candidate and stores the prose of the ones the world accepted.
+/// 提交每个候选，并存储世界所接受者的散文。
 ///
-/// Returns the [`Submission`] delta (the same counters
-/// [`crate::ai::pump::submit_candidates`] returns, so `AiPumpReport` keeps its meaning) and the
-/// [`NarrativeAttach`] describing what happened to the prose.
+/// 返回 [`Submission`] 增量（与 [`crate::ai::pump::submit_candidates`] 返回的计数器相同，
+/// 因此 `AiPumpReport` 的含义保持不变），以及描述散文处理结果的 [`NarrativeAttach`]。
 ///
-/// # Determinism
+/// # 确定性
 ///
-/// Nothing here is observable to the simulation: the side-channel write happens after
-/// `submit_proposal` returned and touches a different file, so `state_hash` for a given seed is
-/// unchanged by whether narrative mode is on.
+/// 此处没有任何东西对模拟可见：旁路写入发生在 `submit_proposal` 返回之后，并操作另一个文件，
+/// 因此对同一 seed，`state_hash` 不因叙事模式是否开启而改变。
 pub fn submit_narrated(
     session: &mut WorldSession<SqliteSaveSink>,
     mut store: Option<&mut NarrativeStore>,
@@ -151,8 +143,8 @@ pub fn submit_narrated(
         let Some(text) = candidate.text() else {
             continue;
         };
-        // The world's decision first, and only then the prose. A refused proposal has nothing for
-        // the sentence to describe, so it is refused with the world's own code.
+        // 先取世界的裁决，之后才处理散文。被拒绝的 proposal 无可供句子描述的内容，
+        // 因此以世界自身的错误码拒绝。
         let accepted = match &outcome {
             Ok(decision) if decision.is_accepted() => true,
             Ok(decision) => {
@@ -209,87 +201,85 @@ pub fn submit_narrated(
     (submission, attach)
 }
 
-/// Saturates a counter delta to `u32`, like `AiPumpReport`'s fields.
+/// 将计数器增量饱和到 `u32`，与 `AiPumpReport` 的字段一致。
 fn narrow(value: u64) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)
 }
 
-// --------------------------------------------------------------------------------- read path
+// --------------------------------------------------------------------------------- 读取路径
 
-/// The `limit` a narrative read gets when the request omits one.
+/// 请求未指定时，叙事读取所用的默认 `limit`。
 pub const DEFAULT_NARRATIVE_LIMIT: u32 = 200;
 
-/// The largest `limit` the API serves.
+/// API 所提供的最大 `limit`。
 ///
-/// Larger requests are clamped, not refused: a reader asking for more rows than the cap wants
-/// the same thing as one asking for exactly the cap, so an error would only invent a failure.
+/// 更大的请求会被夹取，而非拒绝：读取者要超过上限的行数，与要恰好等于上限的行数所求相同，
+/// 报错只会凭空制造失败。
 pub const MAX_NARRATIVE_LIMIT: u32 = 1000;
 
-/// `details.reason` for a `world_id` that names no world on disk.
+/// 当 `world_id` 指向磁盘上不存在的世界时的 `details.reason`。
 ///
-/// The same string `export` uses, so one UI branch covers every "that world is not here".
+/// 与 `export` 使用同一字符串，因此一个 UI 分支即可覆盖所有「那个世界不在」的情形。
 pub const REASON_WORLD_NOT_FOUND: &str = crate::export::cards::REASON_WORLD_NOT_FOUND;
 
-/// `details.reason` for a side channel that should be readable but is not.
+/// 当旁路通道本应可读却不可读时的 `details.reason`。
 ///
-/// Verbatim the code [`NarrativeAttach::last_code`] already reports on the write side
-/// (JOB-0009), so one failure keeps one name across both halves of the channel.
+/// 与写入侧 [`NarrativeAttach::last_code`] 已上报的错误码逐字相同（JOB-0009），
+/// 因此同一失败在通道的两半保持同一名称。
 pub const REASON_STORE_UNAVAILABLE: &str = "NARRATIVE_STORE_UNAVAILABLE";
 
-/// One narrative read request (§3.2 of the narrative contract).
+/// 一次叙事读取请求（叙事契约 §3.2）。
 ///
-/// Every field is optional because the three "everything" answers are the useful ones: the
-/// open world, its whole history, and the default page size.
+/// 所有字段皆可选，因为三个「全部」的答案才是有用的：当前打开的世界、其整段历史、默认分页大小。
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NarrativeRequest {
-    /// The world to read, in 32-digit hex. `None` reads the world the workspace has open.
+    /// 要读取的世界，32 位十六进制。`None` 读取工作区当前打开的世界。
     pub world_id: Option<String>,
-    /// One tick to read. `None` reads the whole world.
+    /// 要读取的单个 tick。`None` 读取整个世界。
     pub tick: Option<u64>,
-    /// Requested row count; [`DEFAULT_NARRATIVE_LIMIT`] when omitted, capped at
-    /// [`MAX_NARRATIVE_LIMIT`].
+    /// 请求的行数；省略时取 [`DEFAULT_NARRATIVE_LIMIT`]，上限为 [`MAX_NARRATIVE_LIMIT`]。
     pub limit: Option<u32>,
 }
 
-/// One piece of prose as it crosses the IPC boundary (§3.2).
+/// 一段跨越 IPC 边界的散文（§3.2）。
 ///
-/// Deliberately not [`NarrativeRow`]: that type is the store's record and carries fields
-/// (`subject`, `kind`, `world_id` per row) a reader does not need, and keeping a DTO here means
-/// the wire shape cannot drift when the store's schema grows.
+/// 刻意不复用 [`NarrativeRow`]：那个类型是 store 的记录，携带读取者并不需要的字段
+/// （每行的 `subject`、`kind`、`world_id`），在此保留一个 DTO 意味着当 store 的 schema
+/// 增长时，线路上的形态不会漂移。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NarrativeRowDto {
-    /// The tick the situation was observed at.
+    /// 观察该情境时的 tick。
     pub tick: u64,
-    /// Position within that tick, counting from zero.
+    /// 在该 tick 内的位置，从零开始计数。
     pub sequence: u64,
-    /// The accepted proposal this sentence describes.
+    /// 该句子所描述的被接受 proposal。
     pub proposal_id: String,
-    /// The prose, verbatim.
+    /// 散文原文，逐字保留。
     pub text: String,
-    /// `blake3(text)` as 64 lowercase hex digits.
+    /// `blake3(text)`，64 位小写十六进制。
     pub text_hash: String,
-    /// Whether the stored hash still matches the stored text (§3.2).
+    /// 存储的哈希是否仍与存储的文本一致（§3.2）。
     pub intact: bool,
 }
 
-/// One page of the side channel (§3.2).
+/// 旁路通道的一页（§3.2）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NarrativeBatch {
-    /// The world that was read, in 32-digit hex.
+    /// 被读取的世界，32 位十六进制。
     pub world_id: String,
-    /// The tick that was asked for, or `None` for a whole-world read.
+    /// 所请求的 tick，或 `None` 表示整世界读取。
     pub tick: Option<u64>,
-    /// The prose itself, at most `limit` rows.
+    /// 散文本身，至多 `limit` 行。
     pub rows: Vec<NarrativeRowDto>,
-    /// How many rows the world (or that tick) holds, independent of `limit`.
+    /// 该世界（或该 tick）所持有的行数，与 `limit` 无关。
     pub total: u64,
-    /// `true` when `rows` is a truncated view, i.e. `total > rows.len()`.
+    /// 当 `rows` 是被截断的视图（即 `total > rows.len()`）时为 `true`。
     pub truncated: bool,
 }
 
 impl From<NarrativeRow> for NarrativeRowDto {
     fn from(row: NarrativeRow) -> Self {
-        // Read before any field moves: the check borrows both `text` and `text_hash`.
+        // 在任何字段被移动之前读取：该检查同时借用 `text` 与 `text_hash`。
         let intact = row.is_intact();
         Self {
             tick: row.tick.get(),
@@ -302,7 +292,7 @@ impl From<NarrativeRow> for NarrativeRowDto {
     }
 }
 
-/// The row cap a request actually gets: default when omitted, cap when `0` or over the cap.
+/// 请求实际得到的行上限：省略时取默认，为 `0` 或超过上限时取上限。
 #[must_use]
 pub fn narrative_limit(requested: Option<u32>) -> u32 {
     match requested {
@@ -312,7 +302,7 @@ pub fn narrative_limit(requested: Option<u32>) -> u32 {
     }
 }
 
-/// The answer for a world whose side channel was never created: no rows, and nothing written.
+/// 对旁路通道从未创建的世界的答复：无行，且不写入任何东西。
 #[must_use]
 pub fn empty_narrative_batch(world_id: WorldId, tick: Option<Tick>) -> NarrativeBatch {
     NarrativeBatch {
@@ -324,19 +314,18 @@ pub fn empty_narrative_batch(world_id: WorldId, tick: Option<Tick>) -> Narrative
     }
 }
 
-/// Reads one page of a world's side channel (§3.2).
+/// 读取世界旁路通道的一页（§3.2）。
 ///
-/// `store` is the world's side channel, or `None` when the caller could not open one. `None` is
-/// an error rather than an empty page: "the prose is unreachable" and "there is no prose" are
-/// different answers, and the panel can only offer the right remedy for the first one.
+/// `store` 是该世界的旁路通道，或在调用方无法打开时为 `None`。`None` 是一种错误而非空页：
+/// 「散文不可达」与「没有散文」是不同的答案，面板只能针对前者给出正确的补救。
 ///
-/// `total` is the real count — [`NarrativeStore::count`] for a whole-world read, and the full
-/// row count of that tick for a tick-scoped one — so it does not move with `limit`.
+/// `total` 是真实计数——整世界读取时为 [`NarrativeStore::count`]，按 tick 限定读取时为
+/// 该 tick 的完整行数——因此它不随 `limit` 变化。
 ///
 /// # Errors
 ///
-/// [`ApiError`] with [`crate::ErrorCode::Internal`] when `store` is `None`, or with
-/// [`crate::ErrorCode::Internal`] and the store's own message when a read fails.
+/// 当 `store` 为 `None` 时返回带 [`crate::ErrorCode::Internal`] 的 [`ApiError`]；
+/// 读取失败时返回带 [`crate::ErrorCode::Internal`] 与 store 自身消息的 [`ApiError`]。
 pub fn narrative_batch(
     world_id: WorldId,
     tick: Option<Tick>,
@@ -344,8 +333,7 @@ pub fn narrative_batch(
     store: Option<&NarrativeStore>,
     correlation_id: &str,
 ) -> Result<NarrativeBatch, ApiError> {
-    // Counting seam: an attempt, not a success, because "the panel showed no prose" is
-    // exactly the case a diagnostics package is asked about.
+    // 计数接缝：统计的是尝试而非成功，因为「面板没显示任何散文」正是诊断包最常被问及的情形。
     let outcome = narrative_batch_inner(world_id, tick, limit, store, correlation_id);
     crate::diagnostics::record_op(crate::diagnostics::DiagnosticsOp::NarrativeQuery);
     if let Err(error) = &outcome {
@@ -354,7 +342,7 @@ pub fn narrative_batch(
     outcome
 }
 
-/// The body of [`narrative_batch`], without the counting seam.
+/// [`narrative_batch`] 的主体，不含计数接缝。
 fn narrative_batch_inner(
     world_id: WorldId,
     tick: Option<Tick>,
@@ -393,8 +381,8 @@ fn narrative_batch_inner(
     };
 
     rows.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
-    // Compared against what is actually returned, which is why it is computed after the cut:
-    // three stored rows served with `limit = 2` is exactly the case this flag names.
+    // 与实际返回的内容比较，因此它在截断之后才计算：以 `limit = 2` 供出三条存储行，
+    // 正是该标志所指的情形。
     let truncated = total > u64::try_from(rows.len()).unwrap_or(u64::MAX);
 
     Ok(NarrativeBatch {
@@ -406,21 +394,21 @@ fn narrative_batch_inner(
     })
 }
 
-/// The §3.3 error for a `world_id` that names no world on disk.
+/// 当 `world_id` 指向磁盘上不存在的世界时的 §3.3 错误。
 #[must_use]
 pub fn world_not_found(message: impl Into<String>, correlation_id: &str) -> ApiError {
     ApiError::invalid_argument(message, correlation_id)
         .with_details(serde_json::json!({ "reason": REASON_WORLD_NOT_FOUND }))
 }
 
-/// The §3.3 error for a side channel that cannot be opened or read as a store.
+/// 当旁路通道无法作为 store 打开或读取时的 §3.3 错误。
 #[must_use]
 pub fn store_unavailable(message: impl Into<String>, correlation_id: &str) -> ApiError {
     ApiError::internal(message, correlation_id)
         .with_details(serde_json::json!({ "reason": REASON_STORE_UNAVAILABLE }))
 }
 
-/// Wraps a store read failure, keeping the underlying error in the message (§3.3).
+/// 包装一次 store 读取失败，把底层错误保留在消息中（§3.3）。
 fn read_failure(
     world_id: WorldId,
     tick: Option<Tick>,
@@ -440,12 +428,12 @@ fn read_failure(
     )
 }
 
-/// `bytes` as 64 lowercase hex digits, the same text form `blake3` prints.
+/// 把 `bytes` 表示为 64 位小写十六进制，与 `blake3` 打印的文本形式相同。
 fn hex32(bytes: &[u8; 32]) -> String {
     use std::fmt::Write as _;
     let mut text = String::with_capacity(64);
     for byte in bytes {
-        // Writing into a `String` cannot fail.
+        // 向 `String` 写入不会失败。
         let _ = write!(text, "{byte:02x}");
     }
     text

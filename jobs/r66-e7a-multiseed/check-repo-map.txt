@@ -1,0 +1,13 @@
+cargo run --quiet -p repo-map -- --check docs/agent-map.md
+生成物已过期：期望 161 行，磁盘上 160 行，52 行不同。
+第一处差异在第 6 行：
+  > 由 just repo-map 生成，just check-repo-map 校验。手改必红。
+  > 用法：按 §1 找到你的任务类型 → 按 §2/§3 定位文件 → 按 §6 跑门禁。
+  
+- 期望: > 真源：ALL_META（52 个系统）、Stage（9 个阶段，5 个有系统）、根 Cargo.toml、justfile、AGENTS.md §3。
++ 实际: > 真源：ALL_META（51 个系统）、Stage（9 个阶段，5 个有系统）、根 Cargo.toml、justfile、AGENTS.md §3。
+  
+  ## 1. 按任务路由
+  
+修复方式：just repo-map（手改必红；§1 除外，它属于生成物里的手写区段）
+error: recipe `check-repo-map` failed on line 51 with exit code 1

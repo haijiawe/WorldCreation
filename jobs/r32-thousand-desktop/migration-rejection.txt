@@ -1,0 +1,10 @@
+== schema 30
+worldctl: could not open the world: snapshot schema 30 is not supported (supported: up to 31)
+S30_EXIT=1
+== schema 26
+worldctl: could not open the world: snapshot schema 26 is not supported (supported: up to 31)
+S26_EXIT=1
+== schema 31
+{"events":44,"kind":"tick","mutations":1420,"revision":"8761","tick":"8761"}
+{"events":44,"from_tick":"8760","generation":"3","kind":"tick_summary","mutations":1420,"revision":"8761","state_hash":"e1612d05302e2e53a8752f45310268df703bbac920cf7cf70aeaa606cd97025e","ticks_applied":1,"ticks_requested":1,"to_tick":"8761"}
+S31_EXIT=0

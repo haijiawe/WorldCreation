@@ -1,28 +1,22 @@
-//! The real-endpoint test: one live `POST /v1/messages`.
+//! 真实端点测试：一次实际的 `POST /v1/messages`。
 //!
-//! Gated by the environment, never by a credential in the repository. Both
-//! variables must be set:
+//! 由环境变量控制，绝不使用仓库中的凭据。必须同时设置两个变量：
 //!
-//! * `WORLDCREATION_MODEL_API_KEY` — the key (read by the port itself, so this
-//!   test never touches or prints it).
-//! * `WORLDCREATION_ANTHROPIC_BASE_URL` — the endpoint, for example
-//!   `https://api.example.com`.
+//! * `WORLDCREATION_MODEL_API_KEY` —— 密钥（由端口自身读取，本测试绝不接触或打印它）。
+//! * `WORLDCREATION_ANTHROPIC_BASE_URL` —— 端点地址，例如 `https://api.example.com`。
 //!
-//! `WORLDCREATION_ANTHROPIC_MODEL` is optional and defaults to the model measured
-//! for JOB-0005.
+//! `WORLDCREATION_ANTHROPIC_MODEL` 可选，默认为 JOB-0005 测得的模型。
 //!
-//! When the gate is closed the test prints `SKIPPED: …` and exits **3**. It does
-//! not exit 0 and it does not pass silently: a "real endpoint test" that quietly
-//! reports success without having talked to anything is worse than no test, so the
-//! skip is a failure the caller can see. For the same reason the test is
-//! `#[ignore]`d: `cargo test --all-targets` must stay green in an environment with
-//! no credentials, while this test is run deliberately with
+//! 门禁关闭时测试打印 `SKIPPED: …` 并以 **3** 退出。它不会以 0 退出，也不会静默通过：
+//! 一个没有真正访问任何端点却悄悄报告成功的「真实端点测试」比没有测试更糟，
+//! 因此跳过被视为调用方可见的失败。出于同样原因，该测试被 `#[ignore]`：
+//! 在无凭据环境中 `cargo test --all-targets` 必须保持全绿，而本测试刻意用
 //!
 //! ```text
 //! cargo test -p model-client --test anthropic_real -- --ignored --nocapture
 //! ```
 //!
-//! and then reports either a measured round trip or exit 3.
+//! 运行，并报告实测往返结果或以 3 退出。
 
 use std::time::Instant;
 
@@ -31,13 +25,13 @@ use model_client::{
     CancelToken, ChatMessage, ChatRole, FinishReason, ModelPort, ModelRequest, Sampling,
 };
 
-/// The model the JOB-0005 probe measured on the hosted endpoint.
+/// JOB-0005 在托管端点上测得的模型。
 const DEFAULT_MODEL: &str = "deepseek-v4.1-flash-1017";
 
-/// The variable naming the endpoint. The key's variable name comes from the port.
+/// 指定端点地址的变量名。密钥的变量名来自端口本身。
 const BASE_URL_ENV_VAR: &str = "WORLDCREATION_ANTHROPIC_BASE_URL";
 
-/// Read a non-empty environment variable.
+/// 读取非空环境变量。
 fn env_var(name: &str) -> Option<String> {
     std::env::var(name)
         .ok()
@@ -120,8 +114,8 @@ async fn real_endpoint_returns_a_non_empty_completion() {
                 response.usage.completion_tokens > 0,
                 "a successful call must report billed output tokens"
             );
-            // The measured endpoint omits `stop_reason` entirely, which maps to
-            // `FinishReason::Unknown`: the provider did not say, it did not fail.
+            // 被测端点完全省略 `stop_reason`，映射为 `FinishReason::Unknown`：
+            // 供应商没有说明原因，但调用并未失败。
             assert!(
                 matches!(response.finish, FinishReason::Stop | FinishReason::Unknown),
                 "unexpected finish reason {:?}",

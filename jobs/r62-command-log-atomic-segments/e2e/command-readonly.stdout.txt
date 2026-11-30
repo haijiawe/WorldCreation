@@ -1,0 +1,1 @@
+{"accepted":true,"code":"ACCEPTED","command_id":"r62-e2e-2","command_kind":"order_being","commands_applied":"1","commands_rejected":"0","detail":"","kind":"command","revision":"1","tick":"1"}

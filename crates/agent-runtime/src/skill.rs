@@ -1,72 +1,72 @@
-//! Skills: named, pre-validated sequences of steps that expand into a [`Plan`].
+//! 技能：具名、预先校验过的步骤序列，可展开为一个 [`Plan`]。
 //!
-//! # Why a skill is data, not code
+//! # 为什么技能是数据而非代码
 //!
-//! A skill is a [`SkillSpec`]: a name, a description for a human, and a list of
-//! [`PlanStep`]s. It is inert. Registering a skill does not register a tool, grant an ACL entry,
-//! grant an approval or reserve budget; it only makes an ordered suggestion available by name.
-//! Expanding a skill ([`plan_from_skill`]) produces a [`Plan`], and a plan still has to pass
-//! [`accept_plan`] and then one dispatch gate per step — the same path a planner's output takes.
+//! 一个技能是一个 [`SkillSpec`]：一个名字、一段给人看的描述，以及一列
+//! [`PlanStep`]。它是惰性的。注册一个技能不会注册工具、不会授予 ACL 条目、
+//! 不会授予审批、也不会预留预算；它只是让一份有序建议可按名字取用。
+//! 展开一个技能（[`plan_from_skill`]）产生一个 [`Plan`]，而计划仍须通过
+//! [`accept_plan`]，然后每一步各过一道派发闸——与规划器输出走的是同一条路径。
 //!
-//! # Where loading lives (not here)
+//! # 加载住在哪里（不在这里）
 //!
-//! This crate is `io_free`: it has no file system and no network. Reading a skill file, parsing
-//! it, and deciding which skills a world may offer all belong to `app-api`, which owns IO. What
-//! arrives here is already parsed and is stored in memory only.
+//! 本 crate 是 `io_free` 的：它没有文件系统，也没有网络。读取技能文件、解析它，
+//! 以及决定一个世界可以提哪些技能，都属于拥有 IO 的 `app-api`。
+//! 到这里来的内容已解析完毕，并且只存于内存。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! Specs are keyed by name in a [`BTreeMap`], so [`SkillRegistry::names`] is sorted and lookup is
-//! independent of insertion order. Validation reports the *first* problem in the order the specs
-//! were handed in, so the same input always fails the same way.
+//! 规格以名字为键存于 [`BTreeMap`]，因此 [`SkillRegistry::names`] 是有序的，查找
+//! 与插入顺序无关。校验按规格被交入的顺序报告 *第一个* 问题，
+//! 因此同一输入总是以同一方式失败。
 
 use std::collections::BTreeMap;
 
 use crate::plan::{MAX_PLAN_STEPS, Plan, PlanError, PlanStep, accept_plan};
 use crate::tool::{MAX_TOOL_DESCRIPTION_BYTES, ToolRegistry};
 
-/// The largest skill description accepted, in bytes.
+/// 可接受的技能描述的最大字节数。
 ///
-/// A skill description is shown to a human next to a tool description, in the same approval-like
-/// prompt, so it takes the same ceiling rather than inventing a second one: 1 KiB of prose is
-/// already far more than a chooser needs, and anything longer is a document, not a description.
+/// 技能描述与工具描述并排展示给人看，出现在同一个类似审批的
+/// 提示中，因此它采用同一上限，而不是另发明一个：1 KiB 的散文
+/// 对一个选择器来说已经远超所需，更长的任何东西是文档，而不是描述。
 pub const MAX_SKILL_DESCRIPTION_BYTES: usize = MAX_TOOL_DESCRIPTION_BYTES;
 
-/// One skill: a name, a description for humans, and the steps it expands to.
+/// 一个技能：一个名字、一段给人的描述，以及它展开成的步骤。
 ///
-/// The contract freezes these three fields (contract §8.2). The `name` is the identity used by
-/// [`SkillRegistry`]; it is deliberately a `String` and not a `&'static str`, because skills are
-/// loaded at run time by `app-api` and are not compiled into this crate.
+/// 契约冻结这三个字段（契约 §8.2）。`name` 是被
+/// [`SkillRegistry`] 使用的身份；它刻意是 `String` 而非 `&'static str`，因为技能
+/// 由 `app-api` 在运行时加载，并未编译进本 crate。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SkillSpec {
-    /// The skill's identity inside a registry. Must not be empty.
+    /// 技能在注册表内的身份。不得为空。
     pub name: String,
-    /// One paragraph a chooser can show a human. Not interpreted.
+    /// 供选择器展示给人的一段话。不被解释。
     pub description: String,
-    /// The steps this skill expands to; `1..=MAX_PLAN_STEPS`.
+    /// 该技能展开成的步骤；`1..=MAX_PLAN_STEPS`。
     pub steps: Vec<PlanStep>,
 }
 
-/// An in-memory set of skills, validated once at construction.
+/// 一个内存中的技能集合，在构造时一次性校验。
 ///
-/// The private map is keyed by name, which is what makes [`Self::names`] sorted and makes
-/// duplicate detection a single lookup rather than a scan. There is no mutator: a registry is
-/// built from an already-validated list and then only read, so a skill cannot change its steps
-/// between the moment it was checked and the moment it is expanded.
+/// 私有 map 以名字为键，这正是让 [`Self::names`] 有序、并让
+/// 重复检测成为单次查找而非扫描的原因。没有变更器：注册表
+/// 由一份已校验的列表构建，此后只被读取，因此技能无法在
+/// 被检查的那一刻与被展开的那一刻之间改变其步骤。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SkillRegistry {
     skills: BTreeMap<String, SkillSpec>,
 }
 
 impl SkillRegistry {
-    /// Validate and build a registry from specs.
+    /// 从规格校验并构建注册表。
     ///
-    /// Each spec is checked in the order it was handed in, and the first failure is returned. Per
-    /// spec the order is: non-empty name, not a duplicate, at least one step, at most
-    /// [`MAX_PLAN_STEPS`] steps, description within [`MAX_SKILL_DESCRIPTION_BYTES`]. Step tool
-    /// names are **not** checked here: this function never receives a [`ToolRegistry`], and
-    /// pretending to validate tool names without one would be worse than deferring to
-    /// [`plan_from_skill`], which has both the skill and the registry.
+    /// 每份规格按被交入的顺序检查，第一个失败即返回。对每份
+    /// 规格，顺序是：名字非空、不重复、至少一个步骤、至多
+    /// [`MAX_PLAN_STEPS`] 步、描述不超过 [`MAX_SKILL_DESCRIPTION_BYTES`]。步骤的工具
+    /// 名 **不** 在此检查：本函数从不接收 [`ToolRegistry`]，在没有它的情况下
+    /// 假装校验工具名，比交给
+    /// [`plan_from_skill`]（它同时拥有技能与注册表）更糟。
     ///
     /// # Errors
     ///
@@ -107,85 +107,85 @@ impl SkillRegistry {
         Ok(Self { skills })
     }
 
-    /// Look a skill up by name.
+    /// 按名字查找一个技能。
     #[must_use]
     pub fn get(&self, name: &str) -> Option<&SkillSpec> {
         self.skills.get(name)
     }
 
-    /// Every skill name, sorted. Sorted because the map is ordered, not because this sorts.
+    /// 所有技能名，有序。有序是因为 map 本身有序，而不是因为这里做了排序。
     #[must_use]
     pub fn names(&self) -> Vec<&str> {
         self.skills.keys().map(String::as_str).collect()
     }
 
-    /// How many skills are registered.
+    /// 注册了多少个技能。
     #[must_use]
     pub fn len(&self) -> usize {
         self.skills.len()
     }
 
-    /// Whether no skill is registered.
+    /// 是否没有任何技能被注册。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.skills.is_empty()
     }
 }
 
-/// Why a skill was refused at registration.
+/// 技能在注册时被拒绝的原因。
 ///
-/// Like [`PlanError`], every variant is a value: a bad skill file is a startup error the host
-/// reports, not a panic that takes the application down.
+/// 与 [`PlanError`] 一样，每个变体都是值：坏的技能文件是宿主
+/// 报告的启动错误，而不是拖垮应用的 panic。
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum SkillError {
-    /// Two specs share a name. The first occurrence wins; the second is refused.
+    /// 两份规格共用同一名字。第一次出现者胜出；第二个被拒绝。
     #[error("duplicate skill name `{name}`")]
     DuplicateName {
-        /// The name that appeared twice.
+        /// 出现了两次的名字。
         name: String,
     },
-    /// A spec's name is empty (or only whitespace).
+    /// 某规格的名字为空（或只有空白）。
     #[error("a skill has an empty name")]
     EmptyName,
-    /// A spec has no steps, so expanding it would produce an empty plan.
+    /// 某规格没有任何步骤，展开它会产生空计划。
     #[error("skill `{name}` has no steps")]
     EmptySteps {
-        /// The offending skill's name.
+        /// 出问题的技能名。
         name: String,
     },
-    /// A spec has more steps than [`MAX_PLAN_STEPS`].
+    /// 某规格的步骤多于 [`MAX_PLAN_STEPS`]。
     #[error("skill `{name}` has {count} steps, over the {max}-step limit")]
     TooManySteps {
-        /// The offending skill's name.
+        /// 出问题的技能名。
         name: String,
-        /// How many steps it declared.
+        /// 它声明了多少步骤。
         count: usize,
-        /// The limit that was exceeded ([`MAX_PLAN_STEPS`]).
+        /// 被超出的上限（[`MAX_PLAN_STEPS`]）。
         max: usize,
     },
-    /// A spec's description is larger than [`MAX_SKILL_DESCRIPTION_BYTES`].
+    /// 某规格的描述大于 [`MAX_SKILL_DESCRIPTION_BYTES`]。
     #[error("skill `{name}` description is {bytes} bytes, over the {max}-byte limit")]
     DescriptionTooLong {
-        /// The offending skill's name.
+        /// 出问题的技能名。
         name: String,
-        /// The description's length in bytes.
+        /// 描述的字节长度。
         bytes: usize,
-        /// The limit that was exceeded ([`MAX_SKILL_DESCRIPTION_BYTES`]).
+        /// 被超出的上限（[`MAX_SKILL_DESCRIPTION_BYTES`]）。
         max: usize,
     },
 }
 
-/// Expand a skill into a plan, through the same acceptance check a planner's output takes.
+/// 把一个技能展开成计划，经过与规划器输出相同的接受检查。
 ///
-/// This is a pure function: the same `(skill, registry)` pair produces a field-equal [`Plan`]
-/// every time, because nothing here reads a clock, a counter or a map's iteration order. The
-/// rationale is derived from the skill's name and step count only.
+/// 这是一个纯函数：同一 `(skill, registry)` 对每次都产生字段相等的 [`Plan`]，
+/// 因为这里不读取时钟、计数器或 map 的迭代顺序。
+/// 理由仅由技能名与步骤数推导。
 ///
 /// # Errors
 ///
-/// Whatever [`accept_plan`] reports — in particular [`PlanError::UnknownTool`] when the skill
-/// names a tool that is not in `registry`, and [`PlanError::Empty`] for a skill with no steps (a
-/// `SkillSpec` can be built by hand without going through [`SkillRegistry::new`]).
+/// 即 [`accept_plan`] 报告的任何东西——尤其是当技能指名的工具不在
+/// `registry` 中时的 [`PlanError::UnknownTool`]，以及无步骤技能的 [`PlanError::Empty`]（一个
+/// `SkillSpec` 可以绕过 [`SkillRegistry::new`] 手工构建）。
 pub fn plan_from_skill(registry: &ToolRegistry, skill: &SkillSpec) -> Result<Plan, PlanError> {
     let plan = Plan {
         steps: skill.steps.clone(),

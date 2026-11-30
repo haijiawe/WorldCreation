@@ -63,13 +63,13 @@ use crate::material;
 use crate::state::{GoodId, GoodLedger, WorldState};
 use crate::system::{System, SystemContext};
 
-/// Identifier of the farming system.
+/// 农业系统的标识符。
 pub const SYSTEM_ID: SystemId = SystemId::new(47);
 
 /// 一天跑一次：田是按天长的。
 pub const RUN_EVERY_TICKS: u32 = 24;
 
-/// Cadence of the farming system.
+/// 农业系统的节奏。
 pub const CADENCE: Cadence = match Cadence::every(RUN_EVERY_TICKS) {
     Ok(cadence) => cadence,
     Err(_) => Cadence::EVERY_TICK,
@@ -84,7 +84,7 @@ pub const DESERT_RAIN_BP: BasisPoints = BasisPoints::new(3_000);
 /// 沙漠气候的两个码：3 热带沙漠、4 寒带沙漠。
 const DESERT_CLIMATES: [u8; 2] = [3, 4];
 
-/// Static description of the farming system.
+/// 农业系统的静态描述。
 ///
 /// 读地理（气候）、社会（谁在当农夫）、物质层（地块、田块、作物目录）与日历；写物质层与市场。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
@@ -111,7 +111,7 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
 pub struct FarmingSystem;
 
 impl FarmingSystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -201,12 +201,17 @@ impl System for FarmingSystem {
                 continue;
             }
             let supply = water_supply_bp(cx.state, field.location);
+            // R48：这块地的地力由它所在区域的气候决定（纯函数，不进状态）。
+            let soil_bp = climate_code(cx.state, field.location)
+                .map(world_hydro::soil::farming_soil_bp)
+                .unwrap_or(world_hydro::soil::UNKNOWN_SOIL_BP);
             let grams = material::harvest_grams(
                 crop.harvest_grams.get(),
                 field.area_bp,
                 season_bp,
                 crop.water_bp,
                 supply,
+                soil_bp,
             );
             if grams.get() > 0 {
                 let ledger = ledger_for(&mut ledgers, cx.state, field.location, crop.harvest);
@@ -476,6 +481,7 @@ mod tests {
         markets.insert(place(), market);
         let mut state = WorldState {
             physical: Physical {
+                celestial: Default::default(),
                 primary_planet: None,
                 regions: BTreeMap::from([(
                     region_id,
@@ -499,6 +505,7 @@ mod tests {
                         regen_per_tick: Grams::new(1),
                     },
                 )]),
+                cities: std::collections::BTreeMap::new(),
             },
             ..WorldState::default()
         };
@@ -661,9 +668,13 @@ mod tests {
             economy::season_factor_bp(local.day_of_year, state.meta.clock.days_per_year)
         };
         // 小麦每满额地块 4,285 公斤（R9：6 t/ha × 14.29 ha），两千份额收五分之一，
-        // 再乘季节系数。
+        // 再乘季节系数与这块地的地力（R48；地力的数值由 world-hydro 自己的单测钉住，
+        // 这条测试管的是「收成进账本、田清零、编年记一笔」）。
+        let soil = climate_code(&state, place())
+            .map(world_hydro::soil::farming_soil_bp)
+            .unwrap_or(world_hydro::soil::UNKNOWN_SOIL_BP);
         let expected =
-            material::harvest_grams(4_285, BasisPoints::new(2_000), season, 6_000, 6_000);
+            material::harvest_grams(4_285, BasisPoints::new(2_000), season, 6_000, 6_000, soil);
         let changes = run(&state);
         assert_eq!(
             stock_of(&changes, GoodId::GRAIN),
@@ -751,6 +762,9 @@ mod tests {
         let mut ratio_sum = 0_i64;
         let mut shortage_events = 0_usize;
         let mut harvest_min = i64::MAX;
+        let mut harvest_min_after_warmup = i64::MAX;
+        let mut zero_harvest_days = 0_u64;
+        let mut zero_harvest_after_warmup = 0_u64;
         let mut harvest_max = 0_i64;
         let mut harvest_sum = 0_i64;
 
@@ -821,11 +835,23 @@ mod tests {
                 season,
                 6_000,
                 i32::try_from(6_000_i64 * ratio / 10_000).unwrap_or(0),
+                10_000,
             )
             .get();
             harvest_min = harvest_min.min(grams);
             harvest_max = harvest_max.max(grams);
             harvest_sum += grams;
+            if grams == 0 {
+                zero_harvest_days += 1;
+            }
+            // 前 10 天是库容从空到有水的起动期；R11c2 换成季节化天气后，
+            // 年初可能连续几天没有产流，不能拿“第 1 天就有蓄水”当常态。
+            if day > 10 {
+                harvest_min_after_warmup = harvest_min_after_warmup.min(grams);
+                if grams == 0 {
+                    zero_harvest_after_warmup += 1;
+                }
+            }
         }
 
         let average_ratio = ratio_sum / i64::try_from(days).expect("365 落在 i64 里");
@@ -833,7 +859,8 @@ mod tests {
             "R5b 年度实测（{days} 天）：零产流 {zero_runoff_days} 天（{}%）、\
              喝饱 {full_days} 天、部分供给 {partial_days} 天、一滴没有 {} 天、\
              平均满足率 {average_ratio} bp、water.shortage {shortage_events} 条、\
-             单日收成 {harvest_min}…{harvest_max} g（合计 {harvest_sum} g）",
+             单日收成 {harvest_min}…{harvest_max} g（合计 {harvest_sum} g）、\
+             零收成 {zero_harvest_days} 天（起动后 {zero_harvest_after_warmup} 天）",
             zero_runoff_days * 100 / days,
             days - full_days - partial_days,
         );
@@ -854,12 +881,15 @@ mod tests {
             "单日收成的区间必须有序：{harvest_min} > {harvest_max}"
         );
         // R8 之前这里钉的是 `harvest_min == 0`（「没有蓄水 → 旱天必然绝收」）。
-        // **蓄水加上之后这条如预期变红**（实测 `left: 600, right: 0`），所以现在改成新断言：
-        // 一年里最差的一天也必须有余粮，也就是「零产流不再等于绝收」。
+        // **蓄水加上之后这条如预期变红**（实测 `left: 600, right: 0`），所以改成新断言：
+        // 起动期之后最差的一天也必须有余粮，也就是「零产流不再等于绝收」。
+        // R11c2 把日雨换成月度转移 + 经验强度，年初可能连着几天无产流，库容从空开始，
+        // 所以只把起动期（前 10 天）排除，不把「第 1 天就有蓄水」当成常态。
         assert!(
-            harvest_min > 0,
-            "R8 加了跨日蓄水之后，零产流的日子不该再绝收；实测最小单日收成 {harvest_min} g \
-             （0 说明蓄水没接上，回看 water.rs 的 stored_ml 是否真的参与了取水）",
+            zero_harvest_after_warmup == 0,
+            "R8 加了跨日蓄水之后，起动期之后零产流的日子不该再绝收；\
+             实测起动后零收成 {zero_harvest_after_warmup} 天、最小收成 \
+             {harvest_min_after_warmup} g（0 说明蓄水没接上，回看 water.rs 的 stored_ml）",
         );
 
         // 蓄水的另一半：默认库容按取水许可定（许可 × STORAGE_DAYS），比世界日需求大七个
@@ -896,6 +926,7 @@ mod tests {
                 demand_ml_year: demand_ml,
                 supplied_ml_year: supplied_ml,
                 shortfall_ml_year: (demand_ml - supplied_ml).max(0),
+                domestic_demand_ml_day: demand_ml,
             },
         );
     }
@@ -952,14 +983,19 @@ mod tests {
             water_account(&mut state, 1_000, 0);
             harvest_grams_of(&state)
         };
-        // 满额供水必须与 R5b 之前逐位相同：满足率 10,000 时乘积就是上限本身。
+        // 满额供水时乘积就是上限本身（再乘地力，R48）。
+        let soil = climate_code(&state_with(5, vec![parcel(1, ParcelKind::ARABLE)]), place())
+            .map(world_hydro::soil::farming_soil_bp)
+            .unwrap_or(world_hydro::soil::UNKNOWN_SOIL_BP);
         assert_eq!(
             full,
-            material::harvest_grams(4_285, BasisPoints::new(2_000), season, 6_000, 6_000).get(),
+            material::harvest_grams(4_285, BasisPoints::new(2_000), season, 6_000, 6_000, soil)
+                .get(),
             "满额供水不许改变既有收成",
         );
         let half_expected =
-            material::harvest_grams(4_285, BasisPoints::new(2_000), season, 6_000, 3_000).get();
+            material::harvest_grams(4_285, BasisPoints::new(2_000), season, 6_000, 3_000, soil)
+                .get();
         assert_eq!(half, half_expected, "满足率 50% 等于供水 3,000");
         assert!(half < full, "缺一半必须真的减产：{half} vs {full}");
         assert_eq!(none, None, "完全断水这一季一粒不收");

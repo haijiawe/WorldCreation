@@ -1,37 +1,37 @@
-//! The audit trace: every session event, in order, plus the digest over it.
+//! 审计轨迹：按顺序记录每个会话事件，以及对其计算的摘要。
 //!
-//! # What the trace is for
+//! # 轨迹的用途
 //!
-//! `docs/08-security-capabilities.md` §8 requires that permission grants, approvals, tool calls
-//! and security refusals are all recorded, that the record cannot be edited by the agent, and
-//! that it carries `who/what/world/tick/result`. This module is that record for the agent
-//! boundary. It is append-only: [`TraceLog`] has no removal or editing method, and the only
-//! writer is the runtime.
+//! `docs/08-security-capabilities.md` §8 要求：权限授予、审批、工具调用
+//! 与安全拒绝都必须被记录，记录不得被 agent 编辑，并且
+//! 必须带有 `who/what/world/tick/result`。本模块就是 agent 边界的这份记录。
+//! 它是仅追加的：[`TraceLog`] 没有删除或编辑方法，唯一的
+//! 写入者是运行时。
 //!
-//! # The digest is tamper *evidence*, not tamper *proof*
+//! # 摘要是篡改*证据*，而非篡改*证明*
 //!
-//! [`trace_hash`] is BLAKE3 over a canonical byte encoding of the events. It detects an edited
-//! or reordered log only if the expected digest was recorded somewhere the editor cannot reach
-//! — a later slice writes it to the run record. It is not a signature, and a reader must not
-//! treat a matching digest as proof of authenticity. It *is* enough to pin the audit format in
-//! tests: any change to a sequence number, tick, kind or detail changes the digest, which is
-//! what makes "every denial is traced" mechanically testable.
+//! [`trace_hash`] 是对事件的规范字节编码计算的 BLAKE3。只有当预期摘要被记录在
+//! 编辑者无法触及的地方时——后续切片会把它写入运行记录——它才能检测出被编辑
+//! 或被重排的日志。它不是签名，读者不得
+//! 把匹配的摘要当作真实性证明。但它*足以*在测试中钉住审计格式：
+//! 对序号、tick、类型或详情的任何改动都会改变摘要，这正是
+//! "每次拒绝都有轨迹"可被机械测试的原因。
 //!
-//! # Encoding
+//! # 编码
 //!
 //! ```text
 //! tag     = b"wc.agent-runtime.trace.v1"
-//! header  = u64 LE event count
-//! event   = u64 LE sequence
+//! header  = u64 LE 事件数量
+//! event   = u64 LE 序号
 //!           u64 LE tick
-//!           u8     kind code (1..=7, never renumbered)
-//!           u32 LE detail byte length
-//!           detail UTF-8 bytes
+//!           u8     类型代码（1..=7，绝不重新编号）
+//!           u32 LE 详情字节长度
+//!           detail UTF-8 字节
 //! ```
 //!
-//! Every field is fixed width or length-prefixed, so no detail string can be crafted to look
-//! like a following event. The tag is versioned because changing this format changes every
-//! digest: a v2 must be a new tag, not a silent edit.
+//! 每个字段要么定宽，要么带长度前缀，因此任何详情字符串都无法被构造得
+//! 看起来像后续事件。标签带版本号，因为改动此格式会改变每个
+//! 摘要：v2 必须是新标签，而不是悄悄修改。
 
 use core::fmt;
 
@@ -40,38 +40,38 @@ use world_domain::Tick;
 
 use crate::hash;
 
-/// Maximum length of one trace detail in bytes.
+/// 单个轨迹详情的最大字节长度。
 ///
-/// Details are built from validated names, ticks and short reasons. The bound exists so a
-/// hostile argument cannot inflate the log: the runtime truncates instead of trusting its
-/// callers to be brief.
+/// 详情由经过校验的名称、tick 和简短原因构建。设置该上界是为了让
+/// 恶意参数无法撑大日志：运行时直接截断，而不信任其
+/// 调用者会保持简短。
 pub const MAX_TRACE_DETAIL_BYTES: usize = 512;
 
-/// Marks the encoding version. Changing the encoding requires a new tag.
+/// 标记编码版本。改动编码需要新标签。
 pub const TRACE_ENCODING_TAG: &[u8] = b"wc.agent-runtime.trace.v1";
 
-/// What happened. The frozen set from contract §4 — seven variants, no more.
+/// 发生了什么。契约 §4 中冻结的集合——七个变体，不多不少。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TraceKind {
-    /// A session was opened.
+    /// 一个会话被打开。
     SessionOpened,
-    /// A message was appended to a session.
+    /// 一条消息被追加到会话。
     MessageAppended,
-    /// A tool call was permitted and dispatched.
+    /// 一次工具调用被允许并派发。
     ToolCalled,
-    /// A tool call was refused. Every denial appends one of these.
+    /// 一次工具调用被拒绝。每次拒绝都会追加一条此类记录。
     ToolDenied,
-    /// An approval was granted for a session.
+    /// 为一个会话授予了审批。
     ApprovalGranted,
-    /// An approval was found expired. Appended immediately before the matching `ToolDenied`.
+    /// 发现审批已过期。紧挨在对应的 `ToolDenied` 之前追加。
     ApprovalExpired,
-    /// A session was closed.
+    /// 一个会话被关闭。
     SessionClosed,
 }
 
 impl TraceKind {
-    /// Every variant, in encoding order.
+    /// 每个变体，按编码顺序排列。
     pub const ALL: [Self; 7] = [
         Self::SessionOpened,
         Self::MessageAppended,
@@ -82,7 +82,7 @@ impl TraceKind {
         Self::SessionClosed,
     ];
 
-    /// The stable lowercase name used in diagnostics.
+    /// 诊断中使用的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -96,7 +96,7 @@ impl TraceKind {
         }
     }
 
-    /// The byte written into the canonical encoding. Frozen: renumbering changes every digest.
+    /// 写入规范编码的字节。已冻结：重新编号会改变每个摘要。
     #[must_use]
     pub const fn code(self) -> u8 {
         match self {
@@ -117,21 +117,21 @@ impl fmt::Display for TraceKind {
     }
 }
 
-/// One audit entry. Fields are public so an auditor can read a dump as plain data.
+/// 一条审计条目。字段是公开的，以便审计者能把转储当纯数据阅读。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TraceEvent {
-    /// Position in the trace, starting at 0 and increasing by one.
+    /// 在轨迹中的位置，从 0 开始每次加一。
     pub sequence: u64,
-    /// The tick the event is attributed to.
+    /// 事件归属的 tick。
     pub tick: Tick,
-    /// What happened.
+    /// 发生了什么。
     pub kind: TraceKind,
-    /// Bounded, log-safe description: identifiers, numbers and short reasons only.
+    /// 有界的、日志安全的描述：只含标识符、数字和简短原因。
     pub detail: String,
 }
 
-/// The canonical byte encoding of a trace. Public so an auditor can re-derive a digest without
-/// re-implementing this crate.
+/// 轨迹的规范字节编码。公开是为了让审计者无需
+/// 重新实现本 crate 就能重新推导摘要。
 #[must_use]
 pub fn encode_trace(events: &[TraceEvent]) -> Vec<u8> {
     let mut out =
@@ -149,33 +149,33 @@ pub fn encode_trace(events: &[TraceEvent]) -> Vec<u8> {
     out
 }
 
-/// BLAKE3 over [`encode_trace`].
+/// 对 [`encode_trace`] 计算的 BLAKE3。
 ///
-/// The frozen signature from contract §4. Any change in sequence, tick, kind or detail changes
-/// the digest; this is the property the security tests pin.
+/// 契约 §4 中冻结的签名。对序号、tick、类型或详情的任何改动都会改变
+/// 摘要；这正是安全测试所钉住的属性。
 #[must_use]
 pub fn trace_hash(events: &[TraceEvent]) -> [u8; 32] {
     hash::hash(&encode_trace(events))
 }
 
-/// The append-only trace, with gap-free sequence assignment.
+/// 仅追加的轨迹，带无间隙的序号分配。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TraceLog {
     events: Vec<TraceEvent>,
 }
 
 impl TraceLog {
-    /// An empty trace.
+    /// 一条空轨迹。
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Append an event and return the sequence number it received.
+    /// 追加一个事件并返回它获得的序号。
     ///
-    /// The sequence is derived from the log length, so it is monotonic and gapless by
-    /// construction — there is no caller-supplied sequence to get wrong. The detail is
-    /// normalised (control characters removed, length bounded) before it is stored.
+    /// 序号由日志长度推导，因此按构造即单调且无间隙
+    /// ——不存在会被调用者弄错的、由外部提供的序号。详情在存储前会被
+    /// 规范化（移除控制字符、限制长度）。
     pub(crate) fn push(&mut self, tick: Tick, kind: TraceKind, detail: impl Into<String>) -> u64 {
         let sequence = self.events.len() as u64;
         self.events.push(TraceEvent {
@@ -187,37 +187,37 @@ impl TraceLog {
         sequence
     }
 
-    /// The events, in order.
+    /// 按顺序排列的事件。
     #[must_use]
     pub fn events(&self) -> &[TraceEvent] {
         &self.events
     }
 
-    /// The digest of everything recorded so far.
+    /// 截至目前已记录全部内容的摘要。
     #[must_use]
     pub fn hash(&self) -> [u8; 32] {
         trace_hash(&self.events)
     }
 
-    /// How many events have been recorded.
+    /// 已记录的事件数量。
     #[must_use]
     pub fn len(&self) -> usize {
         self.events.len()
     }
 
-    /// Whether nothing has been recorded.
+    /// 是否什么都没记录。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.events.is_empty()
     }
 
-    /// The most recent event.
+    /// 最近的一个事件。
     #[must_use]
     pub fn last(&self) -> Option<&TraceEvent> {
         self.events.last()
     }
 
-    /// How many events of one kind have been recorded.
+    /// 某一类型的事件已记录了多少。
     #[must_use]
     pub fn count_of(&self, kind: TraceKind) -> usize {
         self.events
@@ -227,8 +227,8 @@ impl TraceLog {
     }
 }
 
-/// Make a detail log-safe: control characters become spaces, and over-long text is cut with a
-/// visible marker.
+/// 让详情对日志安全：控制字符变为空格，过长的文本用一个
+/// 可见标记截断。
 fn normalise_detail(detail: String) -> String {
     let mut safe = String::with_capacity(detail.len().min(MAX_TRACE_DETAIL_BYTES));
     for character in detail.chars() {
@@ -244,8 +244,8 @@ fn normalise_detail(detail: String) -> String {
     if safe.len() > detail.len().min(MAX_TRACE_DETAIL_BYTES) {
         safe.truncate(MAX_TRACE_DETAIL_BYTES);
     }
-    // Cut on a character boundary: `truncate` above only lands mid-character if the input was
-    // multi-byte, so walk back to the previous boundary in that case.
+    // 在字符边界上截断：上面的 `truncate` 只有在输入是多字节时才会落在字符中间，
+    // 那种情况下就回退到上一个边界。
     while !safe.is_char_boundary(safe.len()) {
         safe.pop();
     }
@@ -310,8 +310,8 @@ mod tests {
 
     #[test]
     fn the_digest_depends_on_the_kind() {
-        // This is the property mutation (c) breaks: if the encoding ignored `kind`, these two
-        // traces would hash alike and every "a denial is distinguishable" claim would be false.
+        // 这正是变异 (c) 所破坏的性质：如果编码忽略 `kind`，这两条
+        // 轨迹会得到相同的哈希，所有"拒绝是可区分的"论断都会失效。
         let first = vec![event(0, 3, TraceKind::ToolCalled, "session=a tool=echo")];
         let second = vec![event(0, 3, TraceKind::ToolDenied, "session=a tool=echo")];
         assert_ne!(
@@ -412,7 +412,7 @@ mod tests {
     #[test]
     fn truncation_never_splits_a_character() {
         let mut log = TraceLog::new();
-        // Four-byte characters: a byte-based cut at 512 would land mid-character.
+        // 四字节字符：按字节在 512 处截断会落在字符中间。
         log.push(Tick::ZERO, TraceKind::MessageAppended, "𐐷".repeat(400));
         let detail = &log.events()[0].detail;
         assert!(detail.is_char_boundary(detail.len()));

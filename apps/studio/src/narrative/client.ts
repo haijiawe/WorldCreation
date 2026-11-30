@@ -1,68 +1,68 @@
 /**
- * Transport for the narrative read path (`narrative_query`, JOB-0025).
+ * 叙事读取路径的传输层（`narrative_query`，JOB-0025）。
  *
- * The side channel `narrative.sqlite` holds the *performance layer* of
- * `docs/05-domain-runtime-contracts.md` §9.6: sentences a model wrote about an
- * accepted proposal. They are not world state, they never enter `WorldState`,
- * and `state_hash` does not cover them. That is why this module's batch type is
- * deliberately separate from `ProjectionPage`: mixing the two would invite a
- * caller to treat prose as a fact.
+ * 侧信道 `narrative.sqlite` 持有
+ * `docs/05-domain-runtime-contracts.md` §9.6 的*表演层*：模型就
+ * 一条被接受的 proposal 写下的句子。它们不是世界状态，从不进入 `WorldState`，
+ * `state_hash` 也不覆盖它们。这正是本模块的批类型
+ * 刻意与 `ProjectionPage` 分开的原因：混在一起会诱使
+ * 调用方把散文当作事实。
  *
- * Wire shape (contract §3.2, frozen):
+ * wire 形状（契约 §3.2，已冻结）：
  *
  *   { world_id, tick: number | null,
  *     rows: [{ tick, sequence, proposal_id, text, text_hash, intact }],
  *     total, truncated }
  *
- * How the numbers are checked: the Rust side serialises `u64` as a JSON
- * *number* here (unlike the projection DTOs, which use decimal strings), so the
- * decoder accepts only integers in `Number.isSafeInteger` range. A world whose
- * tick or sequence exceeds 2^53-1 would be reported as a decode failure instead
- * of being silently rounded — a rounded tick would point at the wrong row.
+ * 数字如何检查：Rust 侧在这里把 `u64` 序列化为 JSON
+ * *number*（与投影 DTO 不同，后者用十进制字符串），因此
+ * 解码器只接受处于 `Number.isSafeInteger` 范围内的整数。一个 tick 或
+ * sequence 超过 2^53-1 的世界会被报告为解码失败，而不是
+ * 被悄悄四舍五入——被舍入的 tick 会指向错误的行。
  */
 import { invoke } from '@tauri-apps/api/core';
 
-/** The one command behind this module (host `narrative_query`, §3.1). */
+/** 本模块背后唯一的命令（宿主 `narrative_query`，§3.1）。 */
 export const NARRATIVE_QUERY_COMMAND = 'narrative_query';
 
-/** Default page size the host applies when `limit` is omitted (§3.1). */
+/** `limit` 缺省时宿主采用的默认页大小（§3.1）。 */
 export const DEFAULT_NARRATIVE_LIMIT = 200;
 
-/** Hard cap the host clamps any `limit` to (§3.1). */
+/** 宿主会把任何 `limit` 钳到的硬上限（§3.1）。 */
 export const MAX_NARRATIVE_LIMIT = 1_000;
 
-/** One stored sentence, exactly as §3.2 names its fields. */
+/** 一条已存储的句子，字段名与 §3.2 完全一致。 */
 export interface NarrativeRow {
   readonly tick: number;
   readonly sequence: number;
   readonly proposal_id: string;
   readonly text: string;
-  /** blake3 of `text`, 64 lowercase hex digits. */
+  /** `text` 的 blake3，64 位小写十六进制。 */
   readonly text_hash: string;
   /**
-   * The store's own verdict: does `text` still hash to `text_hash`? A `false`
-   * means the row was changed outside the writer (or corrupted), not that the
-   * world is inconsistent — prose is not part of the world.
+   * store 自身的判定：`text` 是否仍与 `text_hash` 相符？`false`
+   * 意味着该行在写者之外被改动（或已损坏），而不是
+   * 世界不一致——散文不属于世界。
    */
   readonly intact: boolean;
 }
 
-/** The §3.2 batch: rows for one tick, or for the whole world when `tick` is null. */
+/** §3.2 的批次：某个 tick 的行，或 `tick` 为 null 时的整个世界。 */
 export interface NarrativeBatch {
   readonly world_id: string;
-  /** The tick that was read, or `null` for a whole-world read. */
+  /** 实际读到的 tick；读整个世界时为 `null`。 */
   readonly tick: number | null;
   readonly rows: readonly NarrativeRow[];
-  /** Real row count in the range, independent of `rows.length`. */
+  /** 范围内的真实行数，与 `rows.length` 无关。 */
   readonly total: number;
-  /** `total > rows.length`: the caller is seeing a prefix. */
+  /** `total > rows.length`：调用方看到的是前缀。 */
   readonly truncated: boolean;
 }
 
 /**
- * What a caller may ask for (§3.1). Every field is optional, and the omissions
- * are meaningful: no `worldId` asks for the world currently open in the host,
- * no `tick` asks for the whole world, and no `limit` asks for the host default.
+ * 调用方可以请求什么（§3.1）。每个字段都可选，而省略
+ * 是有意义的：没有 `worldId` 表示请求宿主当前打开的世界，
+ * 没有 `tick` 表示整个世界，没有 `limit` 表示宿主默认值。
  */
 export interface NarrativeQueryOptions {
   readonly worldId?: string | null;
@@ -75,11 +75,11 @@ export interface NarrativeClient {
 }
 
 /**
- * A payload that does not match §3.2.
+ * 不匹配 §3.2 的 payload。
  *
- * Thrown instead of coercing fields: a batch with a missing `intact` flag must
- * not be rendered as "everything is fine", and a missing `total` must not
- * become `rows.length`.
+ * 抛出而不是强制转换字段：缺失 `intact` 标志的批绝不能
+ * 被渲染成“一切正常”，缺失 `total` 也绝不能
+ * 变成 `rows.length`。
  */
 export class NarrativeDecodeError extends Error {
   constructor(message: string) {
@@ -89,8 +89,8 @@ export class NarrativeDecodeError extends Error {
 }
 
 /**
- * A request the client refused before it left the page (an empty world id, a
- * negative or non-integer tick/limit). Mirrors `ProjectionRequestError`.
+ * 客户端在离开页面之前就拒绝的请求（空世界 id、
+ * 负数或非整数的 tick/limit）。对应 `ProjectionRequestError`。
  */
 export class NarrativeRequestError extends Error {
   constructor(message: string) {
@@ -99,14 +99,14 @@ export class NarrativeRequestError extends Error {
   }
 }
 
-/** The invoke arguments: the frozen §3.1 snake_case parameter names. */
+/** invoke 参数：冻结的 §3.1 snake_case 参数名。 */
 /**
- * The command arguments, exactly the three fields §3.1 declares.
+ * 命令参数，恰好是 §3.1 声明的三个字段。
  *
- * The index signature is not laziness: `invoke` takes `Record<string, unknown>`,
- * and a named interface without it is not assignable. Keeping the three known
- * keys typed means a typo (`worldId`, `tickk`) is still a compile error, while
- * the index signature only satisfies the transport's shape.
+ * 索引签名不是偷懒：`invoke` 接受 `Record<string, unknown>`，
+ * 没有它的具名 interface 不可赋值。保留这三个已知
+ * 键的类型，意味着拼错（`worldId`、`tickk`）仍是编译错误，而
+ * 索引签名只满足传输层的形状。
  */
 interface NarrativeWireRequest {
   readonly [key: string]: unknown;
@@ -116,11 +116,11 @@ interface NarrativeWireRequest {
 }
 
 /**
- * Builds the command arguments.
+ * 构造命令参数。
  *
- * `world_id` is left out entirely when there is none: the host declares it as
- * `Option<String>`, and an absent key is how Tauri sends `None` (the "world on
- * screen" case). Sending `world_id: ""` instead would be a different request.
+ * 没有 `world_id` 时完全省略它：宿主把它声明为
+ * `Option<String>`，而缺失键正是 Tauri 发送 `None` 的方式（“屏幕上
+ * 的世界”情形）。改发 `world_id: ""` 会是另一个不同的请求。
  */
 function buildWireRequest(options: NarrativeQueryOptions): NarrativeWireRequest {
   const worldId = options.worldId ?? null;
@@ -144,10 +144,10 @@ function buildWireRequest(options: NarrativeQueryOptions): NarrativeWireRequest 
     );
   }
 
-  // Absent, never `null`: the host deserialises three `Option<_>` fields, and
-  // "absent" is how §3.1 spells "the current world" / "the whole world". Sending
-  // an explicit null also deserialises to None, but a payload that never carries
-  // the key cannot be misread as "explicitly empty" by any other consumer.
+  // 缺失，绝非 `null`：宿主反序列化三个 `Option<_>` 字段，而
+  // “缺失”正是 §3.1 表达“当前世界” / “整个世界”的方式。发送
+  // 显式 null 也会反序列化为 None，但一份从不携带
+  // 该键的 payload 不会被任何其他消费者误读成“显式为空”。
   return {
     ...(worldId === null ? {} : { world_id: worldId.trim() }),
     ...(tick === null ? {} : { tick }),
@@ -155,7 +155,7 @@ function buildWireRequest(options: NarrativeQueryOptions): NarrativeWireRequest 
   };
 }
 
-/** Production client: one `invoke`, then a strict decode. */
+/** 生产客户端：一次 `invoke`，然后严格解码。 */
 export function createTauriNarrativeClient(): NarrativeClient {
   return {
     async queryNarrative(options = {}) {
@@ -177,23 +177,23 @@ export function createTauriNarrativeClient(): NarrativeClient {
   };
 }
 
-/** Deterministic data for a mock client; never persisted and never world state. */
+/** 给 mock 客户端用的确定性数据；永不持久化，也不是世界状态。 */
 export interface MockNarrativeData {
   readonly worldId?: string;
   readonly tick?: number | null;
   readonly rows?: readonly NarrativeRow[];
-  /** Overrides the derived total; use it to test a truncated view. */
+  /** 覆盖推导出的合计；用来测试被截断的视图。 */
   readonly total?: number;
-  /** Server-side page size applied on top of the requested limit. */
+  /** 在请求的 limit 之上再套一层服务端页大小。 */
   readonly pageSize?: number;
 }
 
 /**
- * Test/dev-only client over in-memory rows.
+ * 仅测试/开发用的内存行客户端。
  *
- * It exists so component tests can render the three states without a desktop
- * runtime. It refuses the same requests the real client refuses, so a test
- * cannot paper over a missing world id.
+ * 它的存在是为了让组件测试无需桌面运行时
+ * 就能渲染三种状态。它拒绝真实客户端所拒绝的同样请求，因此测试
+ * 无法掩盖缺失的世界 id。
  */
 export function createMockNarrativeClient(data: MockNarrativeData = {}): NarrativeClient {
   const worldId = data.worldId ?? 'world-1';
@@ -204,8 +204,8 @@ export function createMockNarrativeClient(data: MockNarrativeData = {}): Narrati
   return {
     async queryNarrative(options = {}) {
       const request = buildWireRequest(options);
-      // A dataset scoped to one tick answers that tick when the caller does not
-      // name one; `null` means the mock store spans the whole world.
+      // 限定到某个 tick 的数据集，在调用方不指定时
+      // 就应答那个 tick；`null` 表示 mock store 覆盖整个世界。
       const scope = request.tick ?? tick;
       const inScope =
         scope === null ? rows : rows.filter((row) => row.tick === scope);
@@ -226,7 +226,7 @@ export function createMockNarrativeClient(data: MockNarrativeData = {}): Narrati
   };
 }
 
-/** Decodes the §3.2 batch, rejecting anything that is not exactly that shape. */
+/** 解码 §3.2 的批次，凡不是该形状的一律拒绝。 */
 export function parseNarrativeBatch(value: unknown): NarrativeBatch {
   const record = requireRecord(value, 'narrative batch');
   const rowsValue = record['rows'];
@@ -312,11 +312,11 @@ function readBoolean(
 }
 
 /**
- * Reads an unsigned 64-bit count from a JSON number.
+ * 从 JSON number 读取无符号 64 位计数。
  *
- * §3.2 serialises these as numbers, so the decoder accepts only safe integers:
- * a value beyond `Number.MAX_SAFE_INTEGER` cannot be compared or displayed
- * exactly, and guessing would be worse than saying so.
+ * §3.2 把它们序列化为 number，因此解码器只接受安全整数：
+ * 超过 `Number.MAX_SAFE_INTEGER` 的值无法精确比较或显示，
+ * 而猜测会比说出来更糟。
  */
 function readU64(
   record: Record<string, unknown>,

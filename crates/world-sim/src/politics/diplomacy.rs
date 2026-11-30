@@ -1,41 +1,41 @@
-//! Diplomacy: envoys, marriage alliances and treaties between factions (CAP-066).
+//! 外交：派系之间的使节、联姻同盟与条约（CAP-066）。
 //!
-//! This is the fact layer behind [`crate::systems::diplomacy_system`]. A relation is **not** a
-//! field: [`crate::state::WorldState`] has no relation table and a faction has no stance, so
-//! "how do factions one and two feel about each other today" is a fold over the envoy records.
+//! 这是 [`crate::systems::diplomacy_system`] 背后的事实层。关系**不是**
+//! 字段：[`crate::state::WorldState`] 没有关系表，派系也没有立场，因此
+//! 「派系一和派系二今天彼此怎么看」是对使节记录的折账。
 //!
-//! # The old table, ported
+//! # 移植过来的旧表
 //!
-//! The old engine reviewed every pair of factions once a season (`SEASON_DAYS = 90`) and could
-//! take one of six actions: peace, alliance, marriage, aid, tribute and coercion. It emitted an
-//! envoy fact, then separately an envoy result fact carrying the outcome. This port keeps all six
-//! actions, the seasonal clock, both fact kinds, the neutral drift and the "long silence ends an
-//! entente" threshold; the mutable `relations` map becomes a fold.
+//! 旧引擎每季（`SEASON_DAYS = 90`）审视每一对派系，并可能
+//! 采取六种行动之一：和平、同盟、联姻、援助、朝贡与胁迫。它发出
+//! 一条使节事实，再单独发出一条携带结果的使节结果事实。本移植保留全部六种
+//! 行动、季节时钟、两种事实 kind、中性漂移以及「长久沉默终结
+//! 协约」阈值；可变的 `relations` 映射变成一次折账。
 //!
-//! # Two rules the fold encodes
+//! # 折账所编码的两条规则
 //!
-//! * **Relations decay toward neutral when nobody talks.** The old engine moved a pair two points
-//!   toward zero every season in which nothing happened, and dropped anything warmer than
-//!   neutrality after [`NO_CONTACT_THRESHOLD_SEASONS`] seasons of silence. Both are reproduced by
-//!   [`DiplomacyLedger::relation_between`], a pure function of the pair's history and the day.
-//! * **A treaty outlives the envoy.** A marriage or an alliance is a fact of its own with no
-//!   expiry, so a fold can tell "they married in year three" from "they were friendly in year
+//! * **无人交谈时关系向中性衰减。** 旧引擎每个无人说话的季节把一对派系向零
+//!   向零移动两点，并在沉默后把任何比中性更暖的关系丢掉。
+//!   沉默 [`NO_CONTACT_THRESHOLD_SEASONS`] 季之后，两者都由
+//!   [`DiplomacyLedger::relation_between`] 复现 —— 它是该对历史与日期的纯函数。
+//! * **条约比使节活得更久。** 联姻或同盟是自身的事实，没有
+//!   到期，因此折账能区分「他们第三年结婚」与「他们第三年
 //!   three".
 //!
-//! # Substitutions
+//! # 替代处理
 //!
-//! * **Wealth has no field.** `aid` and `tribute` moved money between factions in the old engine;
-//!   factions have no purse here, so the action is recorded as a declared intent and the treasury
-//!   effect stays with the caller — this module does not move money it cannot attribute.
-//! * **Marriage needs two beings.** A royal marriage names one being from each faction
-//!   ([`Marriage`]), picked deterministically as the lowest living member by
-//!   [`lowest_living_member`]; no family structure is implied, because [`crate::state::Being`]
-//!   has no kin.
+//! * **财富没有字段。** 旧引擎中 `aid` 与 `tribute` 在派系之间转移金钱；
+//!   这里派系没有钱袋，因此该行动被记录为已声明的意图，国库
+//!   效果留给调用方 —— 本模块不移动它无法归属的钱。
+//! * **联姻需要两个 being。** 王室联姻从每个派系各点名一个 being
+//!   （[`Marriage`]），按以下方式确定性选出
+//!   [`lowest_living_member`] 给出的最低存活成员；不隐含任何家族结构，因为 [`crate::state::Being`]
+//!   没有亲属。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! Factions are visited in identifier order and pairs in `(low, high)` order, so the seasonal
-//! review is a deterministic sweep; the only randomness is the owning system's stream keyed by the
+//! 派系按标识符顺序访问，配对按 `(low, high)` 顺序，因此季节
+//! 审视是一次确定性扫描；唯一的随机性来自所属系统的、按键分键的流。
 //! pair.
 
 use std::collections::BTreeMap;
@@ -45,85 +45,85 @@ use world_domain::{EntityId, EntityKind, EventEnvelope, Tick};
 use crate::politics::{LEDGER_WINDOW_YEARS, event_matches, faction_at, id_at, word4};
 use crate::state::WorldState;
 
-/// Fact kind: an envoy was sent.
+/// 事实 kind：派出了一名使节。
 pub const EVENT_KIND_ENVOY_SENT: &str = "diplomacy.envoy_sent";
-/// Fact kind: an envoy's mission resolved.
+/// 事实 kind：使节的使命有了结果。
 pub const EVENT_KIND_ENVOY_RESULT: &str = "diplomacy.envoy_result";
-/// Fact kind: a marriage was agreed.
+/// 事实 kind：达成了一桩联姻。
 pub const EVENT_KIND_MARRIAGE: &str = "diplomacy.marriage";
-/// Fact kind: a treaty was signed.
+/// 事实 kind：签署了一项条约。
 pub const EVENT_KIND_TREATY: &str = "diplomacy.treaty";
 
-/// The local days in one season: the old engine reviewed relations once a season.
-pub const SEASON_DAYS: u32 = 90;
+/// 365 天历的近似季长；外交关系实际按 `days_per_year` 的比例分季，不用这个常量做边界。
+pub const SEASON_DAYS: u32 = 91;
 
-/// How far a relation moves toward neutral in a season with no contact.
+/// 无接触的一个季节里关系向中性移动多少。
 pub const NEUTRAL_DRIFT_PER_SEASON: i16 = 2;
 
-/// How many seasons of silence cancel a relation warmer than neutrality.
+/// 沉默多少季会取消一段比中性更暖的关系。
 pub const NO_CONTACT_THRESHOLD_SEASONS: u32 = 4;
 
-/// The fewest factions needed before diplomacy exists at all.
+/// 外交存在所需的最少派系数。
 pub const MIN_FACTIONS_FOR_DIPLOMACY: usize = 2;
 
-/// The most envoy records one fold keeps.
+/// 一次折账保留的使节记录上限。
 pub const MAX_ENVOY_HISTORY: usize = 200;
 
-/// The most marriage and treaty records one fold keeps.
+/// 一次折账保留的联姻与条约记录上限。
 pub const MAX_TREATY_HISTORY: usize = 200;
 
-/// Envoy missions written per tick at most.
+/// 每 tick 至多写入的使节使命数。
 pub const MAX_ENVOYS_PER_TICK: usize = 2;
 
-/// Marriage and treaty records written per tick at most.
+/// 每 tick 至多写入的联姻与条约记录数。
 pub const MAX_AGREEMENTS_PER_TICK: usize = 1;
 
-/// The coldest a relation can be.
+/// 关系能冷到的最低值。
 pub const RELATION_MIN: i16 = -100;
 
-/// The warmest a relation can be.
+/// 关系能暖到的最高值。
 pub const RELATION_MAX: i16 = 100;
 
-/// The relation at or below which a pair is hostile.
+/// 关系处于或低于此值时，一对派系是敌对的。
 pub const HOSTILE_THRESHOLD: i16 = -25;
 
-/// The relation at or above which a pair is friendly.
+/// 关系处于或高于此值时，一对派系是友好的。
 pub const FRIENDLY_THRESHOLD: i16 = 40;
 
-/// The relation at or above which an alliance becomes possible.
+/// 关系处于或高于此值时，同盟成为可能。
 pub const ALLIANCE_THRESHOLD: i16 = 60;
 
-/// Payload length of an envoy being sent: pair, action, day.
+/// 派出使节的 payload 长度：pair、action、day。
 pub const ENVOY_LEN: usize = 16 + 16 + 1 + 4;
 
-/// Payload length of an envoy result: pair, result, day.
+/// 使节结果的 payload 长度：pair、result、day。
 pub const ENVOY_RESULT_LEN: usize = 16 + 16 + 1 + 4;
 
-/// Payload length of a marriage: pair, two beings, day.
+/// 联姻的 payload 长度：pair、两个 being、day。
 pub const MARRIAGE_LEN: usize = 16 + 16 + 16 + 16 + 4;
 
-/// Payload length of a treaty: pair, action, day.
+/// 条约的 payload 长度：pair、action、day。
 pub const TREATY_LEN: usize = 16 + 16 + 1 + 4;
 
-/// What an envoy is sent to do.
+/// 使节被派去做什么。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DiplomacyAction {
-    /// Propose or confirm peace.
+    /// 提议或确认和平。
     Peace,
-    /// Propose a standing alliance.
+    /// 提议长期同盟。
     Alliance,
-    /// Propose a marriage.
+    /// 提议联姻。
     Marriage,
-    /// Offer material aid.
+    /// 提供物质援助。
     Aid,
-    /// Offer tribute.
+    /// 献上朝贡。
     Tribute,
-    /// Demand submission under threat.
+    /// 以威胁要求臣服。
     Coerce,
 }
 
 impl DiplomacyAction {
-    /// Every variant, in code order.
+    /// 每个变体，按代码顺序。
     pub const ALL: [Self; 6] = [
         Self::Peace,
         Self::Alliance,
@@ -133,7 +133,7 @@ impl DiplomacyAction {
         Self::Coerce,
     ];
 
-    /// The stable byte code.
+    /// 稳定的字节代码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Peace => 0,
@@ -145,7 +145,7 @@ impl DiplomacyAction {
         }
     }
 
-    /// Decode a byte code, or `None` outside the closed set.
+    /// 解码字节代码，封闭集合之外为 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Peace),
@@ -158,7 +158,7 @@ impl DiplomacyAction {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Peace => "peace",
@@ -170,11 +170,11 @@ impl DiplomacyAction {
         }
     }
 
-    /// The relation change this action applies when it lands.
+    /// 该行动落地时施加的关系变化。
     ///
-    /// Coercion is the only action that costs standing; aid and tribute are modest gains; an
-    /// alliance or a marriage is the strongest short of nothing at all. The numbers are the old
-    /// engine's intent expressed in one place rather than scattered through a switch.
+    /// 胁迫是唯一消耗声望的行动；援助与朝贡是适度的增益；
+    /// 同盟或联姻是最强的（除了一无所有）。这些数字是旧
+    /// 引擎的意图在一处表达，而不是散落在 switch 里。
     pub const fn relation_delta(self) -> i16 {
         match self {
             Self::Peace => 8,
@@ -187,22 +187,22 @@ impl DiplomacyAction {
     }
 }
 
-/// How an envoy's mission ended.
+/// 使节的使命如何结束。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum EnvoyResult {
-    /// The other side agreed.
+    /// 对方同意了。
     Accepted,
-    /// The other side declined.
+    /// 对方拒绝了。
     Refused,
-    /// The envoy never arrived.
+    /// 使节从未抵达。
     Lost,
 }
 
 impl EnvoyResult {
-    /// Every variant, in code order.
+    /// 每个变体，按代码顺序。
     pub const ALL: [Self; 3] = [Self::Accepted, Self::Refused, Self::Lost];
 
-    /// The stable byte code.
+    /// 稳定的字节代码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Accepted => 0,
@@ -211,7 +211,7 @@ impl EnvoyResult {
         }
     }
 
-    /// Decode a byte code, or `None` outside the closed set.
+    /// 解码字节代码，封闭集合之外为 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Accepted),
@@ -221,7 +221,7 @@ impl EnvoyResult {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Accepted => "accepted",
@@ -230,27 +230,27 @@ impl EnvoyResult {
         }
     }
 
-    /// Whether the mission changed anything.
+    /// 该使命是否改变了什么。
     pub const fn landed(self) -> bool {
         matches!(self, Self::Accepted)
     }
 }
 
-/// One envoy mission: `from` sent `to` an `action` on `day`.
+/// 一次使节使命：`from` 在 `day` 向 `to` 派出了一次 `action`。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Envoy {
-    /// The sending faction; always the lower identifier of the pair.
+    /// 派出方派系；始终是配对中较低的标识符。
     pub from: EntityId,
-    /// The receiving faction; always the higher identifier of the pair.
+    /// 接收方派系；始终是配对中较高的标识符。
     pub to: EntityId,
-    /// What the envoy was sent to do.
+    /// 使节被派去做什么。
     pub action: DiplomacyAction,
-    /// The local day of the mission.
+    /// 该使命的本地日。
     pub day: u32,
 }
 
 impl Envoy {
-    /// Encode this fact as payload bytes.
+    /// 把本事实编码为 payload 字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(ENVOY_LEN);
         payload.extend_from_slice(&self.from.raw().to_le_bytes());
@@ -260,7 +260,7 @@ impl Envoy {
         payload
     }
 
-    /// Decode an envoy, or `None` when the kind, length or a value is wrong.
+    /// 解码一名使节，当 kind、长度或某值不对时为 `None`。
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if !event_matches(event, EVENT_KIND_ENVOY_SENT, ENVOY_LEN) {
             return None;
@@ -279,25 +279,25 @@ impl Envoy {
         })
     }
 
-    /// Whether the mission was between `a` and `b`, in either direction.
+    /// 该使命是否发生在 `a` 与 `b` 之间（任一方向）。
     pub fn involves(&self, a: EntityId, b: EntityId) -> bool {
         (self.from == a && self.to == b) || (self.from == b && self.to == a)
     }
 }
 
-/// One envoy result: the mission between two factions ended as `result` on `day`.
+/// 一条使节结果：两个派系之间的使命在 `day` 以 `result` 结束。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EnvoyOutcome {
-    /// The pair, low identifier first.
+    /// 配对，低标识符在前。
     pub pair: (EntityId, EntityId),
-    /// How the mission ended.
+    /// 使命如何结束。
     pub result: EnvoyResult,
-    /// The local day of the outcome.
+    /// 结果的本地日。
     pub day: u32,
 }
 
 impl EnvoyOutcome {
-    /// Encode this fact as payload bytes.
+    /// 把本事实编码为 payload 字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(ENVOY_RESULT_LEN);
         payload.extend_from_slice(&self.pair.0.raw().to_le_bytes());
@@ -307,7 +307,7 @@ impl EnvoyOutcome {
         payload
     }
 
-    /// Decode an outcome, or `None` when the kind, length or a value is wrong.
+    /// 解码一个结果，当 kind、长度或某值不对时为 `None`。
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if !event_matches(event, EVENT_KIND_ENVOY_RESULT, ENVOY_RESULT_LEN) {
             return None;
@@ -325,27 +325,27 @@ impl EnvoyOutcome {
         })
     }
 
-    /// Whether this outcome is about the pair `(a, b)` in either direction.
+    /// 该结果是否关于配对 `(a, b)`（任一方向）。
     pub fn about(&self, a: EntityId, b: EntityId) -> bool {
         (self.pair.0 == a && self.pair.1 == b) || (self.pair.0 == b && self.pair.1 == a)
     }
 }
 
-/// One marriage between two factions, naming one being from each.
+/// 两个派系之间的一桩联姻，各点名一个 being。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Marriage {
-    /// The pair, low identifier first.
+    /// 配对，低标识符在前。
     pub pair: (EntityId, EntityId),
-    /// The being offered by the low faction.
+    /// 低标识符派系所献出的 being。
     pub first: EntityId,
-    /// The being offered by the high faction.
+    /// 高标识符派系所献出的 being。
     pub second: EntityId,
-    /// The local day of the marriage.
+    /// 联姻的本地日。
     pub day: u32,
 }
 
 impl Marriage {
-    /// Encode this fact as payload bytes.
+    /// 把本事实编码为 payload 字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(MARRIAGE_LEN);
         payload.extend_from_slice(&self.pair.0.raw().to_le_bytes());
@@ -356,7 +356,7 @@ impl Marriage {
         payload
     }
 
-    /// Decode a marriage, or `None` when the kind, length or a value is wrong.
+    /// 解码一桩联姻，当 kind、长度或某值不对时为 `None`。
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if !event_matches(event, EVENT_KIND_MARRIAGE, MARRIAGE_LEN) {
             return None;
@@ -383,25 +383,25 @@ impl Marriage {
         })
     }
 
-    /// Whether this marriage joins the pair `(a, b)` in either direction.
+    /// 该联姻是否联结配对 `(a, b)`（任一方向）。
     pub fn joins(&self, a: EntityId, b: EntityId) -> bool {
         (self.pair.0 == a && self.pair.1 == b) || (self.pair.0 == b && self.pair.1 == a)
     }
 }
 
-/// One standing treaty between two factions.
+/// 两个派系之间的一项长期条约。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Treaty {
-    /// The pair, low identifier first.
+    /// 配对，低标识符在前。
     pub pair: (EntityId, EntityId),
-    /// Which kind of treaty this is.
+    /// 这是哪一种条约。
     pub action: DiplomacyAction,
-    /// The local day it was signed.
+    /// 签署它的本地日。
     pub day: u32,
 }
 
 impl Treaty {
-    /// Encode this fact as payload bytes.
+    /// 把本事实编码为 payload 字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(TREATY_LEN);
         payload.extend_from_slice(&self.pair.0.raw().to_le_bytes());
@@ -411,7 +411,7 @@ impl Treaty {
         payload
     }
 
-    /// Decode a treaty, or `None` when the kind, length or a value is wrong.
+    /// 解码一项条约，当 kind、长度或某值不对时为 `None`。
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if !event_matches(event, EVENT_KIND_TREATY, TREATY_LEN) {
             return None;
@@ -423,8 +423,8 @@ impl Treaty {
             return None;
         }
         let action = DiplomacyAction::from_code(payload[32])?;
-        // Only peace and alliance are standing agreements; the other four are missions, and
-        // filing a raid as a treaty would let it outlive its own envoy.
+        // 只有和平与同盟是长期协议；其余四种是使命，
+        // 把一次侵袭登记为条约会让它比自己的使节活得更久。
         if !matches!(action, DiplomacyAction::Peace | DiplomacyAction::Alliance) {
             return None;
         }
@@ -436,15 +436,15 @@ impl Treaty {
     }
 }
 
-/// A relation between two factions, clamped to [`RELATION_MIN`]`..=`[`RELATION_MAX`].
+/// 两个派系之间的关系，夹取到 [`RELATION_MIN`]`..=`[`RELATION_MAX`]。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Relation(i16);
 
 impl Relation {
-    /// The neutral relation.
+    /// 中性关系。
     pub const NEUTRAL: Self = Self(0);
 
-    /// Build a relation, clamping into the legal range rather than refusing.
+    /// 构造一个关系，夹取到合法范围而不是拒绝。
     pub const fn new(points: i16) -> Self {
         if points < RELATION_MIN {
             Self(RELATION_MIN)
@@ -455,12 +455,12 @@ impl Relation {
         }
     }
 
-    /// The points on the scale.
+    /// 刻度上的点数。
     pub const fn points(self) -> i16 {
         self.0
     }
 
-    /// Move `step` points toward neutral, never overshooting.
+    /// 把 `step` 点向中性移动，绝不越过。
     pub const fn drift_toward_neutral(self, step: i16) -> Self {
         let step = if step < 0 { 0 } else { step };
         if self.0 == 0 {
@@ -473,49 +473,63 @@ impl Relation {
         }
     }
 
-    /// Whether this relation is hostile.
+    /// 该关系是否敌对。
     pub const fn hostile(self) -> bool {
         self.0 <= HOSTILE_THRESHOLD
     }
 
-    /// Whether this relation is friendly.
+    /// 该关系是否友好。
     pub const fn friendly(self) -> bool {
         self.0 >= FRIENDLY_THRESHOLD
     }
 
-    /// Whether an alliance is possible at this relation.
+    /// 在该关系下同盟是否可能。
     pub const fn alliance_ready(self) -> bool {
         self.0 >= ALLIANCE_THRESHOLD
     }
 }
 
-/// The pair key: the smaller identifier first, so `(a, b)` and `(b, a)` fold together.
+/// 配对键：较小的标识符在前，使 `(a, b)` 与 `(b, a)` 折到一起。
 pub fn pair_key(a: EntityId, b: EntityId) -> (EntityId, EntityId) {
     if a <= b { (a, b) } else { (b, a) }
 }
 
-/// The ledger folded from the committed log.
+/// 从已提交日志折出的账。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DiplomacyLedger {
-    /// Every envoy mission in committed order.
+    /// 按提交顺序的每一次使节使命。
     pub envoys: Vec<Envoy>,
-    /// Every envoy outcome in committed order.
+    /// 按提交顺序的每一个使节结果。
     pub outcomes: Vec<EnvoyOutcome>,
-    /// Every marriage in committed order.
+    /// 按提交顺序的每一桩联姻。
     pub marriages: Vec<Marriage>,
-    /// Every treaty in committed order.
+    /// 按提交顺序的每一项条约。
     pub treaties: Vec<Treaty>,
-    /// The last local day each pair was in contact.
+    /// 每一对派系最后接触的本地日。
     pub last_contact: BTreeMap<(EntityId, EntityId), u32>,
 }
 
 impl DiplomacyLedger {
-    /// The relation between two factions on local day `day`.
+    /// 两个派系在本地日 `day` 的关系。
     ///
-    /// The value is the sum of every landed mission up to `day`, minus the drift of every season
-    /// since the last contact, clamped to the legal range. A pair silent for
-    /// [`NO_CONTACT_THRESHOLD_SEASONS`] seasons reads as neutral whatever it once was.
+    /// 该值是截至 `day` 所有落地使命之和，减去自最后接触以来每个季节
+    /// 的漂移，再夹取到合法范围。沉默达
+    /// [`NO_CONTACT_THRESHOLD_SEASONS`] 季的配对无论曾经如何都读作中性。
+    ///
+    /// 这个无历法参数的重载按默认 365 天历计算；需要读取 360/366 天世界时用
+    /// [`Self::relation_between_on_calendar`]。
     pub fn relation_between(&self, a: EntityId, b: EntityId, day: u32) -> Relation {
+        self.relation_between_on_calendar(a, b, day, 365)
+    }
+
+    /// 两个派系在本地日 `day` 的关系，季节边界按 `days_per_year` 的比例。
+    pub fn relation_between_on_calendar(
+        &self,
+        a: EntityId,
+        b: EntityId,
+        day: u32,
+        days_per_year: u32,
+    ) -> Relation {
         let pair = pair_key(a, b);
         let mut points: i16 = 0;
         for outcome in &self.outcomes {
@@ -524,7 +538,7 @@ impl DiplomacyLedger {
             }
         }
         let last = self.last_contact.get(&pair).copied().unwrap_or(0);
-        let seasons_silent = seasons_between(last, day);
+        let seasons_silent = seasons_between_on_calendar(last, day, days_per_year);
         if seasons_silent >= NO_CONTACT_THRESHOLD_SEASONS {
             return Relation::NEUTRAL;
         }
@@ -532,7 +546,7 @@ impl DiplomacyLedger {
         Relation::new(points).drift_toward_neutral(drift.saturating_mul(NEUTRAL_DRIFT_PER_SEASON))
     }
 
-    /// The relation change of the mission that landed on `day` for `pair`, or zero if none did.
+    /// `pair` 在 `day` 落地的那次使命的关系变化，若无则为零。
     fn action_delta_for(&self, pair: (EntityId, EntityId), day: u32) -> i16 {
         self.envoys
             .iter()
@@ -540,7 +554,7 @@ impl DiplomacyLedger {
             .map_or(0, |envoy| envoy.action.relation_delta())
     }
 
-    /// Whether the pair has a standing peace treaty.
+    /// 该对是否有长期和平条约。
     pub fn at_peace(&self, a: EntityId, b: EntityId) -> bool {
         let pair = pair_key(a, b);
         self.treaties
@@ -548,7 +562,7 @@ impl DiplomacyLedger {
             .any(|treaty| treaty.pair == pair && treaty.action == DiplomacyAction::Peace)
     }
 
-    /// Whether the pair is allied.
+    /// 该对是否结盟。
     pub fn allied(&self, a: EntityId, b: EntityId) -> bool {
         let pair = pair_key(a, b);
         self.treaties
@@ -556,12 +570,12 @@ impl DiplomacyLedger {
             .any(|treaty| treaty.pair == pair && treaty.action == DiplomacyAction::Alliance)
     }
 
-    /// Whether the pair is joined by a marriage.
+    /// 该对是否由联姻联结。
     pub fn married(&self, a: EntityId, b: EntityId) -> bool {
         self.marriages.iter().any(|marriage| marriage.joins(a, b))
     }
 
-    /// Whether the pair already sent an envoy in the local year starting at `year_start_day`.
+    /// 该对是否在自 `year_start_day` 起的本地年派出过使节。
     pub fn envoy_this_year(
         &self,
         a: EntityId,
@@ -576,7 +590,7 @@ impl DiplomacyLedger {
         })
     }
 
-    /// Every pair that sent an envoy in the local year starting at `year_start_day`.
+    /// 自 `year_start_day` 起的本地年内派出过使节的每一对。
     pub fn contacted_in(
         &self,
         year_start_day: u32,
@@ -594,7 +608,7 @@ impl DiplomacyLedger {
         pairs
     }
 
-    /// Every pair that has never been in contact, low identifier first.
+    /// 从未接触过的每一对，低标识符在前。
     pub fn uncontacted(&self, factions: &[EntityId]) -> Vec<(EntityId, EntityId)> {
         let mut pairs = Vec::new();
         for (index, first) in factions.iter().enumerate() {
@@ -609,25 +623,47 @@ impl DiplomacyLedger {
     }
 }
 
-/// How many whole seasons separate `from_day` and `to_day`.
+/// `from_day` 与 `to_day` 相隔多少个整季节（默认 365 天历）。
 pub const fn seasons_between(from_day: u32, to_day: u32) -> u32 {
-    let days = to_day.saturating_sub(from_day);
-    days / SEASON_DAYS
+    seasons_between_on_calendar(from_day, to_day, 365)
 }
 
-/// Whether local day `day` is the first day of a season.
-///
-/// The clock has four seasons a year, so the review happens on every quarter boundary of the local
-/// calendar, including the first day of the year.
-pub fn is_season_start(day: u32, days_per_year: u32) -> bool {
+/// `from_day` 与 `to_day` 相隔多少个整季节，按 `days_per_year` 的比例。
+pub const fn seasons_between_on_calendar(from_day: u32, to_day: u32, days_per_year: u32) -> u32 {
     if days_per_year == 0 {
+        return 0;
+    }
+    season_ordinal(to_day, days_per_year).saturating_sub(season_ordinal(from_day, days_per_year))
+}
+
+/// 绝对日所在的季序号；跨年时每年加四。
+pub const fn season_ordinal(day: u32, days_per_year: u32) -> u32 {
+    if days_per_year == 0 {
+        return 0;
+    }
+    let year = day / days_per_year;
+    let day_of_year = day % days_per_year;
+    let mut quarter = day_of_year.saturating_mul(4) / days_per_year;
+    if quarter > 3 {
+        quarter = 3;
+    }
+    year.saturating_mul(4).saturating_add(quarter)
+}
+
+/// 本地日 `day` 是否是一季的第一天。
+///
+/// 时钟一年四季，因此审视发生在本地历法的每个季度边界，
+/// 包括一年的第一天。365 天历的边界是 0/91/182/273，最后一段多一天。
+pub fn is_season_start(day: u32, days_per_year: u32) -> bool {
+    if days_per_year < 4 {
         return false;
     }
     let day_of_year = day % days_per_year;
-    day_of_year.is_multiple_of(SEASON_DAYS)
+    let quarter = days_per_year / 4;
+    quarter > 0 && day_of_year.is_multiple_of(quarter)
 }
 
-/// The lowest living member of `faction`, or `None` when it has none.
+/// `faction` 中最低的存活成员，无成员时为 `None`。
 pub fn lowest_living_member(state: &WorldState, faction: EntityId) -> Option<EntityId> {
     if crate::society::faction_members(state, faction) == 0 {
         return None;
@@ -642,45 +678,45 @@ pub fn lowest_living_member(state: &WorldState, faction: EntityId) -> Option<Ent
         .min()
 }
 
-/// The fact kind of an envoy being sent.
+/// 派出使节的事实 kind。
 ///
 /// # Errors
 ///
-/// See [`EVENT_KIND_ENVOY_SENT`](EVENT_KIND_ENVOY_SENT).
+/// 参见 [`EVENT_KIND_ENVOY_SENT`](EVENT_KIND_ENVOY_SENT)。
 pub fn envoy_sent_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_ENVOY_SENT)
 }
 
-/// The fact kind of an envoy result.
+/// 使节结果的事实 kind。
 ///
 /// # Errors
 ///
-/// See [`EVENT_KIND_ENVOY_RESULT`](EVENT_KIND_ENVOY_RESULT).
+/// 参见 [`EVENT_KIND_ENVOY_RESULT`](EVENT_KIND_ENVOY_RESULT)。
 pub fn envoy_result_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_ENVOY_RESULT)
 }
 
-/// The fact kind of a marriage.
+/// 联姻的事实 kind。
 ///
 /// # Errors
 ///
-/// See [`EVENT_KIND_MARRIAGE`](EVENT_KIND_MARRIAGE).
+/// 参见 [`EVENT_KIND_MARRIAGE`](EVENT_KIND_MARRIAGE)。
 pub fn marriage_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_MARRIAGE)
 }
 
-/// The fact kind of a treaty.
+/// 条约的事实 kind。
 ///
 /// # Errors
 ///
-/// See [`EVENT_KIND_TREATY`](EVENT_KIND_TREATY).
+/// 参见 [`EVENT_KIND_TREATY`](EVENT_KIND_TREATY)。
 pub fn treaty_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_TREATY)
 }
-/// Fold the diplomacy ledger from `state`'s committed log.
+/// 从 `state` 的已提交日志折出外交账。
 ///
-/// Envoy traffic is a flow fact read only inside [`LEDGER_WINDOW_YEARS`] of `now`; marriages and
-/// treaties are permanent and read for the whole log. Each list keeps at most its `MAX_*` newest
+/// 使节往来是流事实，只读取 `now` 之前 [`LEDGER_WINDOW_YEARS`] 内的部分；联姻与
+/// 条约是永久的，读取整份日志。每个列表至多保留其 `MAX_*` 条最新
 /// records.
 pub fn ledger(state: &WorldState, now: Tick) -> DiplomacyLedger {
     let days_per_year = u32::try_from(crate::culture::days_per_year(state)).unwrap_or(u32::MAX);
@@ -691,7 +727,7 @@ pub fn ledger(state: &WorldState, now: Tick) -> DiplomacyLedger {
     let window_start = day_now.saturating_sub(window);
 
     let mut folded = DiplomacyLedger::default();
-    for event in &state.narrative.events {
+    for event in state.narrative.folded_events() {
         match event.kind().as_str() {
             EVENT_KIND_ENVOY_SENT => {
                 if let Some(envoy) = Envoy::from_event(event)
@@ -734,7 +770,7 @@ pub fn ledger(state: &WorldState, now: Tick) -> DiplomacyLedger {
     folded
 }
 
-/// Keep only the newest `cap` records of `list`.
+/// 只保留 `list` 最新的 `cap` 条记录。
 fn trim_to_newest<T>(list: &mut Vec<T>, cap: usize) {
     let excess = list.len().saturating_sub(cap);
     if excess > 0 {
@@ -933,14 +969,14 @@ mod tests {
             ledger.relation_between(faction(1), faction(2), 10).points(),
             DiplomacyAction::Marriage.relation_delta()
         );
-        // Two seasons later, four points of drift have come off.
+        // 两个季节后，四点漂移已被扣掉。
         assert_eq!(
             ledger
                 .relation_between(faction(1), faction(2), 10 + 2 * SEASON_DAYS)
                 .points(),
             DiplomacyAction::Marriage.relation_delta() - 4
         );
-        // Past the silence threshold the pair reads as neutral again.
+        // 越过沉默阈值后，该对再次读作中性。
         assert_eq!(
             ledger
                 .relation_between(faction(1), faction(2), 10 + 5 * SEASON_DAYS)
@@ -951,9 +987,9 @@ mod tests {
 
     #[test]
     fn only_an_acceptance_warms_the_pair() {
-        // A refused or a lost mission is a contact that happened and changed nothing. The
-        // distinction lives in `EnvoyResult::landed`, so it has to be pinned here: relaxing it to
-        // "any answer" would let a snub count as a concession and no other test would notice.
+        // 被拒绝或丢失的使命是发生过却未改变任何东西的接触。
+        // 区别在于 `EnvoyResult::landed`，因此必须在这里钉住：把它放宽为
+        // 「任何答复」会让一次冷落算作让步，而其他测试都不会察觉。
         for result in EnvoyResult::ALL {
             let envoy = Envoy {
                 from: faction(1),

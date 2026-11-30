@@ -1,15 +1,15 @@
-//! Inflation over a real world: does the index read the numbers the kernel actually writes?
+//! 在真实世界上看 inflation：索引读到的是内核真正写入的数字吗？
 //!
-//! [`world_sim::inflation`]'s unit tests pin the arithmetic. They cannot pin the wiring: a function
-//! that parses the wrong byte offset, or reads a treasury that nothing ever adds to, passes every
-//! unit test in that file. This test drives the shipped systems for a few days and then asserts the
-//! readings agree with the facts on the same state.
+//! [`world_sim::inflation`] 的单元测试锁定了算术。它们无法锁定接线：一个
+//! 解析错字节偏移、或读取一个从来没人加过的 treasury 的函数，能通过那个文件里的
+//! 每一个单元测试。本测试驱动出货系统跑几天，然后断言
+//! 读数与同一状态上的事实一致。
 //!
-//! Two things are checked that no unit test could see:
+//! 这里检查两件单元测试看不见的事：
 //!
 //! * **the levy parse matches what `trade_system` writes.** The unit test builds its own payload;
-//!   this one uses the events the running system produced and cross-checks the total against the
-//!   trade facts in the same log.
+//!   这一个使用运行系统产生的事件，并把总数与同一日志中的
+//!   贸易事实交叉核对。
 //! * **钱的总量在跑动中不变，而指数跟着货走。** JOB-0108 之后世界没有造币通道，四天里总量
 //!   必须一分不差；粮每天收割进市场，所以同样的钱背后压着更多货，指数只能往下走。
 
@@ -45,14 +45,15 @@ fn town() -> EntityId {
     entity(EntityKind::Location, 2)
 }
 
-/// A world with a producing farm and a consuming town, both with markets.
+/// 一个含生产性农场与消费性城镇的世界，两者都有市场。
 ///
-/// The town has no yield of its own, so its market can only be stocked by trade — which is what
+/// 城镇自身没有产出，因此它的市场只能靠贸易补货——这正是
 /// makes the levy (and therefore the money supply) move.
 fn world() -> WorldState {
     let mut state = WorldState::default();
     state.meta.world_seed = 55;
     state.physical = Physical {
+        celestial: Default::default(),
         primary_planet: None,
         regions: BTreeMap::from([(
             region(),
@@ -60,7 +61,8 @@ fn world() -> WorldState {
                 id: region(),
                 name: "north".to_owned(),
                 climate_code: 8,
-                food_capacity: Grams::new(4_000),
+                // R10：容量口径从「两天产量」改成「一年产量」，4,000 的旧值折成 730,000。
+                food_capacity: Grams::new(730_000),
                 x: 0,
                 y: 0,
             },
@@ -73,7 +75,7 @@ fn world() -> WorldState {
                     region: region(),
                     name: "farm".to_owned(),
                     food_stock: Grams::new(500),
-                    food_capacity: Grams::new(4_000),
+                    food_capacity: Grams::new(730_000),
                     regen_per_tick: Grams::new(4),
                 },
             ),
@@ -84,13 +86,14 @@ fn world() -> WorldState {
                     region: region(),
                     name: "town".to_owned(),
                     food_stock: Grams::ZERO,
-                    food_capacity: Grams::new(16),
+                    food_capacity: Grams::new(2_920),
                     regen_per_tick: Grams::ZERO,
                 },
             ),
         ]),
+        cities: std::collections::BTreeMap::new(),
     };
-    // A stocked granary and a bare town, so trade has somewhere to go.
+    // 一个有存粮的谷仓和一个空荡的城镇，使贸易有地方可去。
     for (location, grain) in [(farm(), 4_000_i64), (town(), 0)] {
         let mut market = Market::new(location);
         market.goods.insert(
@@ -167,8 +170,8 @@ fn the_levy_the_world_really_wrote_is_what_the_index_reads() {
         "the arm needs at least one trade clearing, or it proves nothing about the parse"
     );
 
-    // Re-read every clearing by hand, straight out of the payload, and compare with the fold. This
-    // is the check a unit test cannot make: the bytes came from `trade_system`, not from this file.
+    // 手工重读每笔清算，直接从 payload 中读出，再与折叠结果比较。这
+    // 是单元测试做不了的检查：字节来自 `trade_system`，而不是来自本文件。
     let mut by_hand: i64 = 0;
     for event in &facts {
         let payload = event.payload().as_bytes();
@@ -244,8 +247,8 @@ fn the_money_stays_fixed_while_the_harvest_grows_so_the_index_falls() {
 }
 #[test]
 fn a_world_with_no_trade_has_a_treasury_of_zero_and_no_levy() {
-    // The control: without `TradeSystem` in the registry, the levy channel is closed, so the money
-    // half of the index is only whatever the market's own tax collected.
+    // 对照组：registry 中没有 `TradeSystem` 时征税通道关闭，因此索引的
+    // 货币那一半只剩市场自身税收所收的部分。
     let mut state = world();
     let registry = SystemRegistry::new(vec![
         Box::new(NeedsSystem::new()),

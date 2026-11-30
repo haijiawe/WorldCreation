@@ -1,0 +1,14 @@
+{
+  "through": 44495,
+  "records": 8680,
+  "byKind": {
+    "being.died": {
+      "count": 0,
+      "rows": []
+    },
+    "being.death_cause": {
+      "count": 0,
+      "rows": []
+    }
+  }
+}

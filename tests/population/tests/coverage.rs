@@ -42,8 +42,15 @@ use worldctl::census::{registry_with_layers, run_with_layers, Layers, Parameters
 /// ledger in every committed number comes from the wild alone. JOB-0103 也加了 48 (husbandry)：
 /// 少了它，奶、毛、蛋、肉、皮在每一份提交的基线里永远是零，牧场也就没有用处。
 /// R4 加了 51 (hydrology)：它是出货系统，写 `WorldState.hydro`，census 若把它排掉就是在测一个/// 没有水的世界；而这一版没有任何系统读那段水，所以六组读数一位未动（见 baseline.json 的 reason）。
-const CORE: [u16; 26] = [
+/// R27 加了 53 (family)：它是出货系统，负责婚姻、监护与配偶死亡后的婚姻收口。census 的夹具
+/// 没有出生台账，婚姻因此建不起来，但它每个日界都会写 `SetLastRun`，六条 state_hash 因它换新。
+/// R51 加了 54 (polity)：它是出货系统，每个世界日重算合法性并派生 `tax_compliance_bp`；
+/// 少了它，抽税永远按初始的 75% 遵从率收，六组读数描述的就不是一个人口与财政互相咬合的世界。
+/// R52 加了 55 (opinion)：它每个世界日写各区域的舆论三刻度，信任再回头修合法性；
+/// 少了它，六组读数描述的是一个永远中性信任、也永远不会压低合法性的世界。
+const CORE: [u16; 29] = [
     1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 38, 39, 43, 44, 45, 46, 47, 48, 49, 50, 51,
+    53, 54, 55,
 ];
 
 /// The id of `MovementSystem`, the switch that JOB-0023 rewrote.

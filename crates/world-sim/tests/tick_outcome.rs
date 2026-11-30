@@ -1,4 +1,4 @@
-//! `TickOutcome` must describe the tick that just happened, not a guess.
+//! `TickOutcome` 必须描述刚刚发生的那个 tick，而不是猜测。
 
 mod common;
 
@@ -12,11 +12,11 @@ use world_sim::{
     WorldState, advance_once,
 };
 
-/// The early system runs in [`Stage::Sense`] and does a fully valid write plus a valid event.
+/// 早期系统运行在 [`Stage::Sense`] 里，做一次完全合法的写入外加一个合法事件。
 const EARLY_ID: SystemId = SystemId::new(100);
-/// The hunger the early system writes when it is allowed to run to completion.
+/// 早期系统被允许运行到完成时写入的那个饥饿。
 const EARLY_HUNGER: i32 = 1_234;
-/// The late system fails in [`Stage::CommitFacts`], after the early system already ran.
+/// 晚期系统在 [`Stage::CommitFacts`] 里失败，此时早期系统已经运行过。
 const LATE_ID: SystemId = SystemId::new(101);
 
 const EARLY_META: SystemMetaDescriptor = SystemMetaDescriptor::new(
@@ -39,7 +39,7 @@ const LATE_META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// Lands a valid hunger write and a valid event: nothing here can be rejected by the applier.
+/// 落下一次合法的饥饿写入和一个合法事件：这里没有任何东西会被应用器拒绝。
 struct ValidEarlySystem;
 
 impl System for ValidEarlySystem {
@@ -64,7 +64,7 @@ impl System for ValidEarlySystem {
     }
 }
 
-/// Fails on every tick, in a stage ordered after [`ValidEarlySystem`].
+/// 每个 tick 都失败，在排在 [`ValidEarlySystem`] 之后的阶段里。
 struct FailingLateSystem;
 
 impl System for FailingLateSystem {
@@ -93,7 +93,7 @@ fn tick_outcome_reports_counts() {
 
         let outcome = advance_once(&mut state, &registry).expect("tick");
 
-        // Time advanced by exactly one, in both dimensions.
+        // 时间在两个维度上都恰好前进了一。
         assert_eq!(outcome.tick, before_tick.next());
         assert_eq!(
             outcome.revision,
@@ -102,7 +102,7 @@ fn tick_outcome_reports_counts() {
         assert_eq!(state.meta.tick, outcome.tick);
         assert_eq!(state.meta.revision, outcome.revision);
 
-        // The reported event count is the number of events appended by this tick.
+        // 报告的事件数是这个 tick 追加的事件数。
         let appended = state.narrative.events.len() - before_events;
         assert_eq!(
             outcome.events, appended,
@@ -110,7 +110,7 @@ fn tick_outcome_reports_counts() {
         );
         assert!(outcome.events > 0, "every tick appends at least a digest");
 
-        // The reported mutation count is positive and equals the per-stage operation counts,
+        // 报告的变更数是正的，且等于按阶段的操作计数，
         // which are operation counts rather than elapsed time (clocks are forbidden here).
         assert!(
             outcome.mutations > 0,
@@ -127,7 +127,7 @@ fn tick_outcome_reports_counts() {
             "a tick that changed nothing would make the counts meaningless"
         );
 
-        // Stages appear once each, in ascending order, and only when they ran.
+        // 每个阶段各出现一次，按升序，且只在它们运行时出现。
         let mut previous = None;
         for (stage, ops) in &outcome.stage_timings {
             if let Some(last) = previous {
@@ -145,7 +145,7 @@ fn tick_outcome_reports_counts() {
 #[test]
 fn a_failing_system_rolls_the_whole_tick_back() {
     // The tick path is all-or-nothing. An early system lands a *valid* write and a *valid*
-    // event, then a later system fails; the whole tick must be discarded — the clock, the
+    // 事件，随后某个更晚的系统失败；整个 tick 必须被丢弃——时钟、
     // revision, the write, the event, the sequence counter and the scheduler bookkeeping.
     let mut state = common::sample_state(52);
     let registry = SystemRegistry::new(vec![
@@ -170,7 +170,7 @@ fn a_failing_system_rolls_the_whole_tick_back() {
         "expected the late system's failure, got {error:?}"
     );
 
-    // Time did not move.
+    // 时间没有动。
     assert_eq!(
         state.meta.tick, before_tick,
         "a failed tick must not advance the logical clock"
@@ -180,8 +180,8 @@ fn a_failing_system_rolls_the_whole_tick_back() {
         "a failed tick must not advance the revision"
     );
 
-    // The early system's write was applied to the working clone before the failure; it must
-    // not survive into the caller's state.
+    // 早期系统的写入在失败前已被应用到工作克隆上；它绝不能
+    // 存活到调用方的状态里。
     assert_eq!(
         common::hunger(&state, common::beings()[0]),
         before_hunger,
@@ -203,7 +203,7 @@ fn a_failing_system_rolls_the_whole_tick_back() {
         "a failed tick must leave the world byte-identical"
     );
 
-    // Not even the scheduler's own bookkeeping survives.
+    // 连调度器自己的记账都不存活。
     assert_eq!(
         state.system_state.last_run(EARLY_ID),
         None,
@@ -215,8 +215,8 @@ fn a_failing_system_rolls_the_whole_tick_back() {
         "the failing system was recorded as having run on a failed tick"
     );
 
-    // Control: the early system on its own does land both changes, so the assertions above
-    // prove a rollback rather than a system that never did anything.
+    // 对照：单独运行的早期系统确实落下了两处改变，所以上面的断言
+    // 证明的是一次回滚，而不是一个什么都没做的系统。
     let mut control = common::sample_state(52);
     let early_only = SystemRegistry::new(vec![Box::new(ValidEarlySystem)])
         .expect("the early descriptor is valid");
@@ -233,8 +233,8 @@ fn a_failing_system_rolls_the_whole_tick_back() {
 #[test]
 fn applier_rejects_a_bad_mutation_inside_a_change_set() {
     // At the applier seam — the layer *below* the tick driver — a change set that names a
-    // being which does not exist is rejected before anything lands, and the failure does not
-    // poison a later tick. This does not exercise tick-level rollback; the test above does.
+    // 一个不存在的 being 在任何东西落地之前就被拒绝，而失败不会
+    // 毒害之后的 tick。这并未检验 tick 级回滚；上面的测试才检验。
     let mut state = common::sample_state(53);
     let before = state_hash(&state);
 
@@ -253,7 +253,7 @@ fn applier_rejects_a_bad_mutation_inside_a_change_set() {
         "a rejected change set must not perturb the world"
     );
 
-    // And a full tick still works afterwards: the failure did not poison the state.
+    // 而且之后一个完整的 tick 仍然可用：失败没有毒害状态。
     let registry = common::registry();
     let outcome = advance_once(&mut state, &registry).expect("tick");
     assert_eq!(outcome.tick, Tick::new(1));
@@ -264,7 +264,7 @@ fn applier_rejects_a_bad_mutation_inside_a_change_set() {
 fn tick_zero_is_the_first_tick() {
     let mut state = WorldState::default();
     assert_eq!(state.meta.tick, Tick::ZERO);
-    // An empty world has no entity to file events under, so the first tick only advances time.
+    // 一个空世界没有可以归档事件的实体，所以第一个 tick 只推进时间。
     let registry = common::registry();
     let outcome = advance_once(&mut state, &registry).expect("tick");
     assert_eq!(outcome.tick, Tick::new(1));

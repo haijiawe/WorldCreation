@@ -1,10 +1,10 @@
 /**
- * Military layer: wars, battles, peaces, ranks, sieges and armies, plus the
- * aggregate numbers that are not a row vector (promotions, siege tallies,
- * equipment level).
+ * 军事层：战争、会战、和约、军衔、攻城与军队，再加上
+ * 那些不是行向量的汇总数字（晋升、攻城统计、
+ * 装备等级）。
  *
  * Presentational only. Absent fields print 未测量; ids are shown compactly and
- * never turned into names.
+ * 从不被转成名字。
  */
 import type {
   ArmyRow,

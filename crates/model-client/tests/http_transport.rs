@@ -1,11 +1,11 @@
-//! Socket-level tests for [`LlamaServerPort`].
+//! [`LlamaServerPort`] 的套接字级测试。
 //!
-//! Every test here speaks real HTTP/1.1 over `127.0.0.1` to a
-//! [`std::net::TcpListener`] that serves one canned reply. That is enough to
-//! prove the transport — method, path, headers, body, status handling, deadline
-//! and cancellation — without a model, a sidecar, or any network access.
+//! 这里的每个测试都在 `127.0.0.1` 上通过真实 HTTP/1.1 与一个
+//! [`std::net::TcpListener`] 通信，该监听器只回一条预置响应。这样就足以
+//! 验证传输层——方法、路径、头部、正文、状态处理、截止时间
+//! 和取消——无需模型、sidecar 或任何网络访问。
 //!
-//! Run with `cargo test -p model-client --test http_transport`.
+//! 运行方式：`cargo test -p model-client --test http_transport`。
 
 use std::io::{Read, Write};
 use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
@@ -21,14 +21,14 @@ use model_client::{
 };
 use serde_json::{Value, json};
 
-/// One request as the fake server read it.
+/// 假服务器读到的一次请求。
 #[derive(Debug, Clone)]
 struct Captured {
-    /// `POST /v1/chat/completions HTTP/1.1`
+    /// 请求行示例：`POST /v1/chat/completions HTTP/1.1`。
     request_line: String,
-    /// Header lines, lowercased, one per line.
+    /// 头部行，已转小写，每行一条。
     headers: String,
-    /// The body, as bytes read from the socket decoded as UTF-8.
+    /// 正文，即从套接字读到、按 UTF-8 解码后的字节。
     body: String,
 }
 
@@ -46,7 +46,7 @@ impl Captured {
     }
 }
 
-/// A single-connection-at-a-time HTTP/1.1 server on a random loopback port.
+/// 在随机回环端口上的同一时刻仅处理单个连接的 HTTP/1.1 服务器。
 struct Canned {
     addr: SocketAddr,
     captured: mpsc::Receiver<Captured>,
@@ -58,7 +58,7 @@ impl Canned {
         format!("http://{}", self.addr)
     }
 
-    /// The next request the server read. Panics if the port sent none.
+    /// 服务器读到的下一个请求。若端口未发送任何请求则 panic。
     fn next_request(&self) -> Captured {
         self.captured
             .recv_timeout(Duration::from_secs(10))
@@ -72,10 +72,10 @@ impl Canned {
     }
 }
 
-/// Serve `requests` connections on a fresh loopback port.
+/// 在一个新回环端口上服务 `requests` 个连接。
 ///
-/// `respond` returns the raw bytes to write, or `None` to drop the connection
-/// without answering (the "accepted, then silent" shape a hung model has).
+/// `respond` 返回要写入的原始字节；返回 `None` 则直接断开连接、不作应答
+/// （即模型挂起时“已接受、随后沉默”的形态）。
 fn spawn_canned<F>(requests: usize, respond: F) -> Canned
 where
     F: Fn(usize) -> Option<String> + Send + 'static,
@@ -92,8 +92,7 @@ where
             let Some(request) = read_request(&mut stream) else {
                 return;
             };
-            // Send before answering so the test can assert even when the reply
-            // is the thing that fails.
+            // 先发送再应答，这样即使出问题的是应答本身，测试仍能断言。
             let _ = sender.send(request);
             let Some(response) = respond(index) else {
                 let _ = stream.shutdown(Shutdown::Both);
@@ -111,7 +110,7 @@ where
     }
 }
 
-/// A complete HTTP/1.1 reply with an accurate `Content-Length`.
+/// 一条完整且 `Content-Length` 准确的 HTTP/1.1 应答。
 fn http_response(status_line: &str, body: &str) -> String {
     format!(
         "HTTP/1.1 {status_line}\r\n\
@@ -124,7 +123,7 @@ fn http_response(status_line: &str, body: &str) -> String {
     )
 }
 
-/// Read one request off `stream`: request line, headers, and body.
+/// 从 `stream` 读取一个请求：请求行、头部和正文。
 fn read_request(stream: &mut TcpStream) -> Option<Captured> {
     let mut buffer = Vec::new();
     let mut chunk = [0_u8; 1_024];
@@ -174,7 +173,7 @@ fn find_header_end(buffer: &[u8]) -> Option<usize> {
     buffer.windows(4).position(|window| window == b"\r\n\r\n")
 }
 
-/// A request shaped like the ones the world actually makes.
+/// 一个与世界实际发出的请求形态一致的请求。
 fn request_with_schema() -> ModelRequest {
     ModelRequest {
         request_id: String::from("req-http-1"),
@@ -204,7 +203,7 @@ fn request_with_schema() -> ModelRequest {
     }
 }
 
-/// The one canned completion body these tests serve.
+/// 这些测试统一使用的预置补全正文。
 const COMPLETION_REPLY: &str = r#"{
     "id": "chatcmpl-1",
     "model": "llama-3.2-1b-instruct",
@@ -228,7 +227,7 @@ async fn completion_round_trip_posts_chat_completions_and_parses_the_reply() {
     let request = server.next_request();
     server.finish();
 
-    // The request half: right method, right path, JSON body, schema attached.
+    // 请求侧：方法正确、路径正确、JSON 正文、附带 schema。
     assert_eq!(request.request_line, "POST /v1/chat/completions HTTP/1.1");
     assert_eq!(
         request.header("content-type"),
@@ -248,10 +247,10 @@ async fn completion_round_trip_posts_chat_completions_and_parses_the_reply() {
         json!(true)
     );
     assert_eq!(body["messages"][0]["role"], json!("user"));
-    // Bookkeeping that is ours, not the model's.
+    // 这是属于我们的记账字段，不属于模型。
     assert!(body.get("request_id").is_none(), "{body}");
 
-    // The reply half: every caller-facing field is filled.
+    // 应答侧：每个面向调用方的字段都已被填充。
     assert_eq!(response.text, r#"{"action":"forage"}"#);
     assert_eq!(response.request_id, "req-http-1");
     assert_eq!(response.model_id, "llama-3.2-1b-instruct");
@@ -262,7 +261,7 @@ async fn completion_round_trip_posts_chat_completions_and_parses_the_reply() {
     assert_eq!(response.usage.prompt_tokens, 45);
     assert_eq!(response.usage.completion_tokens, 16);
     assert_eq!(response.finish, FinishReason::Stop);
-    // Non-streaming: there is no separate first-token moment.
+    // 非流式：不存在单独的首 token 时刻。
     assert_eq!(response.latency.ttft_ms, response.latency.total_ms);
     assert_eq!(response.latency.enqueue_ms, 0);
     assert!(
@@ -321,7 +320,7 @@ async fn a_500_becomes_http_with_the_status_and_the_body_quoted() {
         }
         other => panic!("expected ModelError::Http, got {other:?}"),
     }
-    // A 5xx is worth retrying later; the caller decides, not us.
+    // 5xx 值得稍后重试；由调用方决定，而非我们。
     assert!(error.is_retryable());
     assert_eq!(error.code(), "MODEL_HTTP");
 }
@@ -342,8 +341,8 @@ async fn health_reports_ready_on_200_ok() {
     assert_eq!(health.detail, "status=ok");
 }
 
-/// The dead-port path: the listener accepts and closes at once. `health` must
-/// come back `ready:false` with a reason, quickly, and without panicking.
+/// 端口已死的路径：监听器接受连接后立即关闭。`health` 必须迅速返回
+/// `ready:false` 并给出原因，且不得 panic。
 #[tokio::test]
 async fn health_reports_down_quickly_when_the_port_closes_immediately() {
     let server = spawn_canned(1, |_| None);
@@ -365,10 +364,10 @@ async fn health_reports_down_quickly_when_the_port_closes_immediately() {
     );
 }
 
-/// Cancellation must beat the deadline: a cancelled call is not a sick model.
+/// 取消必须先于截止时间生效：被取消的调用不算模型故障。
 #[tokio::test]
 async fn cancel_wins_over_the_deadline() {
-    // Accept, read the request, then stay silent for longer than the deadline.
+    // 接受连接、读取请求，然后保持沉默直到超过截止时间。
     let server = spawn_canned(1, |_| {
         thread::sleep(Duration::from_secs(3));
         Some(http_response("200 OK", COMPLETION_REPLY))
@@ -401,7 +400,7 @@ async fn cancel_wins_over_the_deadline() {
         elapsed < Duration::from_millis(1_000),
         "cancel must be seen well before the 1500 ms deadline, took {elapsed:?}"
     );
-    // The server thread is still asleep on purpose; let it finish detached.
+    // 服务器线程故意仍在休眠；让它分离出去自行结束。
     drop(server);
 }
 
@@ -445,7 +444,7 @@ async fn with_timeout_caps_a_generous_request_deadline() {
     assert_eq!(error, ModelError::Timeout { limit_ms: 80 });
 }
 
-/// A zero deadline means "use the default", never "give up immediately".
+/// 截止时间为零表示“使用默认值”，绝非“立即放弃”。
 #[tokio::test]
 async fn a_zero_request_deadline_uses_the_default() {
     let server = spawn_canned(1, |_| Some(http_response("200 OK", COMPLETION_REPLY)));
@@ -481,7 +480,7 @@ fn try_new_rejects_an_unusable_base_url() {
     assert!(matches!(error, ConfigError::BadUrl { .. }), "{error:?}");
 }
 
-/// `new` is infallible by contract, so a bad URL must degrade, not panic.
+/// 按约定 `new` 不会失败，因此坏 URL 必须降级处理，而非 panic。
 #[tokio::test]
 async fn new_never_panics_on_a_bad_url_and_health_stays_down() {
     let port = LlamaServerPort::new("", "m");

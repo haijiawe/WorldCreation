@@ -1,6 +1,6 @@
-//! World export and import: the `.wcexport/` directory format (JOB-0013 slice A).
+//! 世界导出与导入：`.wcexport/` 目录格式（JOB-0013 切片 A）。
 //!
-//! # Artifact layout
+//! # 产物布局
 //!
 //! ```text
 //! <name>.wcexport/
@@ -9,43 +9,37 @@
 //!   world.json      canonical WorldState JSON, for humans and diffs — NOT authoritative
 //! ```
 //!
-//! `manifest.json` is written last and carries `files[]` with each payload file's SHA-256 and
-//! exact byte length, the snapshot's header digest (`snapshot.payload_hash`), and a
-//! `content_hash` binding the whole file set (see [`content_hash_of`]). Export refuses to
-//! write an artifact whose `files[]` would not describe it faithfully: every digest comes
-//! from the bytes actually staged, and after the staged directory is moved into place the
-//! manifest is re-read and every file re-hashed before the export is reported as successful.
+//! `manifest.json` 最后写入，携带 `files[]`，记录每个负载文件的 SHA-256 与
+//! 精确字节长度、快照头部摘要（`snapshot.payload_hash`），以及绑定整个文件集的
+//! `content_hash`（见 [`content_hash_of`]）。导出会拒绝写入一个 `files[]` 无法
+//! 如实描述其自身的产物：每个摘要都来自实际暂存的字节，且在暂存目录就位后
+//! 会重新读取 manifest 并重新哈希每个文件，之后才报告导出成功。
 //!
-//! # Atomicity
+//! # 原子性
 //!
-//! A `.wcexport` directory is built in a sibling staging directory
-//! (`.<name>.tmp-<pid>-<seq>`) and moved into place with one `rename`. A failure at any point
-//! removes the staging directory and leaves the destination — which must not exist yet —
-//! untouched, so a partially written artifact is never visible under the export name. Export
-//! deliberately refuses an existing destination instead of overwriting it: the caller can
-//! delete and retry, but this code cannot know whether the existing directory is a previous
-//! export or something the user wants to keep.
+//! `.wcexport` 目录先构建在同级暂存目录（`.<name>.tmp-<pid>-<seq>`）中，再用一次
+//! `rename` 移动到目标位置。任意环节失败都会删除暂存目录并保持目标位置——它必须
+//! 尚不存在——不被触碰，因此半写入的产物绝不会以导出名可见。导出故意拒绝已存在的
+//! 目标而不覆盖它：调用方可以自行删除后重试，但本代码无法判断该已存在目录是先前的
+//! 一次导出还是用户想保留的内容。
 //!
-//! # Authority on import
+//! # 导入时的权威来源
 //!
-//! `world.wcsnap` decides the world. `world.json` is only compared against it: when the JSON
-//! is missing, unparseable, or describes a different state, the snapshot still wins and the
-//! report says `json_mismatch = true` (§4.1). A stale text view is a fact, not an error.
+//! 由 `world.wcsnap` 决定世界状态。`world.json` 只与它对照：当 JSON 缺失、无法解析，
+//! 或描述的是另一个状态时，快照仍然胜出，且报告会显示 `json_mismatch = true`（§4.1）。
+//! 过时的文本视图是一种事实，而非错误。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! Nothing here reads a wall clock. `exported_at_tick` is the world's own tick, `files[]` is
-//! sorted by path, and the manifest is pretty JSON with a trailing newline, so exporting the
-//! same world twice produces identical bytes.
+//! 此处不读取任何墙钟。`exported_at_tick` 是世界自身的 tick，`files[]` 按路径排序，
+//! 且 manifest 是带末尾换行的美化 JSON，因此对同一个世界导出两次会产生完全相同的字节。
 //!
-//! # Import safety
+//! # 导入安全性
 //!
-//! Import never scans the artifact directory: it parses `manifest.json`, then opens exactly
-//! the paths `files[]` names, in listed order. [`paths`] validates every path, rejects links
-//! and case collisions, and enforces the 512 MiB / 2 GiB budgets before any file is read; each
-//! file is then streamed through SHA-256 and must match the manifest. An imported world is
-//! installed through the normal save sink, then re-opened from disk, and only the state that
-//! actually reloads is reported.
+//! 导入从不扫描产物目录：它解析 `manifest.json`，然后按列出顺序精确打开 `files[]`
+//! 指定的路径。[`paths`] 会校验每个路径，拒绝链接与大小写冲突，并在读取任何文件之前
+//! 强制执行 512 MiB / 2 GiB 预算；随后每个文件流经 SHA-256 且必须与 manifest 匹配。
+//! 导入的世界通过常规 save sink 安装，再从磁盘重新打开，只报告真正能重新加载的状态。
 
 use std::fs::{self, File};
 use std::io::Write as _;
@@ -88,10 +82,10 @@ pub use hash::sha256_hex;
 pub use import::import_world;
 pub use report::{ExportReport, ImportReport};
 
-/// Computes the canonical `content_hash` for a manifest's file set.
+/// 计算 manifest 文件集的规范 `content_hash`。
 ///
-/// The contract freezes `content_hash` as a 64-hex field but leaves its input to the
-/// implementation, so it is defined here and exposed: the digest is the SHA-256 of
+/// 契约将 `content_hash` 冻结为 64 位十六进制字段，但把其输入留给实现决定，因此它在
+/// 此定义并对外暴露：该摘要是以下内容的 SHA-256：
 ///
 /// ```text
 /// wcexport/1
@@ -101,10 +95,9 @@ pub use report::{ExportReport, ImportReport};
 /// …                     (one line per file, sorted by path)
 /// ```
 ///
-/// Sorting makes the digest independent of `files[]` order; tabs and newlines cannot occur in
-/// a path that [`paths::validate_relative`] accepts, so the encoding is unambiguous. Exposing
-/// the function lets the release harness and any outside auditor recompute the value instead
-/// of trusting this crate.
+/// 排序使摘要与 `files[]` 顺序无关；制表符和换行符不可能出现在 [`paths::validate_relative`]
+/// 所接受的路径中，因此编码是无歧义的。暴露该函数可让发布校验工具和任何外部审计者
+/// 自行重算该值，而无需信任本 crate。
 pub fn content_hash_of(
     export_kind: &str,
     world_id: &str,
@@ -121,20 +114,20 @@ pub fn content_hash_of(
     manifest::Manifest::compute_content_hash(export_kind, world_id, &records)
 }
 
-/// Exports one world as a `<destination>` `.wcexport` directory.
+/// 将一个世界导出为 `<destination>` 处的 `.wcexport` 目录。
 ///
-/// The source of truth is the world's latest *committed* save, read through its save index,
-/// so an export never races an in-memory session: it either sees the previous committed
-/// generation or the current one, never a half-applied tick.
+/// 事实来源是该世界最新一次*已提交*的存档，通过其存档索引读取，因此导出绝不会与
+/// 内存中的会话竞态：它要么看到上一个已提交的世代，要么看到当前世代，绝不会看到
+/// 应用了一半的 tick。
 ///
-/// # Errors
+/// # 错误
 ///
-/// * [`ErrorCode::InvalidArgument`] when `world_id_hex` is not a world id, the world has no
-///   committed save, or `destination` already exists / has no usable parent.
-/// * [`ErrorCode::SnapshotCorrupt`] / [`ErrorCode::SnapshotVersionUnsupported`] when the
-///   committed snapshot cannot be decoded by this build.
-/// * [`ErrorCode::Internal`] for IO failures and for the (should-be-impossible) case where
-///   the save index disagrees with the snapshot header it points at.
+/// * [`ErrorCode::InvalidArgument`]：当 `world_id_hex` 不是世界 id、该世界没有已提交的
+///   存档，或 `destination` 已存在 / 没有可用的父目录时。
+/// * [`ErrorCode::SnapshotCorrupt`] / [`ErrorCode::SnapshotVersionUnsupported`]：当已提交的
+///   快照无法被本构建解码时。
+/// * [`ErrorCode::Internal`]：用于 IO 失败，以及存档索引与其指向的快照头部不一致这种
+///   （本应不可能发生）的情况。
 pub fn export_world(
     data_dir: &Path,
     destination: &Path,
@@ -142,8 +135,8 @@ pub fn export_world(
     app_version: &str,
     correlation_id: &str,
 ) -> Result<ExportReport, ApiError> {
-    // Counting seam: an attempt. A failed export must still show up in the package, because
-    // "the user pressed export and it refused" is the fact support needs to see.
+    // 计数接缝：一次尝试。失败的导出仍必须出现在包中，因为「用户按了导出但被拒绝」
+    // 正是支持人员需要看到的事实。
     let outcome = export_world_inner(
         data_dir,
         destination,
@@ -158,7 +151,7 @@ pub fn export_world(
     outcome
 }
 
-/// The body of [`export_world`], without the counting seam.
+/// [`export_world`] 的主体，不含计数接缝。
 fn export_world_inner(
     data_dir: &Path,
     destination: &Path,
@@ -279,7 +272,7 @@ fn export_world_inner(
     })
 }
 
-/// Reads the world's latest committed save and resolves where its bytes live.
+/// 读取世界最新一次已提交的存档，并解析其字节所在位置。
 fn committed_snapshot(
     data_dir: &Path,
     world_id: WorldId,
@@ -317,10 +310,10 @@ fn committed_snapshot(
     Ok((latest, path))
 }
 
-/// Decodes a snapshot container, refusing an unsupported schema before the payload.
+/// 解码快照容器，在解码负载之前就拒绝不受支持的 schema。
 ///
-/// The header is inspected first so an artifact written by a newer build reports
-/// [`ErrorCode::SnapshotVersionUnsupported`] rather than a generic corruption error.
+/// 先检查头部，这样由更新构建写入的产物会报告
+/// [`ErrorCode::SnapshotVersionUnsupported`]，而不是笼统的损坏错误。
 pub(crate) fn decode_snapshot(bytes: &[u8], correlation_id: &str) -> Result<Snapshot, ApiError> {
     let header = Snapshot::inspect_header(bytes).map_err(|error| {
         ApiError::new(
@@ -349,7 +342,7 @@ pub(crate) fn decode_snapshot(bytes: &[u8], correlation_id: &str) -> Result<Snap
     })
 }
 
-/// Decodes the world payload of a snapshot that already passed header checks.
+/// 解码一个已通过头部检查的快照的世界负载。
 pub(crate) fn decode_world_state(
     snapshot: &Snapshot,
     correlation_id: &str,
@@ -363,7 +356,7 @@ pub(crate) fn decode_world_state(
     })
 }
 
-/// Pretty-prints a world state as `world.json` bytes (trailing newline).
+/// 将一个世界状态美化打印为 `world.json` 字节（末尾带换行）。
 pub(crate) fn world_json_bytes(
     state: &WorldState,
     correlation_id: &str,
@@ -378,11 +371,11 @@ pub(crate) fn world_json_bytes(
     Ok(bytes)
 }
 
-/// Maps a filesystem audit outcome onto the contract's error shape.
+/// 将文件系统审计结果映射到契约的错误形态。
 ///
-/// Frozen path-safety reasons travel in `details.reason`; a plain IO failure (missing listed
-/// file, access denied) is still `INVALID_ARGUMENT` but carries no reason, because inventing
-/// one would silently widen the closed reason set.
+/// 已冻结的路径安全原因通过 `details.reason` 传递；普通的 IO 失败（列出的文件缺失、
+/// 访问被拒）仍然是 `INVALID_ARGUMENT`，但不携带原因，因为凭空编造一个原因会悄悄
+/// 扩大这个封闭的原因集合。
 pub(crate) fn audit_error(audit: paths::Audit, context: &str, correlation_id: &str) -> ApiError {
     match audit {
         paths::Audit::Rejected(rejection) => {
@@ -395,7 +388,7 @@ pub(crate) fn audit_error(audit: paths::Audit, context: &str, correlation_id: &s
     }
 }
 
-/// Maps a manifest validation failure onto the contract's error shape.
+/// 将 manifest 校验失败映射到契约的错误形态。
 pub(crate) fn manifest_error(error: manifest::ManifestError, correlation_id: &str) -> ApiError {
     match error {
         manifest::ManifestError::Invalid(message) => ApiError::invalid_argument(
@@ -410,17 +403,16 @@ pub(crate) fn manifest_error(error: manifest::ManifestError, correlation_id: &st
     }
 }
 
-/// A sequence number that keeps staging directory names unique within one process.
+/// 一个序列号，用于在单个进程内保持暂存目录名称唯一。
 fn next_staging_sequence() -> u64 {
     static SEQUENCE: AtomicU64 = AtomicU64::new(0);
     SEQUENCE.fetch_add(1, Ordering::Relaxed)
 }
 
-/// Stages every payload file plus the manifest in a sibling directory and renames it into
-/// place.
+/// 将每个负载文件连同 manifest 暂存在同级目录中，然后重命名到目标位置。
 ///
-/// The manifest is written last, after every file it describes exists, so a staged directory
-/// is never mistaken for a complete artifact.
+/// manifest 最后写入，在其描述的每个文件都已存在之后，因此暂存目录绝不会被误认作
+/// 完整产物。
 pub(crate) fn write_artifact(
     destination: &Path,
     payload: &[(&str, &[u8])],
@@ -527,7 +519,7 @@ pub(crate) fn write_artifact(
     }
 }
 
-/// Writes one staged file, creating its parent directory if the path has one.
+/// 写入一个暂存文件；若路径有父目录则一并创建。
 fn write_staged_file(
     staging: &Path,
     relative: &str,
@@ -569,11 +561,10 @@ fn write_staged_file(
     })
 }
 
-/// Re-reads a finished artifact and proves its `manifest.json` describes it exactly.
+/// 重新读取一个已完成的产物，并证明其 `manifest.json` 精确描述了它。
 ///
-/// This is the check that makes "no half-written artifact" observable: export only reports
-/// success once the artifact on disk validates as an artifact, with every file's digest and
-/// length matching the manifest that ships beside it.
+/// 正是这项检查让「没有半写入的产物」可被观察到：只有当磁盘上的产物作为产物通过校验、
+/// 且每个文件的摘要与长度都与随附的 manifest 匹配时，导出才会报告成功。
 fn verify_artifact(destination: &Path, correlation_id: &str) -> Result<(), ApiError> {
     let manifest_path = destination.join(manifest::MANIFEST_FILE);
     let bytes = fs::read(&manifest_path).map_err(|error| {
@@ -638,7 +629,7 @@ mod tests {
         );
         assert_eq!(expected.len(), 64);
 
-        // Every bound field matters.
+        // 每个被绑定的字段都影响结果。
         assert_ne!(
             expected,
             content_hash_of("character", &"ab".repeat(16), &files)

@@ -66,7 +66,7 @@ export type NarrativePanelState =
   | { readonly status: 'ready'; readonly batch: NarrativeBatch }
   | { readonly status: 'error'; readonly failure: ProjectionFailure };
 
-/** The scope the panel is currently reading with; `null` means "no filter". */
+/** 面板当前读取所用的作用域；`null` 表示「无过滤」。 */
 export interface NarrativeScope {
   readonly tick: number | null;
   readonly limit: number | null;
@@ -75,19 +75,19 @@ export interface NarrativeScope {
 export interface NarrativePanelProps {
   readonly client: NarrativeClient;
   /**
-   * The world to read; every request is scoped to it. Omitted (or blank) means
-   * the page has no world selected: the panel then shows the "choose a world"
-   * hint and sends nothing — there is no meaningful id-less read here, because
-   * the panel is mounted per selected world rather than for the host's open one.
+   * 要读取的世界；每条请求都归属于它。省略（或留空）表示
+   * 页面没有选中世界：此时面板显示“选择一个世界”的
+   * 提示，并且什么都不发——这里没有有意义的无 id 读取，因为
+   * 面板是按选中的世界挂载的，而不是为 host 当前打开的那个。
    */
   readonly worldId?: string;
   /**
-   * The tick to read. `null`/omitted reads the whole world (§3.1), which is what
-   * the page shows by default: the panel is a history, not a snapshot. This is
-   * only the *initial* scope; the form below changes it afterwards.
+   * 要读取的 tick。`null`/省略表示读取整个世界（§3.1），这正是
+   * 页面默认显示的内容：这个面板是历史，不是快照。这只是
+   * *初始*范围；下面的表单随后会改变它。
    */
   readonly tick?: number | null;
-  /** Initial page size hint; the host clamps it to 200/1000 (§3.1). */
+  /** 初始页大小提示；宿主会把它夹到 200/1000（§3.1）。 */
   readonly limit?: number | null;
 }
 
@@ -108,23 +108,23 @@ export interface NarrativePanelProps {
  */
 const RECENT_CHOICES = [10, 20, 50, 100] as const;
 
-/** What one filter field parsed to, or why it was refused. */
+/** 一个过滤字段被解析成了什么，或者它为何被拒绝。 */
 type FilterField =
   | { readonly ok: true; readonly value: number | null }
   | { readonly ok: false; readonly message: string };
 
 /**
- * Parses one scope field.
+ * 解析一个范围字段。
  *
- * Empty is "no filter", not zero: the host reads an absent key as `None`, and
- * `tick = 0` is a real tick (the world's first observation), so conflating the
- * two would silently read the wrong scope.
+ * 空表示“无过滤”，不是零：host 把缺席的键读作 `None`，而
+ * `tick = 0` 是一个真实的 tick（世界的第一次观测），所以把两者
+ * 混为一谈会悄悄读错范围。
  *
- * The check is a regex before `Number()`, because `Number('')` is `0` and
- * `Number(' 12 ')` is `12`: the first would turn "no filter" into tick zero,
- * and the second would accept padding the user cannot see. Only `0` and
- * positive digits-prefixed integers pass; `-5`, `1.5`, `1e3` and `abc` are
- * refused here rather than sent for the host to reject with a correlation id.
+ * 校验先用正则再用 `Number()`，因为 `Number('')` 是 `0`，
+ * `Number(' 12 ')` 是 `12`：前者会把“无过滤”变成 tick 零，
+ * 后者则会接受用户看不见的补白。只有 `0` 和
+ * 以数字为前缀的正整数能通过；`-5`、`1.5`、`1e3` 和 `abc` 都在这里
+ * 被拒绝，而不是发给 host 让它带上 correlation id 再拒绝。
  */
 function parseScopeField(raw: string, field: 'tick' | 'limit'): FilterField {
   const trimmed = raw.trim();
@@ -168,20 +168,20 @@ export function NarrativePanel({
   limit = null,
 }: NarrativePanelProps) {
   const [state, setState] = useState<NarrativePanelState>({ status: 'loading' });
-  /** The applied scope; only a validated form submit replaces it. */
+  /** * 已生效的范围；只有通过校验的表单提交才会替换它。 */
   const [scope, setScope] = useState<NarrativeScope>({ tick, limit });
-  /** The two inputs' raw text, so a refusal can name exactly what was typed. */
+  /** * 两个输入的原始文本，好让拒绝能准确说出被键入的内容。 */
   const [draftTick, setDraftTick] = useState(tick === null ? '' : String(tick));
   const [draftLimit, setDraftLimit] = useState(limit === null ? '' : String(limit));
   const [filterError, setFilterError] = useState<string | null>(null);
-  /** Monotonic token: a response is applied only if it is still the newest. */
+  /** * 单调递增的 token：只有仍是最新的响应才会被应用。 */
   const tokenRef = useRef(0);
 
   const scoped = worldId !== undefined && worldId.trim() !== '';
 
   const run = useCallback(async (): Promise<void> => {
     if (!scoped) {
-      // No world, no read: invalidate anything still in flight and stop.
+      // 没有世界就不读：作废一切仍在途的请求并停下。
       tokenRef.current += 1;
       return;
     }
@@ -209,8 +209,8 @@ export function NarrativePanel({
 
   useEffect(() => {
     void run();
-    // Invalidate in-flight responses on unmount: a late answer must not set
-    // state on a panel that is gone (switching worlds unmounts this panel).
+    // 卸载时作废在途响应：迟到的答案绝不能给
+    // 已经不在的面板设置状态（切换世界会卸载这个面板）。
     return () => {
       tokenRef.current += 1;
     };

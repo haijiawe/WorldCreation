@@ -1,0 +1,175 @@
+{
+  "generated_at": "2026-11-30T13:18:22.072Z",
+  "reference_switzerland_2024": {
+    "cbr_per_1000": 8.7,
+    "cdr_per_1000": 7.93
+  },
+  "combined": {
+    "person_years": 208128,
+    "births": 68,
+    "deaths": 96,
+    "cbr_per_1000": 0.327,
+    "cdr_per_1000": 0.461,
+    "newborns_by_sex": {
+      "female": 11,
+      "male": 56,
+      "ratio_male_per_100_female": 509.09
+    }
+  },
+  "arms": [
+    {
+      "arm": "small-3y",
+      "worlds": 8,
+      "initial_beings": 28,
+      "ticks": 26280,
+      "years": 72,
+      "person_years": 16128,
+      "births": 1,
+      "deaths": 10,
+      "cbr_per_1000": 0.062,
+      "cdr_per_1000": 0.62,
+      "newborns_by_sex": {
+        "female": 1,
+        "male": 0,
+        "ratio_male_per_100_female": 0
+      },
+      "total_events": 32734,
+      "total_archive_records": 205276,
+      "seconds": 3689.84,
+      "hashes": [
+        {
+          "seed": 1,
+          "state_hash": "945475d233f1bade7c5a083f8c8edcd6f8ba8200844dc100e9b903c730538a6f"
+        },
+        {
+          "seed": 2,
+          "state_hash": "c37c5b7e81293090fa87f919023f1b3b383f8b20a14b1723c7c36ac15bfeb752"
+        },
+        {
+          "seed": 3,
+          "state_hash": "ca80cb379c22b69ea920910810f3009b0a8194c698f1316f4085e806c88548a7"
+        },
+        {
+          "seed": 4,
+          "state_hash": "b560500ec52975390f8993ce8486c0274999fa61dec69a50598a22ded71e33c7"
+        },
+        {
+          "seed": 5,
+          "state_hash": "a006f5a5aebb0bed0c6627bff0132e41bc6c2e1af2235e01e5dca9b4eba7f209"
+        },
+        {
+          "seed": 6,
+          "state_hash": "25675381e15ab7b8e822169e28132349017321aff2ed054d0196114367b9cb3f"
+        },
+        {
+          "seed": 7,
+          "state_hash": "40028f10088bdcd4aee7bef98fe8f0a4670552866af92ba7d93c563318bfee38"
+        },
+        {
+          "seed": 8,
+          "state_hash": "bbff0240383706c334f5d772a6b2d28b7e2478a69b370214996cafad66489685"
+        }
+      ]
+    },
+    {
+      "arm": "thousand-1y",
+      "worlds": 8,
+      "initial_beings": 1000,
+      "ticks": 8760,
+      "years": 24,
+      "person_years": 192000,
+      "births": 67,
+      "deaths": 86,
+      "cbr_per_1000": 0.349,
+      "cdr_per_1000": 0.448,
+      "newborns_by_sex": {
+        "female": 10,
+        "male": 56,
+        "ratio_male_per_100_female": 560
+      },
+      "total_events": 32200,
+      "total_archive_records": 122136,
+      "seconds": 1328.51,
+      "hashes": [
+        {
+          "seed": 1,
+          "state_hash": "a77c4a3ef9193fb15b0502d104f00829d423ead9c028cc30bc2ce5aef83eef87"
+        },
+        {
+          "seed": 2,
+          "state_hash": "805d896cef94ab7af98f0ef962232e0d63a7b4f4113b54f56203f4bd2eef8b4e"
+        },
+        {
+          "seed": 3,
+          "state_hash": "a302d1f267a713f49303c65ddd3f2351b31bcfbfc9a9dc2ba4cc68d79dcc1d51"
+        },
+        {
+          "seed": 4,
+          "state_hash": "32dec267029d93b577c9de3fb4cf275f755fe24f9f9d4ff17e8e1960d88e3fbc"
+        },
+        {
+          "seed": 5,
+          "state_hash": "85b73c86b8d4646eaa02f540df2f66c194098df262165c4db5e14caf1709b29b"
+        },
+        {
+          "seed": 6,
+          "state_hash": "f05ff763448bf6faf0ffbb319736116cfbbed7dfaa2bdd64124521adfafa7726"
+        },
+        {
+          "seed": 7,
+          "state_hash": "9b2f260e8fba2ac15e364398c1ff9d9b1026ec3f51605fea2e0880a88910418f"
+        },
+        {
+          "seed": 8,
+          "state_hash": "bbe57ea9a93bf5a1bd8caa3982393ef1c3392770a1e6a58c7ea2fe289c4a3759"
+        }
+      ]
+    }
+  ],
+  "replays": [
+    {
+      "arm": "small-3y",
+      "seed": 1,
+      "code": 1,
+      "stdout": {
+        "actual_state_hash": "e13ffc1ebc9a9372b388bf0dfa24746d8f00869e7fdfa7121f9a78161445b02b",
+        "baseline_generation": "1",
+        "baseline_tick": "0",
+        "expected_state_hash": "5878cfef5a38433d5ae912fec6466d02afebd2546d894766a97f1fb61334baa0",
+        "hint": null,
+        "kind": "replay_divergence",
+        "target_tick": "26280",
+        "tick": "10000"
+      },
+      "stderr": "worldctl: reconstructed the archive boundary at tick 26280 (19362 durable events)\nworldctl: replay diverged at tick 10000: recorded 5878cfef5a38433d5ae912fec6466d02afebd2546d894766a97f1fb61334baa0 recomputed e13ffc1ebc9a9372b388bf0dfa24746d8f00869e7fdfa7121f9a78161445b02b\n",
+      "seconds": 166.86
+    },
+    {
+      "arm": "thousand-1y",
+      "seed": 1,
+      "code": 0,
+      "stdout": {
+        "baseline_generation": "1",
+        "baseline_tick": "0",
+        "final_hash": "1aa0c1fe8352eae73b5669518222de9ce9d45a89f031ee2b95181f974b67fafb",
+        "final_revision": "8760",
+        "first_divergence": null,
+        "kind": "replay",
+        "oldest_baseline_tick": "0",
+        "saves_verified": [
+          {
+            "generation": "2",
+            "state_hash": "a77c4a3ef9193fb15b0502d104f00829d423ead9c028cc30bc2ce5aef83eef87",
+            "tick": "8760"
+          }
+        ],
+        "state_hash": "a77c4a3ef9193fb15b0502d104f00829d423ead9c028cc30bc2ce5aef83eef87",
+        "target_tick": "8760",
+        "ticks_compared": 8760,
+        "world_id": "cd2a6558ef097276249197751a22a9d7"
+      },
+      "stderr": "worldctl: reconstructed the archive boundary at tick 8760 (12644 durable events)\nworldctl: replayed 8760 ticks from the save at tick 0 (cd2a6558ef097276249197751a22a9d7/4f5883987719f773b8e5f8dcb2df46acf216566de59a83b8ed6db4d447935933.wcsnap) and matched the trace\n",
+      "seconds": 135.07
+    }
+  ]
+}

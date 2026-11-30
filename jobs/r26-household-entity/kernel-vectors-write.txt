@@ -1,0 +1,4 @@
+   Compiling kernel-vectors v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\kernel-vectors)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.58s
+     Running `target\debug\kernel-vectors.exe --write`
+kernel-vectors: wrote E:\GitHub\我的项目\WorldCreation-main\tests\kernel-vectors\golden/kernel-vectors.txt (4086 bytes, 50 vectors)

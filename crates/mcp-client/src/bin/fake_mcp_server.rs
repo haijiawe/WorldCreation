@@ -1,30 +1,30 @@
-//! A tiny, dependency-free MCP server used by this crate's integration tests.
+//! 一个极小的、无第三方依赖的 MCP 服务器，供本 crate 的集成测试使用。
 //!
-//! It is not a real MCP implementation and it is not shipped: `doc = false` in the manifest. Its
-//! only job is to be a *deterministic* counterpart for the client's failure modes, so a test can
-//! say "the server hangs here" without owning a thread in the test process.
+//! 它不是真正的 MCP 实现，也不随包发布：manifest 中设了 `doc = false`。它
+//! 唯一的职责是充当客户端各种失败模式的*确定性*对手方，使测试可以
+//! 说「服务器就卡在这里」，而不必在测试进程里自己占一个线程。
 //!
-//! Modes (`--mode <name>`, default `ok`):
+//! 模式（`--mode <name>`，默认 `ok`）：
 //!
-//! | mode | behaviour |
+//! | 模式 | 行为 |
 //! |---|---|
-//! | `ok` | answers `initialize`, `tools/list` and `tools/call` normally |
-//! | `notify` | as `ok`, plus one notification after the handshake |
-//! | `sampling` | as `ok`, plus one server-to-client request after the handshake |
-//! | `version` | answers `initialize` with an old `protocolVersion` |
-//! | `crash` | exits 7 on `initialize`, without answering |
-//! | `half` | writes half a frame, then exits 3 |
-//! | `garbage` | writes a line that is not JSON, then keeps reading |
-//! | `big` | answers `tools/call` with a frame far past any sane cap |
-//! | `stale` | answers `tools/call` with a stray id first, then the real reply |
-//! | `mute` | answers `initialize`, then never answers `tools/*` |
-//! | `hang` | never answers anything |
-//! | `slow` | sleeps three seconds before reading anything |
-//! | `dies` | exits 9 before reading anything |
+//! | `ok` | 正常应答 `initialize`、`tools/list` 与 `tools/call` |
+//! | `notify` | 同 `ok`，并在握手之后多发一条通知 |
+//! | `sampling` | 同 `ok`，并在握手之后多发一条服务端到客户端的请求 |
+//! | `version` | 用一个旧的 `protocolVersion` 应答 `initialize` |
+//! | `crash` | 在 `initialize` 时以退出码 7 退出，不作应答 |
+//! | `half` | 写出半帧，然后以退出码 3 退出 |
+//! | `garbage` | 写出一行不是 JSON 的内容，然后继续读取 |
+//! | `big` | 用一个远超任何合理上限的帧应答 `tools/call` |
+//! | `stale` | 先给 `tools/call` 回一条 id 对不上的应答，再给真正的应答 |
+//! | `mute` | 应答 `initialize`，之后不再应答任何 `tools/*` |
+//! | `hang` | 什么都不应答 |
+//! | `slow` | 在读取任何内容之前先休眠三秒 |
+//! | `dies` | 在读取任何内容之前以退出码 9 退出 |
 //!
-//! Tools: `echo` (returns `arguments.text`), `whoami` (returns the child's environment *names*
-//! and working directory under a `fixture` member), `fail` (a JSON-RPC error), `missing` (the
-//! JSON-RPC "method not found" code).
+//! 工具：`echo`（返回 `arguments.text`）、`whoami`（在 `fixture` 成员下返回子进程的环境变量*名*
+//! 与工作目录）、`fail`（一个 JSON-RPC 错误）、`missing`（JSON-RPC 的
+//! “method not found” 代码）。
 
 use std::io::{self, BufRead, Write};
 use std::process;
@@ -33,10 +33,10 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-/// The revision this fake speaks when a test is not asking for a mismatch.
+/// 测试没有要求版本不匹配时，这个假实现所讲的协议版本。
 const PROTOCOL_VERSION: &str = "2025-06-18";
 
-/// How long `slow` sleeps before answering.
+/// `slow` 模式在应答之前休眠多久。
 const SLOW_DELAY: Duration = Duration::from_secs(3);
 
 fn main() {
@@ -44,7 +44,7 @@ fn main() {
     process::exit(run(&mode));
 }
 
-/// Reads the mode out of `--mode <name>` (or a bare first argument).
+/// 从 `--mode <name>`（或裸的第一个参数）读取模式。
 fn mode_from(arguments: &[String]) -> String {
     let mode = match arguments.iter().position(|argument| argument == "--mode") {
         Some(index) => arguments.get(index + 1).cloned(),
@@ -56,7 +56,7 @@ fn mode_from(arguments: &[String]) -> String {
     }
 }
 
-/// Runs until the client closes stdin, returning the exit code.
+/// 一直运行到客户端关闭 stdin，然后返回退出码。
 fn run(mode: &str) -> i32 {
     match mode {
         "dies" => return 9,
@@ -87,7 +87,7 @@ fn run(mode: &str) -> i32 {
             continue;
         };
         let Some(method) = frame.get("method").and_then(Value::as_str) else {
-            // A response to one of our own server-to-client requests: nothing to do with it.
+            // 这是对我们自己发出的某条服务端到客户端请求的应答：与当前逻辑无关。
             continue;
         };
         let id = frame.get("id").cloned();
@@ -98,7 +98,7 @@ fn run(mode: &str) -> i32 {
         if mode == "mute" && method.starts_with("tools/") {
             continue;
         }
-        // Handshakes, then dies on the first tool request: a server that crashes mid-session.
+        // 完成握手，然后在第一次工具请求时死掉：一个在会话中途崩溃的服务器。
         if mode == "expire" && method == "tools/list" {
             return 11;
         }
@@ -313,13 +313,13 @@ fn run(mode: &str) -> i32 {
                     ),
                 }
             }
-            // Any other client-to-server method: this fake offers no more.
+            // 其它任何客户端到服务器的方法：这个假实现不再提供。
             _ => continue,
         }
     }
 }
 
-/// Writes one frame and flushes it.
+/// 写出一帧并刷新。
 fn send(output: &mut impl Write, value: &Value) {
     output
         .write_all(value.to_string().as_bytes())

@@ -1,20 +1,20 @@
-//! Culture facts: works of art, buildings, festivals and performances (CAP-060).
+//! 文化事实：艺术作品、建筑、节庆与演出（CAP-060）。
 //!
-//! # What this module is, and what it is not
+//! # 本模块是什么，不是什么
 //!
-//! The fact layer behind [`crate::systems::culture_system`]. A work, a building, a festival and a
-//! performance are all *records* in the narrative log, not [`crate::state::WorldState`] fields, so
-//! the world schema stays at version 5.
+//! [`crate::systems::culture_system`] 背后的事实层。作品、建筑、节庆与演出
+//! 都是叙事日志里的*记录*，不是 [`crate::state::WorldState`] 的字段，所以
+//! 世界 schema 仍停在版本 5。
 //!
-//! # Why the lifecycles are stated as machines
+//! # 为什么把生命周期写成状态机
 //!
-//! CAP-060's acceptance criterion is "works and buildings have a lifecycle and references". Two
-//! things have to be true and testable:
+//! CAP-060 的验收标准是「作品与建筑都有生命周期和引用」。下面两件事
+//! 必须成立且可测：
 //!
-//! * a building only ever moves forward through its phases, and its level only ever rises;
-//! * a work may only reference a work that is *strictly older and still extant*, so the reference
-//!   graph cannot contain a cycle — not because a cycle is detected, but because the ordering
-//!   makes one unrepresentable.
+//! * 建筑只会沿阶段向前推进，其等级也只会上升；
+//! * 作品只能引用*严格更早且仍然存在*的作品，所以引用
+//!   图不可能成环——不是因为检测到了环，而是因为这种排序
+//!   使环无法表示。
 //!
 //! ```
 //! use world_sim::culture::{BuildingPhase, building_transition};
@@ -22,16 +22,16 @@
 //! assert!(building_transition(BuildingPhase::Planned, BuildingPhase::Building));
 //! assert!(building_transition(BuildingPhase::Building, BuildingPhase::Done));
 //! assert!(building_transition(BuildingPhase::Done, BuildingPhase::Derelict));
-//! // Nothing is ever un-built, and a ruin never rises again.
+//! // 没有任何东西会被退回未建状态，废墟也不会再立起来。
 //! assert!(!building_transition(BuildingPhase::Done, BuildingPhase::Planned));
 //! assert!(!building_transition(BuildingPhase::Derelict, BuildingPhase::Building));
 //! ```
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no [`std::collections::HashMap`]. Works, buildings and festivals are visited
-//! in [`std::collections::BTreeMap`] order, every probability is integer basis points, and the
-//! rounding of every roll is stated once in [`roll_in_range`].
+//! 不用时钟、不用浮点、不用 [`std::collections::HashMap`]。作品、建筑与节庆按
+//! [`std::collections::BTreeMap`] 顺序遍历，每个概率都是整数基点，
+//! 每一次掷点的取整只在 [`roll_in_range`] 里声明一次。
 
 use std::collections::BTreeMap;
 
@@ -39,164 +39,164 @@ use world_domain::{EntityId, KindId, Tick};
 
 use crate::state::WorldState;
 
-/// Fact kind: a work was created.
+/// 事实种类：一件作品被创作。
 pub const EVENT_KIND_WORK: &str = "culture.work";
-/// Fact kind: a work left circulation.
+/// 事实种类：一件作品退出流传。
 pub const EVENT_KIND_WORK_RETIRED: &str = "culture.work_retired";
-/// Fact kind: a work cited an older work.
+/// 事实种类：一件作品引用了一件更早的作品。
 pub const EVENT_KIND_REFERENCE: &str = "culture.reference";
-/// Fact kind: a building was founded.
+/// 事实种类：一座建筑奠基。
 pub const EVENT_KIND_BUILDING: &str = "culture.building";
-/// Fact kind: a building moved through its lifecycle or changed level.
+/// 事实种类：一座建筑沿生命周期推进，或等级变化。
 pub const EVENT_KIND_BUILDING_STATE: &str = "culture.building_state";
-/// Fact kind: a festival was held.
+/// 事实种类：一次节庆举办。
 pub const EVENT_KIND_FESTIVAL: &str = "culture.festival";
-/// Fact kind: a work was performed.
+/// 事实种类：一件作品被演出。
 pub const EVENT_KIND_PERFORMANCE: &str = "culture.performance";
 
-/// How far back the ledger reads, in local years.
+/// 账簿回看多远，单位本地年。
 pub const LEDGER_WINDOW_YEARS: u64 = 12;
 
-/// How many works the world holds at once.
+/// 世界同时容纳多少件作品。
 pub const MAX_WORKS: usize = 50;
-/// How many buildings one place holds.
+/// 一个地点容纳多少座建筑。
 pub const MAX_BUILDINGS_PER_LOCATION: usize = 8;
-/// The highest building level.
+/// 建筑的最高等级。
 pub const MAX_BUILDING_LEVEL: u8 = 5;
-/// The level at which an upgrade is worth narrating.
+/// 达到这一等级时，升级才值得记入叙事。
 pub const UPGRADE_NOTIFY_MIN_LEVEL: u8 = 3;
-/// The lowest and highest quality a work may carry.
+/// 作品可携带质量的最低值与最高值。
 pub const QUALITY_MIN: u8 = 1;
-/// The highest quality a work may carry.
+/// 作品可携带质量的最高值。
 pub const QUALITY_MAX: u8 = 5;
-/// At or above this quality a work lifts the local atmosphere by two instead of one.
+/// 质量达到或超过此值时，作品把当地氛围抬高两点而不是一点。
 pub const HIGH_QUALITY_THRESHOLD: u8 = 4;
-/// The highest spread a work may carry.
+/// 作品可携带的最高流传度。
 pub const SPREAD_CAP: u8 = 100;
-/// Spread a work loses each local year.
+/// 作品每个本地年损失的流传度。
 pub const WORK_SPREAD_DECAY_PER_YEAR: u8 = 2;
-/// Spread above which the spread is worth narrating as its own fact.
+/// 流传度高于此值时，才值得作为单独一条事实记入叙事。
 pub const SPREAD_EVENT_THRESHOLD: u8 = 80;
-/// Spread contributed per point of quality when a work is first made.
+/// 作品初成时每点质量贡献的流传度。
 pub const SPREAD_QUALITY_FACTOR: u16 = 17;
 
-/// Base chance (basis points) that an eligible being creates a work in a local year.
+/// 一个合格 being 在一个本地年创作作品的基础概率（基点）。
 pub const BASE_CREATE_BP: i64 = 1_200;
-/// The cap applied last to a creation chance.
+/// 施于创作概率的封顶值，最后才应用。
 pub const MAX_CREATE_BP: i64 = 6_000;
-/// Extra chance (basis points) while the settlement is in a cultural boom.
+/// 聚落处于文化勃兴时额外增加的概率（基点）。
 pub const ERA_BOOST_BP: i64 = 600;
-/// Multiplier numerator for a festival year (1.5x on the basis-point chance).
+/// 节庆年的乘数分子（在基点概率上乘以 1.5）。
 pub const FESTIVAL_CREATE_NUMERATOR: i64 = 3;
-/// Multiplier denominator for a festival year.
+/// 节庆年的乘数分母。
 pub const FESTIVAL_CREATE_DENOMINATOR: i64 = 2;
-/// Atmosphere above which creation is easier.
+/// 氛围高于此值时创作更容易。
 pub const ATMOSPHERE_BOOST_THRESHOLD: u8 = 70;
-/// Multiplier numerator for a high-atmosphere settlement (1.2x).
+/// 高氛围聚落的乘数分子（1.2 倍）。
 pub const ATMOSPHERE_CREATE_NUMERATOR: i64 = 6;
-/// Multiplier denominator for a high-atmosphere settlement.
+/// 高氛围聚落的乘数分母。
 pub const ATMOSPHERE_CREATE_DENOMINATOR: i64 = 5;
-/// Chance (basis points) that a creation is a once-in-a-generation masterpiece.
+/// 一次创作属于一代一遇的杰作的概率（基点）。
 pub const MASTERPIECE_BP: i64 = 2_000;
-/// Chance (basis points) that a work is performed in a local year.
+/// 一件作品在一个本地年被演出的概率（基点）。
 pub const PERFORMANCE_BP: i64 = 500;
-/// Chance (basis points) that a festival day provokes a performance.
+/// 节庆日引发一次演出的概率（基点）。
 pub const FESTIVAL_PERFORMANCE_BP: i64 = 3_000;
-/// Popularity a new performance starts with.
+/// 新演出起步时的热度。
 pub const ART_DEFAULT_POPULARITY: u8 = 30;
 
-/// Base chance (basis points) that a place builds, per local season.
+/// 一个地点每个本地季建造的基础概率（基点）。
 pub const BUILD_BASE_BP: i64 = 2_200;
-/// The cap applied last to a building chance.
+/// 施于建造概率的封顶值，最后才应用。
 pub const MAX_BUILD_BP: i64 = 8_500;
-/// How much a full food surplus adds to the building chance, per percent (x1.4 total).
+/// 满额粮食盈余为建造概率增加多少，按每百分点计（合计 1.4 倍）。
 pub const BUILD_SURPLUS_WEIGHT_NUMERATOR: i64 = 14;
-/// Denominator of the surplus weight.
+/// 盈余权重的分母。
 pub const BUILD_SURPLUS_WEIGHT_DENOMINATOR: i64 = 10;
-/// Extra building chance (basis points) while the settlement is booming.
+/// 聚落繁荣时额外增加的建造概率（基点）。
 pub const BUILD_BOOM_BONUS_BP: i64 = 300;
 
-/// The default local atmosphere of a settlement.
+/// 聚落默认的本地氛围。
 pub const ATMOSPHERE_INITIAL: u8 = 50;
-/// The highest atmosphere.
+/// 氛围的最高值。
 pub const ATMOSPHERE_CAP: u8 = 100;
-/// Atmosphere a settlement loses each local year.
+/// 聚落每个本地年损失的氛围。
 pub const ATMOSPHERE_DECAY_PER_YEAR: u8 = 1;
 
-/// How many festivals a local year holds.
+/// 一个本地年有多少次节庆。
 pub const FESTIVALS_PER_YEAR: usize = 4;
-/// The festival index of the spring rite.
+/// 春祭的节庆序号。
 pub const FESTIVAL_SPRING: u8 = 0;
-/// The festival index of the midsummer rite.
+/// 仲夏祭的节庆序号。
 pub const FESTIVAL_MIDSUMMER: u8 = 1;
-/// The festival index of the harvest rite.
+/// 收获祭的节庆序号。
 pub const FESTIVAL_HARVEST: u8 = 2;
-/// The festival index of the winter rite.
+/// 冬祭的节庆序号。
 pub const FESTIVAL_WINTER: u8 = 3;
-/// The highest festival index.
+/// 节庆序号的最高值。
 pub const FESTIVAL_CODE_MAX: u8 = 3;
 
-/// The most facts of one family one tick may append.
+/// 一个 tick 最多追加的同一族事实条数。
 pub const MAX_WORKS_PER_TICK: usize = 2;
-/// The most retirements one tick may append.
+/// 一个 tick 最多追加的退场条数。
 pub const MAX_RETIREMENTS_PER_TICK: usize = 2;
-/// The most references one tick may append.
+/// 一个 tick 最多追加的引用条数。
 pub const MAX_REFERENCES_PER_TICK: usize = 2;
-/// The most buildings one tick may found.
+/// 一个 tick 最多奠基的建筑数。
 pub const MAX_BUILDINGS_PER_TICK: usize = 2;
-/// The most building moves one tick may append.
+/// 一个 tick 最多追加的建筑推进条数。
 pub const MAX_BUILDING_STATES_PER_TICK: usize = 2;
-/// The most festivals one tick may hold.
+/// 一个 tick 最多容纳的节庆数。
 pub const MAX_FESTIVALS_PER_TICK: usize = 1;
-/// The most performances one tick may append.
+/// 一个 tick 最多追加的演出条数。
 pub const MAX_PERFORMANCES_PER_TICK: usize = 2;
 
-/// Header length of a [`Work`] payload.
+/// [`Work`] 载荷的头长度。
 pub const WORK_LEN: usize = 8 + 16 + 1 + 1 + 1 + 4;
-/// Largest [`Work`] payload.
+/// 最大的 [`Work`] 载荷。
 pub const MAX_WORK_PAYLOAD_LEN: usize = WORK_LEN;
-/// Length of a [`WorkRetired`] payload.
+/// [`WorkRetired`] 载荷的长度。
 pub const WORK_RETIRED_LEN: usize = 8 + 4;
-/// Largest [`WorkRetired`] payload.
+/// 最大的 [`WorkRetired`] 载荷。
 pub const MAX_WORK_RETIRED_PAYLOAD_LEN: usize = WORK_RETIRED_LEN;
-/// Length of a [`Reference`] payload.
+/// [`Reference`] 载荷的长度。
 pub const REFERENCE_LEN: usize = 8 + 8 + 4;
-/// Largest [`Reference`] payload.
+/// 最大的 [`Reference`] 载荷。
 pub const MAX_REFERENCE_PAYLOAD_LEN: usize = REFERENCE_LEN;
-/// Length of a [`Building`] payload.
+/// [`Building`] 载荷的长度。
 pub const BUILDING_LEN: usize = 8 + 16 + 1 + 4;
-/// Largest [`Building`] payload.
+/// 最大的 [`Building`] 载荷。
 pub const MAX_BUILDING_PAYLOAD_LEN: usize = BUILDING_LEN;
-/// Length of a [`BuildingState`] payload.
+/// [`BuildingState`] 载荷的长度。
 pub const BUILDING_STATE_LEN: usize = 8 + 1 + 1 + 4;
-/// Largest [`BuildingState`] payload.
+/// 最大的 [`BuildingState`] 载荷。
 pub const MAX_BUILDING_STATE_PAYLOAD_LEN: usize = BUILDING_STATE_LEN;
-/// Length of a [`Festival`] payload.
+/// [`Festival`] 载荷的长度。
 pub const FESTIVAL_LEN: usize = 8 + 1 + 4 + 2 + 4;
-/// Largest [`Festival`] payload.
+/// 最大的 [`Festival`] 载荷。
 pub const MAX_FESTIVAL_PAYLOAD_LEN: usize = FESTIVAL_LEN;
-/// Length of a [`Performance`] payload.
+/// [`Performance`] 载荷的长度。
 pub const PERFORMANCE_LEN: usize = 8 + 8 + 16 + 4;
-/// Largest [`Performance`] payload.
+/// 最大的 [`Performance`] 载荷。
 pub const MAX_PERFORMANCE_PAYLOAD_LEN: usize = PERFORMANCE_LEN;
 
-/// What kind of work a work is.
+/// 一件作品属于哪一类作品。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum WorkDomain {
-    /// Poetry and letters.
+    /// 诗词与书信。
     Poetry,
-    /// Painting and calligraphy.
+    /// 绘画与书法。
     Painting,
-    /// Music.
+    /// 音乐。
     Music,
-    /// Martial arts.
+    /// 武艺。
     Martial,
-    /// Craft.
+    /// 工艺。
     Craft,
 }
 
 impl WorkDomain {
-    /// The stable byte code of the domain.
+    /// 该领域的稳定字节码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Poetry => 0,
@@ -207,7 +207,7 @@ impl WorkDomain {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码字节码；不在闭集内时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Poetry),
@@ -219,7 +219,7 @@ impl WorkDomain {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Poetry => "poetry",
@@ -230,19 +230,23 @@ impl WorkDomain {
         }
     }
 
-    /// The domain a being at a place works in, derived from that place's own record.
+    /// 一个人在地点上从事的领域，由该地点自己的记录推出。
     ///
-    /// The world has no craft or guild field to read, so the domain is a pure function of the
-    /// settlement's food capacity: a large settlement supports letters and painting, a small one
-    /// supports martial practice and craft.
+    /// 世界没有「行会」或「职业等级」这类字段可读，所以领域是一个纯函数：地点越大，越养得起
+    /// 需要闲人的行当。判据用 [`crate::state::Location::food_capacity`]——从 R10 起它的唯一
+    /// 含义是**这块土地一年的谷物产量**（公斤），所以下面的档位读作「年产 110 吨 / 70 吨 /
+    /// 40 吨 / 20 吨」。
+    ///
+    /// 旧档位（60 / 40 / 20 / 10 吨）是同一个形状；R10 把阈值乘上 365 是因为字段本身乘了
+    /// 365——同一个地点的档位在重标前后**完全不变**，改的只是数字的写法。
     pub const fn of_place(food_capacity: i64) -> Self {
-        if food_capacity >= 60_000 {
+        if food_capacity >= 21_900_000 {
             Self::Painting
-        } else if food_capacity >= 40_000 {
+        } else if food_capacity >= 14_600_000 {
             Self::Poetry
-        } else if food_capacity >= 20_000 {
+        } else if food_capacity >= 7_300_000 {
             Self::Music
-        } else if food_capacity >= 10_000 {
+        } else if food_capacity >= 3_650_000 {
             Self::Craft
         } else {
             Self::Martial
@@ -250,17 +254,17 @@ impl WorkDomain {
     }
 }
 
-/// Whether a work is in circulation or has left it.
+/// 一件作品是在流传中还是已退出。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum WorkState {
-    /// In circulation.
+    /// 在流传中。
     Created,
-    /// Out of circulation; nothing new may cite it.
+    /// 已退出流传；不再有新的作品能引用它。
     Retired,
 }
 
 impl WorkState {
-    /// The stable byte code of the state.
+    /// 该状态的稳定字节码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Created => 0,
@@ -268,7 +272,7 @@ impl WorkState {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码字节码；不在闭集内时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Created),
@@ -277,7 +281,7 @@ impl WorkState {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Created => "created",
@@ -286,21 +290,21 @@ impl WorkState {
     }
 }
 
-/// The phase of a building's life.
+/// 建筑生命期中的一个阶段。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum BuildingPhase {
-    /// Sited, not started.
+    /// 已选址，尚未动工。
     Planned,
-    /// Under construction.
+    /// 施工中。
     Building,
-    /// Standing and usable.
+    /// 已落成、可用。
     Done,
-    /// A ruin.
+    /// 废墟。
     Derelict,
 }
 
 impl BuildingPhase {
-    /// The stable byte code of the phase.
+    /// 该阶段的稳定字节码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Planned => 0,
@@ -310,7 +314,7 @@ impl BuildingPhase {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码字节码；不在闭集内时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Planned),
@@ -321,7 +325,7 @@ impl BuildingPhase {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Planned => "planned",
@@ -332,10 +336,10 @@ impl BuildingPhase {
     }
 }
 
-/// Whether a building may move from one phase to another.
+/// 建筑是否可以从一个阶段推进到另一个阶段。
 ///
-/// Four edges only: siting starts work, work finishes, a standing building falls into ruin, and
-/// abandoned work becomes a ruin as well. Nothing is un-built and no ruin rises again.
+/// 只有四条边：选址即动工，施工即完工，落成的建筑沦为废墟，
+/// 遭弃的工程也沦为废墟。没有东西会被拆回未建，废墟也不会重新立起。
 pub const fn building_transition(from: BuildingPhase, to: BuildingPhase) -> bool {
     matches!(
         (from, to),
@@ -346,32 +350,32 @@ pub const fn building_transition(from: BuildingPhase, to: BuildingPhase) -> bool
     )
 }
 
-/// Whether a work may move from one state to another.
+/// 一件作品是否可以从一个状态转到另一个状态。
 ///
-/// A work is created and later retired; there is no second act.
+/// 作品被创作，之后再退场；没有第二幕。
 pub const fn work_transition(from: WorkState, to: WorkState) -> bool {
     matches!((from, to), (WorkState::Created, WorkState::Retired))
 }
 
-/// One work of art, as committed.
+/// 一件已提交的艺术作品。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Work {
-    /// The work's identifier.
+    /// 作品标识。
     pub work_id: u64,
-    /// The being that made it.
+    /// 创作它的 being。
     pub author: EntityId,
-    /// What kind of work it is.
+    /// 它属于哪一类作品。
     pub domain: WorkDomain,
-    /// Its quality, `1..=5`.
+    /// 它的质量，`1..=5`。
     pub quality: u8,
-    /// Its spread, `0..=100`.
+    /// 它的流传度，`0..=100`。
     pub spread: u8,
-    /// The local day it was made.
+    /// 它被创作的本地日。
     pub day: u32,
 }
 
 impl Work {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(WORK_LEN);
         payload.extend_from_slice(&self.work_id.to_le_bytes());
@@ -383,7 +387,7 @@ impl Work {
         payload
     }
 
-    /// Decode a work fact.
+    /// 解码一条作品事实。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_WORK {
             return None;
@@ -408,17 +412,17 @@ impl Work {
     }
 }
 
-/// One retirement of a work.
+/// 一件作品的一次退场。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct WorkRetired {
-    /// The work that left circulation.
+    /// 退出流传的作品。
     pub work_id: u64,
-    /// The local day it did.
+    /// 它退出的本地日。
     pub day: u32,
 }
 
 impl WorkRetired {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(WORK_RETIRED_LEN);
         payload.extend_from_slice(&self.work_id.to_le_bytes());
@@ -426,7 +430,7 @@ impl WorkRetired {
         payload
     }
 
-    /// Decode a retirement fact.
+    /// 解码一条退场事实。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_WORK_RETIRED {
             return None;
@@ -442,19 +446,19 @@ impl WorkRetired {
     }
 }
 
-/// One citation of an older work by a newer one.
+/// 一件较新的作品对一件较早作品的一次引用。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Reference {
-    /// The citing work.
+    /// 引用方作品。
     pub work_id: u64,
-    /// The work cited.
+    /// 被引用的作品。
     pub cited_id: u64,
-    /// The local day of the citation.
+    /// 这次引用的本地日。
     pub day: u32,
 }
 
 impl Reference {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(REFERENCE_LEN);
         payload.extend_from_slice(&self.work_id.to_le_bytes());
@@ -463,7 +467,7 @@ impl Reference {
         payload
     }
 
-    /// Decode a citation fact.
+    /// 解码一条引用事实。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_REFERENCE {
             return None;
@@ -479,11 +483,11 @@ impl Reference {
         })
     }
 
-    /// Whether the citation is legal against `ledger`: stricter and still extant.
+    /// 这次引用相对于 `ledger` 是否合法：严格更早且仍然存在。
     ///
-    /// This is the whole of CAP-060's "references" requirement: a citation must point at a work
-    /// that already existed and had not been retired, so the reference graph is acyclic by
-    /// construction rather than by search.
+    /// 这就是 CAP-060「引用」要求的全部：一次引用必须指向一件
+    /// 当时已经存在、且尚未退场的作品，因此引用图无环是
+    /// 构造上保证的，而不是靠搜索判定的。
     pub fn is_legal(&self, ledger: &CultureLedger) -> bool {
         if self.cited_id >= self.work_id {
             return false;
@@ -498,21 +502,21 @@ impl Reference {
     }
 }
 
-/// One building, as founded.
+/// 一座已奠基的建筑。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Building {
-    /// The building's identifier.
+    /// 建筑标识。
     pub building_id: u64,
-    /// The place it stands at.
+    /// 它所在的地点。
     pub location: EntityId,
-    /// Its level, `1..=5`.
+    /// 它的等级，`1..=5`。
     pub level: u8,
-    /// The local day it was sited.
+    /// 它选址的本地日。
     pub day: u32,
 }
 
 impl Building {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(BUILDING_LEN);
         payload.extend_from_slice(&self.building_id.to_le_bytes());
@@ -522,7 +526,7 @@ impl Building {
         payload
     }
 
-    /// Decode a building fact.
+    /// 解码一条建筑事实。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_BUILDING {
             return None;
@@ -544,21 +548,21 @@ impl Building {
     }
 }
 
-/// One move in a building's lifecycle.
+/// 建筑生命周期中的一次推进。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct BuildingState {
-    /// The building that moved.
+    /// 发生推进的建筑。
     pub building_id: u64,
-    /// Its phase after the move.
+    /// 推进后的阶段。
     pub phase: BuildingPhase,
-    /// Its level after the move, `1..=5`.
+    /// 推进后的等级，`1..=5`。
     pub level: u8,
-    /// The local day of the move.
+    /// 这次推进的本地日。
     pub day: u32,
 }
 
 impl BuildingState {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(BUILDING_STATE_LEN);
         payload.extend_from_slice(&self.building_id.to_le_bytes());
@@ -568,7 +572,7 @@ impl BuildingState {
         payload
     }
 
-    /// Decode a building state fact.
+    /// 解码一条建筑状态事实。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_BUILDING_STATE {
             return None;
@@ -590,23 +594,23 @@ impl BuildingState {
     }
 }
 
-/// One festival held at one place.
+/// 在一个地点举办的一次节庆。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Festival {
-    /// The festival's identifier for that year.
+    /// 该节庆在那一年的标识。
     pub festival_id: u64,
-    /// Which of the year's rites it is.
+    /// 它是当年诸祭中的哪一祭。
     pub index: u8,
-    /// The local year it fell in.
+    /// 它落在的本地年。
     pub year: u32,
-    /// How many living beings attended.
+    /// 有多少活着的 being 出席。
     pub attendance: u16,
-    /// The local day it was held.
+    /// 它举办的本地日。
     pub day: u32,
 }
 
 impl Festival {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(FESTIVAL_LEN);
         payload.extend_from_slice(&self.festival_id.to_le_bytes());
@@ -617,7 +621,7 @@ impl Festival {
         payload
     }
 
-    /// Decode a festival fact.
+    /// 解码一条节庆事实。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_FESTIVAL {
             return None;
@@ -638,7 +642,7 @@ impl Festival {
         })
     }
 
-    /// The festival index that falls on `day_of_year`, if any.
+    /// 落在 `day_of_year` 上的节庆序号（若有）。
     pub fn index_of_day(day_of_year: u32, days_per_year: u32) -> Option<u8> {
         if days_per_year == 0 {
             return None;
@@ -657,21 +661,21 @@ impl Festival {
     }
 }
 
-/// One performance of a work.
+/// 一件作品的一次演出。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Performance {
-    /// The performance's identifier.
+    /// 演出标识。
     pub performance_id: u64,
-    /// The work performed.
+    /// 被演出的作品。
     pub work_id: u64,
-    /// The being that performed it.
+    /// 演出它的 being。
     pub performer: EntityId,
-    /// The local day of the performance.
+    /// 这次演出的本地日。
     pub day: u32,
 }
 
 impl Performance {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(PERFORMANCE_LEN);
         payload.extend_from_slice(&self.performance_id.to_le_bytes());
@@ -681,7 +685,7 @@ impl Performance {
         payload
     }
 
-    /// Decode a performance fact.
+    /// 解码一条演出事实。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_PERFORMANCE {
             return None;
@@ -699,73 +703,73 @@ impl Performance {
     }
 }
 
-/// The fact kind of a work.
+/// 作品的事实种类。
 ///
-/// # Errors
+/// # 错误
 ///
-/// Returns a [`world_domain::DomainError`] when the kind string is not a valid [`KindId`].
+/// 种类字符串不是合法的 [`KindId`] 时返回 [`world_domain::DomainError`]。
 pub fn work_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_WORK)
 }
 
-/// The fact kind of a retirement.
+/// 退场的事实种类。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`work_kind`].
+/// 见 [`work_kind`]。
 pub fn work_retired_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_WORK_RETIRED)
 }
 
-/// The fact kind of a citation.
+/// 引用的事实种类。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`work_kind`].
+/// 见 [`work_kind`]。
 pub fn reference_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_REFERENCE)
 }
 
-/// The fact kind of a building founding.
+/// 建筑奠基的事实种类。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`work_kind`].
+/// 见 [`work_kind`]。
 pub fn building_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_BUILDING)
 }
 
-/// The fact kind of a building move.
+/// 建筑推进的事实种类。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`work_kind`].
+/// 见 [`work_kind`]。
 pub fn building_state_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_BUILDING_STATE)
 }
 
-/// The fact kind of a festival.
+/// 节庆的事实种类。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`work_kind`].
+/// 见 [`work_kind`]。
 pub fn festival_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_FESTIVAL)
 }
 
-/// The fact kind of a performance.
+/// 演出的事实种类。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`work_kind`].
+/// 见 [`work_kind`]。
 pub fn performance_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_PERFORMANCE)
 }
 
-/// Roll a value into `min..=max` from a basis-point roll, inclusive at both ends.
+/// 把一个基点掷点落进 `min..=max`，两端都包含。
 ///
-/// The `+1` is load-bearing: without it the top of every range is unreachable, which is exactly
-/// the off-by-one the old TypeScript helper documented and kept.
+/// 那个 `+1` 是承重的：去掉它，每个区间的上端就取不到，而这正是
+/// 旧 TypeScript 辅助函数记录并保留的那个差一错误。
 pub const fn roll_in_range(roll_bp: i32, min: u8, max: u8) -> u8 {
     if max <= min {
         return min;
@@ -778,7 +782,7 @@ pub const fn roll_in_range(roll_bp: i32, min: u8, max: u8) -> u8 {
     if value > max { max } else { value }
 }
 
-/// The quality of a new work, `1..=5`.
+/// 一件新作品的质量，`1..=5`。
 pub const fn roll_quality(masterpiece: bool, roll_bp: i32) -> u8 {
     if masterpiece {
         roll_in_range(roll_bp, 3, 5)
@@ -787,7 +791,7 @@ pub const fn roll_quality(masterpiece: bool, roll_bp: i32) -> u8 {
     }
 }
 
-/// The spread a new work starts with, `0..=100`.
+/// 一件新作品起步时的流传度，`0..=100`。
 pub const fn initial_spread(quality: u8, roll_bp: i32) -> u8 {
     let base = (quality as u16).saturating_mul(SPREAD_QUALITY_FACTOR);
     let jitter = roll_in_range(roll_bp, 0, 9) as u16;
@@ -799,11 +803,11 @@ pub const fn initial_spread(quality: u8, roll_bp: i32) -> u8 {
     }
 }
 
-/// The creation chance (basis points) of a being at a place.
+/// 一个地点上一个 being 的创作概率（基点）。
 ///
-/// Every multiplier is applied as an integer ratio and the cap is applied **last**, so a boosted
-/// being cannot exceed [`MAX_CREATE_BP`] and the ordering of the adjustments cannot change the
-/// ceiling.
+/// 每个乘数都按整数比施加，封顶**最后**才应用，所以受增益的
+/// being 不会超过 [`MAX_CREATE_BP`]，调整的先后顺序也改变不了
+/// 这个上限。
 pub const fn create_chance_bp(era_boost: bool, festival: bool, atmosphere: u8) -> i64 {
     let mut chance = BASE_CREATE_BP;
     if era_boost {
@@ -824,10 +828,10 @@ pub const fn create_chance_bp(era_boost: bool, festival: bool, atmosphere: u8) -
     }
 }
 
-/// The building chance (basis points) of a place, given its food surplus and whether it booms.
+/// 一个地点的建造概率（基点），由其粮食盈余与是否繁荣决定。
 ///
-/// `surplus_bp` is the place's stock as a fraction of its capacity, in basis points; it is clamped
-/// to `0..=10_000` so a hoarding settlement cannot buy unlimited construction.
+/// `surplus_bp` 是该地点存量占其容量的比例，单位为基点；它被夹紧到
+/// `0..=10_000`，好让囤积的聚落无法无限购买建筑。
 pub const fn build_chance_bp(surplus_bp: i64, boom: bool) -> i64 {
     let surplus = if surplus_bp < 0 {
         0
@@ -850,7 +854,7 @@ pub const fn build_chance_bp(surplus_bp: i64, boom: bool) -> i64 {
     }
 }
 
-/// The atmosphere a settlement gains when a work of `quality` is made.
+/// 一件质量为 `quality` 的作品诞生时，聚落获得的氛围。
 pub const fn atmosphere_after_creation(atmosphere: u8, quality: u8) -> u8 {
     let gain = if quality >= HIGH_QUALITY_THRESHOLD {
         2
@@ -865,27 +869,27 @@ pub const fn atmosphere_after_creation(atmosphere: u8, quality: u8) -> u8 {
     }
 }
 
-/// The atmosphere a settlement loses in one local year.
+/// 聚落在一个本地年损失的氛围。
 pub const fn atmosphere_after_year(atmosphere: u8) -> u8 {
     atmosphere.saturating_sub(ATMOSPHERE_DECAY_PER_YEAR)
 }
 
-/// The spread a work loses in one local year.
+/// 一件作品在一个本地年损失的流传度。
 pub const fn spread_after_year(spread: u8) -> u8 {
     spread.saturating_sub(WORK_SPREAD_DECAY_PER_YEAR)
 }
 
-/// Whether a work's spread is worth narrating as its own fact.
+/// 一件作品的流传度是否值得作为单独一条事实记入叙事。
 pub const fn should_narrate_spread(spread: u8, already_narrated: bool) -> bool {
     spread > SPREAD_EVENT_THRESHOLD && !already_narrated
 }
 
-/// Whether a work of `level` may be upgraded again.
+/// 等级为 `level` 的建筑是否还能再升级。
 pub const fn may_upgrade(level: u8) -> bool {
     level < MAX_BUILDING_LEVEL
 }
 
-/// The stable identifier of a work made by `author` on local day `day`.
+/// `author` 在本地日 `day` 创作的作品的稳定标识。
 pub const fn work_id_for(day: u32, author: EntityId) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
     hash ^= day as u64;
@@ -896,7 +900,7 @@ pub const fn work_id_for(day: u32, author: EntityId) -> u64 {
     hash.wrapping_mul(0x0000_0100_0000_01b3)
 }
 
-/// The stable identifier of a building sited at `location` on local day `day`.
+/// 在本地日 `day` 于 `location` 选址的建筑之稳定标识。
 pub const fn building_id_for(day: u32, location: EntityId) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
     hash ^= day as u64;
@@ -907,7 +911,7 @@ pub const fn building_id_for(day: u32, location: EntityId) -> u64 {
     hash.wrapping_mul(0x0000_0100_0000_01b3)
 }
 
-/// The stable identifier of a festival held in `year` at `index`.
+/// 在 `year` 年序号为 `index` 的节庆的稳定标识。
 pub const fn festival_id_for(year: u32, index: u8) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
     hash ^= year as u64;
@@ -918,7 +922,7 @@ pub const fn festival_id_for(year: u32, index: u8) -> u64 {
     hash.wrapping_mul(0x0000_0100_0000_01b3)
 }
 
-/// The stable identifier of a performance given on local day `day`.
+/// 在本地日 `day` 举行的演出的稳定标识。
 pub const fn performance_id_for(day: u32, work_id: u64) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
     hash ^= day as u64;
@@ -927,7 +931,7 @@ pub const fn performance_id_for(day: u32, work_id: u64) -> u64 {
     hash.wrapping_mul(0x0000_0100_0000_01b3)
 }
 
-/// How many ticks one local day lasts.
+/// 一个本地日持续多少 tick。
 pub fn ticks_per_day(state: &WorldState) -> u64 {
     let day = u64::from(state.meta.clock.day_length_ticks);
     if day == 0 {
@@ -936,13 +940,13 @@ pub fn ticks_per_day(state: &WorldState) -> u64 {
     day
 }
 
-/// How many ticks one local year lasts.
+/// 一个本地年持续多少 tick。
 pub fn ticks_per_year(state: &WorldState) -> u64 {
     let days = days_per_year(state);
     ticks_per_day(state).saturating_mul(days)
 }
 
-/// How many local days one year holds.
+/// 一年有多少个本地日。
 pub fn days_per_year(state: &WorldState) -> u64 {
     let days = u64::from(state.meta.clock.days_per_year);
     if days == 0 {
@@ -952,17 +956,17 @@ pub fn days_per_year(state: &WorldState) -> u64 {
     }
 }
 
-/// The local day a tick falls on.
+/// 一个 tick 落在的本地日。
 pub fn day_of(state: &WorldState, tick: Tick) -> u32 {
     u32::try_from(tick.get() / ticks_per_day(state)).unwrap_or(u32::MAX)
 }
 
-/// The local year a tick falls in.
+/// 一个 tick 落在的本地年。
 pub fn year_of(state: &WorldState, tick: Tick) -> u32 {
     u32::try_from(tick.get() / ticks_per_year(state)).unwrap_or(u32::MAX)
 }
 
-/// The day within the local year a tick falls on.
+/// 一个 tick 落在本地年内的第几日。
 pub fn day_of_year(state: &WorldState, tick: Tick) -> u32 {
     let year_ticks = ticks_per_year(state);
     let within = if year_ticks == 0 {
@@ -973,10 +977,10 @@ pub fn day_of_year(state: &WorldState, tick: Tick) -> u32 {
     u32::try_from(within / ticks_per_day(state)).unwrap_or(0)
 }
 
-/// The local day a place's atmosphere currently carries, derived from its food stock.
+/// 一个地点此刻承载的本地氛围，由它的粮食存量推出。
 ///
-/// The world has no atmosphere field, so the settlement's own stock is the proxy: a place with food
-/// in store is a place with the leisure to make art.
+/// 世界没有氛围字段，所以聚落自己的存量就是代理：一个有存粮的
+/// 地方，才是有闲情做艺术的地方。
 pub fn atmosphere_of(state: &WorldState, location: EntityId) -> u8 {
     let Some(place) = state.physical.locations.get(&location) else {
         return ATMOSPHERE_INITIAL;
@@ -992,32 +996,32 @@ pub fn atmosphere_of(state: &WorldState, location: EntityId) -> u8 {
         .unwrap_or(ATMOSPHERE_INITIAL)
 }
 
-/// The culture facts visible at `now`.
+/// 在 `now` 时刻可见的文化事实。
 #[derive(Debug, Clone, Default)]
 pub struct CultureLedger {
-    /// Every work by identifier.
+    /// 按标识索引的每件作品。
     pub works: BTreeMap<u64, Work>,
-    /// Every retirement by work identifier.
+    /// 按作品标识索引的每次退场。
     pub retired: BTreeMap<u64, WorkRetired>,
-    /// Every citation, in committed order.
+    /// 每一次引用，按提交顺序。
     pub references: Vec<Reference>,
-    /// Every building by identifier.
+    /// 按标识索引的每座建筑。
     pub buildings: BTreeMap<u64, Building>,
-    /// The latest lifecycle fact per building.
+    /// 每座建筑最新的一条生命周期事实。
     pub phases: BTreeMap<u64, BuildingState>,
-    /// Every festival by identifier.
+    /// 按标识索引的每次节庆。
     pub festivals: BTreeMap<u64, Festival>,
-    /// Every performance, in committed order.
+    /// 每一次演出，按提交顺序。
     pub performances: Vec<Performance>,
 }
 
 impl CultureLedger {
-    /// Whether a work is still in circulation.
+    /// 一件作品是否仍在流传。
     pub fn is_live(&self, work_id: u64) -> bool {
         self.works.contains_key(&work_id) && !self.retired.contains_key(&work_id)
     }
 
-    /// The works still in circulation, ascending.
+    /// 仍在流传的作品，升序。
     pub fn live_works(&self) -> Vec<Work> {
         self.works
             .values()
@@ -1026,7 +1030,7 @@ impl CultureLedger {
             .collect()
     }
 
-    /// The works of the author that are still in circulation, ascending.
+    /// 该作者仍在流传的作品，升序。
     pub fn works_of(&self, author: EntityId) -> Vec<Work> {
         self.live_works()
             .into_iter()
@@ -1034,14 +1038,14 @@ impl CultureLedger {
             .collect()
     }
 
-    /// The phase a building is in, defaulting to [`BuildingPhase::Planned`].
+    /// 建筑所处的阶段，缺省为 [`BuildingPhase::Planned`]。
     pub fn phase_of(&self, building_id: u64) -> BuildingPhase {
         self.phases
             .get(&building_id)
             .map_or(BuildingPhase::Planned, |state| state.phase)
     }
 
-    /// The level a building has reached, defaulting to its founding level.
+    /// 建筑已达到的等级，缺省为其奠基时的等级。
     pub fn level_of(&self, building_id: u64) -> u8 {
         if let Some(state) = self.phases.get(&building_id) {
             return state.level;
@@ -1051,7 +1055,7 @@ impl CultureLedger {
             .map_or(1, |building| building.level)
     }
 
-    /// The buildings at a place, ascending.
+    /// 一个地点上的建筑，升序。
     pub fn buildings_at(&self, location: EntityId) -> Vec<Building> {
         self.buildings
             .values()
@@ -1060,7 +1064,7 @@ impl CultureLedger {
             .collect()
     }
 
-    /// The lowest-level standing building at a place, which is the one an upgrade raises.
+    /// 一个地点上级别最低的现存建筑，也就是升级会抬高的那一座。
     pub fn lowest_at(&self, location: EntityId) -> Option<Building> {
         self.buildings_at(location)
             .into_iter()
@@ -1073,7 +1077,7 @@ impl CultureLedger {
             .min_by_key(|building| (self.level_of(building.building_id), building.building_id))
     }
 
-    /// Every citation of `work_id`, ascending by citing work.
+    /// 对 `work_id` 的每一次引用，按引用方作品升序。
     pub fn citations_of(&self, work_id: u64) -> Vec<Reference> {
         self.references
             .iter()
@@ -1082,7 +1086,7 @@ impl CultureLedger {
             .collect()
     }
 
-    /// The festivals already held in `year`, ascending by index.
+    /// `year` 年已举办的节庆，按序号升序。
     pub fn festivals_in(&self, year: u32) -> Vec<Festival> {
         self.festivals
             .values()
@@ -1091,7 +1095,7 @@ impl CultureLedger {
             .collect()
     }
 
-    /// Whether the festival of `index` has already been held in `year`.
+    /// `year` 年序号为 `index` 的节庆是否已举办。
     pub fn festival_held(&self, year: u32, index: u8) -> bool {
         self.festivals_in(year)
             .iter()
@@ -1099,17 +1103,17 @@ impl CultureLedger {
     }
 }
 
-/// Rebuild the ledger from the facts in the narrative log.
+/// 从叙事日志里的事实重建账簿。
 pub fn ledger(state: &WorldState, now: Tick) -> CultureLedger {
     let mut ledger = CultureLedger::default();
     let window_start = now
         .get()
         .saturating_sub(LEDGER_WINDOW_YEARS.saturating_mul(ticks_per_year(state)));
-    let start = state
+    for event in state
         .narrative
-        .events
-        .partition_point(|event| event.tick().get() < window_start);
-    for event in &state.narrative.events[start..] {
+        .folded_events()
+        .filter(|event| event.tick().get() >= window_start)
+    {
         if let Some(work) = Work::from_event(event) {
             ledger.works.insert(work.work_id, work);
         } else if let Some(retired) = WorkRetired::from_event(event) {
@@ -1129,11 +1133,11 @@ pub fn ledger(state: &WorldState, now: Tick) -> CultureLedger {
     ledger
 }
 
-/// The living beings that may create a work this year, ascending, with the place they would work at.
+/// 今年可能创作作品的活着的 being，升序，并附上它们将创作的地点。
 ///
-/// A creator is a living being who has not already made a work this local year. The world has no
-/// age field, so the old engine's "at least twelve years old" gate cannot be reproduced; what
-/// remains is that a being must be alive and have the leisure of a settled place.
+/// 创作者是今年本地年尚未创作过作品的活着的 being。世界没有
+/// 年龄字段，所以旧引擎「至少十二岁」的门槛无法复现；
+/// 剩下的条件是 being 必须活着，且享有定居之地的闲情。
 pub fn creator_candidates(
     state: &WorldState,
     ledger: &CultureLedger,
@@ -1162,7 +1166,7 @@ pub fn creator_candidates(
     candidates
 }
 
-/// How many whole local years have passed between local day `from` and local day `day`.
+/// 从本地日 `from` 到本地日 `day` 之间过了多少个完整本地年。
 pub const fn years_between(days_per_year: u32, from: u32, day: u32) -> u32 {
     if days_per_year == 0 || day < from {
         return 0;
@@ -1170,11 +1174,11 @@ pub const fn years_between(days_per_year: u32, from: u32, day: u32) -> u32 {
     (day - from) / days_per_year
 }
 
-/// A work's spread on local day `day`, after [`WORK_SPREAD_DECAY_PER_YEAR`] a year.
+/// 一件作品在本地日 `day` 时的流传度，按每年 [`WORK_SPREAD_DECAY_PER_YEAR`] 衰减。
 ///
-/// The decay is derived rather than written back: the fact records the spread the work was made
-/// with, and its current reach is a pure function of how long ago that was. Nothing has to rewrite
-/// a work to age it, which is why the work lifecycle needs only two facts.
+/// 衰减是推出来的，不是写回去的：事实记录作品诞生时
+/// 携带的流传度，它此刻的触及范围就是「那是多久以前」的纯函数。没有东西需要重写
+/// 一件作品来让它变老，这正是作品生命周期只需要两条事实的原因。
 pub const fn spread_at(days_per_year: u32, work: &Work, day: u32) -> u8 {
     let years = years_between(days_per_year, work.day, day);
     let decayed = (years as u16).saturating_mul(WORK_SPREAD_DECAY_PER_YEAR as u16);
@@ -1185,10 +1189,10 @@ pub const fn spread_at(days_per_year: u32, work: &Work, day: u32) -> u8 {
     }
 }
 
-/// The works that may be retired on `day`, ascending.
+/// 在 `day` 可能退场的作品，升序。
 ///
-/// A work leaves circulation when its spread has decayed to nothing, which is the old engine's
-/// removal rule expressed as a fact rather than as a silent `delete`.
+/// 一件作品的流传度衰减到零时退出流传，这就是旧引擎的
+/// 移除规则，只是被表达成一条事实，而不是一次静默的 `delete`。
 pub fn retirement_candidates(ledger: &CultureLedger, days_per_year: u32, day: u32) -> Vec<u64> {
     let mut candidates: Vec<u64> = ledger
         .live_works()
@@ -1200,7 +1204,7 @@ pub fn retirement_candidates(ledger: &CultureLedger, days_per_year: u32, day: u3
     candidates
 }
 
-/// The citations a new work may make: older works still in circulation, ascending.
+/// 一件新作品可以做的引用：仍在流传的更早作品，升序。
 pub fn citation_candidates(ledger: &CultureLedger, citing: u64) -> Vec<u64> {
     let mut candidates: Vec<u64> = ledger
         .live_works()
@@ -1212,7 +1216,7 @@ pub fn citation_candidates(ledger: &CultureLedger, citing: u64) -> Vec<u64> {
     candidates
 }
 
-/// The places that may build this season, ascending, with the surplus they would build on.
+/// 本季可能建造的地点，升序，并附上它们将据以建造的盈余。
 pub fn building_candidates(state: &WorldState, ledger: &CultureLedger) -> Vec<(EntityId, i64)> {
     let mut candidates = Vec::new();
     for place in state.physical.locations.values() {
@@ -1231,10 +1235,10 @@ pub fn building_candidates(state: &WorldState, ledger: &CultureLedger) -> Vec<(E
     candidates
 }
 
-/// The buildings that are due to move on this season, ascending.
+/// 本季该推进的建筑，升序。
 ///
-/// A planned site breaks ground, work in progress finishes, and a finished building that its place
-/// has outgrown falls into ruin. The order is by building identifier so the choice is stable.
+/// 已选址的场地动工，在建的完工，而一座落成的建筑若其地点
+/// 已不再需要它便沦为废墟。顺序按建筑标识，所以选择是稳定的。
 pub fn building_move_candidates(ledger: &CultureLedger) -> Vec<(u64, BuildingPhase)> {
     let mut candidates = Vec::new();
     for building in ledger.buildings.values() {
@@ -1252,7 +1256,7 @@ pub fn building_move_candidates(ledger: &CultureLedger) -> Vec<(u64, BuildingPha
     candidates
 }
 
-/// The festival due on this tick, if any.
+/// 本 tick 该举行的节庆（若有）。
 pub fn festival_due(state: &WorldState, ledger: &CultureLedger, tick: Tick) -> Option<(u32, u8)> {
     let year = year_of(state, tick);
     let days = u32::try_from(days_per_year(state)).unwrap_or(u32::MAX);
@@ -1263,7 +1267,7 @@ pub fn festival_due(state: &WorldState, ledger: &CultureLedger, tick: Tick) -> O
     Some((year, index))
 }
 
-/// How many living beings would attend a festival at `location`.
+/// `location` 上的一次节庆会有多少活着的 being 出席。
 pub fn attendance_at(state: &WorldState, location: EntityId) -> u16 {
     let count = state
         .society
@@ -1274,35 +1278,35 @@ pub fn attendance_at(state: &WorldState, location: EntityId) -> u16 {
     u16::try_from(count).unwrap_or(u16::MAX)
 }
 
-/// The works that may be performed, ascending, at most [`MAX_PERFORMANCES_PER_TICK`].
+/// 可能被演出的作品，升序，最多 [`MAX_PERFORMANCES_PER_TICK`] 件。
 pub fn performance_candidates(ledger: &CultureLedger) -> Vec<Work> {
     let mut candidates = ledger.live_works();
     candidates.truncate(MAX_PERFORMANCES_PER_TICK);
     candidates
 }
 
-/// Read a 8-byte little-endian word out of a payload.
+/// 从载荷里读出一个 8 字节小端字。
 fn word(payload: &[u8], offset: usize) -> [u8; 8] {
     let mut out = [0u8; 8];
     out.copy_from_slice(&payload[offset..offset + 8]);
     out
 }
 
-/// Read a 4-byte little-endian word out of a payload.
+/// 从载荷里读出一个 4 字节小端字。
 fn word4(payload: &[u8], offset: usize) -> [u8; 4] {
     let mut out = [0u8; 4];
     out.copy_from_slice(&payload[offset..offset + 4]);
     out
 }
 
-/// Read a 2-byte little-endian word out of a payload.
+/// 从载荷里读出一个 2 字节小端字。
 fn word2(payload: &[u8], offset: usize) -> [u8; 2] {
     let mut out = [0u8; 2];
     out.copy_from_slice(&payload[offset..offset + 2]);
     out
 }
 
-/// Read a 16-byte identifier out of a payload.
+/// 从载荷里读出 16 字节的标识。
 fn block(payload: &[u8], offset: usize) -> [u8; 16] {
     let mut out = [0u8; 16];
     out.copy_from_slice(&payload[offset..offset + 16]);
@@ -1557,8 +1561,8 @@ mod tests {
                 "each step back by one must be legal"
             );
         }
-        // The graph can only ever point at smaller identifiers, so a cycle would need a work to
-        // cite something larger than itself, which is exactly what `is_legal` refuses.
+        // // 图只可能指向更小的标识，所以成环需要一件作品
+        // // 引用比自己更大的东西，而这正是 `is_legal` 拒绝的。
         for work_id in 1..=6u64 {
             for cited in 1..=6u64 {
                 let citation = Reference {
@@ -1735,10 +1739,13 @@ mod tests {
 
     #[test]
     fn a_domain_is_derived_from_the_place_and_never_from_a_random_source() {
+        // R10：档位阈值按年产量口径重标（旧值 × 365），档位本身一格未动。
         assert_eq!(WorkDomain::of_place(0), WorkDomain::Martial);
-        assert_eq!(WorkDomain::of_place(10_000), WorkDomain::Craft);
-        assert_eq!(WorkDomain::of_place(20_000), WorkDomain::Music);
-        assert_eq!(WorkDomain::of_place(40_000), WorkDomain::Poetry);
-        assert_eq!(WorkDomain::of_place(60_000), WorkDomain::Painting);
+        assert_eq!(WorkDomain::of_place(3_650_000), WorkDomain::Craft);
+        assert_eq!(WorkDomain::of_place(7_300_000), WorkDomain::Music);
+        assert_eq!(WorkDomain::of_place(14_600_000), WorkDomain::Poetry);
+        assert_eq!(WorkDomain::of_place(21_900_000), WorkDomain::Painting);
+        // 旧口径的宽度与位置保持不变：3,650,000 以下一律 Martial。
+        assert_eq!(WorkDomain::of_place(3_649_999), WorkDomain::Martial);
     }
 }

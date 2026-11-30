@@ -1,17 +1,17 @@
 /**
- * The card-draft fields, rendered once for both forms.
+ * 卡片草稿字段，为两种表单只渲染一次。
  *
- * Why this is a component rather than two copies of the same JSX: the create form and the forge
- * form edit *the same five fields under the same five limits*, and the whole point of this batch is
- * that "too long" means one thing. Two hand-written field lists drifted apart in exactly one place
- * already (`maxLength={128}` hard-coded twice in `CardCreateForm.tsx` while the transport counted
- * UTF-8 bytes from `client.ts`), which made the form and the wire disagree about a Chinese name of
- * 43 characters. Every limit below is read from `cardLimits.CARD_FIELD_LIMITS`; no number is spelled
- * out in this file.
+ * 这里做成组件而不是两份同样的 JSX：创建表单与锻造
+ * 表单编辑的是*同样五个字段、同样五条上限*，而本批的全部要点就是
+ * 让“太长”只有一个含义。两份手写字段清单曾恰好在一处
+ * 已经跑偏（`CardCreateForm.tsx` 里两次硬编码 `maxLength={128}`，而传输层数的是
+ * `client.ts` 的 UTF-8 字节），于是一个 43 字符的中文名
+ * 让表单与线上协议产生分歧。下面每条上限都读自 `cardLimits.CARD_FIELD_LIMITS`；本文件里不写死
+ * 任何一个数字。
  *
- * The byte counter is not decoration. A character count would say a 43-character name is fine while
- * the host refuses it as 129 bytes, so the counter shows the unit the host actually measures. That
- * turns the one surprising refusal in this panel into something visible before the submit.
+ * 字节计数器不是装饰。按字符计数会说一个 43 字符的名字没问题，而
+ * 宿主以 129 字节拒绝它，所以计数器展示宿主实际度量的单位。这
+ * 就让本面板里唯一令人意外的拒绝，在提交之前变得可见。
  */
 import type { CardCreateValues } from './cardDraft';
 import {
@@ -27,27 +27,27 @@ export interface DraftFieldEvent {
   readonly target: { readonly value: string };
 }
 
-/** A change handler factory, so the caller owns the state and this owns the markup. */
+/*变更处理器的工厂：状态归调用方，标记归这里。 */
 export type DraftFieldChange = (
   field: keyof CardCreateValues,
 ) => (event: DraftFieldEvent) => void;
 
 export interface CardDraftFieldsProps {
   /**
-   * Test-id prefix, and the only thing that differs between the two forms: `card-create` keeps the
-   * ids the create form's tests already use, `card-edit` is the forge form.
+   * 测试 id 前缀，也是两种表单之间唯一的差别：`card-create` 沿用
+   * 创建表单测试已在用的那些 id，`card-edit` 则是锻造表单。
    */
   readonly idPrefix: string;
   readonly values: CardCreateValues;
   readonly onChange: DraftFieldChange;
   /**
-   * A sentence shown under the provenance chooser when the old card's `created_by` cannot be
-   * carried into a draft (`values` is derived by the world, not submitted). `null` on create.
+   * 当旧卡片的 `created_by` 无法被
+   * 带进一份草稿时，显示在来源选择器下方的一句说明（`values` 由世界派生，不随提交传入）。创建场景下为 `null`。
    */
   readonly provenanceNote?: string | null;
 }
 
-/** The counter under a text field, in the unit the host measures. */
+/** 文本框下方的计数器，按主机计量的单位显示。 */
 function ByteCounter({ idPrefix, field, text, maxBytes }: {
   readonly idPrefix: string;
   readonly field: string;

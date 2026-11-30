@@ -1,9 +1,9 @@
-//! Production: markets turn grain into meal with the labour standing on them.
+//! 生产：市场用站在其上的劳动力把谷物变成餐食。
 //!
-//! Every twelfth tick, each market runs the recipes in [`crate::state::Economy::recipes`] as
-//! often as its workers and its input stock allow. One batch of the milling recipe takes
-//! [`crate::state::Recipe::labour`] workers and [`crate::state::Recipe::per_ticks`] ticks, so
-//! the number of batches a market can run is
+//! 每第十二个 tick，每个市场按 [`crate::state::Economy::recipes`] 中的配方运行，
+//! 次数以其工人数与投入存量允许为限。研磨配方的一批需要
+//! [`crate::state::Recipe::labour`] 个工人与 [`crate::state::Recipe::per_ticks`] 个 tick，因此
+//! 一个市场能运行的批数为
 //!
 //! ```text
 //! min( RUN_EVERY_TICKS / per_ticks,   // what fits in this system's cadence
@@ -11,19 +11,19 @@
 //!      stock[input] / input_grams )   // what the granary can feed the mill
 //! ```
 //!
-//! # Why the batch count is planned, not looped
+//! # 为什么批量是被规划的，而不是被循环的
 //!
-//! A naive "run one batch, check again" loop would make the result depend on the order recipes
-//! are visited in. Computing `runs` up front from the state *before* any batch is applied keeps
-//! the result a pure function of `(workers, stock, recipe)`, which is what the determinism
-//! contract needs. Recipes are still applied in table order, and two recipes that touch the
-//! same good compose because both write the same working ledger copy.
+//! 朴素的“跑一批、再检查”循环会让结果依赖配方被访问的
+//! 顺序。在任何批次被应用 *之前* 从状态预先计算 `runs`，可以让
+//! 结果成为 `(workers, stock, recipe)` 的纯函数，这正是确定性
+//! 契约所需要的。配方仍按表顺序应用，而触及同一 good 的两个配方
+//! 会叠加，因为两者写入的是同一份工作账本副本。
 //!
-//! # What it writes
+//! # 它写入什么
 //!
-//! One [`Mutation::SetGoodStock`] per good whose stock or flow actually changed. `price` is
-//! passed through untouched: pricing is [`crate::systems::market_system`]'s job, and a
-//! production system that also priced its own output could not be checked for it.
+//! 每个存量或流量实际变化的 good 一个 [`Mutation::SetGoodStock`]。`price`
+//! 原样传递：定价是 [`crate::systems::market_system`] 的职责，而一个
+//! 同时给自己的产出定价的生产系统无法被检查这一点。
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -36,22 +36,22 @@ use crate::error::SystemError;
 use crate::state::{GoodId, GoodLedger, Recipe, RecipeId, WorldState};
 use crate::system::{System, SystemContext};
 
-/// Identifier of the production system.
+/// 生产系统的标识符。
 pub const SYSTEM_ID: SystemId = SystemId::new(8);
 
-/// How often production runs, in ticks.
+/// 生产多久运行一次，单位为 tick。
 pub const RUN_EVERY_TICKS: u32 = 12;
 
-/// Cadence of the production system.
+/// 生产系统的节奏。
 pub const CADENCE: Cadence = match Cadence::every(RUN_EVERY_TICKS) {
     Ok(cadence) => cadence,
     Err(_) => Cadence::EVERY_TICK,
 };
 
-/// Static description of the production system.
+/// 生产系统的静态描述。
 ///
-/// It reads the markets and the beings standing on them, skips prisoners named by the
-/// `law.verdict` facts, and writes the markets back.
+/// 它读取市场与站在其上的 beings，跳过由
+/// `law.verdict` 事实指名的囚犯，并把市场写回。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -62,12 +62,12 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// Runs the recipe table at every market.
+/// 在每个市场运行配方表。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ProductionSystem;
 
 impl ProductionSystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -82,7 +82,7 @@ impl System for ProductionSystem {
     fn run(&self, cx: &SystemContext<'_>, out: &mut ChangeSet) -> Result<(), SystemError> {
         let workers = workers_per_location(cx.state, cx.tick);
 
-        // Plan phase: (location, good) -> intended ledger.
+        // 规划阶段：(location, good) -> 预期账本。
         let mut planned: BTreeMap<(EntityId, GoodId), GoodLedger> = BTreeMap::new();
         for (location_id, market) in &cx.state.economy.markets {
             if workers.total.get(location_id).copied().unwrap_or(0) == 0 {
@@ -152,7 +152,7 @@ impl System for ProductionSystem {
             }
         }
 
-        // Emit phase, in (location, good) order because the map is ordered.
+        // 发出阶段，按 (location, good) 顺序，因为 map 是有序的。
         for ((location, good), ledger) in planned {
             out.push(Mutation::SetGoodStock {
                 location,
@@ -166,11 +166,11 @@ impl System for ProductionSystem {
     }
 }
 
-/// How many batches of `recipe` a market with `workers` people can run this tick.
+/// 一个拥有 `workers` 人的市场本 tick 能运行 `recipe` 多少批。
 ///
-/// Zero when the recipe is malformed (no labour, no time per batch, or a non-positive input),
-/// which is a content error the kernel declines to execute rather than a reason to fail the
-/// tick: an unworkable recipe simply produces nothing.
+/// 配方不合法时为零（无劳动力、每批无时间，或输入非正），
+/// 这是内核选择不执行的内容错误，而不是让 tick 失败的理由：
+/// 一个做不通的配方就是什么也不产出。
 fn batches_for(recipe: &Recipe, workers: u32, working: &BTreeMap<GoodId, GoodLedger>) -> i64 {
     if recipe.per_ticks == 0 || recipe.labour == 0 {
         return 0;
@@ -190,12 +190,12 @@ fn batches_for(recipe: &Recipe, workers: u32, working: &BTreeMap<GoodId, GoodLed
     by_time.min(by_labour).min(by_input).max(0)
 }
 
-/// Counts the living, free beings standing at each location.
+/// 统计站在每个地点的活着的、自由的 beings。
 ///
-/// Prisoners are counted out: a prison term removes a being from production, which is the whole
-/// point of the sentence. The prison set is read from the `law.verdict` facts in the narrative
-/// log — there is no `prisoners` field in the state — which is why this system declares
-/// [`StateLens::Narrative`] among its reads.
+/// 囚犯被排除：刑期会把一个 being 从生产中移除，这正是
+/// 判决的意义。囚犯集合从叙事日志中的 `law.verdict` 事实读取
+/// ——状态中没有 `prisoners` 字段——这就是本系统在其读取中声明
+/// [`StateLens::Narrative`] 的原因。
 fn workers_per_location(state: &WorldState, now: Tick) -> Workers {
     let imprisoned = crate::law::prison_terms(state, now);
     let mut workers = Workers::default();
@@ -265,9 +265,11 @@ mod tests {
     fn state(grain: i64, meal: i64, workers: u32) -> WorldState {
         let mut state = WorldState {
             physical: Physical {
+                celestial: Default::default(),
                 primary_planet: None,
                 regions: BTreeMap::new(),
                 locations: BTreeMap::new(),
+                cities: std::collections::BTreeMap::new(),
             },
             ..WorldState::default()
         };
@@ -405,8 +407,8 @@ mod tests {
 
     #[test]
     fn grain_and_meal_are_written_in_one_change_set_without_colliding() {
-        // Regression guard for the applier's duplicate-write key: both mutations name the
-        // same market, and only `field()` distinguishes them.
+        // 针对 applier 重复写入键的回归守卫：两个 mutation 都指明
+        // 同一个市场，只有 `field()` 能区分它们。
         let changes = run(&state(50, 0, 8));
         assert_eq!(changes.len(), 2);
         assert_eq!(changes[0].aggregate_kind(), "market");
@@ -417,7 +419,7 @@ mod tests {
 
     #[test]
     fn production_is_limited_by_workers() {
-        // 4 workers fit two batches, and grain is plentiful.
+        // 4 个工人放得下两批，而且谷物充裕。
         let changes = run(&state(1_000, 0, 4));
         assert_eq!(stock_of(&changes, GoodId::MEAL), Some((14, 14, 0)));
         assert_eq!(stock_of(&changes, GoodId::GRAIN), Some((980, 0, 20)));
@@ -425,7 +427,7 @@ mod tests {
 
     #[test]
     fn production_is_limited_by_input_stock() {
-        // 8 workers could run four batches, but 25 g of grain only feeds two.
+        // 8 个工人本可运行四批，但 25 克谷物只够养两批。
         let changes = run(&state(25, 0, 8));
         assert_eq!(stock_of(&changes, GoodId::MEAL), Some((14, 14, 0)));
         assert_eq!(stock_of(&changes, GoodId::GRAIN), Some((5, 0, 20)));
@@ -433,7 +435,7 @@ mod tests {
 
     #[test]
     fn production_is_limited_by_the_cadence() {
-        // 100 workers could run fifty batches; twelve fit in a twelve-tick cadence.
+        // 100 个工人本可运行五十批；十二批才放得进十二 tick 的节奏。
         let changes = run(&state(10_000, 0, 100));
         assert_eq!(stock_of(&changes, GoodId::MEAL), Some((84, 84, 0)));
         assert_eq!(stock_of(&changes, GoodId::GRAIN), Some((9_880, 0, 120)));

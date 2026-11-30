@@ -1,24 +1,24 @@
 /**
- * The star-map page's data hook: one seed, one cursor chain, the five states.
+ * 星图页面数据 hook：一个种子、一条 cursor 链、五个状态。
  *
- * It is deliberately NOT `pages/useProjectionPanel`: that hook is bound to a
- * `world_id` and a `ProjectionRow` union, while a star map is bound to a seed and
- * carries three levels (page → system → planet). The *discipline* is the same one,
- * because the paging rules are the same JOB-0004 §5.3 rules:
+ * 它刻意不是 `pages/useProjectionPanel`：那个 hook 绑定的是
+ * `world_id` 和一个 `ProjectionRow` 联合类型，而星图绑定的是种子，
+ * 并携带三个层级（页 → 星系 → 行星）。这条*纪律*是同一种，
+ * 因为分页规则就是同一套 JOB-0004 §5.3 的规则：
  *
- * - every request carries exactly one cursor, and that cursor is a `next_cursor`
- *   the backend minted — never a hand-built offset;
- * - "load more" appends, it never re-fetches or re-sorts;
- * - a response that arrives after a newer request was started is discarded
+ * - 每个请求恰好携带一个 cursor，而该 cursor 是后端铸出来的
+ *   `next_cursor`——绝不是手工拼的 offset；
+ * - “加载更多”是追加，它从不重新拉取或重新排序；
+ * - 在更新请求发出之后才到达的应答会被丢弃
  *   (monotonic token), so a slow first page cannot overwrite a fast second one;
- * - an empty page is `empty`, not `ready` with zero rows, and never an error;
- * - `BACKPRESSURE` is its own state, not a generic failure;
- * - a failed "load more" keeps the systems already on screen (retained), so the
- *   user does not lose the page they were reading.
+ * - 空的一页是 `empty`，不是零行的 `ready`，也绝不是错误；
+ * - `BACKPRESSURE` 是它自己的状态，不是笼统的失败；
+ * - 失败的“加载更多”保留屏幕上已有的星系（retained），因此
+ *   用户不会失去正在阅读的那一页。
  *
- * The hook holds only the rows of the pages it fetched. Nothing here is cached
- * across seeds or written back anywhere: §4.3 makes the map a pure function of
- * the seed, regenerated per call by the backend.
+ * 这个 hook 只持有它拉取过的那些页的行。这里不跨种子缓存
+ * 任何东西，也不写回任何地方：§4.3 要求地图是种子的
+ * 纯函数，由后端每次调用重新生成。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -27,14 +27,14 @@ import { type UniverseMapClient, UNIVERSE_MAP_DEFAULT_LIMIT } from './client';
 import { explainUniverseError } from './errors';
 import type { StarSystemRow, UniverseMapPage } from './types';
 
-/** The five visible states of the star-map panel. */
+/** 星图面板的五个可见状态。 */
 export type UniverseMapStatus = 'loading' | 'empty' | 'ready' | 'error' | 'backpressure';
 
 /**
- * One state per visible case.
+ * 每个可见情形对应一个状态。
  *
- * `systems` is carried on the failure states too: a failure to extend the list
- * must not blank the systems that already loaded (and are still correct).
+ * `systems` 在失败状态上也会携带：扩展列表失败
+ * 不得刷白已经加载（且仍然正确）的星系。
  */
 export type UniverseMapState =
   | { readonly status: 'loading' }
@@ -45,7 +45,7 @@ export type UniverseMapState =
       readonly systems: StarSystemRow[];
       readonly nextCursor: string | null;
       readonly isLoadingMore: boolean;
-      /** How many pages are on screen; purely informational for the pager. */
+      /** 屏幕上有多少页；仅供分页器展示信息。 */
       readonly pagesLoaded: number;
     }
   | { readonly status: 'error'; readonly failure: ProjectionFailure; readonly systems: StarSystemRow[] }
@@ -57,21 +57,21 @@ export type UniverseMapState =
 
 export interface UseUniverseMapOptions {
   readonly client: UniverseMapClient;
-  /** Committed search seed (decimal u64 text). Changing it restarts at page one. */
+  /** * 已提交的搜索种子（十进制 u64 文本）。改动它会从第一页重新开始。 */
   readonly seed: string;
-  /** Systems per page; §4.3 caps it at 64 and the client refuses anything else. */
+  /** * 每页星系数；§4.3 把它限在 64，客户端拒绝其他取值。 */
   readonly pageLimit?: number;
 }
 
 export interface UseUniverseMapResult {
   readonly state: UniverseMapState;
-  /** Reload this seed from the first page. */
+  /** * 从第一页重新加载该种子。 */
   readonly reload: () => void;
-  /** Append the next page, if `next_cursor` says there is one. */
+  /** * 若 `next_cursor` 表明还有，则追加下一页。 */
   readonly loadMore: () => void;
 }
 
-/** Keeps the seed and the cursor chain in one place across a reload/load-more. */
+/** * 在一次重新加载/加载更多期间，把种子与 cursor 链保存在同一处。 */
 interface Accumulated {
   readonly page: UniverseMapPage;
   readonly systems: StarSystemRow[];
@@ -86,13 +86,13 @@ export function useUniverseMap({
 }: UseUniverseMapOptions): UseUniverseMapResult {
   const [state, setState] = useState<UniverseMapState>({ status: 'loading' });
 
-  // Mirrors `state` for the callbacks, so "load more" reads the newest cursor
-  // without making the callbacks depend on (and re-create for) every render.
+  // 为回调镜像 `state`，使“加载更多”读到最新的 cursor，
+  // 而不必让回调依赖（并为）每次渲染重新创建。
   const stateRef = useRef<UniverseMapState>(state);
   stateRef.current = state;
 
-  // Monotonic request token: a response from an older request is dropped instead
-  // of overwriting a newer one. Also bumped on unmount and on seed change.
+  // 单调请求令牌：来自更早请求的应答会被丢弃，而不是
+  // 覆盖更新的那份。卸载时与种子变化时也会递增。
   const tokenRef = useRef(0);
   const accumulatedRef = useRef<Accumulated | null>(null);
 
@@ -166,7 +166,7 @@ export function useUniverseMap({
   useEffect(() => {
     void run('initial');
     return () => {
-      // Any in-flight response is now stale: the seed (or the page) is gone.
+      // 任何在途应答现在都已过期：种子（或那一页）已经没了。
       tokenRef.current += 1;
     };
   }, [run]);
@@ -191,7 +191,7 @@ export function canLoadMore(state: UniverseMapState): boolean {
   return state.status === 'ready' && state.nextCursor !== null && !state.isLoadingMore;
 }
 
-/** The systems to render for any state (empty for loading/empty). */
+/** * 任意状态下要渲染的星系（loading/empty 时为空）。 */
 export function visibleSystems(state: UniverseMapState): StarSystemRow[] {
   switch (state.status) {
     case 'ready':

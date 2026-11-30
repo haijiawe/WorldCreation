@@ -1,14 +1,14 @@
-//! Every system must change the world; a system that does nothing is dead weight.
+//! 每个系统都必须改变世界；什么都不做的系统是死重。
 //!
-//! The test removes one system at a time, runs the same fixture for 100 ticks and compares
-//! the world against the full run. A system that is not load bearing would leave the world
+//! 这个测试一次移除一个系统，对同一夹具跑 100 个 tick，并把
+//! 世界与完整运行相比。一个不承重的系统会让世界
 //! untouched.
 //!
-//! The comparison deliberately ignores [`world_sim::SystemState::last_run`]: the driver
-//! records a `SetLastRun` mutation for every system that ran, so a system whose `run` body
-//! was emptied would still perturb the state hash through that bookkeeping alone. Hashing a
+//! 比较故意忽略 [`world_sim::SystemState::last_run`]：驱动器
+//! 为每个运行过的系统记录一次 `SetLastRun` 变更，所以一个 `run` 主体
+//! 被清空的系统仍会仅凭那份记账扰动态哈希。绕开它来哈希，才是在测
 //! copy with the bookkeeping cleared means only *world content* can make a system load
-//! bearing, which is what the contract asks for.
+//! 承重性，而这正是契约所要求的。
 
 mod common;
 
@@ -18,7 +18,7 @@ use world_sim::projection::state_hash;
 
 const TICKS: u32 = 100;
 
-/// Hashes the world content, leaving out the driver's own run bookkeeping.
+/// 对世界内容做哈希，略去驱动器自己的运行记账。
 fn content_hash(state: &WorldState) -> [u8; 32] {
     let mut copy = state.clone();
     copy.system_state.last_run.clear();
@@ -70,8 +70,8 @@ fn each_system_is_load_bearing() {
 
 #[test]
 fn removing_a_system_keeps_the_rest_deterministic() {
-    // The reduced registries must be as deterministic as the full one, otherwise the
-    // comparison above could be explained by leftover non-determinism.
+    // 缩减后的注册表必须和完整的一样确定，否则上面的
+    // 比较就可能由残留的非确定性来解释。
     for id in 1..=6 {
         let id = SystemId::new(id);
         let mut left = common::sample_state(32);

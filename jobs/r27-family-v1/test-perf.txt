@@ -1,0 +1,35 @@
+   Compiling perf-baseline v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\performance)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.89s
+     Running unittests src\lib.rs (target\debug\deps\perf_baseline-aea51da462032755.exe)
+
+running 27 tests
+test cli::tests::defaults_match_the_contract ... ok
+test cli::tests::every_legal_archetype_name_resolves ... ok
+test cli::tests::both_spellings_are_accepted ... ok
+test cli::tests::bad_numbers_are_usage_errors ... ok
+test measure::tests::nearest_rank_percentiles_are_the_documented_definition ... ok
+test measure::tests::empty_series_are_zero_not_a_panic ... ok
+test cli::tests::unknown_archetype_lists_the_legal_ones ... ok
+test measure::tests::hex_is_lower_case_and_two_digits_per_byte ... ok
+test measure::tests::the_name_table_covers_exactly_the_shipped_systems ... ok
+test report::tests::line_order_is_the_documented_one ... ok
+test cli::tests::help_is_not_an_error ... ok
+test cli::tests::unknown_flags_and_positionals_are_rejected ... ok
+test measure::tests::the_system_and_stage_counts_are_what_the_report_claims ... ok
+test measure::tests::timing_stats_report_total_mean_and_max ... ok
+test measure::tests::the_entity_kind_used_for_beings_is_the_documented_one ... ok
+test report::tests::an_unshipped_stage_is_reported_as_not_measured ... ok
+test measure::tests::budgets_match_the_frozen_table ... ok
+test report::tests::rounding_keeps_json_finite ... ok
+test report::tests::the_profile_label_honours_the_declared_name ... ok
+test report::tests::budget_for_finds_the_frozen_values ... ok
+test world::tests::content_hash_comes_from_the_embedded_manifest ... ok
+test world::tests::trimming_brings_a_large_generated_world_down ... ok
+test world::tests::inflation_reaches_the_requested_population_exactly ... ok
+test world::tests::ids_are_unique_and_allocator_minted ... ok
+test world::tests::every_being_stands_on_an_existing_location ... ok
+test world::tests::a_different_seed_is_a_different_world ... ok
+test world::tests::generation_is_deterministic ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

@@ -1,29 +1,29 @@
-//! Technology: one rung of the ladder per run, and only the next one.
+//! 技术：每次运行只能爬一级阶梯，而且只能是下一级。
 //!
-//! The ladder is a prefix ([`crate::society::TechNode`]): a rung is discoverable when every
-//! rung below it already is. That check lives in the applier, which refuses a jump — this
-//! system is the producer side of the same rule and simply asks for
-//! [`crate::society::next_undiscovered`], so it cannot skip a step either.
+//! 阶梯是一个前缀（[`crate::society::TechNode`]）：当它下面每一级都已被发现时，
+//! 某一级才可被发现。该检查位于 applier 中，它会拒绝跳级——本
+//! 系统是同一条规则的生产者侧，只请求
+//! [`crate::society::next_undiscovered`]，因此它也无法跳过一步。
 //!
-//! # Two gates, both readable
+//! # 两道门，都可读取
 //!
-//! * **Population** — [`crate::society::tech_population_requirement`]: a rung needs enough
-//!   people to have been tried somewhere.
-//! * **Contact** — [`crate::society::TECH_CONTACT_POPULATION`]: at least one location must hold
-//!   that many living beings. Twenty isolated hermits do not invent agriculture; twenty people
-//!   in one valley do. This is the "discovery needs contact" gate, and it is why a
-//!   thinly-spread population stalls while a dense one advances.
+//! * **人口**——[`crate::society::tech_population_requirement`]：某一级需要足够
+//!   多的人在某处尝试过。
+//! * **接触**——[`crate::society::TECH_CONTACT_POPULATION`]：至少有一处地点容纳
+//!   那么多存活 being。二十名彼此隔绝的隐士发明不出农业；二十个人
+//!   在同一座山谷里则能。这就是“发现需要接触”这道门，它也正是
+//!   稀疏分布的人口停滞、而密集人口前进的原因。
 //!
-//! # What it writes
+//! # 它写入什么
 //!
-//! At most one [`Mutation::DiscoverTech`] per run. One rung per run, not one rung per tick:
-//! the discovery is a fact with a tick attached ([`crate::state::Civilization`] records when the
-//! stage rose), and a run that discovered four rungs would make "when did this world learn to
-//! write?" unanswerable.
+//! 每次运行至多一次 [`Mutation::DiscoverTech`]。每次运行一级，而非每个 tick 一级：
+//! 发现是一条带 tick 的事实（[`crate::state::Civilization`] 记录该阶段何时
+//! 上升），而一次运行发现四级会让“这个世界何时学会
+//! 书写”变得无法回答。
 //!
-//! The system reads the physical world only to insist that the crowd is standing somewhere the
-//! world actually has: a being whose `location` is not in `physical.locations` is not a place a
-//! discovery can be attributed to.
+//! 系统读取物理世界，只是为了坚持人群站在世界确实拥有的
+//! 地方：一个 `location` 不在 `physical.locations` 中的 being，
+//! 其发现无处归属。
 
 use std::collections::BTreeMap;
 
@@ -40,22 +40,22 @@ use crate::society::{
 use crate::state::WorldState;
 use crate::system::{System, SystemContext};
 
-/// Identifier of the technology system.
+/// technology 系统的标识符。
 pub const SYSTEM_ID: SystemId = SystemId::new(13);
 
-/// How often discovery is attempted, in ticks: once a day at the default clock.
+/// 多久尝试一次发现，以 tick 计：在默认时钟下每天一次。
 pub const RUN_EVERY_TICKS: u32 = 24;
 
-/// Cadence of the technology system.
+/// technology 系统的节奏。
 pub const CADENCE: Cadence = match Cadence::every(RUN_EVERY_TICKS) {
     Ok(cadence) => cadence,
     Err(_) => Cadence::EVERY_TICK,
 };
 
-/// Static description of the technology system.
+/// technology 系统的静态描述。
 ///
-/// It reads the society (who is alive and where), the physical world (which of those places
-/// exist) and the civilization (what is already known), and writes only the civilization.
+/// 它读取社会（谁活着、在哪里）、物理世界（那些地方是否
+/// 存在）与文明（已知什么），并且只写文明。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -70,12 +70,12 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// Discovers the next rung of the technology ladder when the world is ready for it.
+/// 当世界为此做好准备时，发现技术阶梯的下一级。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TechnologySystem;
 
 impl TechnologySystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -102,8 +102,8 @@ impl System for TechnologySystem {
     }
 }
 
-/// Returns `true` when some location in the world holds at least
-/// [`TECH_CONTACT_POPULATION`] living beings.
+/// 当世界中某处地点至少容纳
+/// [`TECH_CONTACT_POPULATION`] 个存活 being 时返回 `true`。
 fn has_contact(state: &WorldState) -> bool {
     let mut crowd: BTreeMap<EntityId, u32> = BTreeMap::new();
     for being in state.society.beings.values() {
@@ -118,7 +118,7 @@ fn has_contact(state: &WorldState) -> bool {
         .any(|count| *count >= TECH_CONTACT_POPULATION)
 }
 
-/// The rung this world would discover next, for diagnostics and tests.
+/// 本世界接下来会发现的级别，供诊断与测试使用。
 #[must_use]
 pub fn pending_discovery(state: &WorldState) -> Option<TechNode> {
     let tech = next_undiscovered(state)?;
@@ -135,18 +135,19 @@ mod tests {
     use super::*;
     use crate::state::{Being, Location, Physical, Region, WorldState};
 
-    /// Capacity of a test location, in grams.
+    /// 测试地点的容量，以克计。
     const CAPACITY: Grams = Grams::new(600);
 
     fn id(kind: EntityKind, counter: u128) -> EntityId {
         EntityId::from_parts(kind, counter).expect("test entity id")
     }
 
-    /// A world with `locations` locations, and `beings` living beings spread evenly over them.
+    /// 一个有 `locations` 处地点、`beings` 个存活 being 均匀分布其上的世界。
     fn state(locations: usize, beings: u32) -> WorldState {
         let region_id = id(EntityKind::Region, 1);
         let mut state = WorldState {
             physical: Physical {
+                celestial: Default::default(),
                 primary_planet: None,
                 regions: [(
                     region_id,
@@ -180,10 +181,11 @@ mod tests {
                         )
                     })
                     .collect(),
+                cities: std::collections::BTreeMap::new(),
             },
             ..WorldState::default()
         };
-        // Least-filled location first, so a spread population stays spread.
+        // 填充最少的地点优先，使分散的人口保持分散。
         let mut assigned: Vec<EntityId> = state.physical.locations.keys().copied().collect();
         assigned.reverse();
         for counter in 1..=u128::from(beings) {
@@ -204,7 +206,7 @@ mod tests {
         state
     }
 
-    /// A world of `beings` all standing in one place.
+    /// 一个所有 `beings` 都站在同一处的世界。
     fn crowded(beings: u32) -> WorldState {
         let mut state = state(1, beings);
         let only = *state
@@ -253,13 +255,13 @@ mod tests {
 
     #[test]
     fn the_first_rung_is_fire() {
-        // Ten people in one place: past Fire's population gate and past the contact gate.
+        // 十个人在一处：越过了 Fire 的人口门，也越过了接触门。
         assert_eq!(discovery(&run(&crowded(10), 24)), Some(TechNode::Fire));
     }
 
     #[test]
     fn a_rung_waits_for_its_population() {
-        // Fire is known; Agriculture needs twenty beings and there are ten.
+        // Fire 已知；Agriculture 需要二十个 being，而这里只有十个。
         let mut state = crowded(10);
         state.civilization.discovered.insert(TechNode::Fire);
         assert!(
@@ -270,14 +272,14 @@ mod tests {
 
     #[test]
     fn a_rung_waits_for_contact() {
-        // Twenty beings, but one per location: the crowd gate is not met anywhere.
+        // 二十个 being，但每处一个：任何地方都未满足人群门。
         let mut state = state(20, 20);
         state.civilization.discovered.insert(TechNode::Fire);
         assert!(
             run(&state, 24).is_empty(),
             "twenty isolated beings discover nothing"
         );
-        // The same twenty in one place do.
+        // 同样的二十个集中在一处则可以。
         let mut together = crowded(20);
         together.civilization.discovered.insert(TechNode::Fire);
         assert_eq!(discovery(&run(&together, 24)), Some(TechNode::Agriculture));

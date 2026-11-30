@@ -1,47 +1,47 @@
-//! Stable error surface of the application API.
+//! 应用 API 的稳定错误面。
 //!
-//! These codes are part of the public contract: the UI, the CLI and the tests all
-//! match on them. Adding a variant is a contract change; renaming one is a break.
+//! 这些编码是公开契约的一部分：UI、CLI 与测试都按它们
+//! 进行匹配。新增变体是契约变更；重命名则是破坏性变更。
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// Stable, machine-readable error codes.
+/// 稳定的、机器可读的错误编码。
 ///
-/// Serialized in SCREAMING_SNAKE_CASE on purpose: they are wire values, not display text.
+/// 刻意以 SCREAMING_SNAKE_CASE 序列化：它们是线上取值，而非显示文本。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ErrorCode {
-    /// The caller passed an argument that is structurally wrong or out of range.
+    /// 调用方传入的参数在结构上错误或超出范围。
     InvalidArgument,
-    /// The capability check rejected the call.
+    /// 能力检查拒绝了该调用。
     PermissionDenied,
-    /// A model proposal arrived for a tick it no longer applies to.
+    /// 收到的模型 proposal 针对的 tick 已不再适用。
     StaleProposal,
-    /// The model backend is not available (offline, crashed, not configured).
+    /// 模型后端不可用（离线、崩溃、未配置）。
     ModelUnavailable,
-    /// The simulation cannot keep up with the requested speed.
+    /// 模拟跟不上所要求的速度。
     Backpressure,
-    /// A snapshot failed its integrity check.
+    /// 快照未通过完整性检查。
     SnapshotCorrupt,
-    /// The caller's `expected_revision` no longer matches the live revision.
+    /// 调用方的 `expected_revision` 已不再匹配实时修订号。
     ///
-    /// See `docs/05-domain-runtime-contracts.md` §6.1: the command envelope
-    /// carries `expected_revision`, and a mismatch means the caller decided
-    /// against a world state that has since moved on.
+    /// 见 `docs/05-domain-runtime-contracts.md` §6.1：命令信封
+    /// 携带 `expected_revision`，不匹配意味着调用方是依据
+    /// 一个此后已经推进的世界状态做出决定的。
     StaleRevision,
-    /// The snapshot was written by a `schema_version` this build cannot read.
+    /// 快照由一个本构建无法读取的 `schema_version` 写入。
     ///
-    /// See `docs/10-performance-budgets-and-transport.md` §2.4: unknown versions
-    /// are rejected, never guessed at field by field. Reading it needs a newer
-    /// build or a migration, not a retry.
+    /// 见 `docs/10-performance-budgets-and-transport.md` §2.4：未知版本
+    /// 一律拒绝，绝不逐字段猜测。读取它需要更新的
+    /// 构建或一次迁移，而不是重试。
     SnapshotVersionUnsupported,
-    /// A projection payload exceeded the transport budget for its view.
+    /// 投影 payload 超出了其视图的传输预算。
     ///
-    /// See `docs/10-performance-budgets-and-transport.md` §3: the caller degrades
-    /// to a paged / windowed request for the same data.
+    /// 见 `docs/10-performance-budgets-and-transport.md` §3：调用方降级为
+    /// 对同一数据的分页 / 窗口化请求。
     ProjectionPayloadTooLarge,
-    /// Anything else. Detail lives in `message`, never in the code.
+    /// 其他一切情况。细节在 `message` 中，绝不在编码中。
     Internal,
 }
 
@@ -61,32 +61,32 @@ impl ErrorCode {
         }
     }
 
-    /// Whether a UI may retry the *same logical request* after refreshing its
-    /// local view, or whether the code is terminal for that request.
+    /// UI 在刷新本地视图后，是否可以重试*同一个逻辑请求*，
+    /// 还是说该编码对该请求是终局性的。
     ///
-    /// The dividing line is deliberate and narrow: a code is retryable only when
-    /// the caller can deterministically rebuild a valid request from information
-    /// the failure itself points at — a fresher `Revision`, a smaller page —
-    /// without a new authoritative decision. Anything that needs a new decision
-    /// (new proposal content, a new capability grant, a newer build) must go back
-    /// through the user or the planner, otherwise an automatic retry loop would
-    /// spin forever against a condition that cannot change.
+    /// 这条分界线是刻意且狭窄的：只有当调用方能依据
+    /// 失败本身所指的信息确定性地重建一个有效请求——更新的 `Revision`、更小的页——
+    /// 且无需新的权威决定时，编码才是可重试的。任何需要新决定的东西
+    /// （新的 proposal 内容、新的能力授予、更新的构建）都必须回到
+    /// 用户或规划器那里，否则自动重试循环会
+    /// 在一个无法改变的状况上永远空转。
+    /// 在一个无法改变的状况上永远空转。
     ///
-    /// This is frozen data, not policy an implementation may reinterpret; a UI
-    /// that retries a terminal code is out of contract.
+    /// 它是冻结数据，而非实现可以重新解释的策略；
+    /// 重试终局性编码的 UI 已超出契约。
     ///
-    /// | code | retryable | why |
+    /// | 编码 | 可重试 | 原因 |
     /// | --- | --- | --- |
-    /// | `INVALID_ARGUMENT` | no | validation is deterministic; the same request fails again |
-    /// | `PERMISSION_DENIED` | no | a capability grant does not appear by waiting |
-    /// | `STALE_PROPOSAL` | no | a proposal is tied to `base_tick`/`context_hash`; re-sending it is re-deciding, and auto-retry would loop (`docs/05` §6.2) |
-    /// | `MODEL_UNAVAILABLE` | yes | backend outage is transient; retry once it is back |
-    /// | `BACKPRESSURE` | yes | the simulation is behind, not wrong; retry later or slower |
-    /// | `SNAPSHOT_CORRUPT` | no | re-reading the same bytes re-fails; recovery is falling back to the previous verified generation, not a retry (`docs/10` §2.3) |
-    /// | `STALE_REVISION` | yes | the documented path is "refresh, then retry the command with the new `expected_revision`" (`docs/05` §6.1) |
-    /// | `SNAPSHOT_VERSION_UNSUPPORTED` | no | needs a newer build or a migration, not time (`docs/10` §2.4) |
-    /// | `PROJECTION_PAYLOAD_TOO_LARGE` | yes | the documented fallback is a paged/windowed request for the same data (`docs/10` §3) |
-    /// | `INTERNAL` | no | unclassified by construction: a blind retry is a guess, so the UI surfaces it instead |
+    /// | `INVALID_ARGUMENT` | 否 | 校验是确定性的；同一请求会再次失败 |
+    /// | `PERMISSION_DENIED` | 否 | 能力授予不会因等待而出现 |
+    /// | `STALE_PROPOSAL` | 否 | proposal 绑定于 `base_tick`/`context_hash`；重发即重新裁决，自动重试会打转（`docs/05` §6.2） |
+    /// | `MODEL_UNAVAILABLE` | 是 | 后端故障是暂时的；恢复后再重试 |
+    /// | `BACKPRESSURE` | 是 | 模拟是落后，而非出错；稍后或放慢后重试 |
+    /// | `SNAPSHOT_CORRUPT` | 否 | 重读同一批字节会再次失败；恢复方式是回退到上一个已验证的 generation，而非重试（`docs/10` §2.3） |
+    /// | `STALE_REVISION` | 是 | 已记录的路径是“刷新，然后以新的 `expected_revision` 重试该命令”（`docs/05` §6.1） |
+    /// | `SNAPSHOT_VERSION_UNSUPPORTED` | 否 | 需要更新的构建或迁移，而不是时间（`docs/10` §2.4） |
+    /// | `PROJECTION_PAYLOAD_TOO_LARGE` | 是 | 已记录的回落方式是对同一数据的分页 / 窗口化请求（`docs/10` §3） |
+    /// | `INTERNAL` | 否 | 按构造即未分类：盲目重试就是猜测，因此 UI 将其呈现出来 |
     pub const fn is_retryable(self) -> bool {
         match self {
             ErrorCode::ModelUnavailable
@@ -103,10 +103,10 @@ impl ErrorCode {
     }
 }
 
-/// The single error shape returned across the process boundary.
+/// 跨进程边界返回的唯一错误形状。
 ///
-/// `correlation_id` lets a user-visible failure be traced back to one log record;
-/// it is always present, including in nested causes.
+/// `correlation_id` 让用户可见的故障能追溯回一条日志记录；
+/// 它始终存在，嵌套成因中也一样。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ApiError {
     pub code: ErrorCode,
@@ -187,10 +187,10 @@ mod tests {
         assert!(text.contains("corr-9"));
     }
 
-    /// Every code with its frozen wire string, in declaration order. This table
-    /// is the Rust-side twin of `FROZEN_ERROR_CODES` in
-    /// `packages/contracts/src/contract.test.ts`: the wire vocabulary may only
-    /// change when a human edits both lists on purpose.
+    /// 每个编码及其冻结的线上字符串，按声明顺序排列。本表
+    /// 是 `packages/contracts/src/contract.test.ts` 中 `FROZEN_ERROR_CODES`
+    /// 在 Rust 侧的孪生体：线上词汇只能由人有意地
+    /// 同时修改两份列表时才会改变。
     const FROZEN_WIRE_CODES: [(ErrorCode, &str); 10] = [
         (ErrorCode::InvalidArgument, "INVALID_ARGUMENT"),
         (ErrorCode::PermissionDenied, "PERMISSION_DENIED"),
@@ -226,8 +226,8 @@ mod tests {
 
     #[test]
     fn wire_strings_round_trip_back_to_their_variant() {
-        // The UI sends these strings back; a typo in `as_str` or in the serde
-        // rename would turn an accepted request into a parse failure.
+        // UI 会把这些字符串发回来；`as_str` 或 serde
+        // 重命名中的一处笔误，就会把被接受的请求变成解析失败。
         for (code, wire) in FROZEN_WIRE_CODES {
             let parsed: ErrorCode =
                 serde_json::from_value(serde_json::Value::String(wire.to_owned()))
@@ -238,8 +238,8 @@ mod tests {
 
     #[test]
     fn retry_classification_is_frozen() {
-        // Retryable + terminal must partition all ten codes: the table in
-        // `is_retryable`'s docs and this assertion have to move together.
+        // 可重试与终局必须划分全部十个编码：`is_retryable` 文档中的表
+        // 与这条断言必须同步变动。
         let retryable = [
             ErrorCode::ModelUnavailable,
             ErrorCode::Backpressure,

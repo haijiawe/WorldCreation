@@ -1,0 +1,2 @@
+{"accepted":true,"code":"ACCEPTED","command_id":"r60-dup-1","command_kind":"order_being","commands_applied":"1","commands_rejected":"0","detail":"","kind":"command","revision":"0","tick":"0"}
+{"command_id":"r60-dup-1","from_tick":"0","generation":"2","kind":"command_summary","revision":"1","state_hash":"9545cefa1ed44c2d828daa298b33d955537d2f6a5c713ba114557cfcaae792c9","ticks_applied":1,"to_tick":"1"}

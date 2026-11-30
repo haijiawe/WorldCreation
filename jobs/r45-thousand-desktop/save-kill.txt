@@ -1,0 +1,20 @@
+# 保存中断恢复（2026-11-30，R45）
+
+副本 `.tmp\r45-kill/` 来自 tick 8764 世界（`f6743084…`，gen 6），跑 `tick --ticks 300` 并在第 4 秒用 `Stop-Process -Force` 杀掉（保存只在 300 tick 跑完后发生）：
+
+```text
+killed pid=7216
+--- info after kill ---
+{"alive_count":982,...,"tick":"8764",...}
+after-kill: tick=8764 gen=6 hash=f674308499d1075095b6fa2be6f5f5575132b5896517c7215558e55813e5e526
+--- kill log tail ---
+（空：stdout 被缓冲，进程被杀前没有 flush）
+--- resume 1 tick ---
+{"events":5,"from_tick":"8764","generation":"7","kind":"tick_summary","mutations":3767,"revision":"8765",
+ "state_hash":"0ea2f4fed618563292b9e4d82989a181761fce370c6222773defbddd6234f46e",
+ "ticks_applied":1,"ticks_requested":1,"to_tick":"8765"}
+snapshots=6（与杀进程前一致，没有留下半写的第 7 代）
+```
+
+结论：保存是「先写完整快照 → 事务提交指针」两阶段；进程在 tick 中途被杀时索引仍指 gen 6，加载得到 8764 的同一 `state_hash`，下一次 `tick` 正常写出 gen 7（8765）。
+与 `crates/world-store/tests/fault-injection` 的 `InMemorySink` 崩溃窗口用例互补：这里是真实进程 + 真实 `Stop-Process -Force`。

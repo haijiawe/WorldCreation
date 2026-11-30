@@ -1,8 +1,8 @@
-//! Contract tests for the stage read model.
+//! 舞台读模型的契约测试。
 //!
-//! Both stage ledgers are folded from a [`WorldState`] at a given tick, and both drop facts older
+//! 两个舞台账本都在给定 tick 从 [`WorldState`] 折叠，并且都丢弃早于
 //! than their window. These tests therefore fold at a day that is *past* some of the facts, so the
-//! window is exercised rather than assumed away.
+//! 该窗口的事实，因此窗口是被实际演练的，而不是被假设掉的。
 
 use app_api::views::stage::stage_view;
 use world_domain::{
@@ -61,8 +61,8 @@ fn named_being(counter: u128, name: &str) -> (EntityId, world_sim::state::Being)
     )
 }
 
-/// An anchor record with a hand-set window, so the fold has something due, resolvable and lapsed
-/// to classify. The payload is still written by the layer's own `due_payload`.
+/// 一条手工设定窗口的锚点记录，使折叠有事可做：有到期的、可解析的和已失效的
+/// 可分类。payload 仍由该层自己的 `due_payload` 写出。
 fn anchor_due(sequence: u32, subject: EntityId, filed: u32, due: u32, grace: u32) -> EventEnvelope {
     let mut record = AnchorRecord::new(subject, AnchorCause::Disaster, filed, 360);
     record.due_day = due;
@@ -89,7 +89,7 @@ fn two_beings() -> WorldState {
 fn a_synthetic_log_folds_ambiance_and_anchors() {
     let mut state = two_beings();
 
-    // Two ambiance facts, one of them older than the 24-day window the ledger keeps.
+    // 两条氛围事实，其中一条早于账本保留的 24 天窗口。
     commit(
         &mut state,
         envelope(
@@ -109,9 +109,9 @@ fn a_synthetic_log_folds_ambiance_and_anchors() {
                 .to_payload(),
         ),
     );
-    // Anchor one: open and due, so it is fireable on the folded day.
+    // 锚点一：开放且到期，因此在折叠日可触发。
     commit(&mut state, anchor_due(2, being(1), 20, 30, 100));
-    // Anchor two: due then resolved before the folded day.
+    // 锚点二：到期后在折叠日之前被解析。
     commit(&mut state, anchor_due(3, being(2), 20, 30, 100));
     commit(
         &mut state,
@@ -126,10 +126,10 @@ fn a_synthetic_log_folds_ambiance_and_anchors() {
             ),
         ),
     );
-    // Anchor three: still pending, but its grace ran out at day 35, so it lapsed on the folded
+    // 锚点三：仍在待处理，但其宽限期在第 35 天用完，因此它在折叠
     // day. No outcome was filed for it — lapsing is what the *absence* of one looks like.
     commit(&mut state, anchor_due(5, being(3), 20, 30, 35));
-    // Anchor four: filed and then missed, which is a different shape from "lapsed".
+    // 锚点四：已归档随后错过，这与“失效”是不同的形状。
     commit(&mut state, anchor_due(6, being(4), 20, 30, 100));
     commit(
         &mut state,
@@ -152,9 +152,9 @@ fn a_synthetic_log_folds_ambiance_and_anchors() {
     assert_eq!(view.coverage.facts_decoded, 8);
     assert_eq!(view.coverage.verdict(), "complete");
 
-    // The day-5 ambiance fact is outside the 24-day window before day 40, so the ledger drops it
-    // while the coverage count still sees it. The two numbers disagree on purpose, and the window
-    // fields say why.
+    // 第 5 天的氛围事实在第 40 天之前位于 24 天窗口之外，因此账本丢弃它，
+    // 而覆盖计数仍看到它。两个数字故意不一致，而窗口
+    // 字段说明了原因。
     assert_eq!(view.ambiance.len(), 1);
     assert_eq!(view.ambiance[0].kind, AmbianceKind::Festive.as_str());
     assert_eq!(view.ambiance[0].kind_code, AmbianceKind::Festive.code());
@@ -288,8 +288,8 @@ fn a_payload_that_decodes_to_an_invalid_record_is_reported() {
                 .to_payload(),
         ),
     );
-    // A weight above the crate's basis-point scale is clamped by `AmbianceFact::new`, so the
-    // payload is written by hand here with an out-of-range weight instead.
+    // 高于 crate 基点刻度的权值会被 `AmbianceFact::new` 夹紧，因此
+    // 此处改用手工写入越界权值的 payload。
     let mut broken =
         AmbianceFact::new(AmbianceKind::Stern, 5_000, 36, AmbianceReason::Plague).to_payload();
     let weight_at = broken.len() - 6;

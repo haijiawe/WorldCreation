@@ -1,16 +1,16 @@
 /**
- * The model-download panel: the four things it owns, pinned.
+ * 模型下载面板：它自己负责的那四件事，在这里被逐条钉住。
  *
- * The host does the transferring, resuming, hashing and installing, and every
- * one of those steps is tested in Rust. What is left for this panel — and what
- * these tests pin — is: the exact request it sends (trimmed fields, `u64` as a
- * decimal string, an absent target rather than a blank one), that progress is
- * read by polling until the transfer ends rather than by one blocking call, that
- * a cancel actually stops the poll loop, and that a failure always shows the
- * backend's own stable code instead of a generic word.
+ * 传输、续传、哈希与安装都由宿主完成，其中每一步
+ * 都在 Rust 里测过。留给这个面板的部分——也正是
+ * 这些测试钉住的东西——是：它发出的请求本身（字段去空白、`u64` 以
+ * 十进制字符串表示、目标缺失而非空串），进度是
+ * 靠轮询读到传输结束，而不是靠一次阻塞调用，
+ * 取消确实会停掉轮询循环，以及失败时始终显示
+ * 后端自己的稳定错误码而不是一句笼统的话。
  *
- * `fireEvent` is used rather than `@testing-library/user-event` because
- * `user-event` is not a dependency of this project (see `apps/studio/package.json`).
+ * 这里用 `fireEvent` 而不是 `@testing-library/user-event`，因为
+ * `user-event` 不是本项目的依赖（见 `apps/studio/package.json`）。
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -23,7 +23,7 @@ import {
 } from './ModelDownloadPanel';
 import { clearActionLog } from '../diagnostics/ActionLog';
 
-/** Deterministic digest-shaped text: the panel only cares that it is 64 hex. */
+/** 确定性的摘要形态文本：面板只关心它是 64 位十六进制。 */
 const SHA256 = 'a'.repeat(64);
 const URL = 'https://example.invalid/models/qwen.gguf';
 
@@ -44,12 +44,12 @@ function status(overrides: Partial<ModelDownloadStatus> = {}): ModelDownloadStat
 }
 
 /**
- * A recording client whose recorded calls survive an override.
+ * 一个会记录调用的客户端，其记录在覆盖实现后仍然保留。
  *
- * The recording wrapper runs *before* delegating to the override, which is the
- * lesson `WorldTransferPanel.test.tsx` documents: spreading an override last
- * silently replaces the recorder, and the assertion that follows then reads
- * `undefined` from a correct panel.
+ * 负责记录的包装在委派给覆盖实现*之前*先运行，这正是
+ * `WorldTransferPanel.test.tsx` 记录下的教训：把覆盖实现放在最后展开
+ * 会悄悄顶掉记录器，于是随后的断言从
+ * 一个本身正确的面板里读到 `undefined`。
  */
 function client(overrides: Partial<ModelDownloadClient> = {}) {
   const calls: { start?: ModelDownloadRequest; status: number; cancel: number } = {
@@ -73,7 +73,7 @@ function client(overrides: Partial<ModelDownloadClient> = {}) {
   return { client: stub, calls };
 }
 
-/** Fills the four fields the way a user would, through events only. */
+/** 像用户那样只通过事件填好这四个字段。 */
 function fill(
   options: {
     readonly url?: string;
@@ -108,9 +108,9 @@ function stateText(): string {
 
 describe('ModelDownloadPanel', () => {
   it('polls to 100% and shows the installed path and digest', async () => {
-    // Each read returns the next snapshot, so the panel has to ask *status*
-    // several times to reach the end. A single blocking call could not produce
-    // this: it would either return `running` forever or block the webview.
+    // 每次读取都返回下一份快照，因此面板必须多次询问 *status*
+    // 才能走到终点。单个阻塞调用无法产生
+    // 这种效果：它要么永远返回 `running`，要么卡住 webview。
     const script: ModelDownloadStatus[] = [
       status({ fraction_milli: 250, downloaded_bytes: '250' }),
       status({ fraction_milli: 500, downloaded_bytes: '500' }),
@@ -140,14 +140,14 @@ describe('ModelDownloadPanel', () => {
 
     await waitFor(() => expect(screen.getByTestId('model-download-result')).toBeTruthy());
 
-    // Trimmed, lowercased, `u64` as text: the request shape is the contract.
+    // 去空白、转小写、`u64` 以文本表示：请求的形状就是契约。
     expect(calls.start).toEqual({
       url: URL,
       expected_size_bytes: '1000',
       expected_sha256: SHA256,
       target_path: 'D:/models/qwen.gguf',
     });
-    // More than one read: progress came from polling, not from `start` alone.
+    // 读取不止一次：进度来自轮询，而不是仅靠 `start`。
     expect(calls.status).toBeGreaterThan(1);
 
     expect(screen.getByTestId('model-download-progress').textContent).toContain('100%');
@@ -155,7 +155,7 @@ describe('ModelDownloadPanel', () => {
     expect(screen.getByTestId('model-download-sha256-actual').textContent).toBe(SHA256);
     expect(screen.getByTestId('model-download-resumed').textContent).toContain('128');
     expect(stateText()).toContain('已完成');
-    // A finished download is not an error: no code block, no generic failure text.
+    // 下载完成不算错误：不出现代码块，也没有笼统的失败文案。
     expect(screen.queryByTestId('model-download-error')).toBeNull();
   });
 
@@ -179,11 +179,11 @@ describe('ModelDownloadPanel', () => {
     await waitFor(() => expect(screen.getByTestId('model-download-error')).toBeTruthy());
 
     // The code is rendered verbatim as its own element; "下载失败" would hide the
-    // one fact that distinguishes a refusal from a transient fault.
+    // 一条能把拒绝与暂时性故障区分开的事实。
     expect(screen.getByTestId('model-download-error-code').textContent).toBe('hash_mismatch');
     expect(screen.getByTestId('model-download-error-explanation').textContent).toContain('sha256');
     expect(screen.getByTestId('model-download-error-detail').textContent).toContain('hash_mismatch');
-    // A refusal must not be presented as an installed model.
+    // 拒绝不得被呈现为已安装的模型。
     expect(screen.queryByTestId('model-download-result')).toBeNull();
     expect(stateText()).toContain('已失败');
   });
@@ -192,7 +192,7 @@ describe('ModelDownloadPanel', () => {
     let samples = 0;
     const { client: c, calls } = client({
       start: async () => status({ fraction_milli: 100, downloaded_bytes: '100' }),
-      // A source that would happily keep reporting progress forever. If the
+      // 一个乐于永远报告进度的数据源。如果
       // cancel token were missing, the state would flip back to 下载中 below.
       status: async () => {
         samples += 1;
@@ -214,15 +214,15 @@ describe('ModelDownloadPanel', () => {
     await waitFor(() => expect(screen.getByTestId('model-download-cancelled')).toBeTruthy());
     expect(calls.cancel).toBe(1);
     expect(stateText()).toContain('已取消');
-    // The kept `.part` bytes are the reason a cancel is not a failure.
+    // 保留下来的 `.part` 字节正是取消不算失败的原因。
     expect(screen.getByTestId('model-download-cancelled').textContent).toContain('500');
     expect(screen.queryByTestId('model-download-error')).toBeNull();
-    // No target was typed, so the key must be absent rather than blank: the
-    // host reads a present-but-empty path as a real (invalid) path.
+    // 没有填写目标，因此该键必须缺失而不是空串：
+    // 宿主会把存在但为空的路径当成一条真实（非法）路径。
     expect(calls.start).toBeTruthy();
     expect(Object.prototype.hasOwnProperty.call(calls.start, 'target_path')).toBe(false);
 
-    // Give the loop several intervals to (wrongly) revive the transfer.
+    // 给循环几个时间片，让它（错误地）复活传输。
     await new Promise((resolve) => {
       setTimeout(resolve, 30);
     });
@@ -234,7 +234,7 @@ describe('ModelDownloadPanel', () => {
     const { client: c, calls } = client();
 
     render(<ModelDownloadPanel client={c} pollIntervalMs={1} />);
-    // Everything empty: the panel's own refusal, before any IPC.
+    // 全部为空：这是面板自身的拒绝，发生在任何 IPC 之前。
     fireEvent.click(screen.getByTestId('model-download-start'));
 
     await waitFor(() => expect(screen.getByTestId('model-download-error')).toBeTruthy());
@@ -248,9 +248,9 @@ describe('ModelDownloadPanel', () => {
   it('shows the code of a rejected command and normalises an upper-case code', async () => {
     const { client: c } = client({
       start: async () => {
-        // The shape an `ApiError` envelope has: a screaming-snake `code`. The
-        // catalog is matched case-insensitively so one vocabulary covers both
-        // the model-client codes and the contract's error codes.
+        // `ApiError` 信封的形状：一个全大写蛇形的 `code`。而该
+        // 错误码目录按不区分大小写匹配，于是一套词表同时覆盖
+        // model-client 的错误码与契约里的错误码。
         throw {
           code: 'INSUFFICIENT_SPACE',
           message: 'not enough space for the download',
@@ -264,8 +264,8 @@ describe('ModelDownloadPanel', () => {
     fireEvent.click(screen.getByTestId('model-download-start'));
 
     await waitFor(() => expect(screen.getByTestId('model-download-error')).toBeTruthy());
-    // The raw code is shown as received (upper case preserved), while the copy
-    // comes from the `insufficient_space` entry.
+    // 原始错误码按收到的样子显示（保留大写），而文案
+    // 取自 `insufficient_space` 那一条。
     expect(screen.getByTestId('model-download-error-code').textContent).toBe('INSUFFICIENT_SPACE');
     expect(screen.getByTestId('model-download-error-explanation').textContent).toContain('磁盘');
     expect(screen.getByTestId('model-download-error-correlation').textContent).toContain(
@@ -286,8 +286,8 @@ describe('ModelDownloadPanel', () => {
     fireEvent.click(screen.getByTestId('model-download-start'));
 
     await waitFor(() => expect(screen.getByTestId('model-download-error')).toBeTruthy());
-    // Not "failed": a paste that says `unreported` points at the missing
-    // host/panel contract, which is a fixable bug rather than a dead end.
+    // 不是“失败”：显示 `unreported` 指向的是缺失的
+    // 宿主/面板契约，那是一个可修的 bug，而不是死路。
     expect(screen.getByTestId('model-download-error-code').textContent).toBe('unreported');
     expect(screen.getByTestId('model-download-error-detail').textContent).toContain(
       'something went wrong',

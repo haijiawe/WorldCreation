@@ -43,7 +43,9 @@ mod astro;
 mod bazi;
 mod chart;
 mod error;
+mod luck;
 
+pub mod almanac;
 pub mod constants;
 pub mod mystic;
 pub mod yijing;
@@ -51,6 +53,10 @@ pub mod ziwei;
 
 pub use chart::{BaziChart, BirthInput, FateChart, PALACE_COUNT, Palace, Pillar, ZiweiChart};
 pub use error::FateError;
+pub use luck::{
+    AnnualPillar, LUCK_CYCLE_YEARS, LUCK_START_AGE, LuckCycle, LuckDirection, LuckTimeline,
+    MAX_ANNUAL_YEARS, MAX_LUCK_CYCLES, advance_pillar, compute_luck, cycle_index,
+};
 pub use yijing::{
     CastMoment, CastingMethod, ERA_CHAIN_MAX, EraHexagram, HexagramLine, HexagramReading,
     Mulberry32, SituationKind, SituationVerdict, cast_by_numbers, cast_by_time, cast_hexagram,
@@ -96,6 +102,14 @@ pub const CHART_SCHEMA_VERSION: u32 = 1;
 #[must_use]
 pub fn civil_year_days(year: u32) -> u32 {
     astro::days_in_year(year)
+}
+
+/// 某一公历年的年柱。
+///
+/// 这是 [`crate::compute_luck`] 用来生成逐流年的纯函数，也是命理层唯一
+/// 从年份直接取干支的入口；年柱以 1864 年甲子为基准，按六十甲子循环。
+pub fn annual_pillar(year: i64) -> Pillar {
+    bazi::year_pillar(year)
 }
 
 /// 计算命盘（契约 §5 的唯一入口）。

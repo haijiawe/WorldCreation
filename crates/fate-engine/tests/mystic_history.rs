@@ -483,7 +483,7 @@ fn every_history_error_code_is_reachable() {
     let truth = fact(1, 10, MythicEvent::Battle, Impact::Major);
     let mut seen = Vec::new();
 
-    // TextEmpty / TextTooLong / UnknownFact / DuplicateMyth / DuplicateProphecy
+    // 逐一触发 TextEmpty / TextTooLong / UnknownFact / DuplicateMyth / DuplicateProphecy
     let mut chronicle = seeded_chronicle(2);
     seen.push(chronicle.apotheosize(1, " ", 1).unwrap_err().code());
     seen.push(

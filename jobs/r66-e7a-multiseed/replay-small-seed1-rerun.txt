@@ -1,0 +1,3 @@
+worldctl: reconstructed the archive boundary at tick 26280 (19362 durable events)
+{"actual_state_hash":"e13ffc1ebc9a9372b388bf0dfa24746d8f00869e7fdfa7121f9a78161445b02b","baseline_generation":"1","baseline_tick":"0","expected_state_hash":"5878cfef5a38433d5ae912fec6466d02afebd2546d894766a97f1fb61334baa0","hint":null,"kind":"replay_divergence","target_tick":"26280","tick":"10000"}
+worldctl: replay diverged at tick 10000: recorded 5878cfef5a38433d5ae912fec6466d02afebd2546d894766a97f1fb61334baa0 recomputed e13ffc1ebc9a9372b388bf0dfa24746d8f00869e7fdfa7121f9a78161445b02b

@@ -1,14 +1,14 @@
 //! Round-trip and integrity tests for the `.wcexport/` artifact (JOB-0013 §4.1).
 //!
 //! These tests build a real world through the real save sink, export it, delete the world,
-//! and import the artifact back — the same sequence a user performs. Nothing here mocks the
-//! filesystem, the snapshot container, or the catalog: a bug in any of them has to show up as
-//! a failing assertion about bytes on disk.
+//! 再把它导回来——这正是用户会走的顺序。这里没有 mock 任何
+//! 文件系统、快照容器或目录：其中任何一处出 bug 都必须表现为
+//! 一条关于磁盘字节的失败断言。
 //!
 //! The last test is the staged proof `tests/release/round-trip.ps1` runs: when
-//! `WCEXPORT_ROUNDTRIP_DIR` names a directory, it performs a full round trip there and leaves
-//! `export-report.json` and `import-report.json` behind, so the PowerShell harness can verify
-//! the artifact independently instead of trusting this process's stdout.
+//! `WCEXPORT_ROUNDTRIP_DIR` 指向一个目录时，它会在那里做一次完整往返，并留下
+//! `export-report.json` 和 `import-report.json`，让 PowerShell 测试脚本可以
+//! 独立校验产物，而不必相信这个进程的 stdout。
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -21,7 +21,7 @@ use world_domain::{Revision, Tick, WorldId};
 use world_sim::{WorldSession, WorldState, state_hash};
 use world_store::{SqliteSaveSink, WorldPaths};
 
-/// A unique scratch directory that deletes itself.
+/// 一个会自我删除的唯一临时目录。
 struct Scratch {
     root: PathBuf,
 }
@@ -54,7 +54,7 @@ impl Drop for Scratch {
     }
 }
 
-/// Creates a world the way the studio does: a fresh world directory, one committed save.
+/// 按 studio 的方式建一个世界：全新的世界目录，一次已提交的存档。
 fn seed_world(
     data_dir: &Path,
     world_id: WorldId,
@@ -78,8 +78,8 @@ fn seed_world(
     session.world().clone()
 }
 
-/// Advances a world by `ticks` and commits the new save, so an artifact exported afterwards
-/// differs from one exported before. Used to prove a refused export did not rewrite anything.
+/// 把世界推进 `ticks` 并提交新存档，这样之后导出的产物
+/// 就与之前导出的不同。用来证明被拒绝的导出没有改写任何东西。
 fn advance_world(data_dir: &Path, world_id: WorldId, ticks: u32) -> WorldState {
     let paths = WorldPaths::under_data_dir(data_dir, &world_id.to_hex());
     let sink = SqliteSaveSink::open(&paths.index(), &paths.snapshots()).expect("reopen save index");
@@ -91,8 +91,8 @@ fn advance_world(data_dir: &Path, world_id: WorldId, ticks: u32) -> WorldState {
     session.world().clone()
 }
 
-/// Reloads a world from disk through its own index, proving the import left something the
-/// application can actually open.
+/// 通过世界自己的索引从磁盘重新加载，证明导入留下了
+/// 应用确实能打开的东西。
 fn reload_world(data_dir: &Path, world_id: WorldId) -> WorldState {
     let paths = WorldPaths::under_data_dir(data_dir, &world_id.to_hex());
     let sink = SqliteSaveSink::open(&paths.index(), &paths.snapshots()).expect("reopen save index");
@@ -130,17 +130,17 @@ fn list_files(root: &Path) -> Vec<(String, u64)> {
     out
 }
 
-/// Reads `manifest.json` as a JSON value.
+/// 把 `manifest.json` 读成一个 JSON 值。
 fn read_manifest(artifact: &Path) -> serde_json::Value {
     let bytes = fs::read(artifact.join("manifest.json")).expect("read manifest.json");
     serde_json::from_slice(&bytes).expect("manifest.json is JSON")
 }
 
-/// Writes `manifest.json` back, re-sealing `content_hash` for its current `files[]`.
+/// 把 `manifest.json` 写回，为它当前的 `files[]` 重新封印 `content_hash`。
 ///
-/// Re-sealing is what makes a malicious or stale package interesting: without it the manifest
-/// would fail its own `content_hash` check and a test could pass without exercising the rule it
-/// names. With it, every other rule has to do the rejecting.
+/// 重新封印正是让恶意或过期包变得有意思的原因：不重新封印，manifest
+/// 自己就过不了 `content_hash` 校验，测试就可能在没走到它
+/// 要检验的那条规则的情况下通过。有了它，拒绝就得靠其他每一条规则来做。
 fn reseal_manifest(artifact: &Path, manifest: &mut serde_json::Value) {
     let kind = manifest["export_kind"]
         .as_str()
@@ -167,7 +167,7 @@ fn reseal_manifest(artifact: &Path, manifest: &mut serde_json::Value) {
     fs::write(artifact.join("manifest.json"), bytes).expect("write manifest.json");
 }
 
-/// Sets one `files[]` entry's recorded digest and length from the bytes now on disk.
+/// 按磁盘上当前的字节，设置某条 `files[]` 记录里登记的摘要和长度。
 fn restate_file(artifact: &Path, manifest: &mut serde_json::Value, relative: &str) {
     let bytes = fs::read(artifact.join(relative)).expect("read payload file");
     let digest = sha256_hex(&bytes);
@@ -212,7 +212,7 @@ fn round_trip_restores_the_same_world() {
     assert_eq!(exported.exported_at_tick.as_deref(), Some("41"));
     assert_eq!(exported.state_hash, hex_of(&state_hash(&original)));
 
-    // The world is gone before the import: nothing but the artifact can restore it.
+    // 导入之前世界已经不在了：除了产物，没有东西能恢复它。
     fs::remove_dir_all(WorldPaths::under_data_dir(&data_dir, &id.to_hex()).root())
         .expect("delete the original world");
 
@@ -250,7 +250,7 @@ fn export_covers_every_file_and_is_deterministic() {
     let second_report = export_world(&data_dir, &second, &id.to_hex(), "0.1.0-test", "cid-b")
         .expect("second export");
 
-    // files[] must describe the artifact exactly: every file except manifest.json, no extras.
+    // files[] 必须精确描述产物：除 manifest.json 之外的每个文件，不多不少。
     let manifest = read_manifest(&first);
     let mut listed: Vec<(String, u64)> = manifest["files"]
         .as_array()
@@ -271,7 +271,7 @@ fn export_covers_every_file_and_is_deterministic() {
     on_disk.sort();
     assert_eq!(listed, on_disk, "files[] must cover every artifact file");
 
-    // Each listed digest really is the file's digest.
+    // 列出的每个摘要确实就是那个文件的摘要。
     for (path, bytes) in &on_disk {
         let digest = sha256_hex(&fs::read(first.join(path)).expect("read payload"));
         let entry = manifest["files"]
@@ -284,7 +284,7 @@ fn export_covers_every_file_and_is_deterministic() {
         assert_eq!(entry["bytes"].as_u64(), Some(*bytes), "{path}");
     }
 
-    // The world tick, not a wall clock: two exports of an unchanged world are byte-identical.
+    // 用的是世界 tick 而不是墙钟：对未改变的世界导出两次，字节完全一致。
     assert_eq!(
         manifest["exported_at_tick"].as_str(),
         Some("12"),
@@ -300,7 +300,7 @@ fn export_covers_every_file_and_is_deterministic() {
     assert_eq!(first_report.content_hash, second_report.content_hash);
     assert_eq!(first_report.bytes_written, second_report.bytes_written);
 
-    // No staging directory survives a successful export.
+    // 导出成功后不留任何暂存目录。
     let siblings: Vec<String> = fs::read_dir(scratch.path())
         .expect("list scratch dir")
         .map(|entry| {
@@ -336,7 +336,7 @@ fn edited_world_json_is_reported_and_the_snapshot_wins() {
     .expect("export the world");
 
     // A self-consistent but stale text view: the manifest is resealed so the *only* defect is
-    // that world.json disagrees with the snapshot.
+    // 即世界.json 与快照不一致。
     let mut world_json: serde_json::Value =
         serde_json::from_slice(&fs::read(artifact.join("world.json")).expect("read world.json"))
             .expect("world.json is JSON");
@@ -384,7 +384,7 @@ fn tampered_payload_file_is_refused() {
     fs::remove_dir_all(WorldPaths::under_data_dir(&data_dir, &id.to_hex()).root())
         .expect("delete the original world");
 
-    // Corrupt one payload byte; the manifest still records the original digest.
+    // 破坏一个 payload 字节；manifest 仍然记录原始摘要。
     let path = artifact.join("world.wcsnap");
     let mut bytes = fs::read(&path).expect("read snapshot");
     let last = bytes.len() - 1;
@@ -426,10 +426,10 @@ fn tampered_human_readable_file_is_refused() {
     fs::remove_dir_all(WorldPaths::under_data_dir(&data_dir, &id.to_hex()).root())
         .expect("delete the original world");
 
-    // world.json is not covered by the snapshot container, so its manifest sha256 is the only
-    // thing that can catch an edit. Rewrite the world name with a same-length token: the JSON
-    // stays valid, the byte count still matches the manifest, and the snapshot is intact — exactly
-    // the case a hash-free importer would wave through as a plain `json_mismatch`.
+    // 世界.json 不在快照容器的覆盖范围内，所以它的 manifest sha256 是唯一
+    // 能抓到改动的依据。用等长记号改写世界名称：JSON
+    // 仍然合法，字节数仍与 manifest 相符，快照完好无损——这恰恰是
+    // 一个不做哈希的导入器会当成普通 `json_mismatch` 放过去的情形。
     let path = artifact.join("world.json");
     let bytes = fs::read(&path).expect("read world.json");
     let replaced = replace_once(&bytes, b"Lynx", b"LYNX");
@@ -474,9 +474,9 @@ fn failed_export_never_touches_an_existing_destination() {
         })
         .collect();
 
-    // Move the world on, so a second export would write different bytes. Without this the
-    // "artifact unchanged" assertion below would also hold for an exporter that overwrites the
-    // destination in place with identical content, which is the defect this test is for.
+    // 把世界往前推，这样第二次导出会写出不同的字节。没有这一步，
+    // 下面那条“产物未变”的断言，对那种原地用相同内容覆盖
+    // 目标的导出器也会成立，而那正是本测试针对的缺陷。
     let advanced = advance_world(&data_dir, id, 1);
     assert!(
         advanced.meta.tick.get() > 3,
@@ -498,8 +498,8 @@ fn failed_export_never_touches_an_existing_destination() {
         "the advanced world should export different snapshot bytes"
     );
 
-    // A second export to the same name is refused, and the refusal must not have mutated the
-    // artifact that is already there: a half-written export would be exactly that mutation.
+    // 向同名目标第二次导出会被拒绝，而这次拒绝不得改动
+    // 已经存在的产物：写了一半的导出正是那种改动。
     let error = export_world(&data_dir, &artifact, &id.to_hex(), "0.1.0-test", "cid-2")
         .expect_err("export overwrote an existing destination");
     assert_eq!(error.code, app_api::ErrorCode::InvalidArgument);
@@ -521,8 +521,8 @@ fn failed_export_never_touches_an_existing_destination() {
         "the failed export mutated the existing artifact"
     );
 
-    // The import still accepts the untouched artifact, so it is not merely unchanged but valid
-    // — and it carries the world as of the first export, not the advanced one.
+    // 导入仍然接受这个未被触碰的产物，所以它不仅没变，而且有效
+    // ——并且它承载的是第一次导出时的世界，而不是推进后的那个。
     fs::remove_dir_all(WorldPaths::under_data_dir(&data_dir, &id.to_hex()).root())
         .expect("delete the original world");
     let report =
@@ -531,17 +531,17 @@ fn failed_export_never_touches_an_existing_destination() {
     assert_eq!(reload_world(&data_dir, id).meta.tick, Tick::new(3));
 }
 
-/// The world the staged proof exports and imports.
+/// 分阶段证明里导出与导入的那个世界。
 const STAGED_WORLD_SEED: u8 = 6;
 
-/// Reads a staged-proof setting, treating an empty value as unset.
+/// 读取一个分阶段证明的设置，空值视为未设置。
 fn staged_setting(name: &str) -> Option<String> {
     std::env::var(name)
         .ok()
         .filter(|value| !value.trim().is_empty())
 }
 
-/// Writes one report next to the artifact so the PowerShell harness can read it from disk.
+/// 在产物旁边写一份报告，让 PowerShell 测试脚本能从磁盘读到它。
 macro_rules! write_report {
     ($directory:expr, $name:expr, $report:expr) => {{
         let value = serde_json::to_value($report).expect("serialise report");
@@ -553,9 +553,9 @@ macro_rules! write_report {
 
 /// The first half of the staged proof for `tests/release/round-trip.ps1`.
 ///
-/// Creates a world, exports it, and writes `export-report.json`. It deliberately leaves the world
-/// directory in place: deleting it is the harness's job, so the "delete the original world" step
-/// happens outside this process.
+/// 建一个世界、导出它，并写 `export-report.json`。它故意把世界
+/// 目录留在原处：删除它是测试脚本的活，所以“删掉原始世界”这一步
+/// 发生在本进程之外。
 ///
 /// Needs `WCEXPORT_ROUNDTRIP_PHASE=export`, `WCEXPORT_ROUNDTRIP_DIR` (artifact and reports) and
 /// `WCEXPORT_ROUNDTRIP_DATA` (the data directory the harness owns).
@@ -605,12 +605,12 @@ fn staged_proof_export_phase() {
     );
 }
 
-/// The second half of the staged proof: imports the artifact into the data directory the harness
-/// emptied and writes `import-report.json`.
+/// 分阶段证明的后半段：把产物导入到测试脚本
+/// 清空过的数据目录，并写 `import-report.json`。
 ///
 /// Runs in a **separate process** from the export phase, so the restored world is rebuilt from the
-/// artifact bytes alone — this process never held the exported world in memory, and it refuses to
-/// run if the harness has not actually deleted the original world.
+/// 产物字节——本进程从未在内存里持有导出的世界，而且
+/// 如果测试脚本没有真正删掉原始世界，它就拒绝运行。
 #[test]
 fn staged_proof_import_phase() {
     if staged_setting("WCEXPORT_ROUNDTRIP_PHASE").as_deref() != Some("import") {
@@ -643,8 +643,8 @@ fn staged_proof_import_phase() {
         "the staged artifact must round-trip cleanly"
     );
 
-    // Reopen the world from disk in this second process and hash what the save index hands back:
-    // nothing here can agree with the export phase except through the artifact's bytes.
+    // 在这个第二进程里从磁盘重新打开世界，并对存档索引交回的内容取哈希：
+    // 这里除了通过产物的字节，没有别的办法能和导出阶段对上。
     let reloaded = reload_world(&data_dir, id);
     assert_eq!(
         imported.state_hash,
@@ -662,7 +662,7 @@ fn staged_proof_import_phase() {
     );
 }
 
-/// Replaces exactly one occurrence of `from` in `bytes` with `to`, which must be the same length.
+/// 把 `bytes` 中恰好一处 `from` 换成 `to`，两者长度必须相同。
 fn replace_once(bytes: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
     assert_eq!(from.len(), to.len(), "the replacement must preserve length");
     let matches: Vec<usize> = bytes
@@ -682,7 +682,7 @@ fn replace_once(bytes: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Lowercase hex for a 32-byte digest.
+/// 32 字节摘要的小写十六进制。
 fn hex_of(bytes: &[u8; 32]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }

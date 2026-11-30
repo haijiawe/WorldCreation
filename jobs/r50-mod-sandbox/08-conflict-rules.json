@@ -1,0 +1,5 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "worldctl: content: E:/GitHub/我的项目/WorldCreation-main/.tmp/r50-pack-conflict 的规则层有冲突：hunger_per_tick_bp 被 pack 写成 4321，又被 harsh 写成 100"
+}

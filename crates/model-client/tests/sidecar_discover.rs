@@ -1,13 +1,13 @@
-//! `SidecarConfig::discover` tiering: explicit arguments → environment → data dir.
+//! `SidecarConfig::discover` 的分级顺序：显式参数 → 环境变量 → 数据目录。
 //!
-//! Discovery reads the *process* environment, and an integration test cannot
-//! change its own environment safely (`std::env::set_var` is `unsafe` in edition
-//! 2024, and this workspace has no `unsafe`). Rather than weakening the tests
-//! with "skip if the developer has the variables set", each test below re-runs
-//! this very test binary as a child process with a deliberately chosen
-//! environment: variables removed for the data-dir tiers, variables pointed at
-//! fixture files for the precedence tiers. The assertions themselves live in the
-//! child, so the developer's own shell cannot make them pass or vanish.
+//! 发现逻辑读取的是*进程*环境，而集成测试无法安全地修改自身环境
+//! （在 edition 2024 中 `std::env::set_var` 是 `unsafe`，而本工作区不含
+//! `unsafe`）。与其用“若开发者已设置这些变量就跳过”来削弱测试，下面每个
+//! 测试都会把当前这个测试二进制重新作为子进程运行，并刻意指定一组环境：
+//! 数据目录各层级移除相关变量，优先级各层级则把变量指向
+//! fixture 文件。断言本身运行在子进程中，因此开发者自己的 shell
+//! 既不能使它们通过，也不能使它们消失。
+//!
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -15,13 +15,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use model_client::sidecar::{ENV_MODEL_PATH, ENV_SERVER_PATH, SidecarConfig, server_binary_name};
 
-/// Set in the child process, which then runs the assertions instead of re-spawning.
+/// 在子进程中设置；子进程据此直接执行断言，而不再重新 spawn。
 const CHILD_FLAG: &str = "WC_SIDECAR_DISCOVER_CHILD";
 
-/// The fixture tree the parent built; the child recomputes the same paths from it.
+/// 由父进程构建的 fixture 目录树；子进程据此重算出相同的路径。
 const SCRATCH_DIR: &str = "WC_SIDECAR_DISCOVER_SCRATCH";
 
-/// A unique directory under the system temp dir, removed when the test ends.
+/// 系统临时目录下的唯一目录，测试结束时删除。
 struct Scratch {
     path: PathBuf,
 }
@@ -50,19 +50,19 @@ impl Drop for Scratch {
     }
 }
 
-/// Every fixture path discovery is asked about, built once by the parent and
-/// recomputed identically by the child.
+/// 发现逻辑所查询的每一条 fixture 路径，由父进程构建一次、
+/// 再由子进程以完全相同的方式重算。
 struct Fixture {
-    /// A data dir with nothing in it: no models directory at all.
+    /// 一个空的数据目录：根本没有 models 目录。
     empty: PathBuf,
-    /// The documented layout: `models/llama-server/<binary>` plus one `.gguf`.
+    /// 文档规定的布局：`models/llama-server/<binary>` 外加一个 `.gguf`。
     data: PathBuf,
-    /// The documented layout, but with *two* candidate `.gguf` files.
+    /// 文档规定的布局，但存在*两个*候选 `.gguf` 文件。
     ambiguous: PathBuf,
-    /// A pair supplied as explicit arguments.
+    /// 作为显式参数提供的一对路径。
     explicit_server: PathBuf,
     explicit_model: PathBuf,
-    /// A different pair, pointed at by the environment variables.
+    /// 另一对路径，由环境变量指向。
     env_server: PathBuf,
     env_model: PathBuf,
 }
@@ -78,12 +78,12 @@ impl Fixture {
             env_server: scratch.join("env").join(server_binary_name()),
             env_model: scratch.join("env").join("env model.gguf"),
         };
-        // An empty data dir exists but contains no models.
+        // 空数据目录虽存在，但不含任何模型。
         std::fs::create_dir_all(&fixture.empty).expect("create the empty data dir");
-        // The documented layout, with a model file name containing a space.
+        // 文档规定的布局，其中模型文件名含有一个空格。
         fixture.write(&fixture.data_server(), b"");
         fixture.write(&fixture.data_model(), b"gguf");
-        // The same layout with two candidate models, which must be refused.
+        // 同样的布局，但有两个候选模型，必须被拒绝。
         fixture.write(&fixture.ambiguous_server(), b"");
         fixture.write(
             &fixture.ambiguous.join("models").join("first.gguf"),
@@ -93,7 +93,7 @@ impl Fixture {
             &fixture.ambiguous.join("models").join("second.gguf"),
             b"gguf",
         );
-        // The explicit and environment pairs.
+        // 显式参数与环境变量各自提供的一对路径。
         fixture.write(&fixture.explicit_server, b"");
         fixture.write(&fixture.explicit_model, b"gguf");
         fixture.write(&fixture.env_server, b"");
@@ -101,7 +101,7 @@ impl Fixture {
         fixture
     }
 
-    /// Writes `contents` to `path`, creating every parent directory.
+    /// 将 `contents` 写入 `path`，并逐级创建所有父目录。
     fn write(&self, path: &Path, contents: &[u8]) {
         let parent = path
             .parent()
@@ -129,22 +129,22 @@ impl Fixture {
     }
 }
 
-/// Whether this process is the child that must run the assertions.
+/// 当前进程是否是需要执行断言的子进程。
 fn in_child() -> bool {
     std::env::var_os(CHILD_FLAG).is_some()
 }
 
-/// The fixture tree the parent handed to this child process.
+/// 父进程交给此子进程的 fixture 目录树。
 fn fixture_from_env() -> Fixture {
     let scratch = std::env::var_os(SCRATCH_DIR).expect("the child is given a scratch directory");
     Fixture::build(Path::new(&scratch))
 }
 
-/// Re-runs this test binary for exactly `test_name`, with a controlled environment.
+/// 为恰好名为 `test_name` 的测试重新运行本测试二进制，并受控其环境。
 ///
-/// The child's exit status alone is not enough: a mistyped name makes the harness
-/// run zero tests and still exit successfully, so the "1 passed" line is checked
-/// too. A gate that can pass without running anything is not a gate.
+/// 仅凭子进程的退出状态还不够：拼错的名字会让 harness
+/// 一个测试都不运行却仍然成功退出，因此还要检查 "1 passed"
+/// 这一行。一个不运行任何东西也能通过的闸门算不上闸门。
 fn run_child(test_name: &str, scratch: &Path, configure: impl FnOnce(&mut Command)) -> Output {
     let mut command = Command::new(std::env::current_exe().expect("this test executable path"));
     command
@@ -226,7 +226,7 @@ fn discover_without_environment_variables() {
                 .env_remove(ENV_MODEL_PATH);
         },
     );
-    // The parent also proves the fixture is what the child described.
+    // 父进程同时证明 fixture 正是子进程所描述的那一份。
     assert!(fixture.data_server().is_file());
     assert!(fixture.ambiguous_server().is_file());
 }

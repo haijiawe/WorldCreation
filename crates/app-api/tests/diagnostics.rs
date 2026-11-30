@@ -1,10 +1,10 @@
 //! Integration tests for the diagnostics seam: process sampling (CAP-114, §4.3),
 //! counters and the recent-error ring (CAP-115, §4.4).
 //!
-//! The unit tests inside the module cover each rule in isolation. This file covers the
-//! seam the host and the panel actually use: the serialized shapes, real numbers from
+//! 模块内部的单元测试逐条孤立地覆盖规则。本文件覆盖
+//! 宿主与面板实际使用的那道接缝：序列化后的形状、来自平台的真实数字，以及对
 //! *this* process, and the promise that an outbound diagnostic string never carries a
-//! user name, a drive letter, a credential or a URL password.
+//! 用户名、盘符、凭据或 URL 密码的脱敏。
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -16,9 +16,9 @@ use app_api::diagnostics::{
 };
 use app_api::error::{ApiError, ErrorCode};
 
-/// The error ring is process-wide. Cargo runs tests of one binary on parallel threads, so
-/// every test that touches it takes this lock: without it, one test's `reset` would race
-/// another test's assertions and the failure would look like a logic bug.
+/// 错误环是整个进程共享的。Cargo 会在并行线程上运行同一个二进制的测试，因此
+/// 每个触及它的测试都要拿这把锁：没有锁的话，一个测试的 `reset` 就会与
+/// 另一个测试的断言竞争，失败看起来就像逻辑缺陷。
 static RING_LOCK: Mutex<()> = Mutex::new(());
 
 fn lock_ring() -> std::sync::MutexGuard<'static, ()> {
@@ -46,7 +46,7 @@ fn parse_u64(field: Option<&str>, what: &str) -> u64 {
         .unwrap_or_else(|error| panic!("{what} must be a decimal string: {error}"))
 }
 
-/// Real sampling, on the platform the tests run on: the numbers come from this process.
+/// 真实采样，在测试所运行的平台上：这些数字来自本进程。
 #[test]
 fn a_process_sample_reports_this_process() {
     let sample = sample_process();
@@ -91,8 +91,8 @@ fn a_process_sample_reports_this_process() {
     );
 }
 
-/// The wire shape: every field the panel reads is present and round-trips, and an unknown
-/// field is rejected rather than silently dropped.
+/// 线上形状：面板读取的每个字段都存在且能往返，而未知
+/// 字段会被拒绝，而不是被静默丢弃。
 #[test]
 fn a_process_sample_serializes_with_every_wire_field() {
     let sample = sample_process();
@@ -129,8 +129,8 @@ fn a_process_sample_serializes_with_every_wire_field() {
     );
 }
 
-/// Two samples in one session: a percentage exists, it stays inside the machine's ceiling,
-/// and the cumulative CPU time only moves forward.
+/// 一次会话里取两个样本：百分比存在、始终不超过本机上限，
+/// 且累计 CPU 时间只会向前。
 #[test]
 fn two_samples_in_one_session_report_a_bounded_percentage() {
     if !sampling_supported() {
@@ -138,7 +138,7 @@ fn two_samples_in_one_session_report_a_bounded_percentage() {
     }
 
     let session = DiagnosticsSession::start();
-    // Burn CPU so the window has something to average, and let the window grow past 1 ms.
+    // 空转烧 CPU，好让窗口里有东西可平均，并让窗口长过 1 毫秒。
     let mut accumulator: u64 = 0;
     for index in 0..2_000_000u64 {
         accumulator = accumulator.wrapping_add(index.rotate_left(7));
@@ -171,7 +171,7 @@ fn two_samples_in_one_session_report_a_bounded_percentage() {
     );
 }
 
-/// The boundary the percentage formula must not cross: a zero-length window has no rate.
+/// 百分比公式不得越过的边界：长度为零的窗口没有速率。
 #[test]
 fn a_zero_length_window_yields_no_percentage_and_does_not_panic() {
     assert_eq!(cpu_percent_milli(0, 0), None);
@@ -183,7 +183,7 @@ fn a_zero_length_window_yields_no_percentage_and_does_not_panic() {
     assert_eq!(cpu_percent_milli(5, 1_000), Some("500".to_owned()));
     assert_eq!(cpu_percent_milli(1_000, 1_000), Some("100000".to_owned()));
 
-    // A session sampled immediately after `start` may still be inside the first millisecond;
+    // 在 `start` 之后立刻采样的会话可能仍在第一个毫秒之内；
     // that must produce `None` (or a real number), never a division panic.
     let session = DiagnosticsSession::start();
     let immediate = session.sample();
@@ -194,8 +194,8 @@ fn a_zero_length_window_yields_no_percentage_and_does_not_panic() {
     }
 }
 
-/// An error context as a real log line would carry it: a user profile, a model path, a
-/// credential and a `base_url` password. This is the input the redaction test protects.
+/// 一份真实日志行会携带的错误上下文：用户目录、模型路径、
+/// 凭据以及 `base_url` 密码。这就是脱敏测试所要保护的输入。
 fn leaky_context() -> String {
     concat!(
         r"failed to open C:\Users\alice_dev\AppData\Roaming\WorldCreation\logs\session.log: ",
@@ -207,8 +207,8 @@ fn leaky_context() -> String {
     .to_owned()
 }
 
-/// Control: without redaction the same text really does carry the user name and the drive
-/// paths, so the assertions below are not vacuous.
+/// 对照：不做脱敏时同一段文本确实带着用户名与盘
+/// 符路径，因此下面的断言不是空的。
 #[test]
 fn the_raw_context_would_leak_without_redaction() {
     let context = leaky_context();
@@ -230,7 +230,7 @@ fn the_raw_context_would_leak_without_redaction() {
     );
 }
 
-/// §4.3: no user name, no drive-letter path, no credential and no URL password may leave.
+/// §4.3：用户名、盘符路径、凭据与 URL 密码都不得外泄。
 #[test]
 fn redaction_removes_the_user_name_every_drive_path_and_every_credential() {
     let context = leaky_context();
@@ -279,8 +279,8 @@ fn redaction_removes_the_user_name_every_drive_path_and_every_credential() {
     );
 }
 
-/// Redaction is a one-way pass: a second pass over its own output must change nothing, or
-/// an export that redacts twice would corrupt the placeholders.
+/// 脱敏是单向的一遍：对自己的输出再做一遍必须什么都不改，否则
+/// 二次脱敏的导出会破坏占位符。
 #[test]
 fn redaction_is_idempotent_and_leaves_ordinary_text_alone() {
     let (once, _) = Redactor::new().redact(&leaky_context());
@@ -296,8 +296,8 @@ fn redaction_is_idempotent_and_leaves_ordinary_text_alone() {
     assert_eq!(report.applied, 0);
 }
 
-/// CAP-115: the ring exports the same stable code string the caller saw, and the rest of
-/// the entry is data the ring owns — an `ApiError`'s `details` never leaks into it.
+/// CAP-115：错误环导出的稳定错误码字符串与调用方看到的一致，而
+/// 条目其余部分属于错误环自己的数据——`ApiError` 的 `details` 绝不会泄漏进去。
 #[test]
 fn the_error_ring_exports_stable_codes_and_immutable_fields() {
     let _guard = lock_ring();
@@ -333,8 +333,8 @@ fn the_error_ring_exports_stable_codes_and_immutable_fields() {
     assert_eq!(keys, ["code", "correlation_id", "message", "source"]);
 }
 
-/// Adding a variant is allowed; renaming or re-casing one is not. This pins the ten wire
-/// strings the UI and the CLI match on.
+/// 允许新增变体；重命名或改动某个变体的大小写则不允许。这里钉住 UI 与 CLI 匹配的十个线上
+/// 字符串。
 #[test]
 fn every_error_code_keeps_its_wire_string() {
     let cases = [
@@ -368,8 +368,8 @@ fn every_error_code_keeps_its_wire_string() {
     }
 }
 
-/// The ring is bounded and its message is bounded, so a runaway error source cannot grow
-/// the diagnostic package without limit.
+/// 环有界，其消息也有界，因此失控的错误源无法
+/// 无限制地撑大诊断包。
 #[test]
 fn the_error_ring_evicts_the_oldest_and_truncates_long_messages() {
     let _guard = lock_ring();
@@ -409,7 +409,7 @@ fn the_error_ring_evicts_the_oldest_and_truncates_long_messages() {
     assert!(long.starts_with(&entry.message[..MAX_ERROR_MESSAGE_CHARS]));
 }
 
-/// No input shape may panic the error seam: the panel must survive a broken caller.
+/// 任何输入形状都不得让错误接缝 panic：面板必须在调用方出错时存活。
 #[test]
 fn bad_input_never_panics() {
     let _guard = lock_ring();
@@ -431,7 +431,7 @@ fn bad_input_never_panics() {
     assert!(serde_json::from_str::<ProcessSample>(r#"{"platform": 1}"#).is_err());
 }
 
-/// CAP-115: the panel reads counters as names and decimal strings — never as timings.
+/// CAP-115：面板把计数器读作名称与十进制字符串——绝不当作计时。
 #[test]
 fn counters_are_names_and_values_only() {
     let metrics = Metrics::new();

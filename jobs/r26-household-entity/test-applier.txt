@@ -1,0 +1,232 @@
+warning: unused variable: `ids`
+   --> crates\world-sim\src\birth.rs:819:28
+    |
+819 |         let (mut state, _, ids) = household_state(2);
+    |                            ^^^ help: if this is intentional, prefix it with an underscore: `_ids`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `world-sim` (lib test) generated 1 warning (run `cargo fix --lib -p world-sim --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.07s
+     Running unittests src\lib.rs (target\debug\deps\world_sim-486f1c4f1550b9d4.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 893 filtered out; finished in 0.00s
+
+     Running tests\agentfield.rs (target\debug\deps\agentfield-342db5b9e23207e2.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.00s
+
+     Running tests\applier_validation.rs (target\debug\deps\applier_validation-a016a5d67e343aa4.exe)
+
+running 4 tests
+test applier_refuses_a_repeated_identical_write_and_leaves_state_identical ... ok
+test applier_rejects_two_conflicting_writes_to_the_same_field ... ok
+test applier_rejects_a_tick_that_does_not_match ... ok
+test applier_validates_before_mutating ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests\charter.rs (target\debug\deps\charter-d146e90088d876c9.exe)
+
+running 1 test
+test the_applier_refuses_a_second_charter_of_the_same_place ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests\chronicle.rs (target\debug\deps\chronicle-6214011ceaeb1eef.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\cognition.rs (target\debug\deps\cognition-9394163bfe62905e.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 30 filtered out; finished in 0.00s
+
+     Running tests\customs.rs (target\debug\deps\customs-722582cb30436025.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\demography_calibration.rs (target\debug\deps\demography_calibration-254625feede185c0.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\determinism.rs (target\debug\deps\determinism-0ade3715c826b6ff.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests\economy.rs (target\debug\deps\economy-ad01f97b58caf909.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.00s
+
+     Running tests\events.rs (target\debug\deps\events-b85540005144b818.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests\exploration.rs (target\debug\deps\exploration-c1aa7a19f4bc1bfc.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\industry.rs (target\debug\deps\industry-d25ce01326928a4b.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\inflation.rs (target\debug\deps\inflation-36a16997a6d36e26.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests\information.rs (target\debug\deps\information-7d7f29b4990f7028.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\law.rs (target\debug\deps\law-0784e44859a2b85b.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests\military.rs (target\debug\deps\military-f7c10a5429c87ee7.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests\nature.rs (target\debug\deps\nature-81c2d2833b781ff0.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s
+
+     Running tests\politics.rs (target\debug\deps\politics-9baf6b001116532f.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+     Running tests\population.rs (target\debug\deps\population-50a5175b95d76b6a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.00s
+
+     Running tests\proposals.rs (target\debug\deps\proposals-c8713b0862d5690a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\rain_calibration.rs (target\debug\deps\rain_calibration-dafef8af306fff5a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests\rain_persistence.rs (target\debug\deps\rain_persistence-af84a8d1de86549a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests\rain_seasonality.rs (target\debug\deps\rain_seasonality-c817eab27b027344.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests\registry_validation.rs (target\debug\deps\registry_validation-6194e0cfa352aafc.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\religion.rs (target\debug\deps\religion-22ab3e207f4312ae.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\retention.rs (target\debug\deps\retention-c0818b91fc409f07.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 14 filtered out; finished in 0.00s
+
+     Running tests\scheduling.rs (target\debug\deps\scheduling-1c4bb0c3132fea80.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests\session_persistence.rs (target\debug\deps\session_persistence-27a17e8a554d5e30.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.00s
+
+     Running tests\social.rs (target\debug\deps\social-e391b8f665c85002.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.00s
+
+     Running tests\society.rs (target\debug\deps\society-365923633e67b532.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 20 filtered out; finished in 0.00s
+
+     Running tests\sports.rs (target\debug\deps\sports-4086f0813539627c.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\stage.rs (target\debug\deps\stage-bc6e18256abfdbdf.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\systems_load_bearing.rs (target\debug\deps\systems_load_bearing-0b98a0a286c3cf08.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests\tick_outcome.rs (target\debug\deps\tick_outcome-3e5570f3d076de24.exe)
+
+running 1 test
+test applier_rejects_a_bad_mutation_inside_a_change_set ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests\trade.rs (target\debug\deps\trade-ebe5077760bcc91d.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+

@@ -1,0 +1,6 @@
+worldctl: start population must be at least one person
+case=zero exit=2 world_exists=False
+worldctl: start population 100001 exceeds the materialise cap 100000; split it into batches instead of one materialise call
+case=over exit=2 world_exists=False
+worldctl: unknown region "not-a-region"; available regions: tropical_rainforest 1, ice_cap 2, tropical_monsoon 3, tropical_savanna 4, mediterranean 5, continental_dry 6, tundra 7
+case=unknown exit=2 world_exists=False

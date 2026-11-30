@@ -1,39 +1,39 @@
-//! The fate-anchor schedule: which being gets a story-level turning point, and when its grace
-//! runs out (CAP-024; the old `fateAnchorService`).
+//! 命运锚点时间表：哪个 being 会获得一个故事级转折点，以及它的宽限何时
+//! 到期（CAP-024；旧的 `fateAnchorService`）。
 //!
-//! # What the old service did
+//! # 旧服务做了什么
 //!
-//! It ran **once per world year**, not once per tick, and it kept its bookkeeping in a store
-//! (`fateAnchorsResolved`) rather than in the world. Each due anchor rolled
-//! `effectiveAnchorProbability`; a miss did **not** burn it — the anchor stayed inside its
-//! `ANCHOR_GRACE_YEARS = 3` grace and rolled again next year; a hit was recorded as resolved,
-//! as was an expiry, so nothing fired twice.
+//! 它**每世界年运行一次**，而不是每 tick 运行一次，并且把记账放在一个 store
+//! （`fateAnchorsResolved`）里，而不是放在世界里。每个到期的锚点都会掷
+//! `effectiveAnchorProbability`；未命中**不会**烧掉它——锚点仍留在其
+//! `ANCHOR_GRACE_YEARS = 3` 宽限期内，下一年再次掷；命中记为已解决，
+//! 到期也同样记录，因此不会有任何东西被触发两次。
 //!
-//! # How it works here
+//! # 这里如何运作
 //!
-//! The schedule is [data](#AnchorLedger) derived from three facts in the log:
+//! 时间表是从日志中的三项事实推导出的[数据](#AnchorLedger)：
 //!
-//! * `fate.anchor_due` — an anchor was selected for a being on a day, with a grace deadline;
-//! * `fate.anchor_resolved` — the anchor was paid off (the world changed around it);
-//! * `fate.anchor_missed` — the grace ran out and the anchor will never fire.
+//! * `fate.anchor_due` —— 某天为某个 being 选定了一个锚点，附带宽限截止日；
+//! * `fate.anchor_resolved` —— 锚点已兑现（世界围绕它发生了变化）；
+//! * `fate.anchor_missed` —— 宽限期耗尽，该锚点永远不会触发。
 //!
-//! Because selection, payoff and expiry are all facts, the ledger is a pure fold and the
-//! system that writes them is idempotent: it can run on every tick and still file each
-//! anchor exactly once, because the fold already knows what was filed.
+//! 因为选定、兑现与到期都是事实，账本是一次纯折叠，写入它们的
+//! 系统是幂等的：它可以每 tick 都运行，仍能每个锚点恰好归档一次，
+//! 因为折叠已经知道归档了什么。
 //!
-//! The one thing that is genuinely new, and the reason this is a kernel system rather than a
-//! service, is the **consumer**: [`crate::cognition::anchor_for`] lets a settled anchor
-//! override a being's instinct on the tick it applies to. The old service filed anchors into a
-//! text generator; here an anchor is a thing a being *does*.
+//! 真正全新的一点——也是它成为内核系统而非服务的理由——是
+//! **消费者**：[`crate::cognition::anchor_for`] 让一个已结算的锚点在适用它的那个 tick
+//! 覆盖 being 的本能。旧服务把锚点归档进文本生成器；这里锚点是 being *做* 的事情。
+//! 文本生成器；这里锚点是 being *做* 的事情。
 //!
-//! # What is dropped
+//! # 放弃了什么
 //!
-//! The old `classifyFateAnchor` mapped a hit onto one of four consequence classes and then
-//! reached into whatever engine owned the fact. Here the classification survives as
-//! [`AnchorCause`], and the consequence is the anchor's [`FateAnchor`] kind, which the
-//! cognition layer already knows how to turn into an intent. A `conflict` anchor that used to
-//! subtract trust from a pair of factions is, here, a [`AnchorCause::Conflict`] on a being:
-//! the trust bookkeeping lives in `crate::politics::diplomacy` and is not this layer's to
+//! 旧 `classifyFateAnchor` 把一次命中的映射到四种后果类别之一，然后
+//! 伸手改动拥有该事实的任意引擎。这里分类保留为
+//! [`AnchorCause`]，而后果就是锚点的 [`FateAnchor`] 种类，认知层
+//! 已经知道如何把它变成 intent。一个 `conflict` 锚点过去会从一对派系
+//! 扣除信任，这里则变成某 being 上的 [`AnchorCause::Conflict`]：信任记账位于
+//! `crate::politics::diplomacy`，不是本层该做的事。
 //! touch.
 
 use world_domain::{
@@ -48,53 +48,53 @@ use crate::system::{System, SystemContext};
 
 use super::{BP_SCALE, id_at, word4};
 
-/// The fact kind for "an anchor was selected for a being".
+/// “为某 being 选定了一个锚点”的事实种类。
 pub const EVENT_KIND_ANCHOR_DUE: &str = "fate.anchor_due";
 
-/// The fact kind for "the anchor was paid off".
+/// “该锚点已兑现”的事实种类。
 pub const EVENT_KIND_ANCHOR_RESOLVED: &str = "fate.anchor_resolved";
 
-/// The fact kind for "the grace ran out; this anchor will never fire".
+/// “宽限期已耗尽；该锚点永远不会触发”的事实种类。
 pub const EVENT_KIND_ANCHOR_MISSED: &str = "fate.anchor_missed";
 
-/// `fate.anchor_due` payload: subject(16) + kind(1) + cause(1) + day(4) + due_day(4)
-/// + grace_day(4) = 30 bytes.
+/// `fate.anchor_due` 的 payload：subject(16) + kind(1) + cause(1) + day(4) + due_day(4)
+/// + grace_day(4) = 30 字节。
 pub const ANCHOR_DUE_LEN: usize = 16 + 1 + 1 + 4 + 4 + 4;
 
-/// `fate.anchor_resolved` / `fate.anchor_missed` payload: subject(16) + kind(1)
-/// + resolved_day(4) = 21 bytes.
+/// `fate.anchor_resolved` / `fate.anchor_missed` 的 payload：subject(16) + kind(1)
+/// + resolved_day(4) = 21 字节。
 pub const ANCHOR_OUTCOME_LEN: usize = 16 + 1 + 4;
 
-/// How many years a missed anchor is allowed to keep rolling.
+/// 一个错过的锚点允许多少年继续掷。
 ///
-/// The old `ANCHOR_GRACE_YEARS = 3`: a story beat that has not landed in three years is not
-/// late, it is cancelled. Expiry is a fact, not a silence, so a reader can tell "this never
-/// happened" from "this was never offered".
+/// 旧 `ANCHOR_GRACE_YEARS = 3`：三年内未落地的故事节点不算迟到，
+/// 而是被取消。到期是一项事实，而不是沉默，因此读者能区分“从未发生”
+/// 与“从未被提供”。
 pub const ANCHOR_GRACE_YEARS: u32 = 3;
 
-/// The base chance an anchor becomes due in a given year, in basis points.
+/// 一个锚点在给定年份进入到期状态的基础概率，按基点。
 ///
-/// The old service called it `effectiveAnchorProbability`; here it is a constant, because a
-/// probability that depends on a hidden store cannot be replayed.
+/// 旧服务称之为 `effectiveAnchorProbability`；这里它是常量，因为
+/// 依赖隐藏 store 的概率无法回放。
 pub const ANCHOR_PROBABILITY_BP: i32 = 2_500;
 
-/// What kind of world change an anchor is waiting for (the old `classifyFateAnchor`).
+/// 一个锚点在等待什么样的世界变化（旧的 `classifyFateAnchor`）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AnchorCause {
-    /// A disaster the being survives.
+    /// 该 being 幸存下来的一场灾难。
     Disaster = 0,
-    /// A plague that reaches its door.
+    /// 一场波及自家的瘟疫。
     Plague = 1,
-    /// A move it did not choose.
+    /// 一次并非其选择的迁徙。
     Migration = 2,
-    /// A quarrel, a war, a feud.
+    /// 一场争吵、战争、宿怨。
     Conflict = 3,
-    /// A quiet year that still changed everything.
+    /// 平静的一年，却依然改变了一切。
     Turning = 4,
 }
 
 impl AnchorCause {
-    /// Every cause, in wire-code order.
+    /// 全部原因，按 wire 码顺序。
     pub const ALL: [Self; 5] = [
         Self::Disaster,
         Self::Plague,
@@ -103,7 +103,7 @@ impl AnchorCause {
         Self::Turning,
     ];
 
-    /// The stable wire code. Never reassign an existing number.
+    /// 稳定的 wire 码。永不复用已有编号。
     #[must_use]
     pub const fn code(self) -> u8 {
         match self {
@@ -115,7 +115,7 @@ impl AnchorCause {
         }
     }
 
-    /// Inverse of [`Self::code`].
+    /// [`Self::code`] 的逆运算。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -128,7 +128,7 @@ impl AnchorCause {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -140,9 +140,9 @@ impl AnchorCause {
         }
     }
 
-    /// The story beat this cause makes. The mapping is a product decision: a disaster makes a
-    /// doom anchor, a migration or a quarrel makes a turning point, and a quiet turning makes
-    /// a rise — the being walked out of it better than it walked in.
+    /// 该原因产生的故事节点。这一映射是产品决定：灾难产生一个
+    /// doom 锚点，迁徙或争吵产生转折点，平静的转折则产生
+    /// rise——该 being 从中走出来时比走进去时更好。
     #[must_use]
     pub const fn anchor_kind(self) -> AnchorKind {
         match self {
@@ -152,10 +152,10 @@ impl AnchorCause {
         }
     }
 
-    /// The stable label an anchor of this cause carries.
+    /// 该原因的锚点所带的稳定标签。
     ///
-    /// The label is `&'static str` because [`FateAnchor`] interns it: a label is a *name of a
-    /// kind of moment*, not prose. The prose lives in the narrative side channel.
+    /// 标签是 `&'static str`，因为 [`FateAnchor`] 会驻留它：标签是*某类时刻的名字*，
+    /// 不是散文。散文位于叙事侧信道。
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
@@ -168,17 +168,17 @@ impl AnchorCause {
     }
 }
 
-/// How many days the annual roll spans, as `days_per_year`'s fallback.
+/// 年度掷骰所跨的天数，作为 `days_per_year` 的回退值。
 ///
-/// Deliberately a fallback only: [`AnchorLedger::fold`] reads the real year length from the
-/// calendar. It exists so the pure functions stay callable without a state.
-pub const FALLBACK_DAYS_PER_YEAR: u32 = 360;
+/// 有意只作回退：[`AnchorLedger::fold`] 会从历法读取真实年长。
+/// 它存在是为了让纯函数在没有状态时仍可调用。
+pub const FALLBACK_DAYS_PER_YEAR: u32 = 365;
 
-/// The probability an anchor becomes due, given how many years of grace are left.
+/// 在剩余若干年宽限的情况下，锚点进入到期状态的概率。
 ///
-/// A being in its third year of grace is *more* likely to fire, not less: the old service
-/// kept a missed anchor alive precisely so the chance accumulates. This is the smallest
-/// honest version of that — with one year left the chance doubles.
+/// 处于宽限第三年的 being *更*可能触发，而不是更不可能：旧服务
+/// 正是让错过的锚点存活下来，以便概率累积。这是那条规则最俭省的
+/// 诚实版本——只剩一年时概率翻倍。
 #[must_use]
 pub fn effective_probability_bp(grace_years_left: u32) -> i32 {
     let base = ANCHOR_PROBABILITY_BP;
@@ -189,41 +189,41 @@ pub fn effective_probability_bp(grace_years_left: u32) -> i32 {
     (base + base * boost / i32::try_from(ANCHOR_GRACE_YEARS).unwrap_or(1)).min(BP_SCALE)
 }
 
-/// Whether an anchor due on `due_day` is still inside its grace on `day`.
+/// 在 `day` 当天，`due_day` 到期的锚点是否仍在其宽限期内。
 #[must_use]
 pub const fn is_due(due_day: u32, grace_day: u32, day: u32) -> bool {
     day >= due_day && day < grace_day
 }
 
-/// Whether the grace has run out.
+/// 宽限期是否已耗尽。
 #[must_use]
 pub const fn is_expired(grace_day: u32, day: u32) -> bool {
     day >= grace_day
 }
 
-/// An anchor the log says is waiting for its moment.
+/// 日志显示正在等待其时机的锚点。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AnchorRecord {
-    /// Whose story this is.
+    /// 这是谁的故事。
     pub subject: EntityId,
-    /// The story beat.
+    /// 故事节点。
     pub kind: AnchorKind,
-    /// What the beat is waiting for.
+    /// 该节点在等待什么。
     pub cause: AnchorCause,
-    /// The day it was selected.
+    /// 它被选定的日期。
     pub day: u32,
-    /// The first day it may fire.
+    /// 它最早可以触发的日期。
     pub due_day: u32,
-    /// The first day it can no longer fire.
+    /// 它最晚仍可触发的日期。
     pub grace_day: u32,
-    /// Whether the world paid it off.
+    /// 世界是否已兑现它。
     pub resolved: bool,
-    /// Whether the grace ran out first.
+    /// 宽限期是否先耗尽了。
     pub missed: bool,
 }
 
 impl AnchorRecord {
-    /// Creates a pending record, deriving the windows from the day and the calendar.
+    /// 创建一个待定记录，根据日期与历法推导各个窗口。
     #[must_use]
     pub fn new(subject: EntityId, cause: AnchorCause, day: u32, days_per_year: u32) -> Self {
         let year = days_per_year.max(1);
@@ -232,8 +232,8 @@ impl AnchorRecord {
             kind: cause.anchor_kind(),
             cause,
             day,
-            // Due the following year: the moment has to be *ahead* of the being, otherwise the
-            // anchor is a description of the present rather than a turn in the story.
+            // 下一年到期：该时刻必须*早于*该 being，否则
+            // 锚点就只是对当下的描述，而不是故事的一次转折。
             due_day: day.saturating_add(year),
             grace_day: day.saturating_add(year.saturating_mul(ANCHOR_GRACE_YEARS)),
             resolved: false,
@@ -241,22 +241,22 @@ impl AnchorRecord {
         }
     }
 
-    /// Whether this record may fire on `day`.
+    /// 该记录能否在 `day` 触发。
     #[must_use]
     pub const fn fires_on(&self, day: u32) -> bool {
         !self.resolved && !self.missed && is_due(self.due_day, self.grace_day, day)
     }
 
-    /// Whether the grace ran out by `day` without a resolution.
+    /// 到 `day` 时宽限期是否已耗尽且未获解决。
     ///
-    /// A record already marked `missed` is settled: the expiry fact is in the log, and asking
-    /// again would re-file it on every tick for the rest of the window.
+    /// 已标记为 `missed` 的记录即已结算：到期事实已在日志中，再次询问
+    /// 会在窗口剩余时间里的每个 tick 都重新归档它。
     #[must_use]
     pub const fn lapsed_on(&self, day: u32) -> bool {
         !self.resolved && !self.missed && is_expired(self.grace_day, day)
     }
 
-    /// How many years of grace are left on `day`.
+    /// 在 `day` 当天还剩多少年宽限。
     #[must_use]
     pub fn years_left(&self, day: u32, days_per_year: u32) -> u32 {
         let year = days_per_year.max(1);
@@ -265,39 +265,39 @@ impl AnchorRecord {
             .div_euclid(year)
     }
 
-    /// The anchor as the cognition layer wants it.
+    /// 认知层想要的那种锚点形式。
     #[must_use]
     pub const fn as_anchor(&self) -> FateAnchor {
         FateAnchor::new(self.subject, self.kind, self.cause.label())
     }
 }
 
-/// The folded anchor schedule.
+/// 折叠出的锚点时间表。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AnchorLedger {
     records: Vec<AnchorRecord>,
 }
 
 impl AnchorLedger {
-    /// Every record the log holds, oldest first.
+    /// 日志所持的每一条记录，最旧的在前。
     #[must_use]
     pub fn records(&self) -> &[AnchorRecord] {
         &self.records
     }
 
-    /// How many records the log holds.
+    /// 日志持有多少条记录。
     #[must_use]
     pub fn len(&self) -> usize {
         self.records.len()
     }
 
-    /// Whether the ledger is empty.
+    /// 账本是否为空。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.records.is_empty()
     }
 
-    /// The record for `subject` whose grace is still open, newest first.
+    /// `subject` 宽限期仍开放的记录，最新的在前。
     #[must_use]
     pub fn open_for(&self, subject: EntityId) -> Option<&AnchorRecord> {
         self.records
@@ -306,7 +306,7 @@ impl AnchorLedger {
             .find(|record| record.subject == subject && !record.resolved && !record.missed)
     }
 
-    /// Records that may fire on `day`.
+    /// 可能在 `day` 触发的记录。
     #[must_use]
     pub fn fireable_on(&self, day: u32) -> Vec<&AnchorRecord> {
         self.records
@@ -315,7 +315,7 @@ impl AnchorLedger {
             .collect()
     }
 
-    /// Records whose grace has run out by `day`.
+    /// 到 `day` 时宽限期已耗尽的记录。
     #[must_use]
     pub fn lapsed_on(&self, day: u32) -> Vec<&AnchorRecord> {
         self.records
@@ -324,7 +324,7 @@ impl AnchorLedger {
             .collect()
     }
 
-    /// Whether an anchor of `cause` was ever filed for `subject` since `day`.
+    /// 自 `day` 以来，是否曾为 `subject` 归档过 `cause` 的锚点。
     #[must_use]
     pub fn filed_for(&self, subject: EntityId, cause: AnchorCause, day: u32) -> bool {
         self.records
@@ -332,7 +332,7 @@ impl AnchorLedger {
             .any(|record| record.subject == subject && record.cause == cause && record.day >= day)
     }
 
-    /// Registers a record; a record already in the ledger is not duplicated.
+    /// 登记一条记录；已在账本中的记录不会被重复添加。
     pub fn register(&mut self, record: AnchorRecord) {
         if self.records.iter().any(|existing| {
             existing.subject == record.subject
@@ -344,7 +344,7 @@ impl AnchorLedger {
         self.records.push(record);
     }
 
-    /// Marks `subject`'s open record as resolved.
+    /// 把 `subject` 的开放记录标记为已解决。
     pub fn resolve(&mut self, subject: EntityId) {
         if let Some(record) = self
             .records
@@ -356,7 +356,7 @@ impl AnchorLedger {
         }
     }
 
-    /// Marks `subject`'s open record as missed.
+    /// 把 `subject` 的开放记录标记为错过。
     pub fn miss(&mut self, subject: EntityId) {
         if let Some(record) = self
             .records
@@ -368,13 +368,13 @@ impl AnchorLedger {
         }
     }
 
-    /// Folds the log at `now`.
+    /// 在 `now` 折叠日志。
     #[must_use]
     pub fn fold(state: &crate::state::WorldState, now: Tick) -> Self {
         let today = crate::culture::day_of(state, now);
         let floor = today.saturating_sub(super::ANCHOR_WINDOW_DAYS);
         let mut ledger = Self::default();
-        for event in &state.narrative.events {
+        for event in state.narrative.folded_events() {
             match AnchorFact::from_event(event) {
                 Some(AnchorFact::Due(record)) if record.day >= floor => ledger.register(record),
                 Some(AnchorFact::Resolved { subject, day }) if day >= floor => {
@@ -388,29 +388,29 @@ impl AnchorLedger {
     }
 }
 
-/// A decoded anchor fact.
+/// 解码后的锚点事实。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AnchorFact {
-    /// An anchor was selected.
+    /// 选定了一个锚点。
     Due(AnchorRecord),
-    /// The anchor was paid off.
+    /// 该锚点已兑现。
     Resolved {
-        /// Whose story.
+        /// 这是谁的故事。
         subject: EntityId,
-        /// When it paid off.
+        /// 何时兑现的。
         day: u32,
     },
-    /// The grace ran out.
+    /// 宽限期耗尽。
     Missed {
-        /// Whose story.
+        /// 这是谁的故事。
         subject: EntityId,
-        /// When the grace ran out.
+        /// 宽限期何时耗尽。
         day: u32,
     },
 }
 
 impl AnchorFact {
-    /// Decodes a fact out of a committed event.
+    /// 从一条已提交事件中解码出事实。
     #[must_use]
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         let kind = event.kind().as_str();
@@ -444,8 +444,8 @@ impl AnchorFact {
                 return None;
             }
             let subject = id_at(payload, 0)?;
-            // The kind byte is checked for validity even though the record already carries it:
-            // a fact whose beat cannot be decoded is a fact from a future schema.
+            // 种类字节即使记录已携带也要校验有效性：
+            // 一个其节点无法解码的事实来自未来的 schema。
             AnchorKind::from_code(payload[16])?;
             let day = u32::from_le_bytes(word4(payload, 17));
             return Some(if kind == EVENT_KIND_ANCHOR_RESOLVED {
@@ -458,7 +458,7 @@ impl AnchorFact {
     }
 }
 
-/// Encodes the `fate.anchor_due` payload.
+/// 编码 `fate.anchor_due` payload。
 #[must_use]
 pub fn due_payload(record: &AnchorRecord) -> Vec<u8> {
     let mut payload = Vec::with_capacity(ANCHOR_DUE_LEN);
@@ -471,7 +471,7 @@ pub fn due_payload(record: &AnchorRecord) -> Vec<u8> {
     payload
 }
 
-/// Encodes an outcome payload (`*_resolved` / `*_missed`).
+/// 编码结果 payload（`*_resolved` / `*_missed`）。
 #[must_use]
 pub fn outcome_payload(subject: EntityId, kind: AnchorKind, day: u32) -> Vec<u8> {
     let mut payload = Vec::with_capacity(ANCHOR_OUTCOME_LEN);
@@ -481,7 +481,7 @@ pub fn outcome_payload(subject: EntityId, kind: AnchorKind, day: u32) -> Vec<u8>
     payload
 }
 
-/// The label an anchor of `kind` carries, when the cause is not known.
+/// 在原因未知时，`kind` 的锚点所带的标签。
 #[must_use]
 pub const fn anchor_label(kind: AnchorKind) -> &'static str {
     match kind {
@@ -491,10 +491,10 @@ pub const fn anchor_label(kind: AnchorKind) -> &'static str {
     }
 }
 
-/// Classifies a committed event into the anchor cause it could resolve, if any.
+/// 把一条已提交事件归类为它可能解决的锚点原因（若有）。
 ///
-/// This is the modern form of the old `classifyFateAnchor`: it reads the kinds this kernel
-/// emits rather than a `disasterType` string on a bus event.
+/// 这是旧 `classifyFateAnchor` 的现代形式：它读取本内核
+/// 发出的事件种类，而不是总线事件上的 `disasterType` 字符串。
 #[must_use]
 pub fn classify_anchor(kind: &str) -> Option<AnchorCause> {
     match kind {
@@ -507,29 +507,29 @@ pub fn classify_anchor(kind: &str) -> Option<AnchorCause> {
     }
 }
 
-/// The kind qualification for `fate.anchor_due`.
+/// `fate.anchor_due` 的种类限定。
 ///
 /// # Errors
 ///
-/// Returns [`DomainError`] when [`EVENT_KIND_ANCHOR_DUE`] is not a valid kind literal.
+/// 当 [`EVENT_KIND_ANCHOR_DUE`] 不是合法种类字面量时返回 [`DomainError`]。
 pub fn due_kind() -> Result<KindId, DomainError> {
     KindId::new(EVENT_KIND_ANCHOR_DUE)
 }
 
-/// The fate-engine system: files anchors, resolves them, expires them (id 36).
+/// 命运引擎系统：归档锚点、解决它们、让它们到期（id 36）。
 pub const SYSTEM_ID: SystemId = SystemId::new(36);
 
-/// Cadence: the old service rolled once a year, and so does this — every tick, but only acting
-/// on the first tick of a world year.
+/// 节奏：旧服务一年掷一次，这里也一样——每 tick 都跑，但只在
+/// 世界年的第一个 tick 才真正行动。
 pub const CADENCE: Cadence = Cadence::EVERY_TICK;
 
-/// At most this many anchors are selected in one world year.
+/// 一个世界年内最多选定这么多锚点。
 pub const MAX_ANCHORS_PER_YEAR: usize = 8;
 
-/// What the fate engine declares it reads and writes.
+/// 命运引擎声明它读取和写入的内容。
 ///
-/// It reads `Society` because an anchor is only filed for a living being, and `Physical`
-/// because a being's region is where a disaster has to reach.
+/// 它读取 `Society`，因为锚点只为存活的 being 归档；也读取 `Physical`，
+/// 因为 bein 的区域是灾难必须抵达的地方。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -544,12 +544,12 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// The fate engine.
+/// 命运引擎。
 #[derive(Debug, Default)]
 pub struct FateSystem;
 
 impl FateSystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub fn new() -> Self {
         Self
@@ -567,11 +567,11 @@ impl System for FateSystem {
         if days_per_year == 0 {
             return Ok(());
         }
-        // A world with no region has nowhere for a fate to hang, so it is inert rather than
-        // broken — the same lesson JOB-0042 §5.2 paid for with a fault-injection window. The
-        // world id is not used as a fact subject: an anchor is that being's story, so every
-        // fact about it hangs off the being (see step 3 for the one place that used to hang
-        // them all off the world's first region).
+        // 没有区域的世界无处悬挂命运，因此它是惰性的而不是
+        // 坏掉的——JOB-0042 §5.2 用一次故障注入窗口换来的同一教训。世界 id
+        // 不被用作事实主体：锚点是那个 being 的故事，因此关于它的每项
+        // 事实都挂在 being 上（关于曾把它们全挂在世界首个区域的那一处，见第 3 步）。
+        // 它们全部挂在世界首个区域）。
         if crate::politics::world_subject(cx.state).is_none() {
             return Ok(());
         }
@@ -587,8 +587,8 @@ impl System for FateSystem {
             }
         };
 
-        // 1. Expire: a grace that has run out is a fact, so a reader can tell "never fired"
-        //    from "never offered".
+        // 1. 到期：已耗尽的宽限期是一项事实，因此读者能区分“从未触发”
+        //    与“从未被提供”。
         for record in ledger.lapsed_on(today) {
             out.push(Mutation::AppendEvent {
                 draft: EventDraft::new(
@@ -612,9 +612,9 @@ impl System for FateSystem {
             });
         }
 
-        // 2. Resolve: an open anchor whose cause arrived this tick is paid off. An anchor does
-        //    not pay off before its moment: `due_day` is what makes it a turn in the story
-        //    rather than a description of the present.
+        // 2. 解决：一个原因此 tick 到达的开放锚点得到兑现。锚点
+        //    不会在其时刻之前兑现：`due_day` 正是让它成为故事中的转折，
+        //    而不是对当下的描述。
         for record in &ledger.records {
             if !record.fires_on(today) {
                 continue;
@@ -623,8 +623,8 @@ impl System for FateSystem {
                 continue;
             };
             if !being.alive {
-                // A dead being's story is settled by its death; the anchor is resolved by
-                // `being.died` on the tick it lands, not here.
+                // 已死亡 being 的故事由其死亡了结；该锚点由落地那个 tick 的
+                // `being.died` 解决，而不是在这里。
                 continue;
             }
             let reached = cx.events.iter().any(|event| {
@@ -656,14 +656,14 @@ impl System for FateSystem {
             });
         }
 
-        // 3. Select: on the first tick of the first day of a world year, file new anchors for
-        //    beings that have none open. The old service rolled a probability per anchor; here
-        //    the roll is one draw per year against the same constant.
+        // 3. 选定：在世界年第一天第一个 tick，为尚无开放锚点的
+        //    being 归档新锚点。旧服务对每个锚点各掷一次概率；这里
+        //    掷骰是每年一次，对着同一常量。
         //
-        //    `day_of_year == 0` alone is true for all twenty-four ticks of the first day, and a
-        //    cap of eight checked per tick would file eight more anchors on every one of those
-        //    ticks: the cap has to bound the *year*, so the day boundary is the gate. A world
-        //    of twenty beings filed twenty anchors before this gate existed.
+        //    单看 `day_of_year == 0` 在第一天全部二十四个 tick 都为真，而每 tick
+        //    检查一次的上限八会在这些 tick 的每一个再归档八个锚点：上限必须约束
+        //    *一年*，因此日边界才是门。在该门存在之前，一个只有二十个
+        //    being 的世界归档了二十个锚点。
         if crate::culture::day_of_year(cx.state, now) != 0
             || !crate::tick::is_first_tick_of_day(cx.state, now)
         {
@@ -681,14 +681,14 @@ impl System for FateSystem {
             if ledger.filed_for(being.id, AnchorCause::Turning, today) {
                 continue;
             }
-            // The cause is what the world is doing to this being, not what the being wants:
-            // a being in a region whose weather is extreme gets a disaster anchor, one whose
-            // region is emptying gets a migration anchor, and everyone else gets a quiet turn.
+            // 原因是世界对这个 being 做了什么，而不是该 being 想要什么：
+            // 身处天气极端区域的 being 获得灾难锚点，其区域正在清空的
+            // 获得迁徙锚点，其余所有人获得平静转折。
             let cause = cause_for(cx.state, being.location, cx.events);
             candidates.push((being.id, cause));
         }
-        // Deterministic order and a cap: the roll must not depend on map iteration order and
-        // one year may not file an anchor for every being in the world.
+        // 确定性的顺序与上限：掷骰不得依赖映射遍历顺序，
+        // 而且一年不得为世界里的每个 being 都归档一个锚点。
         candidates.sort_by_key(|(id, _)| id.raw());
         for (id, cause) in candidates {
             if selected >= MAX_ANCHORS_PER_YEAR {
@@ -712,17 +712,17 @@ impl System for FateSystem {
                 draft: EventDraft::new(due_kind_id.clone(), EventActor::System(SYSTEM_ID), id)
                     .with_payload(Payload::new(due_payload(&record))),
             });
-            // One anchor a being, one anchor a year per cause: the fold cannot see this
-            // change set yet, so the local budget is what stops a double filing.
+            // 一个 being 一个锚点，每个原因每年一个锚点：折叠还看不到这个
+            // 变更集，因此阻止重复归档的是本地预算。
             selected += 1;
-            // The record is also written into the world's anchor map so the cognition layer
-            // can act on it. This is the one write that is not a fact: `Narrative.anchors`
-            // exists for exactly this (see `docs/05` §7.3).
+            // 该记录也会写入世界的锚点映射，以便认知层
+            // 能对它行动。这是唯一一次非事实写入：`Narrative.anchors`
+            // 正是为此存在（见 `docs/05` §7.3）。
             //
-            // The tick is the *next* one, not this one. `DecideLocal` runs before
-            // `ResolveDomains`, so every being has already decided by the time this system
-            // writes: an anchor keyed at `now` would land in a slot no decision ever reads,
-            // and would be a fact permanently invisible to its only consumer.
+            // 该 tick 是*下一个*，而不是这一个。`DecideLocal` 在
+            // `ResolveDomains` 之前运行，因此到本系统写入时每个 being 都已决策：
+            // 一个以 `now` 为键的锚点会落在没有任何决策读取的槽位，
+            // 成为其唯一消费者永远看不见的事实。
             out.push(Mutation::TakeAnchor {
                 being: id,
                 anchor: record.as_anchor(),
@@ -733,7 +733,7 @@ impl System for FateSystem {
     }
 }
 
-/// What cause a being's own region suggests, falling back to a quiet turn.
+/// being 自身区域提示什么原因，回退为平静转折。
 fn cause_for(
     state: &crate::state::WorldState,
     location: EntityId,
@@ -810,8 +810,8 @@ mod tests {
 
     #[test]
     fn a_failed_roll_stays_alive_because_the_grace_keeps_it_rolling() {
-        // The old rule is the reason `is_due` is a window and not a single day: the anchor
-        // rolls again next year as long as the grace holds.
+        // 旧规则正是 `is_due` 是窗口而非单日的理由：锚点
+        // 在宽限期保持期间每年再掷一次。
         let record = AnchorRecord::new(being(1), AnchorCause::Plague, 0, 360);
         for day in [360_u32, 720, 1_079] {
             assert!(record.fires_on(day), "a rolled-again anchor is still due");
@@ -879,12 +879,12 @@ mod tests {
     fn a_fact_with_an_impossible_window_is_refused() {
         let record = AnchorRecord::new(being(7), AnchorCause::Plague, 40, 360);
         let mut payload = due_payload(&record);
-        // due_day <= day: not a future moment at all.
+        // due_day <= day：根本不是未来时刻。
         payload[22..26].copy_from_slice(&record.day.to_le_bytes());
         let event = envelope(EVENT_KIND_ANCHOR_DUE, region(), payload);
         assert_eq!(AnchorFact::from_event(&event), None);
 
-        // An unknown story beat is refused, so a future schema cannot be read as this one.
+        // 未知的故事节点被拒绝，因此未来 schema 无法被当作本 schema 读取。
         let mut bytes = due_payload(&record);
         bytes[16] = 9;
         assert_eq!(
@@ -964,8 +964,8 @@ mod tests {
         assert_eq!(META.writes, &[StateLens::Narrative]);
         assert_eq!(META.stage, Stage::ResolveDomains);
         assert_eq!(META.id.get(), 36);
-        // `parallel_safe` is a `const` field, so clippy can fold the assertion at compile time;
-        // stating it in a const block keeps the declaration pinned without a runtime assert.
+        // `parallel_safe` 是 `const` 字段，因此 clippy 能在编译期折叠该断言；
+        // 在 const 块中声明它可让声明保持钉住，而无需运行时断言。
         const { assert!(!META.parallel_safe) };
     }
 }

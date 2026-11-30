@@ -1,8 +1,8 @@
-//! Contract tests for the military read model.
+//! 军事读模型的契约测试。
 //!
 //! The military layers fold straight from a [`WorldState`] (`WarLedger::fold`, `RankLedger::fold`,
 //! and `SiegeLedger::fold` over the wars), so these tests build a real state with factions in it
-//! and commit facts through the layer's own `to_payload`.
+//! 并通过这一层自己的 `to_payload` 提交事实。
 
 use app_api::views::military::military_view;
 use world_domain::{
@@ -75,8 +75,8 @@ fn three_powers() -> WorldState {
             alive: true,
         },
     );
-    // Two known technologies put the equipment level at 2, so the bonus is checkable rather than
-    // "whatever the default happens to be".
+    // 两项已知技术把装备等级定在 2，所以加成是可核对的，而不是
+    // “默认值碰巧是多少就是多少”。
     state.civilization.discovered.insert(TechNode::Fire);
     state.civilization.discovered.insert(TechNode::Agriculture);
     state
@@ -173,7 +173,7 @@ fn a_synthetic_log_folds_wars_battles_peaces_ranks_and_sieges() {
     assert_eq!(view.coverage.facts_decoded, expected);
     assert_eq!(view.coverage.verdict(), "complete");
 
-    // The peace on the second pair removed that war, so exactly one war is still standing.
+    // 第二对上的和约移除了那场战争，所以恰好只剩一场战争。
     assert_eq!(view.wars.len(), 1);
     assert_eq!(view.wars[0].first, faction(1).to_base32());
     assert_eq!(view.wars[0].second, faction(2).to_base32());
@@ -212,8 +212,8 @@ fn a_synthetic_log_folds_wars_battles_peaces_ranks_and_sieges() {
     );
     assert_eq!(view.ranks[0].cause, RankCause::Merit.as_str());
 
-    // The siege is derived from the battle rather than logged, which is why it has no kind of its
-    // own in the coverage table.
+    // 围城是从战斗推导出来的，而不是记进日志的，这就是它在覆盖表里没有
+    // 自己 kind 的原因。
     assert_eq!(view.siege_count, 1);
     assert_eq!(view.sieges.len(), 1);
     assert_eq!(view.sieges_taken, 1);
@@ -316,7 +316,7 @@ fn a_payload_that_decodes_to_an_invalid_record_is_reported() {
         ),
     );
     // Rung 0 is below the crate's `1..=RANK_MAX` range, so the record does not decode even though
-    // the payload has the right length.
+    // payload 长度正确。
     commit(
         &mut state,
         envelope(

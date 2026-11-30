@@ -1,0 +1,9 @@
+   Compiling app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.78s
+     Running unittests src\lib.rs (target\debug\deps\app_api-6a3a10b83b4adb3b.exe)
+
+running 1 test
+test workspace::tests::advance_world_records_submitted_commands_after_the_save ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 343 filtered out; finished in 0.06s
+

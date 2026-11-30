@@ -32,6 +32,7 @@ worldctl = { path = "../../tools/dev/worldctl" }
 # `world-sim` directly is what lets the gate name the type instead of going through a re-export
 # that may not exist.
 world-sim = { path = "../../crates/world-sim" }
+world-domain = { path = "../../crates/world-domain" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

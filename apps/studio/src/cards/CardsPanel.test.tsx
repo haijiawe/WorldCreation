@@ -1,17 +1,17 @@
 /**
- * The card panel as a whole (JOB-0027, CAP-079).
+ * 整个卡片面板（JOB-0027，CAP-079）。
  *
- * This is the test that answers the job's actual acceptance question: is the card text
- * **visible on the page**? Each test mounts the real panel over a stub client and asserts
- * on what a reader sees, in the five states the studio's pages share:
+ * 这组测试回答的是本 job 真正的验收问题：卡片文本
+ * **在页面上**是否可见？每个测试都把真实面板挂在桩 client 之上，并断言
+ * 读者实际看到的内容，覆盖 studio 各页面共有的五种状态：
  *
- *   loading / empty / ready / error / backpressure
+ *   加载 / 空 / 就绪 / 错误 / 背压
  *
- * The empty state is a claim ("this world has no cards") and the error state is a different
- * claim ("the cards could not be read"); the panel must never let one look like the other,
- * which is why both are pinned by test id and by copy.
+ * 空状态是一种断言（“这个世界没有卡片”），错误状态则是另一种
+ * 断言（“卡片读不出来”）；面板绝不能让两者看起来一样，
+ * 这正是两者都用 test id 和文案钉住的原因。
  *
- * No Tauri bridge and no filesystem: the client is injected.
+ * 不接 Tauri 桥，也不碰文件系统：client 是注入的。
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -73,13 +73,13 @@ function view(): CharacterCardView {
   };
 }
 
-/** A client whose list read never answers, so the loading state is observable. */
+/** 一个列表读取永不回答的客户端，好让加载状态可被观察。 */
 /**
- * The panel under test never creates a card, so its mocks refuse that call loudly.
+ * 被测面板从不创建卡片，所以它的 mock 会大声拒绝该调用。
  *
- * This exists because widening `CardsClient` with `createCard` broke five hand-written mocks at
- * once. A panel test that silently answered the create path would hide a wiring change, and a
- * panel that started creating cards should fail a test on purpose rather than by omission.
+ * 之所以有这段，是因为给 `CardsClient` 加上 `createCard` 时一口气弄坏了五个手写 mock。
+ * 对 create 路径默默应答的面板测试会掩盖接线改动，而
+ * 一个开始创建卡片的面板应当故意让测试失败，而不是靠遗漏来暴露。
  */
 function notUsedByCardsPanel(): Pick<CardsClient, 'createCard' | 'exportCard' | 'importCard'> {
   const refuse = (name: string) => () => {
@@ -140,7 +140,7 @@ describe('CardsPanel / the five states', () => {
     await waitFor(() => expect(screen.getByTestId('cards-empty')).toBeTruthy());
     expect(screen.getByTestId('cards-empty').textContent).toContain(CARDS_EMPTY_TEXT);
     expect(CARDS_EMPTY_TEXT).toBe('这个世界还没有角色卡');
-    // An empty list is not an error card and not a broken row.
+    // 空列表不是错误卡，也不是坏行。
     expect(screen.queryByTestId('cards-error')).toBeNull();
     expect(screen.queryByTestId('cards-rows')).toBeNull();
   });
@@ -156,13 +156,13 @@ describe('CardsPanel / the five states', () => {
     await waitFor(() => expect(screen.getByTestId('cards-list')).toBeTruthy());
     expect(screen.getByTestId('cards-list-summary').textContent).toContain('1 张角色卡');
 
-    // The detail view starts empty: nothing is shown before the reader asks for it.
+    // 详情视图初始为空：读者索取之前什么都不显示。
     expect(screen.getByTestId('cards-detail-idle')).toBeTruthy();
     expect(screen.queryByTestId('card-detail-description')).toBeNull();
 
     screen.getByTestId(`cards-select-${CARD_A}`).click();
 
-    // The whole point of the job: the card's own text is now on the page, verbatim.
+    // 本 job 的全部要点：卡片自己的文本现在逐字出现在页面上。
     await waitFor(() => expect(screen.getByTestId('card-detail-description')).toBeTruthy());
     expect(screen.getByTestId('card-detail-description').textContent).toBe(DESCRIPTION);
     expect(screen.getByTestId('card-detail-name').textContent).toBe('Ilya');
@@ -241,7 +241,7 @@ describe('CardsPanel / the scope note', () => {
     expect(note.textContent).toContain('不参与模拟、不进存档');
 
     await waitFor(() => expect(screen.getByTestId('cards-empty')).toBeTruthy());
-    // Still there while empty: the sentence is about what a card *is*, not about rows.
+    // 空着时仍在那儿：这句话说的是卡片*是什么*，而不是关于行。
     expect(screen.getByTestId('cards-scope-note').textContent).toContain(
       '卡片是导出物，不是世界状态。',
     );
@@ -275,8 +275,8 @@ describe('CardsPanel / a broken card inside an otherwise readable list', () => {
   });
 
   it('renders a detail read failure with the not-found reason, not an empty card', async () => {
-    // The list says the card exists but the detail read refuses: the card vanished between
-    // the two reads, which is possible because they are two separate commands.
+    // 列表说卡片存在，但详情读取拒绝：卡片在两次读取之间
+    // 消失了，这之所以可能，是因为它们是两个独立的命令。
     render(<CardsPanel client={clientWithList([summary()])} worldId={WORLD_ID} />);
 
     await waitFor(() => expect(screen.getByTestId('cards-list')).toBeTruthy());
@@ -289,12 +289,12 @@ describe('CardsPanel / a broken card inside an otherwise readable list', () => {
 });
 
 /**
- * A client that can read the list and the detail *and* write a card, so the forge flow can be
- * followed from the panel rather than only inside `CardEditForm`.
+ * 一个既能读列表与详情、*又*能写卡片的 client，好让 forge 流程能从面板走完，
+ * 而不只是在 `CardEditForm` 里走完。
  *
- * Not built by spreading `notUsedByCardsPanel()`: that helper's `createCard` throws on purpose, and
- * an override spread on top of it is exactly the shape that stops recording if the order is wrong.
- * This is a whole client literal, and the draft is recorded before the scripted host answers.
+ * 它不是靠展开 `notUsedByCardsPanel()` 拼出来的：那个辅助函数的 `createCard` 故意 throw，
+ * 而在它之上再展开一个 override，正是顺序一错就停止记录的那种形状。
+ * 这是一个完整的 client 字面量，draft 在脚本化的 host 作答之前就已记录。
  */
 function clientThatWrites(create: (options: CreateCardOptions) => Promise<CharacterCardReport>): {
   readonly client: CardsClient;
@@ -353,12 +353,12 @@ describe('CardsPanel / editing and deleting a card', () => {
 
     await waitFor(() => expect(screen.getByTestId('cards-admin')).toBeTruthy());
 
-    // The panel does not pretend there is an in-place edit: it says what the operation really is.
+    // 面板不假装有原地编辑：它说明这个操作究竟是什么。
     const note = screen.getByTestId('cards-admin-note').textContent ?? '';
     expect(note).toContain('没有就地编辑');
     expect(note).toContain('旧卡留在原处');
 
-    // Nothing is loaded yet, so there is nothing to forge from — and the panel says why.
+    // 尚未加载任何东西，所以没有可伪造的来源——面板也说明了原因。
     expect((screen.getByTestId('cards-forge-start') as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByTestId('cards-forge-hint').textContent).toContain('选一张能读出来的卡');
   });
@@ -379,7 +379,7 @@ describe('CardsPanel / editing and deleting a card', () => {
     expect((screen.getByTestId('card-edit-description') as HTMLTextAreaElement).value).toBe(
       DESCRIPTION,
     );
-    // The seeded form names the card it came from, before anything is written.
+    // 播种表单在写入任何东西之前先指明它来自哪张卡片。
     expect(screen.getByTestId('card-edit-source-id').textContent).toBe(CARD_A);
   });
 
@@ -413,16 +413,16 @@ describe('CardsPanel / editing and deleting a card', () => {
 
     await waitFor(() => expect(screen.getByTestId('card-edit-done')).toBeTruthy());
 
-    // One write, through the panel's client, from the seeded card with the edited text.
+    // 一次写入，经由面板的客户端，来自带已编辑文本的播种卡片。
     expect(scripted.drafts).toHaveLength(1);
     expect(scripted.drafts[0].name).toBe('Ilya');
     expect(scripted.drafts[0].description).toBe('One who maps the coast, and the river too.');
 
-    // The two ids are on the page together: that is what explains the second card.
+    // 两个 id 一起出现在页面上：这就是第二张卡片的解释。
     expect(screen.getByTestId('card-edit-old-id').textContent).toBe(CARD_A);
     expect(screen.getByTestId('card-edit-new-id').textContent).toBe('B'.repeat(32));
 
-    // The list is re-read from the host rather than patched locally: the panel never invents a row.
+    // 列表是从宿主重新读取而不是本地打补丁：面板从不凭空造出一行。
     await waitFor(() => expect(scripted.reads()).toBeGreaterThan(1));
   });
 

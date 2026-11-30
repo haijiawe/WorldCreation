@@ -1,0 +1,32 @@
+pwsh -NoProfile -File tests/population/run.ps1; exit $LASTEXITCODE
+   Compiling world-domain v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-domain)
+   Compiling fate-engine v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\fate-engine)
+   Compiling world-store v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-store)
+   Compiling world-content v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-content)
+   Compiling world-hydro v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-hydro)
+   Compiling agent-runtime v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\agent-runtime)
+   Compiling world-ai v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-ai)
+   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+   Compiling world-gen v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-gen)
+   Compiling app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
+warning: unused imports: `DecisionLogError` and `DecisionLog`
+  --> E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\command.rs:21:31
+   |
+21 | use world_store::{CommandLog, DecisionLog, DecisionLogError, InputLogError};
+   |                               ^^^^^^^^^^^  ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling worldctl v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl)
+   Compiling population-baseline v0.0.0 (E:\GitHub\我的项目\WorldCreation-main\tests\population)
+warning: `app-api` (lib) generated 1 warning (run `cargo fix --lib -p app-api` to apply 1 suggestion)
+    Finished `test` profile [optimized + debuginfo] target(s) in 42.37s
+     Running unittests src\lib.rs (.tmp\target-population\debug\deps\population_baseline-cb5c838d28526f98.exe)
+     Running tests\baseline.rs (.tmp\target-population\debug\deps\baseline-6bbaaf2cf87fab5f.exe)
+     Running tests\budget.rs (.tmp\target-population\debug\deps\budget-afb74ed5f299c384.exe)
+     Running tests\coverage.rs (.tmp\target-population\debug\deps\coverage-b8f43980d7642c26.exe)
+     Running tests\migration.rs (.tmp\target-population\debug\deps\migration-531339e65da21802.exe)
+     Running tests\money.rs (.tmp\target-population\debug\deps\money-20b2f2c0fb611c0a.exe)
+     Running tests\movement.rs (.tmp\target-population\debug\deps\movement-ce72c293cb5f1e5a.exe)
+     Running tests\stages.rs (.tmp\target-population\debug\deps\stages-5974f0cef23fdd25.exe)
+   Doc-tests population_baseline

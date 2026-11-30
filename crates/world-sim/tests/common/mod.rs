@@ -1,13 +1,13 @@
-//! Shared fixture for the world-sim integration tests.
+//! 世界-sim 集成测试的共享夹具。
 //!
 //! One small but *active* world: two regions, four locations, two species and six beings.
-//! The numbers are chosen so that every batch-1 system has something to do within a few
-//! ticks — some beings are starving next to food, some are starving next to nothing, some
-//! are already full — which is what makes the "remove one system, the hash changes" test
+//! 这些数值的选择，使每个 batch-1 系统在几个 tick 内都有事可做——
+//! 一些 being 就在食物旁挨饿，一些在什么都没有的地方挨饿，一些
+//! 已经吃饱——正是这一点让「去掉一个系统，哈希就变」的测试
 //! meaningful.
 //!
 //! The clock is the crate default (24 ticks per day, one tick per hour), so a local day
-//! boundary falls on every tick that is a multiple of 24.
+//! 边界落在每个 24 的倍数 tick 上。
 
 #![allow(dead_code)]
 
@@ -25,10 +25,10 @@ use world_sim::systems::{
 };
 use world_sim::{SystemRegistry, WorldState};
 
-/// Number of beings in the fixture world.
+/// 夹具世界中的 being 数量。
 pub const BEING_COUNT: usize = 6;
 
-/// The identifiers the fixture builds, in a stable order.
+/// 夹具构建的标识符，按稳定顺序排列。
 pub fn entity(kind: EntityKind, counter: u128) -> EntityId {
     EntityId::from_parts(kind, counter).expect("fixture entity id is valid")
 }
@@ -43,7 +43,7 @@ pub fn region_south() -> EntityId {
     entity(EntityKind::Region, 2)
 }
 
-/// Locations in build order: three hold food at the start, two are empty.
+/// 按构建顺序排列的 location：起始时三个有食物，两个为空。
 pub fn locations() -> [EntityId; 4] {
     [
         entity(EntityKind::Location, 1),
@@ -53,7 +53,7 @@ pub fn locations() -> [EntityId; 4] {
     ]
 }
 
-/// Beings in build order.
+/// 按构建顺序排列的 being。
 pub fn beings() -> [EntityId; BEING_COUNT] {
     [
         entity(EntityKind::Being, 1),
@@ -65,15 +65,15 @@ pub fn beings() -> [EntityId; BEING_COUNT] {
     ]
 }
 
-/// The being at `index` of [`beings`].
+/// [`beings`] 中下标为 `index` 的 being。
 ///
-/// Panics when the index is past [`BEING_COUNT`]: the fixture's shape is part of the test
-/// premise, so a bad index is a broken test rather than a world state to handle.
+/// 下标超过 [`BEING_COUNT`] 时 panic：夹具的形状是测试前提的一部分，
+/// 因此错误的下标意味着测试本身坏了，而不是要处理的世界状态。
 pub fn being_id(index: usize) -> EntityId {
     beings()[index]
 }
 
-/// Builds the fixture world at `Tick::ZERO` for the given world seed.
+/// 为给定的世界种子，在 `Tick::ZERO` 构建夹具世界。
 pub fn sample_state(world_seed: u64) -> WorldState {
     let world_id = WorldId::from_bytes([
         (world_seed & 0xff) as u8,
@@ -214,10 +214,10 @@ pub fn sample_state(world_seed: u64) -> WorldState {
     .collect();
 
     // An intent is explicit input now (`world_domain::BeingIntent`), defaulting to `Idle` inside
-    // `Society::intent_of`. The fixture gives every being `Move`, which is exactly the behaviour
-    // this world was designed around: a hungry being in an empty location walks to food. A
-    // fixture of `Idle` beings would make the movement system a no-op and the load-bearing test
-    // meaningless, so the intent is part of the fixture on purpose.
+    // `Society::intent_of`。夹具把每个 being 都设为 `Move`，这恰是
+    // 这个世界所围绕设计的行为：空 location 里饥饿的 being 会走向食物。一个
+    // 全为 `Idle` 的 being 夹具会让移动系统变成空操作，使那个承重测试
+    // 失去意义，因此 intent 是刻意放进夹具的。
     state.society.intents = beings()
         .into_iter()
         .map(|being| (being, BeingIntent::Move))
@@ -247,7 +247,7 @@ fn being(
     }
 }
 
-/// All six batch-1 systems, in registration order.
+/// 全部六个 batch-1 系统，按注册顺序。
 pub fn all_systems() -> Vec<Box<dyn world_sim::System>> {
     vec![
         Box::new(CalendarSystem::new()),
@@ -259,12 +259,12 @@ pub fn all_systems() -> Vec<Box<dyn world_sim::System>> {
     ]
 }
 
-/// The full registry.
+/// 完整的 registry。
 pub fn registry() -> SystemRegistry {
     SystemRegistry::new(all_systems()).expect("the batch-1 system set is valid")
 }
 
-/// The registry without the system owning `id`.
+/// 去掉拥有 `id` 的那个系统后的 registry。
 pub fn registry_without(id: world_domain::SystemId) -> SystemRegistry {
     let systems: Vec<Box<dyn world_sim::System>> = all_systems()
         .into_iter()
@@ -273,14 +273,14 @@ pub fn registry_without(id: world_domain::SystemId) -> SystemRegistry {
     SystemRegistry::new(systems).expect("the reduced registry is valid")
 }
 
-/// Advances the world `ticks` times, panicking on the first failure.
+/// 把世界推进 `ticks` 次，首次失败即 panic。
 pub fn run_ticks(state: &mut WorldState, registry: &SystemRegistry, ticks: u32) {
     for _ in 0..ticks {
         world_sim::advance_once(state, registry).expect("a tick succeeds");
     }
 }
 
-/// Reads the hunger of `id`, panicking when the being is missing.
+/// 读取 `id` 的饥饿度，being 不存在时 panic。
 pub fn hunger(state: &WorldState, id: EntityId) -> i32 {
     state
         .society
@@ -291,7 +291,7 @@ pub fn hunger(state: &WorldState, id: EntityId) -> i32 {
         .get()
 }
 
-/// Reads the food stock of a location.
+/// 读取一个 location 的食物存量。
 pub fn food(state: &WorldState, id: EntityId) -> i64 {
     state
         .physical
@@ -302,7 +302,7 @@ pub fn food(state: &WorldState, id: EntityId) -> i64 {
         .get()
 }
 
-/// Reads the location of a being.
+/// 读取一个 being 所在的 location。
 pub fn location_of(state: &WorldState, id: EntityId) -> EntityId {
     state
         .society
@@ -312,13 +312,13 @@ pub fn location_of(state: &WorldState, id: EntityId) -> EntityId {
         .location
 }
 
-/// A shared, ordered record of which systems ran.
+/// 一份共享的、有序的记录，记载哪些系统运行过。
 pub type CallLog = std::rc::Rc<std::cell::RefCell<Vec<String>>>;
 
-/// A test system that only records that it ran.
+/// 一个只记录自己运行过的测试系统。
 ///
-/// `System::run` takes `&self`, so the log has to live behind shared interior mutability.
-/// Nothing in this type is used by the library; it exists to prove ordering.
+/// `System::run` 接收 `&self`，因此日志必须藏在共享的内部可变性之后。
+/// 这个类型里的任何东西都不被库使用；它存在只为证明顺序。
 pub struct RecorderSystem {
     meta: world_domain::SystemMetaDescriptor,
     label: &'static str,
@@ -326,12 +326,12 @@ pub struct RecorderSystem {
 }
 
 impl RecorderSystem {
-    /// Creates a recorder with its own fresh log.
+    /// 创建一个带自己新日志的记录器。
     pub fn new(id: world_domain::SystemId, stage: Stage, label: &'static str) -> Self {
         Self::with_log(id, stage, label, CallLog::default())
     }
 
-    /// Creates a recorder that appends to an existing log.
+    /// 创建一个向已有日志追加的记录器。
     pub fn with_log(
         id: world_domain::SystemId,
         stage: Stage,
@@ -353,7 +353,7 @@ impl RecorderSystem {
         }
     }
 
-    /// Returns the log this system writes to.
+    /// 返回该系统写入的日志。
     pub fn log(&self) -> CallLog {
         CallLog::clone(&self.log)
     }
@@ -374,21 +374,21 @@ impl world_sim::System for RecorderSystem {
     }
 }
 
-/// A test system with a fixed descriptor that never changes anything.
+/// 一个带有固定描述符、从不改变任何东西的测试系统。
 pub struct FixedSystem {
     meta: world_domain::SystemMetaDescriptor,
 }
 
 impl FixedSystem {
-    /// Wraps an arbitrary descriptor, however invalid.
+    /// 包装任意描述符，无论多么无效。
     pub fn new(meta: world_domain::SystemMetaDescriptor) -> Self {
         Self { meta }
     }
 
-    /// Builds a descriptor from its scheduling-relevant parts.
+    /// 由其调度相关的部分构建一个描述符。
     ///
-    /// This exists so a registry test can declare the lenses a system reads and writes and
-    /// whether it claims to be parallel safe without repeating the whole constructor.
+    /// 其存在是为了让 registry 测试能够声明系统读写的 lens 以及
+    /// 它是否声称并行安全，而无需重复整个构造函数。
     pub fn with_lenses(
         id: world_domain::SystemId,
         stage: Stage,
@@ -422,7 +422,7 @@ impl world_sim::System for FixedSystem {
     }
 }
 
-/// The batch-1 systems plus one extra system.
+/// batch-1 系统再加一个额外的系统。
 pub fn with_extra(extra: Box<dyn world_sim::System>) -> Vec<Box<dyn world_sim::System>> {
     let mut systems = all_systems();
     systems.push(extra);

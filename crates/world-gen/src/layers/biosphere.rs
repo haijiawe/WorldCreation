@@ -1,74 +1,74 @@
-//! L4 — biosphere: biomes, species, food webs, sapient species.
+//! L4 —— 生物圈：生物群系、物种、食物网、智慧物种。
 //!
-//! # What this layer decides
+//! # 本层决定什么
 //!
-//! L4 turns the L3 climate zones into a species roster for the primary planet:
-//! how many species the world hosts, *which* authored templates
-//! ([`SpeciesTemplate`]) fill that budget, and which of them are sapient.
-//! Everything it reads is authored data — `templates/species.json`,
-//! `rules/biosphere.json`, the archetype preset in `templates/world.json` and
-//! `rules/naming.json` — plus the L3 zone list. Meta-physics and geology are
-//! accepted for signature stability only: in this version no L0/L2 quantity
-//! changes a selection, because the only per-species tolerances the content pack
-//! authors are habitat and trophic, not temperature or crust chemistry.
+//! L4 把 L3 的气候区转化为主要星球的物种名册：
+//! 世界承载多少物种、哪些作者模板
+//! ([`SpeciesTemplate`]) 填充这份预算，以及其中哪些是智慧物种。
+//! 它读取的一切均为作者数据 —— `templates/species.json`、
+//! `rules/biosphere.json`、`templates/world.json` 中的原型预设以及
+//! `rules/naming.json` —— 外加 L3 的气候区列表。元物理与地质
+//! 仅为签名稳定而接受：在当前版本中没有任何 L0/L2 量
+//! 会改变选择，因为内容包所编写的每物种耐受度
+//! 只有栖息地和营养级，不涉及温度或地壳化学。
 //!
-//! # Interface contract (do not rename)
+//! # 接口约定（请勿改名）
 //!
-//! - [`Biosphere::has_life`] — the **source of truth** for
-//!   [`crate::layers::celestial::Planet::life_exists`]. The pipeline calls it after
-//!   L4 and writes the answer back into L1; L1 must never guess. The old code did
-//!   exactly this (`VirtualWorldEngine.ts:288-293`:
-//!   `lifeExists = species.length > 0 || sapientSpecies.length > 0`), because
-//!   having the celestial layer decide made `lifeExists` disagree with the species
-//!   table whenever L4 changed.
-//! - [`Biosphere::first_sapient`] — the L4→L5 feedback looks at its `fire_use` and
-//!   `manipulators`.
-//! - [`Biosphere::species_count`] — the number of **non-sapient** species selected.
-//!   The world-wide distinct species total is
-//!   `species_count + sapient_species.len()` and never exceeds
-//!   [`ResolvedRecipe::species_cap`]; see [`build`].
+//! - [`Biosphere::has_life`] —— [`crate::layers::celestial::Planet::life_exists`]
+//!   的**唯一事实来源**。流水线在 L4 之后调用它，并把结果写回 L1；
+//!   L1 绝不能自行猜测。旧代码正是这么做的
+//!   (`VirtualWorldEngine.ts:288-293`：
+//!   `lifeExists = species.length > 0 || sapientSpecies.length > 0`)，因为
+//!   让天体层来决定，会导致每当 L4 改变时 `lifeExists` 与物种表
+//!   不一致。
+//! - [`Biosphere::first_sapient`] —— L4→L5 反馈会查看它的 `fire_use` 与
+//!   `manipulators`。
+//! - [`Biosphere::species_count`] —— 被选中的**非智慧**物种数量。
+//!   全世界去重后的物种总数为
+//!   `species_count + sapient_species.len()`，且永不超过
+//!   [`ResolvedRecipe::species_cap`]；参见 [`build`]。
 //!
-//! New fields may be added freely (append them at the end, keep the derives).
+//! 可自由新增字段（追加到末尾，保留各 derive）。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! Exactly two streams, both on the primary planet's entity:
+//! 恰好两条流，都落在主要星球的实体上：
 //!
-//! | stream | purpose | consumed by |
+//! | 流 | 用途 | 消费者 |
 //! |--------|---------|-------------|
-//! | `Planet#(i+1)` | [`Purpose::Species`] | every selection draw |
-//! | `Planet#(i+1)` | [`Purpose::Biome`] | one sapient name each |
+//! | `Planet#(i+1)` | [`Purpose::Species`] | 每一次选择抽取 |
+//! | `Planet#(i+1)` | [`Purpose::Biome`] | 每个智慧物种名一次 |
 //!
-//! `Purpose::Biome` is used for names so that a change to `rules/naming.json`
-//! (a different syllable inventory, a different pattern weight) moves names and
-//! nothing else: species selection never shares a stream with the resolver. This
-//! matches the allocation table in [`crate::layers`], which gives L4 exactly
-//! `Species` and `Biome`.
+//! 名字使用 `Purpose::Biome`，这样改动 `rules/naming.json`
+//! （不同的音节库存、不同的模式权重）只会移动名字，
+//! 不牵动其它任何东西：物种选择从不与名字解析器共用同一条流。这
+//! 与 [`crate::layers`] 中的分配表一致，该表恰好给 L4
+//! `Species` 和 `Biome` 两条。
 //!
-//! Draw order inside the `Species` stream, fixed:
+//! `Species` 流内部的抽取顺序（固定）：
 //!
-//! 1. one `below(max_sapient_species)` for the requested sapient count — **only**
-//!    when [`ResolvedRecipe::allow_sapient`] is true, the archetype preset says
-//!    [`CountMode::Random`], and `max_sapient_species > 0`;
-//! 2. one weighted draw per sapient pick;
-//! 3. per climate zone, in [`Climate::zones`] order: one `below(max - min + 1)`
-//!    for the zone's target count, then one weighted draw per species actually
-//!    **placed**. A candidate that cannot be placed (see "Food web") is never
-//!    drawn, so a zone costs `1 + placed` draws, not `1 + target`.
+//! 1. 为请求的智慧物种数量做一次 `below(max_sapient_species)` —— **仅当**
+//!    [`ResolvedRecipe::allow_sapient`] 为真、原型预设指定
+//!    [`CountMode::Random`] 且 `max_sapient_species > 0` 时；
+//! 2. 每个智慧物种的选择各做一次加权抽取；
+//! 3. 按 [`Climate::zones`] 顺序逐气候区：为该区的目标数量做一次
+//!    `below(max - min + 1)`，然后对每个真正被**放置**的物种各做一次加权抽取。
+//!    无法放置的候选（见“食物网”）从不被抽取，因此一个区
+//!    花 `1 + placed` 次抽取，而不是 `1 + target`。
 //!
-//! Step 3's target draw happens even when the zone can fill nothing, so stream
-//! position never depends on eligibility alone. There is no wall clock, no
-//! `HashMap` iteration (the two maps involved are `BTreeMap`s from the content
-//! pack), and **no floating point**: every quantity this module reads (weights,
-//! basis points, gram masses) and every intermediate it computes is integral, so
-//! there is no fractional value to quantise and this file contains no `f32`,
-//! `f64`, [`crate::types::Fixed`] or libm call.
+//! 即便该区一个也填不满，第 3 步的目标抽取依然会发生，因此流
+//! 位置绝不单独取决于可放置性。这里没有墙钟、没有
+//! `HashMap` 遍历（涉及的两个 map 都是内容包提供的 `BTreeMap`），
+//! 也**没有浮点**：本模块读取的每个量（权重、基点、
+//! 克质量）以及它计算的每个中间量都是整数，因此
+//! 没有小数需要量化，本文件也不含任何 `f32`、
+//! `f64`、[`crate::types::Fixed`] 或 libm 调用。
 //!
-//! # Selection formula
+//! # 选择公式
 //!
-//! A template `t` is **eligible** for climate index `z` iff at least one of its
-//! `habitat_tags` has `habitat_climate_compat[habitat][z] > 0`; an ineligible
-//! template is never selected. For an eligible template let
+//! 模板 `t` 对气候索引 `z` **可放置**，当且仅当它的
+//! `habitat_tags` 中至少有一个栖息地满足 `habitat_climate_compat[habitat][z] > 0`；
+//! 不可放置的模板永不会被选中。对可放置的模板，设
 //!
 //! ```text
 //! best  = max over t.habitat_tags of habitat_climate_compat[h][z]   (1..=3)
@@ -83,36 +83,35 @@
 //! weight     = floor(t.weight * compat_bp * trophic_bp * share * feeding_bp / 10^10)
 //! ```
 //!
-//! and `t` enters that zone's weighted draw with `weight`, provided
-//! `t.weight > 0`. A template whose authored `weight` is `<= 0` is never drawn;
-//! the shipped pack only has positive weights, so this is a guard, not a rule in
-//! force. Why each factor is there:
+//! 于是 `t` 以权重 `weight` 进入该区的加权抽取，前提是
+//! `t.weight > 0`。作者 `weight` 为 `<= 0` 的模板永不被抽取；
+//! 随包发布的包只含正权重，因此这是一道保护，而非生效中的规则。
+//! 各因子的作用如下：
 //!
-//! - `compat_bp` rewards a habitat/climate pair that the rules call a better fit
-//!   (the file uses 0..3: 0 = impossible, 3 = ideal);
-//! - `trophic_bp` uses the authored per-habitat trophic adjustment: an apex
-//!   predator is easier to sustain above ground (`apex.aerial = +800`) and a
-//!   decomposer easy in soil but not in the canopy (`decomposer.aerial = -2000`);
-//! - `share` uses the authored biomass pyramid: 4000 bp of the biomass is
-//!   producer, 500 bp apex, so a producer template is intrinsically likelier than
-//!   an apex one, all else equal;
-//! - `feeding_bp` rewards wide feeding reach — a species that can feed in its own
-//!   habitat plus three neighbours persists more easily than one that can feed
-//!   nowhere but where it lives.
+//! - `compat_bp` 奖励规则认定为更契合的栖息地/气候组合
+//!   （文件用 0..3：0 = 不可能，3 = 理想）；
+//! - `trophic_bp` 使用作者编写的逐栖息地营养级调整：顶级
+//!   捕食者在空中更易维持（`apex.aerial = +800`），而
+//!   分解者在土壤中容易、在冠层中不易（`decomposer.aerial = -2000`）；
+//! - `share` 使用作者编写的生物量金字塔：生物量中有 4000 bp 是
+//!   生产者、500 bp 是顶级捕食者，因此生产者模板天生比
+//!   顶级捕食者模板更可能被选中，其余条件相同；
+//! - `feeding_bp` 奖励广泛的取食范围 —— 既能取食自身
+//!   栖息地、又能取食三个邻近栖息地的物种，比只能在
+//!   栖身之处取食的物种更易存续。
 //!
-//! The divisor `10^10` keeps the result in the low thousands for real weights
-//! (the shipped pack spans roughly 500..270000) while guaranteeing that any
-//! template with `weight >= 1` and all-positive factors keeps a positive integer
-//! weight, so a documented formula never silently drops a candidate. The
-//! intermediate product is computed in `i128`, so no pack of `i32` weights and
-//! basis points can overflow it.
+//! 除数 `10^10` 把结果保持在几千的量级（针对真实权重，
+//! 随包发布的包约在 500..270000 之间），同时保证任何
+//! `weight >= 1` 且各因子皆正的模板仍保持正整数
+//! 权重，从而使写明的公式永不悄悄丢弃候选。中间乘积
+//! 以 `i128` 计算，因此任何由 `i32` 权重和
+//! 基点组成的包都不会使其溢出。
 //!
-//! # Food web (legal by construction)
+//! # 食物网（构造上合法）
 //!
-//! A zone's roster has to be a web that can actually eat, not a bag of templates
-//! that happen to share a climate. `rules/biosphere.json` already authors both
-//! halves of the relation: the prey each trophic level *supplies*, and the prey
-//! each diet *accepts*:
+//! 一个区的名册必须是真正能取食的网，而不是一堆碰巧共享同一气候的模板。
+//! `rules/biosphere.json` 已经编写了该关系的两半：每个营养级
+//! *供给*的猎物，以及每种食性*接受*的猎物：
 //!
 //! ```text
 //! supplied prey   producer -> producer, primary_consumer -> herbivore,
@@ -121,131 +120,131 @@
 //! accepted prey   diet_prey_matrix[template.diet][supplied code] == 1
 //! ```
 //!
-//! The prey column is looked up **by code**, never by position, so a pack that
-//! lists `prey_codes` in another order is still read correctly; `validate_rules`
-//! keeps requiring that every code is present. A candidate may therefore be
-//! placed in a zone only when the zone already holds something it can eat, which
-//! L4 guarantees by filling each zone incrementally in trophic order:
+//! 猎物列**按代码**查找，绝不按位置，因此一个以另一种顺序
+//! 列出 `prey_codes` 的包仍会被正确读取；`validate_rules`
+//! 仍要求每个代码都在场。因此，一个候选只有在区内已经持有它能吃的
+//! 东西时，才能被放置到该区，L4 通过以下方式逐营养级递增地填充每个区
+//! 来保证这一点：
 //!
-//! 1. pick the first trophic stage at or after the cursor that still has a
-//!    placeable candidate — producers, then primary consumers, then secondary
-//!    consumers / apex / decomposers, wrapping back to producers on the next pick;
-//! 2. draw one candidate from that stage's pool, weighted as in "Selection
-//!    formula" above;
-//! 3. record the prey code it supplies and advance the cursor one stage.
+//! 1. 从游标处或其之后挑选第一个仍有可放置候选的营养级
+//!    —— 生产者、然后初级消费者、然后次级
+//!    消费者／顶级捕食者／分解者，在下一次挑选时回绕到生产者；
+//! 2. 从该级的候选池中抽取一个候选，按上文“选择
+//!    公式”加权；
+//! 3. 记录它供给的猎物代码，并把游标前进一个营养级。
 //!
-//! The wrap is what makes a zone *ecologically* filled rather than merely legal:
-//! a target of three yields a producer, a grazer and a predator (an actual
-//! chain), not three producers — without it the first zone would consume the
-//! whole catalog's producers and every later zone would be barren.
+//! 回绕正是让一个区被*生态地*填满、而非仅仅合法地填满的原因：
+//! 目标为三时会产生一个生产者、一个食草动物和一个捕食者（一条真实的
+//! 食物链），而不是三个生产者 —— 若无回绕，第一个区会耗尽
+//! 整个目录的生产者，之后的每个区都会贫瘠。
 //!
-//! [`TrophicCode::Producer`] is exempt from the prey requirement: a producer
-//! fixes its own carbon, so it is placeable in any zone whose habitat/climate
-//! compatibility is positive, including an empty one. Every other trophic level
-//! needs a matching prey code **in that same zone**, so a zone whose only
-//! eligible templates are predators receives zero species: L4 refuses to invent a
-//! predator without prey instead of authoring an illegal web.
+//! [`TrophicCode::Producer`] 不受猎物要求约束：生产者
+//! 自行固定碳，因此只要栖息地/气候
+//! 兼容性为正，它在任何区都可放置，包括空区。其它每个营养级
+//! 都需要**在同一区中**有匹配的猎物代码，因此一个区若其唯一
+//! 可放置模板都是捕食者，则获得零个物种：L4 拒绝生造一个
+//! 没有猎物的捕食者，而不是编写一个非法的网。
 //!
-//! This is a per-zone rule. Sapient species are drawn globally, before any zone,
-//! and are not members of a zone's web (see "Sapient species").
+//! 这是一条逐区规则。智慧物种在任何区之前全局抽取，
+//! 不属于任何区的网（见“智慧物种”）。
 //!
-//! One consequence worth naming: a zone can now fall short of its target for a
-//! *food-web* reason and not only because it ran out of templates. That is the
-//! same documented degradation below — `ZoneRoster::target` keeps the request,
-//! `species` keeps reality — and still not an error.
+//! 有一个值得点明的后果：一个区现在可能出于
+//! *食物网*原因而非仅仅因为模板耗尽而达不到目标。这也就是下文
+//! 同样的、写明了的降级 —— `ZoneRoster::target` 保留请求，
+//! `species` 保留现实 —— 并且仍不是错误。
 //!
-//! # Degradation (explicit, never silent)
+//! # 降级（显式，绝不静默）
 //!
-//! - A zone whose eligible set is smaller than its target takes **all** eligible
-//!   templates and stops: `ZoneRoster::target` records what the rules asked for,
-//!   `ZoneRoster::species` records what the world actually has.
-//! - A zone with **no** eligible template contributes **zero** species. That is a
-//!   legitimate outcome (an airless or sterile world), not an error. If every
-//!   zone yields zero and there is no sapient species, [`Biosphere::has_life`] is
-//!   `false` — also legitimate. L4 only returns an error when the *data* is
-//!   inconsistent (see `validate_rules`).
-//! - Templates are deduplicated **globally**: one template id appears at most once
-//!   in the world, so later zones see a smaller eligible set. Zones are walked in
-//!   [`Climate::zones`] order, so the first zone claiming a template keeps it.
-//! - [`ResolvedRecipe::species_cap`] is a hard cap on the distinct species total.
-//!   Sapients are drawn first, so they reserve their budget; each zone then takes
-//!   `min(target, remaining cap)`.
+//! - 一个区的可放置集合小于其目标时，会取**全部**可放置
+//!   模板并停止：`ZoneRoster::target` 记录规则要求什么，
+//!   `ZoneRoster::species` 记录世界实际拥有什么。
+//! - 一个**没有**可放置模板的区贡献**零个**物种。这是一个
+//!   合法结果（无空气或无菌的世界），不是错误。若每个
+//!   区都产出零且没有智慧物种，[`Biosphere::has_life`]
+//!   为 `false` —— 同样合法。L4 仅在*数据*
+//!   不一致时返回错误（见 `validate_rules`）。
+//! - 模板**全局**去重：一个模板 id 在世界中最多出现一次，
+//!   因此后续区看到的是更小的可放置集合。区按
+//!   [`Climate::zones`] 顺序遍历，所以先认领某模板的区保有它。
+//! - [`ResolvedRecipe::species_cap`] 是去重物种总数上的硬上限。
+//!   智慧物种先抽取，故先预留其预算；随后每个区取
+//!   `min(target, remaining cap)`。
 //!
-//! The shipped `habitat_climate_compat` has a positive value in every climate
-//! column (only `subterranean x oceanic` is 0), so with the shipped pack no
-//! template is ever wholly ineligible — the zero-species path is reachable only
-//! through an authored pack that really is sterile, or through a habitat whose
-//! row is zero for the world's climates. The module docs say this because a
-//! reader would otherwise expect an ice world to have no life at all.
+//! 随包发布的 `habitat_climate_compat` 在每个气候
+//! 列都有正值（仅 `subterranean x oceanic` 为 0），因此在随包发布的包里
+//! 没有任何模板会完全不可放置 —— 零物种路径只能通过
+//! 一个真正无菌的作者包触达，或通过某个行在世界各气候下
+//! 皆为零的栖息地触达。模块文档之所以说明这一点，是因为
+//! 否则读者会以为冰封世界完全无生命。
 //!
-//! # Sapient species
+//! # 智慧物种
 //!
-//! Candidates are templates with `can_be_sapient == true`, a diet in
-//! `sapience_rules.allowed_diets`, a trophic level in
-//! `sapience_rules.allowed_trophic`, and
-//! `size_grams.min >= sapience_rules.min_body_mass_g`. The comparison uses
-//! `size_grams.min` deliberately: a species qualifies when even its **lightest**
-//! adult clears the threshold, which is the conservative reading of "minimum body
-//! mass for a sapient species" and does not reward a template that is only big at
-//! the top of its range.
+//! 候选是满足以下条件的模板：`can_be_sapient == true`、食性在
+//! `sapience_rules.allowed_diets` 中、营养级在
+//! `sapience_rules.allowed_trophic` 中，且
+//! `size_grams.min >= sapience_rules.min_body_mass_g`。该比较刻意使用
+//! `size_grams.min`：一个物种只有在连其**最轻**的
+//! 成年个体都越过阈值时才合格，这是“智慧物种的最小体重”
+//! 的保守读法，也不奖励那种只在其分布范围
+//! 顶端才够大的模板。
 //!
-//! `sapience_rules.min_intelligence_bp` cannot be evaluated here:
-//! [`SpeciesTemplate`] has no intelligence field, so `can_be_sapient` is the
-//! authored proxy for "clever enough". This is a content-model gap, reported
-//! rather than papered over.
+//! `sapience_rules.min_intelligence_bp` 在此无法求值：
+//! [`SpeciesTemplate`] 没有智力字段，因此 `can_be_sapient` 是
+//! “足够聪明”的作者代理。这是一个内容模型缺口，如实报告
+//! 而非粉饰。
 //!
-//! The requested count is [`ResolvedRecipe::sapient_species_count`] when the
-//! archetype preset's `sapient_species_count_mode` is [`CountMode::Fixed`], and a
-//! uniform draw in `1..=max_sapient_species` when it is [`CountMode::Random`]. The
-//! final count is `min(requested, max_sapient_species, candidates, species_cap)`,
-//! picked weighted (by authored template weight) without replacement. Sapients are
-//! picked before any zone, so a template can never be both a sapient species and a
-//! background species, and sapients cannot be crowded out by zone picks.
+//! 当原型预设的 `sapient_species_count_mode` 为 [`CountMode::Fixed`] 时，请求数量为
+//! [`ResolvedRecipe::sapient_species_count`]；为 [`CountMode::Random`] 时，
+//! 则是在 `1..=max_sapient_species` 内的均匀抽取。最终数量为
+//! `min(requested, max_sapient_species, candidates, species_cap)`，
+//! 按（作者模板权重）加权、无放回地抽取。智慧物种在
+//! 任何区之前抽取，因此一个模板永不会既是智慧物种又是
+//! 背景物种，智慧物种也不会被逐区抽取挤出。
 //!
-//! Derived traits — never invented:
+//! 派生特征 —— 绝不生造：
 //!
-//! - `manipulators` is true iff the template has a [`BodyPlanCode::Bilateral`] or
-//!   [`BodyPlanCode::Radial`] body plan. Those two plans give a consistent set of
-//!   paired or serial appendages; [`BodyPlanCode::Amorphous`],
-//!   [`BodyPlanCode::Asymmetric`] and [`BodyPlanCode::Colonial`] give no reliable
-//!   limb to manipulate with.
-//! - `fire_use` is `manipulators && biochemistries contains
-//!   [`BiochemistryCode::CarbonWater`]`. Fire needs manipulators to tend it and
-//!   water-based chemistry to have anything worth burning; a silicon-ammonia or
-//!   exotic-chemistry sapient has no authored reason to use combustion.
+//! - `manipulators` 为真，当且仅当模板具有 [`BodyPlanCode::Bilateral`] 或
+//!   [`BodyPlanCode::Radial`] 体型。这两种体型给出一套一致的
+//!   成对或序列附肢；[`BodyPlanCode::Amorphous`]、
+//!   [`BodyPlanCode::Asymmetric`] 和 [`BodyPlanCode::Colonial`] 不提供可靠的
+//!   可用于操作的肢体。
+//! - `fire_use` 为 `manipulators && biochemistries contains
+//!   [`BiochemistryCode::CarbonWater`]`。用火需要操作器来
+//!   照管，也需要水基化学才有可燃烧之物；硅-氨或
+//!   奇异化学的智慧物种没有作者给出的理由去使用燃烧。
 //!
-//! # Validated, not used
+//! # 已校验但未使用
 //!
-//! `rules/biosphere.json` also carries `diet_codes` and `trophic_codes` (used only
-//! as the stage order and as the prey-code mapping above), and
-//! `producer_grounded_rule`. The last one is accepted but not applied in this
-//! version: it describes how a producer's energy budget shifts between habitats,
-//! which the selection formula already approximates through `compat_bp` and
-//! `feeding_bp`; applying it as well would double-count habitat fit. Every one of
-//! these tables is still shape-validated, so a pack whose tables disagree with its
-//! own code lists fails loudly here instead of producing a silently skewed
-//! roster. `diet_prey_matrix`, `prey_codes` and `habitat_feeding_compat` are read
-//! for real — by the food web above and by `feeding_bp` respectively.
+//! `rules/biosphere.json` 还带有 `diet_codes` 和 `trophic_codes`（仅用作
+//! 级序以及上文的猎物代码映射），以及
+//! `producer_grounded_rule`。最后一个被接受，但在当前版本
+//! 未应用：它描述生产者的能量预算如何在栖息地之间变化，
+//! 而选择公式已通过 `compat_bp` 和
+//! `feeding_bp` 近似了这一点；再应用它会重复计算栖息地契合度。这些表的
+//! 每一个仍会做形状校验，因此一个各表与自身代码列表相互矛盾的包
+//! 会在此大声失败，而不是产出悄悄偏斜的
+//! 名册。`diet_prey_matrix`、`prey_codes` 和 `habitat_feeding_compat` 会被
+//! 真正读取 —— 分别由上文食物网和 `feeding_bp` 使用。
 //!
-//! # Content caveats found while implementing (not fixed here)
+//! # 实现时发现的内容注意事项（此处未修复）
 //!
-//! 1. `habitat_climate_compat` has a positive entry in every climate column
-//!    (only `subterranean x oceanic` is 0), so a zone with *no eligible template*
-//!    cannot be reached with the shipped pack; that path needs an authored sterile
-//!    pack.
-//! 2. The catalog holds seven producers and eight consumer/decomposer templates,
-//!    and producers are globally deduplicated, so the planet's entire primary
-//!    production is spent in the first few zones that claim it. Later zones can be
-//!    barren for want of a producer even though their climate is hospitable —
-//!    content pressure, not a missing rule.
-//! 3. `species_count_by_climate` draws small targets (3..=6 for the wettest
-//!    zone); their sum across the fifteen zones is 52, so the default
-//!    [`crate::config::DEFAULT_SPECIES_CAP`] of 64 leaves headroom and the cap only
-//!    binds for recipes that deliberately ask for a poorer biosphere.
-//! 4. Three shipped templates have `can_be_sapient == true`
-//!    (`sapient_precursor`, `abyssal_hunter`, `apex_beast`), so `high_fantasy`'s
-//!    request for two sapients is reachable; `max_sapient_species = 8` still is
-//!    not.
+//! 1. `habitat_climate_compat` 在每个气候列都有正值
+//!    （仅 `subterranean x oceanic` 为 0），因此用随包发布的包
+//!    无法触达“没有可放置模板”的区；该路径需要一个作者编写的
+//!    无菌包。
+//! 2. 目录含七个生产者和八个消费者/分解者模板，
+//!    且生产者全局去重，因此星球的全部初级
+//!    生产量会在最先认领它的几个区里耗尽。后续区可能因缺少
+//!    生产者而贫瘠，即便其气候宜人 ——
+//!    这是内容压力，不是缺失的规则。
+//! 3. `species_count_by_climate` 抽取较小的目标（最湿的区为 3..=6）；
+//!    这十五个区的总和为 52，因此默认的
+//!    [`crate::config::DEFAULT_SPECIES_CAP`] 64 留有余量，上限只对
+//!    刻意要求更贫瘠生物圈的配方才生效。
+//! 4. 三个随包发布的模板 `can_be_sapient == true`
+//!    （`sapient_precursor`、`abyssal_hunter`、`apex_beast`），因此 `high_fantasy`
+//!    对两个智慧物种的请求可达；`max_sapient_species = 8` 仍
+//!    不可达。
 
 use serde::{Deserialize, Serialize};
 use world_content::{
@@ -265,21 +264,21 @@ use crate::layers::{Draws, layer_key, planet_entity};
 use crate::naming::{NameResolver, NamingError};
 use crate::types::Layer;
 
-/// The rules document this layer's tables come from.
+/// 本层各表所来自的规则文档。
 const RULES_PATH: &str = "rules/biosphere.json";
 
-/// The species catalog, for the "selected id must exist" guard.
+/// 物种目录，用于“被选中的 id 必须存在”这一校验。
 const SPECIES_PATH: &str = "templates/species.json";
 
-/// The naming rules, for error attribution when a name cannot be drawn.
+/// 命名规则，用于名字抽取失败时的错误归因。
 const NAMING_PATH: &str = "rules/naming.json";
 
-/// Canonical climate order, identical to [`ClimateKind::ALL`] and to
-/// `rules/biosphere.json`'s `climate_codes`.
+/// 规范气候顺序，等同于 [`ClimateKind::ALL`]，也等同于
+/// `rules/biosphere.json` 的 `climate_codes`。
 ///
-/// Every per-climate table in the pack is indexed by this order; a pack that
-/// lists the codes in any other order is rejected by [`validate_rules`] rather
-/// than read with the wrong column.
+/// 包中每张逐气候表都按此顺序索引；若某个包以任何其它顺序
+/// 列出代码，会被 [`validate_rules`] 拒绝，而不是
+/// 用错误的列去读取。
 const CLIMATE_ORDER: [ClimateCode; 15] = [
     ClimateCode::TropicalRainforest,
     ClimateCode::TropicalMonsoon,
@@ -298,8 +297,8 @@ const CLIMATE_ORDER: [ClimateCode; 15] = [
     ClimateCode::Highland,
 ];
 
-/// Canonical habitat order: the row order of `habitat_climate_compat` and
-/// `habitat_feeding_compat`, and `habitat_codes` in the pack.
+/// 规范栖息地顺序：`habitat_climate_compat` 与
+/// `habitat_feeding_compat` 的行序，也是包中 `habitat_codes` 的顺序。
 const HABITAT_ORDER: [HabitatCode; 4] = [
     HabitatCode::Aquatic,
     HabitatCode::Aerial,
@@ -307,111 +306,108 @@ const HABITAT_ORDER: [HabitatCode; 4] = [
     HabitatCode::Subterranean,
 ];
 
-/// Divisor that turns the four basis-point factors into a draw weight.
+/// 把四个基点因子折算为抽取权重的除数。
 ///
-/// See the module-level "Selection formula": the factors are three bp values and
-/// one count-derived bp value, so `bp^4 / 10^10` keeps the result in the low
-/// thousands and strictly positive for any template with `weight >= 1`.
+/// 参见模块级的“选择公式”：四个因子是三个 bp 值加
+/// 一个由计数导出的 bp 值，因此 `bp^4 / 10^10` 使结果保持在
+/// 几千的量级，并对任何 `weight >= 1` 的模板严格为正。
 const WEIGHT_DIVISOR: i128 = 10_000_000_000;
 
-/// Basis points in one whole, used only inside the weight formula.
+/// 一个整体的基点数，仅在权重公式内部使用。
 const BP_SCALE: i64 = 10_000;
 
-/// L4 output: the primary planet's biosphere.
+/// L4 输出：主要星球的生物圈。
 ///
-/// Field order is the encoding order: append, never reorder.
+/// 字段顺序即编码顺序：只追加，绝不重排。
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Biosphere {
-    /// Number of non-sapient species, summed over every zone.
+    /// 非智慧物种数量，对所有区求和。
     ///
-    /// The world-wide distinct species total is
-    /// `species_count + sapient_species.len()`; it never exceeds
-    /// [`ResolvedRecipe::species_cap`]. It equals the sum of
-    /// [`Self::zones`]' lengths by construction — [`Self::zones`] is where the
-    /// species themselves live.
+    /// 全世界去重后的物种总数为
+    /// `species_count + sapient_species.len()`；永不超过
+    /// [`ResolvedRecipe::species_cap`]。构造上它等于
+    /// [`Self::zones`] 各长度之和 —— 物种本身正存放在 [`Self::zones`] 中。
     pub species_count: u32,
-    /// Sapient species, in discovery order. Empty when
-    /// [`crate::config::ResolvedRecipe::allow_sapient`] is false.
+    /// 智慧物种，按发现顺序排列。当
+    /// [`crate::config::ResolvedRecipe::allow_sapient`] 为 false 时为空。
     pub sapient_species: Vec<SapientTraits>,
-    /// Per-zone species composition, one entry per [`Climate::zones`] entry and in
-    /// that same order.
+    /// 逐区物种组成，每个 [`Climate::zones`] 条目对应一项，且顺序相同。
     ///
-    /// This is the species table the count above only totals: CAP-013 and the
-    /// world preview need to know *which* species live *where*, and the food-web
-    /// rule is per zone. `species_count == sum(zones[*].species.len())` holds by
-    /// construction. A sapient species is not a member of any zone — sapients are
-    /// drawn globally, before the zones are filled (see [`build`]).
+    /// 这正是上面那个计数只做汇总的物种表：CAP-013 和
+    /// 世界预览需要知道*哪些*物种住在*哪里*，而食物网
+    /// 规则是按区生效的。构造上 `species_count == sum(zones[*].species.len())`
+    /// 成立。智慧物种不属于任何一个区 —— 智慧物种是
+    /// 全局抽取的，在填充各区之前（见 [`build`]）。
     pub zones: Vec<ZoneRoster>,
 }
 
 impl Biosphere {
-    /// Whether life exists at all — **the** source of truth for L1's
-    /// `life_exists`.
+    /// 是否根本存在生命 —— L1 `life_exists` 的**唯一**事实来源。
     #[must_use]
     pub fn has_life(&self) -> bool {
         self.species_count > 0 || !self.sapient_species.is_empty()
     }
 
-    /// The first sapient species, if any (the one L5 builds its civilisation on).
+    /// 第一个智慧物种（若有）—— L5 在其之上构建文明。
     #[must_use]
     pub fn first_sapient(&self) -> Option<&SapientTraits> {
         self.sapient_species.first()
     }
 }
 
-/// The traits of one sapient species that the layers above consume.
+/// 上层各层会消费的一个智慧物种的特征。
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SapientTraits {
-    /// Display name, in the world's language.
+    /// 显示名，使用世界的语言。
     pub common_name: String,
-    /// Whether the species controls fire.
+    /// 该物种是否掌控火。
     pub fire_use: bool,
-    /// Whether the species has manipulators capable of tool use.
+    /// 该物种是否拥有能使用工具的操作器。
     pub manipulators: bool,
 }
 
-/// One climate zone's species selection.
+/// 一个气候区的物种选择。
 ///
-/// Part of the frozen output ([`Biosphere::zones`]) and of [`plan_roster`]'s
-/// return value, so the per-zone selection rules can be asserted directly instead
-/// of inferred from a world-wide count.
+/// 属于冻结输出（[`Biosphere::zones`]），也是 [`plan_roster`] 的
+/// 返回值，因此逐区选择规则可以直接断言，
+/// 而不必从全世界计数中推断。
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ZoneRoster {
-    /// The zone's climate kind. Its index into the per-climate tables is the
-    /// position of the kind in [`ClimateKind::ALL`], which is the same order as
-    /// `rules/biosphere.json`'s `climate_codes` (validated on every build).
+    /// 该区的气候种类。它在逐气候表中的索引，就是该种类在
+    /// [`ClimateKind::ALL`] 中的位置，与 `rules/biosphere.json` 的
+    /// `climate_codes` 顺序相同（每次构建都会校验）。
     pub kind: ClimateKind,
-    /// The species count the rules asked for, before eligibility and the global
-    /// cap were applied.
+    /// 规则要求的物种数量，尚未应用可放置性与全局
+    /// 上限。
     pub target: u32,
-    /// Template ids selected for this zone, in draw order.
+    /// 为本区选中的模板 id，按抽取顺序排列。
     pub species: Vec<String>,
-    /// The trophic role of each entry in [`Self::species`], in the same order.
+    /// [`Self::species`] 中每一项的营养级角色，顺序相同。
     ///
-    /// A parallel vector rather than a struct field on purpose: `species` is the frozen shape the
-    /// preview and the tests already read, and the pair is built from one `chosen` list, so the two
-    /// cannot disagree. The role used to be dropped here entirely — every world reached the
-    /// simulation with `trophic_code: 0` on every species (JOB-0080) — even though the food-web rule
-    /// is built from exactly this role.
+    /// 刻意用平行向量而非结构体字段：`species` 是预览和测试已读取的冻结形状，
+    /// 而这两个向量由同一个 `chosen` 列表生成，因此二者
+    /// 不可能不一致。过去这个角色在这里被整个丢弃 —— 每个世界进入
+    /// 模拟时每个物种都是 `trophic_code: 0`（JOB-0080）—— 尽管食物网规则
+    /// 正是由这个角色构建的。
     ///
-    /// Appended after `species`: field order is the encoding order.
+    /// 追加在 `species` 之后：字段顺序即编码顺序。
     pub roles: Vec<TrophicCode>,
 }
 
-/// The selected species roster of one world, before names are rendered.
+/// 一个世界选定后的物种名册，名字尚未渲染。
 ///
-/// Produced by [`plan_roster`] and consumed by [`build`]; exposed so tests (and a
-/// UI preview) can see the per-zone composition that [`Biosphere`] only counts.
+/// 由 [`plan_roster`] 生成、由 [`build`] 消费；之所以暴露出来，是为了让测试（以及
+/// UI 预览）能看到 [`Biosphere`] 只做计数的逐区组成。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Roster {
-    /// Template ids of the sapient species, in selection order.
+    /// 智慧物种的模板 id，按选择顺序排列。
     pub sapients: Vec<String>,
-    /// Per-zone selections, in [`Climate::zones`] order.
+    /// 逐区选择，按 [`Climate::zones`] 顺序排列。
     pub zones: Vec<ZoneRoster>,
 }
 
 impl Roster {
-    /// Total number of non-sapient species selected across every zone.
+    /// 所有区合起来选中的非智慧物种总数。
     #[must_use]
     pub fn species_count(&self) -> u32 {
         self.zones
@@ -423,26 +419,25 @@ impl Roster {
     }
 }
 
-/// Builds L4.
+/// 构建 L4。
 ///
-/// Selection is decided by [`plan_roster`]; this function adds the two things the
-/// frozen output needs beyond template ids: names for the sapient species (drawn
-/// from the `Purpose::Biome` stream, one name each, in roster order) and the
-/// derived `fire_use` / `manipulators` traits. Non-sapient species keep their
-/// template ids (they are listed in [`Biosphere::zones`]) but are not named:
-/// nothing above L4 consumes a background species' name, and a name per species
-/// would spend the resolver on output no consumer reads.
+/// 选择由 [`plan_roster`] 决定；本函数添加冻结输出在模板 id 之外所需的
+/// 两样东西：智慧物种的名字（从 `Purpose::Biome` 流抽取，每个一次，
+/// 按名册顺序），以及派生的 `fire_use` / `manipulators` 特征。非智慧物种
+/// 保留其模板 id（列在 [`Biosphere::zones`] 中）但不命名：
+/// L4 以上没有任何东西消费背景物种的名字，而给每个物种一个名字
+/// 会把解析器耗费在无人读取的输出上。
 ///
-/// `meta` and `geology` are accepted for signature stability; no L0/L2 value
-/// enters a selection in this version.
+/// `meta` 与 `geology` 仅为签名稳定而接受；在当前版本中没有任何 L0/L2 值
+/// 进入选择。
 ///
-/// # Errors
+/// # 错误
 ///
-/// [`GenError::Content`] when `rules/biosphere.json` or `templates/species.json`
-/// disagrees with itself or with the compiled-in `CLIMATE_ORDER` /
-/// `HABITAT_ORDER`, or when a selected template id is missing from the catalog;
-/// [`GenError::Invariant`] when L1 produced no primary planet;
-/// [`GenError::Rng`] when a draw stream is exhausted.
+/// 当 `rules/biosphere.json` 或 `templates/species.json` 与自身或与编译内置的
+/// `CLIMATE_ORDER` / `HABITAT_ORDER` 不一致，或某个被选中的模板 id
+/// 在目录中缺失时，返回 [`GenError::Content`]；
+/// 当 L1 未产出主要星球时返回 [`GenError::Invariant`]；
+/// 当抽取流耗尽时返回 [`GenError::Rng`]。
 pub fn build(
     recipe: &ResolvedRecipe,
     _meta: &MetaPhysics,
@@ -454,8 +449,8 @@ pub fn build(
     let roster = plan_roster(recipe, celestial, climate, content)?;
     let mut sapient_species = Vec::with_capacity(roster.sapients.len());
 
-    // Lazy: a world with no sapients needs no name at all, so a broken naming
-    // document must not fail a world that will never read it.
+    // 惰性：没有智慧物种的世界根本不需要名字，因此一张损坏的命名
+    // 文档不应让一个永远读不到它的世界失败。
     if !roster.sapients.is_empty() {
         let resolver = NameResolver::new(content).map_err(naming_error)?;
         let entity = planet_entity(usize::from(celestial.primary_planet_index));
@@ -485,15 +480,15 @@ pub fn build(
     })
 }
 
-/// Plans the world's species roster without rendering any name.
+/// 规划世界物种名册，不渲染任何名字。
 ///
-/// This is the whole of L4's decision logic: validate the pack, draw the sapient
-/// count and the sapient species, then walk the climate zones in order and fill
-/// each one from its eligible, not-yet-used templates. [`build`] wraps it.
+/// 这就是 L4 决策逻辑的全部：校验内容包、抽取智慧物种
+/// 数量与智慧物种，然后按顺序遍历各气候区，用其可放置且
+/// 尚未使用的模板填充每一个区。[`build`] 对它进行封装。
 ///
-/// # Errors
+/// # 错误
 ///
-/// The same data and RNG errors as [`build`], minus the naming ones.
+/// 与 [`build`] 相同的数据与 RNG 错误，去掉命名相关的。
 pub fn plan_roster(
     recipe: &ResolvedRecipe,
     celestial: &CelestialSystem,
@@ -519,11 +514,11 @@ pub fn plan_roster(
         Layer::Biosphere,
     );
 
-    // One shared map of claimed templates: sapients first, then zone picks, in
-    // draw order, so "one id at most once per world" needs no second search.
+    // 一张共享的已认领模板表：先智慧物种，再逐区抽取，均按
+    // 抽取顺序，因此“每个 world 中一个 id 至多一次”无需二次查找。
     let mut used = vec![false; species.len()];
 
-    // --- 1. Sapient species ---------------------------------------------------
+    // --- 1. 智慧物种 ---------------------------------------------------------
     let sapience = &rules.sapience_rules;
     let requested = if recipe.allow_sapient {
         match content.archetype.preset.sapient_species_count_mode {
@@ -533,7 +528,7 @@ pub fn plan_roster(
                 if ceiling == 0 {
                     0
                 } else {
-                    // Uniform in `1..=ceiling`, as documented.
+                    // 如文档所述，在 `1..=ceiling` 内均匀抽取。
                     1 + draws.below(ceiling)?
                 }
             }
@@ -569,7 +564,7 @@ pub fn plan_roster(
         sapients.push(index);
     }
 
-    // --- 2. Per-zone species --------------------------------------------------
+    // --- 2. 逐区物种 ---------------------------------------------------------
     let mut remaining_cap = u32::from(recipe.species_cap)
         .saturating_sub(u32::try_from(sapients.len()).unwrap_or(u32::MAX));
     let mut zones = Vec::with_capacity(climate.zones.len());
@@ -586,14 +581,14 @@ pub fn plan_roster(
                 ))
             })?;
 
-        // One draw per zone, always: the target does not depend on eligibility.
+        // 每个区固定做一次抽取：目标不取决于可放置性。
         let span = range.max - range.min + 1;
         let target = range.min + draws.below(span)?;
         let take = target.min(remaining_cap);
 
-        // Fill the zone in trophic order, each pick drawn only once the zone holds
-        // something that pick can eat (module docs, "Food web"). `prey` is the prey
-        // codes already present in *this* zone; `cursor` is the stage to try first.
+        // 按营养级顺序填充该区，每次抽取仅在该区已持有该选择能吃的
+        // 东西后才进行（模块文档“食物网”）。`prey` 是本区已存在的猎物
+        // 代码；`cursor` 是首先尝试的营养级。
         let mut prey: Vec<PreyCode> = Vec::new();
         let mut chosen: Vec<usize> = Vec::new();
         let mut cursor = 0_usize;
@@ -601,9 +596,9 @@ pub fn plan_roster(
             let Some((index, stage)) =
                 place_next(species, rules, zone_index, &used, &prey, cursor, &mut draws)?
             else {
-                // No placeable template left at any stage: fewer candidates than the
-                // target asked for, or the web cannot be extended. Documented
-                // degradation, not an error.
+                // 任何营养级都没有可放置的模板了：候选少于
+                // 目标所求，或该网无法再扩展。这是写明了的
+                // 降级，不是错误。
                 break;
             };
             used[index] = true;
@@ -643,20 +638,20 @@ pub fn plan_roster(
     })
 }
 
-/// One eligible template and its draw weight.
+/// 一个可放置模板及其抽取权重。
 ///
-/// `weight` is always `>= 1` for a candidate that reaches [`weighted_pick`].
+/// 对到达 [`weighted_pick`] 的候选，`weight` 恒为 `>= 1`。
 struct Candidate {
-    /// Index into [`ResolvedContent::species`].
+    /// 在 [`ResolvedContent::species`] 中的索引。
     template_index: usize,
-    /// Non-normalised integer weight, see the module-level formula.
+    /// 未归一化的整数权重，见模块级公式。
     weight: u64,
 }
 
-/// Index of `kind` in [`CLIMATE_ORDER`] (which equals [`ClimateKind::ALL`]).
+/// `kind` 在 [`CLIMATE_ORDER`]（等同于 [`ClimateKind::ALL`]）中的索引。
 ///
-/// A plain `match` rather than a discriminant cast: the mapping is the layer's
-/// own frozen table, and enumeration order is not an ABI promise.
+/// 用普通 `match` 而非判别式转换：该映射是本层自有的冻结表，
+/// 而枚举顺序并不是 ABI 承诺。
 fn climate_index(kind: ClimateKind) -> usize {
     match kind {
         ClimateKind::TropicalRainforest => 0,
@@ -677,7 +672,7 @@ fn climate_index(kind: ClimateKind) -> usize {
     }
 }
 
-/// Row index of `habitat` in [`HABITAT_ORDER`].
+/// `habitat` 在 [`HABITAT_ORDER`] 中的行索引。
 fn habitat_index(habitat: HabitatCode) -> usize {
     match habitat {
         HabitatCode::Aquatic => 0,
@@ -687,11 +682,11 @@ fn habitat_index(habitat: HabitatCode) -> usize {
     }
 }
 
-/// The best habitat/climate fit of `template` for `zone_index`.
+/// `template` 对 `zone_index` 的最佳栖息地/气候契合度。
 ///
-/// Returns `None` when no habitat tag reaches a positive compatibility, which is
-/// exactly the "ineligible for this zone" condition (module rule 4). Ties are
-/// broken by the template's own tag order, so the result is deterministic.
+/// 当没有任何栖息地标签达到正的兼容性时返回 `None`，这正是
+/// “对本区不可放置”的条件（模块规则 4）。平局按模板自身的标签顺序
+/// 打破，因此结果是确定的。
 fn best_compatibility(
     template: &SpeciesTemplate,
     rules: &BiosphereRules,
@@ -699,8 +694,8 @@ fn best_compatibility(
 ) -> Option<(i8, HabitatCode)> {
     let mut best: Option<(i8, HabitatCode)> = None;
     for habitat in &template.habitat_tags {
-        // A malformed row is rejected by `validate_rules`; skipping here keeps a
-        // short or missing row from hiding a *different* habitat tag that fits.
+        // 格式不良的行会被 `validate_rules` 拒绝；此处跳过，可避免一行过短或
+        // 缺失时掩盖掉另一个*不同的*、确实契合的栖息地标签。
         let Some(row) = rules.habitat_climate_compat.get(habitat_index(*habitat)) else {
             continue;
         };
@@ -714,10 +709,10 @@ fn best_compatibility(
     best.filter(|(compat, _)| *compat > 0)
 }
 
-/// How many habitats the species can feed in from `habitat` (including itself).
+/// 该物种从 `habitat` 出发能取食的栖息地数量（含其自身）。
 ///
-/// `habitat_feeding_compat[from][to] == 1` means a species living in `from` can
-/// feed in `to`; the count is the species' feeding reach.
+/// `habitat_feeding_compat[from][to] == 1` 表示栖息于 `from` 的物种能在
+/// `to` 取食；该计数即物种的取食范围。
 fn feeding_spread(rules: &BiosphereRules, habitat: HabitatCode) -> i64 {
     let Some(row) = rules.habitat_feeding_compat.get(habitat_index(habitat)) else {
         return 0;
@@ -725,10 +720,10 @@ fn feeding_spread(rules: &BiosphereRules, habitat: HabitatCode) -> i64 {
     i64::try_from(row.iter().filter(|value| **value == 1).count()).unwrap_or(0)
 }
 
-/// The draw weight of one eligible `(template, zone)` pair; see the module docs.
+/// 一个可放置的 `(template, zone)` 组合的抽取权重；见模块文档。
 ///
-/// `0` means "never drawn" and only arises from an authored non-positive
-/// [`SpeciesTemplate::weight`].
+/// `0` 表示“永不抽取”，仅源于作者编写的非正
+/// [`SpeciesTemplate::weight`]。
 fn adjusted_weight(
     template: &SpeciesTemplate,
     rules: &BiosphereRules,
@@ -765,12 +760,12 @@ fn adjusted_weight(
     u64::try_from(numerator / WEIGHT_DIVISOR).unwrap_or(u64::MAX)
 }
 
-/// Number of trophic stages a zone is filled through, in placement order.
+/// 一个区被填充所经的营养级数量，按放置顺序。
 const TROPHIC_STAGES: usize = 3;
 
-/// The stage a template competes in when a zone is filled: producers, then
-/// primary consumers, then everything that eats a consumer (module docs, "Food
-/// web").
+/// 填充区时模板参与竞争的营养级：生产者，然后
+/// 初级消费者，然后是所有吃消费者的（模块文档“食物
+/// 网”）。
 fn trophic_stage(trophic: TrophicCode) -> usize {
     match trophic {
         TrophicCode::Producer => 0,
@@ -779,13 +774,13 @@ fn trophic_stage(trophic: TrophicCode) -> usize {
     }
 }
 
-/// The prey code a species of this trophic level supplies to a predator.
+/// 该营养级的物种供给捕食者的猎物代码。
 ///
-/// This is the mapping `prey_codes` authors, stated once so the food-web rule has
-/// a single definition: an herbivore is what a carnivore eats, detritus is what a
-/// decomposer leaves behind. It is public so the food-web assertions in
-/// `tests/layers_l4_biosphere.rs` are bound to this definition instead of to a
-/// second copy of it.
+/// 这就是 `prey_codes` 所编写的映射，只声明一次，使食物网规则拥有
+/// 唯一定义：食草动物是食肉动物所吃之物，碎屑是
+/// 分解者留下的东西。之所以公开，是为了让 `tests/layers_l4_biosphere.rs` 中的
+/// 食物网断言绑定到这个定义，而不是
+/// 绑定到它的第二份副本。
 pub fn supplied_prey(trophic: TrophicCode) -> PreyCode {
     match trophic {
         TrophicCode::Producer => PreyCode::Producer,
@@ -795,22 +790,22 @@ pub fn supplied_prey(trophic: TrophicCode) -> PreyCode {
     }
 }
 
-/// The trophic level a role occupies, as the simulation records it in
-/// [`SpeciesRecord`](../../world_sim/state/struct.SpeciesRecord.html).
+/// 角色所占据的营养级，即模拟在
+/// [`SpeciesRecord`](../../world_sim/state/struct.SpeciesRecord.html) 中记录的值。
 ///
-/// Public so `app-api` can carry the generator's role into the world state without depending on
-/// `world-content` directly (it already reads `ZoneRoster`), and so the level definition lives in
-/// one place instead of being re-matched by every reader.
+/// 之所以公开，是为了让 `app-api` 能把生成器的角色带入世界状态而不必直接依赖
+/// `world-content`（它已经在读 `ZoneRoster`），并让营养级的定义只存在于
+/// 一处，而不是被每个读者各自重新匹配。
 #[must_use]
 pub fn trophic_level(trophic: TrophicCode) -> u8 {
     trophic.level()
 }
 
-/// Whether `template` may be placed where `prey` are the prey codes present.
+/// 在当场所存在的猎物代码为 `prey` 时，`template` 是否可被放置。
 ///
-/// A producer fixes its own carbon and needs no prey; every other trophic level
-/// needs an author-sanctioned prey in the zone, which is what makes the roster a
-/// legal food web by construction rather than by luck (module docs, "Food web").
+/// 生产者自行固定碳，无需猎物；其它每个营养级都需要
+/// 区中有一个作者认可的猎物，这正是使名册在构造上（而非
+/// 靠运气）成为合法食物网的原因（模块文档“食物网”）。
 fn can_feed(template: &SpeciesTemplate, rules: &BiosphereRules, prey: &[PreyCode]) -> bool {
     if template.trophic_level == TrophicCode::Producer {
         return true;
@@ -821,8 +816,8 @@ fn can_feed(template: &SpeciesTemplate, rules: &BiosphereRules, prey: &[PreyCode
         .position(|code| *code == template.diet)
         .and_then(|row| rules.diet_prey_matrix.get(row))
     else {
-        // `validate_rules` rejects a matrix that does not cover the diets; a
-        // missing row here can only mean a table that changed after validation.
+        // `validate_rules` 会拒绝未覆盖所有食性的矩阵；此处缺失一行
+        // 只可能意味着某张表在校验之后被改动了。
         return false;
     };
     prey.iter().any(|code| {
@@ -835,7 +830,7 @@ fn can_feed(template: &SpeciesTemplate, rules: &BiosphereRules, prey: &[PreyCode
     })
 }
 
-/// The eligible, unclaimed, placeable candidates for one climate zone and stage.
+/// 某气候区、某营养级下可放置、未被认领的候选。
 fn stage_candidates(
     species: &[SpeciesTemplate],
     rules: &BiosphereRules,
@@ -864,12 +859,12 @@ fn stage_candidates(
     out
 }
 
-/// Places one species in a zone: the next stage with a placeable candidate,
-/// wrapping from `cursor` and stopping after one full lap.
+/// 在一个区里放置一个物种：从 `cursor` 起回绕，取第一个有可放置
+/// 候选的营养级，转满一圈后停止。
 ///
-/// Returns the template index together with the stage it was drawn from (the
-/// caller advances its cursor past that stage). `None` means the zone cannot be
-/// extended any further by *any* stage.
+/// 返回模板索引及它被抽取的营养级（调用方随后把游标推过该
+/// 营养级）。`None` 表示该区无法再被*任何*营养级
+/// 扩展。
 fn place_next(
     species: &[SpeciesTemplate],
     rules: &BiosphereRules,
@@ -892,12 +887,12 @@ fn place_next(
     Ok(None)
 }
 
-/// Draws one candidate proportionally to its weight (`None` when nothing is left).
+/// 按权重比例抽取一个候选（没有剩余时返回 `None`）。
 ///
-/// The draw width is a `u32` because that is what [`Draws::below`] takes; a
-/// weight sum above `u32::MAX` is proportionally rescaled into range first. Real
-/// packs never come close (the shipped roster sums to ~10^6), so the rescale only
-/// protects against a pathological catalog rather than changing any real world.
+/// 抽取宽度用 `u32`，因为这是 [`Draws::below`] 所接受的类型；权重之和
+/// 超过 `u32::MAX` 时会先按比例缩放回范围内。真实内容包
+/// 远不会接近（随包发布的名册总和约 10^6），因此该缩放只是
+/// 防范病态的目录，并不会改变任何真实世界。
 fn weighted_pick(draws: &mut Draws, candidates: &[Candidate]) -> Result<Option<usize>, GenError> {
     if candidates.is_empty() {
         return Ok(None);
@@ -931,12 +926,12 @@ fn weighted_pick(draws: &mut Draws, candidates: &[Candidate]) -> Result<Option<u
             return Ok(Some(candidates[position].template_index));
         }
     }
-    // Only reachable when the width was clamped for a pathological catalog: the
-    // heaviest remaining tail absorbs the truncated draw.
+    // 仅在因病态目录而把宽度钳制时可达：最重的剩余
+    // 尾部吸收被截断的抽取。
     Ok(candidates.last().map(|candidate| candidate.template_index))
 }
 
-/// Template indices that may become sapient, in catalog order.
+/// 可能成为智慧物种的模板索引，按目录顺序。
 fn sapient_candidates(species: &[SpeciesTemplate], sapience: &SapienceRules) -> Vec<usize> {
     species
         .iter()
@@ -949,7 +944,7 @@ fn sapient_candidates(species: &[SpeciesTemplate], sapience: &SapienceRules) -> 
         .collect()
 }
 
-/// Whether a template's body plan gives it manipulators (see the module docs).
+/// 模板的体型是否赋予其操作器（见模块文档）。
 fn has_manipulators(template: &SpeciesTemplate) -> bool {
     template
         .body_plans
@@ -957,7 +952,7 @@ fn has_manipulators(template: &SpeciesTemplate) -> bool {
         .any(|plan| matches!(plan, BodyPlanCode::Bilateral | BodyPlanCode::Radial))
 }
 
-/// Whether a template has both manipulators and water-based chemistry.
+/// 模板是否同时具备操作器与水基化学。
 fn uses_fire(template: &SpeciesTemplate) -> bool {
     has_manipulators(template)
         && template
@@ -965,7 +960,7 @@ fn uses_fire(template: &SpeciesTemplate) -> bool {
             .contains(&BiochemistryCode::CarbonWater)
 }
 
-/// Looks up a selected template id in the catalog.
+/// 在目录中查找一个被选中的模板 id。
 fn template_by_id<'a>(
     content: &'a ResolvedContent<'_>,
     id: &str,
@@ -984,21 +979,21 @@ fn template_by_id<'a>(
         })
 }
 
-/// Attributes a naming failure to the naming rules document.
+/// 把一次命名失败归因到命名规则文档。
 ///
-/// [`NamingError`] has no path accessor, and it already names the offending
-/// document, id or channel in its own message, so the layer reports the document
-/// this layer read and forwards the reason verbatim.
+/// [`NamingError`] 没有路径访问器，且它已在自己的消息中指明出错的
+/// 文档、id 或 channel，因此本层报告本层所读取的文档，
+/// 并原样转发原因。
 fn naming_error(source: NamingError) -> GenError {
     GenError::content(NAMING_PATH, source.to_string())
 }
 
-/// A `rules/biosphere.json` inconsistency, attributed to that document.
+/// 一处 `rules/biosphere.json` 不一致，归因到该文档。
 fn content_error(reason: impl Into<String>) -> GenError {
     GenError::content(RULES_PATH, reason)
 }
 
-/// The error for a positional mismatch between a pack table and the layer's order.
+/// 针对内容包某表与本层顺序之间位置不匹配的错误。
 fn order_error(table: &str, position: usize, found: &str, expected: &str) -> GenError {
     content_error(format!(
         "`{table}[{position}]` is `{found}`, but this generator indexes that table by \
@@ -1006,19 +1001,19 @@ fn order_error(table: &str, position: usize, found: &str, expected: &str) -> Gen
     ))
 }
 
-/// Validates every table L4 reads, once per build.
+/// 校验 L4 读取的每一张表，每次构建执行一次。
 ///
-/// The point is to make a positional disagreement between the pack and the
-/// compiled-in orders a loud failure instead of a silently wrong world: index `i`
-/// of every per-climate table must mean [`CLIMATE_ORDER`]`[i]`, and every per-
-/// habitat row must mean [`HABITAT_ORDER`]`[i]`. Shapes are checked as well
-/// (matrix widths, matching code lists, the biomass pyramid summing to 100%).
+/// 要点是让内容包与编译内置顺序之间的位置不一致变成一次
+/// 大声失败，而不是一个悄悄出错的世界：每张逐气候表的索引 `i`
+/// 必须对应 [`CLIMATE_ORDER`]`[i]`，每一条逐
+/// 栖息地的行必须对应 [`HABITAT_ORDER`]`[i]`。形状也会校验
+/// （矩阵宽度、代码列表是否匹配、生物量金字塔是否合计 100%）。
 ///
-/// # Errors
+/// # 错误
 ///
-/// [`GenError::Content`] naming the offending table and position.
+/// [`GenError::Content`]，指明出错的表与位置。
 fn validate_rules(rules: &BiosphereRules) -> Result<(), GenError> {
-    // --- code lists -----------------------------------------------------------
+    // --- 代码列表 -------------------------------------------------------------
     if rules.climate_codes.len() != CLIMATE_ORDER.len() {
         return Err(content_error(format!(
             "`climate_codes` has {} entries, this generator knows {} climates",
@@ -1077,7 +1072,7 @@ fn validate_rules(rules: &BiosphereRules) -> Result<(), GenError> {
             && rules.trophic_codes.contains(&TrophicCode::Apex)
     })?;
 
-    // --- matrices -------------------------------------------------------------
+    // --- 矩阵 -----------------------------------------------------------------
     check_matrix(
         "habitat_climate_compat",
         &rules.habitat_climate_compat,
@@ -1097,7 +1092,7 @@ fn validate_rules(rules: &BiosphereRules) -> Result<(), GenError> {
         rules.prey_codes.len(),
     )?;
 
-    // --- per-climate species budget ------------------------------------------
+    // --- 逐气候物种预算 -------------------------------------------------------
     if rules.species_count_by_climate.len() != CLIMATE_ORDER.len() {
         return Err(content_error(format!(
             "`species_count_by_climate` has {} entries, this generator knows {} climates",
@@ -1114,7 +1109,7 @@ fn validate_rules(rules: &BiosphereRules) -> Result<(), GenError> {
         }
     }
 
-    // --- biomass pyramid ------------------------------------------------------
+    // --- 生物量金字塔 ---------------------------------------------------------
     let mut biomass_sum = 0_i64;
     for trophic in [
         TrophicCode::Producer,
@@ -1149,7 +1144,7 @@ fn validate_rules(rules: &BiosphereRules) -> Result<(), GenError> {
     Ok(())
 }
 
-/// Checks one code list: exact length plus "every known code is present".
+/// 校验一张代码列表：长度精确，且“每个已知代码都在场”。
 fn check_code_list(
     table: &str,
     length: usize,
@@ -1169,7 +1164,7 @@ fn check_code_list(
     Ok(())
 }
 
-/// Checks a `rows x columns` matrix of `i8` against the expected shape.
+/// 按预期形状校验一个 `i8` 的 `rows x columns` 矩阵。
 fn check_matrix(
     table: &str,
     matrix: &[Vec<i8>],

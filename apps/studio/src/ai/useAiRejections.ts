@@ -1,11 +1,11 @@
 /**
- * Panel-local state for the "recently rejected proposals" sub-list.
+ * 「最近被拒绝的 proposal」子列表的面板局部状态。
  *
- * Kept separate from `useAiPanel` on purpose: the rejection rows come from the
- * existing `event_feed` projection, not from `ai_status`, and a failure to read
- * them must only degrade this list — never the AI panel's own status, and never
- * the world page's three projection panels. Its three states are therefore
- * sub-states inside the AI panel, not a second five-state contract.
+ * 刻意与 `useAiPanel` 分开：这些拒绝行来自
+ * 已有的 `event_feed` 投影，而不是 `ai_status`，并且读取失败
+ * 只应让这个列表降级——绝不能影响 AI 面板自身的状态，也绝不能影响
+ * 世界页面的三个投影面板。因此它的三种状态是
+ * AI 面板内部的子状态，而不是第二份五状态契约。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -23,10 +23,10 @@ export interface RejectionFeed {
 }
 
 /**
- * Reads the newest rejection rows at most once per `(source, limit)` pair.
+ * 每个 `(source, limit)` 组合最多读取一次最新的拒绝行。
  *
- * A `null` source means "not wired" (no world selected yet in a caller that did
- * not pass a feed): that is an empty list, not an error — there is nothing to
+ * `null` 源表示「尚未接线」（调用方还没选中任何世界，也没有
+ * 传入 feed）：那是空列表，不是错误——这里没有东西要
  * degrade.
  */
 export function useAiRejections(

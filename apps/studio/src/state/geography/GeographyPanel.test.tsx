@@ -13,7 +13,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import type { GeographyView, LocationRow, RegionRow } from '@worldcreation/contracts';
+import type { CityRow, GeographyView, LocationRow, RegionRow } from '@worldcreation/contracts';
 
 import { GeographyPanel } from './GeographyPanel';
 
@@ -50,6 +50,8 @@ function location(overrides: Record<string, unknown> = {}): LocationRow {
     seats: 62,
     has_market: false,
     chartered_at: null,
+    city: null,
+    city_name: null,
     ...overrides,
   } as unknown as LocationRow;
 }
@@ -58,12 +60,30 @@ function view(overrides: Record<string, unknown> = {}): GeographyView {
   return {
     regions: [],
     locations: [],
+    cities: [],
     grid_columns: 0,
     grid_rows: 0,
     total_food_capacity_g: 0n,
     total_food_stock_g: 0n,
     ...overrides,
   } as unknown as GeographyView;
+}
+
+function city(overrides: Record<string, unknown> = {}): CityRow {
+  return {
+    id: idOf('CITY01'),
+    region: idOf('NORTH1'),
+    region_name: '北部平原',
+    name: '北部平原城',
+    founded_tick: '0',
+    location_count: 2,
+    alive_beings: 7,
+    reference_name: '宿州',
+    reference_country_code: 'CN',
+    reference_latitude_micro_deg: 33_646_000,
+    reference_longitude_micro_deg: 116_964_000,
+    ...overrides,
+  } as unknown as CityRow;
 }
 
 describe('GeographyPanel', () => {
@@ -163,6 +183,52 @@ describe('GeographyPanel', () => {
     expect(screen.getByTestId('geography-region-location-count-0').textContent).toBe('4');
     expect(screen.getByTestId('geography-region-beings-0').textContent).toBe('21');
     expect(screen.getByTestId('geography-region-capacity-0').textContent).toBe('9000');
+  });
+
+  it('城市表给出独立城市、地点数与现实参照；没有参照时明说不冒充世界坐标', () => {
+    render(
+      <GeographyPanel
+        view={view({
+          regions: [region({ location_count: 2, alive_beings: 7 })],
+          cities: [
+            city({ location_count: 2, alive_beings: 7 }),
+            city({
+              id: idOf('CITY02'),
+              name: '北部高原城',
+              location_count: 1,
+              alive_beings: 0,
+              reference_name: null,
+              reference_country_code: null,
+              reference_latitude_micro_deg: null,
+              reference_longitude_micro_deg: null,
+            }),
+          ],
+          locations: [
+            location({ id: idOf('LOC001'), city: idOf('CITY01'), city_name: '北部平原城' }),
+            location({ id: idOf('LOC002'), name: '无城村', city: null, city_name: null }),
+          ],
+          grid_columns: 1,
+          grid_rows: 1,
+        })}
+      />,
+    );
+
+    // 指标卡是「城市数」，与区域/地点分开计数。
+    expect(screen.getByTestId('geography-metric-cities').textContent).toContain('2');
+    expect(screen.getByTestId('geography-city-name-0').textContent).toBe('北部平原城');
+    expect(screen.getByTestId('geography-city-region-0').textContent).toBe('北部平原');
+    expect(screen.getByTestId('geography-city-location-count-0').textContent).toBe('2');
+    expect(screen.getByTestId('geography-city-beings-0').textContent).toBe('7');
+    // 现实参照写国家与两位小数经纬度；它只是气候带类比，不是世界内坐标。
+    expect(screen.getByTestId('geography-city-reference-0').textContent).toContain('宿州');
+    expect(screen.getByTestId('geography-city-reference-0').textContent).toContain('CN');
+    expect(screen.getByTestId('geography-city-reference-0').textContent).toContain('33.65');
+    expect(screen.getByTestId('geography-city-reference-0').textContent).toContain('116.96');
+    expect(screen.getByTestId('geography-city-reference-1').textContent).toBe('无现实参照');
+
+    // 地点表回显所属城市；没有城市的地点是「未归属城市」，不是空串。
+    expect(screen.getByTestId('geography-location-city-0').textContent).toBe('北部平原城');
+    expect(screen.getByTestId('geography-location-city-1').textContent).toBe('未归属城市');
   });
 
   it('26 字符的 id 截成后 6 位加省略号，title 是完整值', () => {

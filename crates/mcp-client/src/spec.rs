@@ -1,111 +1,108 @@
-//! What a caller is allowed to ask the launcher to run, and the closed set of ways that ask is
-//! refused.
+//! 调用方能够要求启动器运行什么，以及这种要求被拒绝的封闭方式集合。
 //!
-//! A [`ServerSpec`] is *data*: it names an executable, an explicit working directory, the exact
-//! environment variables the child may inherit, the directories and host names the server
-//! declares it needs, three timeouts and one frame cap. Nothing here touches a process or the
-//! filesystem; [`ServerSpec::validate`] is a pure pass over the bytes and the shape of the value,
-//! so a spec can be validated by a policy layer that is not allowed to do IO (which is exactly
-//! what `agent-runtime` does with it).
+//! 一个 [`ServerSpec`] 是*数据*：它指名一个可执行文件、一个显式工作目录、子进程可以继承的
+//! 确切环境变量、服务器声明它所需的目录与主机名、三个超时，以及一个帧上限。这里没有任何东西
+//! 触碰进程或文件系统；[`ServerSpec::validate`] 只是一次对字节与值形状的纯检查，
+//! 因此一个不许做 IO 的策略层也能校验 spec
+//! （`agent-runtime` 正是这么用它的）。
 //!
-//! # The privilege model, stated honestly
+//! # 如实陈述的权限模型
 //!
-//! Three things are *enforced* by the launcher, because they are properties of how the child is
-//! created: the working directory is the one in the spec (never the caller's), the environment is
-//! `env_clear()` plus exactly the whitelisted names, and the executable must live inside a
-//! declared directory. One thing is only *declared*: `allowed_directories` / `allowed_hosts` say
-//! what the server needs, and `agent-runtime` refuses to register the server unless the
-//! capability grant covers that declaration — but this crate does not sandbox the child, so a
-//! hostile server can still open any path or socket its user account can. That gap is recorded in
-//! `jobs/JOB-0022-mcp-client/verification.md` under "not verified" rather than papered over.
+//! 有三件事由启动器*强制*，因为它们是子进程创建方式本身的性质：工作目录是
+//! spec 里给的那个（而不是调用方的）、环境是 `env_clear()` 加恰好那些白名单名字、
+//! 以及可执行文件必须位于某个已声明目录之内。只有一件事是被*声明*的：
+//! `allowed_directories` / `allowed_hosts` 说明服务器需要什么，`agent-runtime` 会拒绝注册
+//! 该服务器，除非能力授予覆盖了这份声明 —— 但本 crate 并不沙箱化子进程，因此
+//! 敌意服务器仍能打开其用户账户所能触达的任何路径或套接字。该缺口记录在
+//! `jobs/JOB-0022-mcp-client/verification.md` 的「未验证」之下，而不是被粉饰过去。
 
 use std::fmt;
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
-/// The longest executable path accepted, in bytes.
+/// 可接受的可执行文件路径长度上限，单位为字节。
 pub const MAX_EXECUTABLE_BYTES: usize = 1024;
-/// The most arguments a spec may carry.
+/// 一个 spec 最多可携带多少个参数。
 pub const MAX_ARGUMENTS: usize = 32;
-/// The longest single argument accepted, in bytes.
+/// 单个参数的长度上限，单位为字节。
 pub const MAX_ARGUMENT_BYTES: usize = 512;
-/// The most environment variable names a whitelist may hold.
+/// 一份白名单最多可容纳多少个环境变量名。
 pub const MAX_ENVIRONMENT_NAMES: usize = 16;
-/// The longest environment variable name accepted, in bytes.
+/// 环境变量名的长度上限，单位为字节。
 pub const MAX_ENVIRONMENT_NAME_BYTES: usize = 64;
-/// The most directories a spec may declare.
+/// 一个 spec 最多可声明多少个目录。
 pub const MAX_ALLOWED_DIRECTORIES: usize = 8;
-/// The most host names a spec may declare.
+/// 一个 spec 最多可声明多少个主机名。
 pub const MAX_ALLOWED_HOSTS: usize = 8;
-/// The longest host name accepted, in bytes (DNS names are bounded at 253).
+/// 主机名的长度上限，单位为字节（DNS 名称的上限是 253）。
 pub const MAX_HOST_BYTES: usize = 253;
-/// The largest frame, in bytes, a spec may configure.
+/// 一个 spec 可配置的最大帧，单位为字节。
 pub const MAX_FRAME_BYTES_LIMIT: usize = 16 * 1024 * 1024;
-/// The smallest frame a spec may configure; below this even an `initialize` cannot fit.
+/// 一个 spec 可配置的最小帧；低于此值连一次 `initialize` 都放不下。
 pub const MIN_FRAME_BYTES_LIMIT: usize = 64;
-/// The shortest timeout a spec may configure.
+/// 一个 spec 可配置的最短超时。
 pub const MIN_TIMEOUT: Duration = Duration::from_millis(1);
-/// The longest timeout a spec may configure.
+/// 一个 spec 可配置的最长超时。
 pub const MAX_TIMEOUT: Duration = Duration::from_secs(600);
 
-/// Default startup budget: how long `initialize` may take.
+/// 默认启动预算：`initialize` 可以花多长时间。
 pub const DEFAULT_START_TIMEOUT: Duration = Duration::from_secs(10);
-/// Default per-call budget.
+/// 默认单次调用预算。
 pub const DEFAULT_CALL_TIMEOUT: Duration = Duration::from_secs(30);
-/// Default idle budget: how long the pipe may stay silent before it is torn down.
+/// 默认空闲预算：管道可以静默多久之后被拆除。
 pub const DEFAULT_IDLE_TIMEOUT: Duration = Duration::from_secs(300);
-/// Default frame cap (one JSON-RPC message per line).
+/// 默认帧上限（每行一条 JSON-RPC 消息）。
 pub const DEFAULT_MAX_FRAME_BYTES: usize = 1024 * 1024;
 
-/// The protocol revision this client speaks.
+/// 本客户端支持的协议版本。
 ///
-/// A single revision, negotiated strictly: the server's answer to `initialize` must equal this
-/// string. There is no downgrade ladder, because a client that silently accepts an older
-/// revision is claiming a compatibility it has not tested.
+/// 单一版本，严格协商：服务器对 `initialize` 的应答必须等于该
+/// 字符串。这里没有降级阶梯，因为一个悄悄接受旧版本的客户端等于声称了
+/// 它并未测试过的兼容性。
 pub const PROTOCOL_VERSION: &str = "2025-06-18";
 
-/// A closed set of reasons a [`ServerSpec`] is refused.
+/// 一个 [`ServerSpec`] 被拒绝的原因的封闭集合。
 ///
-/// Each variant names the *rule* that was broken, never the value that broke it: the value goes
-/// into the HTTP-free detail string of `agent-runtime`'s refusal, where it is bounded.
+/// 每个变体命名的是被违反的*规则*，而不是违反它的那个值：该值会进入
+/// `agent-runtime` 拒绝时那条不含 HTTP 的细节字符串，在那里它是有界的。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum SpecError {
-    /// The executable path is empty.
+    /// 可执行文件路径为空。
     EmptyExecutable,
-    /// A path (executable, working directory, allowed directory) is not absolute.
+    /// 某个路径（可执行文件、工作目录、允许目录）不是绝对路径。
     PathNotAbsolute,
-    /// A path is longer than its byte cap.
+    /// 某个路径超过了它的字节上限。
     PathTooLong,
-    /// A path contains a NUL byte.
+    /// 某个路径包含 NUL 字节。
     PathContainsNul,
-    /// The executable is not inside any declared allowed directory.
+    /// 可执行文件不在任何已声明的允许目录之内。
     ExecutableOutsideAllowedDirectories,
-    /// The working directory is not inside any declared allowed directory.
+    /// 工作目录不在任何已声明的允许目录之内。
     WorkingDirectoryOutsideAllowedDirectories,
-    /// More arguments than [`MAX_ARGUMENTS`].
+    /// 参数多于 [`MAX_ARGUMENTS`]。
     TooManyArguments,
-    /// An argument is longer than [`MAX_ARGUMENT_BYTES`].
+    /// 某个参数长于 [`MAX_ARGUMENT_BYTES`]。
     ArgumentTooLong,
-    /// An argument contains a NUL byte.
+    /// 某个参数包含 NUL 字节。
     ArgumentContainsNul,
-    /// More environment names than [`MAX_ENVIRONMENT_NAMES`].
+    /// 环境变量名多于 [`MAX_ENVIRONMENT_NAMES`]。
     TooManyEnvironmentNames,
-    /// An environment name is not a plain ASCII identifier no longer than its cap.
+    /// 某个环境变量名不是不超过其上限的纯 ASCII 标识符。
     InvalidEnvironmentName,
-    /// More allowed directories than [`MAX_ALLOWED_DIRECTORIES`].
+    /// 允许目录多于 [`MAX_ALLOWED_DIRECTORIES`]。
     TooManyAllowedDirectories,
-    /// More allowed hosts than [`MAX_ALLOWED_HOSTS`].
+    /// 允许主机多于 [`MAX_ALLOWED_HOSTS`]。
     TooManyAllowedHosts,
-    /// A host name is not a lower-case dotted DNS name.
+    /// 某个主机名不是小写点分 DNS 名称。
     InvalidHost,
-    /// A timeout is outside `[`[`MIN_TIMEOUT`]`, `[`[`MAX_TIMEOUT`]`]`.
+    /// 某个超时值超出 `[`[`MIN_TIMEOUT`]`, `[`[`MAX_TIMEOUT`]`]` 区间。
     TimeoutOutOfRange,
-    /// The frame cap is outside `[`[`MIN_FRAME_BYTES_LIMIT`]`, `[`[`MAX_FRAME_BYTES_LIMIT`]`]`.
+    /// 帧上限超出 `[`[`MIN_FRAME_BYTES_LIMIT`]`, `[`[`MAX_FRAME_BYTES_LIMIT`]`]` 区间。
     FrameLimitOutOfRange,
 }
 
 impl SpecError {
-    /// Every code, in declaration order.
+    /// 每个代码，按声明顺序排列。
     pub const ALL: [Self; 16] = [
         Self::EmptyExecutable,
         Self::PathNotAbsolute,
@@ -125,7 +122,7 @@ impl SpecError {
         Self::FrameLimitOutOfRange,
     ];
 
-    /// The stable lower-snake spelling used in logs and audit records.
+    /// 日志与审计记录中使用的稳定小写下划线写法。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::EmptyExecutable => "empty_executable",
@@ -149,7 +146,7 @@ impl SpecError {
         }
     }
 
-    /// A one-line explanation for a human, without the offending value.
+    /// 供人阅读的一行说明，不含违规的那个值。
     pub const fn describe(self) -> &'static str {
         match self {
             Self::EmptyExecutable => "the executable path is empty",
@@ -186,11 +183,11 @@ impl fmt::Display for SpecError {
 
 impl std::error::Error for SpecError {}
 
-/// Everything the launcher needs to start one MCP server, plus the limits it must respect.
+/// 启动器启动一个 MCP 服务器所需的全部信息，以及它必须遵守的各项限制。
 ///
-/// Built with setters, validated once with [`ServerSpec::validate`]. The fields are private so a
-/// value that skipped validation cannot be read as one that did not: [`ServerSpec::new`] only
-/// fills in defaults, and the launcher re-validates anyway.
+/// 用 setter 构造，用 [`ServerSpec::validate`] 校验一次。字段是私有的，因此
+/// 一个跳过校验的值不会被读成一个校验过的值：[`ServerSpec::new`] 只
+/// 填入默认值，而启动器反正是会重新校验的。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerSpec {
     executable: PathBuf,
@@ -206,11 +203,11 @@ pub struct ServerSpec {
 }
 
 impl ServerSpec {
-    /// A spec that runs `executable` with `working_directory` as both its working directory and
-    /// its only declared directory.
+    /// 一个用 `executable` 运行、以 `working_directory` 同时作为工作目录与
+    /// 唯一声明目录的 spec。
     ///
-    /// Everything else is a default: no arguments, an empty environment whitelist, no host
-    /// names, the three default timeouts and the default frame cap.
+    /// 其余一切都是默认值：没有参数、空白名单环境、没有主机名、
+    /// 三个默认超时和默认帧上限。
     pub fn new(executable: impl Into<PathBuf>, working_directory: impl Into<PathBuf>) -> Self {
         let working_directory = working_directory.into();
         Self {
@@ -227,26 +224,26 @@ impl ServerSpec {
         }
     }
 
-    /// Replaces the argument vector. Arguments are passed verbatim; there is no shell.
+    /// 替换参数向量。参数原样传入；不经过 shell。
     pub fn with_arguments(mut self, arguments: impl IntoIterator<Item = String>) -> Self {
         self.arguments = arguments.into_iter().collect();
         self
     }
 
-    /// Replaces the environment whitelist.
+    /// 替换环境变量白名单。
     ///
-    /// These are *names*. The child inherits a variable only when its name appears here **and**
-    /// the variable exists in the launching process; every other variable is cleared.
+    /// 这些是*名字*。只有当变量名出现在这里**并且**该变量在启动进程中存在时，
+    /// 子进程才继承它；其余变量一律被清除。
     pub fn with_environment_whitelist(mut self, names: impl IntoIterator<Item = String>) -> Self {
         self.environment_whitelist = names.into_iter().collect();
         self
     }
 
-    /// Replaces the whole set of declared directories.
+    /// 替换整个已声明目录集合。
     ///
-    /// The working directory must be inside one of them, so a replacement that drops it makes
-    /// [`ServerSpec::validate`] fail with
-    /// [`SpecError::WorkingDirectoryOutsideAllowedDirectories`].
+    /// 工作目录必须位于其中之一，因此一次丢掉它的替换会让
+    /// [`ServerSpec::validate`] 以
+    /// [`SpecError::WorkingDirectoryOutsideAllowedDirectories`] 失败。
     pub fn with_allowed_directories(
         mut self,
         directories: impl IntoIterator<Item = PathBuf>,
@@ -255,11 +252,11 @@ impl ServerSpec {
         self
     }
 
-    /// Replaces the declared host names, lower-casing and de-duplicating them.
+    /// 替换已声明的主机名，并把它们转小写、去重。
     ///
-    /// Normalising here (rather than in `validate`) is what lets the capability layer compare a
-    /// spec's host list against a [`CapabilitySet`](https://docs.rs) without re-implementing the
-    /// same case folding.
+    /// 在这里（而不是在 `validate` 里）做归一化，才能让能力层把
+    /// spec 的主机列表与 [`CapabilitySet`](https://docs.rs) 作比较，而无需重新实现
+    /// 同一套大小写折叠。
     pub fn with_allowed_hosts(mut self, hosts: impl IntoIterator<Item = String>) -> Self {
         let mut hosts: Vec<String> = hosts.into_iter().map(|host| host.to_lowercase()).collect();
         hosts.sort();
@@ -268,90 +265,90 @@ impl ServerSpec {
         self
     }
 
-    /// Sets the startup budget (the `initialize` handshake).
+    /// 设置启动预算（`initialize` 握手）。
     pub fn with_start_timeout(mut self, timeout: Duration) -> Self {
         self.start_timeout = timeout;
         self
     }
 
-    /// Sets the per-call budget.
+    /// 设置单次调用预算。
     pub fn with_call_timeout(mut self, timeout: Duration) -> Self {
         self.call_timeout = timeout;
         self
     }
 
-    /// Sets the idle budget.
+    /// 设置空闲预算。
     pub fn with_idle_timeout(mut self, timeout: Duration) -> Self {
         self.idle_timeout = timeout;
         self
     }
 
-    /// Sets the largest single frame (one JSON-RPC message on one line) the client will accept.
+    /// 设置客户端可接受的单个最大帧（一行一条 JSON-RPC 消息）的字节数。
     pub fn with_max_frame_bytes(mut self, max_frame_bytes: usize) -> Self {
         self.max_frame_bytes = max_frame_bytes;
         self
     }
 
-    /// The executable to start.
+    /// 要启动的可执行文件。
     pub fn executable(&self) -> &Path {
         &self.executable
     }
 
-    /// The argument vector, verbatim.
+    /// 参数向量，原样传递。
     pub fn arguments(&self) -> &[String] {
         &self.arguments
     }
 
-    /// The environment variable names the child may inherit.
+    /// 子进程可以继承的环境变量名。
     pub fn environment_whitelist(&self) -> &[String] {
         &self.environment_whitelist
     }
 
-    /// The working directory the child is given. Never inherited from the caller.
+    /// 交给子进程的工作目录。绝不从调用方继承。
     pub fn working_directory(&self) -> &Path {
         &self.working_directory
     }
 
-    /// The directories the server declares it needs.
+    /// 服务器声明它所需的目录。
     pub fn allowed_directories(&self) -> &[PathBuf] {
         &self.allowed_directories
     }
 
-    /// The host names the server declares it needs.
+    /// 服务器声明它所需的主机名。
     pub fn allowed_hosts(&self) -> &[String] {
         &self.allowed_hosts
     }
 
-    /// The `initialize` budget.
+    /// `initialize` 预算。
     pub fn start_timeout(&self) -> Duration {
         self.start_timeout
     }
 
-    /// The per-call budget.
+    /// 单次调用预算。
     pub fn call_timeout(&self) -> Duration {
         self.call_timeout
     }
 
-    /// The idle budget.
+    /// 空闲预算。
     pub fn idle_timeout(&self) -> Duration {
         self.idle_timeout
     }
 
-    /// The largest accepted frame, in bytes.
+    /// 可接受的最大帧，单位为字节。
     pub fn max_frame_bytes(&self) -> usize {
         self.max_frame_bytes
     }
 
-    /// Checks every bound, purely.
+    /// 纯粹地检查每一项约束。
     ///
-    /// The check order is fixed and documented so a spec with two problems always reports the
-    /// same one: executable shape, then paths, then the directory/working-directory relation,
-    /// then arguments, then the environment whitelist, then allowed directories, then hosts, then
-    /// the timeouts and the frame cap.
+    /// 检查顺序是固定且有文档的，因此有两个问题的 spec 总是报告
+    /// 同一个：先可执行文件形状，再路径，再目录与工作目录的关系，
+    /// 再参数，再环境变量白名单，再允许目录，再主机，最后
+    /// 是超时与帧上限。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// The first [`SpecError`] that applies.
+    /// 第一条命中的 [`SpecError`]。
     pub fn validate(&self) -> Result<(), SpecError> {
         self.validate_executable()?;
         self.validate_path_shape(&self.working_directory)?;
@@ -418,7 +415,7 @@ impl ServerSpec {
         Ok(())
     }
 
-    /// Validates [`ServerSpec::executable`] on its own.
+    /// 单独校验 [`ServerSpec::executable`]。
     fn validate_executable(&self) -> Result<(), SpecError> {
         if self.executable.as_os_str().is_empty() {
             return Err(SpecError::EmptyExecutable);
@@ -429,7 +426,7 @@ impl ServerSpec {
         self.validate_path_shape(&self.executable)
     }
 
-    /// Validates one path's absolute/shape rules.
+    /// 校验单个路径的绝对性与形状规则。
     fn validate_path_shape(&self, path: &Path) -> Result<(), SpecError> {
         if path_bytes(path) > MAX_EXECUTABLE_BYTES {
             return Err(SpecError::PathTooLong);
@@ -444,19 +441,19 @@ impl ServerSpec {
     }
 }
 
-/// The byte length of a path, lossily: non-UTF-8 paths are still bounded.
+/// 路径的字节长度，采用有损方式：非 UTF-8 路径同样受约束。
 fn path_bytes(path: &Path) -> usize {
     path.as_os_str().to_string_lossy().len()
 }
 
-/// Whether `child` is `parent` or inside it, lexically.
+/// 按字面判断 `child` 是否就是 `parent` 或位于其内。
 ///
-/// Deliberately lexical: canonicalising would need the filesystem, which would make validation
-/// impure and would make a spec depend on what happens to exist when it is checked. `..`
-/// components are rejected by [`ServerSpec::validate`] only indirectly (they are kept as
-/// components), so this function treats them as ordinary names — a spec that says
-/// `/allowed/../etc` declares `/allowed/../etc`, and the launcher sets exactly that as the
-/// working directory.
+/// 刻意按字面判断：做规范化需要文件系统，这会让校验变得
+/// 不纯，也会让一个 spec 依赖于校验那一刻恰好存在什么。`..`
+/// 分量只被 [`ServerSpec::validate`] 间接拒绝（它们被当作普通分量保留），
+/// 因此本函数把它们视为普通名字 —— 一个写着
+/// `/allowed/../etc` 的 spec 声明的就是 `/allowed/../etc`，而启动器设置的工作目录
+/// 也正是它。
 fn path_is_within(child: &Path, parent: &Path) -> bool {
     let mut child = child.components();
     for expected in parent.components() {
@@ -498,7 +495,7 @@ fn path_is_within(child: &Path, parent: &Path) -> bool {
     true
 }
 
-/// Compares two OS strings, ignoring ASCII case on Windows.
+/// 比较两个操作系统字符串，在 Windows 上忽略 ASCII 大小写。
 fn os_str_eq(left: &std::ffi::OsStr, right: &std::ffi::OsStr) -> bool {
     if cfg!(windows) {
         left.to_string_lossy()
@@ -508,7 +505,7 @@ fn os_str_eq(left: &std::ffi::OsStr, right: &std::ffi::OsStr) -> bool {
     }
 }
 
-/// Whether `name` is a plain ASCII identifier an environment variable may carry.
+/// `name` 是否为一个环境变量可以承载的纯 ASCII 标识符。
 fn is_valid_environment_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= MAX_ENVIRONMENT_NAME_BYTES
@@ -518,11 +515,11 @@ fn is_valid_environment_name(name: &str) -> bool {
         && !name.as_bytes()[0].is_ascii_digit()
 }
 
-/// Whether `host` is a lower-case dotted DNS name this client will accept in a declaration.
+/// `host` 是否为本客户端会在声明中接受的小写点分 DNS 名称。
 ///
-/// Shape only: no wildcard, no port, no scheme, no upper case, no trailing dot. A dotted quad is
-/// accepted as four numeric labels, which is what it lexically is; whether the server may *reach*
-/// it is a policy question for `agent-runtime`, not a parsing question for this crate.
+/// 只看形状：不含通配符、不含端口、不含 scheme、不含大写、不含结尾点。点分四段数字
+/// 会作为四个数字标签被接受，因为它按字面就是如此；服务器是否*可达*
+/// 是 `agent-runtime` 的策略问题，而不是本 crate 的解析问题。
 fn is_valid_host(host: &str) -> bool {
     if host.is_empty() || host.len() > MAX_HOST_BYTES {
         return false;

@@ -1,14 +1,14 @@
-//! Environment degradation: the slow damage a region carries after extreme weather or a
-//! disaster, and the recovery it earns by being left alone.
+//! 环境退化：区域在极端天气或灾难之后承载的缓慢损伤，
+//! 以及它因无人打扰而获得的恢复。
 //!
-//! Degradation is not a field on [`crate::state::Region`]: it is folded out of the `nature.*`
-//! event log. A degrade event adds, a recover event subtracts, and the fold clamps to
-//! `0..=100`. That has two consequences worth naming:
+//! 退化不是 [`crate::state::Region`] 的字段：它是从 `nature.*`
+//! 事件日志折叠出来的。degrade 事件做加法，recover 事件做减法，折叠夹取到
+//! `0..=100`。这带来两个值得点明的后果：
 //!
-//! * the level is always explainable from recorded events, so a bug in the fold is visible in
-//!   the log rather than hidden in a number nobody can audit;
-//! * recovery only ever removes what was recorded, so a region can never "recover" below zero
-//!   and an event replay cannot invent degradation that never happened.
+//! * 该程度总能由已记录的事件解释，因此折叠里的 bug 在
+//!   日志中可见，而不会藏在一个无人能审计的数字里；
+//! * 恢复只会移除已记录的东西，因此区域永远不可能“恢复”到零以下，
+//!   事件回放也无法凭空造出从未发生过的退化。
 
 use world_domain::EntityId;
 
@@ -19,44 +19,44 @@ use super::{
     recent_events,
 };
 
-/// The worst degradation a region can reach.
+/// 区域可达到的最严重退化。
 pub const DEGRADATION_MAX: u8 = 100;
 
-/// Degradation added by one extreme weather day.
+/// 一个极端天气日所添加的退化。
 ///
-/// Twenty extreme days erase a region completely, so a bad decade is felt but a bad week is
+/// 二十个极端日会彻底抹去一个区域，因此糟糕的十年能被感受到，糟糕的一周
 /// survivable.
 pub const DEGRADE_PER_EXTREME_WEATHER: u8 = 5;
 
-/// Degradation added per point of disaster magnitude: a magnitude-ten disaster adds a hundred,
-/// which is total devastation.
+/// 每一点灾难烈度所添加的退化：烈度为十的灾难会添加一百，
+/// 即彻底毁灭。
 pub const DEGRADE_PER_DISASTER_MAGNITUDE: u8 = 10;
 
-/// Degradation added when a species in the region goes extinct.
+/// 区域内某物种灭绝时所添加的退化。
 pub const DEGRADE_PER_EXTINCTION: u8 = 15;
 
-/// Degradation removed per idle day.
+/// 每个闲置日所移除的退化。
 pub const RECOVER_PER_DAY: u8 = 2;
 
-/// How many days without further damage must pass before recovery starts.
+/// 在恢复开始之前，必须经过多少天不再受损。
 ///
-/// The old engine used thirty game days. It is long enough that a player notices the pause and
-/// short enough that a scarred region is not permanent.
+/// 旧引擎使用三十个游戏日。它长到让玩家注意到停顿，
+/// 又短到让满目疮痍的区域不至于永久如此。
 pub const RECOVER_INACTIVITY_DAYS: u64 = 30;
 
-/// Output penalty per degradation point, in basis points: every point costs one percent.
+/// 每个退化点造成的产出惩罚，按基点：每一点损失百分之一。
 pub const OUTPUT_PENALTY_BP_PER_POINT: i32 = 100;
 
-/// The degradation a region carries, folded from the event log.
+/// 区域承载的退化，从事件日志折叠得出。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RegionEnvironment {
-    /// How degraded the region is, `0..=100`.
+    /// 区域退化的程度，`0..=100`。
     pub degradation: u8,
-    /// The day the most recent degrade event landed, if any is still inside the scan window.
+    /// 最近一次 degrade 事件落地的日期（若其仍在扫描窗口内）。
     pub last_degradation_day: Option<u64>,
 }
 
-/// Clamps a raw degradation value into the representable range.
+/// 把原始退化值夹取到可表示范围内。
 #[must_use]
 pub fn clamp_degradation(value: i32) -> u8 {
     if value <= 0 {
@@ -68,33 +68,33 @@ pub fn clamp_degradation(value: i32) -> u8 {
     }
 }
 
-/// Applies one damage step, saturating at the maximum.
+/// 施加一次损伤步进，在最大值处饱和。
 #[must_use]
 pub fn next_degradation(current: u8, delta: u8) -> u8 {
     clamp_degradation(i32::from(current) + i32::from(delta))
 }
 
-/// Applies one day of recovery, saturating at zero.
+/// 施加一天的恢复，在零处饱和。
 #[must_use]
 pub fn recover_degradation(current: u8) -> u8 {
     clamp_degradation(i32::from(current) - i32::from(RECOVER_PER_DAY))
 }
 
-/// The harvest multiplier a degradation level implies, in basis points.
+/// 某退化程度所隐含的收获乘数，按基点。
 ///
-/// At zero degradation this is a full ten thousand; at a hundred it is zero, so a dead region
-/// grows nothing. Monotone by construction, which is what lets a test assert the inequality
-/// instead of pinning a table.
+/// 退化为零时是一万整；为一百时为零，因此死去的区域
+/// 什么也不长。构造上单调，这正是让测试可以断言该不等式
+/// 而不必钉住一张表的原因。
 #[must_use]
 pub fn output_modifier_bp(degradation: u8) -> i32 {
     let penalty = i32::from(degradation).saturating_mul(OUTPUT_PENALTY_BP_PER_POINT);
     (super::FULL_SCALE_BP - penalty).max(0)
 }
 
-/// Returns `true` when a region has been quiet long enough to start healing.
+/// 区域安静足够久、可以开始愈合时返回 `true`。
 ///
-/// A region that has never been damaged returns `false`: recovery is a response to damage, not
-/// a state every region sits in.
+/// 从未受损的区域返回 `false`：恢复是对损伤的响应，而不是
+/// 每个区域都身处的一种状态。
 #[must_use]
 pub fn should_recover(current_day: u64, last_degradation_day: Option<u64>) -> bool {
     match last_degradation_day {
@@ -103,12 +103,12 @@ pub fn should_recover(current_day: u64, last_degradation_day: Option<u64>) -> bo
     }
 }
 
-/// Folds a region's degradation out of the recent event log.
+/// 从近期事件日志中折叠出某区域的退化。
 ///
-/// One reverse pass over the scan window: newest events first, summing degrade deltas and
-/// subtracting recover amounts. Because the fold is a sum, the order of two events of the same
-/// kind does not matter, and the clamp is applied once at the end so intermediate values cannot
-/// lose information.
+/// 对扫描窗口做一次反向遍历：最新事件在前，累加 degrade 增量、
+/// 减去 recover 数量。因为折叠是求和，同类事件中两者的顺序
+/// 无关紧要，且夹取只在末尾应用一次，因此中间值不会
+/// 丢失信息。
 #[must_use]
 pub fn region_environment(state: &WorldState, region: EntityId) -> RegionEnvironment {
     let mut net: i32 = 0;
@@ -137,7 +137,7 @@ pub fn region_environment(state: &WorldState, region: EntityId) -> RegionEnviron
     }
 }
 
-/// The payload of a degrade event: the delta, then the absolute day.
+/// degrade 事件的 payload：先增量，后绝对日。
 #[must_use]
 pub fn degrade_payload(delta: u8, day: u64) -> Vec<u8> {
     let mut payload = Vec::with_capacity(9);
@@ -146,7 +146,7 @@ pub fn degrade_payload(delta: u8, day: u64) -> Vec<u8> {
     payload
 }
 
-/// The payload of a recover event: the amount removed, then the absolute day.
+/// recover 事件的 payload：先移除量，后绝对日。
 #[must_use]
 pub fn recover_payload(amount: u8, day: u64) -> Vec<u8> {
     let mut payload = Vec::with_capacity(9);
@@ -155,7 +155,7 @@ pub fn recover_payload(amount: u8, day: u64) -> Vec<u8> {
     payload
 }
 
-/// The day index an event's payload recorded, or `None` when the payload is short.
+/// 事件 payload 记录的日索引；payload 过短时返回 `None`。
 #[must_use]
 pub fn payload_day(payload: &world_domain::Payload) -> Option<u64> {
     let mut reader = PayloadReader::new(payload);
@@ -163,9 +163,9 @@ pub fn payload_day(payload: &world_domain::Payload) -> Option<u64> {
     reader.u64()
 }
 
-/// The day a region was last damaged, read from the clock and the tick.
+/// 从时钟与 tick 读取区域最后一次受损的日期。
 ///
-/// A thin wrapper so callers do not repeat the clock lookup or its error handling.
+/// 一层薄包装，使调用方无需重复时钟查询或其错误处理。
 #[must_use]
 pub fn current_day(state: &WorldState, tick: world_domain::Tick) -> Option<u64> {
     day_index(&state.meta.clock, tick)
@@ -225,7 +225,7 @@ mod tests {
         assert_eq!(output_modifier_bp(50), 5_000);
         assert_eq!(output_modifier_bp(99), 100);
         assert_eq!(output_modifier_bp(100), 0);
-        // Monotone: more damage never yields more output.
+        // 单调：更多损伤绝不会产出更多产量。
         let mut previous = output_modifier_bp(0);
         for level in 1..=DEGRADATION_MAX {
             let next = output_modifier_bp(level);
@@ -240,7 +240,7 @@ mod tests {
         assert!(!should_recover(129, Some(100)));
         assert!(should_recover(130, Some(100)));
         assert!(should_recover(500, Some(100)));
-        // A clock that went backwards never starts recovery.
+        // 倒退的时钟永远不会启动恢复。
         assert!(!should_recover(50, Some(100)));
     }
 
@@ -319,8 +319,8 @@ mod tests {
             recover_payload(2, 41),
         );
         assert_eq!(region_environment(&state, north).degradation, 26);
-        // Recovery does not reset the last-damage day: the quiet period is measured from the
-        // damage, not from the healing.
+        // 恢复不会重置最后受损日：安静期是从
+        // 损伤起算，而不是从愈合起算。
         assert_eq!(
             region_environment(&state, north).last_degradation_day,
             Some(1)

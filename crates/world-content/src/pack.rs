@@ -1,25 +1,21 @@
-//! Loading the pack: from the filesystem (development) or from the binary (shipped).
+//! 载入内容包：从文件系统（开发期）或从二进制（出货构建）。
 //!
-//! # Why two paths
+//! # 为什么有两条路径
 //!
-//! `assets/content` is authored data, not code, so it must be loadable without a
-//! rebuild while a content author iterates: that is [`ContentPack::load_from_dir`].
-//! A shipped build must not depend on a directory that a user can edit, so the
-//! release path embeds the same bytes with `include_str!` and parses them once
-//! ([`ContentPack::embedded`]). Both paths run the **same** validation, so a pack
-//! that loads in development cannot fail to load in production for a different
-//! reason than "the embedded copy is stale", which the build enforces.
+//! `assets/content` 是作者撰写的**数据**而不是代码，所以内容作者迭代时必须能免重编译地载入：
+//! 那就是 [`ContentPack::load_from_dir`]。而出货构建不能依赖一个用户能改的目录，因此发布路径用
+//! `include_str!` 把同样的字节编进二进制，并且在每个进程里只解析一次（[`ContentPack::embedded`]）。
+//! 两条路径跑的是**同一套**校验，所以一个在开发期能载入的内容包，在生产期不可能因为
+//! 「嵌入的那份过期了」以外的原因载入失败 —— 而这一点由构建把关。
 //!
-//! # What is checked here, and what is not
+//! # 这里检查什么、不检查什么
 //!
-//! Checked: JSON shape (via `deny_unknown_fields`), `dataset_version` agreement
-//! between the manifest and every document, manifest-listed byte lengths, and the
-//! structural table-size invariants the generator relies on (matrix dimensions,
-//! pattern references, archetype uniqueness).
+//! 检查：JSON 形状（经由 `deny_unknown_fields`）、清单与每份文档之间 `dataset_version` 的一致性、
+//! 清单所列的字节长度，以及生成器依赖的表规模结构不变式（矩阵维度、模式引用、原型唯一性）。
 //!
-//! Not checked: SHA-256 of each file. That belongs to CI
-//! (`tools/dev/boundary-check --check-assets`), because it is a property of the
-//! pack as committed, not of a single load.
+//! 不检查：每个文件的 SHA-256。那属于 CI
+//!（`tools/dev/boundary-check --check-assets`），因为它是「已提交的内容包」的属性，
+//! 而不是某一次载入的属性。
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -36,7 +32,7 @@ use crate::model::{
     WorksCatalog, WorldTemplates,
 };
 
-/// Paths the pack must list, relative to its root.
+/// 内容包必须列出的路径，相对于它的根目录。
 pub const REQUIRED_DOCUMENTS: [&str; 13] = [
     "manifest.json",
     "names/patterns.json",
@@ -65,20 +61,19 @@ pub const RULESETS_DOCUMENT: &str = "templates/rulesets.json";
 /// 它也是这套 id 唯一要守的长度约定，与内容包名（64 字节）刻意不同。
 pub const RULESET_ID_MAX_BYTES: usize = 32;
 
-/// Where a pack came from.
+/// 一个内容包从哪来。
 ///
-/// The distinction is recorded in every world the pack generates
-/// (`WorldMeta.content_origin`), so a save can say whether it was born from the
-/// content compiled into the binary or from a pack a user wrote (JOB-0095).
+/// 这项区分会记进该内容包生成的每个世界（`WorldMeta.content_origin`），所以存档能说明
+/// 它是从编进二进制的内容诞生的，还是从用户写的内容包诞生的（JOB-0095）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ContentOrigin {
-    /// `assets/content`, `include_str!`-ed into the binary.
+    /// `assets/content`，由 `include_str!` 编进二进制。
     Builtin,
-    /// A directory the user pointed at.
+    /// 用户指定的目录。
     User,
 }
 
-/// A loaded, validated content pack.
+/// 一个已载入、已校验的内容包。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContentPack {
     manifest: Manifest,
@@ -97,35 +92,34 @@ pub struct ContentPack {
     material: MaterialRules,
     /// 命名规则预设目录（JOB-0121）；内容包没写这份文档时是空目录。
     rulesets: RulesetCatalog,
-    /// `archetype` id to index in [`WorldTemplates::archetypes`].
+    /// `archetype` id 到 [`WorldTemplates::archetypes`] 下标的索引。
     archetype_index: BTreeMap<String, usize>,
-    /// Pattern id to index in [`NamePatterns::patterns`].
+    /// 模式 id 到 [`NamePatterns::patterns`] 下标的索引。
     pattern_index: BTreeMap<String, usize>,
-    /// Good id to index in [`GoodsCatalog::goods`].
+    /// 货物 id 到 [`GoodsCatalog::goods`] 下标的索引。
     good_index: BTreeMap<u16, usize>,
-    /// Recipe id to index in [`RecipeCatalog::recipes`].
+    /// 配方 id 到 [`RecipeCatalog::recipes`] 下标的索引。
     recipe_index: BTreeMap<u16, usize>,
-    /// Work id to index in [`WorksCatalog::works`].
+    /// 作品 id 到 [`WorksCatalog::works`] 下标的索引。
     work_index: BTreeMap<u16, usize>,
-    /// Breed id to index in [`BreedsCatalog::breeds`].
+    /// 畜种 id 到 [`BreedsCatalog::breeds`] 下标的索引。
     breed_index: BTreeMap<u16, usize>,
-    /// Crop id to index in [`CropsCatalog::crops`].
+    /// 作物 id 到 [`CropsCatalog::crops`] 下标的索引。
     crop_index: BTreeMap<u16, usize>,
-    /// 预设 id to index in [`RulesetCatalog::rulesets`]（JOB-0121）。
+    /// 预设 id 到 [`RulesetCatalog::rulesets`] 下标的索引（JOB-0121）。
     ruleset_index: BTreeMap<String, usize>,
 }
 
 impl ContentPack {
-    /// The pack compiled into this binary.
+    /// 编进本二进制的那个内容包。
     ///
-    /// The bytes are `include_str!`-ed from `assets/content`, so a release build
-    /// cannot ship without a pack, and the parse happens once per process.
+    /// 字节由 `include_str!` 从 `assets/content` 编入，所以发布构建不可能不带内容包，
+    /// 而解析在每个进程里只发生一次。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// Whatever [`Self::parse`] reports. A failure here means the repository's own
-    /// content is invalid, which the test suite also checks; it is not a runtime
-    /// condition a user can cause.
+    /// [`Self::parse`] 报什么就返回什么。这里失败意味着仓库自己的内容是坏的，测试套件
+    /// 同样会检查这一点；它不是用户能触发的运行时状况。
     pub fn embedded() -> Result<&'static ContentPack, ContentError> {
         static EMBEDDED: OnceLock<Result<ContentPack, ContentError>> = OnceLock::new();
         match EMBEDDED.get_or_init(Self::parse_embedded) {
@@ -134,13 +128,12 @@ impl ContentPack {
         }
     }
 
-    /// Loads the pack from `root` (the directory holding `manifest.json`).
+    /// 从 `root`（放着 `manifest.json` 的那个目录）载入内容包。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`ContentError::Io`] when a listed file cannot be read,
-    /// [`ContentError::MissingFile`] when it is absent, plus everything
-    /// [`Self::parse`] can report.
+    /// 清单所列文件读不出时返回 [`ContentError::Io`]，文件不存在时返回
+    /// [`ContentError::MissingFile`]，另加 [`Self::parse`] 可能报的一切。
     pub fn load_from_dir(root: &Path) -> Result<ContentPack, ContentError> {
         let mut pack = Self::parse(|relative| {
             let path = root.join(relative);
@@ -153,13 +146,12 @@ impl ContentPack {
         Ok(pack)
     }
 
-    /// Parses a pack through an injectable reader.
+    /// 经可注入的读取器解析一个内容包。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// Any [`ContentError`]: a document that is absent from the reader, that is not
-    /// valid JSON for its shape, whose `dataset_version` disagrees with the
-    /// manifest, or whose tables do not line up.
+    /// 任意 [`ContentError`]：文档在读取器里不存在、不是其形状的合法 JSON、`dataset_version`
+    /// 与清单不一致，或者各张表对不齐。
     pub fn parse(
         read: impl Fn(&str) -> Result<String, ContentError>,
     ) -> Result<ContentPack, ContentError> {
@@ -293,37 +285,37 @@ impl ContentPack {
         Ok(pack)
     }
 
-    /// Where this pack came from.
+    /// 这个内容包从哪来。
     #[must_use]
     pub fn content_origin(&self) -> ContentOrigin {
         self.origin
     }
 
-    /// The manifest, including the per-file hashes CI verifies.
+    /// 清单，含 CI 要校验的逐文件哈希。
     #[must_use]
     pub fn manifest(&self) -> &Manifest {
         &self.manifest
     }
 
-    /// The pack's `dataset_version`, as a domain newtype.
+    /// 内容包的 `dataset_version`，已转成领域新类型。
     #[must_use]
     pub fn dataset_version(&self) -> DatasetVersion {
         DatasetVersion::new(self.manifest.dataset_version)
     }
 
-    /// The manifest's `content_hash`.
+    /// 清单里的 `content_hash`。
     #[must_use]
     pub fn content_hash(&self) -> &str {
         &self.manifest.content_hash
     }
 
-    /// Every archetype, in file order.
+    /// 全部原型，按文件顺序。
     #[must_use]
     pub fn archetypes(&self) -> &[ArchetypeTemplate] {
         &self.world.archetypes
     }
 
-    /// The archetype with this id, if the pack has it.
+    /// 该 id 对应的原型，内容包里有时返回。
     #[must_use]
     pub fn archetype(&self, id: &str) -> Option<&ArchetypeTemplate> {
         self.archetype_index
@@ -331,13 +323,13 @@ impl ContentPack {
             .map(|index| &self.world.archetypes[*index])
     }
 
-    /// Every species template, in file order.
+    /// 全部物种模板，按文件顺序。
     #[must_use]
     pub fn species_templates(&self) -> &[SpeciesTemplate] {
         &self.species.species_templates
     }
 
-    /// The species template with this id, if the pack has it.
+    /// 该 id 对应的物种模板，内容包里有时返回。
     #[must_use]
     pub fn species_template(&self, id: &str) -> Option<&SpeciesTemplate> {
         self.species
@@ -346,25 +338,25 @@ impl ContentPack {
             .find(|template| template.id == id)
     }
 
-    /// The food-web rules.
+    /// 食物网规则。
     #[must_use]
     pub fn biosphere_rules(&self) -> &BiosphereRules {
         &self.biosphere
     }
 
-    /// The naming rules.
+    /// 命名规则。
     #[must_use]
     pub fn naming_rules(&self) -> &NamingRules {
         &self.naming
     }
 
-    /// Every naming pattern, in file order.
+    /// 全部命名模式，按文件顺序。
     #[must_use]
     pub fn patterns(&self) -> &[NamePattern] {
         &self.patterns.patterns
     }
 
-    /// The pattern with this id, if the pack has it.
+    /// 该 id 对应的模式，内容包里有时返回。
     #[must_use]
     pub fn pattern(&self, id: &str) -> Option<&NamePattern> {
         self.pattern_index
@@ -372,23 +364,23 @@ impl ContentPack {
             .map(|index| &self.patterns.patterns[*index])
     }
 
-    /// The channel rule for `channel`.
+    /// `channel` 对应的通道规则。
     #[must_use]
     pub fn channel(&self, channel: ChannelId) -> Option<&ChannelRule> {
         self.naming.channels.get(&channel)
     }
 
-    /// The syllable inventory.
+    /// 音节清单。
     #[must_use]
     pub fn syllables(&self) -> &Syllables {
         &self.syllables
     }
 
-    /// Pattern ids allowed for `channel`, resolved against the pack.
+    /// `channel` 允许的模式 id，已对着内容包解析。
     ///
-    /// Unknown ids are dropped rather than failing: the loader has already proven
-    /// every referenced id exists (see [`Self::validate_structure`]), so a miss here
-    /// would be a bug, and dropping keeps the accessor total for the generator.
+    /// 未知 id 直接丢弃而不报错：载入方已经证明每个被引用的 id 都存在
+    ///（见 [`Self::validate_structure`]），所以这里落空就是 bug；丢弃能让这个取值接口
+    /// 对生成器而言是全函数。
     #[must_use]
     pub fn channel_patterns(&self, channel: ChannelId) -> Vec<&NamePattern> {
         match self.channel(channel) {
@@ -401,13 +393,13 @@ impl ContentPack {
         }
     }
 
-    /// Every good, in ascending id order.
+    /// 全部货物，按 id 升序。
     #[must_use]
     pub fn goods(&self) -> &[GoodTemplate] {
         &self.goods.goods
     }
 
-    /// The good with this id, if the pack has it.
+    /// 该 id 对应的货物，内容包里有时返回。
     #[must_use]
     pub fn good(&self, id: u16) -> Option<&GoodTemplate> {
         self.good_index
@@ -415,13 +407,13 @@ impl ContentPack {
             .map(|index| &self.goods.goods[*index])
     }
 
-    /// Every recipe, in ascending id order.
+    /// 全部配方，按 id 升序。
     #[must_use]
     pub fn recipes(&self) -> &[RecipeTemplate] {
         &self.recipes.recipes
     }
 
-    /// The recipe with this id, if the pack has it.
+    /// 该 id 对应的配方，内容包里有时返回。
     #[must_use]
     pub fn recipe(&self, id: u16) -> Option<&RecipeTemplate> {
         self.recipe_index
@@ -429,13 +421,13 @@ impl ContentPack {
             .map(|index| &self.recipes.recipes[*index])
     }
 
-    /// Every building and vehicle, in ascending id order.
+    /// 全部建筑与载具，按 id 升序。
     #[must_use]
     pub fn works(&self) -> &[WorkTemplate] {
         &self.works.works
     }
 
-    /// The work with this id, if the pack has it.
+    /// 该 id 对应的作品，内容包里有时返回。
     #[must_use]
     pub fn work(&self, id: u16) -> Option<&WorkTemplate> {
         self.work_index
@@ -443,13 +435,13 @@ impl ContentPack {
             .map(|index| &self.works.works[*index])
     }
 
-    /// Every domestic breed, in ascending id order.
+    /// 全部家畜品种，按 id 升序。
     #[must_use]
     pub fn breeds(&self) -> &[BreedTemplate] {
         &self.breeds.breeds
     }
 
-    /// The breed with this id, if the pack has it.
+    /// 该 id 对应的品种，内容包里有时返回。
     #[must_use]
     pub fn breed(&self, id: u16) -> Option<&BreedTemplate> {
         self.breed_index
@@ -457,13 +449,13 @@ impl ContentPack {
             .map(|index| &self.breeds.breeds[*index])
     }
 
-    /// Every crop, in ascending id order.
+    /// 全部作物，按 id 升序。
     #[must_use]
     pub fn crops(&self) -> &[CropTemplate] {
         &self.crops.crops
     }
 
-    /// The crop with this id, if the pack has it.
+    /// 该 id 对应的作物，内容包里有时返回。
     #[must_use]
     pub fn crop(&self, id: u16) -> Option<&CropTemplate> {
         self.crop_index
@@ -471,7 +463,7 @@ impl ContentPack {
             .map(|index| &self.crops.crops[*index])
     }
 
-    /// The material-layer numbers.
+    /// 物质层的那些数字。
     #[must_use]
     pub fn material_rules(&self) -> &MaterialRules {
         &self.material
@@ -494,10 +486,10 @@ impl ContentPack {
             .map(|index| &self.rulesets.rulesets[*index])
     }
 
-    /// Table-size invariants the generator relies on.
+    /// 生成器依赖的表规模不变式。
     ///
-    /// A matrix whose row count does not match its code list would make L4 read the
-    /// wrong column instead of failing; so the pack is rejected here, once.
+    /// 行数与其代码表对不上的矩阵，会让 L4 读到错列而不是报错；所以内容包在这里被拒绝一次，
+    /// 且只拒绝一次。
     fn validate_structure(&self) -> Result<(), ContentError> {
         let rules = &self.biosphere;
         let structure = |path: &str, reason: String| ContentError::Structure {
@@ -566,8 +558,8 @@ impl ContentPack {
                 "a habitat_climate_compat row does not have one column per climate code".to_owned(),
             ));
         }
-        // Square over habitats: `[from][to] == 1` means a species whose home habitat
-        // is `from` can forage in `to`. Both axes are `habitat_codes`.
+        // 生境上的方阵：`[from][to] == 1` 表示家域为 `from` 的物种可以到 `to` 觅食。
+        // 两个轴都是 `habitat_codes`。
         if rules.habitat_feeding_compat.len() != rules.habitat_codes.len()
             || rules
                 .habitat_feeding_compat
@@ -648,8 +640,7 @@ impl ContentPack {
         Ok(())
     }
 
-    /// The material layer's own tables: ids, cross-references, cycles, and the
-    /// climate tags crops are allowed to name.
+    /// 物质层自己的那些表：id、交叉引用、环，以及作物允许点名的气候标签。
     fn validate_material(&self) -> Result<(), ContentError> {
         let structure = |path: &str, reason: String| ContentError::Structure {
             path: path.to_owned(),
@@ -1052,16 +1043,16 @@ impl ContentPack {
         Ok(())
     }
 
-    /// Rejects a production chain that feeds itself.
+    /// 拒绝一条自己喂自己的产线。
     ///
-    /// A recipe is an edge from every good it consumes to the good it makes; a cycle
-    /// would let a world manufacture something out of nothing.
+    /// 一条配方是从它消耗的每种货物指向它产出的那种货物的一条边；成环就意味着一个世界
+    /// 可以凭空造出东西。
     fn validate_recipe_graph(&self) -> Result<(), ContentError> {
         let structure = |reason: String| ContentError::Structure {
             path: "templates/recipes.json".to_owned(),
             reason,
         };
-        // 0 = unvisited, 1 = on the stack, 2 = done.
+        // 0 = 未访问，1 = 在栈上，2 = 已完成。
         let mut state: BTreeMap<u16, u8> = BTreeMap::new();
         fn visit(
             good: u16,
@@ -1088,7 +1079,7 @@ impl ContentPack {
         Ok(())
     }
 
-    /// Reads the embedded documents.
+    /// 读取那些内嵌文档。
     fn parse_embedded() -> Result<ContentPack, ContentError> {
         Self::parse(|relative| match relative {
             "manifest.json" => Ok(include_str!("../../../assets/content/manifest.json").to_owned()),
@@ -1153,12 +1144,12 @@ fn is_valid_ruleset_id(id: &str) -> bool {
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
 }
 
-/// Indexes a table by its numeric id, refusing duplicates.
+/// 按数字 id 给一张表建索引，遇到重复就拒绝。
 ///
-/// # Errors
+/// # 错误
 ///
-/// [`ContentError::Structure`] when two entries share an id: the simulator looks goods up
-/// by number, so a duplicate would silently shadow one of them.
+/// 两条记录共用同一个 id 时返回 [`ContentError::Structure`]：模拟器是按编号查货物的，
+/// 重复会让其中一条被悄悄遮蔽。
 fn index_by_id<T>(
     path: &str,
     entries: &[T],
@@ -1176,7 +1167,7 @@ fn index_by_id<T>(
     Ok(index)
 }
 
-/// Parses one document, attaching its path to a `serde` failure.
+/// 解析一份文档，解析失败时把它的路径一并带上。
 fn parse_document<T: serde::de::DeserializeOwned>(
     read: &impl Fn(&str) -> Result<String, ContentError>,
     path: &str,
@@ -1188,7 +1179,7 @@ fn parse_document<T: serde::de::DeserializeOwned>(
     })
 }
 
-/// The manifest entry for `path`, if the pack lists it.
+/// `path` 对应的清单条目，前提是内容包列出了它。
 #[must_use]
 pub fn manifest_entry<'a>(manifest: &'a Manifest, path: &str) -> Option<&'a ManifestFile> {
     manifest.files.iter().find(|file| file.path == path)

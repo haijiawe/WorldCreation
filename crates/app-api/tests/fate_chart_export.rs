@@ -1,16 +1,16 @@
-//! Integration coverage for the CAP-097 fate-chart export.
+//! CAP-097 命运图导出的集成覆盖。
 //!
-//! The unit tests inside `app_api::export::fate` drive the export through private
+//! `app_api::export::fate` 内部的单元测试通过私有
 //! seams (`Budget`, the artifact verifier). These tests use only the *public* API
-//! surface a host has: seed a real world through the real save sink, call
-//! `app_api::export_fate_chart`, and assert about bytes on disk. If the module
-//! boundary ever hides a needed fact, these fail where the unit tests cannot.
+//! 表面来驱动导出，那个表面是宿主拥有的：经由真实 save sink 播种一个真实世界，调用
+//! `app_api::export_fate_chart`，并对磁盘上的字节做断言。如果模块
+//! 边界哪天藏起了一个需要的事实，这些测试会在单元测试做不到的地方失败。
 //!
-//! The last test is the manual evidence run: when `WCE_FATE_EXPORT_DIR` names a
-//! directory it exports there and leaves the artifact behind, so the tree and the
-//! manifest can be inspected by a human instead of trusted from this process's
+//! 最后一个测试是手工证据运行：当 `WCE_FATE_EXPORT_DIR` 指名一个
+//! 目录时，它导出到那里并把产物留在身后，于是目录树和
+//! 清单可以由人来检查，而不是从本进程的
 //! stdout. It returns early (passing) when the variable is unset, so a plain
-//! `cargo test` writes nothing outside its own scratch directory.
+//! `cargo test` 不在自己的临时目录之外写任何东西。
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -22,10 +22,10 @@ use world_domain::{EntityId, EntityKind, Revision, Tick, WorldId, units::BasisPo
 use world_sim::{Being, WorldSession, WorldState};
 use world_store::{SqliteSaveSink, WorldPaths};
 
-/// The world every test here exports from.
+/// 这里每个测试都从中导出的那个世界。
 const WORLD_BYTE: u8 = 0x5a;
 
-/// A unique scratch directory that deletes itself.
+/// 一个会自我删除的唯一临时目录。
 struct Scratch {
     root: PathBuf,
 }
@@ -73,8 +73,8 @@ fn a_being(id: EntityId, alive: bool) -> Being {
     }
 }
 
-/// Creates a world the way the studio does: a fresh world directory with exactly
-/// one committed save, containing one living being.
+/// 像 studio 那样创建一个世界：一个全新的世界目录，里面恰好
+/// 有一份已提交存档，包含一个活着的 being。
 fn seed_world(data_dir: &Path, tick: u64) -> WorldId {
     let world_id = world_id();
     let paths = WorldPaths::under_data_dir(data_dir, &world_id.to_hex());
@@ -97,7 +97,7 @@ fn seed_world(data_dir: &Path, tick: u64) -> WorldId {
     world_id
 }
 
-/// The artifact directory the API is expected to produce.
+/// API 预期产生的那个产物目录。
 fn artifact_path(data_dir: &Path) -> PathBuf {
     WorldPaths::under_data_dir(data_dir, &world_id().to_hex())
         .root()
@@ -109,8 +109,8 @@ fn read(path: &Path) -> Vec<u8> {
     fs::read(path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
 }
 
-/// §CAP-097: the artifact is two files, and the manifest names the chart by its
-/// own digest, so a partial or hand-edited export cannot pass as complete.
+/// §CAP-097：产物是两个文件，而清单按图形自身的
+/// 摘要来指名它，所以一份不完整或手工编辑过的导出不能冒充完整。
 #[test]
 fn exporting_a_living_being_writes_a_self_describing_artifact() {
     let scratch = Scratch::new("self-describing");
@@ -140,13 +140,13 @@ fn exporting_a_living_being_writes_a_self_describing_artifact() {
     let chart_bytes = read(&artifact.join("chart.json"));
     let manifest_bytes = read(&artifact.join("manifest.json"));
     assert_eq!(report.chart_hash, sha256_hex(&chart_bytes));
-    // `bytes_written` counts payload files only — the world export in
+    // `bytes_written` 只统计 payload 文件——清单里的世界导出
     // `crates/app-api/src/export.rs` sums `files[].bytes` the same way, so the
-    // manifest is deliberately excluded here too.
+    // 在这里同样被有意排除。
     assert_eq!(report.bytes_written, chart_bytes.len().to_string());
 
-    // The manifest is the artifact's own description, so it must parse on its own
-    // and agree with what the report claims.
+    // 清单是产物自身的描述，所以它必须能独立解析
+    // 并与报告所声称的一致。
     let manifest: serde_json::Value =
         serde_json::from_slice(&manifest_bytes).expect("the manifest is JSON");
     assert_eq!(manifest["schema_version"], serde_json::json!(1));
@@ -177,9 +177,9 @@ fn exporting_a_living_being_writes_a_self_describing_artifact() {
         }])
     );
 
-    // The chart carries every field fate-engine computed. Asserting the blocks
-    // rather than the whole document keeps this readable while still failing if a
-    // field is silently dropped from the serialisation.
+    // 图形携带 fate-engine 计算过的每一个字段。断言这些块
+    // 而不是整个文档，既保持可读，也仍在某个
+    // 字段从序列化中被悄悄丢掉时失败。
     let chart: serde_json::Value =
         serde_json::from_slice(&chart_bytes).expect("chart.json is JSON");
     for key in ["input", "bazi", "ziwei"] {
@@ -200,8 +200,8 @@ fn exporting_a_living_being_writes_a_self_describing_artifact() {
     assert_eq!(palaces.len(), 12, "a ziwei chart has twelve palaces");
     assert!(!chart["ziwei"]["body_palace"].is_null());
 
-    // No wall clock, and no world tick: two exports of the same being must be the
-    // same bytes even after the world moves on.
+    // 没有墙钟，也没有世界 tick：同一个 being 的两次导出必须是
+    // 同样的字节，即使世界已经往前走。
     let manifest_text = String::from_utf8(manifest_bytes).expect("manifest is UTF-8");
     for forbidden in ["exported_at", "generated_at", "timestamp", "\"tick\""] {
         assert!(
@@ -211,8 +211,8 @@ fn exporting_a_living_being_writes_a_self_describing_artifact() {
     }
 }
 
-/// §CAP-097: re-exporting an unchanged chart is an idempotent no-op, so a caller
-/// can invoke this after every commit without rewriting the artifact.
+/// §CAP-097：重新导出未变的图形是幂等的空操作，所以调用方
+/// 可以在每次提交之后都调用它而不重写产物。
 #[test]
 fn re_exporting_is_an_idempotent_no_op() {
     let scratch = Scratch::new("idempotent");
@@ -233,9 +233,9 @@ fn re_exporting_is_an_idempotent_no_op() {
     assert_eq!(read(&artifact.join("chart.json")), chart_before);
 }
 
-/// §CAP-097: the determinism red line. Two exports of the same being from the same
-/// committed save are byte-identical, including after the world ticks forward,
-/// because the chart is derived from world identity and seed — not from the clock.
+/// §CAP-097：确定性红线。同一个 being 从同一份
+/// 已提交存档出发的两次导出逐字节相同，包括在世界向前推进之后，
+/// 因为图形源自世界身份与种子——而不是时钟。
 #[test]
 fn two_exports_are_byte_identical_and_ignore_the_world_tick() {
     let scratch = Scratch::new("byte-identical");
@@ -248,8 +248,8 @@ fn two_exports_are_byte_identical_and_ignore_the_world_tick() {
     let chart_first = read(&artifact.join("chart.json"));
     let manifest_first = read(&artifact.join("manifest.json"));
 
-    // A second world, identical except that it has ticked 895 times further and its
-    // revision moved, must still export the same chart bytes.
+    // 第二个世界，除它又多 tick 了 895 次、它的
+    // revision 也移动了之外完全相同，必须仍导出同样的图形字节。
     let other = Scratch::new("byte-identical-other");
     seed_world(other.path(), 900);
     let reticked = export_fate_chart(other.path(), &world_hex, &being, "c2")
@@ -272,7 +272,7 @@ fn two_exports_are_byte_identical_and_ignore_the_world_tick() {
     );
     assert_eq!(reticked.content_hash, first.content_hash);
 
-    // And re-deriving in the first world after deleting the artifact reproduces it.
+    // 而在第一个世界里删掉产物后重新推导，能复现它。
     fs::remove_dir_all(&artifact).expect("delete the first artifact");
     let again = export_fate_chart(scratch.path(), &world_hex, &being, "c3").expect("re-export");
     assert!(
@@ -283,7 +283,7 @@ fn two_exports_are_byte_identical_and_ignore_the_world_tick() {
     assert_eq!(read(&artifact.join("manifest.json")), manifest_first);
 }
 
-/// §CAP-097: refusals are stable strings, and a refusal leaves nothing behind.
+/// §CAP-097：拒绝是稳定的字符串，而一次拒绝什么也不留下。
 #[test]
 fn the_refusal_codes_are_stable_and_write_nothing() {
     let scratch = Scratch::new("refusals");
@@ -293,9 +293,9 @@ fn the_refusal_codes_are_stable_and_write_nothing() {
         .root()
         .join("exports");
 
-    // Four distinct refusals: two about the world, two about the being id. The
-    // being id is only reached once the world parses, so the escape cases use the
-    // real world — which is exactly the order a malicious caller would try.
+    // 四种不同的拒绝：两种关于世界，两种关于 being id。
+    // 只有世界解析成功之后才会走到 being id，所以那些逃跑用例用的是
+    // 真实世界——这正是恶意调用方会尝试的顺序。
     let absent_world = "11111111111111111111111111111111";
     let cases: [(&str, String, &str); 4] = [
         ("not-a-world-id", being_id().to_base32(), "world-not-found"),
@@ -318,8 +318,8 @@ fn the_refusal_codes_are_stable_and_write_nothing() {
         );
     }
 
-    // An absent-but-well-formed world is also `world-not-found`, and it must not
-    // materialise a directory for a world that does not exist.
+    // 一个不存在但格式良好的世界也是 `world-not-found`，而且它绝不能
+    // 为一个不存在的世界建出目录。
     let error = export_fate_chart(
         scratch.path(),
         absent_world,
@@ -351,7 +351,7 @@ fn the_refusal_codes_are_stable_and_write_nothing() {
     );
 }
 
-/// The manual evidence run: leaves a real artifact where a human can inspect it.
+/// 手工证据运行：把真实产物留在人可以检查的地方。
 #[test]
 fn leaves_the_evidence_artifact_when_the_env_var_is_set() {
     let Ok(target) = std::env::var("WCE_FATE_EXPORT_DIR") else {

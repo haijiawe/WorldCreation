@@ -38,16 +38,27 @@
 
 pub mod agentfield;
 pub mod aging;
+pub mod almanac;
 pub mod applier;
+pub mod astro;
+pub mod birth;
+pub mod celestial;
 pub mod change;
 pub mod charter;
+pub mod civil_water;
 pub mod cognition;
+pub mod command;
 pub mod culture;
 pub mod customs;
+pub mod death;
 pub mod economy;
 pub mod error;
 pub mod event;
 pub mod exploration;
+pub mod family;
+pub mod fate_lifespan;
+pub mod geo;
+pub mod health;
 pub mod industry;
 pub mod inflation;
 pub mod information;
@@ -58,6 +69,7 @@ pub mod life;
 pub mod material;
 pub mod military;
 pub mod nature;
+pub mod opinion;
 pub mod politics;
 pub mod projection;
 pub mod proposal;
@@ -84,9 +96,21 @@ pub use cognition::{
     Memory, MemoryKind, Mind, Mood, SOCIAL_MIN_ALIVE_AT_LOCATION, SYSTEM_COGNITION, anchor_for,
     decide_intent, derive_goal, has_food, mood_for, neighbours_alive, observe_memory,
 };
+pub use command::{
+    AMOUNT_OVERFLOW, CommandOutcome, DUPLICATE_COMMAND, EVENT_COMMAND_ACCEPTED,
+    EVENT_COMMAND_REJECTED, FUTURE_COMMAND, MALFORMED_COMMAND, STALE_COMMAND,
+    SYSTEM_PLAYER_COMMAND, TREASURY_INSUFFICIENT, UNKNOWN_BEING, UNKNOWN_COMMAND_KIND,
+    UNKNOWN_INTENT, UNKNOWN_MARKET,
+};
 pub use economy::{DEFAULT_TAX_BP, GoodSpec, MAX_PRICE_STEP_BP, harvest_grams, next_price, tax_on};
 pub use error::{ApplyError, RegistryError, SimError, SystemError};
 pub use event::{EVENT_ID_PREFIX, event_id_for};
+pub use fate_lifespan::{
+    FATE_PROXY_EPOCH, FATE_PROXY_YEAR_BASE, FateProfile, MAX_BASE_LIFESPAN_YEARS,
+    MAX_FATE_LIFESPAN_YEARS, MIN_BASE_LIFESPAN_YEARS, MIN_FATE_LIFESPAN_YEARS, base_lifespan_years,
+    birth_input, current_civil_year, day_element, fate_lifespan_days, fate_profile,
+    favorable_element, resource_element, unfavorable_element,
+};
 pub use projection::{
     BeingRow, EventRow, ProjectionCursor, ProjectionPage, ProjectionRow, ProjectionView,
     WorldOverviewRow, state_hash, try_state_hash,
@@ -99,6 +123,8 @@ pub use proposal::{
 };
 pub use registry::{ConflictKind, ParallelConflict, SystemRegistry};
 pub use rules::{ExtractionYields, WorldRules};
+// R48：土壤与侵蚀是 `world-hydro` 的纯函数。这里重导出一次，是为了让 `worldctl` 这类
+// 已经依赖 `world-sim` 的调用方不必再加一条依赖边（依赖方向仍是 world-sim → world-hydro）。
 pub use session::{
     Backpressure, DEFAULT_TICK_BUDGET, Divergence, Fingerprint, ReplayReport, SessionError,
     SessionState, SinkStep, WorldSession,
@@ -121,6 +147,7 @@ pub use systems::{
     trade_system, underworld_system,
 };
 pub use tick::{TickOutcome, advance_once};
+pub use world_hydro::soil;
 
-// `persist` belongs to a separate JOB-0004 slice; it is declared by that slice's owner, not
+// `persist` 属于单独的 JOB-0004 分片；它由该分片的所有者声明，而不在
 // here.

@@ -1,0 +1,18 @@
+{
+  "source": "WHO/UN IGME 公开国别估计的量级参照",
+  "country": "Switzerland",
+  "maternal": {
+    "indicator": "maternal mortality ratio",
+    "year": 2020,
+    "value_per_100000_live_births": 5,
+    "publisher": "WHO",
+    "note": "WHO 2020 瑞士估计附近；本仓只取整数量级，不声称逐例临床风险。"
+  },
+  "infant": {
+    "indicator": "infant mortality rate",
+    "year": 2023,
+    "value_per_1000_live_births": 2.4,
+    "publisher": "UN IGME",
+    "note": "UN IGME 2023 瑞士估计附近；折成每日风险是作者规则。"
+  }
+}

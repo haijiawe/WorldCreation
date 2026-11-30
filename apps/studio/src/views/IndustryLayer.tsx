@@ -1,6 +1,6 @@
 /**
- * Industry layer: workshops, inventions and the power ladder. `mean_efficiency_bp`
- * is nullable on the wire (no finished invention yet = no mean), which must read
+ * 工业层：工坊、发明与权力阶梯。`mean_efficiency_bp` 在 wire 上可为空
+ * （尚无完成的发明 = 没有均值），这必须读作 未测量，而不是 0% 效率。
  * as 未测量, not as 0% efficiency.
  *
  * Presentational only; absent fields print 未测量 and ids stay compact.
@@ -31,9 +31,9 @@ export interface IndustryLayerProps {
 
 export function IndustryLayer({ view, onOpenDiagnostics }: IndustryLayerProps) {
   const empty = layerIsEmpty(view.coverage);
-  // A null `power_next` means one of two different things, and only
-  // `power_complete` tells them apart: the ladder is finished, or the host did
-  // not fill the field at all. Never collapse the second case into "finished".
+  // `power_next` 为 null 意味着两种不同情况之一，而只有
+  // `power_complete` 能把它们区分开：要么梯子已建完，要么宿主根本
+  // 没有填这个字段。永远不要把第二种情况并入「已完成」。
   const nextPower =
     view.power_next == null
       ? view.power_complete === true

@@ -1,38 +1,35 @@
-//! The star-map read channel (`jobs/JOB-0006-universe-and-star-map/contract.md` §4.3).
+//! 星图读取通道（`jobs/JOB-0006-universe-and-star-map/contract.md` §4.3）。
 //!
-//! [`universe_map`] answers one page of the §4.3 star map: the systems of a
-//! [`world_gen::Universe`] with their stars, plus one coarse row per planet. It is a
-//! *read* projection: it composes the generator, it never mutates a world and never
-//! opens a session (that is [`crate::projection`]'s job).
+//! [`universe_map`] 返回 §4.3 星图的一页：[`world_gen::Universe`] 的各星系及其恒星，
+//! 外加每颗行星的一行粗粒度记录。它是一份*读取*投影：它组合生成器，从不修改世界，
+//! 也从不开启会话（那是 [`crate::projection`] 的职责）。
 //!
-//! # What must not cross this seam
+//! # 不得越过此边界的内容
 //!
-//! `PlanetRecord::detail` is a whole `WorldOutput` — seven layers, hundreds of
-//! kilobytes for one planet. §4.3 is explicit that the map carries the map, not the
-//! worlds, so [`PlanetRow`] copies the summary fields and nothing else, and
-//! [`UniverseTotals`] answers "how many planets are there" without listing a byte of
-//! content. `tests/universe_map.rs` pins both the field set and the encoded size.
+//! `PlanetRecord::detail` 是完整的 `WorldOutput` —— 七层，单颗行星就有数百 KB。
+//! §4.3 明确要求地图只携带地图、而非世界，因此 [`PlanetRow`] 只复制摘要字段，
+//! 别的一概不取；[`UniverseTotals`] 回答"有多少颗行星"时不列出任何一字节内容。
+//! `tests/universe_map.rs` 同时钉住字段集合与编码后的大小。
 //!
-//! # Regenerate, never cache
+//! # 每次重新生成，绝不缓存
 //!
-//! §4.3 requires every call to regenerate the universe, because no universe store
-//! exists yet (that is a later slice). The default shape (8 systems × 4 planets) with
-//! the default archetype keeps one call inside the §4.3 budget ("P95 < 50 ms at 64 ×
-//! 12, generation and encoding included"); the shape is deliberately *not* a request
-//! field, so a caller cannot ask for a slower universe than the contract measured.
+//! §4.3 要求每次调用都重新生成宇宙，因为目前还不存在宇宙存储（那是后续切片）。
+//! 默认形态（8 星系 × 4 行星）配合默认原型，使单次调用留在 §4.3 预算内（"64 × 12
+//! 时 P95 < 50 ms，含生成与编码"）；该形态刻意*不*作为请求字段，这样调用方无法请求
+//! 比契约实测更慢的宇宙。
 //!
-//! # Contract mapping
+//! # 契约映射
 //!
-//! | §4.3 rule | enforced by |
+//! | §4.3 规则 | 由谁强制 |
 //! | --- | --- |
-//! | `universe_seed` is a decimal `u64` and never `"0"` | [`parse_universe_seed`] |
-//! | `limit` defaults to [`DEFAULT_LIMIT`]; `0` and `> `[`MAX_LIMIT`] are `INVALID_ARGUMENT` | [`effective_limit`] |
-//! | `cursor` is an `s<system_index>` minted by the previous page | [`parse_cursor_index`], [`check_cursor_range`] |
-//! | `next_cursor` only when a later system exists | [`build_page`] |
-//! | `detail` never crosses IPC | [`planet_row`] |
-//! | `mean_temperature_milli_c` is the Q20 raw value, never a float | [`planet_row`] |
-//! | a page over the 256 KiB budget fails instead of dropping rows | [`enforce_payload_budget`] |
-//! | `truncated_planets` stays honest | [`build_page`] (always `0`: nothing is dropped) |
+//! | `universe_seed` 为十进制 `u64`，且永不为 `"0"` | [`parse_universe_seed`] |
+//! | `limit` 默认为 [`DEFAULT_LIMIT`]；`0` 与 `> `[`MAX_LIMIT`] 均为 `INVALID_ARGUMENT` | [`effective_limit`] |
+//! | `cursor` 为上一页铸造的 `s<system_index>` | [`parse_cursor_index`]、[`check_cursor_range`] |
+//! | 仅当存在后续星系时才给出 `next_cursor` | [`build_page`] |
+//! | `detail` 永不跨越 IPC | [`planet_row`] |
+//! | `mean_temperature_milli_c` 为 Q20 原始值，永不为浮点 | [`planet_row`] |
+//! | 超过 256 KiB 预算的页报错，而非丢弃行 | [`enforce_payload_budget`] |
+//! | `truncated_planets` 保持诚实 | [`build_page`]（恒为 `0`：不丢弃任何内容） |
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -41,157 +38,149 @@ use crate::error::{ApiError, ErrorCode};
 use crate::projection::MAX_PAGE_BYTES;
 use world_gen::{PlanetLod, PlanetRecord, StarSystem, Universe, UniverseSeed};
 
-/// The default page size: §4.3 fixes it at 16 systems.
+/// 默认页大小：§4.3 将其固定为 16 个星系。
 pub const DEFAULT_LIMIT: u32 = 16;
 
-/// The largest page §4.3 allows: 64 systems. A larger `limit` is refused, never
-/// silently clamped, because a silently clamped page looks like a short last page.
+/// §4.3 允许的最大页：64 个星系。更大的 `limit` 会被拒绝，绝不静默截断，
+/// 因为静默截断的页看起来就像一页短小的末页。
 pub const MAX_LIMIT: u32 = 64;
 
-/// Correlation id used by callers that have none (tests, and any non-host caller).
+/// 供无关联 id 的调用方（测试及任何非宿主调用方）使用的关联 id。
 pub const UNBOUND_CORRELATION_ID: &str = "universe_map";
 
-/// The view name this module reports in over-budget errors.
+/// 本模块在超预算错误中报告的视图名。
 const VIEW: &str = "universe_map";
 
-/// Prefix of every cursor this module mints: `s<system_index>`.
+/// 本模块铸造的每个游标的前缀：`s<system_index>`。
 const CURSOR_PREFIX: &str = "s";
 
-/// A star-map request (§4.3.1).
+/// 一个星图请求（§4.3.1）。
 ///
-/// The request deliberately carries no shape parameter: §4.3 fixes the generated
-/// shape to the default one, so a client cannot ask for a universe that is more
-/// expensive than the budget the contract measured.
+/// 该请求刻意不携带形态参数：§4.3 将生成形态固定为默认形态，因此客户端无法请求一个
+/// 比契约实测预算更昂贵的宇宙。
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct UniverseMapRequest {
-    /// The universe seed as a decimal `u64` string.
+    /// 宇宙种子，以十进制 `u64` 字符串表示。
     ///
-    /// Text, not a number: JSON numbers are doubles above 2^53 and would round a
-    /// `u64` seed. `"0"` is refused — the generator has no universe at seed 0.
+    /// 是文本而非数字：超过 2^53 的 JSON 数字为双精度浮点，会舍入 `u64` 种子。
+    /// `"0"` 会被拒绝 —— 生成器在种子 0 处没有宇宙。
     pub universe_seed: String,
-    /// The previous page's `next_cursor`, or `None` for the first page.
+    /// 上一页的 `next_cursor`，首页则为 `None`。
     #[serde(default)]
     pub cursor: Option<String>,
-    /// Requested systems per page; `None` means [`DEFAULT_LIMIT`].
+    /// 每页请求的星系数量；`None` 表示 [`DEFAULT_LIMIT`]。
     #[serde(default)]
     pub limit: Option<u32>,
 }
 
-/// One page of the star map (§4.3.1).
+/// 星图的一页（§4.3.1）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct UniverseMapPage {
-    /// The seed, echoed in canonical decimal so a client never has to normalise it.
+    /// 种子，以规范十进制回显，客户端无需再做规范化。
     pub universe_seed: String,
-    /// Generator version of the focused world this map was generated with.
+    /// 生成本图所用焦点世界的生成器版本。
     pub generator_version: u32,
-    /// Content dataset version of the focused world.
+    /// 焦点世界的内容数据集版本。
     pub dataset_version: u32,
-    /// Counts for the **whole** universe, not for this page.
+    /// **整个**宇宙的计数，而非本页。
     pub totals: UniverseTotals,
-    /// This page's systems, `system_index` ascending and contiguous.
+    /// 本页的星系，`system_index` 升序且连续。
     pub systems: Vec<StarSystemRow>,
-    /// Cursor for the next page. `None` when this page reaches the last system —
-    /// including when the page happens to be exactly full.
+    /// 下一页的游标。当本页到达最后一个星系时为 `None` —— 包括本页恰好装满的情况。
     pub next_cursor: Option<String>,
-    /// Planets dropped to fit the payload budget.
+    /// 为适配载荷预算而被丢弃的行星数。
     ///
-    /// Always `0` in this slice: an over-budget page fails with
-    /// `PROJECTION_PAYLOAD_TOO_LARGE` instead of losing rows, so the count never has
-    /// anything to report. The field exists because §4.3 freezes it.
+    /// 本切片中恒为 `0`：超预算的页会以 `PROJECTION_PAYLOAD_TOO_LARGE` 失败，而非丢行，
+    /// 因此该计数从无内容可报。此字段之所以存在，是因为 §4.3 将其冻结。
     pub truncated_planets: u32,
 }
 
-/// Universe-wide counts (§4.3.1): the map's "how big is this" line.
+/// 全宇宙计数（§4.3.1）：地图的"这有多大"一行。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct UniverseTotals {
-    /// Number of star systems.
+    /// 恒星系数量。
     pub systems: u32,
-    /// Number of planets across every system.
+    /// 所有星系的行星总数。
     pub planets: u32,
-    /// Planets with a full `WorldOutput`.
+    /// 拥有完整 `WorldOutput` 的行星数。
     pub full: u32,
-    /// Planets generated at reduced LOD.
+    /// 以降低 LOD 生成的行星数。
     pub reduced: u32,
-    /// Planets generated at aggregate LOD.
+    /// 以聚合 LOD 生成的行星数。
     pub aggregate: u32,
 }
 
-/// One star system of the map (§4.3.1).
+/// 地图中的一个恒星系（§4.3.1）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct StarSystemRow {
-    /// Position in the universe; equals the index into the generator's systems.
+    /// 在宇宙中的位置；等于生成器 systems 中的索引。
     pub system_index: u32,
-    /// The system's world seed as a decimal string, for a later "open this world".
+    /// 该星系的世界种子，以十进制字符串表示，供后续"打开这个世界"使用。
     pub world_seed: String,
-    /// The star.
+    /// 该恒星。
     pub star: StarRow,
-    /// Planets in orbital order, `orbit_index` ascending.
+    /// 轨道顺序排列的行星，`orbit_index` 升序。
     pub planets: Vec<PlanetRow>,
 }
 
-/// One star of the map (§4.3.1).
+/// 地图中的一颗恒星（§4.3.1）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct StarRow {
-    /// Display name.
+    /// 显示名称。
     pub name: String,
-    /// Spectral class as its one-letter symbol (`"O"`..`"M"`).
+    /// 光谱型，以其单字母符号表示（`"O"`..`"M"`）。
     pub spectral_class: String,
-    /// Luminosity in thousandths of Sol (`1000` = Sol).
+    /// 光度，单位为太阳的千分之一（`1000` = 太阳）。
     pub luminosity_milli: u32,
-    /// Age in thousandths of a gigayear.
+    /// 年龄，单位为十亿年的千分之一。
     pub age_gyr_milli: u32,
 }
 
-/// One planet of the map (§4.3.1).
+/// 地图中的一颗行星（§4.3.1）。
 ///
-/// A summary, never a world: there is no `detail` here and there must not be one
-/// (see the module docs).
+/// 只是摘要，绝非世界：此处没有 `detail`，也绝不允许有（见模块文档）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PlanetRow {
-    /// Stable identity, 26 uppercase base32 characters (§5.3.1).
+    /// 稳定标识，26 个大写 base32 字符（§5.3.1）。
     pub planet_id: String,
-    /// Display name.
+    /// 显示名称。
     pub name: String,
-    /// 0-based orbital position inside its system.
+    /// 在其星系内基于 0 的轨道位置。
     pub orbit_index: u8,
     /// `"full" | "reduced" | "aggregate"`.
     pub lod: String,
     /// `"rocky" | "gas_giant" | "ice" | "ocean" | "barren"`.
     pub kind: String,
-    /// Mean surface temperature as the stored Q20 fixed-point raw value.
+    /// 平均地表温度，以所存储的 Q20 定点原始值表示。
     ///
-    /// Not degrees Celsius and not a float: the wire name is frozen by §4.3, the unit
-    /// is the generator's `Fixed` raw integer, and converting to `f64` would round the
-    /// stored value.
+    /// 既非摄氏度也非浮点：线缆名称由 §4.3 冻结，单位为生成器的 `Fixed` 原始整数，
+    /// 转换成 `f64` 会舍入所存储的值。
     pub mean_temperature_milli_c: i64,
-    /// Mass in thousandths of an Earth mass.
+    /// 质量，单位为地球质量的千分之一。
     pub mass_earth_milli: u32,
-    /// Whether the planet has a biosphere. Always `false` at aggregate LOD, where the
-    /// generator has not looked.
+    /// 行星是否有生物圈。在聚合 LOD 下恒为 `false`，生成器尚未探查到那一层。
     pub has_life: bool,
 }
 
-/// One page of the §4.3.1 star map.
+/// §4.3.1 星图的一页。
 ///
-/// # Errors
+/// # 错误
 ///
-/// - `INVALID_ARGUMENT` for a seed that is not a canonical decimal `u64` or is `"0"`,
-///   a `limit` of `0` or above [`MAX_LIMIT`], or a cursor this module did not mint
-///   (wrong shape, leading zeros, `s0`, or one pointing past the last system).
-/// - `INTERNAL` if the generator cannot build the universe, or the focused world is
-///   missing (a generator invariant, not an input error).
-/// - `PROJECTION_PAYLOAD_TOO_LARGE` if the encoded page exceeds [`MAX_PAGE_BYTES`];
-///   the caller is expected to ask for fewer systems.
+/// - 当种子不是规范的十进制 `u64` 或为 `"0"`、`limit` 为 `0` 或达到/超过 [`MAX_LIMIT`]、
+///   或游标不是本模块铸造（形态错误、前导零、`s0`，或指向最后一个星系之后）时，返回
+///   `INVALID_ARGUMENT`。
+/// - 若生成器无法构建宇宙，或焦点世界缺失（属生成器不变量，而非输入错误），返回
+///   `INTERNAL`。
+/// - 若编码后的页超过 [`MAX_PAGE_BYTES`]，返回 `PROJECTION_PAYLOAD_TOO_LARGE`；
+///   调用方应请求更少的星系。
 pub fn universe_map(request: &UniverseMapRequest) -> Result<UniverseMapPage, ApiError> {
     universe_map_with_correlation_id(request, UNBOUND_CORRELATION_ID)
 }
 
-/// [`universe_map`] with the host's correlation id.
+/// 带宿主关联 id 的 [`universe_map`]。
 ///
-/// Validation order is fixed so that a request with several defects always reports
-/// the same one: seed, then `limit`, then the cursor's grammar, then (once the
-/// universe exists and its size is known) the cursor's range, then the payload
-/// budget. Only the first failure is reported.
+/// 校验顺序固定，使一个含多处缺陷的请求总是报告同一个：先种子，再 `limit`，再游标的
+/// 语法，然后（宇宙已存在且其大小已知后）游标的范围，最后是载荷预算。只报告第一个失败。
 pub fn universe_map_with_correlation_id(
     request: &UniverseMapRequest,
     correlation_id: &str,
@@ -199,7 +188,7 @@ pub fn universe_map_with_correlation_id(
     let seed = parse_universe_seed(&request.universe_seed, correlation_id)?;
     let limit = effective_limit(request.limit, correlation_id)?;
 
-    // Grammar before generation: a malformed cursor is answerable without work.
+    // 先语法后生成：畸形的游标无需做功即可判定。
     let cursor_text = request.cursor.as_deref();
     let cursor_index = match cursor_text {
         Some(text) => Some(parse_cursor_index(text, correlation_id)?),
@@ -231,15 +220,14 @@ pub fn universe_map_with_correlation_id(
 }
 
 // ---------------------------------------------------------------------------
-// Request validation
+// 请求校验
 // ---------------------------------------------------------------------------
 
-/// Parses `universe_seed` (§4.3: a decimal `u64`, never `"0"`).
+/// 解析 `universe_seed`（§4.3：十进制 `u64`，永不为 `"0"`）。
 ///
-/// The accepted form is the canonical one — decimal digits only, no sign, no
-/// whitespace, no leading zeros — the same discipline [`crate::projection`] applies to
-/// every `u64` on the wire, so one seed has exactly one text form. `"0"` is refused by
-/// [`UniverseSeed::new`], which is the generator's own rule.
+/// 接受的形式是规范形式 —— 仅十进制数字、无符号、无空白、无前导零 —— 与
+/// [`crate::projection`] 对线缆上每个 `u64` 施加的纪律相同，因此一个种子只有唯一的
+/// 文本形式。`"0"` 由 [`UniverseSeed::new`] 拒绝，那是生成器自身的规则。
 fn parse_universe_seed(text: &str, correlation_id: &str) -> Result<UniverseSeed, ApiError> {
     let Some(raw) = parse_canonical_u64(text) else {
         return Err(ApiError::invalid_argument(
@@ -272,7 +260,7 @@ fn parse_universe_seed(text: &str, correlation_id: &str) -> Result<UniverseSeed,
     })
 }
 
-/// Resolves `limit` to the page size this call uses (§4.3: default 16, max 64).
+/// 将 `limit` 解析为本次调用使用的页大小（§4.3：默认 16，最大 64）。
 fn effective_limit(requested: Option<u32>, correlation_id: &str) -> Result<u32, ApiError> {
     let limit = requested.unwrap_or(DEFAULT_LIMIT);
     if limit == 0 {
@@ -299,9 +287,9 @@ fn effective_limit(requested: Option<u32>, correlation_id: &str) -> Result<u32, 
     Ok(limit)
 }
 
-/// Parses the grammar of a cursor: `s<canonical decimal system index>`.
+/// 解析游标的语法：`s<规范十进制系统索引>`。
 ///
-/// Range is checked separately ([`check_cursor_range`]) because it needs the universe.
+/// 范围单独检查（[`check_cursor_range`]），因为它需要宇宙。
 fn parse_cursor_index(text: &str, correlation_id: &str) -> Result<u32, ApiError> {
     let Some(digits) = text.strip_prefix(CURSOR_PREFIX) else {
         return Err(bad_cursor(
@@ -320,11 +308,10 @@ fn parse_cursor_index(text: &str, correlation_id: &str) -> Result<u32, ApiError>
     Ok(index)
 }
 
-/// Checks that a parsed cursor names a system a previous page could have stopped at.
+/// 检查已解析的游标命名的是上一页本可停下的某个星系。
 ///
-/// `0` is refused as well as `>= total`: no `next_cursor` this module mints can be
-/// `s0` (page one needs no cursor), and accepting it would replay the first page,
-/// which is exactly the duplicate the paging discipline forbids.
+/// `0` 与 `>= total` 一样被拒绝：本模块铸造的任何 `next_cursor` 都不可能是 `s0`
+/// （第一页无需游标），接受它会重放第一页，而这正是分页纪律所禁止的重复。
 fn check_cursor_range(
     index: u32,
     total_systems: u32,
@@ -355,10 +342,10 @@ fn bad_cursor(text: &str, why: &str, correlation_id: &str) -> ApiError {
 }
 
 // ---------------------------------------------------------------------------
-// Page assembly
+// 页面组装
 // ---------------------------------------------------------------------------
 
-/// Builds one page from a generated universe.
+/// 从已生成的宇宙构建一页。
 fn build_page(
     universe: &Universe,
     start: u32,
@@ -377,9 +364,8 @@ fn build_page(
         .map(system_row)
         .collect();
 
-    // Only a later system earns a cursor: a page that ends exactly on the last system
-    // is the last page, and sending a cursor for it would hand the client a page it
-    // must fetch and throw away.
+    // 只有存在后续星系时才给出游标：恰好结束于最后一个星系的页就是最后一页，为它
+    // 发送游标只会交给客户端一个必须取回又丢弃的页。
     let next_cursor =
         (end_index < universe.systems.len()).then(|| encode_cursor(saturating_u32(end_index)));
 
@@ -394,7 +380,7 @@ fn build_page(
     }
 }
 
-/// Universe-wide counts for [`UniverseMapPage::totals`].
+/// 供 [`UniverseMapPage::totals`] 使用的全宇宙计数。
 fn totals(universe: &Universe, systems: u32) -> UniverseTotals {
     let mut full = 0u32;
     let mut reduced = 0u32;
@@ -431,7 +417,7 @@ fn system_row(system: &StarSystem) -> StarSystemRow {
     }
 }
 
-/// Copies the summary fields of one planet; [`PlanetRecord::detail`] is never read.
+/// 复制一颗行星的摘要字段；[`PlanetRecord::detail`] 从不读取。
 fn planet_row(planet: &PlanetRecord) -> PlanetRow {
     PlanetRow {
         planet_id: planet.id.to_string(),
@@ -439,20 +425,19 @@ fn planet_row(planet: &PlanetRecord) -> PlanetRow {
         orbit_index: planet.orbit_index,
         lod: planet.lod.as_str().to_string(),
         kind: planet.kind.as_str().to_string(),
-        // The Q20 raw value, bit for bit. A `f64` Celsius reading would round it, and
-        // §4.3 asks for the store's value, not a display approximation.
+        // Q20 原始值，逐位保留。`f64` 摄氏度读数会将其舍入，而 §4.3 要求的是存储中的
+        // 值，不是显示近似值。
         mean_temperature_milli_c: planet.mean_temperature_c.raw(),
         mass_earth_milli: planet.mass_earth_milli,
         has_life: planet.has_life,
     }
 }
 
-/// Reads the two version fields from the one focused world of the universe.
+/// 从宇宙中唯一的焦点世界读取两个版本字段。
 ///
-/// §4.3 puts `generator_version`/`dataset_version` in the page but not in the
-/// request, so the honest source is the output that was just generated: it says what
-/// actually produced this map. No focused world means the generator broke its "exactly
-/// one full planet" invariant, which is an `INTERNAL` failure, not an input error.
+/// §4.3 将 `generator_version`/`dataset_version` 放在页里而不放在请求里，因此诚实的来源
+/// 就是刚刚生成的输出：它说明实际是什么生成了这张地图。没有焦点世界意味着生成器破坏了
+/// 其"恰好一个完整行星"的不变量，这属于 `INTERNAL` 失败，而非输入错误。
 fn versions_of(universe: &Universe, correlation_id: &str) -> Result<(u32, u32), ApiError> {
     let detail = universe
         .focus_planet()
@@ -469,16 +454,15 @@ fn versions_of(universe: &Universe, correlation_id: &str) -> Result<(u32, u32), 
 }
 
 // ---------------------------------------------------------------------------
-// Budget
+// 预算
 // ---------------------------------------------------------------------------
 
-/// Refuses a page that encodes to more than [`MAX_PAGE_BYTES`].
+/// 拒绝编码后超过 [`MAX_PAGE_BYTES`] 的页。
 ///
-/// §4.3 lets an implementation either report or drop planet rows. This one reports,
-/// for two reasons: dropping rows would make the map silently incomplete (the one
-/// thing a map must not be), and [`crate::projection`] already answers an oversized
-/// page the same way, so a client has one recovery path — ask for fewer rows. That
-/// choice is why [`UniverseMapPage::truncated_planets`] is always `0`.
+/// §4.3 允许实现要么报告、要么丢弃行星行。本实现选择报告，原因有二：丢弃行会让地图
+/// 悄然变得不完整（这是地图唯一不能犯的错），而且 [`crate::projection`] 对超大的页
+/// 也已采用同样方式应答，因此客户端只有一条恢复路径 —— 请求更少的行。这一选择正是
+/// [`UniverseMapPage::truncated_planets`] 恒为 `0` 的原因。
 fn enforce_payload_budget(
     page: UniverseMapPage,
     limit: u32,
@@ -519,17 +503,17 @@ fn enforce_payload_budget(
 }
 
 // ---------------------------------------------------------------------------
-// Small shared rules
+// 小的共用规则
 // ---------------------------------------------------------------------------
 
 fn encode_cursor(system_index: u32) -> String {
     format!("{CURSOR_PREFIX}{system_index}")
 }
 
-/// Parses a `u64` whose only accepted text form is `value.to_string()`.
+/// 解析一个 `u64`，其唯一接受的文本形式为 `value.to_string()`。
 ///
-/// That rejects a sign, surrounding whitespace and leading zeros in one comparison,
-/// so `"01"` and `"1"` can never name two different cursors for the same page.
+/// 这一比较即可拒绝符号、前后空白与前导零，因此 `"01"` 与 `"1"` 永不会为同一页命名
+/// 两个不同的游标。
 fn parse_canonical_u64(text: &str) -> Option<u64> {
     let value = text.parse::<u64>().ok()?;
     (value.to_string() == text).then_some(value)
@@ -540,10 +524,10 @@ fn parse_canonical_u32(text: &str) -> Option<u32> {
     (value.to_string() == text).then_some(value)
 }
 
-/// Shortens caller-controlled text before it goes into an error message or `details`.
+/// 在调用方可控的文本进入错误消息或 `details` 之前将其缩短。
 ///
-/// A cursor or seed is attacker-controlled in the sense that it comes straight from a
-/// webview; echoing kilobytes of it into a log line helps nobody.
+/// 游标或种子从某种意义上说是攻击者可控的，因为它直接来自 webview；
+/// 把数 KB 的内容回显到一行日志里对谁都没有帮助。
 fn brief(text: &str) -> String {
     const MAX: usize = 64;
     if text.len() <= MAX {

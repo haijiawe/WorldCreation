@@ -93,8 +93,8 @@ pub use approval_queue::{
     ApprovalQueue, ApprovalQueueError, ApprovalRequest, ApprovalRequestState, AuditEntry,
     AuditKind, DenialReason, MAX_AUDIT, MAX_NOTE_BYTES, MAX_PENDING,
 };
-// `crate::decision::Decision` already owns the bare name at the crate root (it is the tool-dispatch
-// verdict), so the queue's decision is exported under a distinct alias here. It stays reachable as
+// `crate::decision::Decision` 已在 crate 根部占用了这个裸名（它是工具分派的
+// 裁决），所以队列的 decision 在这里以另一个别名导出。它仍可通过
 // `approval_queue::Decision`.
 pub use approval_queue::Decision as ApprovalDecision;
 pub use budget::Budget;

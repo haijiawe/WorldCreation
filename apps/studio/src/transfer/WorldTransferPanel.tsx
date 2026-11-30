@@ -1,31 +1,31 @@
 /**
- * World export and import — CAP-005's round trip, reachable from the studio (JOB-0053).
+ * 世界导出与导入——CAP-005 的往返，从 studio 可达（JOB-0053）。
  *
- * The host has had `export_world` and `import_world` registered for a while with **no caller**:
- * a user could not move a world between machines at all, even though the format, the manifest and
- * the verification already existed and were tested. This panel is the missing caller.
+ * 宿主早就注册了 `export_world` 与 `import_world`，却**没有调用方**：
+ * 用户根本无法在机器之间搬一个世界，尽管格式、manifest 与
+ * 校验早已存在且被测过。这个面板就是缺失的调用方。
  *
- * # Why a path field and not a file dialog
+ * # 为什么用路径输入框而不是文件对话框
  *
- * A native picker needs a Tauri dialog plugin that this app does not depend on (`tauri.conf.json`
- * declares no `dialog` plugin and `Cargo.toml` lists none). Pretending otherwise — a button that
- * opens nothing — would be worse than a text field: the field at least tells the truth about what
- * it wants. When a picker arrives, this component is where it goes.
+ * 原生选择器需要本应用并未依赖的 Tauri dialog 插件（`tauri.conf.json`
+ * 没有声明 `dialog` 插件，`Cargo.toml` 也没列）。假装不是这样——放一个
+ * 什么也打不开的按钮——会比文本框更糟：文本框至少对
+ * 自己想要什么说了真话。等选择器到位时，它就落在这个组件上。
  *
- * # What the two commands actually do
+ * # 两条 command 实际做什么
  *
- * `export_world` writes a `<name>.wcexport/` **directory** (not a file): a manifest with a per-file
- * sha256 and a `content_hash` over the file list, plus the snapshot bytes. `import_world` reads
- * such a directory, verifies every file, installs it as a new world and reloads it from disk to
- * report a `state_hash`. Both reports are shown verbatim: the numbers are the evidence, and a
- * panel that summarised them would hide exactly the thing worth checking.
+ * `export_world` 写一个 `<name>.wcexport/` **目录**（不是文件）：其中的 manifest 带逐文件
+ * sha256 和覆盖文件清单的 `content_hash`，外加快照字节。`import_world` 读取
+ * 这样的目录，校验每个文件，把它作为新世界装入并从磁盘重载，以
+ * 报告一个 `state_hash`。两份报告都逐字显示：数字就是证据，而
+ * 一份把它们摘要化的面板，恰好会藏起值得检查的东西。
  *
- * # Why the world card lives here too
+ * # 为什么世界卡也放在这里
  *
- * `export_world_card` and `import_world_card` are about the **world** — its id, seed and generator
- * version — so they sit with the world affordances, not in the card panel, whose artifacts describe
- * people. The import side closed a round trip that used to be reachable only from tests: the
- * command existed in `app-api` but was never registered on the host.
+ * `export_world_card` 与 `import_world_card` 关乎的是 **世界**——它的 id、seed 与 generator
+ * version——所以它们与世界的操作放在一起，而不是放在卡片面板，那个面板的产物描述的是
+ * 人。导入一侧补上了一条过去只能从测试到达的往返：
+ * 那条 command 在 `app-api` 里存在，却从未注册到宿主上。
  *
  * 中文：这个文件现在只负责**编排**——三件事按「动的到底是什么」分块，每块一个子组件：
  * 整个世界（`WorldExportSection` / `WorldImportSection`）、人物与角色卡（`FateChartExport` /
@@ -45,7 +45,7 @@ import type { WorldImportReport, WorldTransferClient } from './transferCommands'
 
 import './transfer.css';
 
-/** The command names, spelled once each. */
+/** 命令名，每个只在此处拼写一次。 */
 export {
   EXPORT_WORLD_COMMAND,
   IMPORT_WORLD_COMMAND,
@@ -107,7 +107,7 @@ export function WorldTransferPanel({ client, worldId, onImported }: WorldTransfe
 
         <FateChartExport client={client} worldId={worldId} />
 
-        {/* Disabled on purpose: the host registers no fate-chart import command. The component's
+        {/* 有意禁用：宿主未注册任何命运图导入命令。该组件自身的注释记录了这次检查与绕行方案。
             comment records the check and the workaround. */}
         <FateChartImportControl worldId={worldId} />
 

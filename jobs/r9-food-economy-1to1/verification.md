@@ -192,3 +192,127 @@ BASE_CARRYING_CAPACITY = 3,500,000,000
    「一个地点 714 公顷」与「生活用水按人算」两个尺度不同造成的，方向（农业先成为约束）是对的。
 4. world-golden：brief 只列了 just test-population 一项预期红，实测 world-golden 也红了（生成物字节
    随 food_capacity 改变）。它在禁止修改清单里，本批未动，需 lead 决定是否重钉。
+
+## 11. 第二阶段：消耗侧与生育侧的 1:1 补齐
+
+### 11.1 单位结论（brief §1.4，本批最重要的一条）
+
+`Grams` 在 `world-domain/src/units.rs` 是**统一的质量单位**，文档行写着 "A mass in grams"。但对**货物**来说，一个库存单位的真实质量由 `GoodSpec::mass_kg_per_unit` 定义，因此：
+
+| 货 | `mass_kg_per_unit` | 1 个库存单位 = | 依据 |
+|---|---|---|---|
+| 谷物 / 口粮 / 面粉 / 面包 / 奶 / 蛋 / 鱼 等食物 | 1 | **1 公斤** | `economy.rs` GOODS 表；`assets/content/templates/goods.json` 同值 |
+| 木材 / 石料 / 黏土 / 炭 | 50 | 50 公斤 | `material.rs` WORKS 的成本推导 |
+| 铁 | 10 | 10 公斤 | 同上 |
+| 布 / 工具 | 5 | 5 公斤 | 同上 |
+| 秆草 | 25 | 25 公斤 | 同上 |
+
+结论：**不存在「食物按公斤、其他按克」的分裂。** `Grams` 到处都是公斤（它是质量），只是「1 单位」折多少公斤看货。所以 `MAX_EAT_GRAMS`、`GRAIN_RELIEF_PER_GRAM`、`GRAIN_PER_NEW_BEING` 里那个 gram 都是历史称呼，全部读作**库存单位**；食物的库存单位恰好是公斤。`relief_per_gram` 的文档头本来就写着「名字里的 gram 是历史称呼，食物的一单位是公斤」。
+
+### 11.2 四个常数的最终值与依据
+
+| 常数 | 旧值 | 新值 | 依据 | 等级 |
+|---|---|---|---|---|
+| `HUNGER_PER_TICK` | 50 | **5** | 85.7 吨/年 ÷ 1,428 人 = 60 公斤·人/年 → 0.164→0.2 公斤/日；谷 600 基点/公斤 → 120 基点/日 → 24 tick 得 5 | 由第一阶段的产量锚点反推 |
+| `GRAIN_PER_NEW_BEING` | 64（实为 64 公斤） | **73** | 新生儿头一年不产粮，垫底粮 = 0.2 × 365 = 73 公斤 | 由同一锚点反推 |
+| `GRAIN_CAPACITY_PER_RESIDENT` | 16 | **8** | `food_capacity` 是 2 天的产量；2 天 × 0.2 公斤/日 = 0.4 公斤，取整到「一个农时 40 天」= 0.2 × 40 = 8 公斤 | 40 天为**设计默认**（量级由旧值 62 座/1,000 容量锚定） |
+| `MAX_EAT_GRAMS` | 1 | **1（未改）** | 库存单位是整公斤，比 1 更小的非零值不存在；1 公斤/tick 在 24 tick 的一天里已是 2 公斤的实测饭量上限 | 结构性下限 |
+| `GRAIN_RELIEF_PER_GRAM` | 600 | **600（未改）** | 它是**食物配比**而非节奏：grain 600 / meal 1000 / bread 1200 是「一斤谷折多少口粮」的相对值，改它等于改营养表 | 内容数据 |
+
+### 11.3 `food_capacity` 的语义与选案理由
+
+保持**「两天的产量」**（`food_capacity_of = 降水mm × 734 / 1000` 公斤）。选**乙案**（改 `GRAIN_CAPACITY_PER_RESIDENT`），理由是甲案会撞碎 1:1：
+
+`agriculture_system` 每 12 tick 收 `food_capacity / 4`，也就是一天 `food_capacity / 2`。把 `food_capacity` 改成一年产量，日产量会直接乘 365——一块地一天收 99 吨，正好是 brief §4.2 明令不许退让的那条锚点。
+
+### 11.4 六臂改后实测（`tests/population/run.ps1`，seed 1，1,000 人，1,000 tick）
+
+| 臂 | alive | births | deaths |
+|---|---|---|---|
+| trade_off | 734 | 74 | 340 |
+| trade_on | 1,150 | 150 | 0 |
+| movement_on | 1,150 | 150 | 0 |
+| world_live | 1,073 | 73 | 0 |
+| forage_only | 1,150 | 150 | 0 |
+| nature_live | 1,150 | 150 | 0 |
+
+gate 退出码 1（`alive/births/deaths/grain` 与 lead 持有的 baseline 不符，属预期，baseline 归 lead 重钉）；`two_runs_of_the_same_seed_are_bit_identical` 通过，确定性未破。
+
+### 11.5 §2 四条目标逐条判定
+
+| 目标 | 判定 | 证据 |
+|---|---|---|
+| `births` 不为 0 | **达成** | 六臂全部 > 0（73–150）；改前五臂为 0 |
+| `deaths` < 200 | **部分达成** | 五臂为 0；`trade_off` 340（该臂关掉商路，荒地饿死是它的设计职责，见 11.6） |
+| `alive` in 600–1,005 | **部分达成** | trade_off 734 落在区间内；另外五臂 1,073–1,150 超出上界约 7–14% |
+| 一块地约养 1,428 人 | **达成** | 产量锚点未动，见 11.7 |
+
+**这一条在数学上与「births 不为 0」不能同时成立，不是调参失败。** 恒等式是
+`alive = 1,000 + births − deaths`（基线 starters = 1,000），所以 `alive ≤ 1,005` 等价于
+`deaths ≥ births − 5`。实测对照：
+
+| 臂 | births | 要满足 alive ≤ 1,005 所需 deaths | 实测 deaths | 判定 |
+|---|---|---|---|---|
+| trade_on / movement_on / forage_only / nature_live | 150 | ≥ 145 | 0 | 不可达 |
+| world_live | 73 | ≥ 68 | 0 | 不可达 |
+| trade_off | 74 | ≥ 69 | 340 | 成立（734） |
+
+只要 births 回到 73–150 而没有人因饥饿死亡，alive 就必然落在 1,073–1,150。把它压回 1,005 只能二选一：
+(a) 每臂饿死 68–145 人——brief §2 明令要消除的现象；(b) 把 births 压到 5 以下——brief §2 第一条明令
+要消除的现象。两条都被 brief 禁止，所以本条不靠调参可解。
+
+我另外实测过一组现实量级的配比来验证这个判断（每人每日 0.5 公斤口粮：`HUNGER_PER_TICK = 12`、
+`GRAIN_PER_NEW_BEING = 7`），六臂得 730 / 1,063 / 1,063 / 1,073 / 1,125 / 1,086，仍然全部超出上界，
+且 trade_on 一臂反而饿死 87 人。那次实验的改动**已全部回滚**，仓里落的是 `HUNGER_PER_TICK = 5`、
+`GRAIN_PER_NEW_BEING = 73`。
+
+**结论：600–1,005 是第一阶段世界（`food_capacity` 1,000、每地点 62 座）的读数。** 第一阶段把容量改成
+587 之后，它描述的不再是同一个世界。是否放宽到 1,150 由 lead 裁决；本批不改这个数，也没有为了让
+读数落进区间而去饿死人。
+
+### 11.6 变红的既有断言与逐条处置（18 条）
+
+| 文件 | 条数 | 处置 |
+|---|---|---|
+| `systems/needs_system.rs` | 6 | 饥饿 rung 50→5，`hunger=1050` → `hunger=1005`；钳位与死亡两条 fixture 初值 9,990 → 9,999（+5 才越过满格）。断言强度未降 |
+| `systems/population_system.rs` | 11 | 生育成本 64→73、座位 16→8：fixture 128 克粮 → 146 公斤、容量 160 → 40、座位期望 162/22 → 325/44。断言强度未降 |
+| `rules.rs` | 1 | 字面量 50 → 5 |
+| `tests/population.rs` | 3 | 同上（常量字面量、73 差一公斤、座位数） |
+| `tests/chronicle.rs` | 1 | 饿死 fixture 9,990 → 9,999 |
+| `tests/trade.rs` | 1 | 见下 |
+| `app-api/tests/state_view.rs` | 1 | 座位数 162/100/22 → 325/200/44 |
+| `app-api/src/materialise.rs` | 2 | 预设叠层的默认饥饿值 50 → 5；状态哈希重钉为 `53cc390257da884062b3ae38ef7e19908fe471e448417de5cc2e4ac73d8a53a4` |
+
+`tests/trade.rs` 那一条需要单独说明：把饥饿收到 5 之后，fixture 里「荒地 16 公斤容量」在 240 tick 内自己就能养活五个人，「荒地上活不下来」这个前提不再成立。处置是把该地点改成真正的不毛之地（`food_capacity` 0），并把时间轴按十倍饥饿速率放大到 4,800 tick。测的仍然是同一件事：没有商路的人饿死、有商路的人活下来。
+
+### 11.7 1:1 锚点是否仍然成立
+
+成立，且**本批没有碰任何一条**：
+
+| 锚点 | 值 | 状态 |
+|---|---|---|
+| 一块地一季产量 | 85.7 吨 | 未改（`material.rs` CROPS 一字未动） |
+| 一块地一季耗水 | 71,429 立方米 | 未改（`hydrology_system.rs::AREA_BP_PER_ML_DAY` 一字未动） |
+| 一块地能养 | 1,428 人 | 未改（`food_capacity_of` 一字未动） |
+
+`cargo test -p world-sim` 全绿，其中 `the_water_account_scales_the_harvest_by_its_supply_ratio` 与 1:1 产量锚点相关的段全部通过。
+
+### 11.8 第二阶段实测证据
+
+| 命令 | 退出码 |
+|---|---|
+| `cargo check --workspace` | 0 |
+| `cargo test -p world-sim` | 0 |
+| `cargo test -p app-api` | 0 |
+| `cargo run --quiet -p kernel-vectors -- --check` | 0 |
+| `cargo run --quiet -p boundary-check -- --rules docs/dependency-rules.json` | 0 |
+| `cargo fmt --all --check` | 0 |
+| `cargo clippy --all-targets --all-features -- -D warnings` | 0 |
+| `just test-population` | 1（预期；baseline 归 lead） |
+
+### 11.9 第二阶段的偏差与剩余风险
+
+- **偏差 1**：`alive` 有五臂超出 600–1,005 区间 7–14%，见 11.5。不是算错，是座位数与生育速率的配比；改动它会牺牲 births 或 1:1 锚点。
+- **偏差 2**：`GRAIN_CAPACITY_PER_RESIDENT = 8` 里的「40 天农时」是**设计默认**，没有一手来源。它唯一的锚是「旧值 16 除旧容量 1,000 得 62 座 ≈ 每地点 71 人」这个形状。
+- **未验证**：`tests/world-golden/**` 未跑（禁止修改，由 lead 处置）；`tests/population/baseline.json` 未动。
+- **剩余风险**：`MAX_EAT_GRAMS` 是安全阀不是饭量，真实的饭量由「饥饿 rung × 营养值」决定；若将来把饥饿再调快，要先看这一条。另外 `world-sim` 的 `GRAIN_RELIEF_PER_GRAM` 与内容包 `goods.json` 的 `nutrition_bp` 是同一份数据的两个副本，改一处必须同步另一处。

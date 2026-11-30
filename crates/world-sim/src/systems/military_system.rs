@@ -1,32 +1,32 @@
-//! `rank` (id 32): the six-rung ladder, earned on the battlefield (CAP-068).
+//! `rank`（id 32）：在战场上赢得的六级阶梯（CAP-068）。
 //!
-//! # What this system is, and what it is not
+//! # 本系统是什么，以及不是什么
 //!
-//! This is the shell around [`crate::military::rank`]. The module owns the six rungs, the merit
-//! rule and the fold; this system decides who is promoted on a tick.
+//! 这是 [`crate::military::rank`] 的外壳。该模块拥有六级阶梯、功劳
+//! 规则与折叠；本系统决定在某个 tick 谁被晋升。
 //!
-//! It does not give a being a `rank` or a `warMeritCount` field. [`crate::state::Being`] carries six
-//! fields and none of them is a rank, so the rung is a fold over the rank facts and the merit is a
-//! count of the battles the being's faction won while the being was alive.
+//! 它不给 being 增加 `rank` 或 `warMeritCount` 字段。[`crate::state::Being`] 携带六个
+//! 字段，其中没有一个是 rank，因此级别是对 rank 事实的折叠，而功劳是
+//! 该 being 存活期间其阵营赢得的战斗数量。
 //!
-//! # The property the capability is judged on
+//! # 判定该能力的性质
 //!
 //! **军功可查，且只升一阶** — a being's rung is exactly what its faction's won battles pay for
-//! ([`crate::military::rank::rank_of_merits`]), and a promotion record always sits exactly one rung
-//! above the being's previous one. A reader can therefore recompute any being's rung from the battle
-//! log without trusting a counter.
+//! （[`crate::military::rank::rank_of_merits`]），且晋升记录总是恰好高出
+//! 该 being 此前一级。因此读者可以从战斗
+//! 日志重算任何 being 的级别，而无需信任某个计数器。
 //!
-//! # Order of business in one tick
+//! # 单个 tick 内的事务顺序
 //!
-//! Promotion is considered when the day rolls over, because merit is counted in battles and battles
-//! are fought at most once a day. At most [`crate::military::MAX_PROMOTIONS_PER_BATTLE`] beings are
-//! promoted per tick, chosen by merit and then by identifier, so a big battle cannot rewrite a whole
-//! army in one day.
+//! 晋升在跨日时考虑，因为功劳以战斗计数，而战斗
+//! 每天至多打一次。至多 [`crate::military::MAX_PROMOTIONS_PER_BATTLE`] 个 being
+//! 每个 tick 被晋升，按功劳、再按标识符挑选，因此一场大战无法一天之内改写整支
+//! 军队。
 //!
 //! # Determinism
 //!
-//! No clock, no float, no `HashMap`, and no randomness at all: the ladder is a pure function of the
-//! battle log and the being census.
+//! 无时钟、无浮点、无 `HashMap`，也完全没有随机性：阶梯是
+//! 战斗日志与 being 普查的纯函数。
 
 use world_domain::{
     Cadence, EntityId, EventActor, KindId, Payload, SchemaVersion, Stage, StateLens, SystemId,
@@ -40,18 +40,18 @@ use crate::military::rank::{self, Rank, RankCause, RankLedger};
 use crate::military::war::WarLedger;
 use crate::system::{System, SystemContext};
 
-/// The registry id of the rank system.
+/// rank 系统的注册表 id。
 pub const SYSTEM_ID: SystemId = SystemId::new(32);
 
-/// How often the ladder is looked at: every tick, so the day gate can hold a promotion to one per
-/// local day.
+/// 检视阶梯的频率：每个 tick，从而日门禁可将晋升限制为每个
+/// 本地日一次。
 pub const CADENCE: Cadence = Cadence::EVERY_TICK;
 
-/// The declared metadata, kept in step with `docs/05-domain-runtime-contracts.md`.
+/// 已声明的元数据，与 `docs/05-domain-runtime-contracts.md` 保持同步。
 ///
-/// It reads the society (who is alive and which faction they belong to) and the narrative (the
-/// battle log it counts merit from and the rank log it folds), and it writes the narrative only: a
-/// rank is a fact, not a field.
+/// 它读取 society（谁存活、属于哪个阵营）与 narrative（
+/// 它据以计算功劳的战斗日志与它折叠的 rank 日志），且只写入 narrative：
+/// rank 是事实，而非字段。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -62,12 +62,12 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// The rank system.
+/// rank 系统。
 #[derive(Debug, Default, Clone, Copy)]
 pub struct MilitarySystem;
 
 impl MilitarySystem {
-    /// A new rank system.
+    /// 一个新的 rank 系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -94,9 +94,9 @@ impl System for MilitarySystem {
         let ranks = RankLedger::fold(cx.state);
         let wars = WarLedger::fold(cx.state);
 
-        // A newly promoted being carries its faction's merit, so the fold and the writer agree on
-        // what a rung means. Candidates are every living being whose earned rung is above the one it
-        // holds, visited by (earned rung descending, identifier ascending).
+        // 新晋升的 being 携带其阵营的功劳，因此折叠与写入者对
+        // “一级”的含义保持一致。候选者是每个已获级别高于其当前
+        // 所持级别的存活 being，按（已获级别降序、标识符升序）访问。
         let mut candidates: Vec<(EntityId, u8, u8)> = Vec::new();
         for being in cx.state.society.beings.values() {
             if !being.alive {
@@ -111,8 +111,8 @@ impl System for MilitarySystem {
             if earned <= current {
                 continue;
             }
-            // One rung a day: the ladder is walked, never jumped.
-            // An unranked being enters at the lowest rung; an officer climbs one rung a day.
+            // 每天一级：阶梯只逐级行走，绝不跳跃。
+            // 未定级的 being 从最低级进入；军官每天爬一级。
             let next = if current < rank::LOWEST_RUNG {
                 rank::LOWEST_RUNG
             } else {
@@ -145,7 +145,7 @@ impl System for MilitarySystem {
     }
 }
 
-/// Turn a domain error into the system's invalid-change error.
+/// 把领域错误转换为该系统的无效变更错误。
 fn resolve(source: Result<KindId, world_domain::DomainError>) -> Result<KindId, SystemError> {
     source.map_err(|source| SystemError::InvalidChange {
         system: SYSTEM_ID,

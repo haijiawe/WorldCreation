@@ -15,12 +15,23 @@ worldctl — headless driver for a WorldCreation world (contract §5.4)
 
 USAGE:
   worldctl new    --world-dir <dir> --seed <u64> --archetype <name> [--name <text>]
+                  [--beings <n>] [--region <name>[,<name>...]]
   worldctl tick   --world-dir <dir> --ticks <n>
   worldctl info   --world-dir <dir>
   worldctl save   --world-dir <dir>
   worldctl replay --world-dir <dir> --to <tick>
   worldctl query  --world-dir <dir> --view <view> [--limit <n>] [--cursor <c>]
   worldctl explain --world-dir <dir> (--tick <n> | --event <event-id>) [--depth <n>]
+  worldctl command --world-dir <dir> --kind <kind> [--command-id <id>]
+                   [--location <id>] [--tax-bp <n>] [--being <id>]
+                   [--amount <n>] [--intent <text>]
+                   [--field <name>] [--value <n>]
+                   [--region <id>] [--censorship-bp <n>] [--ticks <n>]
+  worldctl astro  --world-dir <dir> --city <name|id> [--minute <n>]
+  worldctl astro  --lat <deg> --lon <deg> --date <YYYY-MM-DD>
+                  [--tz-minutes <n>] [--minute <n>]
+  worldctl almanac --world-dir <dir> [--tick <n>]
+  worldctl content --action <inspect|migrate|rules> --pack-dir <dir> [--out <dir>]
 
   --dir <dir> is accepted as an alias of --world-dir.
 
@@ -43,10 +54,13 @@ NOTES:
   `replay` verifies recorded history only: --to may not exceed the tick of the newest
   save. On a divergence it prints `expected_state_hash` (what the recorded history
   claims) and `actual_state_hash` (what re-simulation produced), then exits 1.
-  `replay` never writes: it re-simulates on a scratch copy and leaves the index untouched.";
+  `replay` never writes: it re-simulates on a scratch copy and leaves the index untouched.
+  `command` submits one player command and advances --ticks (default 1) in the same
+  process before saving: the command queue is in memory only, so a command that is not
+  advanced in this process would be lost.";
 
 /// One parsed invocation.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Command {
     /// Generate a world and persist its first save.
     New {
@@ -58,6 +72,10 @@ pub enum Command {
         archetype: String,
         /// Optional world name override.
         name: Option<String>,
+        /// Optional start-population size (R20). `None` = R19's 28-person default.
+        beings: Option<u32>,
+        /// Optional Region names (R20). Empty = every region.
+        regions: Vec<String>,
     },
     /// Advance the world and persist the result.
     Tick {
@@ -105,12 +123,80 @@ pub enum Command {
         /// 往回追几环，默认 6。
         depth: Option<u32>,
     },
+    /// 提交一条玩家命令并在同一进程里推进它落地（R31）。
+    Command {
+        /// The existing world directory.
+        world_dir: PathBuf,
+        /// set_market_tax / treasury_grant / order_being.
+        kind: String,
+        /// Optional idempotency key; defaults to a deterministic value.
+        command_id: Option<String>,
+        /// Market or location id for set_market_tax.
+        location: Option<String>,
+        /// New tax rate in basis points for set_market_tax.
+        tax_bp: Option<u16>,
+        /// Target being for treasury_grant / order_being.
+        being: Option<String>,
+        /// Amount for treasury_grant.
+        amount: Option<i64>,
+        /// Intent name for order_being.
+        intent: Option<String>,
+        /// Civil-law field name for set_civil_law (R47).
+        field: Option<String>,
+        /// New value for set_civil_law; inheritance_rule uses 0/1/2 (R47).
+        value: Option<i64>,
+        /// `set_censorship` 的目标区域 id（R52）。
+        region: Option<String>,
+        /// `set_censorship` 的新审查级别，万分比（R52）。
+        censorship_bp: Option<u16>,
+        /// How many ticks to advance in this process (default 1).
+        ticks: u32,
+    },
+    /// 打印太阳时间投影（R34/R35）：日出、日落、太阳正午、昼长。
+    Astro {
+        /// 可选：世界目录（与 `--city` 一起用时按世界当前 tick 投影）。
+        world_dir: Option<PathBuf>,
+        /// 可选：城市名或 id 计数（需要 `--world-dir`）。
+        city: Option<String>,
+        /// 纬度，度（直接坐标模式）。
+        latitude_deg: Option<f64>,
+        /// 经度，度（直接坐标模式）。
+        longitude_deg: Option<f64>,
+        /// 公历日期，`YYYY-MM-DD`（直接坐标模式）。
+        date: Option<String>,
+        /// UTC 偏移分钟（直接坐标模式，默认 0）。
+        tz_minutes: Option<i32>,
+        /// 可选：同时打印该当地分钟的太阳高度。
+        minute: Option<i32>,
+    },
+    /// 打印节气与月相投影（R36）：当地公历时刻、当前节气、下次交节、月相。
+    Almanac {
+        /// 世界目录。
+        world_dir: PathBuf,
+        /// 可选：要投影的 tick（默认世界当前 tick）。
+        tick: Option<u64>,
+    },
+    /// 内容包的格式、能力与规则集编译（R50）。
+    ///
+    /// 三个动作：`inspect` 报告格式版本、能力、编译来源与摘要；`rules` 做严格编译，
+    /// 两层对同一字段写了不同值就失败；`migrate` 把旧格式包迁移到 `--out`。
+    Content {
+        /// inspect / migrate / rules。
+        action: String,
+        /// 内容包目录（含 manifest.json 的那一层）。
+        pack_dir: PathBuf,
+        /// `migrate` 的输出目录；不覆盖源目录。
+        out_dir: Option<PathBuf>,
+    },
     /// Print [`USAGE_TEXT`] and succeed.
     Help,
 }
 
 /// The subcommand names, in the order the usage text lists them.
-const SUBCOMMANDS: [&str; 7] = ["new", "tick", "info", "save", "replay", "query", "explain"];
+const SUBCOMMANDS: [&str; 11] = [
+    "new", "tick", "info", "save", "replay", "query", "explain", "command", "astro", "almanac",
+    "content",
+];
 
 /// Parses `argv` (without the program name) into a [`Command`].
 ///
@@ -143,12 +229,25 @@ pub fn parse(argv: &[String]) -> Result<Command, ToolError> {
                 .map_err(|error| ToolError::usage(format!("--seed must be a u64: {error}")))?;
             let archetype = args.require("archetype", "new")?;
             let name = args.take(&["name"])?;
-            args.finish("new", "--world-dir/--dir, --seed, --archetype, --name")?;
+            let beings = match args.take(&["beings"])? {
+                Some(text) => Some(parse_u32(&text, "--beings")?),
+                None => None,
+            };
+            let regions = match args.take(&["region"])? {
+                Some(text) => parse_regions(&text)?,
+                None => Vec::new(),
+            };
+            args.finish(
+                "new",
+                "--world-dir/--dir, --seed, --archetype, --name, --beings, --region",
+            )?;
             Ok(Command::New {
                 world_dir,
                 seed,
                 archetype,
                 name,
+                beings,
+                regions,
             })
         }
         "tick" => {
@@ -227,6 +326,162 @@ pub fn parse(argv: &[String]) -> Result<Command, ToolError> {
                 depth,
             })
         }
+        "command" => {
+            let world_dir = args.world_dir("command")?;
+            let kind = args.require("kind", "command")?;
+            let command_id = args.take(&["command-id"])?;
+            let location = args.take(&["location"])?;
+            let tax_bp = match args.take(&["tax-bp"])? {
+                Some(text) => {
+                    let value = parse_u32(&text, "--tax-bp")?;
+                    Some(u16::try_from(value).map_err(|_| {
+                        ToolError::usage("--tax-bp must fit in 16 bits (0..=10000)")
+                    })?)
+                }
+                None => None,
+            };
+            let being = args.take(&["being"])?;
+            let amount = match args.take(&["amount"])? {
+                Some(text) => Some(text.parse::<i64>().map_err(|error| {
+                    ToolError::usage(format!("--amount must be an i64: {error}"))
+                })?),
+                None => None,
+            };
+            let intent = args.take(&["intent"])?;
+            let field = args.take(&["field"])?;
+            let value = match args.take(&["value"])? {
+                Some(text) => Some(text.parse::<i64>().map_err(|error| {
+                    ToolError::usage(format!("--value must be an i64: {error}"))
+                })?),
+                None => None,
+            };
+            let ticks = match args.take(&["ticks"])? {
+                Some(text) => parse_u32(&text, "--ticks")?,
+                None => 1,
+            };
+            let region = args.take(&["region"])?;
+            let censorship_bp = match args.take(&["censorship-bp", "level"])? {
+                Some(text) => {
+                    let value = parse_u32(&text, "--censorship-bp")?;
+                    Some(u16::try_from(value).map_err(|_| {
+                        ToolError::usage("--censorship-bp must fit in 16 bits (0..=10000)")
+                    })?)
+                }
+                None => None,
+            };
+            args.finish(
+                "command",
+                "--world-dir/--dir, --kind, --command-id, --location, --tax-bp, --being, --amount, --intent, --field, --value, --region, --censorship-bp, --ticks",
+            )?;
+            Ok(Command::Command {
+                world_dir,
+                kind,
+                command_id,
+                location,
+                tax_bp,
+                being,
+                amount,
+                intent,
+                field,
+                value,
+                region,
+                censorship_bp,
+                ticks,
+            })
+        }
+        "astro" => {
+            let world_dir = args.take(&["world-dir", "dir"])?.map(PathBuf::from);
+            let city = args.take(&["city"])?;
+            let latitude_deg = match args.take(&["lat"])? {
+                Some(text) => Some(parse_f64(&text, "--lat")?),
+                None => None,
+            };
+            let longitude_deg = match args.take(&["lon"])? {
+                Some(text) => Some(parse_f64(&text, "--lon")?),
+                None => None,
+            };
+            let date = args.take(&["date"])?;
+            let tz_minutes = match args.take(&["tz-minutes"])? {
+                Some(text) => Some(parse_i32(&text, "--tz-minutes")?),
+                None => None,
+            };
+            let minute = match args.take(&["minute"])? {
+                Some(text) => Some(parse_i32(&text, "--minute")?),
+                None => None,
+            };
+            args.finish(
+                "astro",
+                "--world-dir/--dir, --city, --lat, --lon, --date, --tz-minutes, --minute",
+            )?;
+
+            if city.is_some() && world_dir.is_none() {
+                return Err(ToolError::usage(
+                    "astro --city needs --world-dir: the city id only exists inside a world",
+                ));
+            }
+            let direct = latitude_deg.is_some() || longitude_deg.is_some() || date.is_some();
+            if city.is_some() && direct {
+                return Err(ToolError::usage(
+                    "astro takes either --world-dir with --city, or --lat/--lon/--date, not both",
+                ));
+            }
+            if city.is_none()
+                && (latitude_deg.is_none() || longitude_deg.is_none() || date.is_none())
+            {
+                return Err(ToolError::usage(
+                    "astro needs --lat, --lon and --date (or --world-dir with --city)",
+                ));
+            }
+            Ok(Command::Astro {
+                world_dir,
+                city,
+                latitude_deg,
+                longitude_deg,
+                date,
+                tz_minutes,
+                minute,
+            })
+        }
+        "almanac" => {
+            let world_dir = args
+                .take(&["world-dir", "dir"])?
+                .ok_or_else(|| ToolError::usage("almanac needs --world-dir"))?;
+            let tick = match args.take(&["tick"])? {
+                Some(text) => Some(parse_u64(&text, "--tick")?),
+                None => None,
+            };
+            args.finish("almanac", "--world-dir/--dir, --tick")?;
+            Ok(Command::Almanac {
+                world_dir: PathBuf::from(world_dir),
+                tick,
+            })
+        }
+        "content" => {
+            let action = args.require("action", "content")?;
+            if !matches!(action.as_str(), "inspect" | "migrate" | "rules") {
+                return Err(ToolError::usage(format!(
+                    "content --action must be inspect, migrate or rules; got {action:?}"
+                )));
+            }
+            let pack_dir = args.require("pack-dir", "content")?;
+            let out_dir = args.take(&["out"])?.map(PathBuf::from);
+            if action == "migrate" && out_dir.is_none() {
+                return Err(ToolError::usage(
+                    "content --action migrate needs --out <dir>",
+                ));
+            }
+            if action != "migrate" && out_dir.is_some() {
+                return Err(ToolError::usage(
+                    "content --action inspect/rules does not take --out",
+                ));
+            }
+            args.finish("content", "--action, --pack-dir, --out")?;
+            Ok(Command::Content {
+                action,
+                pack_dir: PathBuf::from(pack_dir),
+                out_dir,
+            })
+        }
         other => Err(ToolError::usage(format!(
             "unknown subcommand {other:?}; expected one of {}",
             SUBCOMMANDS.join(", ")
@@ -234,10 +489,49 @@ pub fn parse(argv: &[String]) -> Result<Command, ToolError> {
     }
 }
 
+/// Parses a `f64` with a flag name in the diagnostic.
+fn parse_f64(text: &str, flag: &str) -> Result<f64, ToolError> {
+    text.parse::<f64>()
+        .map_err(|error| ToolError::usage(format!("{flag} must be a number: {error}")))
+}
+
+/// Parses an `i32` with a flag name in the diagnostic.
+fn parse_i32(text: &str, flag: &str) -> Result<i32, ToolError> {
+    text.parse::<i32>()
+        .map_err(|error| ToolError::usage(format!("{flag} must be an i32: {error}")))
+}
+
 /// Parses a `u32` with a flag name in the diagnostic.
 fn parse_u32(text: &str, flag: &str) -> Result<u32, ToolError> {
     text.parse::<u32>()
         .map_err(|error| ToolError::usage(format!("{flag} must be a u32: {error}")))
+}
+
+/// Parses a `u64` with a flag name in the diagnostic.
+fn parse_u64(text: &str, flag: &str) -> Result<u64, ToolError> {
+    text.parse::<u64>()
+        .map_err(|error| ToolError::usage(format!("{flag} must be a u64: {error}")))
+}
+
+/// Parses `--region tundra 1,tropical_rainforest 1` into exact Region names.
+///
+/// Commas are the separator because a Region name itself contains a space (`tundra 1`).
+/// Blank entries are refused rather than silently dropped: `--region ,` would otherwise
+/// mean "all regions", the opposite of what the user typed.
+fn parse_regions(text: &str) -> Result<Vec<String>, ToolError> {
+    let mut regions = Vec::new();
+    for part in text.split(',') {
+        let name = part.trim();
+        if name.is_empty() {
+            return Err(ToolError::usage(
+                "--region must be one or more comma-separated Region names; blank names are not allowed",
+            ));
+        }
+        if !regions.iter().any(|existing| existing == name) {
+            regions.push(name.to_owned());
+        }
+    }
+    Ok(regions)
 }
 
 /// The unconsumed `--flag value` pairs of one subcommand.
@@ -393,8 +687,57 @@ mod tests {
                 seed: 1,
                 archetype: "realistic_earth".to_owned(),
                 name: None,
+                beings: None,
+                regions: Vec::new(),
             }
         );
+    }
+
+    #[test]
+    fn new_accepts_start_population_and_regions() {
+        let command = parse(&argv(&[
+            "new",
+            "--world-dir",
+            "w",
+            "--seed",
+            "1",
+            "--archetype",
+            "realistic_earth",
+            "--beings",
+            "3",
+            "--region",
+            "tundra 1,tundra 1,tropical_rainforest 1",
+        ]))
+        .expect("parses");
+        assert_eq!(
+            command,
+            Command::New {
+                world_dir: PathBuf::from("w"),
+                seed: 1,
+                archetype: "realistic_earth".to_owned(),
+                name: None,
+                beings: Some(3),
+                regions: vec!["tundra 1".to_owned(), "tropical_rainforest 1".to_owned()],
+            }
+        );
+    }
+
+    #[test]
+    fn a_blank_region_is_a_usage_error() {
+        let error = parse(&argv(&[
+            "new",
+            "--world-dir",
+            "w",
+            "--seed",
+            "1",
+            "--archetype",
+            "realistic_earth",
+            "--region",
+            "tundra 1,",
+        ]))
+        .expect_err("refused");
+        assert_eq!(error.exit(), crate::Exit::Usage);
+        assert!(error.message().contains("--region"), "{}", error.message());
     }
 
     #[test]
@@ -475,6 +818,74 @@ mod tests {
     }
 
     #[test]
+    fn command_parses_every_field_with_a_default_tick() {
+        let command = parse(&argv(&[
+            "command",
+            "--world-dir",
+            "w",
+            "--kind",
+            "set_market_tax",
+            "--location",
+            "loc",
+            "--tax-bp",
+            "800",
+        ]))
+        .expect("parses");
+        assert_eq!(
+            command,
+            Command::Command {
+                world_dir: PathBuf::from("w"),
+                kind: "set_market_tax".to_owned(),
+                command_id: None,
+                location: Some("loc".to_owned()),
+                tax_bp: Some(800),
+                being: None,
+                amount: None,
+                intent: None,
+                field: None,
+                value: None,
+                region: None,
+                censorship_bp: None,
+                ticks: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn command_parses_the_censorship_pair() {
+        let command = parse(&argv(&[
+            "command",
+            "--world-dir",
+            "w",
+            "--kind",
+            "set_censorship",
+            "--region",
+            "r",
+            "--censorship-bp",
+            "6000",
+        ]))
+        .expect("parses");
+        assert_eq!(
+            command,
+            Command::Command {
+                world_dir: PathBuf::from("w"),
+                kind: "set_censorship".to_owned(),
+                command_id: None,
+                location: None,
+                tax_bp: None,
+                being: None,
+                amount: None,
+                intent: None,
+                field: None,
+                value: None,
+                region: Some("r".to_owned()),
+                censorship_bp: Some(6_000),
+                ticks: 1,
+            }
+        );
+    }
+
+    #[test]
     fn query_parses_limit_and_cursor() {
         let command = parse(&argv(&[
             "query",
@@ -495,6 +906,34 @@ mod tests {
                 view: "being_list".to_owned(),
                 limit: Some(5),
                 cursor: Some("p1.x".to_owned()),
+            }
+        );
+    }
+
+    #[test]
+    fn almanac_requires_a_world_dir() {
+        let error = parse(&argv(&["almanac"])).expect_err("needs --world-dir");
+        assert_eq!(error.exit(), crate::error::Exit::Usage);
+        assert!(format!("{error}").contains("--world-dir"));
+    }
+
+    #[test]
+    fn almanac_accepts_an_optional_tick() {
+        let command =
+            parse(&argv(&["almanac", "--world-dir", "w", "--tick", "8760"])).expect("parses");
+        assert_eq!(
+            command,
+            Command::Almanac {
+                world_dir: PathBuf::from("w"),
+                tick: Some(8760),
+            }
+        );
+        let default = parse(&argv(&["almanac", "--dir", "w"])).expect("parses");
+        assert_eq!(
+            default,
+            Command::Almanac {
+                world_dir: PathBuf::from("w"),
+                tick: None,
             }
         );
     }

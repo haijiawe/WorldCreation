@@ -1,69 +1,69 @@
-//! The save-index world catalog: one data directory read as §5.3 world summaries.
+//! 保存索引的世界目录：把一个数据目录读成 §5.3 的世界摘要。
 //!
-//! `app-api` owns the contract ([`WorldSummary`], [`WorldCatalog`]), so it also owns the
-//! adapter that fills it: turning the save index that `world-store` keeps into the
-//! summaries the UI lists. The Tauri host is left with command plumbing only — it names
-//! the data directory, calls [`SaveIndexCatalog::open`] and hands the catalog to
-//! [`crate::list_worlds`]. The on-disk layout — one directory per world under the app data
-//! root, each holding its save index and the snapshot directory that index resolves
-//! against — belongs to `world-store`: this module asks [`world_store::WorldPaths`] for
-//! the paths and never spells them itself.
+//! `app-api` 拥有契约（[`WorldSummary`]、[`WorldCatalog`]），因此也拥有
+//! 填充它的适配器：把 `world-store` 维护的保存索引变成
+//! UI 列出的摘要。Tauri 宿主只剩命令管道——它指定
+//! 数据目录，调用 [`SaveIndexCatalog::open`]，再把目录交给
+//! [`crate::list_worlds`]。磁盘布局——应用数据根下每个世界一个目录，
+//! 各自持有自己的保存索引以及该索引所依据的快照目录
+//! ——属于 `world-store`：本模块向 [`world_store::WorldPaths`] 索取
+//! 路径，自己从不拼写它们。
 //!
-//! One world per entry in the index root. Each summary comes from the world's *latest*
-//! save, decoded through the documented seams (`world_store::SqliteSaveSink` for the index,
-//! `world_sim::WorldSession` for the state), so the catalog reports the world's real name,
-//! tick and revision rather than whatever a file name happens to say.
+//! 索引根里的每个条目对应一个世界。每份摘要来自该世界的*最新*
+//! 保存，经由文档化的接缝解码（索引走 `world_store::SqliteSaveSink`，
+//! 状态走 `world_sim::WorldSession`），因此目录报告的是世界真正的名称、
+//! tick 与 revision，而不是文件名碰巧写着的东西。
 //!
-//! Nothing here may skip a record: §5.3 rule 11 makes "a world is missing from the list" a
-//! bug the user cannot report, so a directory that is not a world id, a world without an
-//! index, a corrupt index and a snapshot that will not decode all become `INTERNAL` with
-//! the offending path named.
+//! 这里任何东西都不得略过一条记录：§5.3 规则 11 使“列表里少了一个世界”
+//! 成为用户无法报告的 bug，因此不是世界 id 的目录、没有索引的
+//! 世界、损坏的索引，以及无法解码的快照，全都变成 `INTERNAL`，并
+//! 点名出问题的路径。
 
 use std::path::{Path, PathBuf};
 
 use world_domain::WorldId;
 use world_sim::WorldSession;
-use world_store::{SqliteSaveSink, WORLDS_DIR, WorldPaths};
+use world_store::{CommandLog, DecisionLog, SqliteSaveSink, WORLDS_DIR, WorldPaths};
 
 use crate::error::ApiError;
 use crate::projection::{WorldCatalog, WorldSummary};
 
-/// `<data_dir>/worlds`: the root the catalog enumerates.
+/// `<data_dir>/worlds`：目录所枚举的根。
 pub(crate) fn worlds_root(data_dir: &Path) -> PathBuf {
     data_dir.join(WORLDS_DIR)
 }
 
-/// `<data_dir>/worlds/<world_id>`: the paths one world owns on disk (§9.1).
+/// `<data_dir>/worlds/<world_id>`：一个世界在磁盘上拥有的路径（§9.1）。
 ///
-/// The directory name is the lowercase hex form of the id — the same form §5.3 puts on the
-/// wire — so a world's directory and its `world_id` are the same string. Which file and
-/// which subdirectories live inside it is `world-store`'s business, not the caller's.
+/// 目录名是 id 的小写十六进制形式——与 §5.3 放在
+/// wire 上的形式相同——因此世界的目录与其 `world_id` 是同一个字符串。里面驻留哪个文件、
+/// 哪些子目录是 `world-store` 的事，不是调用方的事。
 pub(crate) fn world_paths(data_dir: &Path, world_id: WorldId) -> WorldPaths {
     WorldPaths::under_data_dir(data_dir, &world_id.to_hex())
 }
 
-/// The save index of every world under one data directory, already validated.
+/// 一个数据目录下所有世界的保存索引，已完成校验。
 ///
-/// Construction is the fallible half ([`SaveIndexCatalog::open`]); the [`WorldCatalog`]
-/// trait it implements is infallible by contract, so by the time [`crate::list_worlds`]
-/// sees it there is nothing left that can fail. `app-api` still re-validates and sorts —
-/// that is the contract check, not duplicated work being trusted.
+/// 构造是可失败的那一半（[`SaveIndexCatalog::open`]）；它实现的 [`WorldCatalog`]
+/// trait 按契约不会失败，因此当 [`crate::list_worlds`]
+/// 看到它时，已没有什么还能失败。`app-api` 仍会重新校验并排序——
+/// 那是契约检查，而不是在信任重复劳动。
 #[derive(Debug, Clone)]
 pub struct SaveIndexCatalog {
     worlds: Vec<WorldSummary>,
 }
 
 impl SaveIndexCatalog {
-    /// Enumerates the index root and decodes one summary per world.
+    /// 枚举索引根，并为每个世界解码一份摘要。
     ///
-    /// A missing index root means "this profile has no worlds yet" and yields an empty
-    /// catalog; every other failure is `INTERNAL`.
+    /// 索引根缺失意味着“这个 profile 还没有世界”，并给出空
+    /// 目录；其余任何失败都是 `INTERNAL`。
     ///
     /// # Errors
     ///
-    /// [`ApiError`] with [`crate::ErrorCode::Internal`] when the index root cannot be
-    /// read, an entry is not a world id, a world has no save index, the index will not
-    /// open, the world has no save, or the latest snapshot cannot be decoded.
+    /// 当索引根无法读取、某个条目不是世界 id、某个世界没有保存索引、索引无法
+    /// 打开、该世界没有保存、或最新快照无法解码时，
+    /// 返回带 [`crate::ErrorCode::Internal`] 的 [`ApiError`]。
     pub fn open(data_dir: impl AsRef<Path>, correlation_id: &str) -> Result<Self, ApiError> {
         let worlds = scan(data_dir.as_ref(), correlation_id)?;
         Ok(Self { worlds })
@@ -76,12 +76,12 @@ impl WorldCatalog for SaveIndexCatalog {
     }
 }
 
-/// Reads the index root and returns one summary per world directory.
+/// 读取索引根，并每个世界目录返回一份摘要。
 fn scan(data_dir: &Path, correlation_id: &str) -> Result<Vec<WorldSummary>, ApiError> {
     let root = worlds_root(data_dir);
     let entries = match std::fs::read_dir(&root) {
         Ok(entries) => entries,
-        // No worlds yet is a valid state, not a broken one.
+        // 还没有世界是合法状态，不是损坏状态。
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => {
             return Err(ApiError::internal(
@@ -107,7 +107,7 @@ fn scan(data_dir: &Path, correlation_id: &str) -> Result<Vec<WorldSummary>, ApiE
         })?;
         names.push(entry.file_name());
     }
-    // Deterministic order, so a corrupt catalog always blames the same first record.
+    // 顺序确定，因此损坏的目录始终归咎于同一条首记录。
     names.sort();
 
     let mut worlds = Vec::with_capacity(names.len());
@@ -127,7 +127,7 @@ fn scan(data_dir: &Path, correlation_id: &str) -> Result<Vec<WorldSummary>, ApiE
     Ok(worlds)
 }
 
-/// Decodes one world's latest save into the §5.3 summary the UI lists.
+/// 把一个世界的最新保存解码成 UI 列出的 §5.3 摘要。
 fn load_summary(
     data_dir: &Path,
     world_id: WorldId,
@@ -149,9 +149,9 @@ fn load_summary(
     let session = open_world_session(data_dir, world_id, correlation_id)?;
     let world = session.world();
 
-    // The index record and the snapshot it points at must agree. If they do not, the pair
-    // was assembled by something other than the save protocol and the tick shown in the UI
-    // would be a guess, so it is reported instead of rendered.
+    // 索引记录与它所指向的快照必须一致。若不一致，这一对
+    // 就是由保存协议之外的东西拼成的，UI 显示的 tick
+    // 会是猜测，因此它被报告而不是被渲染。
     if let Some(record) = session.last_save()
         && (record.tick != world.meta.tick || record.revision != world.meta.revision)
     {
@@ -173,12 +173,12 @@ fn load_summary(
     })
 }
 
-/// Opens the save index of one world.
+/// 打开一个世界的保存索引。
 ///
 /// # Errors
 ///
-/// [`ApiError`] with [`crate::ErrorCode::Internal`] when the index file cannot be opened
-/// (corrupt database, unusable directory, unsupported index schema).
+/// 当索引文件无法打开时（数据库损坏、目录不可用、索引 schema 不受支持），
+/// 返回带 [`crate::ErrorCode::Internal`] 的 [`ApiError`]。
 pub(crate) fn open_sink(
     data_dir: &Path,
     world_id: WorldId,
@@ -199,16 +199,16 @@ pub(crate) fn open_sink(
     })
 }
 
-/// Loads one world's latest save as a live session.
+/// 把一个世界的最新保存加载为活会话。
 ///
-/// The caller owns the returned session; nothing here caches it (the projection workspace
-/// keeps at most one open, see [`crate::workspace`]).
+/// 返回的会话归调用方所有；这里不缓存它（投影工作区
+/// 至多保持一个打开，见 [`crate::workspace`]）。
 ///
 /// # Errors
 ///
-/// [`ApiError`] with [`crate::ErrorCode::Internal`] when the registry cannot be built, the
-/// index cannot be opened, the world has no save, the snapshot does not decode, or the
-/// snapshot turns out to hold a different world than its directory.
+/// 当注册表无法构建、索引无法打开、世界没有保存、
+/// 快照无法解码，或快照所含的世界与其目录不一致时，
+/// 返回带 [`crate::ErrorCode::Internal`] 的 [`ApiError`]。
 pub(crate) fn open_world_session(
     data_dir: &Path,
     world_id: WorldId,
@@ -222,7 +222,7 @@ pub(crate) fn open_world_session(
             correlation_id,
         )
     })?;
-    let session = WorldSession::open(world_id, registry, sink).map_err(|source| {
+    let mut session = WorldSession::open(world_id, registry, sink).map_err(|source| {
         ApiError::internal(
             format!(
                 "cannot load world {hex} from {}: {source}",
@@ -243,6 +243,43 @@ pub(crate) fn open_world_session(
             correlation_id,
         ));
     }
+
+    // R60/R62：命令日志是输入历史，不是世界状态。打开时注入，`replay_to` 与
+    // `submit_command` 的跨进程重复 id 检查才能看见它；日志缺失是“没有命令”，
+    // 损坏则拒绝打开，不能静默当成空历史。
+    //
+    // 只注入 `issued_at_tick < 快照 tick` 的记录：日志追加在保存之前，崩溃后
+    // 日志可能领先快照；快照 tick 是提交水位，领先的记录不能当成已落地的输入。
+    let log = CommandLog::new(world_paths(data_dir, world_id).root());
+    if log.exists() {
+        let history = log.load_committed(session.tick()).map_err(|error| {
+            ApiError::internal(
+                format!(
+                    "cannot read the command log at {}: {error}",
+                    log.path().display()
+                ),
+                correlation_id,
+            )
+        })?;
+        session.attach_command_history(history);
+    }
+
+    // R63：裁决台账与命令日志同一水位。重启后同一个 command_id 返回第一次的
+    // ACCEPTED/拒绝码，而不是 DUPLICATE_COMMAND；坏台账拒绝打开，不能静默丢裁决。
+    let decisions = DecisionLog::new(world_paths(data_dir, world_id).root());
+    if decisions.exists() {
+        let committed = decisions.load_committed(session.tick()).map_err(|error| {
+            ApiError::internal(
+                format!(
+                    "cannot read the command decision log at {}: {error}",
+                    decisions.path().display()
+                ),
+                correlation_id,
+            )
+        })?;
+        session.attach_command_decisions(committed);
+    }
+
     Ok(session)
 }
 
@@ -259,11 +296,11 @@ mod tests {
     fn empty_index_root_lists_no_worlds() {
         let data_dir = TempDataDir::new("catalog-empty");
 
-        // The root does not exist yet: a fresh profile, not a failure.
+        // 根尚不存在：一个新的 profile，而非失败。
         let catalog = SaveIndexCatalog::open(data_dir.path(), "corr-empty").expect("empty catalog");
         assert!(catalog.worlds().is_empty());
 
-        // An existing but empty root behaves the same way.
+        // 存在的空根行为相同。
         std::fs::create_dir_all(worlds_root(data_dir.path())).expect("create index root");
         let catalog = SaveIndexCatalog::open(data_dir.path(), "corr-empty").expect("empty catalog");
         assert!(catalog.worlds().is_empty());
@@ -291,7 +328,7 @@ mod tests {
             }]
         );
 
-        // The same records survive `app-api`'s validation, sorted and unchanged.
+        // 同样的记录通过 `app-api` 的校验，排序后原样存活。
         let listed = crate::list_worlds(&catalog).expect("contract-valid records");
         assert_eq!(listed, catalog.worlds());
     }
@@ -373,9 +410,9 @@ mod tests {
         let world_id = world(0xab);
         let paths = world_paths(data_dir, world_id);
 
-        // The directory name is the id in the same lowercase hex form §5.3 puts on the
-        // wire. Which file and subdirectories sit inside is `world-store`'s contract, so
-        // the test asserts this crate does not invent its own layout.
+        // 目录名就是 id，形式与 §5.3 放在
+        // wire 上的小写十六进制相同。里面驻留什么文件与子目录是 `world-store` 的契约，因此
+        // 该测试断言本 crate 不发明自己的布局。
         assert_eq!(paths.root(), worlds_root(data_dir).join(world_id.to_hex()));
         assert_eq!(
             paths.index(),

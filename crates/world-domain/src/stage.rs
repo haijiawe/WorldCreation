@@ -1,85 +1,81 @@
-//! Scheduling vocabulary: stages, state lenses, cadence and system descriptors
-//! (`docs/05-domain-runtime-contracts.md` §3, §4.1, §4.2).
+//! 调度词汇：阶段、状态透镜、节拍与系统描述符
+//! (`docs/05-domain-runtime-contracts.md` §3、§4.1、§4.2)。
 //!
-//! This module only *declares* systems. The `System` trait, change buffers and the
-//! commit pipeline belong to the deterministic kernel (JOB-0004); nothing here runs.
+//! 本模块只*声明*系统。`System` trait、变更缓冲与提交流水线属于确定性内核（JOB-0004）；这里没有任何运行时行为。
 
 use crate::{DomainError, SchemaVersion, SystemId, Tick};
 
 closed_enum! {
-    /// The fixed order in which systems run within one tick.
+    /// 一个 tick 内系统运行的固定顺序。
     ///
-    /// The order is part of the deterministic contract: reordering it changes results,
-    /// so variants are only ever appended, never reordered or renumbered.
+    /// 该顺序是确定性契约的一部分：改变顺序会改变结果，因此变体只能追加，绝不重排或重新编号。
     pub enum Stage {
-        /// Validate and normalise incoming commands and accepted proposals.
+        /// 校验并规范化输入的命令与已接受的提案。
         ValidateInputs = 0 => "ValidateInputs",
-        /// Derive physical state (climate, geology, hydrology) from slow variables.
+        /// 从慢变量推导物理状态（气候、地质、水文）。
         DerivePhysical = 1 => "DerivePhysical",
-        /// Sense the local situation for deciding agents.
+        /// 为决策代理感知局部情况。
         Sense = 2 => "Sense",
-        /// Run local decisions that do not yet touch world facts.
+        /// 运行尚未触及世界事实的局部决策。
         DecideLocal = 3 => "DecideLocal",
-        /// Apply proposals that the arbiter already accepted.
+        /// 应用裁决器已接受的提案。
         ApplyAcceptedProposals = 4 => "ApplyAcceptedProposals",
-        /// Resolve domain interactions between aggregates.
+        /// 解析聚合体之间的领域交互。
         ResolveDomains = 5 => "ResolveDomains",
-        /// Commit accepted mutations as world facts.
+        /// 将接受的变更提交为世界事实。
         CommitFacts = 6 => "CommitFacts",
-        /// Build read models from committed facts.
+        /// 从已提交的事实构建读模型。
         BuildProjections = 7 => "BuildProjections",
-        /// Close the tick at a snapshot boundary.
+        /// 在快照边界处关闭该 tick。
         SnapshotBoundary = 8 => "SnapshotBoundary",
     }
 }
 
 closed_enum! {
-    /// A coarse segment of world state (`docs/05` §3).
+    /// 世界状态的一个粗粒度分段（`docs/05` §3）。
     ///
-    /// Systems declare which lenses they read and write so the kernel can order them and
-    /// a reviewer can see cross-domain coupling. Lenses are coarse on purpose: they are a
-    /// scheduling and review tool, not a fine-grained borrow checker.
+    /// 系统声明它们读写哪些透镜，以便内核排序、审阅者查看跨领域耦合。透镜刻意保持粗粒度：
+    /// 它们是调度与审阅工具，不是细粒度的借用检查器。
     pub enum StateLens {
-        /// World metadata: identity, tick, revision, versions.
+        /// 世界元数据：身份、tick、修订号、版本。
         Meta = 0 => "meta",
-        /// Climate, terrain, geology, hydrology.
+        /// 气候、地形、地质、水文。
         Physical = 1 => "physical",
-        /// Species, populations, biomass, habitats.
+        /// 物种、种群、生物量、栖息地。
         Ecology = 2 => "ecology",
-        /// Production, trade, prices, stocks.
+        /// 生产、贸易、价格、库存。
         Economy = 3 => "economy",
-        /// Beings, families, groups, culture.
+        /// 人物、家庭、群体、文化。
         Society = 4 => "society",
-        /// Settlement, infrastructure, technology.
+        /// 聚落、基础设施、技术。
         Civilization = 5 => "civilization",
-        /// Factions, polities, diplomacy, conflict.
+        /// 派系、政体、外交、冲突。
         Polity = 6 => "polity",
-        /// Narratives, claims, memory, reputation.
+        /// 叙事、主张、记忆、声望。
         Narrative = 7 => "narrative",
-        /// Per-system bookkeeping stored in the world state.
+        /// 存储在世界状态中的各系统记账数据。
         SystemState = 8 => "system_state",
-        /// Land, works, tools and the stock they hold — the material layer (JOB-0096).
+        /// 土地、工程、工具及其持有的存量——物质层（JOB-0096）。
         Material = 9 => "material",
     }
 }
 
-/// How often a system runs, expressed in ticks.
+/// 系统运行频率，以 tick 表示。
 ///
-/// The kernel stores each system's `last_run_tick`; a system is due when
-/// `now >= last_run_tick + interval`. The default is [`Cadence::EVERY_TICK`].
+/// 内核为每个系统保存 `last_run_tick`；当 `now >= last_run_tick + interval` 时系统到期。
+/// 默认值是 [`Cadence::EVERY_TICK`]。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Cadence(u32);
 
 impl Cadence {
-    /// Run on every tick.
+    /// 每个 tick 都运行。
     pub const EVERY_TICK: Self = Self(1);
 
-    /// Build a cadence from an interval in ticks.
+    /// 用 tick 间隔构造节拍。
     ///
     /// # Errors
     ///
-    /// Returns [`DomainError::ZeroCadenceInterval`] for `0`: a zero interval has no
-    /// meaning and would make scheduling depend on evaluation order.
+    /// 传入 `0` 时返回 [`DomainError::ZeroCadenceInterval`]：零间隔没有意义，且会让调度依赖求值顺序。
     pub const fn every(ticks: u32) -> Result<Self, DomainError> {
         if ticks == 0 {
             return Err(DomainError::ZeroCadenceInterval);
@@ -87,15 +83,14 @@ impl Cadence {
         Ok(Self(ticks))
     }
 
-    /// The interval in ticks.
+    /// 以 tick 为单位的间隔。
     pub const fn ticks(self) -> u32 {
         self.0
     }
 
-    /// Whether a system that last ran at `last_run` is due at `now`.
+    /// 判断上次在 `last_run` 运行的系统在 `now` 是否到期。
     ///
-    /// Uses saturating addition so a very large interval cannot wrap into "always due";
-    /// a saturated sum simply never becomes due, which is the honest answer.
+    /// 使用饱和加法，避免极大间隔回绕成“总是到期”；饱和后的和永远不会到期，这是诚实的答案。
     pub const fn is_due(self, last_run: Tick, now: Tick) -> bool {
         now.get() >= last_run.get().saturating_add(self.0 as u64)
     }
@@ -120,31 +115,30 @@ impl<'de> serde::Deserialize<'de> for Cadence {
     }
 }
 
-/// Declaration-only description of a simulation system.
+/// 模拟系统的纯声明性描述。
 ///
-/// This is the metadata half of a registered system: what it reads, what it writes, when
-/// it runs and which schema version it speaks. The runnable half (the `System` trait) is
-/// defined by the kernel job, so this crate stays free of behaviour.
+/// 这是注册系统的元数据部分：它读什么、写什么、何时运行、使用哪个 schema 版本。
+/// 可运行部分（`System` trait）由内核 job 定义，因此本 crate 保持无行为。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub struct SystemMetaDescriptor {
-    /// Stable system identifier, unique across the registry.
+    /// 稳定的系统标识符，在整个注册表中唯一。
     pub id: SystemId,
-    /// The pipeline stage this system runs in.
+    /// 该系统运行的流水线阶段。
     pub stage: Stage,
-    /// State lenses this system reads.
+    /// 该系统读取的状态透镜。
     pub reads: &'static [StateLens],
-    /// State lenses this system writes.
+    /// 该系统写入的状态透镜。
     pub writes: &'static [StateLens],
-    /// How often the system runs.
+    /// 系统运行频率。
     pub cadence: Cadence,
-    /// Schema version of the state this system owns.
+    /// 该系统拥有的状态的 schema 版本。
     pub version: SchemaVersion,
-    /// Whether the kernel may run this system concurrently with others of its stage.
+    /// 内核是否允许该系统与同阶段的其他系统并发运行。
     pub parallel_safe: bool,
 }
 
 impl SystemMetaDescriptor {
-    /// Build a descriptor.
+    /// 构造描述符。
     pub const fn new(
         id: SystemId,
         stage: Stage,
@@ -165,15 +159,13 @@ impl SystemMetaDescriptor {
         }
     }
 
-    /// Check the descriptor for self-contradiction.
+    /// 检查描述符是否自相矛盾。
     ///
     /// # Errors
     ///
-    /// Returns [`DomainError::DuplicateLens`] when `reads` or `writes` lists the same lens
-    /// twice. A lens appearing in both lists is allowed on purpose: a system may read and
-    /// write the same segment (read-modify-write), and such a system must not be scheduled
-    /// in parallel with another writer of that segment — the kernel enforces that from the
-    /// two lists rather than from a duplicate declaration.
+    /// 当 `reads` 或 `writes` 重复列出同一透镜时返回 [`DomainError::DuplicateLens`]。
+    /// 同一透镜同时出现在两个列表中是刻意允许的：系统可以读写同一分段（读-改-写），
+    /// 但这样的系统不得与该分段的另一个写入者并行调度——内核依据这两个列表而非重复声明来强制此约束。
     pub fn validate(&self) -> Result<(), DomainError> {
         check_duplicate_lenses(self.reads, "reads")?;
         check_duplicate_lenses(self.writes, "writes")?;
@@ -274,8 +266,7 @@ mod tests {
         assert!(cadence.is_due(Tick::ZERO, Tick::new(6)));
         assert!(!cadence.is_due(Tick::new(10), Tick::new(14)));
         assert!(cadence.is_due(Tick::new(10), Tick::new(15)));
-        // A large interval still fits in a u64 tick: the due check must neither wrap into an
-        // early run nor saturate into a permanent "never due".
+        // 很大的间隔仍能放进 u64 tick：到期检查既不能回绕成提前运行，也不能饱和成永久“从不到期”。
         let huge = Cadence::every(u32::MAX).expect("valid cadence");
         assert!(!huge.is_due(Tick::ZERO, Tick::new(u64::from(u32::MAX) - 1)));
         assert!(huge.is_due(Tick::ZERO, Tick::new(u64::from(u32::MAX))));

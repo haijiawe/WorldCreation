@@ -1,86 +1,85 @@
-//! Redaction for the diagnostics package (CAP-114, §4.3).
+//! 诊断包（diagnostics package）的脱敏处理（CAP-114，§4.3）。
 //!
-//! # The four rules
+//! # 四条规则
 //!
-//! §4.3 names what must never leave the repository, and each rule here answers one of
-//! them by name. The names are part of the exported `diagnostics.json`, so a reader can
-//! tell *which* rule fired instead of trusting a boolean:
+//! §4.3 列明了哪些内容绝不能离开本仓库，这里的每条规则都按名对应其中一条。
+//! 这些规则名是导出的 `diagnostics.json` 的一部分，因此读者可以知道*哪条*规则
+//! 被触发，而不必依赖一个布尔值：
 //!
-//! | rule | what it removes |
+//! | 规则 | 移除的内容 |
 //! |------|-----------------|
-//! | [`RULE_MODEL_PATH`] | an absolute `.gguf` path → `%MODEL_DIR%/<file>` |
-//! | [`RULE_USER_PROFILE`] | `C:\Users\<name>` (and `/home/<name>`, `/Users/<name>`) → `%USERPROFILE%` |
-//! | [`RULE_API_KEY`] | `sk-…`, `Bearer …`, and `api_key=…`-shaped values → `%REDACTED%` |
-//! | [`RULE_BASE_URL_USERINFO`] | the `user:pass@` part of a URL → `%USERINFO%` |
+//! | [`RULE_MODEL_PATH`] | 绝对的 `.gguf` 路径 → `%MODEL_DIR%/<file>` |
+//! | [`RULE_USER_PROFILE`] | `C:\Users\<name>`（以及 `/home/<name>`、`/Users/<name>`）→ `%USERPROFILE%` |
+//! | [`RULE_API_KEY`] | `sk-…`、`Bearer …`，以及 `api_key=…` 形式的取值 → `%REDACTED%` |
+//! | [`RULE_BASE_URL_USERINFO`] | URL 中的 `user:pass@` 部分 → `%USERINFO%` |
 //!
-//! # Why the order is load-bearing
+//! # 为什么顺序至关重要
 //!
-//! A model file usually lives under the user's home. If the home rule ran first, the
-//! path would become `%USERPROFILE%\models\q.gguf` — the user is gone but the model
-//! name and its directory stay. Model paths are therefore rewritten **first**, so that
-//! path collapses to `%MODEL_DIR%/q.gguf` and the home rule has nothing to do.
+//! 模型文件通常位于用户主目录下。如果主目录规则先执行，路径就会变成
+//! `%USERPROFILE%\models\q.gguf` —— 用户没了，但模型名和它所在的目录还在。
+//! 因此模型路径**先**被重写，使路径收缩为 `%MODEL_DIR%/q.gguf`，主目录规则
+//! 便无事可做。
 //!
-//! # Why it is a hand-written scanner
+//! # 为什么采用手写扫描器
 //!
-//! A regex engine would be a new dependency for four patterns, and the patterns are
-//! byte-oriented ASCII in a UTF-8 stream: every match starts and ends on an ASCII byte,
-//! so every cut point is a `char` boundary and the untouched multi-byte text stays
-//! intact. Slicing `&str` at those offsets cannot panic.
+//! 为了四个模式引入正则引擎会带来新的依赖，而这些模式都是 UTF-8 流中面向字节的
+//! ASCII：每个匹配都起始并结束于一个 ASCII 字节，因此每个切分点都是 `char` 边界，
+//! 未被触碰的多字节文本保持完整。按这些偏移切分 `&str` 不会 panic。
 //!
-//! # What it deliberately does not promise
+//! # 它刻意不承诺什么
 //!
-//! This is a *package* filter, not a security boundary: a path with a space in it stops
-//! the `model-path` scan (the token ends at the space), and a secret that matches none
-//! of the four shapes passes through. The verification record says so explicitly.
+//! 这是一个*包级*过滤器，而非安全边界：含空格的路径会让 `model-path` 扫描停止
+//! （token 在空格处结束），而不符合这四种形态中任何一种的密钥会原样通过。
+//! 验证记录对此有明确说明。
 
-/// Replacement for a user's home directory prefix.
+/// 用户主目录前缀的替换占位符。
 pub const USER_PLACEHOLDER: &str = "%USERPROFILE%";
-/// Replacement for the directory leading to a model file.
+/// 指向模型文件所在目录的替换占位符。
 pub const MODEL_PLACEHOLDER: &str = "%MODEL_DIR%/";
-/// Replacement for a credential value.
+/// 凭据取值的替换占位符。
 pub const KEY_PLACEHOLDER: &str = "%REDACTED%";
-/// Replacement for a URL's `user:password@` part.
+/// URL 中 `user:password@` 部分的替换占位符。
 pub const USERINFO_PLACEHOLDER: &str = "%USERINFO%";
 
-/// Rule name: absolute `.gguf` paths.
+/// 规则名：绝对的 `.gguf` 路径。
 pub const RULE_MODEL_PATH: &str = "model-path";
-/// Rule name: user home directories.
+/// 规则名：用户主目录。
 pub const RULE_USER_PROFILE: &str = "user-profile";
-/// Rule name: API keys and bearer tokens.
+/// 规则名：API 密钥与 bearer token。
 pub const RULE_API_KEY: &str = "api-key";
-/// Rule name: `base_url` userinfo.
+/// 规则名：`base_url` 中的 userinfo。
 pub const RULE_BASE_URL_USERINFO: &str = "base-url-userinfo";
 
-/// What one redaction pass replaced.
+/// 一次脱敏处理替换了什么。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RedactionReport {
-    /// How many spans were replaced.
+    /// 替换了多少处片段。
     pub applied: u64,
-    /// Which rules fired, in application order.
+    /// 触发了哪些规则，按应用顺序排列。
     pub rules: Vec<&'static str>,
 }
 
-/// The redactor, configured with the directories that must never appear.
+/// 脱敏器，配置了那些绝不能出现的目录。
 ///
-/// The pattern rules already cover `C:\Users\<name>`; the configured homes exist for the
-/// machine's *actual* profile path, which on a domain profile can be
-/// `D:\Profiles\<name>` — a shape no generic pattern knows.
+/// 模式规则已经覆盖 `C:\Users\<name>`；配置的主目录用于应对本机*实际*的
+/// 配置文件路径——在域配置文件下它可能是 `D:\Profiles\<name>`，这是任何
+/// 通用模式都无法识别的形态。
 #[derive(Debug, Clone, Default)]
 pub struct Redactor {
     homes: Vec<String>,
 }
 
 impl Redactor {
-    /// A redactor with no configured home: patterns only.
+    /// 未配置主目录的脱敏器：仅使用模式规则。
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// A redactor configured from `USERPROFILE` and `HOME`.
+    /// 从 `USERPROFILE` 与 `HOME` 配置的脱敏器。
     ///
-    /// Empty, root-like (`/`, `C:\`) and very short values are ignored: replacing every
-    /// `/` in a log would destroy the log without protecting anything.
+    /// 空值、根目录式（`/`、`C:\`）以及过短的值会被忽略：替换日志中的每个 `/`
+    /// 只会毁掉日志，却保护不了任何东西。
     #[must_use]
     pub fn from_environment() -> Self {
         let mut redactor = Self::new();
@@ -92,19 +91,19 @@ impl Redactor {
         redactor
     }
 
-    /// Adds one literal directory to redact.
+    /// 添加一个需要脱敏的字面目录。
     #[must_use]
     pub fn with_home(mut self, home: impl AsRef<std::path::Path>) -> Self {
         let home = home.as_ref().to_string_lossy().trim().to_owned();
         if home.len() > 3 && !self.homes.contains(&home) {
             self.homes.push(home);
         }
-        // Longest first, so `D:\Profiles\alice` wins over `D:\Profiles\al`.
+        // 最长优先，因此 `D:\Profiles\alice` 会优先于 `D:\Profiles\al` 被处理。
         self.homes.sort_by_key(|home| std::cmp::Reverse(home.len()));
         self
     }
 
-    /// Applies every rule, in the order documented at module level.
+    /// 按模块级文档所述的顺序应用每一条规则。
     #[must_use]
     pub fn redact(&self, text: &str) -> (String, RedactionReport) {
         let mut report = RedactionReport::default();
@@ -147,7 +146,7 @@ impl Redactor {
             let (next, count) = literal_home(&text, home);
             text = next;
             total += count;
-            // A log written on Windows escapes backslashes when it logs a JSON blob.
+            // 在 Windows 上写日志时，记录 JSON 数据块会对反斜杠进行转义。
             let escaped = home.replace('\\', "\\\\");
             if escaped != *home {
                 let (next, count) = literal_home(&text, &escaped);
@@ -161,7 +160,7 @@ impl Redactor {
     }
 }
 
-/// One literal home directory, replaced only at a word boundary.
+/// 一个字面主目录，仅在词边界处被替换。
 fn literal_home(text: &str, home: &str) -> (String, u64) {
     let needle = home.as_bytes();
     let bytes = text.as_bytes();
@@ -187,12 +186,12 @@ fn literal_home(text: &str, home: &str) -> (String, u64) {
         index += 1;
     }
 
-    // SAFETY-free by construction: every pushed byte is either copied verbatim or part
-    // of an ASCII placeholder inserted at an ASCII match boundary.
+    // 从构造上即无需 SAFETY 说明：每个写入的字节要么是原样拷贝的，要么是在 ASCII
+    // 匹配边界处插入的 ASCII 占位符的一部分。
     (String::from_utf8_lossy(&out).into_owned(), count)
 }
 
-/// `C:\Users\<name>`, `D:/Users/<name>`, `/home/<name>` and `/Users/<name>`.
+/// `C:\Users\<name>`、`D:/Users/<name>`、`/home/<name>` 以及 `/Users/<name>`。
 fn home_shapes(text: &str) -> (String, u64) {
     let bytes = text.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
@@ -213,13 +212,13 @@ fn home_shapes(text: &str) -> (String, u64) {
     (String::from_utf8_lossy(&out).into_owned(), count)
 }
 
-/// If a user-home prefix starts at `at`, the offset just past the user name.
+/// 若在 `at` 处起始一个用户主目录前缀，返回刚过用户名的偏移量。
 fn home_shape_end(bytes: &[u8], at: usize) -> Option<usize> {
     if !word_boundary(bytes, at) {
         return None;
     }
 
-    // Windows drive form: `C:\Users\name`.
+    // Windows 盘符形式：`C:\Users\name`。
     if at + 3 < bytes.len()
         && bytes[at].is_ascii_alphabetic()
         && bytes[at + 1] == b':'
@@ -238,7 +237,7 @@ fn home_shape_end(bytes: &[u8], at: usize) -> Option<usize> {
         }
     }
 
-    // POSIX form: `/home/name` or `/Users/name`, but not inside a URL path or a word.
+    // POSIX 形式：`/home/name` 或 `/Users/name`，但不在 URL 路径内部，也不在单词中间。
     if bytes[at] == b'/' && !is_word(bytes.get(at.wrapping_sub(1)).copied().unwrap_or(b' ')) {
         for root in ["home", "users"] {
             if starts_with_ci(bytes, at + 1, root) {
@@ -257,7 +256,7 @@ fn home_shape_end(bytes: &[u8], at: usize) -> Option<usize> {
     None
 }
 
-/// Absolute paths that end in `.gguf`, collapsed to `%MODEL_DIR%/<file>`.
+/// 以 `.gguf` 结尾的绝对路径，收缩为 `%MODEL_DIR%/<file>`。
 fn model_paths(text: &str) -> (String, u64) {
     let bytes = text.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
@@ -279,26 +278,26 @@ fn model_paths(text: &str) -> (String, u64) {
     (String::from_utf8_lossy(&out).into_owned(), count)
 }
 
-/// If an absolute `.gguf` path starts at `at`, its end offset and its file name.
+/// 若在 `at` 处起始一个绝对 `.gguf` 路径，返回其结束偏移量与文件名。
 fn model_path_at(bytes: &[u8], at: usize) -> Option<(usize, String)> {
     if !word_boundary(bytes, at) {
         return None;
     }
-    // A path that starts right after a placeholder (`%MODEL_DIR%/x.gguf`) is already
-    // redacted: rewriting it again would nest the placeholder and break idempotency.
+    // 紧接在占位符之后的路径（`%MODEL_DIR%/x.gguf`）已被脱敏：再次重写会嵌套
+    // 占位符并破坏幂等性。
     if at > 0 && bytes[at - 1] == b'%' {
         return None;
     }
 
     let absolute = match bytes[at] {
-        // `C:\...` or `C:/...`
+        // `C:\...` 或 `C:/...`
         drive if drive.is_ascii_alphabetic() => {
             let colon = at + 1;
             colon + 1 < bytes.len() && bytes[colon] == b':' && is_separator(bytes[colon + 1])
         }
-        // `\\server\share\...`
+        // `\\server\share\...`（UNC 路径）
         b'\\' => bytes.get(at + 1) == Some(&b'\\'),
-        // `/...` but not `//` (a comment) and not mid-word.
+        // `/...`，但不是 `//`（注释），也不在单词中间。
         b'/' => {
             !is_word(bytes.get(at.wrapping_sub(1)).copied().unwrap_or(b' '))
                 && bytes.get(at + 1) != Some(&b'/')
@@ -313,7 +312,7 @@ fn model_path_at(bytes: &[u8], at: usize) -> Option<(usize, String)> {
     while end < bytes.len() && !is_delim(bytes[end]) {
         end += 1;
     }
-    // A trailing sentence period or comma is punctuation, not part of the path.
+    // 结尾的句点或逗号是标点，不属于路径的一部分。
     while end > at && matches!(bytes[end - 1], b'.' | b',' | b';' | b':') {
         if bytes[end - 1] == b'.' && ends_with_ci(&bytes[at..end], ".gguf") {
             break;
@@ -338,7 +337,7 @@ fn model_path_at(bytes: &[u8], at: usize) -> Option<(usize, String)> {
     ))
 }
 
-/// `sk-…`, `Bearer …` and `key: value` / `key=value` credentials.
+/// `sk-…`、`Bearer …`，以及 `key: value` / `key=value` 形式的凭据。
 fn api_keys(text: &str) -> (String, u64) {
     let mut text = text.to_owned();
     let mut total = 0;
@@ -355,8 +354,7 @@ fn api_keys(text: &str) -> (String, u64) {
     (next, total + count)
 }
 
-/// The key names whose value is a credential, longest first so `api_key` wins over
-/// `key`-shaped suffixes.
+/// 取值为凭据的键名，最长优先，因此 `api_key` 会胜过 `key` 形式的后缀。
 const SECRET_KEYS: [&str; 9] = [
     "authorization",
     "access_token",
@@ -469,7 +467,7 @@ fn key_value_pairs(text: &str) -> (String, u64) {
     (String::from_utf8_lossy(&out).into_owned(), count)
 }
 
-/// After a secret key name: `[:=]` (optionally quoted, optionally spaced) and a value.
+/// 在密钥名之后：`[:=]`（可选带引号、可选带空格）以及一个取值。
 fn secret_value(bytes: &[u8], mut at: usize) -> Option<(usize, usize)> {
     if at < bytes.len() && matches!(bytes[at], b'"' | b'\'') {
         at += 1;
@@ -497,14 +495,13 @@ fn secret_value(bytes: &[u8], mut at: usize) -> Option<(usize, usize)> {
         return None;
     }
 
-    // Already redacted (or another placeholder): leave it alone so the pass is idempotent.
+    // 已脱敏（或是其它占位符）：保持原样，使这一趟处理具有幂等性。
     if bytes[start] == b'%' {
         return None;
     }
 
-    // `Authorization: Bearer <token>`: the scheme word is not the credential; the bearer
-    // rule already replaced the token, and replacing the scheme would hide which rule
-    // actually fired.
+    // `Authorization: Bearer <token>`：方案名不是凭据；bearer 规则已经替换了
+    // token，若连方案名也替换，就会掩盖究竟是哪条规则真正触发的。
     if bytes[start..end].eq_ignore_ascii_case(b"bearer") {
         return None;
     }
@@ -512,7 +509,7 @@ fn secret_value(bytes: &[u8], mut at: usize) -> Option<(usize, usize)> {
     Some((start, end))
 }
 
-/// The `user:pass@` part of a URL.
+/// URL 中的 `user:pass@` 部分。
 fn base_url_userinfo(text: &str) -> (String, u64) {
     let bytes = text.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
@@ -553,7 +550,7 @@ fn is_separator(byte: u8) -> bool {
     matches!(byte, b'\\' | b'/')
 }
 
-/// One separator, or the `\\` of a JSON-escaped Windows path.
+/// 一个分隔符，或 JSON 转义的 Windows 路径中的 `\\`。
 fn separator_len(bytes: &[u8], at: usize) -> usize {
     if bytes[at] == b'/' {
         return 1;
@@ -648,8 +645,8 @@ mod tests {
         assert_eq!(text, "loading %USERPROFILE%/Library/Logs/studio.log");
     }
 
-    /// Negative control for the home rule: an ordinary absolute path and a URL path
-    /// that merely contains `/Users/` must survive untouched.
+    /// 主目录规则的负向对照：一个普通绝对路径，以及一个仅包含 `/Users/` 的 URL
+    /// 路径，都必须原样保留、不被改动。
     #[test]
     fn ordinary_paths_and_url_paths_are_not_user_homes() {
         let (text, report) = redact(r"D:\WorldCreation\target\debug\studio.exe");
@@ -702,7 +699,7 @@ mod tests {
         assert_eq!(text, "ANTHROPIC_API_KEY=%REDACTED%");
     }
 
-    /// Negative control for the credential rule: prose that merely mentions tokens.
+    /// 凭据规则的负向对照：仅仅提及 token 的普通文字。
     #[test]
     fn prose_about_tokens_and_short_values_is_left_alone() {
         let (text, report) = redact("usage.output_tokens == 0 means the budget was eaten");

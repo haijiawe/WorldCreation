@@ -1,4 +1,8 @@
 {
+  "capabilities": [
+    "content",
+    "rules"
+  ],
   "content_hash": "e8df3e69424eff84b7c3aed62bceba5fbfb6d85911f77eb5a5f8b33f703a9fe3",
   "dataset_version": 1,
   "fallback": {
@@ -90,6 +94,7 @@
     "key_order": "sorted",
     "line_endings": "lf"
   },
+  "format_version": 2,
   "hash_scope": "json_data_and_schema",
   "schema_path": "schema/dataset.schema.json",
   "total_bytes": 117280

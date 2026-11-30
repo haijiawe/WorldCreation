@@ -1,0 +1,17 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 4.54s
+     Running tests\migration.rs (.tmp\target-population\debug\deps\migration-531339e65da21802.exe)
+
+running 1 test
+test many_worlds_stop_shuttling_too ... world realistic_earth seed 1: migrations=33 bounce=2 alive=3181
+world realistic_earth seed 3: migrations=35 bounce=0 alive=3193
+world realistic_earth seed 7: migrations=43 bounce=0 alive=3984
+world ocean_world seed 5: migrations=24 bounce=0 alive=2389
+world desert_world seed 11: migrations=0 bounce=0 alive=793
+world ice_world seed 2: migrations=0 bounce=0 alive=792
+world jungle_world seed 9: migrations=24 bounce=0 alive=2390
+memory allocation of 1310720 bytes failed
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+error: test failed, to rerun pass `--test migration`
+
+Caused by:
+  process didn't exit successfully: `E:\GitHub\我的项目\WorldCreation-main\.tmp\target-population\debug\deps\migration-531339e65da21802.exe many_worlds_stop_shuttling_too --nocapture --test-threads=1` (exit code: 0xc0000409, STATUS_STACK_BUFFER_OVERRUN)

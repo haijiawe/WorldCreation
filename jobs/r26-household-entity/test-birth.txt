@@ -1,0 +1,269 @@
+   Compiling world-domain v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-domain)
+   Compiling fate-engine v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\fate-engine)
+   Compiling world-store v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-store)
+   Compiling world-hydro v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-hydro)
+   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+warning: unused variable: `ids`
+   --> crates\world-sim\src\birth.rs:819:28
+    |
+819 |         let (mut state, _, ids) = household_state(2);
+    |                            ^^^ help: if this is intentional, prefix it with an underscore: `_ids`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `world-sim` (lib test) generated 1 warning (run `cargo fix --lib -p world-sim --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 26.54s
+     Running unittests src\lib.rs (target\debug\deps\world_sim-486f1c4f1550b9d4.exe)
+
+running 26 tests
+test birth::tests::inherited_virtue_uses_parent_mean_and_deeds ... ok
+test birth::tests::pure_yin_reverses_to_male ... ok
+test birth::tests::pure_yang_reverses_to_female ... ok
+test birth::tests::virtue_shifts_the_majority ... ok
+test birth::tests::nine_nine_tie_uses_parent_year_stems_and_virtue ... ok
+test birth::tests::yang_count_counts_stems_and_branches ... ok
+test nature::ecology::tests::birth_splits_without_creating_or_losing_a_gram ... ok
+test fate_lifespan::tests::birth_time_is_deterministic ... ok
+test fate_lifespan::tests::a_birth_record_supplies_the_birth_time_and_bazi ... ok
+test systems::narrative_system::tests::a_birth_and_a_death_reach_the_digest ... ok
+test birth::tests::newborn_inherits_mothers_household_then_fathers ... ok
+test systems::aging_system::tests::a_newborn_with_a_birth_record_is_registered_at_zero ... ok
+test birth::tests::a_newborn_is_enrolled_into_its_household ... ok
+test birth::tests::founders_are_split_by_the_household_size_cycle ... ok
+test systems::information_system::tests::a_death_births_one_message_with_its_witnesses ... ok
+test birth::tests::household_size_counts_only_the_living ... ok
+test systems::population_system::tests::births_never_kill_anyone ... ok
+test systems::population_system::tests::a_birth_keeps_the_ledger_flows_and_price_of_the_market ... ok
+test systems::population_system::tests::a_birth_carries_a_birth_record_with_both_parents ... ok
+test systems::population_system::tests::a_birth_is_paid_at_the_location_the_child_is_born_into ... ok
+test systems::population_system::tests::a_birth_deducts_its_grain_cost ... ok
+test systems::population_system::tests::births_take_consecutive_ids_after_the_highest_existing_one ... ok
+test systems::population_system::tests::no_grain_means_no_birth_and_no_write ... ok
+test systems::population_system::tests::every_birth_emits_a_birth_event_at_the_location ... ok
+test systems::population_system::tests::the_rate_limit_caps_births ... ok
+test systems::population_system::tests::the_carrying_capacity_caps_births ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 867 filtered out; finished in 0.00s
+
+     Running tests\agentfield.rs (target\debug\deps\agentfield-342db5b9e23207e2.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.00s
+
+     Running tests\applier_validation.rs (target\debug\deps\applier_validation-a016a5d67e343aa4.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\charter.rs (target\debug\deps\charter-d146e90088d876c9.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests\chronicle.rs (target\debug\deps\chronicle-6214011ceaeb1eef.exe)
+
+running 2 tests
+test the_digest_counts_the_living_births_deaths_and_accepted_proposals ... ok
+test a_birth_through_a_whole_tick_reaches_the_digest ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests\cognition.rs (target\debug\deps\cognition-9394163bfe62905e.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 30 filtered out; finished in 0.00s
+
+     Running tests\customs.rs (target\debug\deps\customs-722582cb30436025.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\demography_calibration.rs (target\debug\deps\demography_calibration-254625feede185c0.exe)
+
+running 2 tests
+test fate_blocks_the_crude_death_roll_and_doubles_the_turning_birth_chance ... ok
+test twenty_eight_people_have_a_quarter_of_a_birth_a_year ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests\determinism.rs (target\debug\deps\determinism-0ade3715c826b6ff.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests\economy.rs (target\debug\deps\economy-ad01f97b58caf909.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.00s
+
+     Running tests\events.rs (target\debug\deps\events-b85540005144b818.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests\exploration.rs (target\debug\deps\exploration-c1aa7a19f4bc1bfc.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\industry.rs (target\debug\deps\industry-d25ce01326928a4b.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\inflation.rs (target\debug\deps\inflation-36a16997a6d36e26.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests\information.rs (target\debug\deps\information-7d7f29b4990f7028.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\law.rs (target\debug\deps\law-0784e44859a2b85b.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests\military.rs (target\debug\deps\military-f7c10a5429c87ee7.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests\nature.rs (target\debug\deps\nature-81c2d2833b781ff0.exe)
+
+running 2 tests
+test predation_births_and_hybrids_only_move_mass_between_species ... ok
+test the_last_free_species_slot_is_used_by_at_most_one_birth ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+     Running tests\politics.rs (target\debug\deps\politics-9baf6b001116532f.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+     Running tests\population.rs (target\debug\deps\population-50a5175b95d76b6a.exe)
+
+running 6 tests
+test a_birth_is_paid_for_at_the_location_it_happens_in ... ok
+test a_birth_must_use_the_next_issued_id ... ok
+test several_births_in_one_change_set_take_consecutive_ids ... ok
+test no_grain_means_no_birth ... ok
+test a_birth_and_its_grain_land_together_or_not_at_all ... ok
+test the_formation_population_is_reachable_from_births_alone ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 3.41s
+
+     Running tests\proposals.rs (target\debug\deps\proposals-c8713b0862d5690a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\rain_calibration.rs (target\debug\deps\rain_calibration-dafef8af306fff5a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests\rain_persistence.rs (target\debug\deps\rain_persistence-af84a8d1de86549a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests\rain_seasonality.rs (target\debug\deps\rain_seasonality-c817eab27b027344.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests\registry_validation.rs (target\debug\deps\registry_validation-6194e0cfa352aafc.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\religion.rs (target\debug\deps\religion-22ab3e207f4312ae.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\retention.rs (target\debug\deps\retention-c0818b91fc409f07.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 14 filtered out; finished in 0.00s
+
+     Running tests\scheduling.rs (target\debug\deps\scheduling-1c4bb0c3132fea80.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests\session_persistence.rs (target\debug\deps\session_persistence-27a17e8a554d5e30.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.00s
+
+     Running tests\social.rs (target\debug\deps\social-e391b8f665c85002.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.00s
+
+     Running tests\society.rs (target\debug\deps\society-365923633e67b532.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 20 filtered out; finished in 0.00s
+
+     Running tests\sports.rs (target\debug\deps\sports-4086f0813539627c.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\stage.rs (target\debug\deps\stage-bc6e18256abfdbdf.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\systems_load_bearing.rs (target\debug\deps\systems_load_bearing-0b98a0a286c3cf08.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests\tick_outcome.rs (target\debug\deps\tick_outcome-3e5570f3d076de24.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests\trade.rs (target\debug\deps\trade-ebe5077760bcc91d.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+

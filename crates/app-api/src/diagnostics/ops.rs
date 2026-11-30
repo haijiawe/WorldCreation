@@ -1,49 +1,49 @@
-//! Lifecycle operation counters (CAP-114 remainder).
+//! 生命周期操作计数器（CAP-114 的剩余部分）。
 //!
-//! `docs` §4.4 freezes the [`Metric`](super::metrics::Metric) set at eight counters, and none
-//! of them answers the question a diagnostics panel actually gets asked first: *did the
-//! app take the path I think it took?* "Open a world", "export", "import" and "read the
-//! narrative" have no §4.4 counter, so this module keeps a **separate**, equally closed set
-//! of six operation counters.
+//! `docs` §4.4 把 [`Metric`](super::metrics::Metric) 集合冻结为八个计数器，而其中没有
+//! 任何一个回答诊断面板最常被问到的第一个问题：*这个应用
+//! 走的是我以为的那条路径吗？*“打开一个世界”“导出”“导入”与“读取
+//! 叙事”都没有 §4.4 计数器，因此本模块维护一套 **独立的**、同样封闭的
+//! 六项操作计数器。
 //!
-//! Keeping them apart is deliberate:
+//! 刻意把它们分开：
 //!
-//! - the §4.4 set stays byte-for-byte what the contract says (`Metric::ALL` is still eight),
-//!   so nothing that consumes `metrics` has to change;
-//! - the operation counters appear in the package under their own `operations` block, where
-//!   they read as "what the process did", not "what the model produced".
+//! - §4.4 集合逐字节保持契约所说的样子（`Metric::ALL` 仍是八个），
+//!   因此任何消费 `metrics` 的东西都不必改动；
+//! - 操作计数器出现在包中它们自己的 `operations` 块下，在那里
+//!   它们读起来是“进程做了什么”，而不是“模型产出了什么”。
 //!
-//! Every counter here is an **attempt** counter: a failed export still increments
-//! `world.export`, because "the user pressed export and it failed" is exactly the fact the
-//! diagnostics package needs to record. A counter that only counted successes would read `0`
-//! in the one situation someone is looking at it.
+//! 这里的每个计数器都是 **尝试** 计数器：一次失败的导出仍会增加
+//! `world.export`，因为“用户按了导出而它失败了”正是诊断包
+//! 需要记录的事实。只统计成功次数的计数器，会读到 `0`
+//! 在有人正盯着它的那个情形下。
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::metrics::MetricCount;
 
-/// One counted lifecycle operation.
+/// 一次被计数的生命周期操作。
 ///
-/// The set is closed on purpose: a `&str` name would let a typo create a counter that no
-/// panel ever renders, and the wire block must have exactly one row per operation.
+/// 该集合刻意封闭：用 `&str` 名字会让一个笔误创建出一个任何
+/// 面板都不会渲染的计数器，而线上块必须每个操作恰好一行。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DiagnosticsOp {
-    /// `projection::list_worlds` was called.
+    /// `projection::list_worlds` 被调用过。
     WorldList,
-    /// `Workspace::projection_query` opened a world.
+    /// `Workspace::projection_query` 打开过一个世界。
     WorldOpen,
-    /// `projection::projection_query` built a page.
+    /// `projection::projection_query` 构建过页。
     ProjectionQuery,
-    /// `export::export_world` was attempted.
+    /// `export::export_world` 被尝试过。
     WorldExport,
-    /// `export::import_world` was attempted.
+    /// `export::import_world` 被尝试过。
     WorldImport,
-    /// `narrative::narrative_batch` was attempted.
+    /// `narrative::narrative_batch` 被尝试过。
     NarrativeQuery,
 }
 
 impl DiagnosticsOp {
-    /// Every operation, sorted by [`DiagnosticsOp::name`].
+    /// 所有操作，按 [`DiagnosticsOp::name`] 排序。
     pub const ALL: [DiagnosticsOp; 6] = [
         DiagnosticsOp::NarrativeQuery,
         DiagnosticsOp::ProjectionQuery,
@@ -53,7 +53,7 @@ impl DiagnosticsOp {
         DiagnosticsOp::WorldOpen,
     ];
 
-    /// The stable wire name of the operation.
+    /// 操作的稳定线上名。
     pub const fn name(self) -> &'static str {
         match self {
             DiagnosticsOp::WorldList => "world.list",
@@ -65,25 +65,25 @@ impl DiagnosticsOp {
         }
     }
 
-    /// Parses a wire name back into its operation.
+    /// 把线上名解析回其操作。
     pub fn parse(value: &str) -> Option<DiagnosticsOp> {
         DiagnosticsOp::ALL.into_iter().find(|op| op.name() == value)
     }
 
-    /// The index of this operation's counter, used by [`Operations`].
+    /// 该操作计数器的索引，供 [`Operations`] 使用。
     const fn index(self) -> usize {
         self as usize
     }
 }
 
-/// The process-wide set of operation counters.
+/// 进程级的操作计数器集合。
 #[derive(Debug)]
 pub struct Operations {
     counters: [AtomicU64; DiagnosticsOp::ALL.len()],
 }
 
 impl Operations {
-    /// A zeroed counter set.
+    /// 一套清零的计数器。
     pub const fn new() -> Self {
         Self {
             counters: [
@@ -97,22 +97,22 @@ impl Operations {
         }
     }
 
-    /// Counts one operation.
+    /// 计数一次操作。
     pub fn record(&self, op: DiagnosticsOp) {
         self.counters[op.index()].fetch_add(1, Ordering::Relaxed);
     }
 
-    /// Counts `by` occurrences of one operation.
+    /// 计数某操作的 `by` 次出现。
     pub fn record_by(&self, op: DiagnosticsOp, by: u64) {
         self.counters[op.index()].fetch_add(by, Ordering::Relaxed);
     }
 
-    /// Reads one operation's count.
+    /// 读取某操作的计数。
     pub fn get(&self, op: DiagnosticsOp) -> u64 {
         self.counters[op.index()].load(Ordering::Relaxed)
     }
 
-    /// Takes a wire snapshot with exactly one row per operation, sorted by name.
+    /// 取一份线上快照，每个操作恰好一行，按名字排序。
     pub fn snapshot(&self) -> OperationsSnapshot {
         OperationsSnapshot {
             operations: DiagnosticsOp::ALL
@@ -132,16 +132,16 @@ impl Default for Operations {
     }
 }
 
-/// The `operations` block of the diagnostics package.
+/// 诊断包的 `operations` 块。
 #[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct OperationsSnapshot {
-    /// One `{name, value}` row per operation, sorted by name.
+    /// 每个操作一行 `{name, value}`，按名字排序。
     pub operations: Vec<MetricCount>,
 }
 
 impl OperationsSnapshot {
-    /// Reads one operation's value by name.
+    /// 按名字读取某操作的值。
     pub fn get(&self, name: &str) -> Option<&str> {
         self.operations
             .iter()
@@ -150,18 +150,18 @@ impl OperationsSnapshot {
     }
 }
 
-/// The process-wide operation counters.
+/// 进程级操作计数器。
 pub fn global() -> &'static Operations {
     static GLOBAL: Operations = Operations::new();
     &GLOBAL
 }
 
-/// Takes a snapshot of the process-wide operation counters.
+/// 取一份进程级操作计数器的快照。
 pub fn snapshot() -> OperationsSnapshot {
     global().snapshot()
 }
 
-/// The stable reason the export endpoint returns when diagnostics are switched off.
+/// 诊断被关闭时导出端点返回的稳定理由。
 pub const REASON_DISABLED: &str = "diagnostics-disabled";
 
 #[cfg(test)]

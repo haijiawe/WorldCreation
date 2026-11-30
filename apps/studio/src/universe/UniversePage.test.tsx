@@ -1,21 +1,21 @@
 /**
- * Behaviour of the read-only star-map page (§4.3.3).
+ * 只读星图页面的行为（§4.3.3）。
  *
- * The tests fall into three groups, matching what the page promises:
+ * 测试分三组，与页面的承诺对应：
  *
- * 1. THE FIVE STATES. Loading, empty, ready, error and backpressure are each
+ * 1. 五种状态。加载、空、就绪、错误与 backpressure 各自
  *    reachable, and "这个种子没有系统" is an empty state — not a failure — because a
- *    seed with no systems is a legal universe, not a broken query
+ *    没有系统的 seed 是合法的 universe，不是坏掉的查询
  *    (`docs/07-studio-ui-and-projection.md` §3).
- * 2. WHAT THE STRIP SHOWS. `kind`, `lod` and `has_life` must all be visible
- *    without relying on colour alone, and the exact Q20 raw temperature must
- *    survive into the DOM even though the chip also prints a human °C.
+ * 2. 条带显示了什么。`kind`、`lod` 与 `has_life` 都必须可见
+ *    而不只靠颜色，并且精确的 Q20 原始温度必须
+ *    存活进 DOM，即使 chip 还印一个人可读的 °C。
  * 3. PAGING. "加载更多" asks for exactly one page, using only the `next_cursor` the
- *    previous page returned, and stops at the end instead of looping.
+ *    上一页返回的内容，并在末尾停住而不是循环。
  *
- * The stub client here is hand-written, not `createMockUniverseMapClient`, so the
- * page's own paging/cursor discipline is what is being observed — a mock that
- * paged on its own would hide a page that never passed the cursor through.
+ * 这里的 stub client 是手写的，不是 `createMockUniverseMapClient`，因此被观察的是
+ * 页面自身的分页/游标纪律——一个自己会分页的
+ * mock 会藏住一个从不把 cursor 传下去的页面。
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -70,7 +70,7 @@ function page(overrides: Partial<UniverseMapPage> = {}): UniverseMapPage {
   };
 }
 
-/** A client that answers from a script and records every request it received. */
+/** 一个按脚本作答、并记录收到的每个请求的客户端。 */
 function scriptedClient(
   responder: (options: UniverseMapOptions) => Promise<UniverseMapPage>,
 ): UniverseMapClient & { readonly calls: UniverseMapOptions[] } {
@@ -162,7 +162,7 @@ describe('star-map page states', () => {
     expect(chip.getAttribute('data-has-life')).toBe('true');
     expect(chip.getAttribute('data-raw-temperature-milli-c')).toBe(String(raw));
     expect(screen.getByTestId(`planet-life-${PLANET_A}`).textContent).toBe('有生命');
-    // The displayed °C is a derivation, never the stored value.
+    // 显示的 °C 是派生值，绝不是存储值。
     expect(chip.textContent).toContain('3.50 °C');
   });
 
@@ -214,7 +214,7 @@ describe('star-map page states', () => {
     await screen.findByTestId(`planet-${PLANET_A}`);
 
     expect(screen.queryByRole('button', { name: /跳到|打开|详情/ })).toBeNull();
-    // One request, and its options carry no planet or detail key at all.
+    // 只发一次请求，其 options 完全不带 planet 或 detail 键。
     expect(client.calls).toHaveLength(1);
     expect(Object.keys(client.calls[0] ?? {}).sort()).toEqual(['cursor', 'limit', 'universeSeed']);
   });
@@ -290,7 +290,7 @@ describe('star-map seed field', () => {
 
     expect(await screen.findByTestId(`planet-${PLANET_C}`)).toBeTruthy();
     expect(client.calls.at(-1)?.universeSeed).toBe('8');
-    // A seed change is a fresh read: it must not carry the old cursor over.
+    // 换 seed 是一次全新读取：不得把旧 cursor 带过来。
     expect(client.calls.at(-1)?.cursor).toBeNull();
     expect(screen.queryByTestId(`planet-${PLANET_A}`)).toBeNull();
   });
@@ -327,12 +327,12 @@ describe('star-map paging', () => {
     fireEvent.click(screen.getByTestId('universe-map-load-more'));
 
     expect(await screen.findByTestId('system-row-2')).toBeTruthy();
-    // Appended, not replaced: the first page's systems are still on screen.
+    // 是追加而不是替换：第一页的系统仍在屏幕上。
     expect(screen.getByTestId('system-row-0')).toBeTruthy();
     expect(screen.getByTestId('system-row-1')).toBeTruthy();
     expect(client.calls).toHaveLength(2);
     expect(client.calls[1]?.cursor).toBe('s2');
-    // Exactly one page per click, and never more than the default limit.
+    // 每次点击恰好一页，且绝不超过默认上限。
     expect(client.calls[1]?.limit).toBe(16);
     expect(screen.getByTestId('universe-map-all-loaded')).toBeTruthy();
     expect(screen.queryByTestId('universe-map-load-more')).toBeNull();
@@ -363,7 +363,7 @@ describe('star-map paging', () => {
     fireEvent.click(screen.getByTestId('universe-map-load-more'));
 
     expect(await screen.findByTestId('universe-map-stale')).toBeTruthy();
-    // The systems that did load stay visible: a failed extension is not a blank page.
+    // 已加载的系统保持可见：扩展失败不等于空白页。
     expect(screen.getByTestId('system-row-0')).toBeTruthy();
   });
 
@@ -385,7 +385,7 @@ describe('star-map paging', () => {
     await waitFor(() => {
       expect(client.calls).toHaveLength(2);
     });
-    // The button is disabled while the append is in flight, so a second click is a no-op.
+    // 追加进行中时按钮禁用，所以再点一次是空操作。
     expect((screen.getByTestId('universe-map-load-more') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByTestId('universe-map-load-more'));
     expect(client.calls).toHaveLength(2);

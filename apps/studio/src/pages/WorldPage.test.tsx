@@ -1,16 +1,16 @@
 /**
- * Behaviour of the Studio world page under the five-state contract from
- * `docs/07-studio-ui-and-projection.md` §3, plus the world entry point and
- * pagination rules from JOB-0004 §5.3: `list_worlds` runs first and decides
- * which world the page is scoped to, every `projection_query` carries that
- * `world_id`, `next_cursor` is echoed verbatim, `reset: true` replaces rows, and
- * u64 fields stay decimal strings end to end.
+ * Studio 世界页面在 `docs/07-studio-ui-and-projection.md` §3 的五态契约下的
+ * 行为，外加 JOB-0004 §5.3 中的世界入口与
+ * 分页规则：先运行 `list_worlds` 并据此决定
+ * 页面归属于哪个世界，每次 `projection_query` 都携带该
+ * `world_id`，`next_cursor` 原样回传，`reset: true` 替换整批行，且
+ * u64 字段从头到尾保持十进制字符串。
  *
- * Row and envelope fixtures come from the generated DTOs, so a shape drift on the
- * contract side fails to compile here instead of quietly rendering blanks.
+ * 行与信封的测试数据来自生成的 DTO，因此契约侧一旦形状漂移，
+ * 这里会编译失败，而不是悄悄渲染出空白。
  *
- * Every test injects a `WorldProjectionClient`; nothing here mocks Tauri or the
- * network, which is exactly the point of the adapter layer.
+ * 每个测试都注入一个 `WorldProjectionClient`；这里没有任何东西 mock Tauri 或
+ * 网络，而这正是适配器层的意义所在。
  */
 import type {
   BeingRow,
@@ -41,14 +41,14 @@ type OverviewQuery = (options: ProjectionQueryOptions) => Promise<ProjectionPage
 type BeingQuery = (options: ProjectionQueryOptions) => Promise<ProjectionPageOf<BeingRow>>;
 type EventQuery = (options: ProjectionQueryOptions) => Promise<ProjectionPageOf<EventRow>>;
 
-/** 2^53 + 1: `Number` would round this to 9007199254740992. */
+/** 2^53 + 1：`Number` 会把它舍入为 9007199254740992。 */
 const BIG_TICK = '9007199254740993';
 const BIG_REVISION = '9007199254740995';
 
-/** 32-char lowercase hex, the wire format of a world id. */
+/** 32 字符小写十六进制，世界 id 的线上格式。 */
 const WORLD_ID = '0123456789abcdef0123456789abcdef';
 const OTHER_WORLD_ID = 'fedcba9876543210fedcba9876543210';
-/** 26-char uppercase base32, the wire format of entity ids. */
+/** 26 字符大写 base32，实体 id 的线上格式。 */
 const BEING_A = 'CPTAAAAAAAAAAAAAAAAAAAAAAA';
 const BEING_B = 'CPTBBBBBBBBBBBBBBBBBBBBBBB';
 const BEING_C = 'CPTCCCCCCCCCCCCCCCCCCCCCCC';
@@ -92,6 +92,7 @@ const BEINGS: BeingRow[] = [
     hunger_bp: 1200,
     energy_bp: 8800,
     alive: true,
+    birth: null,
   },
   {
     being_id: BEING_B,
@@ -101,6 +102,7 @@ const BEINGS: BeingRow[] = [
     hunger_bp: 4400,
     energy_bp: 6100,
     alive: true,
+    birth: null,
   },
   {
     being_id: BEING_C,
@@ -110,10 +112,11 @@ const BEINGS: BeingRow[] = [
     hunger_bp: 9900,
     energy_bp: 200,
     alive: false,
+    birth: null,
   },
 ];
 
-/** Ascending on purpose: the page must render the feed newest-first anyway. */
+/** 刻意按升序给出：页面无论如何都必须以最新在前的方式渲染该信息流。 */
 const EVENTS: EventRow[] = [
   {
     sequence: '9001',
@@ -145,8 +148,8 @@ const EVENTS: EventRow[] = [
 ];
 
 /**
- * A complete contract-shaped page. Defaults are a valid first response, so a
- * test overrides only the field it is about.
+ * 一个完整且符合契约形状的页面。默认值就是一份有效的首次响应，因此
+ * 测试只覆盖它关心的那个字段。
  */
 function page<Row extends ProjectionRow>(
   view: ProjectionView,
@@ -181,7 +184,7 @@ function makeClient() {
 
 const PAGE_LIMIT = 10;
 
-/** A whole, healthy sidecar status; tests override only the field they probe. */
+/** 一份完整、健康的 sidecar 状态；测试只覆盖它要探查的字段。 */
 const AI_STATUS: AiStatus = {
   enabled: true,
   mode: 'ready',
@@ -205,18 +208,18 @@ function makeAiClient(overrides: Partial<AiStatus> = {}): AiStatusClient {
 }
 
 /**
- * The page also mounts the narrative panel (JOB-0025), which reads the prose side
- * channel. Injecting an empty mock store keeps these tests hermetic (no Tauri
- * bridge) and renders that panel's real empty state rather than a stub: the
- * world page does not depend on prose existing, and must not.
+ * 页面还挂载了叙事面板（JOB-0025），它读取散文侧
+ * 通道。注入一个空的 mock 存储可让这些测试保持封闭（不连 Tauri
+ * 桥），并渲染该面板真实的空状态而不是桩件：
+ * 世界页面并不依赖散文存在，也绝不能如此。
  */
 function makeNarrativeClient(rows: readonly NarrativeRow[] = []): NarrativeClient {
   return createMockNarrativeClient({ rows });
 }
 
 /**
- * The AI panel reads the same event feed for its rejection list, so the page now
- * issues one extra `event_feed` query with the AI panel's own scan window.
+ * AI 面板为它的拒绝清单读取同一个事件信息流，因此页面现在会
+ * 额外发起一次 `event_feed` 查询，使用 AI 面板自己的扫描窗口。
  */
 const AI_EVENT_SCAN_LIMIT = 100;
 
@@ -235,8 +238,8 @@ function renderWorld(
       client={client}
       aiClient={options.aiClient ?? makeAiClient()}
       narrativeClient={options.narrativeClient ?? makeNarrativeClient()}
-      // The card panel (JOB-0027) is a side view, not world state, so its default here is
-      // an empty in-memory store: the page must render without a desktop runtime.
+      // 卡片面板（JOB-0027）是侧视图，不属于世界状态，因此这里的默认值
+      // 是一个空的内存存储：页面必须能在没有桌面运行时的情况下渲染。
       cardsClient={
         options.cardsClient ?? createStubCardsClient({ worldId: WORLD_ID, cards: [] })
       }
@@ -247,7 +250,7 @@ function renderWorld(
   );
 }
 
-/** The request every panel must send for the selected world. */
+/** 每个面板针对所选世界必须发送的请求。 */
 function scoped(worldId: string, cursor: string | null = null): ProjectionQueryOptions {
   return { worldId, cursor, limit: PAGE_LIMIT };
 }
@@ -268,7 +271,7 @@ describe('WorldPage / five states', () => {
     renderWorld(client);
 
     expect(screen.getByTestId('world-list-loading').textContent).toContain('正在列出世界');
-    // Panels must not exist yet: without world_id there is nothing to query.
+    // 此时各面板还不应存在：没有 world_id 就没有可查询的对象。
     expect(screen.queryByTestId('panel-world-overview')).toBeNull();
   });
 
@@ -297,9 +300,9 @@ describe('WorldPage / five states', () => {
     const tick = await screen.findByTestId('world-overview-tick');
     expect(tick.textContent).toBe(BIG_TICK);
     expect(screen.getByTestId('world-overview-revision').textContent).toBe(BIG_REVISION);
-    // The envelope revision is displayed as the same decimal string it arrived as.
+    // 信封的修订号以它到达时的同一个十进制字符串显示。
     expect(screen.getByTestId('world-overview-page-revision').textContent).toBe(BIG_REVISION);
-    // Sanity check that the fixture really is beyond Number's exact range.
+    // 健全性检查：确认该测试数据确实超出 Number 的精确范围。
     expect(String(Number(BIG_TICK))).not.toBe(BIG_TICK);
     expect(screen.getByTestId('world-overview-name').textContent).toBe('河谷世界');
     expect(screen.getByTestId('world-overview-world-id').textContent).toBe(WORLD_ID);
@@ -317,7 +320,7 @@ describe('WorldPage / five states', () => {
     await screen.findByTestId('being-list-rows');
     expect(screen.getByTestId('being-list-rows').children).toHaveLength(3);
     expect(screen.getByTestId(`being-location-${BEING_A}`).textContent).toContain('河湾');
-    // Entity ids are opaque strings: shown verbatim, never parsed as numbers.
+    // 实体 id 是不透明字符串：原样显示，绝不当数字解析。
     expect(screen.getByTestId(`being-location-id-${BEING_A}`).textContent).toBe(LOCATION_A);
     expect(screen.getByTestId(`being-alive-${BEING_C}`).textContent).toBe('已死亡');
     expect(screen.getByTestId('being-list-loaded-count').textContent).toContain('3');
@@ -390,13 +393,13 @@ describe('WorldPage / pagination', () => {
     expect(beings).toHaveBeenNthCalledWith(1, scoped(WORLD_ID));
     expect(beings).toHaveBeenNthCalledWith(2, scoped(WORLD_ID, 'cursor-2'));
     expect(screen.getByTestId('being-list-loaded-count').textContent).toContain('3');
-    // The cursor is opaque: echoed back verbatim, never parsed.
+    // 游标是不透明的：原样回传，绝不解析。
     expect(screen.getByTestId('being-list-all-loaded')).toBeTruthy();
   });
 
   it('replaces the old rows and announces a reset when the continuation cursor expired', async () => {
-    // Production delivers a reset page inside a STALE_REVISION error, but the
-    // panel keeps the replacement path as defence in depth, so it is driven here.
+    // 生产环境会在 STALE_REVISION 错误内下发一个重置页，但
+    // 面板仍保留替换路径作为纵深防御，因此这里也对它进行驱动。
     const { client, beings } = makeClient();
     beings
       .mockResolvedValueOnce(
@@ -413,7 +416,7 @@ describe('WorldPage / pagination', () => {
 
     expect(await screen.findByTestId('being-list-reset-notice')).toBeTruthy();
     expect(screen.getByTestId(`being-row-${BEING_C}`)).toBeTruthy();
-    // reset: true means the page is a fresh first page, so old rows must go.
+    // reset: true 意味着该页是一份新的首页，因此旧行必须消失。
     expect(screen.queryByTestId(`being-row-${BEING_A}`)).toBeNull();
     expect(screen.queryByTestId(`being-row-${BEING_B}`)).toBeNull();
     expect(screen.getByTestId('being-list-loaded-count').textContent).toContain('1');
@@ -437,7 +440,7 @@ describe('WorldPage / pagination', () => {
     fireEvent.click(screen.getByTestId('being-list-load-more'));
 
     expect(await screen.findByTestId('being-list-backpressure')).toBeTruthy();
-    // A failed continuation must not blank data the user can still read.
+    // 一次失败的续页不能把用户仍可阅读的数据清空。
     expect(screen.getByTestId(`being-row-${BEING_A}`)).toBeTruthy();
     expect(screen.getByTestId(`being-row-${BEING_B}`)).toBeTruthy();
   });
@@ -544,14 +547,14 @@ describe('WorldPage / world selection', () => {
 
     renderWorld(client);
 
-    // list_worlds is the entry point: the selector appears with the first world.
+    // list_worlds 是入口：选择器随第一个世界一起出现。
     await screen.findByTestId('world-overview-tick');
     await waitFor(() => {
       expect((screen.getByTestId('world-selector') as HTMLSelectElement).value).toBe(WORLD_ID);
     });
     expect(screen.getByTestId(`world-option-${OTHER_WORLD_ID}`)).toBeTruthy();
 
-    // The selected id must be on the wire, not just in page state.
+    // 所选 id 必须出现在线上请求中，而不只是停留在页面状态里。
     expect(overview).toHaveBeenCalledWith(scoped(WORLD_ID));
     expect(beings).toHaveBeenCalledWith(scoped(WORLD_ID));
     expect(events).toHaveBeenCalledWith(scoped(WORLD_ID));
@@ -622,8 +625,8 @@ describe('WorldPage / world selection', () => {
     await waitFor(() => {
       expect(screen.getByTestId('world-overview-name').textContent).toBe('盐原世界');
     });
-    // The old world's row must not survive the switch (the option label still
-    // legitimately lists the other world's name, so assert on the row itself).
+    // 旧世界的行绝不能活过这次切换（选项标签仍合法地
+    // 列出另一个世界的名字，因此断言要落在行本身）。
     expect(screen.getByTestId('world-overview-world-id').textContent).toBe(OTHER_WORLD_ID);
     expect(overview).toHaveBeenLastCalledWith(scoped(OTHER_WORLD_ID));
   });
@@ -662,14 +665,14 @@ describe('WorldPage / world selection', () => {
   });
 });
 /**
- * JOB-0005 §4.7: the AI sidecar panel is a fourth, INDEPENDENT panel on the world
- * page. These tests pin the isolation rule - an AI failure stays inside the AI
- * panel, and the three projection panels keep working - plus the one place the
- * panel borrows data from the page: its rejection list is derived from the
- * `proposal.*` events of the existing event feed.
+ * JOB-0005 §4.7：AI sidecar 面板是世界页面上的第四个、**独立**面板。
+ * 这些测试锁定隔离规则——AI 故障留在 AI
+ * 面板内部，三个投影面板继续工作——以及该面板从页面借用数据的
+ * 唯一之处：它的拒绝清单由既有事件信息流中的
+ * `proposal.*` 事件推导而来。
  */
 describe('WorldPage / AI side panel isolation', () => {
-  /** Two rejection events and one ordinary one, as the feed would carry them. */
+  /** 两条拒绝事件与一条普通事件，如信息流会携带的那样。 */
   const REJECTION_EVENTS: EventRow[] = [
     {
       sequence: '9101',
@@ -710,7 +713,7 @@ describe('WorldPage / AI side panel isolation', () => {
     expect(screen.getByTestId('ai-panel-model-id').textContent).toBe('qwen2.5-7b-instruct');
     expect(screen.getByTestId('ai-panel-queued').textContent).toBe('2');
 
-    // The existing panels are untouched by the extra panel.
+    // 既有面板不受这个额外面板影响。
     expect(screen.getByTestId('panel-world-overview')).toBeTruthy();
     expect(screen.getByTestId('panel-being-list')).toBeTruthy();
     expect(screen.getByTestId('panel-event-feed')).toBeTruthy();
@@ -729,10 +732,10 @@ describe('WorldPage / AI side panel isolation', () => {
 
     renderWorld(client, { aiClient });
 
-    // The AI panel shows its own failure card...
+    // AI 面板显示自己的故障卡片……
     await screen.findByTestId('ai-panel-error');
     expect(screen.getByTestId('ai-panel-error-code').textContent).toBe('MODEL_UNAVAILABLE');
-    // ...inside the panel only: no projection panel inherits the failure.
+    // ……只在面板内部：没有任何投影面板继承该故障。
     expect(screen.queryByTestId('world-overview-error')).toBeNull();
     expect(screen.queryByTestId('being-list-error')).toBeNull();
     expect(screen.queryByTestId('event-feed-error')).toBeNull();
@@ -767,7 +770,7 @@ describe('WorldPage / AI side panel isolation', () => {
 
     const empty = await screen.findByTestId('ai-panel-empty');
     expect(empty.textContent).toContain('AI 已关闭');
-    // "Off" is not a degradation: the world's own panels are unaffected.
+    // “关闭”不是降级：世界自身的面板不受影响。
     expect(screen.queryByTestId('ai-panel-degraded-banner')).toBeNull();
     expect(await screen.findByTestId('world-overview-tick')).toBeTruthy();
     expect(screen.getByTestId(`event-row-${EVENTS[0]?.sequence ?? ''}`)).toBeTruthy();
@@ -780,12 +783,12 @@ describe('WorldPage / AI side panel isolation', () => {
     renderWorld(client);
 
     expect(await screen.findByTestId('ai-panel-rejections')).toBeTruthy();
-    // Sequence order, newest first; the event kind is the rejection code.
+    // 按序列顺序，最新在前；事件类型就是拒绝码。
     expect(screen.getByTestId('ai-rejection-code-9103').textContent).toBe('proposal.malformed');
     expect(screen.getByTestId('ai-rejection-code-9101').textContent).toBe('proposal.stale');
     expect(screen.queryByTestId('ai-rejection-code-9102')).toBeNull();
 
-    // One page query for the feed panel (PAGE_LIMIT) and one for the AI panel.
+    // 一次页面查询用于信息流面板（PAGE_LIMIT），另一次用于 AI 面板。
     expect(events).toHaveBeenCalledWith(scoped(WORLD_ID));
     expect(events).toHaveBeenCalledWith({
       worldId: WORLD_ID,
@@ -796,10 +799,10 @@ describe('WorldPage / AI side panel isolation', () => {
 });
 
 /**
- * The narrative panel is mounted on the world page beside the projections
- * (JOB-0025). Two things are asserted here rather than in the panel's own tests:
- * that the page actually mounts it, and that a broken or empty side channel never
- * damages what the projection panels show.
+ * 叙事面板与各投影面板一起挂载在世界页面上
+ * （JOB-0025）。这里断言两件事，而非放在面板自己的测试里：
+ * 页面确实挂载了它，以及损坏或为空的侧通道绝不会
+ * 损伤投影面板所显示的内容。
  */
 describe('WorldPage / narrative side channel', () => {
   it('mounts the narrative panel scoped to the selected world', async () => {
@@ -815,12 +818,12 @@ describe('WorldPage / narrative side channel', () => {
     renderWorld(client, { narrativeClient });
 
     expect(await screen.findByTestId('panel-narrative')).toBeTruthy();
-    // "Model voice, side-channel store, not world state" is a required label.
+    // “模型声音、侧通道存储，而非世界状态”是必需的标签。
     expect(screen.getByTestId('narrative-scope-note').textContent).toContain(
       '模型嗓音（旁路存储），不是世界状态',
     );
     await waitFor(() => expect(seen[0]?.worldId).toBe(WORLD_ID));
-    // An empty side channel is its own state, next to (not instead of) the data.
+    // 空的侧通道是一种独立状态，与数据并排（而不是取代数据）。
     expect(await screen.findByTestId('narrative-empty')).toBeTruthy();
     expect(await screen.findByTestId('world-overview-tick')).toBeTruthy();
   });
@@ -846,10 +849,10 @@ describe('WorldPage / narrative side channel', () => {
     await waitFor(() => expect(seen).toContain(WORLD_ID));
     expect(seen).not.toContain(OTHER_WORLD_ID);
 
-    // The panel is mounted per selected world, so a switch has to re-scope the
-    // read. A panel that only ever read the world it was born with would show the
-    // previous world's prose under the new world's name — the one thing the
-    // side channel must never do.
+    // 面板按所选世界挂载，因此切换时必须重新划定
+    // 读取范围。一个只读取自己诞生时那个世界的面板，会在新世界名下
+    // 显示上一个世界的散文——这是
+    // 侧通道绝不能做的事。
     fireEvent.change(screen.getByTestId('world-selector'), {
       target: { value: OTHER_WORLD_ID },
     });
@@ -876,7 +879,7 @@ describe('WorldPage / narrative side channel', () => {
     expect((await screen.findByTestId('narrative-text-4200-0')).textContent).toBe(
       'I am simply waiting for the hunger to drop.',
     );
-    // The prose is an extra layer: the world's own facts still render as before.
+    // 散文是额外的一层：世界自身的事实仍照旧渲染。
     expect(await screen.findByTestId('world-overview-tick')).toBeTruthy();
     expect(screen.getByTestId(`being-row-${BEING_A}`)).toBeTruthy();
     expect(screen.queryByTestId('world-overview-error')).toBeNull();
@@ -899,7 +902,7 @@ describe('WorldPage / narrative side channel', () => {
 
     const card = await screen.findByTestId('narrative-error');
     expect(card.textContent).toContain('模型嗓音（旁路存储）不可用');
-    // Isolation: a broken prose store is not a broken world.
+    // 隔离：损坏的散文存储不等于损坏的世界。
     expect(screen.queryByTestId('world-overview-error')).toBeNull();
     expect(screen.queryByTestId('being-list-error')).toBeNull();
     expect(screen.queryByTestId('event-feed-error')).toBeNull();
@@ -909,12 +912,12 @@ describe('WorldPage / narrative side channel', () => {
 });
 
 /**
- * CAP-079's cards on the world page (JOB-0027).
+ * CAP-079 在世界页面上的卡片（JOB-0027）。
  *
- * The acceptance question for this job is blunt: can you *see the card text* on the page?
- * These tests answer it through the real `WorldPage`, not through the panel alone, and they
- * also pin the isolation claim — a broken `cards/` directory is a broken card panel, never a
- * broken world.
+ * 本批的验收问题很直白：你能在页面上*看见卡片文本*吗？
+ * 这些测试通过真实的 `WorldPage` 来回答，而不只是通过面板，并且
+ * 同时锁定隔离主张——损坏的 `cards/` 目录是损坏的卡片面板，绝不是
+ * 损坏的世界。
  */
 const CARD_ID = 'A'.repeat(32);
 const CARD_DESCRIPTION = 'A cartographer.\n\nMaps the coast  \nand the river.';
@@ -967,12 +970,12 @@ describe('WorldPage / the card panel', () => {
     renderWorld(client);
 
     expect(await screen.findByTestId('panel-cards')).toBeTruthy();
-    // Same wording discipline as the narrative panel: an artifact, not world state.
+    // 与叙事面板相同的措辞纪律：它是产物，不是世界状态。
     expect(screen.getByTestId('cards-scope-note').textContent).toContain(
       '卡片是导出物，不是世界状态。',
     );
     expect(await screen.findByTestId('cards-empty')).toBeTruthy();
-    // The other panels are untouched by the card panel's presence.
+    // 其他面板不受卡片面板存在的影响。
     expect(screen.getByTestId('panel-narrative')).toBeTruthy();
     expect(screen.getByTestId('panel-ai')).toBeTruthy();
     expect(screen.getByTestId('panel-world-overview')).toBeTruthy();
@@ -993,10 +996,10 @@ describe('WorldPage / the card panel', () => {
 
     fireEvent.click(screen.getByTestId(`cards-select-${CARD_ID}`));
 
-    // The card's text, verbatim, inside the page's own DOM.
+    // 卡片的文本，逐字地，位于页面自身的 DOM 内。
     const description = await screen.findByTestId('card-detail-description');
     expect(description.textContent).toBe(CARD_DESCRIPTION);
-    // And the world's facts are still rendered: the card view did not replace anything.
+    // 而世界的事实仍照旧渲染：卡片视图没有取代任何东西。
     expect(await screen.findByTestId('world-overview-tick')).toBeTruthy();
   });
 
@@ -1012,8 +1015,8 @@ describe('WorldPage / the card panel', () => {
         };
       },
       getCard: () => new Promise(() => {}),
-      // The world page renders the card panel's reads; it has no create form and no transfer form,
-      // so these paths must never be taken. Refusing loudly keeps that true if the page grows one.
+      // 世界页面渲染卡片面板的读取；它没有创建表单也没有转移表单，
+      // 因此这些路径绝不能走到。大声拒绝可让页面将来长出这类路径时仍保持如此。
       createCard: () => {
         throw new Error('the world page must not call createCard');
       },
@@ -1029,7 +1032,7 @@ describe('WorldPage / the card panel', () => {
 
     const card = await screen.findByTestId('cards-error');
     expect(card.textContent).toContain('卡片目录损坏');
-    // Isolation: a broken card directory is not a broken world.
+    // 隔离：损坏的卡片目录不等于损坏的世界。
     expect(screen.queryByTestId('world-overview-error')).toBeNull();
     expect(screen.queryByTestId('being-list-error')).toBeNull();
     expect(screen.queryByTestId('event-feed-error')).toBeNull();
@@ -1039,17 +1042,17 @@ describe('WorldPage / the card panel', () => {
 
 describe('WorldPage / growth journal export', () => {
   /*
-   * The wiring test for JOB-0063: `growth_export` was registered, tested and reachable with
-   * nothing in the product calling it. This pins that the panel is actually on the world page,
-   * beside the transfer panel, and that opening that page does **not** run the export — the
-   * command writes journal.jsonl / names.json, so it must wait for a human to ask.
+   * JOB-0063 的接线测试：`growth_export` 曾被注册、测试且可达，
+   * 但产品中没有任何东西调用它。这里锁定该面板确实位于世界页面上，
+   * 就在转移面板旁边，并且打开该页面**不会**运行导出——
+   * 该命令会写入 journal.jsonl / names.json，因此必须等人类主动请求。
    */
   it('mounts the export panel without exporting anything until asked', async () => {
     const growthClient = createStubGrowthClient({ reports: [growthReportWithRecords()] });
     renderWorld(makeClient().client, { growthClient });
 
     expect(await screen.findByTestId('panel-growth')).toBeTruthy();
-    // It belongs with the other "write this world out as files" surface.
+    // 它应与其他“把这个世界写成文件”的界面放在一起。
     expect(screen.getByTestId('panel-world-transfer')).toBeTruthy();
     expect(screen.getByTestId('growth-idle')).toBeTruthy();
     expect(growthClient.calls).toEqual([]);

@@ -1,26 +1,26 @@
-//! Society and civilization: population, factions, stages, and the technology ladder.
+//! 社会与文明：人口、派系、阶段，以及技术阶梯。
 //!
-//! This module is the **policy half** of JOB-0008. It owns the closed enums
-//! ([`CivilizationStage`], [`TechNode`]), the [`Faction`] record, the two population
-//! accessors, and every threshold constant the four new systems consult. It holds no
-//! behaviour that needs a tick or a change buffer: the systems in
+//! 本模块是 JOB-0008 的**策略那一半**。它拥有封闭枚举
+//! （[`CivilizationStage`]、[`TechNode`]）、[`Faction`] 记录、两个人口
+//! 访问函数，以及四个新 system 所查的每一个阈值常量。它不持有
+//! 任何需要 tick 或变更缓冲的行为：
 //! [`crate::systems::population_system`], [`crate::systems::faction_system`],
-//! [`crate::systems::technology_system`] and
-//! [`crate::systems::civilization_stage_system`] read these values and emit mutations.
+//! [`crate::systems::technology_system`] 和
+//! [`crate::systems::civilization_stage_system`] 读取这些值并发出 mutation。
 //!
-//! # Where the tech ladder is defined
+//! # 技术阶梯定义在哪里
 //!
-//! [`TechNode`] is **not** defined here. It is a re-export of `world-domain`'s type, because
-//! `world-gen` needs the same ladder and the boundary checker forbids a dependency in either
-//! direction. One declaration means one spelling and one numbering: the two sides used to
-//! carry a copy each, and their text names had already drifted apart before the copies were
-//! merged. A mismatch is now a compile error rather than a silent disagreement.
+//! [`TechNode`] **不**在这里定义。它是 `world-domain` 类型的再导出，因为
+//! `world-gen` 需要同一条阶梯，而边界检查器在两个方向上
+//! 都禁止依赖。一处声明意味着一种拼写和一套编号：两边以前
+//! 各带一份拷贝，而在合并拷贝之前它们的文本名就已经漂移开了。
+//! 如今不一致是编译错误，而不是无声的分歧。
 //!
-//! # Integer only
+//! # 只用整数
 //!
-//! Nothing here uses floating point. Every ratio is either an integer division or a named
-//! basis-point constant, so two machines with the same seed and the same state produce
-//! byte-identical plans.
+//! 这里没有任何东西用浮点。每个比率要么是整数除法，要么是具名
+//! 基点常量，所以两台同种子、同状态的机器产出
+//! 逐字节相同的计划。
 
 use std::collections::BTreeSet;
 
@@ -30,40 +30,40 @@ use world_domain::{BasisPoints, EntityId, EntityKind, Tick};
 use crate::state::WorldState;
 
 // ---------------------------------------------------------------------------
-// Civilization stages
+// 文明阶段
 // ---------------------------------------------------------------------------
 
-/// How far a civilization has organised itself.
+/// 一个文明把自己组织到了什么程度。
 ///
-/// The ordering *is* the progression: [`CivilizationStage::ordinal`] equals the derived
-/// discriminant, so "later" and "larger" are the same thing. The value only ever moves
-/// forward — [`crate::change::Mutation::SetCivilizationStage`] rejects an equal or smaller
-/// stage instead of ignoring it, because a silent no-op hides a broken gate.
+/// 排序*就是*进程：[`CivilizationStage::ordinal`] 等于派生的
+/// 判别值，所以"更晚"和"更大"是一回事。该值只会
+/// 向前走 —— [`crate::change::Mutation::SetCivilizationStage`] 会拒绝相等或更小的
+/// 阶段，而不是忽略它，因为静默的空操作会掩盖坏掉的闸门。
 ///
-/// # Wire format
+/// # 线路格式
 ///
-/// Human-readable formats (JSON in tests) store [`CivilizationStage::as_str`]; binary
-/// formats store [`CivilizationStage::ordinal`] as one byte (postcard). That mirrors what
-/// `world-domain`'s internal `closed_enum!` macro does for its own enums; this crate cannot
-/// use that macro (it is not exported), so the two impls below repeat the behaviour
+/// 人类可读格式（测试里的 JSON）存 [`CivilizationStage::as_str`]；二进制
+/// 格式把 [`CivilizationStage::ordinal`] 存为一个字节（postcard）。这照搬了
+/// `world-domain` 内部 `closed_enum!` 宏对它自己的枚举所做的事；本 crate 不能
+/// 用那个宏（它没有导出），所以下面两个 impl 重复了该行为
 /// deliberately.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CivilizationStage {
-    /// A handful of families with no standing authority.
+    /// 几户人家，没有常设权威。
     #[default]
     Band = 0,
-    /// Several bands that recognise a shared descent.
+    /// 若干个承认共同血统的族群。
     Tribe = 1,
-    /// A ranked society with a chief and inherited position.
+    /// 有首领和世袭地位的分层社会。
     Chiefdom = 2,
-    /// A bureaucracy that can tax and write.
+    /// 能征税、能书写的官僚制。
     State = 3,
-    /// Several states under one authority.
+    /// 同一权威下的若干国家。
     Empire = 4,
 }
 
 impl CivilizationStage {
-    /// Every stage, in progression order.
+    /// 每个阶段，按进程顺序。
     pub const ALL: [Self; 5] = [
         Self::Band,
         Self::Tribe,
@@ -72,16 +72,16 @@ impl CivilizationStage {
         Self::Empire,
     ];
 
-    /// Number of stages.
+    /// 阶段数量。
     pub const COUNT: usize = Self::ALL.len();
 
-    /// The stable numeric code, equal to the variant's discriminant.
+    /// 稳定的数字码，等于该变体的判别值。
     #[must_use]
     pub const fn ordinal(self) -> u8 {
         self as u8
     }
 
-    /// The stable lowercase name.
+    /// 稳定的小写名。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -93,7 +93,7 @@ impl CivilizationStage {
         }
     }
 
-    /// Decodes a numeric code.
+    /// 解码一个数字码。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -106,13 +106,13 @@ impl CivilizationStage {
         }
     }
 
-    /// Parses the exact lowercase name; anything else is `None`.
+    /// 解析精确的小写名；其他任何东西都是 `None`。
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|stage| stage.as_str() == text)
     }
 
-    /// The stage after this one, or `None` at [`CivilizationStage::Empire`].
+    /// 下一个阶段，在 [`CivilizationStage::Empire`] 处为 `None`。
     #[must_use]
     pub const fn next(self) -> Option<Self> {
         Self::from_code(self.ordinal() + 1)
@@ -151,9 +151,9 @@ impl<'de> Deserialize<'de> for CivilizationStage {
     }
 }
 
-/// Population a stage needs before it can be entered.
+/// 一个阶段进入前所需的人口。
 ///
-/// `Band` is the starting stage, so its requirement is `0`: nothing has to happen to be a
+/// `Band` 是起始阶段，所以它的要求是 `0`：要成为
 /// band.
 #[must_use]
 pub const fn stage_population_requirement(stage: CivilizationStage) -> u32 {
@@ -166,11 +166,11 @@ pub const fn stage_population_requirement(stage: CivilizationStage) -> u32 {
     }
 }
 
-/// Technology a stage additionally requires, if any.
+/// 一个阶段额外需要的技术，若有。
 ///
-/// The ladder is deliberately *not* the tech prefix: `State` wants `Writing` and does not
-/// care about `Metallurgy`, because organisation spreads through paperwork before it spreads
-/// through smelting. Only the tech ladder itself is strictly prefix-closed.
+/// 这条阶梯刻意*不是*技术前缀：`State` 要 `Writing` 却
+/// 不在乎 `Metallurgy`，因为组织先通过文书扩散，再通过
+/// 冶炼扩散。只有技术阶梯本身严格前缀闭合。
 #[must_use]
 pub const fn stage_tech_requirement(stage: CivilizationStage) -> Option<TechNode> {
     match stage {
@@ -181,11 +181,11 @@ pub const fn stage_tech_requirement(stage: CivilizationStage) -> Option<TechNode
     }
 }
 
-/// Returns `true` when the world meets every gate for `stage`.
+/// 世界满足 `stage` 的每个闸门时返回 `true`。
 ///
-/// Both the population gate and the technology gate must hold. This is the only place the
-/// gate is decided, so the system that advances the stage and the tests that check the
-/// thresholds cannot disagree.
+/// 人口闸门和技术闸门都必须成立。这是唯一决定该
+/// 闸门的地方，所以推进阶段的 system 和检查
+/// 阈值的测试不会互相矛盾。
 #[must_use]
 pub fn stage_unlocked(state: &WorldState, stage: CivilizationStage) -> bool {
     if population_total(state) < stage_population_requirement(stage) {
@@ -197,91 +197,91 @@ pub fn stage_unlocked(state: &WorldState, stage: CivilizationStage) -> bool {
     }
 }
 
-/// Population required for the first stage above [`CivilizationStage::Band`].
+/// 高于 [`CivilizationStage::Band`] 的第一个阶段所需的人口。
 ///
-/// These four numbers were not calibrated when the ladder was written; they followed the
-/// historical shape of the real ladder (tens, hundreds, thousands, tens of thousands). The world
-/// this crate actually generates holds far fewer people than that, so JOB-0072 measured what a
-/// world can reach before keeping any of them. See [`EMPIRE_POPULATION`] for the measurements and
-/// for what was changed.
+/// 写这条阶梯时这四个数没有校准；它们沿袭了
+/// 真实阶梯的历史形状（几十、几百、几千、几万）。本
+/// crate 实际生成的世界人数远少于那个量级，所以 JOB-0072 先测量了世界
+/// 能到达多少，才保留其中任何一个。测量与改动见 [`EMPIRE_POPULATION`]。
+/// 以及改了什么。
 pub const TRIBE_POPULATION: u32 = 50;
 
-/// Population required for [`CivilizationStage::Chiefdom`].
+/// [`CivilizationStage::Chiefdom`] 所需的人口。
 ///
-/// JOB-0072 lowered this from `500`. The measurement (sixteen runs of 3,000 ticks: eleven
-/// archetypes at seed 1 plus `realistic_earth` at seeds 1-6, on the shipped forty-seven-system
-/// registry) found a population ceiling between 3 and 767, and only nine of those sixteen worlds
-/// ever passed 500 — leaving no room above it for two more rungs in the same world.
+/// JOB-0072 把它从 `500` 下调。测量（对 3,000 tick 跑十六次：seed 1 上的十一个
+/// 原型，加上 seed 1-6 的 `realistic_earth`，在出货的四十七 system
+/// 注册表上）发现人口上限在 3 到 767 之间，十六个世界中只有九个
+/// 曾超过 500 —— 同一世界中它上方再无空间容纳两级。
 pub const CHIEFDOM_POPULATION: u32 = 200;
 
-/// Population required for [`CivilizationStage::State`].
+/// [`CivilizationStage::State`] 所需的人口。
 ///
-/// JOB-0072 lowered this from `5_000`. No measured world reached even a tenth of that: the
-/// largest peaked at 767, so `State` was a rung no world could climb, and `Empire` was further
-/// still. Both were decorative.
+/// JOB-0072 把它从 `5_000` 下调。测量到的世界连它的十分之一都没到：
+/// 最大的峰值是 767，所以 `State` 是任何世界都爬不上去的一级，而 `Empire` 更
+/// 远。两者都是装饰。
 pub const STATE_POPULATION: u32 = 400;
 
-/// Population required for [`CivilizationStage::Empire`].
+/// [`CivilizationStage::Empire`] 所需的人口。
 ///
-/// JOB-0072 lowered this from `50_000`. Calibrated against the measured ceilings, not against the
-/// historical ladder: the largest world measured (`realistic_earth`, seed 3) peaks at 767, and
-/// this rung sits at 85% of that, so an empire is a world that has all but filled its land. Four
-/// of the sixteen measured runs reach it.
+/// JOB-0072 把它从 `50_000` 下调。按测量到的上限校准，而不是按
+/// 历史阶梯：测到的最大世界（`realistic_earth`，seed 3）峰值 767，
+/// 这一级位于其 85%，所以帝国是一个几乎填满其土地的世界。十六次
+/// 测量运行中有四次达到。
 ///
-/// The four rungs are therefore `50 / 200 / 400 / 650`: strictly increasing, and each one inside
-/// the range a generated world can actually reach. The ladder is still world-scale dependent —
-/// it was derived for the fourteen-location worlds of JOB-0072, and a generator that produces
-/// larger worlds will have to re-derive it rather than inherit these numbers. Two consequences
-/// are deliberate and pinned by tests: a tiny archetype (four locations, fourteen seats) stays a
-/// band forever, and the top rung is rare.
+/// 因此四级是 `50 / 200 / 400 / 650`：严格递增，且每一级都在
+/// 生成世界实际能到达的范围内。这条阶梯仍依赖世界规模 ——
+/// 它是为 JOB-0072 的十四地点世界推导的，产生更大世界的
+/// 生成器必须重新推导它，而不是继承这些数字。有两个后果
+/// 是刻意的并由测试锁定：一个极小原型（四个地点、十四个席位）永远是
+/// band，且最高一级很少见。
 pub const EMPIRE_POPULATION: u32 = 650;
 
 // ---------------------------------------------------------------------------
-// Technology ladder
+// 技术阶梯
 // ---------------------------------------------------------------------------
 
-/// One rung of the technology ladder.
+/// 技术阶梯的一级。
 ///
-/// The definition lives in `world-domain` and is re-exported here, because both this crate
-/// and `world-gen` need the ladder and the boundary checker forbids a dependency in either
-/// direction. This is one type under two names, not two copies:
-/// `world_sim::society::TechNode` and `world_gen::layers::civilization::TechId` are the same
-/// item, so their spellings and their numbering cannot disagree.
+/// 定义在 `world-domain` 中并在此再导出，因为本 crate
+/// 和 `world-gen` 都需要这条阶梯，而边界检查器在两个方向上
+/// 都禁止依赖。这是一个类型两个名字，不是两份拷贝：
+/// `world_sim::society::TechNode` 和 `world_gen::layers::civilization::TechId` 是同一个
+/// 条目，所以它们的拼写和编号不可能不一致。
 ///
-/// The ladder is **prefix-closed**: a node can only be discovered once every earlier node
-/// has been. [`crate::applier`] enforces that on
-/// [`crate::change::Mutation::DiscoverTech`], so a system cannot skip a rung even by
-/// accident, and "the world knows `Writing`" really does imply "the world knows `Fire`".
+/// 这条阶梯是**前缀闭合**的：一个节点只有在更早的每个节点
+/// 都已被发现后才能被发现。[`crate::applier`] 在
+/// [`crate::change::Mutation::DiscoverTech`] 上强制这一点，所以 system 即使
+/// 意外也无法跳级，且"世界认识 `Writing`"确实蕴含"世界认识 `Fire`"。
 ///
-/// # Wire format
+/// # 线路格式
 ///
-/// Human-readable formats store the stable text name (`"fire"` .. `"spaceflight"`), binary
-/// formats store the declared `u8` code (`0` .. `7`). Both come from the single declaration
-/// in [`world_domain::tech`]; see there for why the ladder is not defined in this crate.
+/// 人类可读格式存稳定文本名（`"fire"` .. `"spaceflight"`），二进制
+/// 格式存声明的 `u8` 码（`0` .. `7`）。两者都来自
+/// [`world_domain::tech`] 中那处唯一声明；为何不在本 crate 定义阶梯，见那里。
 pub use world_domain::TechNode;
 
-/// Population the world needs before a node can be discovered at all.
+/// 一个节点尚能被发现所需的世界人口。
 ///
-/// Indexed by [`TechNode::code`]. The first rung is free (`1`: a single being can light a
-/// fire); after that every rung needs roughly five times the previous population, so the
-/// ladder is paced by demography rather than by chance.
+/// 按 [`TechNode::code`] 索引。第一级是免费的（`1`：单个 being 就能点
+/// 起火）；此后每一级大约需要前一级五倍的人口，所以
+/// 这条阶梯的节奏由人口学而非运气决定。
 pub const TECH_POPULATION_REQUIREMENT: [u32; TechNode::COUNT] =
     [1, 20, 90, 400, 2_000, 8_000, 30_000, 100_000];
 
-/// Beings that must share one location for a discovery to be possible.
+/// 一次发现成为可能时，必须共享同一地点的 being 数。
 ///
-/// Discovery needs *contact*: a world of scattered hermits never invents anything, no matter
-/// how large its total population is. Only a location holding at least this many living
-/// beings can produce a discovery.
+/// 发现需要*接触*：一个散居隐士的世界什么也发明不出来，无论
+/// 其总人口有多大。只有一个地点至少住着这么多活着的
+/// being，才可能产生一次发现。
 pub const TECH_CONTACT_POPULATION: u32 = 10;
 
-/// Population the world needs before a node becomes discoverable.
+/// 一个节点变得可发现所需的世界人口。
 #[must_use]
 pub fn tech_population_requirement(tech: TechNode) -> u32 {
     TECH_POPULATION_REQUIREMENT[usize::from(tech.code())]
 }
 
-/// The first node the world has not discovered, in ladder order.
+/// 世界尚未发现的第一个节点，按阶梯顺序。
 #[must_use]
 pub fn next_undiscovered(state: &WorldState) -> Option<TechNode> {
     TechNode::ALL
@@ -294,49 +294,49 @@ pub fn next_undiscovered(state: &WorldState) -> Option<TechNode> {
 // Factions
 // ---------------------------------------------------------------------------
 
-/// An organised group with a durable identity.
+/// 一个有持久身份的组织化群体。
 ///
-/// `strength` is **not** a free number: it is derived from membership by
-/// [`strength_for_members`], and [`crate::systems::faction_system`] is the only writer.
-/// A faction that keeps its name but loses its members loses its strength in the same run.
+/// `strength` **不是**自由数字：它由
+/// [`strength_for_members`] 从成员数派生，且 [`crate::systems::faction_system`] 是唯一写入方。
+/// 保留名字但失去成员的一方，会在同一次运行中失去实力。
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Faction {
-    /// Identity of the faction; its kind is [`EntityKind::Faction`].
+    /// 该派系的身份；其 kind 是 [`EntityKind::Faction`]。
     pub id: EntityId,
-    /// Deterministic name, built from [`NAME_SYLLABLES`].
+    /// 确定性名称，由 [`NAME_SYLLABLES`] 组装。
     pub name: String,
-    /// The tick the faction was founded.
+    /// 该派系被创立的 tick。
     pub founded_tick: Tick,
-    /// Strength in basis points, `0..=10_000`.
+    /// 以基点计的实力，`0..=10_000`。
     pub strength: BasisPoints,
 }
 
-/// Basis points of strength one member contributes.
+/// 一名成员贡献的实力基点。
 ///
 /// 250 bp = 2.5% per member, so **40 members** saturate a faction at
-/// [`BasisPoints::HUNDRED_PERCENT`]. Membership beyond that adds no strength: a faction is
-/// not made stronger by being merely larger.
+/// [`BasisPoints::HUNDRED_PERCENT`]。超出部分的成员不再增加实力：一个派系
+/// 不会仅因更大而更强。
 pub const STRENGTH_PER_MEMBER_BP: i32 = 250;
 
-/// Hard ceiling on [`Faction::strength`], in basis points.
+/// [`Faction::strength`] 的硬上限，以基点计。
 pub const MAX_FACTION_STRENGTH_BP: i32 = BasisPoints::HUNDRED_PERCENT.get();
 
-/// Most factions a world may hold in this slice.
+/// 本切片中一个世界最多持有的派系数。
 ///
-/// The cap keeps the registry cheap and, more importantly, keeps `strength` meaningful:
-/// with eight factions the membership partition still puts real people behind each number.
+/// 该上限让注册表保持廉价，更重要的是让 `strength` 有意义：
+/// 有八个派系时，成员划分仍让每个数字背后是真实的人。
 pub const MAX_FACTIONS: usize = 8;
 
-/// Population that must exist for the next faction to found itself.
+/// 下一个派系自我创立时必须存在的人口。
 ///
-/// A faction needs bodies: the world founds one faction per this many living beings, up to
+/// 派系需要身体：世界每这么多活着的 being 就创立一个派系，最多至
 /// [`MAX_FACTIONS`].
 pub const FACTION_FORMATION_POPULATION: u32 = 100;
 
-/// Strength implied by a member count.
+/// 由成员数蕴含的实力。
 ///
-/// `min(members * STRENGTH_PER_MEMBER_BP, 10_000)`, computed with saturating integer
-/// arithmetic so no member count can overflow the conversion.
+/// 用饱和整数算术计算的 `min(members * STRENGTH_PER_MEMBER_BP, 10_000)`，
+/// 所以任何成员数都不会让换算溢出。
 #[must_use]
 pub fn strength_for_members(members: u32) -> BasisPoints {
     let members = i32::try_from(members).unwrap_or(i32::MAX);
@@ -344,21 +344,21 @@ pub fn strength_for_members(members: u32) -> BasisPoints {
     BasisPoints::new(raw.min(MAX_FACTION_STRENGTH_BP))
 }
 
-/// Living beings assigned to the `rank`-th faction when there are `total` factions.
+/// 总共 `total` 个派系时，分配给第 `rank` 个派系的活着的人。
 ///
-/// # The membership rule
+/// # 成员规则
 ///
-/// There is no member table, and [`crate::state::Being`] must not grow a `faction` field. So
-/// membership is a **pure function of ids**: the factions are ranked by ascending
-/// [`EntityId`] (a [`std::collections::BTreeMap`] iteration is already in that order) and a
-/// being belongs to the faction whose rank equals
-/// `being.id.counter() % total`. Consequences, all deliberate:
+/// 没有成员表，且 [`crate::state::Being`] 不得长出 `faction` 字段。所以
+/// 成员关系是 **id 的纯函数**：派系按 [`EntityId`] 升序
+/// 排名（[`std::collections::BTreeMap`] 的迭代本就是那个顺序），
+/// 一个 being 属于排名等于
+/// `being.id.counter() % total` 的那个派系。后果全部是刻意的：
 ///
-/// * every living being belongs to exactly one faction, so the partition is total;
-/// * no being belongs to two factions, so strengths sum to the whole population;
-/// * the answer depends only on ids, so it is stable across runs and machines;
-/// * changing the number of factions reshuffles membership, which is what founding a new
-///   faction *means* — the new group recruits from every existing one.
+/// * 每个活着的 being 恰好属于一个派系，所以划分是完备的；
+/// * 没有 being 属于两个派系，所以实力之和等于全部人口；
+/// * 答案只依赖 id，所以在各次运行和机器间稳定；
+/// * 改变派系数会重排成员关系，而这正是创立一个新
+///   派系的*含义* —— 新群体从每一个现有派系中招募。
 #[must_use]
 pub fn partition_members(state: &WorldState, rank: usize, total: usize) -> u32 {
     if total == 0 || rank >= total {
@@ -375,7 +375,7 @@ pub fn partition_members(state: &WorldState, rank: usize, total: usize) -> u32 {
     u32::try_from(count).unwrap_or(u32::MAX)
 }
 
-/// Living beings assigned to `faction`, or `0` when the faction does not exist.
+/// 分配给 `faction` 的活着的 being，派系不存在时为 `0`。
 #[must_use]
 pub fn faction_members(state: &WorldState, faction: EntityId) -> u32 {
     let Some(rank) = state.society.factions.keys().position(|id| *id == faction) else {
@@ -384,7 +384,7 @@ pub fn faction_members(state: &WorldState, faction: EntityId) -> u32 {
     partition_members(state, rank, state.society.factions.len())
 }
 
-/// The faction `being` belongs to, or `None` when the world holds no factions.
+/// `being` 所属的派系，世界没有任何派系时为 `None`。
 #[must_use]
 pub fn faction_of(state: &WorldState, being: EntityId) -> Option<EntityId> {
     let total = state.society.factions.len();
@@ -399,10 +399,10 @@ pub fn faction_of(state: &WorldState, being: EntityId) -> Option<EntityId> {
 // Population
 // ---------------------------------------------------------------------------
 
-/// The only population reading for one location: how many beings there are alive.
+/// 一个地点唯一的人口读数：那里有多少活着的 being。
 ///
-/// Every "population" number in the simulation, in projections and in tests must come from
-/// this function or [`population_total`], so that "people" has exactly one definition.
+/// 模拟、投影和测试中的每个"人口"数字都必须来自
+/// 此函数或 [`population_total`]，这样"人"恰好只有一个定义。
 #[must_use]
 pub fn population_at(state: &WorldState, location: EntityId) -> u32 {
     let count = state
@@ -414,7 +414,7 @@ pub fn population_at(state: &WorldState, location: EntityId) -> u32 {
     u32::try_from(count).unwrap_or(u32::MAX)
 }
 
-/// The world's living population: `Σ population_at` in one pass.
+/// 世界的活着人口：一趟求和 `Σ population_at`。
 #[must_use]
 pub fn population_total(state: &WorldState) -> u32 {
     let count = state
@@ -426,10 +426,10 @@ pub fn population_total(state: &WorldState) -> u32 {
     u32::try_from(count).unwrap_or(u32::MAX)
 }
 
-/// Every location that currently holds at least one living being.
+/// 当前至少住着一个活着的 being 的每个地点。
 ///
-/// Returned in ascending [`EntityId`] order, which is the only order anything in this crate
-/// is allowed to depend on.
+/// 按 [`EntityId`] 升序返回，这是本 crate 中任何东西
+/// 唯一可以依赖的顺序。
 #[must_use]
 pub fn occupied_locations(state: &WorldState) -> BTreeSet<EntityId> {
     state
@@ -442,38 +442,38 @@ pub fn occupied_locations(state: &WorldState) -> BTreeSet<EntityId> {
 }
 
 // ---------------------------------------------------------------------------
-// Being id issuance
+// being id 发放
 // ---------------------------------------------------------------------------
 
-/// The next being id this world would issue: one past the highest counter already in use.
+/// 该世界将发放的下一个 being id：已用最高计数器加一。
 ///
-/// Derived, never stored: [`crate::state::Society::beings`] is the only home of "which being
-/// ids exist", and dead beings are kept (with [`crate::state::Being::alive`] `== false`), so
-/// the highest counter in the map *is* the highest id ever issued. Deriving instead of storing
-/// removes the only way the two could disagree, and removes the need for every materialiser of
-/// beings to remember to bump a counter.
+/// 派生而非存储：[`crate::state::Society::beings`] 是"哪些 being
+/// id 存在"的唯一归宿，死去的 being 也保留（[`crate::state::Being::alive`] `== false`），所以
+/// map 中最高的计数器*就是*发放过的最高 id。用派生代替存储
+/// 消除了两者可能不一致的唯一途径，也免去每个
+/// 生成 being 的地方都要记得自增计数器。
 ///
-/// This is the only permitted source of a new being's [`EntityId`]
-/// ([`crate::change::Mutation::AddBeing`] is refused unless its id equals this): an id derived
-/// from a clock, a hash or a runtime allocator would make replay unreproducible.
+/// 这是一个新 being 的 [`EntityId`] 唯一允许的来源
+/// （[`crate::change::Mutation::AddBeing`] 除非 id 等于它否则被拒）：从时钟、哈希或
+/// 运行时分配器派生的 id 会让回放不可复现。
 #[must_use]
 pub fn next_being_id(state: &WorldState) -> EntityId {
     being_id_after(state, 0)
 }
 
-/// The id that the `offset`-th birth of one change set must carry.
+/// 同一 change set 中第 `offset` 次出生必须携带的 id。
 ///
-/// `offset` is `0` for the very next being, which is exactly [`next_being_id`]. The offset
-/// exists because [`crate::applier::apply`] validates a whole change set against the
-/// **pre-tick** state: a tick that produces several births cannot observe the earlier ones
-/// landing, so the k-th birth of one change set is checked against `being_id_after(state, k)`
-/// on that *same* pre-tick state. That keeps "birth ids are dense, start at one and are never
-/// reused" a property of the state rather than a convention of the system that emits them —
-/// the caller still cannot choose an id, only take the next ones in order.
+/// 对于紧接着的下一个 being，`offset` 是 `0`，恰好就是 [`next_being_id`]。offset
+/// 存在的原因是 [`crate::applier::apply`] 拿**pre-tick** 状态校验整个
+/// change set：产生多次出生的一 tick 观察不到更早的
+/// 落地，所以同一 change set 的第 k 次出生按 `being_id_after(state, k)` 在*同一*
+/// pre-tick 状态上检查。这让"出生 id 稠密、从一开
+/// 始、永不复用"成为 state 的性质，而不是发出它们的 system 的约定 ——
+/// 调用方仍不能选 id，只能按顺序取接下来的。
 ///
-/// [`crate::state::Society::beings`]`keys().next_back()` is the highest key because a
-/// [`std::collections::BTreeMap`] iterates in key order and all beings share the same
-/// [`EntityKind`], so key order is counter order. No scan for a maximum is needed.
+/// [`crate::state::Society::beings`]`keys().next_back()` 是最高键，因为
+/// [`std::collections::BTreeMap`] 按键序迭代，且所有 being 共享同一个
+/// [`EntityKind`]，所以键序就是计数序。不需要扫描求最大值。
 #[must_use]
 pub fn being_id_after(state: &WorldState, offset: u64) -> EntityId {
     let counter = match state.society.beings.keys().next_back() {
@@ -491,26 +491,26 @@ pub fn being_id_after(state: &WorldState, offset: u64) -> EntityId {
 // Names
 // ---------------------------------------------------------------------------
 
-/// Syllables a generated name is assembled from.
+/// 生成名字所由拼接的音节。
 ///
-/// The table is short on purpose: names only need to be distinguishable and reproducible,
-/// not pretty. Both [`crate::systems::faction_system`] and
-/// [`crate::systems::population_system`] draw from it, which is why it lives here rather
-/// than in either system.
+/// 这张表刻意很短：名字只需可区分、可复现，
+/// 不必好听。[`crate::systems::faction_system`] 和
+/// [`crate::systems::population_system`] 都从它抽取，这就是它在这里
+/// 而不在任一 system 里的原因。
 pub const NAME_SYLLABLES: [&str; 16] = [
     "ka", "lo", "mi", "ra", "su", "te", "vi", "za", "no", "pe", "ru", "shi", "ta", "vo", "mel",
     "dar",
 ];
 
-/// Syllables per generated name.
+/// 每个生成名字的音节数。
 pub const NAME_SYLLABLES_PER_NAME: usize = 3;
 
-/// Assembles a name from syllable indices.
+/// 由音节索引拼接出一个名字。
 ///
-/// Indices are reduced modulo the table length, so an out-of-range draw can never panic; the
-/// first syllable is capitalised so the result reads as a name rather than as a token. The
-/// result is ASCII and at most `3 * 3 = 9` bytes, comfortably under the 64-byte limit
-/// [`crate::applier`] enforces.
+/// 索引按表长取模，所以越界抽取永远不会 panic；
+/// 首音节大写，让结果读起来像名字而不是一个 token。
+/// 结果是 ASCII 且最多 `3 * 3 = 9` 字节，远低于 [`crate::applier`] 强制的
+/// 64 字节上限。
 #[must_use]
 pub fn compose_name(indices: &[u32]) -> String {
     let mut name = String::with_capacity(indices.len() * 3);
@@ -560,8 +560,8 @@ mod tests {
 
     #[test]
     fn the_population_ladder_rises_strictly_and_starts_at_nothing() {
-        // The gate is a ladder, so a rung that is not above the one below it is not a rung. This
-        // is the test the old numbers would have passed too; it guards the shape, not the values.
+        // 闸门是阶梯，所以不高过下一级的一级就不算一级。这
+        // 是旧数字也会通过的测试；它守形状，不守数值。
         assert_eq!(
             stage_population_requirement(CivilizationStage::Band),
             0,
@@ -581,15 +581,15 @@ mod tests {
 
     #[test]
     fn every_rung_is_inside_the_range_a_generated_world_reaches() {
-        // JOB-0072 measured sixteen worlds (eleven archetypes at seed 1, `realistic_earth` at seeds
-        // 1-6, 3,000 ticks each, shipped registry) and the largest peaked at 767 people. The top
-        // rung used to be 50,000, which no world could ever reach. This pins the ceiling the
-        // calibration was derived from: if a later job raises a threshold past what the generator
-        // can hold, that rung is decorative again and this test says so.
+        // JOB-0072 测量了十六个世界（seed 1 的十一个原型、seed 1-6 的 `realistic_earth`，
+        // 各跑 3,000 tick，出货注册表），最大的峰值 767 人。最高
+        // 一级曾是 50,000，没有任何世界能到达。这条测试锁定校准所依据的
+        // 上限：如果后来的 job 把阈值抬到超过生成器
+        // 能撑住的程度，那一级就又变成装饰，这条测试会说出来。
         const LARGEST_MEASURED_WORLD: u32 = 767;
-        // Bound through locals so this reads as an assertion about a *pair* of values rather than
-        // about one constant; the pair is only constant until the next measurement, and making
-        // that friction visible is the point of the test.
+        // 通过局部变量绑定，让它读起来是对*一对*值的断言，而不是
+        // 对一个常量；这一对在下次测量前才恒定，把这种
+        // 摩擦显性化正是这条测试的要点。
         let top_rung = EMPIRE_POPULATION;
         let largest_world = LARGEST_MEASURED_WORLD;
         assert!(
@@ -597,8 +597,8 @@ mod tests {
             "the top rung ({top_rung}) is above the largest population measured in a generated \
              world ({largest_world})"
         );
-        // And the rungs must not be crowded together either: each one is at least a third above
-        // the one below it, so passing a rung means something.
+        // 各级也不能挤在一起：每一级至少比下
+        // 一级高三分之一，所以跨过一级才有意义。
         let mut previous = stage_population_requirement(CivilizationStage::Tribe);
         for stage in &CivilizationStage::ALL[2..] {
             let requirement = stage_population_requirement(*stage);
@@ -627,17 +627,17 @@ mod tests {
         assert_eq!(TechNode::Spaceflight.next(), None);
     }
 
-    /// The drift that this job exists to remove: `world-sim` and `world-gen` used to declare
-    /// the ladder twice, under two names, with two spellings.
+    /// 本 job 存在的意义就是消除这种漂移：`world-sim` 和 `world-gen` 曾
+    /// 用两个名字、两套拼写把阶梯声明两次。
     ///
-    /// The two declarations are now one type, so the check is a type check: this binding only
-    /// compiles while [`TechNode`] *is* `world-domain`'s node. Reintroducing a private copy in
-    /// this crate makes `cargo test` fail to build, which is the point — a mismatch is a
-    /// compile error, not something a test has to notice at runtime.
+    /// 两处声明如今是一个类型，所以该检查是类型检查：这个绑定只在
+    /// [`TechNode`] *就是* `world-domain` 的节点时才能编译。在本 crate 重新引入私有拷贝
+    /// 会让 `cargo test` 构建失败，这正是要点 —— 不一致是
+    /// 编译错误，而不是测试在运行时要去察觉的东西。
     ///
-    /// The rest of the assertion walks [`TechNode::ALL`] rather than a hand-written list, so
-    /// adding a rung on one side only cannot pass: every rung must answer with its own
-    /// position and its own text.
+    /// 断言的其余部分遍历 [`TechNode::ALL`] 而不是手写清单，所以
+    /// 只在一边加级无法通过：每一级都必须以它自己的
+    /// 位置和文本作答。
     #[test]
     fn the_tech_ladder_is_world_domains_single_definition() {
         let shared: world_domain::TechNode = TechNode::Fire;
@@ -674,15 +674,15 @@ mod tests {
     fn generated_names_are_capitalised_and_ascii() {
         assert_eq!(compose_name(&[0, 1, 2]), "Kalomi");
         assert_eq!(compose_name(&[]), "");
-        // Out-of-range indices wrap instead of panicking.
+        // 越界索引回绕而不是 panic。
         assert_eq!(compose_name(&[16, 16, 16]), compose_name(&[0, 0, 0]));
         assert!(compose_name(&[3, 4, 5]).is_ascii());
     }
 
     #[test]
     fn the_next_being_id_is_one_past_the_highest_key_and_is_never_stored() {
-        // The first being of an empty world is id 1, not 0: `EntityId::from_parts` refuses a
-        // zero counter.
+        // 空世界的第一个 being 是 id 1 而不是 0：`EntityId::from_parts` 拒绝
+        // 零计数器。
         let empty = WorldState::default();
         let first = next_being_id(&empty);
         assert_eq!(first.kind(), EntityKind::Being);
@@ -706,12 +706,12 @@ mod tests {
             );
         }
 
-        // One past the highest key already in the map; the map is the only home of that fact.
+        // 已在地图里最高键加一；地图是这个事实的唯一归宿。
         assert_eq!(next_being_id(&state).counter(), 4);
         assert_eq!(being_id_after(&state, 0).counter(), 4);
         assert_eq!(being_id_after(&state, 2).counter(), 6);
 
-        // A dead being keeps its record and therefore keeps its id: nothing is ever reused.
+        // 死去的 being 保留其记录，因而保留其 id：任何东西都不会被复用。
         for being in state.society.beings.values_mut() {
             being.alive = false;
         }

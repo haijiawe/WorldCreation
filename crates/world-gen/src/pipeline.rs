@@ -1,21 +1,21 @@
-//! The pipeline: L0 → L1 → … → L6, all or nothing.
+//! 流水线：L0 → L1 → … → L6，全有或全无。
 //!
-//! # The contract this file enforces
+//! # 本文件执行的契约
 //!
-//! 1. **Order.** Layers run in [`Layer::ALL`] order. A layer only ever sees the
-//!    output of the layers before it.
-//! 2. **Total or nothing.** The first error aborts the whole generation and is
-//!    returned attributed to its layer. There is no partially filled
-//!    [`WorldOutput`], no "best effort" mode and no way to observe a half-built
-//!    world: the value simply does not exist if any layer failed.
+//! 1. **顺序。** 各层按 [`Layer::ALL`] 的顺序运行。一层只能看到
+//!    它之前各层的输出。
+//! 2. **全有或全无。** 第一个错误中止整个生成，并以所属层
+//!    为归属返回。不存在部分填充的 [`WorldOutput`]，不存在“尽力而为”
+//!    模式，也没有任何途径观察到半成品世界：只要任何一层失败，
+//!    该值就根本不存在。
 //! 3. **`life_exists` is back-filled from L4.** L1 writes `false` (it cannot know);
-//!    after L4 the pipeline writes [`biosphere::Biosphere::has_life`] into the primary planet.
-//!    This is the fix for the old code's bug (`VirtualWorldEngine.ts:288-293`):
-//!    the celestial layer used to *own* `lifeExists`, so it disagreed with the
-//!    species table whenever L4 changed.
-//! 4. **Cross-layer feedback is derived, not applied.** [`derive_cross_layer_feedback`]
-//!    records what coupled after the fact; it never feeds back into a layer's
-//!    numbers, so generation stays acyclic and reproducible.
+//!    L4 之后流水线把 [`biosphere::Biosphere::has_life`] 写入主行星。
+//!    这是对旧代码缺陷的修复（`VirtualWorldEngine.ts:288-293`）：
+//!    天体层过去*拥有* `lifeExists`，因此每当 L4 改变时它便与
+//!    物种表相矛盾。
+//! 4. **跨层反馈是推导的，不是施加的。** [`derive_cross_layer_feedback`]
+//!    记录事后耦合了什么；它从不回流进某一层的
+//!    数字，因此生成保持无环且可复现。
 
 use world_content::ContentPack;
 
@@ -29,43 +29,43 @@ use crate::provenance_section::{CONTENT_PACK_DATASET_ID, WorldProvenance};
 use crate::types::{CrossLayerFeedback, FeedbackEdge, FeedbackKind, Fixed, Layer, WorldGenInput};
 use crate::version;
 
-/// Generates a world.
+/// 生成一个世界。
 ///
 /// # Order
 ///
-/// 1. The version gate, when [`WorldGenInput::expected_generator_version`] is set.
-///    A mismatch is refused before any work is done, so an old snapshot is never
-///    silently replaced by a different world from the same seed.
-/// 2. Recipe resolution: validate, then let explicit fields override the archetype
+/// 1. 版本门，在设置了 [`WorldGenInput::expected_generator_version`] 时生效。
+///    不匹配会在做任何工作之前被拒绝，因此旧快照永远不会
+///    被同一 seed 生成的不同世界悄悄替换。
+/// 2. Recipe 解析：先校验，然后让显式字段覆盖 archetype
 ///    preset.
-/// 3. L0 → L6, in order, aborting on the first error.
-/// 4. The L4 → L1 `life_exists` back-fill.
-/// 5. The cross-layer feedback.
+/// 3. 按顺序 L0 → L6，遇到第一个错误即中止。
+/// 4. L4 → L1 的 `life_exists` 回填。
+/// 5. 跨层反馈。
 ///
 /// # Errors
 ///
-/// - [`GenError::GeneratorVersionMismatch`] for a stale/future expected version.
-/// - [`GenError::InvalidConfig`] for a recipe that fails validation.
-/// - [`GenError::Content`] when the compiled content pack cannot serve this
-///   archetype; checked before any layer runs.
-/// - Any layer's own error, attributed with [`GenError::in_layer`]. Since JOB-0003
-///   no layer is a placeholder, so [`GenError::NotImplemented`] is no longer
-///   produced here; the variant stays in the enum because a later job that adds a
-///   system kind may need to refuse one it does not implement yet.
+/// - 期望版本过期或来自未来时返回 [`GenError::GeneratorVersionMismatch`]。
+/// - recipe 校验失败时返回 [`GenError::InvalidConfig`]。
+/// - 编译好的内容包无法服务该 archetype 时返回 [`GenError::Content`]；
+///   该检查在任何层运行之前进行。
+/// - 任何层自身的错误，以 [`GenError::in_layer`] 归属。自 JOB-0003 起
+///   已没有占位层，因此这里不再产生 [`GenError::NotImplemented`]；
+///   该变体保留在枚举里，因为将来新增系统种类的批次可能需要拒绝
+///   它尚未实现的系统。
 pub fn generate(input: &WorldGenInput) -> Result<WorldOutput, GenError> {
     generate_with_pack(input, ContentPack::embedded()?)
 }
 
-/// Generates a world against an explicit content pack (JOB-0095).
+/// 用显式内容包生成一个世界（JOB-0095）。
 ///
-/// `generate` is this function with the embedded pack, so the only difference between the
-/// two paths is *which* definitions the world is born with. The caller supplies the pack it
-/// will later freeze into `WorldState.material.catalog`, which keeps generation and the
-/// compiled catalogue from ever disagreeing.
+/// `generate` 就是使用内嵌内容包的本函数，因此两条路径的唯一区别在于
+/// 世界诞生时使用*哪一套*定义。调用方提供它稍后将
+/// 冻结进 `WorldState.material.catalog` 的内容包，从而让生成与
+/// 编译目录永不彼此矛盾。
 ///
 /// # Errors
 ///
-/// The same set `generate` documents.
+/// 与 `generate` 记录的同一集合。
 pub fn generate_with_pack(
     input: &WorldGenInput,
     pack: &ContentPack,
@@ -82,9 +82,9 @@ pub fn generate_with_pack(
         recipe.layer_seeds = recipe.layer_seeds.with_level_override(level, seed)?;
     }
 
-    // The content pack is compiled in (`world-content`), so a failure here is a
-    // broken build rather than a bad recipe; it is checked before any layer runs so
-    // that no world is ever produced against content the code does not understand.
+    // 内容包在编译期就嵌入（`world-content`），因此这里失败意味着
+    // 构建坏了，而不是 recipe 有误；它在任何层运行前就被检查，
+    // 以免用代码无法理解的内容产出任何世界。
     let content = ResolvedContent::resolve(pack, recipe.archetype)?;
 
     let meta_physics =
@@ -105,7 +105,7 @@ pub fn generate_with_pack(
     )
     .map_err(|error| error.in_layer(Layer::Biosphere))?;
 
-    // L4 → L1: the species table decides whether the primary planet has life.
+    // L4 → L1：物种表决定主行星是否有生命。
     backfill_life_exists(&mut celestial, &biosphere)?;
 
     let civilization = civilization::build(
@@ -168,18 +168,18 @@ pub fn generate_with_pack(
     })
 }
 
-/// Writes L4's answer into L1: the primary planet has life iff the biosphere says so.
+/// 把 L4 的答案写入 L1：主行星有生命当且仅当生物圈如此宣称。
 ///
-/// This exists as its own function (rather than three lines inside [`generate`])
-/// because it is the one rule that ties two layers together, and because it can be
-/// tested directly while L2..L6 are still placeholders.
+/// 它之所以独立成函数（而不是 [`generate`] 里的三行），
+/// 是因为这是把两层绑在一起的唯一规则，也因为它能
+/// 在 L2..L6 仍是占位层时被直接测试。
 ///
 /// # Errors
 ///
-/// [`GenError::Invariant`] when L1 produced no primary planet. L1 always produces at
-/// least [`crate::layers::celestial::PLANET_COUNT_MIN`] planets, so this cannot fire
-/// in practice; it is an error rather than a silent skip because a world with no
-/// primary planet would break every later layer.
+/// 当 L1 没有产出主行星时返回 [`GenError::Invariant`]。L1 总是产出
+/// 至少 [`crate::layers::celestial::PLANET_COUNT_MIN`] 颗行星，因此实际中不会触发；
+/// 把它作为错误而非静默跳过，是因为没有
+/// 主行星的世界会破坏之后每一层。
 pub fn backfill_life_exists(
     celestial: &mut crate::layers::celestial::CelestialSystem,
     biosphere: &crate::layers::biosphere::Biosphere,
@@ -193,16 +193,16 @@ pub fn backfill_life_exists(
     Ok(())
 }
 
-/// Derives the six cross-layer couplings from finished layers.
+/// 从已完成的各层推导六条跨层耦合。
 ///
-/// The set and the thresholds are the old `deriveCrossLayerFeedback`
-/// (`VirtualWorldEngine.ts:98-141`); edges come out in [`FeedbackKind::ALL`] order,
-/// so the result is stable without sorting. `narrative_highlights` stays empty, as
-/// it did in the old implementation.
+/// 集合与阈值来自旧的 `deriveCrossLayerFeedback`
+/// （`VirtualWorldEngine.ts:98-141`）；边按 [`FeedbackKind::ALL`] 顺序产出，
+/// 因此结果无需排序就是稳定的。`narrative_highlights` 保持为空，正如
+/// 旧实现中一样。
 ///
-/// [`FeedbackEdge::trigger`] carries the observed upstream quantity in that
-/// quantity's own unit: a conductivity, a fraction, millimetres of rain, `1.0` for a
-/// satisfied boolean condition, or a population count.
+/// [`FeedbackEdge::trigger`] 以该量自身单位携带观测到的上游量：一个
+/// 电导率、一个比例、降雨毫米数、满足的布尔条件记为 `1.0`，
+/// 或一个人口数。
 #[must_use]
 pub fn derive_cross_layer_feedback(
     meta: &meta::MetaPhysics,
@@ -213,7 +213,7 @@ pub fn derive_cross_layer_feedback(
 ) -> CrossLayerFeedback {
     let mut edges = Vec::with_capacity(FeedbackKind::ALL.len());
 
-    // L0 → L4: magic essence conducts into biology.
+    // L0 → L4：魔力精粹传导进生物圈。
     if meta.matter.has_magic_essence {
         edges.push(FeedbackEdge {
             kind: FeedbackKind::PhysicsToBiology,
@@ -221,7 +221,7 @@ pub fn derive_cross_layer_feedback(
         });
     }
 
-    // L2 → L3: high volcanism warms and dries the climate.
+    // L2 → L3：高火山活动让气候变暖变干。
     if geology.volcanism_index() > Fixed::from_milli(600) {
         edges.push(FeedbackEdge {
             kind: FeedbackKind::GeologyToClimate,
@@ -229,7 +229,7 @@ pub fn derive_cross_layer_feedback(
         });
     }
 
-    // L3 → L4: heavy rainforest rainfall drives biodiversity.
+    // L3 → L4：雨林强降雨驱动生物多样性。
     if let Some(zone) = climate.is_tropical_rainforest() {
         edges.push(FeedbackEdge {
             kind: FeedbackKind::ClimateToBiology,
@@ -237,7 +237,7 @@ pub fn derive_cross_layer_feedback(
         });
     }
 
-    // L4 → L5: a sapient species with fire or manipulators founds civilisation.
+    // L4 → L5：有火或能使用工具的智慧物种建立文明。
     if let Some(sapient) = biosphere.first_sapient()
         && (sapient.fire_use || sapient.manipulators)
     {
@@ -247,7 +247,7 @@ pub fn derive_cross_layer_feedback(
         });
     }
 
-    // L5 → L3 and L5 → L2: industrialisation changes climate and geology.
+    // L5 → L3 与 L5 → L2：工业化改变气候与地质。
     let industrial = civilization.population() > 1_000_000
         && civilization.has_technology(civilization::TechId::SteamPower);
     if industrial {

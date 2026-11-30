@@ -1,0 +1,8 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.14s
+     Running unittests src\lib.rs (target\debug\deps\app_api-6a3a10b83b4adb3b.exe)
+
+running 1 test
+test workspace::tests::advancing_a_world_without_commands_does_not_create_a_command_log ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 343 filtered out; finished in 0.03s
+

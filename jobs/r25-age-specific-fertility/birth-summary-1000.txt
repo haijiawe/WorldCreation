@@ -1,0 +1,40 @@
+{
+  "rows": 1010,
+  "alive": 995,
+  "dead": 15,
+  "births": 10,
+  "mothersWithRecord": 10,
+  "motherAgeAtBirth": [
+    22,
+    40,
+    30,
+    32,
+    33,
+    38,
+    21,
+    29,
+    28,
+    34
+  ],
+  "motherBands": {
+    "15-19": 0,
+    "20-24": 2,
+    "25-29": 2,
+    "30-34": 4,
+    "35-39": 1,
+    "40-44": 1,
+    "45-49": 0,
+    "unknown": 0
+  },
+  "deathsByLocation": {
+    "tropical_rainforest site 1": 1,
+    "ice_cap site 1": 2,
+    "ice_cap site 2": 1,
+    "tropical_savanna site 1": 2,
+    "tropical_savanna site 2": 1,
+    "oceanic site 2": 3,
+    "continental_dry site 2": 1,
+    "tundra site 1": 1,
+    "tundra site 2": 3
+  }
+}

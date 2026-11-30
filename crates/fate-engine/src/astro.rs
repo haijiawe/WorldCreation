@@ -14,13 +14,13 @@
 pub(crate) const UDEG_PER_DEG: i128 = 1_000_000;
 
 /// 一日的微秒数。
-const US_PER_DAY: i128 = 86_400_000_000;
+pub(crate) const US_PER_DAY: i128 = 86_400_000_000;
 
 /// 一日的微秒数 × 1000（用于「°/日 × 微秒」的定点分数）。
-const US_PER_DAY_Q: i128 = US_PER_DAY * 1000;
+pub(crate) const US_PER_DAY_Q: i128 = US_PER_DAY * 1000;
 
 /// J2000.0 对应的儒略日整数（旧工程 `J2000_EPOCH = 2451545.0`，`astronomy.ts:21`）。
-const J2000_EPOCH: i64 = 2_451_545;
+pub(crate) const J2000_EPOCH: i64 = 2_451_545;
 
 /// 太阳平近点角常数项 357.5291°（`astronomy.ts:27`）。
 const MEAN_ANOMALY_OFFSET_UDEG: i128 = 357_529_100;
@@ -166,6 +166,44 @@ pub(crate) fn sin_micro(angle_udeg: i128) -> i128 {
     if negative { -micro } else { micro }
 }
 
+/// 本地日期时间 → 自 J2000 起的微秒数（旧工程 `astronomy.ts:81-95` 的时间部分）。
+///
+/// `second` 不参与计算（旧工程同样只用分钟精度），见契约歧义报告。
+pub(crate) fn us_since_j2000(
+    year: u32,
+    month: u8,
+    day: u8,
+    hour: u8,
+    minute: u8,
+    tz_minutes: i32,
+) -> i128 {
+    let local_minutes = i64::from(hour) * 60 + i64::from(minute);
+    let ut_total = local_minutes - i64::from(tz_minutes);
+    let day_delta = ut_total.div_euclid(1440);
+    let minute_of_day = ut_total.rem_euclid(1440);
+
+    let jd = jd_from_date(year, month, day) + day_delta;
+    // 旧工程：(utH - 12)/24 + minute/1440（天），换成微秒后与下面等价。
+    i128::from(jd - J2000_EPOCH) * US_PER_DAY + i128::from(minute_of_day - 720) * 60_000_000
+}
+
+/// 自 J2000 起的微秒数 → 太阳视黄经，单位微度，`[0, 360°)`。
+pub(crate) fn solar_longitude_from_us(us: i128) -> i64 {
+    let mean_anomaly =
+        normalize_udeg(MEAN_ANOMALY_OFFSET_UDEG + us * SOLAR_TERM_SPEED_Q / US_PER_DAY_Q);
+    let mean_longitude =
+        normalize_udeg(MEAN_LONGITUDE_OFFSET_UDEG + us * PRECESSION_SPEED_Q / US_PER_DAY_Q);
+
+    let equation = (EQUATION_OF_CENTER_A * sin_micro(mean_anomaly)
+        + EQUATION_OF_CENTER_B * sin_micro(2 * mean_anomaly)
+        + EQUATION_OF_CENTER_C * sin_micro(3 * mean_anomaly))
+        / UDEG_PER_DEG;
+
+    let result = normalize_udeg(mean_longitude + equation);
+    // 归一化后必在 [0, 3.6e8)，可安全收窄。
+    i64::try_from(result).unwrap_or(0)
+}
+
 /// 太阳视黄经，单位微度，`[0, 360°)`。
 ///
 /// 对应 `astronomy.ts:81-95` 的 `computeAstronomicalLambda`，唯一差异：时区偏移取自
@@ -181,29 +219,7 @@ pub(crate) fn solar_longitude_udeg(
     minute: u8,
     tz_minutes: i32,
 ) -> i64 {
-    let local_minutes = i64::from(hour) * 60 + i64::from(minute);
-    let ut_total = local_minutes - i64::from(tz_minutes);
-    let day_delta = ut_total.div_euclid(1440);
-    let minute_of_day = ut_total.rem_euclid(1440);
-
-    let jd = jd_from_date(year, month, day) + day_delta;
-    // 旧工程：(utH - 12)/24 + minute/1440（天），换成微秒后与下面等价。
-    let us =
-        i128::from(jd - J2000_EPOCH) * US_PER_DAY + i128::from(minute_of_day - 720) * 60_000_000;
-
-    let mean_anomaly =
-        normalize_udeg(MEAN_ANOMALY_OFFSET_UDEG + us * SOLAR_TERM_SPEED_Q / US_PER_DAY_Q);
-    let mean_longitude =
-        normalize_udeg(MEAN_LONGITUDE_OFFSET_UDEG + us * PRECESSION_SPEED_Q / US_PER_DAY_Q);
-
-    let equation = (EQUATION_OF_CENTER_A * sin_micro(mean_anomaly)
-        + EQUATION_OF_CENTER_B * sin_micro(2 * mean_anomaly)
-        + EQUATION_OF_CENTER_C * sin_micro(3 * mean_anomaly))
-        / UDEG_PER_DEG;
-
-    let result = normalize_udeg(mean_longitude + equation);
-    // 归一化后必在 [0, 3.6e8)，可安全收窄。
-    i64::try_from(result).unwrap_or(0)
+    solar_longitude_from_us(us_since_j2000(year, month, day, hour, minute, tz_minutes))
 }
 
 /// 太阳视黄经（度）→ 该黄经所属**节令月**的地支索引（子 = 0）。

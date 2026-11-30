@@ -1,11 +1,11 @@
-//! Socket-level tests for [`AnthropicMessagesPort`].
+//! [`AnthropicMessagesPort`] 的套接字级测试。
 //!
-//! Every test speaks real HTTP/1.1 over `127.0.0.1` to a [`std::net::TcpListener`]
-//! that serves one canned reply, so method, path, headers, body, status handling,
-//! the empty-completion verdict and cancellation are proved without a network or a
-//! real credential. The key used here is generated per run and is not a secret.
+//! 每个测试都通过 `127.0.0.1` 与一个 [`std::net::TcpListener`] 进行真实的 HTTP/1.1 通信，
+//! 该监听器只返回一份预设应答，因此方法、路径、请求头、请求体、状态处理、
+//! 空补全判定与取消都无需网络或真实凭据即可验证。这里使用的密钥每次运行
+//! 都会重新生成，并非机密。
 //!
-//! Run with `cargo test -p model-client --test anthropic_transport`.
+//! 运行方式：`cargo test -p model-client --test anthropic_transport`。
 
 use std::io::{Read, Write};
 use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
@@ -20,14 +20,14 @@ use model_client::{
 };
 use serde_json::{Value, json};
 
-/// One request as the fake server read it.
+/// 假服务器读到的一次请求。
 #[derive(Debug, Clone)]
 struct Captured {
     /// `POST /v1/messages HTTP/1.1`
     request_line: String,
-    /// Header lines, lowercased, one per line.
+    /// 请求头各行，已转小写，每行一条。
     headers: String,
-    /// The raw body read off the socket.
+    /// 从套接字读到的原始请求体。
     body: String,
 }
 
@@ -45,7 +45,7 @@ impl Captured {
     }
 }
 
-/// A single-connection-at-a-time HTTP/1.1 server on a random loopback port.
+/// 单个随机回环端口上、一次只处理一个连接的 HTTP/1.1 服务器。
 struct Canned {
     addr: SocketAddr,
     captured: mpsc::Receiver<Captured>,
@@ -70,7 +70,7 @@ impl Canned {
     }
 }
 
-/// Serve `requests` connections on a fresh loopback port.
+/// 在一个全新的回环端口上处理 `requests` 个连接。
 fn spawn_canned<F>(requests: usize, respond: F) -> Canned
 where
     F: Fn(usize) -> Option<String> + Send + 'static,
@@ -87,8 +87,7 @@ where
             let Some(request) = read_request(&mut stream) else {
                 return;
             };
-            // Send before answering so the test can assert even when the reply
-            // is the thing that fails.
+            // 先发送再应答，这样即使失败的是应答本身，测试也仍能断言。
             let _ = sender.send(request);
             let Some(response) = respond(index) else {
                 let _ = stream.shutdown(Shutdown::Both);
@@ -106,7 +105,7 @@ where
     }
 }
 
-/// A complete HTTP/1.1 reply with an accurate `Content-Length`.
+/// 一份带有准确 `Content-Length` 的完整 HTTP/1.1 应答。
 fn http_response(status_line: &str, body: &str) -> String {
     format!(
         "HTTP/1.1 {status_line}\r\n\
@@ -119,7 +118,7 @@ fn http_response(status_line: &str, body: &str) -> String {
     )
 }
 
-/// Read one request off `stream`: request line, headers, and body.
+/// 从 `stream` 读取一个请求：请求行、请求头与请求体。
 fn read_request(stream: &mut TcpStream) -> Option<Captured> {
     let mut buffer = Vec::new();
     let mut chunk = [0_u8; 1_024];
@@ -169,28 +168,27 @@ fn find_header_end(buffer: &[u8]) -> Option<usize> {
     buffer.windows(4).position(|window| window == b"\r\n\r\n")
 }
 
-/// Install a synthetic key once per process and return it.
+/// 每进程安装一次一个合成密钥并返回它。
 ///
-/// The value is derived from the process id and is not a credential; it exists
-/// only so the header and redaction assertions have something recognisable to
-/// look for. [`OnceLock`] performs the single `set_var` with a happens-before
-/// edge, so no test can read the environment while it is being written; the port
-/// only reads the key in `new`, which every test calls after this.
+/// 该值由进程 id 派生，不是凭据；它存在的唯一目的，是让请求头和脱敏断言
+/// 有一个可识别的目标可供查找。[`OnceLock`] 通过 happens-before 边完成这一次
+/// `set_var`，因此不会有测试在写入过程中读取该环境变量；端口只在 `new` 中
+/// 读取密钥，而每个测试都在此之后才调用 `new`。
 fn install_api_key() -> String {
     static KEY: OnceLock<String> = OnceLock::new();
     KEY.get_or_init(|| {
         let key = format!("sk-anthropic-test-{}", std::process::id());
-        // SAFETY: this runs once, inside OnceLock's initialiser, before any test
-        // thread has read the variable; nothing writes it again afterwards.
-        // Integration tests are their own crate, so the library's
-        // `#![forbid(unsafe_code)]` does not apply here.
+        // SAFETY: 这段代码只运行一次，位于 OnceLock 的初始化器内，早于任何测试
+        // 线程读取该变量；之后没有任何地方再次写入它。
+        // 集成测试是独立的 crate，因此库的
+        // `#![forbid(unsafe_code)]` 在此不适用。
         unsafe { std::env::set_var(model_client::anthropic::API_KEY_ENV_VAR, &key) };
         key
     })
     .clone()
 }
 
-/// A request shaped like the ones the world actually makes.
+/// 一个与实际世界所发请求形状一致的请求。
 fn sample_request() -> ModelRequest {
     ModelRequest {
         request_id: String::from("req-transport-1"),
@@ -218,7 +216,7 @@ fn sample_request() -> ModelRequest {
     }
 }
 
-/// One healthy reply, in the shape the endpoint actually sends.
+/// 一份健康应答，形状与端点实际发送的一致。
 const HEALTHY_REPLY: &str = r#"{
     "model": "deepseek-v4.1-flash-1017",
     "content": [{ "type": "text", "text": "{\"action\":\"forage\"}" }],
@@ -227,7 +225,7 @@ const HEALTHY_REPLY: &str = r#"{
 }"#;
 
 // ---------------------------------------------------------------------------
-// The wire
+// 传输链路
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
@@ -263,8 +261,8 @@ async fn posts_messages_with_the_contract_headers_and_a_thinking_disabled_body()
         "the body is JSON"
     );
 
-    // The switch survives the socket: the pure-body test pins `build_body`, this
-    // one pins that what is actually sent is that body.
+    // 这个开关在套接字上依然生效：纯请求体测试锁定的是 `build_body`，
+    // 而这里锁定的是实际发送出去的正是那个请求体。
     let body = captured.body_json();
     assert_eq!(
         body["thinking"],
@@ -358,7 +356,7 @@ async fn a_200_with_empty_text_over_the_socket_is_an_empty_completion() {
             model_id,
             finish_reason,
         } => {
-            // The reply named no model, so the requested one must be substituted.
+            // 该应答没有指明模型，因此必须替换为所请求的模型。
             assert_eq!(model_id, "deepseek-v4.1-flash-1017");
             assert_eq!(finish_reason.as_deref(), Some("end_turn"));
         }
@@ -386,7 +384,7 @@ async fn a_malformed_200_body_is_a_bad_response_not_a_panic() {
 }
 
 // ---------------------------------------------------------------------------
-// Configuration and secrets
+// 配置与机密
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -448,8 +446,8 @@ async fn an_unusable_base_url_is_unavailable_not_a_panic() {
 #[tokio::test]
 async fn health_reports_configuration_without_touching_the_network() {
     install_api_key();
-    // Port 9 is a closed port: a network probe would hang or fail here, so a
-    // ready health proves the check is configuration-only.
+    // 端口 9 是关闭的端口：网络探测在这里会挂起或失败，因此一次就绪的
+    // health 检查即可证明该检查只依赖配置。
     let port = AnthropicMessagesPort::new("http://127.0.0.1:9", "deepseek-v4.1-flash-1017");
 
     let health = port.health().await;
@@ -465,8 +463,8 @@ async fn health_reports_configuration_without_touching_the_network() {
 
 #[tokio::test]
 async fn a_cancelled_call_is_reported_as_cancelled() {
-    // The server accepts and then stays silent (the shape of a hung model), so
-    // the cancellation is the only way out.
+    // 服务器接受连接后保持静默（这正是模型挂起时的形态），
+    // 因此取消是唯一的出路。
     install_api_key();
     let server = spawn_canned(1, |_| {
         thread::sleep(Duration::from_millis(750));

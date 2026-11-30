@@ -1,0 +1,79 @@
+perf-baseline — C1 baseline (release build)
+world: archetype=realistic_earth seed=1 beings=28 locations=14 regions=7 species=24
+versions: generator=2 dataset=1 content_hash=e8df3e69424eff84b7c3aed62bceba5fbfb6d85911f77eb5a5f8b33f703a9fe3
+state_hash tick 0: 71dfa0c835101374455395f910148dd8b6f276c6a3529c94bd2afc8f13a3506c
+state_hash final : 9582d49f9575450afc085cadab8d4fdf8e1f472f06d6678b88b819652ed5e61e
+
+tick (8640 samples, nearest-rank percentiles, no warmup)
+  total  84559.023 ms   mean    9.787   p50    9.589   p99   21.640   max   35.622   102.2 tick/s
+  kernel baseline (empty registry): mean 0.013 ms, p99 0.016 ms
+  first 100 ticks mean 0.368 ms, last 100 ticks mean 18.870 ms
+
+systems — one system per registry, same 8640 ticks from the same initial state
+  system              id stage            cadence      mean us       p99 us       events
+  NatureWorldSystem   18 DerivePhysical         1        19.24        55.10           10
+  ContactSystem        5 Sense                  1        82.72       149.30          800
+  MovementSystem       3 DecideLocal            1        13.45        15.50            0
+  CognitionSystem     15 DecideLocal            1        35.30        43.00            0
+  OccupationSystem    44 DecideLocal           24        15.50        27.40            0
+  AgingSystem         46 DecideLocal           24        14.65        22.80            0
+  NeedsSystem          2 ResolveDomains         1        22.25        46.80           28
+  ResourceSystem       4 ResolveDomains         6        15.54        27.90            0
+  AgricultureSystem    7 ResolveDomains        12        16.36        20.30            0
+  ProductionSystem     8 ResolveDomains        12        14.89        18.20            0
+  ConsumptionSystem    9 ResolveDomains         1        17.46        20.60            0
+  MarketSystem        10 ResolveDomains         1        16.13        16.80            0
+  PopulationSystem    11 ResolveDomains        24        13.77        17.20            0
+  FactionSystem       12 ResolveDomains        12        14.12        15.80            0
+  TechnologySystem    13 ResolveDomains        24        13.32        16.30            0
+  CivilizationStageSystem  14 ResolveDomains        24        14.73        15.90            0
+  TradeSystem         17 ResolveDomains         1        17.45        21.50            0
+  NatureLifeSystem    19 ResolveDomains        12        17.24        37.20           29
+  LawSystem           20 ResolveDomains         1         9.14        10.50            0
+  InformationSystem   21 ResolveDomains         1         8.83        10.80            0
+  LifeCycleSystem     22 ResolveDomains         1        13.75        34.00           18
+  UnderworldSystem    23 ResolveDomains         1        16.97        29.60           21
+  CultureSystem       24 ResolveDomains         1        16.04        22.40            2
+  ReligionSystem      25 ResolveDomains         1        17.51        38.10            2
+  CustomsSystem       26 ResolveDomains         1        18.06        22.50           14
+  SportsSystem        27 ResolveDomains         1        18.66        27.10           25
+  BureaucracySystem   28 ResolveDomains         1        19.10        31.70           30
+  DiplomacySystem     29 ResolveDomains         1        11.68        16.60            0
+  DynastySystem       30 ResolveDomains         1        13.63        16.70            0
+  WarSystem           31 ResolveDomains         1        14.36        16.50            0
+  MilitarySystem      32 ResolveDomains         1        11.73        15.70            0
+  ExplorationSystem   33 ResolveDomains         1         9.84        14.90            9
+  FrontierSystem      34 ResolveDomains         1        12.88        23.90           12
+  StageSystem         35 ResolveDomains         1        12.52        15.90            0
+  FateSystem          36 ResolveDomains         1        13.78        17.10            8
+  IndustrySystem      37 ResolveDomains         1        13.90        15.60            0
+  LandSystem          38 ResolveDomains        24        15.79        27.10            0
+  ConstructionSystem  39 ResolveDomains        12        15.09        17.40            0
+  ExtractionSystem    43 ResolveDomains        12        14.72        16.40            0
+  MaintenanceSystem   45 ResolveDomains        12        14.24        20.20            0
+  FarmingSystem       47 ResolveDomains        24        15.00        29.40            0
+  HusbandrySystem     48 ResolveDomains        24        14.10        17.30            0
+  LogisticsSystem     49 ResolveDomains        24        14.00        19.10            0
+  ReliefSystem        50 ResolveDomains        24         9.41        14.60            0
+  CalendarSystem       1 CommitFacts            1         9.31        12.40            9
+  NarrativeSystem      6 CommitFacts            1        29.88        54.70          200
+  ChronicleSystem     16 CommitFacts            1        31.54        46.70          200
+
+events: 56195 appended, per tick mean 6.50 p99 32 max 73; mutations 19691149
+snapshot: payload 7029491 bytes, container 7029546 bytes, hash 9582d49f9575450afc085cadab8d4fdf8e1f472f06d6678b88b819652ed5e61e (format v1, schema v21, postcard)
+memory: peak RSS not measured (run tests/performance/run-baseline.ps1)
+population: 28 alive at tick 0, 582 alive at tick 8640, 0 deaths
+
+budget (docs/10 §4) — reported, never enforced
+  tick p99: 21.640 ms measured vs 40.0 ms budget
+  stage                     budget ms measured p99    verdict
+  ValidateInputs                  2.0      not run          -
+  DerivePhysical                  5.0        0.035     within
+  Sense                          10.0        0.172     within
+  DecideLocal                    20.0        0.072     within
+  ApplyAcceptedProposals          5.0      not run          -
+  ResolveDomains                 30.0        1.071     within
+  CommitFacts                     5.0        0.030     within
+  BuildProjections               15.0      not run          -
+
+reproducible: true (1 run(s))

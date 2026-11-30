@@ -1,40 +1,40 @@
-//! Syncing the biosphere into the food economy.
+//! 把生物圈同步进食物经济。
 //!
-//! The one rule this module exists to enforce: **a sync writes an absolute target, never a
-//! delta.** A delta-based sync double-counts as soon as it runs twice — the second run adds the
-//! same production again — and the world's food stock inflates without anyone hunting or farming.
-//! An absolute target is idempotent by construction: running the sync once, twice or a hundred
-//! times on an unchanged world leaves the same stock.
+//! 本模块存在的唯一规则：**一次同步写入绝对目标，绝不写入
+//! 增量。** 基于增量的同步一旦运行两次就会重复计数——第二次运行又加上
+//! 同样的产量——于是世界的食物库存无需任何人狩猎或耕作便膨胀。
+//! 绝对目标按构造即幂等：在未变化的世界上运行一次、两次或一百次
+//! 同步都留下相同的库存。
 //!
-//! The target itself comes from three inputs: the location's capacity (how much food it can hold),
-//! the region's producer biomass (how alive the local ecosystem is) and the environmental output
-//! modifier (how degraded the region is). An endangered producer base contributes nothing, which
-//! is how a collapsing ecosystem stops feeding the settlement above it.
+//! 目标本身来自三个输入：location 的容量（它能容纳多少食物）、
+//! region 的生产者生物量（本地生态系统的活跃程度）以及环境产出
+//! 修正（region 的退化程度）。濒危的生产者基础不贡献任何东西，
+//! 这正是崩溃的生态系统停止供养其上方聚落的方式。
 
 use world_domain::{EntityId, Grams};
 
 use super::FULL_SCALE_BP;
 use super::ecology::TROPHIC_CARNIVORE;
 
-/// Biomass below which a species counts as endangered.
+/// 低于该生物量即视为濒危的物种阈值。
 pub const ENDANGERED_BIOMASS: Grams = Grams::new(100);
 
-/// The share of a location's capacity a healthy region keeps in food, in basis points.
+/// 健康 region 在食物中保留的 location 容量份额，以基点计。
 pub const SYNC_SHARE_BP: i32 = 2_500;
 
-/// The highest share of a location's capacity a sync may fill, in basis points.
+/// 一次同步可填充的 location 容量最高份额，以基点计。
 pub const MAX_SYNC_BP: i32 = 8_000;
 
-/// Returns `true` when a species has too little biomass left to support a harvest.
+/// 当物种剩余生物量过少、无法支撑采获时返回 `true`。
 #[must_use]
 pub fn is_endangered(biomass: Grams) -> bool {
     biomass < ENDANGERED_BIOMASS
 }
 
-/// The resource names a species contributes, as `[primary, secondary]`.
+/// 物种贡献的资源名，形如 `[primary, secondary]`。
 ///
-/// A carnivore yields hide and medicine; anything else yields meat and hide. The names are stable
-/// so a downstream list can be compared for duplicates, which is the whole point of the sync.
+/// 食肉动物产出 hide 与 medicine；其他任何生物产出 meat 与 hide。这些名称是稳定的，
+/// 因此下游列表可以按重复项比较，而这正是本次同步的全部目的。
 #[must_use]
 pub fn resource_names(species_name: &str, trophic_code: u8) -> [String; 2] {
     if trophic_code == TROPHIC_CARNIVORE {
@@ -47,10 +47,10 @@ pub fn resource_names(species_name: &str, trophic_code: u8) -> [String; 2] {
     }
 }
 
-/// The share of a location's capacity the biosphere currently supports, in basis points.
+/// 生物圈当前支撑的 location 容量份额，以基点计。
 ///
-/// A producer base at or below extinction contributes nothing; a rich base approaches
-/// [`MAX_SYNC_BP`]. The link is deliberately monotone: more biomass never means less food.
+/// 处于或低于灭绝线的生产者基础不贡献任何东西；丰饶的基础则趋近
+/// [`MAX_SYNC_BP`]。该联系刻意保持单调：更多生物量绝不意味着更少食物。
 #[must_use]
 pub fn sync_share_bp(producer_biomass: Grams, capacity: Grams) -> i32 {
     if capacity <= Grams::ZERO || producer_biomass <= Grams::ZERO {
@@ -71,10 +71,10 @@ pub fn sync_share_bp(producer_biomass: Grams, capacity: Grams) -> i32 {
     share.clamp(SYNC_SHARE_BP, MAX_SYNC_BP)
 }
 
-/// The absolute food stock a location should hold, given its ecosystem and environment.
+/// 给定其生态系统与环境时，location 应持有的绝对食物库存。
 ///
-/// The result is always within `0..=capacity`, so the value can be written straight into
-/// `Location::food_stock` without tripping the applier's bound check.
+/// 结果始终位于 `0..=capacity` 内，因此该值可直接写入
+/// `Location::food_stock` 而不触发 applier 的边界检查。
 #[must_use]
 pub fn target_stock(capacity: Grams, producer_biomass: Grams, output_bp: i32) -> Grams {
     if capacity <= Grams::ZERO {
@@ -95,29 +95,29 @@ pub fn target_stock(capacity: Grams, producer_biomass: Grams, output_bp: i32) ->
     Grams::new(scaled.clamp(0, capacity.get().max(0)))
 }
 
-/// The absolute stock after a sync, clamped to the location's capacity.
+/// 同步之后的绝对库存，钳制到 location 的容量。
 ///
-/// This is a pure function of the target, not of the current stock: that is what makes a repeated
-/// sync a no-op instead of an accumulation.
+/// 这是目标的纯函数，而非当前库存的函数：这正是让重复
+/// 同步成为空操作而非累加的原因。
 #[must_use]
 pub fn synced_stock(target: Grams, capacity: Grams) -> Grams {
     let upper = capacity.get().max(0);
     Grams::new(target.get().clamp(0, upper))
 }
 
-/// Returns `true` when a sync would change the stock, so the caller can skip a no-op write.
+/// 当同步会改变库存时返回 `true`，以便调用方跳过空操作写入。
 #[must_use]
 pub fn sync_needed(current: Grams, target: Grams, capacity: Grams) -> bool {
     synced_stock(target, capacity) != current
 }
 
-/// The output modifier, in basis points, a region keeps while it recovers from a disaster.
+/// region 在从灾难中恢复期间保留的产出修正，以基点计。
 pub const STRUCK_OUTPUT_BP: i32 = 5_000;
 
-/// The target stocks for a set of locations sharing one region's ecosystem.
+/// 共享同一 region 生态系统的这一组 location 的目标库存。
 ///
-/// Kept pure and explicit so the caller can plan every write before pushing any of them, which is
-/// required because a change set may carry at most one write per location.
+/// 保持纯粹且显式，以便调用方在推入任何写入之前计划每一处写入，
+/// 这是必需的，因为一个变更集对每个 location 至多携带一次写入。
 #[must_use]
 pub fn sync_targets_for_region(
     locations: &[EntityId],
@@ -173,7 +173,7 @@ mod tests {
         let twice = synced_stock(once, capacity);
         assert_eq!(once, twice, "the second sync must not add anything");
         assert_eq!(twice, target, "the sync lands exactly on its target");
-        // Declaring the same target from any starting stock converges to one value.
+        // 从任何起始库存声明同一目标都会收敛到同一值。
         for start in [0i64, 1, 500, 1_000] {
             assert_eq!(
                 synced_stock(target, capacity),
@@ -247,7 +247,7 @@ mod tests {
             resource_names("wolf", TROPHIC_CARNIVORE),
             ["wolfhide".to_string(), "wolfreagent".to_string()]
         );
-        // Two species never collide on their primary resource.
+        // 两个物种绝不会在其主要资源上冲突。
         assert_ne!(resource_names("grain", 0)[0], resource_names("wolf", 2)[0]);
     }
 
@@ -268,7 +268,7 @@ mod tests {
         assert_eq!(plan[0].0, locations[0]);
         assert_eq!(plan[1].0, locations[1]);
         assert_eq!(plan[2].0, locations[2]);
-        // Every location in one region gets the same absolute target.
+        // 同一 region 中的每个 location 得到相同的绝对目标。
         assert_eq!(plan[0].1, plan[1].1);
         assert_eq!(plan[1].1, plan[2].1);
         assert!(plan[0].1 > Grams::ZERO);

@@ -1,43 +1,33 @@
-//! Overflow- and rounding-defined integer helpers.
+//! 溢出与舍入行为都有明确定义的整数辅助函数。
 //!
-//! Fixed-point state is compared and persisted as integers, but unit conversion
-//! and scaling still need a division step: "this many metres at a ratio of
-//! `1/1000`", "`value * numerator / denominator`", and so on. Writing that as
-//! `value * numerator` first overflows `i64` for plausible values, and writing it
-//! as two divisions changes the rounding. The helpers here define the answer once:
+//! 定点状态以整数比较与持久化，但单位换算和缩放仍要除一步：“这么多米、比例 `1/1000`”、
+//! “`值 * 分子 / 分母`”等等。先写 `值 * 分子` 对合理取值就会溢出 `i64`，写成两次除法又
+//! 会改变舍入。这里的辅助函数把答案一次性定义清楚：
 //!
-//! * the product is formed in `i128` (`i64 * i64` always fits), so there is no
-//!   intermediate overflow;
-//! * the rounding mode is fixed and named per function — [`mul_div_floor`]
-//!   (toward `-∞`) or [`mul_div_round_half_even`] (nearest, ties to even, the same
-//!   mode as [`crate::quantise`]);
-//! * the result is range-checked, and the `saturating_*` variants clamp to
-//!   `i64::MIN`/`i64::MAX` instead of returning `None`.
+//! * 乘积累在 `i128` 里算（`i64 * i64` 必定装得下），所以没有中间溢出；
+//! * 舍入模式固定，且按函数命名 —— [`mul_div_floor`]（向 `-∞`）或
+//!   [`mul_div_round_half_even`]（就近、平局取偶，与 [`crate::quantise`] 同一模式）；
+//! * 结果做范围检查，`saturating_*` 系列则夹到 `i64::MIN`/`i64::MAX` 而不是返回 `None`。
 //!
-//! Division by zero is not representable: the divisor is a [`NonZeroI64`], so the
-//! compiler forces callers to decide what "divide by zero" means for them. These
-//! helpers never panic.
+//! 除以零不可表示：除数类型是 [`NonZeroI64`]，编译器因此逼调用方先想清楚“除以零”对它
+//! 意味着什么。这些辅助函数永不 panic。
 //!
-//! `std`'s `saturating_add`/`checked_mul`/… already define plain integer
-//! overflow and are not duplicated here; what this module adds is only the
-//! rounded, wide-intermediate ratio operation.
+//! `std` 的 `saturating_add`/`checked_mul`/… 已经定义了普通的整数溢出，这里不重复造；
+//! 本模块只补上“带舍入、宽中间量”的比例运算。
 //!
-//! This crate contains no unit or entity types — those belong to `world-domain`.
-//! These helpers are scale-agnostic: Q20 fixed-point units from
-//! [`crate::quantise`] are just `i64` here.
+//! 本 crate 不含任何单位或实体类型 —— 那些属于 `world-domain`。这些辅助函数与量纲无关：
+//! [`crate::quantise`] 产出的 Q20 定点单位，在这里就是普通的 `i64`。
 //!
-//! [`NonZeroI64`]: core::num::NonZeroI64
+//! [`NonZeroI64`]：core::num::NonZeroI64
 
 use core::num::NonZeroI64;
 
-/// Computes `(a * b) / divisor` rounded toward `-∞`, or `None` if the result does
-/// not fit in `i64`.
+/// 计算 `(a * b) / divisor`，向 `-∞` 舍入；结果装不下 `i64` 时返回 `None`。
 ///
-/// The intermediate product is exact (`i128`), so only the final value can be out
-/// of range. Rounding toward `-∞` means `-7 / 2 = -4`, unlike `/` which truncates
-/// toward zero and would give `-3`.
+/// 中间乘积是精确的（`i128`），所以只有最终值可能越界。向 `-∞` 舍入意味着 `-7 / 2 = -4`，
+/// 而 `/` 是向零截断、会给出 `-3`。
 ///
-/// # Examples
+/// # 示例
 ///
 /// ```
 /// # use core::num::NonZeroI64;
@@ -45,7 +35,7 @@ use core::num::NonZeroI64;
 /// let two = NonZeroI64::new(2).unwrap();
 /// assert_eq!(mul_div_floor(7, 1, two), Some(3));
 /// assert_eq!(mul_div_floor(-7, 1, two), Some(-4));
-/// // A product that would overflow i64 is still computed exactly.
+/// // 本来会溢出 i64 的乘积，仍然被精确算出。
 /// assert_eq!(mul_div_floor(i64::MAX, 2, NonZeroI64::new(2).unwrap()), Some(i64::MAX));
 /// assert_eq!(mul_div_floor(i64::MAX, 2, NonZeroI64::new(1).unwrap()), None);
 /// ```
@@ -55,21 +45,19 @@ pub fn mul_div_floor(a: i64, b: i64, divisor: NonZeroI64) -> Option<i64> {
     narrow(floor_quotient(product(a, b), divisor.get()))
 }
 
-/// Computes `(a * b) / divisor` rounded to nearest, ties to even, or `None` if
-/// the result does not fit in `i64`.
+/// 计算 `(a * b) / divisor`，就近舍入、平局取偶；结果装不下 `i64` 时返回 `None`。
 ///
-/// This is the integer counterpart of [`crate::quantise`]'s rounding mode, so a
-/// scaled value and a quantised one round the same way.
+/// 这是 [`crate::quantise`] 舍入模式的整数版，因此缩放过的值与量化过的值按同一规则舍入。
 ///
-/// # Examples
+/// # 示例
 ///
 /// ```
 /// # use core::num::NonZeroI64;
 /// # use world_math::mul_div_round_half_even;
 /// let two = NonZeroI64::new(2).unwrap();
-/// assert_eq!(mul_div_round_half_even(1, 1, two), Some(0)); // 0.5 ties to 0
-/// assert_eq!(mul_div_round_half_even(3, 1, two), Some(2)); // 1.5 ties to 2
-/// assert_eq!(mul_div_round_half_even(5, 1, two), Some(2)); // 2.5 ties to 2
+/// assert_eq!(mul_div_round_half_even(1, 1, two), Some(0)); // 0.5 平局取 0
+/// assert_eq!(mul_div_round_half_even(3, 1, two), Some(2)); // 1.5 平局取 2
+/// assert_eq!(mul_div_round_half_even(5, 1, two), Some(2)); // 2.5 平局取 2
 /// assert_eq!(mul_div_round_half_even(-3, 1, two), Some(-2));
 /// ```
 #[inline]
@@ -78,10 +66,9 @@ pub fn mul_div_round_half_even(a: i64, b: i64, divisor: NonZeroI64) -> Option<i6
     narrow(round_half_even_quotient(product(a, b), divisor.get()))
 }
 
-/// [`mul_div_floor`] with saturation: clamps to `i64::MIN`/`i64::MAX` instead of
-/// returning `None`.
+/// 带饱和的 [`mul_div_floor`]：夹到 `i64::MIN`/`i64::MAX`，而不是返回 `None`。
 ///
-/// # Examples
+/// # 示例
 ///
 /// ```
 /// # use core::num::NonZeroI64;
@@ -101,21 +88,21 @@ pub fn saturating_mul_div_floor(a: i64, b: i64, divisor: NonZeroI64) -> i64 {
     saturate(floor_quotient(product(a, b), divisor.get()))
 }
 
-/// [`mul_div_round_half_even`] with saturation: clamps to `i64::MIN`/`i64::MAX`
-/// instead of returning `None`.
+/// 带饱和的 [`mul_div_round_half_even`]：夹到 `i64::MIN`/`i64::MAX`，
+/// 而不是返回 `None`。
 #[inline]
 #[must_use]
 pub fn saturating_mul_div_round_half_even(a: i64, b: i64, divisor: NonZeroI64) -> i64 {
     saturate(round_half_even_quotient(product(a, b), divisor.get()))
 }
 
-/// Exact `i64 * i64` product in `i128`.
+/// 在 `i128` 里精确计算 `i64 * i64` 的乘积。
 #[inline]
 fn product(a: i64, b: i64) -> i128 {
     i128::from(a) * i128::from(b)
 }
 
-/// Quotient rounded toward `-∞`, computed in `i128`.
+/// 在 `i128` 里计算向 `-∞` 舍入的商。
 #[inline]
 fn floor_quotient(numerator: i128, divisor: i64) -> i128 {
     let divisor = i128::from(divisor);
@@ -128,11 +115,11 @@ fn floor_quotient(numerator: i128, divisor: i64) -> i128 {
     }
 }
 
-/// Quotient rounded to nearest, ties to even, computed in `i128`.
+/// 在 `i128` 里计算就近舍入、平局取偶的商。
 #[inline]
 fn round_half_even_quotient(numerator: i128, divisor: i64) -> i128 {
     let divisor = i128::from(divisor);
-    // Normalise the sign onto the numerator so the remainder is non-negative.
+    // 把符号统一到分子上，使余数非负。
     let (numerator, divisor) = if divisor < 0 {
         (-numerator, -divisor)
     } else {
@@ -140,8 +127,8 @@ fn round_half_even_quotient(numerator: i128, divisor: i64) -> i128 {
     };
     let floor = numerator.div_euclid(divisor);
     let remainder = numerator - floor * divisor; // 0 <= remainder < divisor
-    // Compare 2*remainder with divisor without doubling into overflow territory.
-    // divisor <= 2^63 and remainder < divisor, so 2*remainder fits in i128 easily.
+    // 比较 2*余数与除数，但不要翻倍到会溢出的量级。
+    // 除数 <= 2^63、余数 < 除数，所以 2*余数在 i128 里轻轻松松。
     match (remainder * 2).cmp(&divisor) {
         core::cmp::Ordering::Less => floor,
         core::cmp::Ordering::Greater => floor + 1,
@@ -155,13 +142,13 @@ fn round_half_even_quotient(numerator: i128, divisor: i64) -> i128 {
     }
 }
 
-/// Narrows to `i64`, returning `None` when out of range.
+/// 收窄到 `i64`，越界时返回 `None`。
 #[inline]
 fn narrow(value: i128) -> Option<i64> {
     i64::try_from(value).ok()
 }
 
-/// Narrows to `i64`, clamping when out of range.
+/// 收窄到 `i64`，越界时夹取。
 #[inline]
 fn saturate(value: i128) -> i64 {
     if value < i128::from(i64::MIN) {
@@ -206,11 +193,11 @@ mod tests {
                 "negative {numerator}/2"
             );
         }
-        // Non-tie values round to nearest.
+        // 非平局值就近舍入。
         assert_eq!(mul_div_round_half_even(1, 1, divisor(3)), Some(0));
         assert_eq!(mul_div_round_half_even(2, 1, divisor(3)), Some(1));
         assert_eq!(mul_div_round_half_even(-2, 1, divisor(3)), Some(-1));
-        // A negative divisor must not change the answer.
+        // 负除数不得改变答案。
         assert_eq!(
             mul_div_round_half_even(3, 1, divisor(-2)),
             mul_div_round_half_even(-3, 1, divisor(2))
@@ -261,7 +248,7 @@ mod tests {
             saturating_mul_div_round_half_even(i64::MAX, 2, divisor(1)),
             i64::MAX
         );
-        // Saturation is a pure clamp: an in-range result is untouched.
+        // 饱和就是纯夹取：范围内的结果原样不动。
         assert_eq!(saturating_mul_div_floor(100, 3, divisor(4)), 75);
         assert_eq!(saturating_mul_div_round_half_even(100, 3, divisor(4)), 75);
     }
@@ -289,8 +276,8 @@ mod tests {
 
     #[test]
     fn half_even_result_is_never_further_than_half_a_step() {
-        // Property: |round(n/d) * d - n| <= d/2, i.e. the rounded result is within
-        // half a divisor of the exact quotient, in both directions.
+        // 性质：|round(n/d) * d - n| <= d/2，即舍入结果与精确商的距离在正反两个方向都
+        // 不超过半个除数。
         for numerator in -50i64..=50 {
             for d in 1i64..=9 {
                 let rounded = mul_div_round_half_even(numerator, 1, divisor(d)).unwrap();

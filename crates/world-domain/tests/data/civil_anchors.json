@@ -1,0 +1,790 @@
+{
+  "epoch": "1978-01-01",
+  "reference": "Python 3 datetime.date (proleptic Gregorian)",
+  "rows": [
+    {
+      "date": "1978-01-01",
+      "days": 0,
+      "weekday": 7,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "1978-12-31",
+      "days": 364,
+      "weekday": 7,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "1979-01-01",
+      "days": 365,
+      "weekday": 1,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "1979-12-31",
+      "days": 729,
+      "weekday": 1,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "1980-01-01",
+      "days": 730,
+      "weekday": 2,
+      "day_of_year": 1,
+      "leap": true
+    },
+    {
+      "date": "1980-12-31",
+      "days": 1095,
+      "weekday": 3,
+      "day_of_year": 366,
+      "leap": true
+    },
+    {
+      "date": "1980-02-29",
+      "days": 789,
+      "weekday": 5,
+      "day_of_year": 60,
+      "leap": true
+    },
+    {
+      "date": "1981-01-01",
+      "days": 1096,
+      "weekday": 4,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "1981-12-31",
+      "days": 1460,
+      "weekday": 4,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "1982-01-01",
+      "days": 1461,
+      "weekday": 5,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "1982-12-31",
+      "days": 1825,
+      "weekday": 5,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "1983-01-01",
+      "days": 1826,
+      "weekday": 6,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "1983-12-31",
+      "days": 2190,
+      "weekday": 6,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "1984-01-01",
+      "days": 2191,
+      "weekday": 7,
+      "day_of_year": 1,
+      "leap": true
+    },
+    {
+      "date": "1984-12-31",
+      "days": 2556,
+      "weekday": 1,
+      "day_of_year": 366,
+      "leap": true
+    },
+    {
+      "date": "1984-02-29",
+      "days": 2250,
+      "weekday": 3,
+      "day_of_year": 60,
+      "leap": true
+    },
+    {
+      "date": "1985-01-01",
+      "days": 2557,
+      "weekday": 2,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "1985-12-31",
+      "days": 2921,
+      "weekday": 2,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "1986-01-01",
+      "days": 2922,
+      "weekday": 3,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "1986-12-31",
+      "days": 3286,
+      "weekday": 3,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "1987-01-01",
+      "days": 3287,
+      "weekday": 4,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "1987-12-31",
+      "days": 3651,
+      "weekday": 4,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "1988-01-01",
+      "days": 3652,
+      "weekday": 5,
+      "day_of_year": 1,
+      "leap": true
+    },
+    {
+      "date": "1988-12-31",
+      "days": 4017,
+      "weekday": 6,
+      "day_of_year": 366,
+      "leap": true
+    },
+    {
+      "date": "1988-02-29",
+      "days": 3711,
+      "weekday": 1,
+      "day_of_year": 60,
+      "leap": true
+    },
+    {
+      "date": "1989-01-01",
+      "days": 4018,
+      "weekday": 7,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "1989-12-31",
+      "days": 4382,
+      "weekday": 7,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "1990-01-01",
+      "days": 4383,
+      "weekday": 1,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "1990-12-31",
+      "days": 4747,
+      "weekday": 1,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "1991-01-01",
+      "days": 4748,
+      "weekday": 2,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "1991-12-31",
+      "days": 5112,
+      "weekday": 2,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "1992-01-01",
+      "days": 5113,
+      "weekday": 3,
+      "day_of_year": 1,
+      "leap": true
+    },
+    {
+      "date": "1992-12-31",
+      "days": 5478,
+      "weekday": 4,
+      "day_of_year": 366,
+      "leap": true
+    },
+    {
+      "date": "1992-02-29",
+      "days": 5172,
+      "weekday": 6,
+      "day_of_year": 60,
+      "leap": true
+    },
+    {
+      "date": "1993-01-01",
+      "days": 5479,
+      "weekday": 5,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "1993-12-31",
+      "days": 5843,
+      "weekday": 5,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "1994-01-01",
+      "days": 5844,
+      "weekday": 6,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "1994-12-31",
+      "days": 6208,
+      "weekday": 6,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "1995-01-01",
+      "days": 6209,
+      "weekday": 7,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "1995-12-31",
+      "days": 6573,
+      "weekday": 7,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "1996-01-01",
+      "days": 6574,
+      "weekday": 1,
+      "day_of_year": 1,
+      "leap": true
+    },
+    {
+      "date": "1996-12-31",
+      "days": 6939,
+      "weekday": 2,
+      "day_of_year": 366,
+      "leap": true
+    },
+    {
+      "date": "1996-02-29",
+      "days": 6633,
+      "weekday": 4,
+      "day_of_year": 60,
+      "leap": true
+    },
+    {
+      "date": "1997-01-01",
+      "days": 6940,
+      "weekday": 3,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "1997-12-31",
+      "days": 7304,
+      "weekday": 3,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "1998-01-01",
+      "days": 7305,
+      "weekday": 4,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "1998-12-31",
+      "days": 7669,
+      "weekday": 4,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "1999-01-01",
+      "days": 7670,
+      "weekday": 5,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "1999-12-31",
+      "days": 8034,
+      "weekday": 5,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "2000-01-01",
+      "days": 8035,
+      "weekday": 6,
+      "day_of_year": 1,
+      "leap": true
+    },
+    {
+      "date": "2000-12-31",
+      "days": 8400,
+      "weekday": 7,
+      "day_of_year": 366,
+      "leap": true
+    },
+    {
+      "date": "2000-02-29",
+      "days": 8094,
+      "weekday": 2,
+      "day_of_year": 60,
+      "leap": true
+    },
+    {
+      "date": "2001-01-01",
+      "days": 8401,
+      "weekday": 1,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "2001-12-31",
+      "days": 8765,
+      "weekday": 1,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "2002-01-01",
+      "days": 8766,
+      "weekday": 2,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "2002-12-31",
+      "days": 9130,
+      "weekday": 2,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "2003-01-01",
+      "days": 9131,
+      "weekday": 3,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "2003-12-31",
+      "days": 9495,
+      "weekday": 3,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "2004-01-01",
+      "days": 9496,
+      "weekday": 4,
+      "day_of_year": 1,
+      "leap": true
+    },
+    {
+      "date": "2004-12-31",
+      "days": 9861,
+      "weekday": 5,
+      "day_of_year": 366,
+      "leap": true
+    },
+    {
+      "date": "2004-02-29",
+      "days": 9555,
+      "weekday": 7,
+      "day_of_year": 60,
+      "leap": true
+    },
+    {
+      "date": "2005-01-01",
+      "days": 9862,
+      "weekday": 6,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "2005-12-31",
+      "days": 10226,
+      "weekday": 6,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "2006-01-01",
+      "days": 10227,
+      "weekday": 7,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "2006-12-31",
+      "days": 10591,
+      "weekday": 7,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "2007-01-01",
+      "days": 10592,
+      "weekday": 1,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "2007-12-31",
+      "days": 10956,
+      "weekday": 1,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "2008-01-01",
+      "days": 10957,
+      "weekday": 2,
+      "day_of_year": 1,
+      "leap": true
+    },
+    {
+      "date": "2008-12-31",
+      "days": 11322,
+      "weekday": 3,
+      "day_of_year": 366,
+      "leap": true
+    },
+    {
+      "date": "2008-02-29",
+      "days": 11016,
+      "weekday": 5,
+      "day_of_year": 60,
+      "leap": true
+    },
+    {
+      "date": "2009-01-01",
+      "days": 11323,
+      "weekday": 4,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "2009-12-31",
+      "days": 11687,
+      "weekday": 4,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "2010-01-01",
+      "days": 11688,
+      "weekday": 5,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "2010-12-31",
+      "days": 12052,
+      "weekday": 5,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "2011-01-01",
+      "days": 12053,
+      "weekday": 6,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "2011-12-31",
+      "days": 12417,
+      "weekday": 6,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "2012-01-01",
+      "days": 12418,
+      "weekday": 7,
+      "day_of_year": 1,
+      "leap": true
+    },
+    {
+      "date": "2012-12-31",
+      "days": 12783,
+      "weekday": 1,
+      "day_of_year": 366,
+      "leap": true
+    },
+    {
+      "date": "2012-02-29",
+      "days": 12477,
+      "weekday": 3,
+      "day_of_year": 60,
+      "leap": true
+    },
+    {
+      "date": "2013-01-01",
+      "days": 12784,
+      "weekday": 2,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "2013-12-31",
+      "days": 13148,
+      "weekday": 2,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "2014-01-01",
+      "days": 13149,
+      "weekday": 3,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "2014-12-31",
+      "days": 13513,
+      "weekday": 3,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "2015-01-01",
+      "days": 13514,
+      "weekday": 4,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "2015-12-31",
+      "days": 13878,
+      "weekday": 4,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "2016-01-01",
+      "days": 13879,
+      "weekday": 5,
+      "day_of_year": 1,
+      "leap": true
+    },
+    {
+      "date": "2016-12-31",
+      "days": 14244,
+      "weekday": 6,
+      "day_of_year": 366,
+      "leap": true
+    },
+    {
+      "date": "2016-02-29",
+      "days": 13938,
+      "weekday": 1,
+      "day_of_year": 60,
+      "leap": true
+    },
+    {
+      "date": "2017-01-01",
+      "days": 14245,
+      "weekday": 7,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "2017-12-31",
+      "days": 14609,
+      "weekday": 7,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "2018-01-01",
+      "days": 14610,
+      "weekday": 1,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "2018-12-31",
+      "days": 14974,
+      "weekday": 1,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "2019-01-01",
+      "days": 14975,
+      "weekday": 2,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "2019-12-31",
+      "days": 15339,
+      "weekday": 2,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "2020-01-01",
+      "days": 15340,
+      "weekday": 3,
+      "day_of_year": 1,
+      "leap": true
+    },
+    {
+      "date": "2020-12-31",
+      "days": 15705,
+      "weekday": 4,
+      "day_of_year": 366,
+      "leap": true
+    },
+    {
+      "date": "2020-02-29",
+      "days": 15399,
+      "weekday": 6,
+      "day_of_year": 60,
+      "leap": true
+    },
+    {
+      "date": "2021-01-01",
+      "days": 15706,
+      "weekday": 5,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "2021-12-31",
+      "days": 16070,
+      "weekday": 5,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "2022-01-01",
+      "days": 16071,
+      "weekday": 6,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "2022-12-31",
+      "days": 16435,
+      "weekday": 6,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "2023-01-01",
+      "days": 16436,
+      "weekday": 7,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "2023-12-31",
+      "days": 16800,
+      "weekday": 7,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "2024-01-01",
+      "days": 16801,
+      "weekday": 1,
+      "day_of_year": 1,
+      "leap": true
+    },
+    {
+      "date": "2024-12-31",
+      "days": 17166,
+      "weekday": 2,
+      "day_of_year": 366,
+      "leap": true
+    },
+    {
+      "date": "2024-02-29",
+      "days": 16860,
+      "weekday": 4,
+      "day_of_year": 60,
+      "leap": true
+    },
+    {
+      "date": "2025-01-01",
+      "days": 17167,
+      "weekday": 3,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "2025-12-31",
+      "days": 17531,
+      "weekday": 3,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "2026-01-01",
+      "days": 17532,
+      "weekday": 4,
+      "day_of_year": 1,
+      "leap": false
+    },
+    {
+      "date": "2026-12-31",
+      "days": 17896,
+      "weekday": 4,
+      "day_of_year": 365,
+      "leap": false
+    },
+    {
+      "date": "2100-02-28",
+      "days": 44618,
+      "weekday": 7,
+      "day_of_year": 59,
+      "leap": false
+    },
+    {
+      "date": "2100-03-01",
+      "days": 44619,
+      "weekday": 1,
+      "day_of_year": 60,
+      "leap": false
+    }
+  ]
+}

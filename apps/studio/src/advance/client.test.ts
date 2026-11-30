@@ -1,17 +1,17 @@
 /**
- * Transport tests for the advance client.
+ * advance 客户端的传输测试。
  *
- * Three things are load-bearing and all three are asserted against `invoke` itself:
+ * 三件事是承重的，且三件都直接针对 `invoke` 本身断言：
  *
- *   * the arguments are `world_id` and `ticks`, snake_case, because the host command carries
- *     `rename_all = "snake_case"` — a camel-case key arrives as a missing argument;
- *   * a report is only displayed if its own numbers are possible: the clock did not run backwards,
- *     the call did not run more ticks than it accepts, and both ticks survived JSON exactly;
- *   * an impossible tick count is refused *before* the round trip, so the world is not advanced by
- *     a call whose answer the client would then reject.
+ *   * 参数是 `world_id` 与 `ticks`，snake_case，因为宿主命令带
+ *     `rename_all = "snake_case"`——驼峰键会以参数缺失的形式到达；
+ *   * 只有报告自身的数字自洽才展示它：时钟没有倒走，
+ *     调用没有跑超过它接受的 tick 数，且两个 tick 值都精确通过了 JSON；
+ *   * 不可能的 tick 数在往返*之前*就被拒绝，所以世界不会被
+ *     一次客户端随后会拒绝其结果的操作推进。
  *
- * The last one is why the range check lives in the client as well as the host: a request the
- * client is about to refuse must never reach a command that writes.
+ * 最后一条正是范围检查既在客户端、也在宿主的原因：客户端
+ * 即将拒绝的请求，绝不能到达会写入的命令。
  */
 import { invoke } from '@tauri-apps/api/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -64,7 +64,7 @@ describe('advance client / the wire shape', () => {
     await createTauriAdvanceClient().advance(null, 10);
 
     // `Option<String>` with a present-but-null value is a decode error, and a blank string would
-    // read as a real id — so the key must be absent. `ticks` has no such escape hatch.
+    // 读成真实 id——所以该键必须缺席。`ticks` 没有这样的逃生口。
     expect(invokeMock).toHaveBeenCalledWith(ADVANCE_WORLD_COMMAND, { ticks: 10 });
     const [, payload] = invokeMock.mock.calls[0] ?? [];
     expect(Object.keys(payload as Record<string, unknown>)).toEqual(['ticks']);
@@ -73,8 +73,8 @@ describe('advance client / the wire shape', () => {
   it('refuses a tick count outside 1..=max before invoking', async () => {
     const client = createTauriAdvanceClient();
 
-    // Each of these is a request the host would refuse with INVALID_ARGUMENT. Refusing it here
-    // means the write command is never called at all.
+    // 其中每一个都是宿主会用 INVALID_ARGUMENT 拒绝的请求。在这里拒绝它
+    // 意味着写命令根本不会被调用。
     await expect(client.advance(ADVANCE_WORLD_ID, 0)).rejects.toBeInstanceOf(AdvanceRequestError);
     await expect(
       client.advance(ADVANCE_WORLD_ID, ADVANCE_MAX_TICKS + 1),
@@ -127,8 +127,8 @@ describe('advance client / the report must be possible', () => {
   });
 
   it('refuses a tick string that a JSON number cannot hold exactly', () => {
-    // 2^53 + 1 is representable as a u64 but not as a JavaScript number: parsing it would silently
-    // round to 2^53 and print a tick the world never stood at.
+    // 2^53 + 1 可以作为 u64 表示，但不是 JavaScript 数字：解析它会让它
+    // 静默舍入到 2^53，并打印一个世界从未停留过的 tick。
     expect(() =>
       parseAdvanceReport(advanceReport({ from_tick: '0', to_tick: '9007199254740993' })),
     ).toThrow(/not exactly representable/);
@@ -153,7 +153,7 @@ describe('advance client / the report must be possible', () => {
   });
 
   it('accepts a complete advance, a one-tick advance and a deadline-truncated one alike', () => {
-    // All three are successes; only the third describes less work than was asked for.
+    // 三个都是成功；只有第三个描述的工作量少于请求的。
     expect(ticksRun(parseAdvanceReport(advanceReport()))).toBe(100);
     expect(ticksRun(parseAdvanceReport(advanceReportOneTick()))).toBe(1);
     expect(ticksRun(parseAdvanceReport(advanceReportPartial()))).toBe(61);

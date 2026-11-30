@@ -1,102 +1,102 @@
-//! The narrative archive: the oldest durable events, moved out of the live log but never lost.
+//! 叙事档案：最古老且持久的事件被移出实时日志，但从不丢失。
 //!
-//! # Why an archive exists (OPEN-25)
+//! # 为什么需要档案（OPEN-25）
 //!
-//! The narrative log is append-only and, before this module, unbounded in the durable kinds: a
-//! measured run kept 6,139 durable events at 10,000 ticks / 200 beings and the count grew with
-//! the clock. Dropping those events would delete history the world can still be asked about, and
-//! picking a discard cap would mean inventing a policy nobody has measured. The decided policy is
-//! therefore not "keep fewer" but "keep the same events somewhere cheaper": the oldest durable
-//! prefix moves into this file, the state records how far it got (`ArchivedThrough` in the
-//! kernel's `Narrative`), and replay verifies the file instead of skipping it.
+//! 叙事日志只追加，且在本模块出现之前，其持久类别没有上限：一次实测运行
+//! 在 10,000 tick / 200 个 being 下保留了 6,139 条持久事件，数量还随时钟
+//! 增长。丢弃这些事件会删掉世界仍可被追问的历史；而
+//! 定义一个丢弃上限，又意味着发明一条没人测量过的策略。因此定下的策略
+//! 不是「少保留」，而是「把同样的事件存到更便宜的地方」：最古老的持久
+//! 前缀搬进本文件，状态记录它推进到哪（内核 `Narrative` 中的
+//! `ArchivedThrough`），回放则校验该文件而不是跳过它。
 //!
-//! # Reading it back (JOB-0090)
+//! # 读回归档（JOB-0090）
 //!
-//! Until JOB-0090 the archive could only be read whole (`ArchiveFile::read_all`), which made it
-//! write-only in practice: the projection's `event_feed` stops at the first event still in memory,
-//! so a world's oldest history was unreachable even though it was on disk. Two things changed:
+//! 在 JOB-0090 之前，档案只能整体读取（`ArchiveFile::read_all`），实际等同于只写：
+//! 投影的 `event_feed` 到第一条仍在内存中的事件就停下，于是世界最古老的历史即使存在磁盘上也访问不到。改了两处：
 //!
-//! * a record now carries the identity triple (actor, subject, place), so an archived event can be
-//!   rendered as a row exactly like a live one (before, a row would have lost who did what to whom);
-//! * a block index (`narrative-archive.idx`, 20 bytes per 256 records) records where every block
-//!   starts, so `ArchiveFile::page_before` reads only the blocks a page can actually come from.
 //!
-//! The index is derived data, never a second source of truth: if it is missing, stale or
-//! inconsistent with the archive header it is rebuilt by one scan of the file, and every read still
-//! goes through the archive's own bytes. Deleting the `.idx` file costs one scan, never correctness.
+//! * 记录现在携带身份三元组（actor、subject、place），所以归档事件可以像实时事件一样
+//!   渲染成一行（此前这样一行会丢掉谁对谁做了什么）；
+//! * 块索引（`narrative-archive.idx`，每 256 条记录 20 字节）记录每个块
+//!   从哪里开始，于是 `ArchiveFile::page_before` 只读取一页真正可能命中的块。
 //!
-//! # File layout (fixed, little-endian, length-prefixed)
+//! 索引是派生数据，绝不是第二个事实源：它缺失、过期或
+//! 与档案头不一致时，就靠对文件的一次扫描重建，而每次读取仍
+//! 走档案自身的字节。删除 `.idx` 文件只付出一次扫描，绝不影响正确性。
+//!
+//! # 文件布局（固定、小端、带长度前缀）
 //!
 //! ```text
-//!     header (70 bytes, rewritten in place after every append)
+//!     header（70 字节，每次追加后原地重写）
 //!       magic         8   b"WCARCH01"
 //!       format        u16 2
-//!       world_id     16   raw bytes of the world the archive belongs to
-//!       through       u32  sequence of the last archived event (meaningful only when records > 0)
-//!       records       u64  number of archived records (0 = nothing archived yet)
-//!       digest       32   blake3 chain over every record, in file order
-//!     record (repeated, in ascending (tick, sequence) order)
+//!       world_id     16   本档案所属世界的原始字节
+//!       through       u32  最后一条已归档事件的 sequence（仅当 records > 0 时有意义）
+//!       records       u64  已归档记录数（0 = 尚未归档任何内容）
+//!       digest       32   按文件顺序覆盖每条记录的 blake3 链
+//!     record（重复，按 (tick, sequence) 升序）
 //!       sequence      u32
 //!       tick          u64
-//!       kind_len      u32  then kind_len bytes of UTF-8 kind
-//!       actor_tag     u8   0 = user, 1 = system, 2 = entity
-//!       actor_value        u16 for system, u128 (16 bytes LE) for entity, nothing for user
-//!       subject       16   raw `EntityId::raw()`, little-endian
-//!       place_flag    u8   0 = the event names no place, 1 = the next 16 bytes are the place id
-//!       place         16   only when place_flag is 1
-//!       payload_len   u32  then payload_len raw bytes
+//!       kind_len      u32  后跟 kind_len 字节的 UTF-8 kind
+//!       actor_tag     u8   0 = user，1 = system，2 = entity
+//!       actor_value       系统为 u16，实体为 u128（16 字节小端），用户无
+//!       subject       16   原始 `EntityId::raw()`，小端
+//!       place_flag    u8   0 = 事件不含地点，1 = 接下来 16 字节是地点 id
+//!       place         16   仅当 place_flag 为 1
+//!       payload_len   u32  后跟 payload_len 个原始字节
 //! ```
 //!
-//! Index file (`narrative-archive.idx`, beside the archive):
+//! 索引文件（`narrative-archive.idx`，位于档案旁边）：
 //!
 //! ```text
-//!     header (38 bytes)
+//!     header（38 字节）
 //!       magic         8   b"WCARCHIX"
 //!       version       u16 1
 //!       world_id     16
 //!       block_records u32 256
-//!       blocks        u64 number of entries that follow
-//!     entry (repeated, one per block, ascending)
-//!       first_sequence u32 sequence of the block's first record
-//!       first_tick     u64 tick of the block's first record
-//!       offset         u64 byte offset of the block's first record in the archive
+//!       blocks        u64 后续条目数
+//!     entry（重复，每块一条，升序）
+//!       first_sequence u32 块内第一条记录的 sequence
+//!       first_tick     u64 块内第一条记录的 tick
+//!       offset         u64 块内第一条记录在档案中的字节偏移
 //! ```
 //!
-//! Binary rather than JSON for three reasons that are all verifiable: this crate has no
-//! `serde_json` dependency, a canonical byte layout has no whitespace to argue about, and the
-//! chain is computed over exactly the bytes on disk — a "did the file change" question answered
-//! by a digest over the same bytes that were written.
+//! 用二进制而非 JSON，理由有三，且都可验证：本 crate 没有
+//! `serde_json` 依赖；规范的字节布局没有空白可以争；而且链恰好是对
+//! 磁盘上那批字节计算的——「文件是否被改过」这个问题，由对写下去的那批
+//! 字节做摘要来回答。
 //!
-//! The header is fixed-size on purpose: appending a batch means writing the records at the end
-//! and then overwriting the first `HEADER_LEN` bytes. There is no rewrite of the whole file, so
-//! the cost of an append is the size of the batch, not the size of the archive.
+//! 头部刻意定为定长：追加一批就是把记录写到末尾，
+//! 再覆写开头 `HEADER_LEN` 个字节。不需要重写整个文件，所以
+//! 一次追加的代价是这批的大小，而不是整份档案的大小。
 //!
-//! # Format version 2, and why version 1 is refused rather than guessed
+//! # 格式版本 2，以及为什么拒绝版本 1 而不是猜测
 //!
-//! Version 1 records carried no identity, so an archived row could only say "something of kind X
-//! happened at tick T". Version 2 stores the triple. There is no migration: a version-1 file is
-//! `ArchiveError::UnsupportedFormat`. This mirrors the save index's rule for snapshot layouts —
-//! a layout change is a version change and old bytes are refused, never reinterpreted — and the
-//! repository has no user-facing version-1 archive: the only ones on disk are development
-//! artifacts under `.tmp/`, which are regenerated on demand. Guessing an identity for old records
-//! (actor "unknown", place none) would put a permanent lie in the world's history, which is the
-//! one thing an archive must not do.
+//! 版本 1 的记录不带身份，所以归档的一行只能说「在 tick T 发生了 kind X 的
+//! 某事」。版本 2 存三元组。没有迁移：版本 1 的文件就是
+//! `ArchiveError::UnsupportedFormat`。这与保存索引对快照布局的规则一致——
+//! 布局改变即版本改变，旧字节一律拒绝、绝不重新解释——而
+//! 仓库里也没有面向用户的版本 1 档案：磁盘上仅有的都是 `.tmp/` 下的开发
+//! 产物，按需重新生成。为旧记录猜一个身份
+//! （actor「unknown」、place 无）会把一句永久的谎话写进世界的历史，而这正是
+//! 档案绝不能做的一件事。
 //!
-//! # The chain
+//! # 哈希链
 //!
-//! Each record is hashed into a running chain: `digest[i] = blake3(digest[i-1] || record[i])`,
-//! starting from 32 zero bytes (`chain_step`). The state carries the final value, so it commits
-//! to every archived byte: any flipped byte, dropped record, reordering or truncation changes the
-//! value the state claims and `verify` refuses it. This is the same shape as the save index's
-//! content addressing, applied to a growing file instead of a fixed snapshot.
+//! 每条记录都并入一条滚动链：`digest[i] = blake3(digest[i-1] || record[i])`，
+//! 从 32 个零字节开始（`chain_step`）。状态持有最终值，因此它对归档的每个字节
+//! 做出承诺：任何一个翻转的字节、丢弃的记录、重排或截断，都会改变
+//! 状态所声称的值，`verify` 便会拒绝它。这与保存索引的
+//! 内容寻址是同一种形状，只是用在增长的文件上，而非固定快照。
 //!
-//! # What this module does not do
+//! # 本模块不做什么
 //!
-//! It does not decide *what* to archive (that is `world_sim::retention::plan_archive`), and it
-//! does not mutate a state. It is the byte owner: encode, append, read back, page, verify. The
-//! caller writes the file first and only then commits the watermark into the state, because a
-//! state that claims a digest the file does not contain is a world whose history cannot be
-//! replayed — the one failure mode this module exists to make impossible to reach accidentally.
+//! 它不决定*归档什么*（那由 `world_sim::retention::plan_archive` 负责），也不改动状态。
+//! 它是字节的拥有者：编码、追加、读回、分页、校验。调用方先写文件，
+//! 然后才把水位提交进状态；因为一个声称了文件并不包含的摘要的状态，
+//! 就是一段历史无法回放的世界——而这个模块存在的意义，
+//! 正是让这种失败模式不可能被意外触及。
 
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -106,59 +106,73 @@ use world_domain::{
     CausedBy, CommandId, EntityId, EventActor, EventId, ProposalId, SystemId, WorldId,
 };
 
-/// Name of the archive file inside one world directory.
+/// 一个世界目录里档案文件的文件名。
 ///
-/// This is the only place in the workspace where this name is written down; callers take
-/// `crate::WorldPaths::archive` instead. See the crate's layout module for why a second literal
-/// is the defect the boundary checker exists to find.
+/// 这是整个工作区里唯一写下这个文件名的地方；调用方改用
+/// `crate::WorldPaths::archive`。至于为什么第二处字面量正是边界检查器要
+/// 找的缺陷，见本 crate 的布局模块。
 pub const ARCHIVE_FILE: &str = "narrative-archive.bin";
 
-/// Name of the block index beside the archive.
+/// 档案旁边块索引的文件名。
 ///
-/// Like `ARCHIVE_FILE`, this literal lives here only; callers take `crate::WorldPaths::archive_index`.
+/// 与 `ARCHIVE_FILE` 一样，这个字面量只在这里出现；调用方改用 `crate::WorldPaths::archive_index`。
 pub const INDEX_FILE: &str = "narrative-archive.idx";
 
-/// Magic bytes at the head of the file.
+/// 文件头部的魔数字节。
 pub const MAGIC: [u8; 8] = *b"WCARCH01";
 
-/// Format version of the header and record layout.
+/// 头部与记录布局的格式版本。
 ///
-/// Version 2（JOB-0090）给每条记录加上了身份三元组（actor / subject / place）。
+/// 版本 2（JOB-0090）给每条记录加上了身份三元组（actor / subject / place）。
 /// Version 3（R5a）又给每条记录加上了 `caused_by`：一段历史如果丢掉了因果边，
 /// `worldctl explain` 追到归档就只能说「不知道谁引起的」，而真相是它记过。
 /// 两个旧版本一律 `ArchiveError::UnsupportedFormat`，不迁移——理由与模块文档里写的一样：
 /// 猜一个身份或一条因果边，等于把永久的谎话写进世界的历史。
 pub const FORMAT_VERSION: u16 = 3;
 
-/// Size of the fixed header in bytes: magic 8 + format 2 + world 16 + through 4 + records 8 +
-/// digest 32.
+/// 固定头部的字节大小：magic 8 + format 2 + world 16 + through 4 + records 8 +
+/// digest 32。
 pub const HEADER_LEN: usize = 8 + 2 + 16 + 4 + 8 + 32;
 
-/// The all-zero chain value an empty archive starts from.
+/// 空档案起始的全零链值。
 pub const EMPTY_DIGEST: [u8; 32] = [0u8; 32];
 
-/// Magic bytes at the head of the block index.
+/// 单个档案文件允许持有的记录上限（R30）。
+///
+/// 这不是一个物理格式常量，而是一条**读取护栏**：`Narrative` 的折叠读取者需要
+/// 全历史，所以加载时会把整个档案读进内存。没有上限时，一个被写坏或被人为放大的
+/// 头部（`records` 是 u64）可以让一次打开就吃掉整台机器的内存，而不是给出一句
+/// 「这个档案太大了」。
+///
+/// 数值由实测决定：28 人十年世界是 100,835 条 / 9.13 MB（约 90 字节/条），所以
+/// 100 万条约 90 MB，是 28 人世界约 100 年的量；1000 人 1,000 tick 实测 801 条
+/// （约 126 字节/条），按年换算约 10 年 7 万条，同样远低于上限。超过它就应该走
+/// 分层归档（OPEN-47），而不是继续全量加载。上限只拒绝**读取**，不改变写入格式，
+/// 也不进快照。
+pub const MAX_ARCHIVE_RECORDS: u64 = 1_000_000;
+
+/// 块索引头部的魔数字节。
 pub const INDEX_MAGIC: [u8; 8] = *b"WCARCHIX";
 
-/// Version of the block index layout.
+/// 块索引布局的版本。
 pub const INDEX_VERSION: u16 = 1;
 
-/// Size of the fixed index header: magic 8 + version 2 + world 16 + block_records 4 + blocks 8.
+/// 索引固定头部的大小：magic 8 + version 2 + world 16 + block_records 4 + blocks 8。
 pub const INDEX_HEADER_LEN: usize = 8 + 2 + 16 + 4 + 8;
 
-/// Records per index block. A page of `event_feed` (at most 500 rows) touches at most three
-/// blocks, so this trades a 20-byte entry per 256 records for "read a few kilobytes, not the file".
+/// 每个索引块的记录数。`event_feed` 的一页（至多 500 行）至多触及三个
+/// 块，所以这相当于用每 256 条记录 20 字节的条目，换取「读几 KB，而不是整份文件」。
 pub const BLOCK_RECORDS: u32 = 256;
 
-/// The actor tag byte for a user-initiated event.
+/// 用户发起事件的 actor tag 字节。
 const ACTOR_USER: u8 = 0;
-/// The actor tag byte for a system-initiated event (followed by a little-endian `u16`).
+/// 系统发起事件的 actor tag 字节（后跟一个小端 `u16`）。
 const ACTOR_SYSTEM: u8 = 1;
-/// The actor tag byte for an entity-initiated event (followed by the raw `u128`).
+/// 实体发起事件的 actor tag 字节（后跟原始 `u128`）。
 const ACTOR_ENTITY: u8 = 2;
-/// The place flag byte for an event that names no place.
+/// 事件不含地点时的 place flag 字节。
 const PLACE_NONE: u8 = 0;
-/// The place flag byte for an event that names a place (followed by the raw `u128`).
+/// 事件含地点时的 place flag 字节（后跟原始 `u128`）。
 const PLACE_SOME: u8 = 1;
 /// 因果边 tag：没有因果边（R5a 起，位置 3 起是 v2 记录里不存在的新字节）。
 const CAUSE_NONE: u8 = 0;
@@ -190,40 +204,40 @@ fn read_id_text(cursor: &mut Cursor<'_>) -> Result<String, ArchiveError> {
         })
 }
 
-/// One archived narrative event.
+/// 一条已归档的叙事事件。
 ///
-/// This is the on-disk form of `world_domain::EventEnvelope`: the fields the archive needs to
-/// be verifiable and readable without the kernel. The event id is derivable from the sequence
-/// (`evt_<sequence>`), so it is not stored.
+/// 这是 `world_domain::EventEnvelope` 的磁盘形态：档案要能在不依赖内核的情况下
+/// 校验并读取这些字段。事件 id 可由 sequence 推导
+/// （`evt_<sequence>`），因此不存储。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArchivedEvent {
-    /// The event's sequence number in the world's log.
+    /// 事件在世界日志中的 sequence 号。
     pub sequence: u32,
-    /// The event kind, e.g. `being.contact`.
+    /// 事件 kind，例如 `being.contact`。
     pub kind: String,
-    /// The opaque payload bytes, exactly as the envelope held them.
+    /// 不透明的 payload 字节，与信封持有它们时完全一致。
     pub payload: Vec<u8>,
-    /// The tick the event was filed at.
+    /// 事件归档时的 tick。
     pub tick: u64,
-    /// Who acted, what the event was about, and where it happened.
+    /// 谁的动作、事件关于什么、发生在哪里。
     pub identity: ArchivedIdentity,
 }
 
-/// The identity triple of an archived event.
+/// 已归档事件的身份三元组。
 ///
-/// Without it an archived row could only say "kind X at tick T": the projection renders
-/// "kind by actor" plus the place name, so dropping these fields made the oldest history
-/// unrenderable and therefore (for the feed) unreachable. Storing them is what let JOB-0090 page
-/// into the archive.
+/// 没有它，归档的一行只能说「tick T 的 kind X」：投影渲染的是
+/// 「actor 的 kind」加上地点名，所以丢掉这些字段会让最古老的历史
+/// 无法渲染，从而（对 feed 而言）无法访问。正是存下它们，才让 JOB-0090 能分页
+/// 读进档案。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArchivedIdentity {
-    /// Who caused the event.
+    /// 事件的起因者。
     pub actor: EventActor,
-    /// The entity the event is about.
+    /// 事件关于的实体。
     pub subject: EntityId,
-    /// The place the event happened at, when the world knows one.
+    /// 事件发生的地点，当世界知道时。
     pub place: Option<EntityId>,
-    /// What caused the event, when the producer recorded a cause (R5a).
+    /// 事件的起因，当生产方记录了因果时（R5a）。
     ///
     /// 归档到这里的理由与身份三元组相同：一段旧历史如果丢掉了因果边，`worldctl explain`
     /// 追到归档就只会说「不知道谁引起的」，而真相是它记过、只是搬去别处时弄丢了。
@@ -232,12 +246,12 @@ pub struct ArchivedIdentity {
 }
 
 impl ArchivedEvent {
-    /// Encodes this record exactly as it is written to the file.
+    /// 按写入文件时的样子编码这条记录。
     ///
-    /// Length-prefixed and little-endian, in the order documented on the module: `sequence`,
-    /// `tick`, `kind_len` + kind, the actor, the subject, the place, `payload_len` + payload. The
-    /// encoder is public because the kernel's archive plan computes the same chain this module
-    /// writes; both sides must hash identical bytes, so there is exactly one encoder.
+    /// 带长度前缀、小端，顺序如模块文档所述：`sequence`、
+    /// `tick`、`kind_len` + kind、actor、subject、place、`payload_len` + payload。
+    /// 编码器是公开的，因为内核的归档计划会计算与本模块写入的相同的链；
+    /// 两侧必须哈希完全相同的字节，因此编码器只有一个。
     #[must_use]
     pub fn encode(&self) -> Vec<u8> {
         let kind = self.kind.as_bytes();
@@ -296,13 +310,13 @@ impl ArchivedEvent {
         out
     }
 
-    /// Decodes one version-2 record from `bytes`, returning it and how many bytes it consumed.
+    /// 从 `bytes` 解码一条版本 2 记录，返回该记录及其消耗的字节数。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// `ArchiveError::ShortFile` when a prefix or a body runs past the end of `bytes`, when the
-    /// kind is not UTF-8, or when the actor tag or an entity id is not one this build can
-    /// represent.
+    /// 当一个前缀或主体越过 `bytes` 末尾、当
+    /// kind 不是 UTF-8，或当 actor tag 或某个实体 id 不是本构建
+    /// 能表示的时候，返回 `ArchiveError::ShortFile`。
     pub fn decode(bytes: &[u8]) -> Result<(Self, usize), ArchiveError> {
         let mut cursor = Cursor::new(bytes);
         let sequence = cursor.u32()?;
@@ -383,10 +397,10 @@ impl ArchivedEvent {
     }
 }
 
-/// Rebuilds an `EntityId` from its 16 little-endian bytes.
+/// 从 16 个小端字节重建一个 `EntityId`。
 ///
-/// The domain type validates the layout (kind code, non-zero counter), and a failure here means
-/// the archive holds an id this build cannot name — an error, not a zeroed placeholder.
+/// 领域类型会校验布局（kind 码、非零计数器）；这里失败意味着
+/// 档案持有一个本构建无法命名的 id——这是错误，而不是补零的占位符。
 fn decode_entity(bytes: &[u8]) -> Result<EntityId, ArchiveError> {
     let mut raw = [0u8; 16];
     raw.copy_from_slice(bytes);
@@ -395,7 +409,7 @@ fn decode_entity(bytes: &[u8]) -> Result<EntityId, ArchiveError> {
     })
 }
 
-/// A minimal little-endian reader that reports truncation as `ArchiveError::ShortFile`.
+/// 一个极简的小端读取器，把截断报告为 `ArchiveError::ShortFile`。
 struct Cursor<'a> {
     bytes: &'a [u8],
     position: usize,
@@ -449,21 +463,21 @@ impl<'a> Cursor<'a> {
     }
 }
 
-/// The fixed header at the head of the archive file.
+/// 档案文件头部的固定头部。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ArchiveHeader {
-    /// The world this archive belongs to.
+    /// 本档案所属的世界。
     pub world_id: WorldId,
-    /// Sequence of the last archived event. Only meaningful when `records > 0`.
+    /// 最后一条已归档事件的 sequence。仅当 `records > 0` 时有意义。
     pub through: u32,
-    /// The chain over every record in the file.
+    /// 文件中每条记录上的链。
     pub digest: [u8; 32],
-    /// How many records the file holds.
+    /// 文件持有的记录数。
     pub records: u64,
 }
 
 impl ArchiveHeader {
-    /// The header of a file that holds nothing yet.
+    /// 尚不含任何内容的文件之头部。
     #[must_use]
     pub fn empty(world_id: WorldId) -> Self {
         Self {
@@ -474,7 +488,7 @@ impl ArchiveHeader {
         }
     }
 
-    /// How many index blocks the current record count needs.
+    /// 当前记录数需要的索引块数。
     #[must_use]
     pub fn blocks(&self) -> u64 {
         self.records.div_ceil(u64::from(BLOCK_RECORDS))
@@ -532,17 +546,17 @@ impl ArchiveHeader {
     }
 }
 
-/// One block of the block index: where the block's first record starts and what it is.
+/// 块索引的一个块：块内第一条记录的起点，以及它是什么。
 ///
-/// Entries are ascending because records are appended in ascending `(tick, sequence)` order, so
-/// the index is a sparse sorted array the reader can binary-search.
+/// 条目按升序排列，因为记录按 `(tick, sequence)` 升序追加，
+/// 所以索引是一个稀疏有序数组，读取方可二分查找。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IndexEntry {
-    /// Sequence of the block's first record.
+    /// 块内第一条记录的 sequence。
     pub first_sequence: u32,
-    /// Tick of the block's first record.
+    /// 块内第一条记录的 tick。
     pub first_tick: u64,
-    /// Byte offset of the block's first record in the archive file.
+    /// 块内第一条记录在档案文件中的字节偏移。
     pub offset: u64,
 }
 
@@ -570,11 +584,11 @@ impl IndexEntry {
     }
 }
 
-/// One step of the archive chain: `blake3(previous || record)`.
+/// 归档链的一步：`blake3(previous || record)`。
 ///
-/// Starting from `EMPTY_DIGEST`, folding this over every record in file order reproduces
-/// `ArchiveHeader::digest`. That equivalence is the whole verification: `verify` recomputes it
-/// from the beginning, so a file that agrees with the header but not with the bytes cannot pass.
+/// 从 `EMPTY_DIGEST` 起，按文件顺序对每条记录折叠此操作，即可重现
+/// `ArchiveHeader::digest`。这个等价关系就是全部校验：`verify` 从头重新计算它，
+/// 所以一个与头部一致但与字节不一致的文件无法通过。
 #[must_use]
 pub fn chain_step(previous: &[u8; 32], record: &[u8]) -> [u8; 32] {
     let mut hasher = blake3::Hasher::new();
@@ -583,96 +597,107 @@ pub fn chain_step(previous: &[u8; 32], record: &[u8]) -> [u8; 32] {
     *hasher.finalize().as_bytes()
 }
 
-/// Why the archive could not be opened, read, appended or verified.
+/// 档案为何无法打开、读取、追加或校验。
 #[derive(Debug, thiserror::Error)]
 pub enum ArchiveError {
-    /// The file could not be read or written.
+    /// 文件无法读取或写入。
     #[error("archive i/o failed: {0}")]
     Io(#[from] std::io::Error),
-    /// The file ends in the middle of the header or of a record.
+    /// 文件在头部或某条记录中途结束。
     #[error("archive is truncated: {detail}")]
     ShortFile {
-        /// Which part of the file ran short.
+        /// 文件的哪一部分过短。
         detail: &'static str,
     },
-    /// The file does not start with `MAGIC`.
+    /// 文件不以 `MAGIC` 开头。
     #[error("archive does not begin with the expected magic")]
     BadMagic,
-    /// The file's format version is not the one this build writes.
+    /// 文件的格式版本不是本构建所写入的版本。
     #[error(
         "archive format version {found} is not supported; this build reads and writes {supported}"
     )]
     UnsupportedFormat {
-        /// The version found in the file's header.
+        /// 文件头部中发现的版本。
         found: u16,
-        /// The version this build understands.
+        /// 本构建理解的版本。
         supported: u16,
     },
-    /// The file belongs to a different world.
+    /// 文件属于另一个世界。
     #[error("archive belongs to world {found}, not {expected}")]
     ForeignWorld {
-        /// The world the file was written for.
+        /// 文件为其写入的世界。
         found: WorldId,
-        /// The world the caller asked for.
+        /// 调用方请求的世界。
         expected: WorldId,
     },
-    /// An appended batch does not continue the file's sequence order.
+    /// 追加的批次没有延续文件的 sequence 顺序。
     #[error("archive sequence {found} does not continue from {expected}")]
     OutOfOrder {
-        /// The sequence the batch tried to append.
+        /// 批次试图追加的 sequence。
         found: u32,
-        /// The sequence the file required next.
+        /// 文件要求的下一个 sequence。
         expected: u32,
     },
-    /// The chain recomputed from the records disagrees with the state's digest.
+    /// 从记录重算出的链与状态的摘要不一致。
     #[error("archive digest mismatch: the state claims {expected}, the file chains to {found}")]
     DigestMismatch {
-        /// The digest the state carries.
+        /// 状态携带的摘要。
         expected: String,
-        /// The digest recomputed from the records.
+        /// 从记录重算出的摘要。
         found: String,
     },
-    /// The state's watermark is not the last archived sequence.
+    /// 状态的水位不是最后一条已归档的 sequence。
     #[error(
         "archive watermark mismatch: the state claims through {expected}, the file ends at {found}"
     )]
     ThroughMismatch {
-        /// The watermark the state carries.
+        /// 状态携带的水位。
         expected: u32,
-        /// The last sequence actually in the file.
+        /// 文件中实际的最后一条 sequence。
         found: u32,
+    },
+    /// 档案记录数超过读取方允许的上限。
+    ///
+    /// 这条错误只由 [`ArchiveFile::read_all_limited`] 产生：它先看头部计数，
+    /// 在分配整份记录之前就拒绝，所以超限档案不会把机器拖进 OOM。
+    #[error("archive holds {found} records, more than the {limit} this reader accepts")]
+    TooManyRecords {
+        /// 头部声明的记录数。
+        found: u64,
+        /// 读取方允许的上限。
+        limit: u64,
     },
 }
 
-/// An opened archive file, positioned to append.
+/// 一个已打开、定位到追加位置的档案文件。
 ///
-/// The handle is kept open because the caller appends in batches over the life of a run; the
-/// header is rewritten in place after each batch, so the file is always self-describing.
+/// 句柄保持打开，因为调用方在一次运行的生命周期内按批追加；
+/// 每批之后头部都会被原地重写，所以文件始终是自描述的。
 #[derive(Debug)]
 pub struct ArchiveFile {
     path: PathBuf,
     file: File,
     header: ArchiveHeader,
-    /// Block index, loaded on first [`Self::page_before`] and kept in step by [`Self::append`].
+    /// 块索引，首次 [`Self::page_before`] 时加载，并由 [`Self::append`] 保持同步。
     ///
-    /// [`None`] means "not loaded yet": an append-only process never pays for it, and a reader pays
-    /// one scan (or one index read) on its first page.
+    /// [`None`] 表示「尚未加载」：只追加的进程永远不为它付出代价，读取方
+    /// 只在第一次分页时付出一次扫描（或一次索引读取）。
     index: Option<Vec<IndexEntry>>,
 }
 
 impl ArchiveFile {
-    /// Opens the archive at `path`, creating it for `world_id` when it does not exist.
+    /// 打开 `path` 处的档案；不存在时为 `world_id` 创建它。
     ///
-    /// A file that exists is never silently replaced: a header that does not belong to
-    /// `world_id` is [`ArchiveError::ForeignWorld`], so a wrong path surfaces as an error instead
-    /// of starting a fresh archive and leaving the old one orphaned.
+    /// 已存在的文件绝不被静默替换：不属于 `world_id` 的头部是 [`ArchiveError::ForeignWorld`]，
+    /// 这样错误的路径会暴露为错误，而不是新建一份档案
+    /// 并把旧的丢在一边成为孤儿。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`ArchiveError::Io`] when the file cannot be opened, [`ArchiveError::BadMagic`] when it is
-    /// not an archive, [`ArchiveError::UnsupportedFormat`] when it is an archive from an older
-    /// layout, [`ArchiveError::ShortFile`] when it is shorter than its header, and
-    /// [`ArchiveError::ForeignWorld`] when it belongs to another world.
+    /// [`ArchiveError::Io`]：文件无法打开；[`ArchiveError::BadMagic`]：它不是
+    /// 档案；[`ArchiveError::UnsupportedFormat`]：它是旧布局的
+    /// 档案；[`ArchiveError::ShortFile`]：它比头部还短；
+    /// [`ArchiveError::ForeignWorld`]：它属于另一个世界。
     pub fn open_or_create(path: impl AsRef<Path>, world_id: WorldId) -> Result<Self, ArchiveError> {
         let path = path.as_ref().to_path_buf();
         if let Some(parent) = path.parent() {
@@ -715,19 +740,19 @@ impl ArchiveFile {
         Ok(archive)
     }
 
-    /// Opens an existing archive for reading; never creates one.
+    /// 打开一个已存在的档案用于读取；绝不创建。
     ///
-    /// Replay uses this instead of [`Self::open_or_create`] because a replay must not be able to
-    /// invent the file it is verifying: a missing archive is [`ArchiveError::Io`] with
-    /// [`std::io::ErrorKind::NotFound`], which the caller reports as "the world claims an archive
-    /// that is not on disk".
+    /// 回放用这个而非 [`Self::open_or_create`]，因为回放绝不能
+    /// 凭空造出它正在校验的文件：档案缺失就是带
+    /// [`std::io::ErrorKind::NotFound`] 的 [`ArchiveError::Io`]，调用方据此报告「世界声称有一份
+    /// 磁盘上并不存在的档案」。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`ArchiveError::Io`] when the file is absent or unreadable, [`ArchiveError::ShortFile`]
-    /// when it is shorter than its header, [`ArchiveError::BadMagic`] when it is not an archive,
-    /// [`ArchiveError::UnsupportedFormat`] for an older layout, and [`ArchiveError::ForeignWorld`]
-    /// when it belongs to another world.
+    /// 文件缺失或不可读时为 [`ArchiveError::Io`]；比头部短时为
+    /// [`ArchiveError::ShortFile`]；不是档案时为 [`ArchiveError::BadMagic`]；旧布局时为
+    /// [`ArchiveError::UnsupportedFormat`]；属于另一个世界时为
+    /// [`ArchiveError::ForeignWorld`]。
     pub fn open(path: impl AsRef<Path>, world_id: WorldId) -> Result<Self, ArchiveError> {
         let path = path.as_ref().to_path_buf();
         let mut file = OpenOptions::new().read(true).write(true).open(&path)?;
@@ -752,50 +777,50 @@ impl ArchiveFile {
         })
     }
 
-    /// The header as it stood when the file was opened or after the last append.
+    /// 打开时、或最近一次追加之后的头部。
     #[must_use]
     pub fn header(&self) -> &ArchiveHeader {
         &self.header
     }
 
-    /// The path this archive was opened from.
+    /// 此档案打开所用的路径。
     #[must_use]
     pub fn path(&self) -> &Path {
         &self.path
     }
 
-    /// The path of the block index beside this archive.
+    /// 此档案旁块索引的路径。
     #[must_use]
     pub fn index_path(&self) -> PathBuf {
         self.path.with_file_name(INDEX_FILE)
     }
 
-    /// Appends `events`, continuing the chain from the header digest, and returns the new digest.
+    /// 追加 `events`，从头部摘要续接链，返回新的摘要。
     ///
-    /// The batch must be strictly ascending, and every sequence must be above the file's
-    /// watermark ([`ArchiveError::OutOfOrder`] otherwise). Gaps *between* records are normal and
-    /// expected: only durable events reach the archive, and the derived kinds
-    /// (`being.contact`, `narrative.tick_digest`) are dropped rather than archived, so the
-    /// archived sequences are a sparse subsequence of the world's history.
+    /// 批次必须严格升序，且每个 sequence 都必须高于文件的
+    /// 水位（否则为 [`ArchiveError::OutOfOrder`]）。记录*之间*的空洞是正常且
+    /// 预期的：只有持久事件进入档案，派生类别
+    /// （`being.contact`、`narrative.tick_digest`）被丢弃而非归档，所以
+    /// 归档的 sequence 是世界历史的一个稀疏子序列。
     ///
-    /// What the archive must not contain is a record that is *older* than one it already holds,
-    /// because that would make "the archived prefix" meaningless — every consumer relies on the
-    /// records being the oldest history, in order.
+    /// 档案绝不能含有的，是比它已持有者更*旧*的记录，
+    /// 因为那会让「已归档前缀」失去意义——每个消费者都依赖
+    /// 记录是最古老的历史，且有序。
     ///
-    /// Records are written first and the header last, so an interrupted append leaves a file whose
-    /// header describes only the batches that fully landed. The returned digest is what the caller
-    /// must write into the state.
+    /// 记录先写、头部后写，所以被中断的追加会留下一个
+    /// 头部只描述完全落地批次的文件。返回的摘要正是调用方
+    /// 必须写入状态的值。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`ArchiveError::OutOfOrder`] for a batch that is not ascending past the watermark, and
-    /// [`ArchiveError::Io`] when the bytes cannot be written.
+    /// 批次未能升序越过水位时为 [`ArchiveError::OutOfOrder`]，
+    /// 字节无法写入时为 [`ArchiveError::Io`]。
     pub fn append(&mut self, events: &[ArchivedEvent]) -> Result<[u8; 32], ArchiveError> {
         if events.is_empty() {
             return Ok(self.header.digest);
         }
-        // The watermark is the last archived sequence; an empty file accepts anything, including
-        // sequence 0 (`evt_0` is this repo's first event).
+        // 水位是最后一条已归档的 sequence；空文件接受任何值，包括
+        // sequence 0（`evt_0` 是本仓库的第一条事件）。
         let mut previous = if self.header.records == 0 {
             None
         } else {
@@ -825,9 +850,9 @@ impl ArchiveFile {
         }
 
         let start = self.file.seek(SeekFrom::End(0))?;
-        // Index maintenance happens against the same record numbering the reader uses: block `b`
-        // begins at record `b * BLOCK_RECORDS`, so a block entry is created exactly when a batch
-        // crosses a multiple of `BLOCK_RECORDS`.
+        // 索引维护与读取方使用同一套记录编号：块 `b`
+        // 从记录 `b * BLOCK_RECORDS` 开始，所以一个块条目恰好在批次
+        // 跨过 `BLOCK_RECORDS` 的整数倍时创建。
         let mut new_entries = Vec::new();
         let mut cursor = start;
         for (offset, event) in events.iter().enumerate() {
@@ -856,8 +881,8 @@ impl ArchiveFile {
         self.file.sync_all()?;
         self.header = header;
 
-        // A loaded index is extended and rewritten; an unloaded one stays absent so the next
-        // reader rebuilds it from the file (see `Self::ensure_index`).
+        // 已加载的索引会被扩展并重写；未加载的保持缺席，好让下一个
+        // 读取方从文件重建它（见 `Self::ensure_index`）。
         if let Some(index) = &mut self.index {
             index.extend(new_entries);
             let entries = index.clone();
@@ -866,17 +891,38 @@ impl ArchiveFile {
         Ok(digest)
     }
 
-    /// Reads every record back, in file order.
+    /// 按文件顺序读回每一条记录。
     ///
-    /// A record that runs past the end of the file is [`ArchiveError::ShortFile`]: a truncated
-    /// archive is an error, never a shorter list. Paging readers should use
-    /// [`Self::page_before`] instead: this call decodes the whole file.
+    /// 越过文件末尾的记录是 [`ArchiveError::ShortFile`]：被截断的
+    /// 档案是错误，绝不是一份更短的列表。分页读取方应改用
+    /// [`Self::page_before`]：本次调用会解码整个文件。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`ArchiveError::Io`] when the file cannot be read, [`ArchiveError::ShortFile`] when it ends
-    /// mid-record, and [`ArchiveError::BadMagic`] when the header is not an archive header.
+    /// 文件无法读取时为 [`ArchiveError::Io`]，在记录中途结束时为 [`ArchiveError::ShortFile`]，
+    /// 头部不是档案头部时为 [`ArchiveError::BadMagic`]。
     pub fn read_all(&self) -> Result<Vec<ArchivedEvent>, ArchiveError> {
+        self.read_all_limited(MAX_ARCHIVE_RECORDS)
+    }
+
+    /// 与 [`Self::read_all`] 相同，但允许调用方收紧记录上限。
+    ///
+    /// 上限在读取文件内容之前用头部计数检查，所以一份被放大的头部不会先吃掉内存
+    /// 再报错；`limit` 只会比 [`MAX_ARCHIVE_RECORDS`] 更严，不会更宽——传更大的值
+    /// 仍按默认上限执行。
+    ///
+    /// # 错误
+    ///
+    /// 头部计数超过上限时为 [`ArchiveError::TooManyRecords`]；其余错误与
+    /// [`Self::read_all`] 一致。
+    pub fn read_all_limited(&self, limit: u64) -> Result<Vec<ArchivedEvent>, ArchiveError> {
+        let limit = limit.min(MAX_ARCHIVE_RECORDS);
+        if self.header.records > limit {
+            return Err(ArchiveError::TooManyRecords {
+                found: self.header.records,
+                limit,
+            });
+        }
         let bytes = std::fs::read(&self.path)?;
         let header = ArchiveHeader::decode(&bytes)?;
         if header.world_id != self.header.world_id {
@@ -900,21 +946,21 @@ impl ArchiveFile {
         Ok(events)
     }
 
-    /// Reads up to `limit` records strictly older than `before`, newest first.
+    /// 读取严格早于 `before` 的、至多 `limit` 条记录，最新的在前。
     ///
-    /// `before` is the `(tick, sequence)` key the caller already has (the last row it showed) or
-    /// [`None`] for "from the newest archived record backwards". The result is ordered exactly like
-    /// the live feed: descending by `(tick, sequence)`, so the caller can concatenate.
+    /// `before` 是调用方已持有的 `(tick, sequence)` 键（它显示的最后一行），
+    /// 或 [`None`] 表示「从最新的归档记录往回」。结果顺序与实时 feed 完全一致：
+    /// 按 `(tick, sequence)` 降序，方便调用方直接拼接。
     ///
-    /// Only the blocks a page can come from are read: the index says where each block starts, and
-    /// blocks are skipped whole when their first key is not older than `before`. A short result
-    /// means the archive is exhausted, not that something failed.
+    /// 只读取一页可能来自的块：索引说明每个块的起点，
+    /// 块的第一个键不早于 `before` 时整块跳过。结果偏短
+    /// 意味着档案已读尽，而不是出了错。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`ArchiveError::Io`] when the file cannot be read, [`ArchiveError::ShortFile`] when a block
-    /// does not decode, and [`ArchiveError::ForeignWorld`] or [`ArchiveError::UnsupportedFormat`]
-    /// when the file on disk is no longer the archive this handle opened.
+    /// 文件无法读取时为 [`ArchiveError::Io`]，某块
+    /// 无法解码时为 [`ArchiveError::ShortFile`]，磁盘文件已不再是本句柄打开的那份档案时为
+    /// [`ArchiveError::ForeignWorld`] 或 [`ArchiveError::UnsupportedFormat`]。
     pub fn page_before(
         &mut self,
         before: Option<(u64, u32)>,
@@ -929,7 +975,7 @@ impl ArchiveFile {
         if entries.is_empty() {
             return Ok(Vec::new());
         }
-        // Last block whose first key is older than `before`; everything after it starts too new.
+        // 第一个键早于 `before` 的最后一个块；它之后的一切起点都太新。
         let start_block = match before {
             None => entries.len() - 1,
             Some(key) => match entries
@@ -968,7 +1014,7 @@ impl ArchiveFile {
         Ok(out)
     }
 
-    /// Reads the byte range `[start, end)` of the archive.
+    /// 读取档案的字节区间 `[start, end)`。
     fn read_range(&mut self, start: u64, end: u64) -> Result<Vec<u8>, ArchiveError> {
         let len =
             usize::try_from(end.saturating_sub(start)).map_err(|_| ArchiveError::ShortFile {
@@ -980,7 +1026,7 @@ impl ArchiveFile {
         Ok(bytes)
     }
 
-    /// Loads the block index, rebuilding it from the archive when it is missing or stale.
+    /// 加载块索引，缺失或过期时从档案重建。
     fn ensure_index(&mut self) -> Result<(), ArchiveError> {
         if self.index.is_some() {
             return Ok(());
@@ -998,7 +1044,7 @@ impl ArchiveFile {
         Ok(())
     }
 
-    /// Reads the sidecar index, returning [`None`] when it is absent or not for this archive.
+    /// 读取旁路索引文件，缺失或不是本档案的索引时返回 [`None`]。
     fn read_index(&self) -> Result<Option<Vec<IndexEntry>>, ArchiveError> {
         let bytes = match std::fs::read(self.index_path()) {
             Ok(bytes) => bytes,
@@ -1032,8 +1078,8 @@ impl ArchiveFile {
         for chunk in bytes[INDEX_HEADER_LEN..].chunks_exact(20) {
             entries.push(IndexEntry::decode(chunk));
         }
-        // Offsets must be inside the file and strictly ascending, or the index is not one this
-        // build can trust and a scan is cheaper than being wrong.
+        // 偏移必须落在文件内且严格递增，否则索引不是本构建
+        // 能信任的，扫描一次比出错更划算。
         let len = self.file.metadata()?.len();
         let mut previous: Option<u64> = None;
         for entry in &entries {
@@ -1050,7 +1096,7 @@ impl ArchiveFile {
         Ok(Some(entries))
     }
 
-    /// Rebuilds the index by one sequential scan of the archive file.
+    /// 一次顺序扫描档案文件重建索引。
     fn rebuild_index(&self) -> Result<Vec<IndexEntry>, ArchiveError> {
         let bytes = std::fs::read(&self.path)?;
         let header = ArchiveHeader::decode(&bytes)?;
@@ -1083,7 +1129,7 @@ impl ArchiveFile {
         Ok(entries)
     }
 
-    /// Writes the sidecar index atomically (temporary file, then rename).
+    /// 原子地写入旁路索引（先写临时文件，再重命名）。
     fn write_index(&self, entries: &[IndexEntry]) -> Result<(), ArchiveError> {
         let path = self.index_path();
         let mut bytes = Vec::with_capacity(INDEX_HEADER_LEN + entries.len() * 20);
@@ -1102,18 +1148,18 @@ impl ArchiveFile {
     }
 }
 
-/// Verifies an archive's records against what the state claims about them.
+/// 按状态所声称的内容校验档案的记录。
 ///
-/// Recomputes the chain from `EMPTY_DIGEST` over every record, and requires that the result is
-/// `digest_in_state` and that `through_in_state` is the last record's sequence. Both checks are
-/// mandatory and there is no "skip" path: an archive that cannot be verified is a world that
-/// cannot be replayed, and reporting that is the point.
+/// 从 `EMPTY_DIGEST` 起对每条记录重算链，并要求结果等于
+/// `digest_in_state`，且 `through_in_state` 是最后一条记录的 sequence。两项检查都
+/// 强制、没有「跳过」路径：无法校验的档案就是无法回放的世界，
+/// 而报告这一点正是关键。
 ///
-/// # Errors
+/// # 错误
 ///
-/// [`ArchiveError::DigestMismatch`] when the chain differs (a flipped byte, a dropped or reordered
-/// record, a truncated file), and [`ArchiveError::ThroughMismatch`] when the watermark does not
-/// name the last archived sequence.
+/// 链不一致时为 [`ArchiveError::DigestMismatch`]（翻转的字节、丢弃或重排的
+/// 记录、被截断的文件），水位没有命名最后一条已归档
+/// sequence 时为 [`ArchiveError::ThroughMismatch`]。
 pub fn verify(
     digest_in_state: [u8; 32],
     through_in_state: u32,
@@ -1140,15 +1186,15 @@ pub fn verify(
     Ok(())
 }
 
-/// Reads the archive at `path` for `world_id` and verifies it against what the state claims.
+/// 读取 `path` 处属于 `world_id` 的档案，并按状态所声称的内容校验它。
 ///
-/// This is the whole replay-side check in one call: open without creating, read every record,
-/// [`verify`] the chain and the watermark. A missing file is an [`ArchiveError::Io`] with
-/// [`std::io::ErrorKind::NotFound`], never an empty archive.
+/// 这是一次调用完成整个回放侧的检查：不创建地打开、读取每条记录、
+/// [`verify`] 链与水位。文件缺失是带
+/// [`std::io::ErrorKind::NotFound`] 的 [`ArchiveError::Io`]，绝不是空档案。
 ///
-/// # Errors
+/// # 错误
 ///
-/// Everything [`ArchiveFile::open`], [`ArchiveFile::read_all`] and [`verify`] can report.
+/// [`ArchiveFile::open`]、[`ArchiveFile::read_all`] 与 [`verify`] 可能报告的一切。
 pub fn load_verified(
     path: &Path,
     world_id: WorldId,
@@ -1215,6 +1261,39 @@ mod tests {
     }
 
     #[test]
+    fn a_reader_limit_refuses_an_oversized_archive_before_allocating_it() {
+        let path = scratch("limit");
+        let id = world(12);
+        let mut archive = ArchiveFile::open_or_create(&path, id).expect("create");
+        archive
+            .append(&[event(0, 0, b"a"), event(1, 1, b"b"), event(2, 2, b"c")])
+            .expect("append");
+
+        let error = archive
+            .read_all_limited(2)
+            .expect_err("three records do not fit a two-record reader");
+        match error {
+            ArchiveError::TooManyRecords { found, limit } => {
+                assert_eq!(found, 3, "the error reports the header count");
+                assert_eq!(limit, 2, "the error reports the reader's own limit");
+            }
+            other => panic!("expected TooManyRecords, got {other:?}"),
+        }
+
+        // 上限只会收紧：传一个比默认更大的值仍按默认上限执行。
+        let relaxed = archive
+            .read_all_limited(MAX_ARCHIVE_RECORDS + 10)
+            .expect("the default ceiling still accepts three records");
+        assert_eq!(relaxed.len(), 3);
+
+        // 恰好等于上限的读取不被拒绝。
+        assert_eq!(
+            archive.read_all_limited(3).expect("three of three").len(),
+            3
+        );
+    }
+
+    #[test]
     fn records_round_trip_including_empty_and_large_payloads() {
         let path = scratch("round-trip");
         let id = world(7);
@@ -1233,7 +1312,7 @@ mod tests {
         assert_eq!(read[2].payload.len(), large.len());
         verify(digest, 2, &read).expect("the chain verifies");
 
-        // Reopening continues the same file rather than starting a new one.
+        // 重新打开会续接同一个文件，而不是新建一个。
         let mut reopened = ArchiveFile::open_or_create(&path, id).expect("reopen");
         assert_eq!(reopened.header().records, 3);
         let next = reopened.append(&[event(3, 12, b"more")]).expect("append");
@@ -1383,14 +1462,14 @@ mod tests {
     fn page_before_walks_backwards_across_blocks_and_then_stops() {
         let path = scratch("paging");
         let mut archive = ArchiveFile::open_or_create(&path, world(13)).expect("create");
-        // Three blocks' worth, plus a partial fourth: enough that a page must cross a boundary.
+        // 四个块的量，外加不完整的第四块：足够让一页必须跨过边界。
         let total = BLOCK_RECORDS * 3 + 5;
         let batch: Vec<ArchivedEvent> = (0..total)
             .map(|index| event(index, u64::from(index) / 4, &[]))
             .collect();
         archive.append(&batch).expect("append four blocks");
 
-        // The newest page, in descending (tick, sequence) order like the live feed.
+        // 最新的一页，按 (tick, sequence) 降序，与实时 feed 一致。
         let first = archive.page_before(None, 7).expect("newest page");
         assert_eq!(first.len(), 7);
         let keys: Vec<(u64, u32)> = first.iter().map(|e| (e.tick, e.sequence)).collect();
@@ -1402,7 +1481,7 @@ mod tests {
             .collect();
         assert_eq!(keys, expected);
 
-        // Walking backwards one page at a time reproduces the whole archive, newest first.
+        // 一页页往回走能重现整份档案，最新的在前。
         let mut seen = Vec::new();
         let mut cursor: Option<(u64, u32)> = None;
         loop {
@@ -1422,7 +1501,7 @@ mod tests {
             "paging must return every record exactly once, newest first"
         );
 
-        // An exhausted archive answers with an empty page rather than an error.
+        // 已读尽的档案返回空页，而不是报错。
         assert!(
             archive
                 .page_before(Some((0, 0)), 10)
@@ -1446,13 +1525,13 @@ mod tests {
             .expect("first page builds the index");
         assert!(index_path.exists(), "the first page writes the sidecar");
 
-        // Deleting the sidecar costs one scan, not correctness.
+        // 删除旁路索引只付出一次扫描，不影响正确性。
         std::fs::remove_file(&index_path).expect("delete the index");
         let mut reopened = ArchiveFile::open(&path, world(17)).expect("reopen");
         assert_eq!(reopened.page_before(None, 5).expect("rebuilt page"), fresh);
         assert!(index_path.exists(), "the rebuild is written back");
 
-        // A truncated (or otherwise unusable) sidecar is ignored and rebuilt too.
+        // 被截断（或其它不可用）的旁路索引会被忽略并重建。
         std::fs::write(&index_path, b"WCARCHIX\x01\x00").expect("truncate the index");
         let mut reopened = ArchiveFile::open(&path, world(17)).expect("reopen");
         assert_eq!(reopened.page_before(None, 5).expect("rebuilt page"), fresh);
@@ -1475,7 +1554,7 @@ mod tests {
             "expected a digest mismatch, got {error}"
         );
 
-        // The same holds for a record that is dropped rather than altered.
+        // 对一条被丢弃而非改动的记录，结论同样成立。
         let error = verify(digest, 1, &events[..1]).expect_err("a dropped record must not verify");
         assert!(matches!(error, ArchiveError::DigestMismatch { .. }));
     }
@@ -1495,7 +1574,7 @@ mod tests {
         let whole = std::fs::read(&path).expect("read the whole file");
         let _ = std::fs::remove_file(path.with_file_name(INDEX_FILE));
 
-        // Cut in the middle of a record: the tail cannot be decoded at all.
+        // 在记录中途截断：尾部根本无法解码。
         let mut cut_in_record = whole.clone();
         cut_in_record.truncate(HEADER_LEN + 9);
         std::fs::write(&path, &cut_in_record).expect("truncate");
@@ -1505,8 +1584,8 @@ mod tests {
             .expect_err("a half record must not decode");
         assert!(matches!(error, ArchiveError::ShortFile { .. }), "{error}");
 
-        // Cut exactly between two records: every remaining byte decodes, so only the chain and
-        // the header's record count can notice — and they do.
+        // 恰好在两条记录之间截断：剩下的每个字节都能解码，所以只有链与
+        // 头部的记录数能察觉——而它们确实察觉了。
         let first_only = HEADER_LEN + batch[0].encode().len();
         std::fs::write(&path, &whole[..first_only]).expect("truncate on a boundary");
         let reopened = ArchiveFile::open_or_create(&path, id).expect("the header is intact");
@@ -1515,8 +1594,8 @@ mod tests {
             .expect_err("the header counts a record the file no longer holds");
         assert!(matches!(error, ArchiveError::ShortFile { .. }), "{error}");
 
-        // Rewriting a header that agrees with the truncated body still cannot pass `verify`,
-        // because the chain is recomputed from the records the state claims.
+        // 重写一个与截断正文一致的头部仍然无法通过 `verify`，
+        // 因为链是从状态所声称的记录重新计算的。
         verify(digest, 2, &batch[..1]).expect_err("the state claims three records, one is gone");
     }
 
@@ -1546,14 +1625,14 @@ mod tests {
             .append(&[event(5, 0, b"a"), event(6, 1, b"b")])
             .expect("an ascending batch");
 
-        // A gap is *not* a failure: the derived kinds are dropped rather than archived, so the
-        // archived sequences are a sparse subsequence of the history.
+        // 空洞*不是*失败：派生类别被丢弃而非归档，所以
+        // 归档的 sequence 是历史的稀疏子序列。
         archive
             .append(&[event(8, 2, b"hole")])
             .expect("a gap after sequence 6 is normal");
 
-        // Saying the same sequence twice is: the archive would hold two different records under
-        // one sequence and "the archived prefix" would stop being a prefix.
+        // 同一 sequence 说两次则是：档案会在一个 sequence 下持有两条不同记录，
+        // 而「已归档前缀」将不再是一个前缀。
         let error = archive
             .append(&[event(8, 3, b"again")])
             .expect_err("a repeated sequence must be refused");
@@ -1568,7 +1647,7 @@ mod tests {
             "{error}"
         );
 
-        // Going backwards is refused too, whatever the batch's own ordering.
+        // 往回走也会被拒绝，无论批次自身的顺序如何。
         let error = archive
             .append(&[event(7, 3, b"x"), event(9, 4, b"y")])
             .expect_err("a sequence below the watermark must be refused");
@@ -1577,7 +1656,7 @@ mod tests {
             "{error}"
         );
 
-        // A batch that is not ascending internally is refused as a whole.
+        // 内部不升序的批次会被整批拒绝。
         let error = archive
             .append(&[event(10, 5, b"x"), event(9, 6, b"y")])
             .expect_err("a batch that goes backwards must be refused");
@@ -1586,7 +1665,7 @@ mod tests {
             "{error}"
         );
 
-        // A refused append leaves the file exactly as it was.
+        // 被拒绝的追加让文件保持原样。
         assert_eq!(archive.header().records, 3);
         assert_eq!(archive.header().through, 8);
         let read = archive.read_all().expect("read");
@@ -1618,21 +1697,21 @@ mod tests {
         let read = load_verified(&path, id, digest, 1).expect("the archive verifies");
         assert_eq!(read, batch);
 
-        // A watermark that does not name the last record is refused.
+        // 未命名最后一条记录的水位会被拒绝。
         let error = load_verified(&path, id, digest, 0).expect_err("a stale watermark must fail");
         assert!(
             matches!(error, ArchiveError::ThroughMismatch { .. }),
             "{error}"
         );
 
-        // So is a digest the file does not produce.
+        // 文件不产生的摘要同样会被拒绝。
         let error = load_verified(&path, id, [0xAB; 32], 1).expect_err("a wrong digest must fail");
         assert!(
             matches!(error, ArchiveError::DigestMismatch { .. }),
             "{error}"
         );
 
-        // And a file that vanished is a missing archive, not an empty one.
+        // 文件消失是缺失的档案，而不是空档案。
         std::fs::remove_file(&path).expect("remove the archive");
         let error = load_verified(&path, id, digest, 1).expect_err("a missing archive must fail");
         assert!(

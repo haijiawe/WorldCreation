@@ -1,41 +1,39 @@
-//! The approval queue with a file behind it (JOB-0039 next slice: persistence + host reach).
+//! 带文件落盘的审批队列（JOB-0039 下一片：持久化 + 宿主可达）。
 //!
-//! # The shape of this module
+//! # 模块形态
 //!
-//! [`ApprovalService`] is the frozen, in-memory interface: it owns an
-//! `agent_runtime::ApprovalQueue` and converts between wire types and the runtime's types. It
-//! never touches a disk. [`ApprovalHost`] wraps it with a `world_store::AgentStore` and keeps the
-//! two in step, so that
+//! [`ApprovalService`] 是冻结的内存接口：它拥有一个
+//! `agent_runtime::ApprovalQueue`，并在线格式类型与运行时类型之间做转换。它
+//! 从不碰磁盘。[`ApprovalHost`] 用 `world_store::AgentStore` 包住它，并让
+//! 两者保持同步，从而：
 //!
-//! - a submission that the runtime accepted is on disk before the caller is told it worked, and
-//! - a decision that the runtime took is on disk before the caller is told it worked.
+//! - 运行时接受的提交，在调用方被告知成功之前就已写入磁盘，且
+//! - 运行时作出的决定，在调用方被告知成功之前就已写入磁盘。
 //!
-//! The wire types crossing this module are the ones `approval` already froze. Nothing here adds a
-//! field, and in particular nothing here hands a caller a runtime handle: the only way to reach
-//! the queue is through [`ApprovalService`], whose `granted_approval` is the *only* thing that
-//! can authorise a tool call, and which requires the queue to have approved that id first. Storing
-//! a row cannot create such a grant — the store only ever records what the queue already said.
+//! 穿越本模块的线格式类型就是 `approval` 已经冻结的那批。这里不新增任何
+//! 字段，尤其不会把运行时句柄交给调用方：到达队列的唯一途径是
+//! [`ApprovalService`]，其 `granted_approval` 是*唯一*能授权一次工具调用的东西，
+//! 且它要求队列先已批准该 id。存一行记录无法凭空造出这样的授权——存储只记录
+//! 队列已经说过的内容。
 //!
-//! # Why reopening replays instead of loading rows
+//! # 为什么重新打开是重放而不是加载行
 //!
-//! `agent_runtime::ApprovalQueue` keeps its requests private and has no constructor that accepts
-//! rows, by design: a persisted row that could be injected would be a way to fabricate a decided
-//! approval without the audit trail that `decide` writes. So [`ApprovalHost::open`] restores the
-//! queue by re-running, in id order, the same public calls the previous session made — `submit`,
-//! then `decide` for the rows that have a decision. The id the queue allocates during replay is
-//! compared with the stored id, so a database whose rows do not line up is refused instead of
-//! being silently renumbered.
+//! `agent_runtime::ApprovalQueue` 按设计让请求保持私有，且没有接受行数据的构造函数
+//! ——可被注入的持久化行，等于不经 `decide` 所写的审计痕迹就伪造一个已决审批。
+//! 因此 [`ApprovalHost::open`] 通过按 id 顺序重新执行上一会话做过的同样公开调用
+//! 来恢复队列——先 `submit`，再对有决定的行执行 `decide`。重放期间队列分配的 id
+//! 会与存储的 id 比对，因此行对不上的数据库会被拒绝，而不是被悄悄重新编号。
 //!
-//! One consequence is worth stating because it is visible in the counters: `audit_total` after a
-//! reopen counts the replayed transitions (one per submission, one per decision), which is
-//! exactly what the previous session's queue counted. Nothing is invented and nothing is lost.
+//! 有一个后果值得说明，因为它在计数器里可见：重新打开后的 `audit_total`
+//! 计入重放的转变（每次提交一条、每次决定一条），正是上一会话队列所计的数。
+//! 既无杜撰，也无丢失。
 //!
-//! # Error surface
+//! # 错误接口
 //!
-//! `ErrorCode` is frozen at ten variants (`crates/app-api/src/error.rs`), and this module adds
-//! none. A database that cannot be opened or replayed is [`crate::error::ErrorCode::Internal`] with
-//! `details.reason` set to [`REASON_AGENT_STORE_UNAVAILABLE`] or [`REASON_AGENT_STORE_INCONSISTENT`], the
-//! same shape [`crate::narrative`] uses for its own side channel.
+//! `ErrorCode` 冻结为十个变体（`crates/app-api/src/error.rs`），本模块不新增
+//! 任何一个。无法打开或重放的数据库是 [`crate::error::ErrorCode::Internal`]，其
+//! `details.reason` 为 [`REASON_AGENT_STORE_UNAVAILABLE`] 或 [`REASON_AGENT_STORE_INCONSISTENT`]，
+//! 与 [`crate::narrative`] 用于自身侧信道的形状相同。
 
 use std::path::{Path, PathBuf};
 
@@ -48,13 +46,13 @@ use crate::approval::{
 };
 use crate::error::ApiError;
 
-/// Stable `details.reason` for an `agent.sqlite` that cannot be opened, read or written.
+/// 用于无法打开、读取或写入的 `agent.sqlite` 的稳定 `details.reason`。
 pub const REASON_AGENT_STORE_UNAVAILABLE: &str = "AGENT_STORE_UNAVAILABLE";
 
-/// Stable `details.reason` for a database whose rows do not describe the queue they claim to.
+/// 用于行数据与其声称的队列不符的数据库的稳定 `details.reason`。
 pub const REASON_AGENT_STORE_INCONSISTENT: &str = "AGENT_STORE_INCONSISTENT";
 
-/// The approval queue plus the database it is mirrored to.
+/// 审批队列，以及它所镜像到的数据库。
 pub struct ApprovalHost {
     service: ApprovalService,
     store: AgentStore,
@@ -72,13 +70,13 @@ impl std::fmt::Debug for ApprovalHost {
 }
 
 impl ApprovalHost {
-    /// Opens `<data_dir>/agent/agent.sqlite` and restores the queue it holds.
+    /// 打开 `<data_dir>/agent/agent.sqlite` 并恢复其中持有的队列。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`crate::error::ErrorCode::Internal`] with [`REASON_AGENT_STORE_UNAVAILABLE`] when the file cannot be opened
-    /// (wrong schema, foreign file, unreadable), or with [`REASON_AGENT_STORE_INCONSISTENT`] when it
-    /// opens but its rows cannot be replayed into the same queue.
+    /// 当文件无法打开（schema 不对、外来文件、不可读）时，为 [`crate::error::ErrorCode::Internal`]，
+    /// 且携带 [`REASON_AGENT_STORE_UNAVAILABLE`]；当它能打开但其行无法重放成同一个队列时，
+    /// 携带 [`REASON_AGENT_STORE_INCONSISTENT`]。
     pub fn open(data_dir: &Path, correlation_id: &str) -> Result<Self, ApiError> {
         let paths = AgentPaths::under_data_dir(data_dir);
         let path = paths.database();
@@ -93,12 +91,12 @@ impl ApprovalHost {
         Ok(host)
     }
 
-    /// An in-memory host, for callers that must not touch a disk (tests, dry runs).
+    /// 内存中的宿主，供不得触碰磁盘的调用方使用（测试、试运行）。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`crate::error::ErrorCode::Internal`] with [`REASON_AGENT_STORE_UNAVAILABLE`] when SQLite cannot be prepared
-    /// in memory.
+    /// 当 SQLite 无法在内存中准备时，为 [`crate::error::ErrorCode::Internal`]，
+    /// 且携带 [`REASON_AGENT_STORE_UNAVAILABLE`]。
     pub fn open_in_memory(correlation_id: &str) -> Result<Self, ApiError> {
         let store = AgentStore::open_in_memory()
             .map_err(|error| unavailable(Path::new(":memory:"), &error, correlation_id))?;
@@ -109,34 +107,34 @@ impl ApprovalHost {
         })
     }
 
-    /// Where the queue is mirrored to.
+    /// 队列所镜像到的位置。
     #[must_use]
     pub fn path(&self) -> &Path {
         &self.path
     }
 
-    /// The narrow service, for callers that only evaluate a grant.
+    /// 窄接口服务，供只评估一次授权是否有效的调用方使用。
     #[must_use]
     pub fn service(&self) -> &ApprovalService {
         &self.service
     }
 
-    /// The queue page, exactly as [`ApprovalService::batch`] builds it.
+    /// 队列分页，完全按 [`ApprovalService::batch`] 构建的样子返回。
     #[must_use]
     pub fn batch(&self, limit: Option<u32>) -> ApprovalBatch {
         self.service.batch(limit)
     }
 
-    /// Queues one approval, then records it.
+    /// 将一个审批入队，然后记录它。
     ///
-    /// The write happens before this returns, so a caller that saw `Ok` can rely on the row
-    /// surviving a crash. A failed write is reported as an error even though the queue already
-    /// accepted the request: the caller must not believe in a durable queue that is not durable.
+    /// 写入发生在本函数返回之前，因此看到 `Ok` 的调用方可以依赖该行在崩溃后依然存在。
+    /// 写失败会作为错误上报，即便队列已经接受了该请求：调用方绝不能相信一个并不持久的
+    /// 队列。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// Whatever [`ApprovalService::submit`] refuses (unknown tool, unknown scope, empty window,
-    /// a full queue), plus [`REASON_AGENT_STORE_UNAVAILABLE`] when the row cannot be written.
+    /// [`ApprovalService::submit`] 拒绝的任何情况（未知工具、未知作用域、空窗口、
+    /// 队列已满），外加行无法写入时的 [`REASON_AGENT_STORE_UNAVAILABLE`]。
     pub fn submit(
         &mut self,
         request: ApprovalSubmitRequest,
@@ -147,15 +145,15 @@ impl ApprovalHost {
         Ok(answer)
     }
 
-    /// Decides one approval, then records the decision.
+    /// 决定一个审批，然后记录该决定。
     ///
-    /// Approving here still grants nothing: the grant is
-    /// [`ApprovalService::granted_approval`], called by whoever is about to run the tool.
+    /// 在此批准仍然不授予任何东西：授权来自
+    /// [`ApprovalService::granted_approval`]，由即将运行该工具的一方调用。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// Whatever [`ApprovalService::decide`] refuses (unknown id, already decided, missing or
-    /// unexpected denial reason), plus [`REASON_AGENT_STORE_UNAVAILABLE`] when the row cannot be written.
+    /// [`ApprovalService::decide`] 拒绝的任何情况（未知 id、已决定、缺失或
+    /// 意外的拒绝原因），外加行无法写入时的 [`REASON_AGENT_STORE_UNAVAILABLE`]。
     pub fn decide(
         &mut self,
         request: ApprovalDecideRequest,
@@ -166,21 +164,20 @@ impl ApprovalHost {
         Ok(answer)
     }
 
-    /// Expires every request whose window closed at `at`, and records each one.
+    /// 使所有在 `at` 时窗口已关闭的请求过期，并逐个记录。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// Whatever [`ApprovalService::expire_due`] refuses, plus [`REASON_AGENT_STORE_UNAVAILABLE`] when a
-    /// row cannot be written.
+    /// [`ApprovalService::expire_due`] 拒绝的任何情况，外加某行无法写入时的
+    /// [`REASON_AGENT_STORE_UNAVAILABLE`]。
     pub fn expire_due(
         &mut self,
         at: u64,
         correlation_id: &str,
     ) -> Result<ApprovalDecisionDto, ApiError> {
         let answer = self.service.expire_due(at, correlation_id)?;
-        // `expire_due` reports how many it expired; each such id is now terminal, so persist
-        // every terminal row that is not yet on disk. Reading the queue is cheaper and more
-        // honest than guessing which ids changed.
+        // `expire_due` 报告它使多少条过期；每个这样的 id 现在都已终结，所以持久化
+        // 所有尚未落盘的终结行。读取队列比猜测哪些 id 变了更便宜、也更诚实。
         for row in self.service.queue().requests() {
             if row.state().is_terminal() {
                 self.persist(row.id(), correlation_id)?;
@@ -189,7 +186,7 @@ impl ApprovalHost {
         Ok(answer)
     }
 
-    /// Writes the row for `id`, or fails loudly.
+    /// 写入 `id` 对应的行，否则大声失败。
     fn persist(&self, id: u64, correlation_id: &str) -> Result<(), ApiError> {
         let request = self
             .service
@@ -201,7 +198,7 @@ impl ApprovalHost {
             .map_err(|error| unavailable(&self.path, &error, correlation_id))
     }
 
-    /// Rebuilds the queue by replaying the stored rows in id order.
+    /// 按 id 顺序重放已存储的行来重建队列。
     fn restore(&mut self, correlation_id: &str) -> Result<(), ApiError> {
         let rows = self
             .store
@@ -226,9 +223,9 @@ impl ApprovalHost {
                 continue;
             }
 
-            // Re-running the decision is what makes this a restore rather than an injection: the
-            // queue re-derives the state, and an approval whose window had already closed comes
-            // back as `expired` — which is why the expected state is compared, not assumed.
+            // 重新执行该决定，正是这使其成为恢复而非注入：
+            // 队列会重新推导状态，窗口已关闭的审批会回来成 `expired`
+            // ——这就是为什么比较的是期望状态，而不是假设它。
             let at = row
                 .decided_at
                 .ok_or_else(|| inconsistent(row.id, correlation_id))?;
@@ -258,7 +255,7 @@ impl ApprovalHost {
     }
 }
 
-/// The stored shape of one wire request.
+/// 一条线格式请求的存储形态。
 fn row_of(request: &ApprovalRequestDto) -> AgentApprovalRow {
     AgentApprovalRow {
         id: request.id,
@@ -274,7 +271,7 @@ fn row_of(request: &ApprovalRequestDto) -> AgentApprovalRow {
     }
 }
 
-/// The store failure, as the frozen error surface can express it.
+/// 存储失败，按冻结错误接口所能表达的方式呈现。
 fn unavailable(path: &Path, source: &impl std::fmt::Display, correlation_id: &str) -> ApiError {
     ApiError::internal(
         format!("agent database {} cannot be used: {source}", path.display()),
@@ -283,7 +280,7 @@ fn unavailable(path: &Path, source: &impl std::fmt::Display, correlation_id: &st
     .with_details(serde_json::json!({ "reason": REASON_AGENT_STORE_UNAVAILABLE }))
 }
 
-/// A database whose rows do not describe the queue they claim to.
+/// 行数据与其声称描述的队列不符的数据库。
 fn inconsistent(id: u64, correlation_id: &str) -> ApiError {
     ApiError::internal(
         format!("agent database row {id} does not replay into the queue it was written from"),
@@ -292,11 +289,11 @@ fn inconsistent(id: u64, correlation_id: &str) -> ApiError {
     .with_details(serde_json::json!({ "reason": REASON_AGENT_STORE_INCONSISTENT }))
 }
 
-/// The queue this workspace keeps open for one data directory.
+/// 本工作区针对一个数据目录保持打开的队列。
 ///
-/// Mirrors [`crate::narrative`]'s attach record and the worker's `ensure_worker` discipline: the
-/// opened database is reused only while the data directory is the same, and opening is lazy so a
-/// command that never touches approvals never creates `agent.sqlite`.
+/// 对齐 [`crate::narrative`] 的 attach 记录与 worker 的 `ensure_worker` 纪律：
+/// 只有当数据目录相同时才复用已打开的数据库，且打开是惰性的，因此一条从不触碰审批的
+/// 命令永远不会创建 `agent.sqlite`。
 #[derive(Debug, Default)]
 pub struct ApprovalAttach {
     data_dir: Option<PathBuf>,
@@ -304,42 +301,42 @@ pub struct ApprovalAttach {
 }
 
 impl ApprovalAttach {
-    /// No database opened yet.
+    /// 尚未打开任何数据库。
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// The data directory the open database belongs to, when one is open.
+    /// 已打开数据库所属的数据目录，当有数据库打开时。
     #[must_use]
     pub fn data_dir(&self) -> Option<&Path> {
         self.data_dir.as_deref()
     }
 
-    /// Where the open database lives, when one is open.
+    /// 已打开数据库所在的位置，当有数据库打开时。
     #[must_use]
     pub fn path(&self) -> Option<&Path> {
         self.host.as_ref().map(ApprovalHost::path)
     }
 
-    /// The open database, when one is open.
+    /// 已打开的数据库，当有数据库打开时。
     #[must_use]
     pub fn host(&self) -> Option<&ApprovalHost> {
         self.host.as_ref()
     }
 
-    /// The open database, mutably.
+    /// 已打开的数据库，可变借用。
     pub fn host_mut(&mut self) -> Option<&mut ApprovalHost> {
         self.host.as_mut()
     }
 
-    /// Remembers `host` as the database for `data_dir`, dropping whatever was open before.
+    /// 将 `host` 记为 `data_dir` 对应的数据库，并丢弃此前打开的任何数据库。
     pub fn attach(&mut self, data_dir: &Path, host: ApprovalHost) {
         self.data_dir = Some(data_dir.to_path_buf());
         self.host = Some(host);
     }
 
-    /// Forgets the open database (the file stays where it is).
+    /// 忘记已打开的数据库（文件留在原处）。
     pub fn detach(&mut self) {
         self.data_dir = None;
         self.host = None;

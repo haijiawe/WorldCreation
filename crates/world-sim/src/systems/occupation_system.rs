@@ -42,21 +42,21 @@ use crate::material::ParcelKind;
 use crate::state::{GoodId, WorldState};
 use crate::system::{System, SystemContext};
 
-/// Identifier of the occupation system.
+/// 职业系统的标识符。
 pub const SYSTEM_ID: SystemId = SystemId::new(44);
 
-/// How often the trades are re-struck, in ticks. One day.
+/// 重新确定行业的频率，以 tick 计。一天。
 pub const RUN_EVERY_TICKS: u32 = 24;
 
-/// Cadence of the occupation system.
+/// 职业系统的运行节奏。
 pub const CADENCE: Cadence = match Cadence::every(RUN_EVERY_TICKS) {
     Ok(cadence) => cadence,
     Err(_) => Cadence::EVERY_TICK,
 };
 
-/// Static description of the occupation system.
+/// 职业系统的静态描述。
 ///
-/// Reads the land, the buildings, the ledgers and the people; writes only the role table.
+/// 读取土地、建筑、账本与人口；只写入角色表。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::DecideLocal,
@@ -73,12 +73,12 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// Hands out trades, homes and workplaces.
+/// 分发行业、住所与工作场所。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct OccupationSystem;
 
 impl OccupationSystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -456,6 +456,7 @@ mod tests {
         let region = id(EntityKind::Region, 1);
         let mut state = WorldState {
             physical: Physical {
+                celestial: Default::default(),
                 primary_planet: None,
                 regions: [(
                     region,
@@ -483,6 +484,7 @@ mod tests {
                 )]
                 .into_iter()
                 .collect(),
+                cities: std::collections::BTreeMap::new(),
             },
             ..WorldState::default()
         };

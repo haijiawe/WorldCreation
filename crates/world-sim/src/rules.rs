@@ -119,6 +119,11 @@ pub struct WorldRules {
     pub herd_found_feed_grams: i64,
     /// 开群时的体况，基点（JOB-0120）。
     pub herd_start_condition_bp: BasisPoints,
+    /// 文明法：婚姻与继承的可配参数（R47）。
+    ///
+    /// 追加在末尾，和前面那些字段一样跟着世界状态走；`Default` 逐位等于 R27 的常量，
+    /// 所以默认世界的行为与 R47 之前完全一致。
+    pub civil: CivilLaw,
 }
 
 /// 旧常量里有几个是 `i64`，而基点只收 `i32`；这里收窄一次。
@@ -176,6 +181,165 @@ impl Default for WorldRules {
             herd_start_head: crate::material::HERD_START_HEAD,
             herd_found_feed_grams: crate::material::HERD_FOUND_FEED_GRAMS,
             herd_start_condition_bp: BasisPoints::new(crate::material::HERD_START_CONDITION_BP),
+            civil: CivilLaw::default(),
+        }
+    }
+}
+
+/// 继承顺序的第一层：谁先拿遗产（R47）。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum InheritanceRule {
+    /// 有效配偶独占；没有配偶才给子女。这是 R27 的默认顺序。
+    #[default]
+    SpouseFirst = 0,
+    /// 子女优先；没有子女才给配偶。
+    ChildrenFirst = 1,
+    /// 配偶与子女同层，一起平分。
+    EqualSplit = 2,
+}
+
+impl InheritanceRule {
+    /// 线编码，写进命令载荷与快照。
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        self as u8
+    }
+
+    /// 从线编码还原；未知编码返回 `None`，绝不猜成默认值。
+    #[must_use]
+    pub const fn from_code(code: u8) -> Option<Self> {
+        match code {
+            0 => Some(Self::SpouseFirst),
+            1 => Some(Self::ChildrenFirst),
+            2 => Some(Self::EqualSplit),
+            _ => None,
+        }
+    }
+
+    /// 可读名，只用于 CLI 与 UI 投影；不参与哈希，也不进命令载荷。
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::SpouseFirst => "spouse_first",
+            Self::ChildrenFirst => "children_first",
+            Self::EqualSplit => "equal_split",
+        }
+    }
+}
+
+/// 文明法：一局世界的婚姻与继承制度（R47）。
+///
+/// 这七个数原来全是 `world-sim/src/family.rs` 里的常量与分支。搬进规则之后，
+/// 同一份代码可以跑「早婚社会」也可以跑「征遗产税、子女优先」的社会，
+/// 而每一次改动都留一条 `civil_law.changed` 事实。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CivilLaw {
+    /// 成年年龄：婚姻与监护的门槛，岁。
+    pub adult_from_years: u32,
+    /// 婚配允许的最大年龄差，岁。
+    pub spouse_max_age_gap: u32,
+    /// 每个日界最多新结的婚姻数。
+    pub max_marriages_per_day: u32,
+    /// 男性可婚年龄上限，岁（含）。
+    pub marry_to_years_male: u32,
+    /// 女性可婚年龄上限，岁（含）。
+    pub marry_to_years_female: u32,
+    /// 遗产税率，基点；零表示不征。
+    pub inheritance_tax_bp: BasisPoints,
+    /// 继承顺序的第一层。
+    pub inheritance_rule: InheritanceRule,
+}
+
+/// 一条文明法被拒绝的理由：哪个字段、写进来的是多少。
+///
+/// 只带 `&'static str` 与 `i64`，不进快照、不进事件载荷——拒绝事件里用的是
+/// 模拟侧的固定文案 + 字段名。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CivilLawDefect {
+    /// 字段名，与 [`CivilLaw`] 的字段拼写一致。
+    pub field: &'static str,
+    /// 被拒绝的值。
+    pub value: i64,
+}
+
+impl CivilLaw {
+    /// 成年年龄下限，岁。
+    pub const MIN_ADULT_YEARS: u32 = 14;
+    /// 成年年龄上限，岁。
+    pub const MAX_ADULT_YEARS: u32 = 30;
+    /// 婚配年龄差上限，岁。
+    pub const MAX_AGE_GAP_YEARS: u32 = 40;
+    /// 每日婚配数下限。
+    pub const MIN_MARRIAGES_PER_DAY: u32 = 1;
+    /// 每日婚配数上限。
+    pub const MAX_MARRIAGES_PER_DAY: u32 = 256;
+    /// 男女可婚年龄上限的最大值，岁。
+    pub const MAX_MARRIAGE_CEILING_YEARS: u32 = 99;
+
+    /// 整套法律是否自洽；不自洽时返回第一个越界字段。
+    ///
+    /// 顺序固定：先逐字段的绝对范围，再跨字段的自洽（可婚上限不得低于成年年龄）。
+    /// 顺序固定是为了让「同一个非法输入永远报同一个字段」。
+    pub fn validate(self) -> Result<(), CivilLawDefect> {
+        if !(Self::MIN_ADULT_YEARS..=Self::MAX_ADULT_YEARS).contains(&self.adult_from_years) {
+            return Err(CivilLawDefect {
+                field: "adult_from_years",
+                value: i64::from(self.adult_from_years),
+            });
+        }
+        if self.spouse_max_age_gap > Self::MAX_AGE_GAP_YEARS {
+            return Err(CivilLawDefect {
+                field: "spouse_max_age_gap",
+                value: i64::from(self.spouse_max_age_gap),
+            });
+        }
+        if !(Self::MIN_MARRIAGES_PER_DAY..=Self::MAX_MARRIAGES_PER_DAY)
+            .contains(&self.max_marriages_per_day)
+        {
+            return Err(CivilLawDefect {
+                field: "max_marriages_per_day",
+                value: i64::from(self.max_marriages_per_day),
+            });
+        }
+        for (field, value) in [
+            ("marry_to_years_male", self.marry_to_years_male),
+            ("marry_to_years_female", self.marry_to_years_female),
+        ] {
+            if value > Self::MAX_MARRIAGE_CEILING_YEARS {
+                return Err(CivilLawDefect {
+                    field,
+                    value: i64::from(value),
+                });
+            }
+            if value < self.adult_from_years {
+                return Err(CivilLawDefect {
+                    field,
+                    value: i64::from(value),
+                });
+            }
+        }
+        let tax = self.inheritance_tax_bp.get();
+        if !(0..=10_000).contains(&tax) {
+            return Err(CivilLawDefect {
+                field: "inheritance_tax_bp",
+                value: i64::from(tax),
+            });
+        }
+        Ok(())
+    }
+}
+
+impl Default for CivilLaw {
+    /// 逐位等于 R27 的常量：默认法律跑出来的世界与 R46 相同。
+    fn default() -> Self {
+        Self {
+            adult_from_years: crate::family::ADULT_FROM_YEARS,
+            spouse_max_age_gap: crate::family::MAX_SPOUSE_AGE_GAP,
+            max_marriages_per_day: crate::family::MAX_MARRIAGES_PER_DAY as u32,
+            marry_to_years_male: crate::family::MARRY_TO_YEARS_MALE,
+            marry_to_years_female: crate::family::MARRY_TO_YEARS_FEMALE,
+            inheritance_tax_bp: BasisPoints::ZERO,
+            inheritance_rule: InheritanceRule::SpouseFirst,
         }
     }
 }
@@ -457,6 +621,96 @@ mod tests {
         assert_eq!(occ.smith.most, occ_consts::SMITH_MOST);
         assert_eq!(occ.carpenter.lot_grams, occ_consts::CARPENTER_LOT_GRAMS);
         assert_eq!(occ.carpenter.most, occ_consts::CARPENTER_MOST);
+
+        let civil = rules.civil;
+        assert_eq!(civil.adult_from_years, crate::family::ADULT_FROM_YEARS);
+        assert_eq!(civil.spouse_max_age_gap, crate::family::MAX_SPOUSE_AGE_GAP);
+        assert_eq!(
+            civil.max_marriages_per_day,
+            crate::family::MAX_MARRIAGES_PER_DAY as u32
+        );
+        assert_eq!(
+            civil.marry_to_years_male,
+            crate::family::MARRY_TO_YEARS_MALE
+        );
+        assert_eq!(
+            civil.marry_to_years_female,
+            crate::family::MARRY_TO_YEARS_FEMALE
+        );
+        assert_eq!(civil.inheritance_tax_bp, BasisPoints::ZERO);
+        assert_eq!(civil.inheritance_rule, InheritanceRule::SpouseFirst);
+    }
+
+    /// 七条边界各拒绝一次，合法值放行：拒绝顺序固定，所以字段名可断言。
+    #[test]
+    fn the_civil_law_validates_every_field() {
+        let law = CivilLaw::default();
+        assert_eq!(law.validate(), Ok(()));
+
+        let too_young = CivilLaw {
+            adult_from_years: 13,
+            ..law
+        };
+        assert_eq!(too_young.validate().unwrap_err().field, "adult_from_years");
+
+        let too_old = CivilLaw {
+            adult_from_years: 31,
+            ..law
+        };
+        assert_eq!(too_old.validate().unwrap_err().field, "adult_from_years");
+
+        let wide_gap = CivilLaw {
+            spouse_max_age_gap: 41,
+            ..law
+        };
+        assert_eq!(wide_gap.validate().unwrap_err().field, "spouse_max_age_gap");
+
+        let no_marriage = CivilLaw {
+            max_marriages_per_day: 0,
+            ..law
+        };
+        assert_eq!(
+            no_marriage.validate().unwrap_err().field,
+            "max_marriages_per_day"
+        );
+
+        let old_men = CivilLaw {
+            marry_to_years_male: 100,
+            ..law
+        };
+        assert_eq!(old_men.validate().unwrap_err().field, "marry_to_years_male");
+
+        let early_women = CivilLaw {
+            marry_to_years_female: 17,
+            ..law
+        };
+        assert_eq!(
+            early_women.validate().unwrap_err().field,
+            "marry_to_years_female"
+        );
+
+        let heavy_tax = CivilLaw {
+            inheritance_tax_bp: BasisPoints::new(10_001),
+            ..law
+        };
+        assert_eq!(
+            heavy_tax.validate().unwrap_err().field,
+            "inheritance_tax_bp"
+        );
+    }
+
+    /// 规则编号封闭：0/1/2 可往返，别的编号一律拒绝而不是退化成默认值。
+    #[test]
+    fn inheritance_rules_round_trip_by_code() {
+        for rule in [
+            InheritanceRule::SpouseFirst,
+            InheritanceRule::ChildrenFirst,
+            InheritanceRule::EqualSplit,
+        ] {
+            assert_eq!(InheritanceRule::from_code(rule.code()), Some(rule));
+        }
+        assert_eq!(InheritanceRule::from_code(3), None);
+        assert_eq!(InheritanceRule::from_code(255), None);
     }
 
     /// 字面量也必须对得上：常量被改掉时这条会先红，而不是等世界跑歪。
@@ -470,7 +724,7 @@ mod tests {
         assert_eq!(rules.forage_hunger_bp.get(), 8_000);
         assert_eq!(rules.move_hunger_bp.get(), 2_000);
         assert_eq!(rules.default_tax_bp.get(), 500);
-        assert_eq!(rules.days_per_year, 360);
+        assert_eq!(rules.days_per_year, 365);
         assert_eq!(rules.countryside_parcel_bp, 2_000);
         assert_eq!(rules.desert_rain_bp.get(), 3_000);
         assert_eq!(rules.repair_threshold_bp.get(), 7_000);

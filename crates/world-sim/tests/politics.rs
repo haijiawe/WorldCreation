@@ -1,19 +1,19 @@
-//! Politics: whether the three political systems behave the way the capability claims.
+//! 政治：三个政治系统是否如能力所声称的那样运作。
 //!
-//! [`crate::politics`] holds the rules as pure functions and [`crate::systems`] holds the three
-//! systems that turn a rule into a fact. Their unit tests pin one decision at a time. This file
-//! pins the promises the capability matrix makes at the scale of a whole tick driven by
-//! [`advance_once`], with the real [`crate::systems::default_registry`]:
+//! [`crate::politics`] 以纯函数保存规则，[`crate::systems`] 保存那三个
+//! 把规则变成事实的系统。它们的单元测试一次锁定一个决策。本文件
+//! 锁定能力矩阵在一个完整 tick 尺度上做出的承诺，该 tick 由
+//! [`advance_once`] 驱动，并使用真实的 [`crate::systems::default_registry`]：
 //!
 //! * **a dynasty is founded and then runs out of mandate** — the founding gate
 //!   (`power >= 40 && treasury >= 60`) opens in a world with factions and a purse, and a mandate
-//!   that hits zero ends the house;
+//!   归零就终结该家族；
 //! * **an embassy is sent every season and only an acceptance warms the pair** — the envoy pair
-//!   is chosen deterministically, the answer decides the relation;
+//!   被确定性地选出，答案决定双方关系；
 //! * **a burial of the old house does not reopen it** — a fallen house stays fallen.
 //!
-//! The systems decide on the first tick of a local day, and every rule is quoted per season,
-//! year or month, so each arm steps the world to the exact tick that rule reads. With the default
+//! 这些系统在本地日的第一个 tick 作决定，而每条规则都按季节、
+//! 年或月来引用，因此每个分支都把世界步进到该规则读取的确切 tick。在默认
 //! clock one day is 24 ticks and one year is 360 days, so one season is 90 days = 2,160 ticks.
 
 use std::collections::BTreeMap;
@@ -26,11 +26,11 @@ use world_sim::state::{Being, Location, Physical, Region, WorldState};
 use world_sim::systems::{DiplomacySystem, DynastySystem};
 use world_sim::{SystemRegistry, advance_once};
 
-/// One local day on the default clock.
+/// 默认时钟下的一个本地日。
 const DAY: u64 = 24;
-/// One local season on the default clock: ninety days.
+/// 默认时钟下的一个本地季：九十天。
 const SEASON: u64 = DAY * diplomacy::SEASON_DAYS as u64;
-/// One local year on the default clock: three hundred and sixty days.
+/// 默认时钟下的一个本地年：三百六十天。
 const YEAR: u64 = DAY * 360;
 
 fn entity(kind: EntityKind, counter: u128) -> EntityId {
@@ -53,12 +53,13 @@ fn faction_id(counter: u128) -> EntityId {
     entity(EntityKind::Faction, counter)
 }
 
-/// A world with one region, one town, `beings` living beings across `faction_count` factions and
-/// a purse of `treasury`.
+/// 一个只含一个 region、一个 town 的世界，`beings` 个活着的 being 分布在 `faction_count` 个派系中，
+/// 国库为 `treasury`。
 fn political_world(beings: u32, faction_count: u32, treasury: i64) -> WorldState {
     let mut state = WorldState::default();
     state.meta.world_seed = 41;
     state.physical = Physical {
+        celestial: Default::default(),
         primary_planet: None,
         regions: BTreeMap::from([(
             region(),
@@ -82,6 +83,7 @@ fn political_world(beings: u32, faction_count: u32, treasury: i64) -> WorldState
                 regen_per_tick: Grams::ZERO,
             },
         )]),
+        cities: std::collections::BTreeMap::new(),
     };
     for index in 0..faction_count {
         let id = faction_id(u128::from(index) + 1);
@@ -113,7 +115,7 @@ fn political_world(beings: u32, faction_count: u32, treasury: i64) -> WorldState
     state
 }
 
-/// Step the world to `until`, one tick at a time, returning how many ticks it took.
+/// 一次一个 tick 地把世界步进到 `until`，返回用了多少个 tick。
 fn run_to(state: &mut WorldState, registry: &SystemRegistry, until: u64) -> u64 {
     let mut stepped = 0;
     while state.meta.tick.get() < until {
@@ -123,7 +125,7 @@ fn run_to(state: &mut WorldState, registry: &SystemRegistry, until: u64) -> u64 
     stepped
 }
 
-/// The political facts of one kind in the log, as raw payloads.
+/// 日志中某一类政治事实，以原始 payload 形式返回。
 fn payloads_of(state: &WorldState, kind: &str) -> Vec<Vec<u8>> {
     state
         .narrative
@@ -164,7 +166,7 @@ fn envoys(state: &WorldState) -> Vec<Envoy> {
         .collect()
 }
 
-/// A stand-in envelope carrying `payload`, so the decoder can be fed a fact found in the log.
+/// 一个携带 `payload` 的替代信封，使解码器能接收在日志中找到的事实。
 fn synthetic(kind: &str, payload: Vec<u8>) -> world_domain::EventEnvelope {
     world_domain::EventEnvelope::new(
         world_domain::EventId::new("synthetic").expect("event id"),
@@ -187,12 +189,12 @@ fn politics_registry() -> SystemRegistry {
     .expect("the politics set is a valid registry")
 }
 
-// --------------------------------------------------------------- the dynasty in a driven tick
+// --------------------------------------------------------------- 被驱动 tick 里的王朝
 
 #[test]
 fn a_faction_strong_enough_founds_a_house_and_a_dry_mandate_ends_it() {
     // Twelve factions of eleven beings each: strength = 11 * 250 bp = 27.5% => power 27.
-    // That is under the founding gate, so the first world must not found anything.
+    // 这低于建国门槛，因此初始世界不得建立任何东西。
     let mut state = political_world(132, 12, 500);
     let registry = politics_registry();
     run_to(&mut state, &registry, DAY * 2);
@@ -218,12 +220,12 @@ fn a_faction_strong_enough_founds_a_house_and_a_dry_mandate_ends_it() {
         "the house carries an era name"
     );
 
-    // Step most of a year: the mandate grows by five a month, so it is far from zero.
+    // 步进大半年：天命每月增长五，因此远未接近零。
     //
-    // This arm deliberately stops at eleven months. At the twelth month the treasury gate
+    // 该分支刻意停在十一个月。到第十二个月，国库门槛
     // (`should_decline` reads `treasury < DECLINE_TREASURY`) turns the house to `Declining`
     // in a world whose purse never refills, which is a *decline*, not a fall — asserting "no
-    // fall at all over a full year" would be asserting the wrong thing.
+    // 「整年都不倒」就会断言错误的东西。
     run_to(&mut strong, &registry, YEAR - DAY * 40);
     assert!(
         falls(&strong).is_empty(),
@@ -234,9 +236,9 @@ fn a_faction_strong_enough_founds_a_house_and_a_dry_mandate_ends_it() {
 
 #[test]
 fn the_mandate_is_the_only_thing_that_can_end_a_strong_house() {
-    // A house that ruled with no mandate at all falls with `MandateExhausted`. The system reads
-    // the folded ledger, so planting a zero-mandate fact is how a test says "the mandate ran
-    // out": the log is the interface.
+    // 完全没有天命却统治的家族会以 `MandateExhausted` 倒台。系统读取
+    // 折叠后的账本，因此植入一条天命为零的事实，就是测试表达「天命耗尽」
+    // 的方式：日志就是接口。
     let mut state = political_world(400, 4, 500);
     let registry = politics_registry();
     run_to(&mut state, &registry, DAY * 2);
@@ -287,14 +289,14 @@ fn the_mandate_is_the_only_thing_that_can_end_a_strong_house() {
 
 #[test]
 fn a_fallen_house_is_final() {
-    // Once a house has fallen, another fall fact about it is not written: the ledger reads the
+    // 一个家族倒台之后，不会再写关于它的第二次倒台事实：账本读取
     // phase off the ascension/turn/fall facts and stops at a dead house.
     let mut state = political_world(400, 4, 500);
     let registry = politics_registry();
     run_to(&mut state, &registry, DAY * 2);
     let ruling = ascensions(&state)[0].faction;
 
-    // Plant a fall directly, then run a year and assert no second fall appears for that house.
+    // 直接植入一次倒台，然后跑一年，断言该家族没有出现第二次倒台。
     let fall = Fall {
         faction: ruling,
         cause: dynasty::DynastyCause::PowerCollapse,
@@ -322,7 +324,7 @@ fn a_fallen_house_is_final() {
 
     run_to(&mut state, &registry, YEAR + DAY);
     let ended = falls(&state);
-    // The planted fall is one, and `write_succession` may name a new house that then falls on
+    // 植入的倒台是一次，而 `write_succession` 可能指定一个新家族，后者随后倒台于
     // its own: what must not happen is a *second* fall for the house we already buried.
     assert_eq!(
         ended.iter().filter(|fall| fall.faction == ruling).count(),
@@ -332,14 +334,14 @@ fn a_fallen_house_is_final() {
     assert_eq!(ended[0].faction, ruling);
 }
 
-// ------------------------------------------------------------------- the embassy in a tick
+// ------------------------------------------------------------------- tick 中的使团
 
 #[test]
 fn an_embassy_is_sent_on_the_first_day_of_a_season_and_answered_the_same_tick() {
     let mut state = political_world(400, 4, 500);
     let registry = politics_registry();
 
-    // Tick zero is the first day of the first season, so the first embassy lands immediately.
+    // tick 零是第一季的第一天，因此第一个使团立即落地。
     run_to(&mut state, &registry, DAY);
     let sent = envoys(&state);
     assert!(
@@ -362,8 +364,8 @@ fn an_embassy_is_sent_on_the_first_day_of_a_season_and_answered_the_same_tick() 
         "every embassy is answered in the same tick"
     );
 
-    // The next season start is one season later. The decision happens on a season boundary, but
-    // the dial is annual: a pair already contacted this year is skipped, and the next pairs in
+    // 下一个季初在一个季节之后。决定发生在季节边界上，但
+    // 刻度是年度的：今年已联系过的一对被跳过，而接下来的一对
     // identifier order get the two slots instead. So the count grows while no *pair* repeats.
     run_to(&mut state, &registry, SEASON + DAY);
     let grew = envoys(&state);
@@ -381,8 +383,8 @@ fn an_embassy_is_sent_on_the_first_day_of_a_season_and_answered_the_same_tick() 
         pairs.len(),
         "no pair is contacted twice in one local year: {grew:?}"
     );
-    // Day zero of the second year is the last season start in this arm's window, and it is the
-    // only one where the annual dial reopens.
+    // 第二年的第零天是该分支窗口内最后一个季初，它也是
+    // 年度刻度唯一重新打开的地方。
     let second_year = 360 * 24u32;
     assert!(
         grew.iter()
@@ -394,8 +396,8 @@ fn an_embassy_is_sent_on_the_first_day_of_a_season_and_answered_the_same_tick() 
 
 #[test]
 fn a_refused_embassy_leaves_the_pair_neutral() {
-    // Every `EnvoyResult` except an acceptance scores nothing, so a pair whose only contact was
-    // a refusal reads neutral. This is the integration face of `only_an_acceptance_warms_the_pair`.
+    // 除接受之外的每个 `EnvoyResult` 都不计分，因此唯一一次接触是
+    // 拒绝的一对读作中立。这是 `only_an_acceptance_warms_the_pair` 的集成面。
     let mut state = political_world(400, 4, 500);
     let registry = politics_registry();
     run_to(&mut state, &registry, DAY);
@@ -428,8 +430,8 @@ fn a_refused_embassy_leaves_the_pair_neutral() {
 
 #[test]
 fn the_dynasty_ledger_agrees_with_the_log_it_folds() {
-    // The ledger is derived; if it disagreed with the log, every reader would be reading a
-    // different world from the same facts.
+    // 账本是 derived 的；如果它与日志不一致，每个读者都会从同一批事实中
+    // 读出不同的世界。
     let mut state = political_world(400, 4, 500);
     let registry = politics_registry();
     run_to(&mut state, &registry, YEAR + DAY);
@@ -441,8 +443,8 @@ fn the_dynasty_ledger_agrees_with_the_log_it_folds() {
         from_log.len(),
         "the ledger holds every ascension in the log"
     );
-    // Over a whole year the house may have fallen and been succeeded, so "the current house"
-    // is whatever the ledger folded last — the point is that both sides agree on it.
+    // 在整整一年里，家族可能已倒台并被继承，因此「当前家族」
+    // 是账本最后折叠出的那个——关键在于两边对它的看法一致。
     assert_eq!(
         ledger.current(),
         world_sim::politics::dynasty::ledger(&state, state.meta.tick).current(),
@@ -456,8 +458,8 @@ fn the_dynasty_ledger_agrees_with_the_log_it_folds() {
 
 #[test]
 fn a_house_with_no_mandate_fact_reads_its_mandate_from_the_clock_not_from_zero() {
-    // `mandate_of` grows the mandate from the last recorded point by elapsed months, so a house
-    // founded on day zero reads a growing mandate even before the first growth fact is written.
+    // `mandate_of` 从最后记录的点按经过的月份增长天命，因此一个
+    // 在第零天建立的家族，即使第一条增长事实尚未写入，也会读出增长中的天命。
     let state = political_world(400, 4, 500);
     let ledger = world_sim::politics::dynasty::ledger(&state, Tick::ZERO);
     assert!(ledger.current().is_none(), "nothing rules before tick zero");

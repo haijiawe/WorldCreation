@@ -61,6 +61,8 @@ function location(overrides: Partial<LocationRow> = {}): LocationRow {
     seats: 6,
     has_market: true,
     chartered_at: '12',
+    city: null,
+    city_name: null,
     ...overrides,
   };
 }
@@ -96,6 +98,7 @@ function geography(overrides: Partial<GeographyView> = {}): GeographyView {
   return {
     regions: [region(), region({ id: REGION_B, name: '北坡', x: 1, y: 0, location_count: 0, alive_beings: 0 })],
     locations: [location(), location({ id: LOC_B, region: REGION_B, region_name: '北坡', name: '哨所', has_market: false, chartered_at: null })],
+    cities: [],
     grid_columns: 2,
     grid_rows: 1,
     total_food_capacity_g: 240_000n,

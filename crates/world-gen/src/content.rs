@@ -1,13 +1,13 @@
-//! The bridge between the content data pack and generation.
+//! 内容数据包与生成之间的桥。
 //!
-//! [`crate::layers`] must not read `assets/content` itself: a layer that reached
-//! into JSON would make "which numbers came from data and which from code"
-//! unanswerable, and would let a content edit silently change a frozen output.
-//! Instead [`ResolvedContent`] is built once per generation, from the archetype
-//! the recipe names, and handed to the layers that need data.
+//! [`crate::layers`] 不得自行读取 `assets/content`：一个去
+//! 碰 JSON 的层会让“哪些数字来自数据、哪些来自代码”
+//! 无法回答，也会让内容改动悄悄改变一份冻结的输出。
+//! 取而代之，[`ResolvedContent`] 每次生成时由 recipe 所指定的
+//! archetype 构建一次，并交给需要数据的层。
 //!
-//! Everything here borrows out of one [`ContentPack`], so resolution allocates
-//! nothing and cannot drift from the pack the process loaded.
+//! 这里的一切都从同一个 [`ContentPack`] 借用，因此解析不分配
+//! 任何东西，也不会偏离进程所加载的那个包。
 
 use world_content::{
     ArchetypeTemplate, BiosphereRules, ContentPack, NamePattern, NamingRules, SpeciesTemplate,
@@ -17,38 +17,38 @@ use world_content::{
 use crate::config::Archetype;
 use crate::error::GenError;
 
-/// The slice of the content pack one generation needs, resolved for its archetype.
+/// 一次生成所需的那一片内容包，按其 archetype 解析。
 #[derive(Debug, Clone, Copy)]
 pub struct ResolvedContent<'a> {
-    /// The archetype's template: climate bias, meta-physics bias and defaults.
+    /// 该 archetype 的模板：气候偏置、元物理偏置与默认值。
     pub archetype: &'a ArchetypeTemplate,
-    /// The archetype being generated.
+    /// 正在生成的 archetype。
     ///
-    /// Kept alongside the template because the template only carries the JSON id
-    /// (`template.archetype: String`), while code that must branch on the
-    /// archetype — the naming resolver, for one — needs the typed variant.
+    /// 与模板并放，因为模板只携带 JSON id
+    /// （`template.archetype: String`），而必须按 archetype 分支的代码
+    /// ——命名解析器就是一个——需要类型化的变体。
     pub archetype_id: Archetype,
-    /// Food-web and habitat rules (L4).
+    /// 食物网与栖息地规则（L4）。
     pub biosphere: &'a BiosphereRules,
-    /// Naming channels and per-archetype pattern preferences (L5).
+    /// 命名通道与逐 archetype 的模式偏好（L5）。
     pub naming: &'a NamingRules,
-    /// Every species template the biosphere may draw from (L4).
+    /// 生物圈可抽取的每个物种模板（L4）。
     pub species: &'a [SpeciesTemplate],
-    /// Every naming pattern, for the resolver that turns a channel into a name.
+    /// 每个命名模式，供把通道变成名字的解析器使用。
     pub patterns: &'a [NamePattern],
-    /// The syllable inventory that resolver consumes (L5).
+    /// 该解析器所消费的音节清单（L5）。
     pub syllables: &'a Syllables,
 }
 
 impl<'a> ResolvedContent<'a> {
-    /// Resolves the content for `archetype`.
+    /// 解析 `archetype` 的内容。
     ///
     /// # Errors
     ///
-    /// [`GenError::Content`] when the pack has no template for `archetype`. The pack
-    /// ships all eleven archetypes and [`ContentPack::embedded`] already validates
-    /// their ids, so this firing means content and code disagree — an authoring bug,
-    /// not a recipe bug.
+    /// 当包中没有 `archetype` 的模板时返回 [`GenError::Content`]。包
+    /// 随附全部十一个 archetype，且 [`ContentPack::embedded`] 已校验
+    /// 它们的 id，因此这里触发意味着内容与代码不一致——属于创作错误，
+    /// 不是 recipe 错误。
     pub fn resolve(pack: &'a ContentPack, archetype: Archetype) -> Result<Self, GenError> {
         let id = archetype.as_str();
         let template = pack.archetype(id).ok_or_else(|| {
@@ -68,11 +68,11 @@ impl<'a> ResolvedContent<'a> {
         })
     }
 
-    /// The naming patterns this archetype prefers, in content order.
+    /// 该 archetype 偏好的命名模式，按内容顺序。
     ///
-    /// The pack lists per-archetype pattern preferences in `rules/naming.json`; a
-    /// pattern id that names no pattern is an authoring bug the pack loader already
-    /// rejects, so missing patterns are simply skipped here.
+    /// 包在 `rules/naming.json` 中列出逐 archetype 的模式偏好；
+    /// 一个不指向任何模式的模式 id 是创作错误，包加载器已会拒绝，
+    /// 因此缺失的模式在这里直接跳过。
     #[must_use]
     pub fn archetype_patterns(&self) -> Vec<&'a NamePattern> {
         let Some(ids) = self

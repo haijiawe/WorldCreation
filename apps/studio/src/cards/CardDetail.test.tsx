@@ -1,13 +1,13 @@
 /**
- * One card's full text (JOB-0027, CAP-079).
+ * 单张卡片的完整文本（JOB-0027、CAP-079）。
  *
- * The assertion that matters most is the boring one: `textContent` of the description
- * element equals the description string byte for byte — same characters, same newlines,
- * no ellipsis, no trimming, no "…". A card whose text is silently shortened is worse than
- * a card that fails to load, because the shortening is invisible.
+ * 最重要的断言是最无趣的那条：描述元素的 `textContent`
+ * 与描述字符串逐字节相等 —— 同样的字符、同样的换行、
+ * 没有省略、没有裁剪、没有「…」。文本被悄悄截短的卡片，比
+ * 加载失败的卡片更糟，因为截短是看不见的。
  *
- * The rest pins the surrounding claims: every text field is shown, absent fields say they
- * are absent instead of being filled in, and the three non-ready states render.
+ * 其余部分用来钉住配套的断言：每个文本字段都会展示，缺失的字段会说明
+ * 自己缺失，而不是被填上；三种非就绪状态也都会渲染。
  */
 import { ErrorCode } from '@worldcreation/contracts';
 import { render, screen } from '@testing-library/react';
@@ -22,8 +22,8 @@ const CARD_A = 'A'.repeat(32);
 const CONTENT_HASH = '0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0';
 
 /**
- * A description with a blank line, a trailing space and a long unbroken run: all three are
- * things a "helpful" truncator or re-wrapper would eat.
+ * 一个含空行、行尾空格和一长串不间断字符的描述：三者都是
+ * 「好心」的截断器或重排器会吃掉的东西。
  */
 const DESCRIPTION = 'A cartographer.\n\nMaps the coast  \nand the river_that_runs_a_long_way_to_the_sea.';
 
@@ -72,7 +72,7 @@ describe('CardDetail / the text is shown verbatim', () => {
 
     const description = screen.getByTestId('card-detail-description');
     expect(description.textContent).toBe(DESCRIPTION);
-    // Guards against a mutation that trims, collapses or ellipsizes the text.
+    // 防止出现会裁剪、折叠或省略文本的变异。
     expect(description.textContent).not.toContain('…');
     expect(description.textContent).toContain('\n\n');
     expect(description.textContent).toContain('coast  \n');
@@ -227,7 +227,7 @@ describe('CardDetail / the non-ready states', () => {
 
     expect(screen.getByTestId('cards-detail-error')).toBeTruthy();
     expect(screen.getByTestId('cards-detail-error-code').textContent).toBe('INVALID_ARGUMENT');
-    // No description element exists: an error must not render a placeholder card body.
+    // 没有 description 元素存在：错误不得渲染占位卡片正文。
     expect(screen.queryByTestId('card-detail-description')).toBeNull();
   });
 

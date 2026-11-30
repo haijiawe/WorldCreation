@@ -1,28 +1,28 @@
-//! The far frontier: sea routes, off-world colonies, first contact and expeditions (CAP-069).
+//! 远疆：海上航线、域外殖民地、首次接触与远征（CAP-069）。
 //!
-//! The old `MaritimeNavigationEngine` and `InterstellarEngine` kept `routes[]`, `colonies[]`,
-//! `alienRaces[]` and `expeditions[]` as mutable arrays, generated Chinese names from literal
-//! pools, and ended every output at `recordNarrative` rather than on the event bus. Here each of
-//! those becomes a fixed-length fact and every question becomes a fold.
+//! 旧的 `MaritimeNavigationEngine` 与 `InterstellarEngine` 把 `routes[]`、`colonies[]`、
+//! `alienRaces[]` 与 `expeditions[]` 作为可变数组保存，从字面名称池生成中文名，
+//! 并且每份输出都止于 `recordNarrative`，而不是走事件总线。这里每一项都
+//! 成为定长事实，每个问题都成为一次折叠。
 //!
-//! # What is deliberately missing
+//! # 有意缺失的东西
 //!
-//! * **Names.** `PLANET_NAME_PARTS_A/B` and `ALIEN_NAME_PARTS_A/B` were Chinese string pools. Prose
-//!   belongs to the narrative bypass (D-NARR-1); a colony here is a record with a derived
-//!   identifier, not a string.
+//! * **名称。** `PLANET_NAME_PARTS_A/B` 与 `ALIEN_NAME_PARTS_A/B` 曾是中文字符串池。散文
+//!   属于叙事旁路（D-NARR-1）；这里的 colony 是一条带有推导标识符的记录，而不是
+//!   一个字符串。
 //! * **Resources as text.** `COLONY_RESOURCES = ["钛矿", "氦-3", …]` becomes a closed
-//!   [`ResourceKind`] code, because a fold cannot validate free text.
+//!   [`ResourceKind`] 编码，因为折叠无法校验自由文本。
 //! * **Attitudes as text.** `ALIEN_ATTITUDES = ["友好", "中立", "警惕", "敌对", "未知"]` becomes
-//!   a closed [`Stance`] code with the same five meanings.
-//! * **A colony as an entity.** `WorldState::has_entity` knows nothing about it, so a colony
-//!   cannot be walked to. What the fact records is that a settlement was founded, where, with how
-//!   many people and on what.
+//!   一个封闭的 [`Stance`] 编码，含义同样是那五种。
+//! * **作为实体的 colony。** `WorldState::has_entity` 对它一无所知，因此 colony
+//!   无法被走到。事实记录的是：某个定居点被建立、建在哪里、有多少人、
+//!   以什么为业。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no `HashMap`. Every identifier is [`crate::exploration::artifact_id`] of
-//! the day and the subject, every loop is bounded by a `MAX_*` constant, and the fold visits
-//! records in identifier order.
+//! 无时钟、无浮点、无 `HashMap`。每个标识符都是 [`crate::exploration::artifact_id`]（由
+//! 日子与主体得出），每个循环都以 `MAX_*` 常量为界，折叠按标识符顺序
+//! 遍历记录。
 
 use std::collections::BTreeMap;
 
@@ -30,90 +30,90 @@ use world_domain::{EntityId, EntityKind, EventEnvelope, KindId, Tick};
 
 use crate::state::WorldState;
 
-/// Fact kind: a sea route was charted.
+/// 事实种类：一条海上航线被勘出。
 pub const EVENT_KIND_ROUTE: &str = "exploration.route_charted";
-/// Fact kind: a colony was founded.
+/// 事实种类：一个 colony 被建立。
 pub const EVENT_KIND_COLONY: &str = "exploration.colony_founded";
-/// Fact kind: another species was met.
+/// 事实种类：遇到了另一个物种。
 pub const EVENT_KIND_CONTACT: &str = "exploration.first_contact";
-/// Fact kind: an expedition departed.
+/// 事实种类：一支远征队出发了。
 pub const EVENT_KIND_EXPEDITION: &str = "exploration.expedition_launched";
 
-/// Payload length of a route: id(8) + from(16) + to(16) + safety(1) + kind(1) + day(4).
+/// 航线的 payload 长度：id(8) + from(16) + to(16) + safety(1) + kind(1) + day(4)。
 pub const ROUTE_LEN: usize = 8 + 16 + 16 + 1 + 1 + 4;
-/// Payload length of a colony: id(8) + mother(16) + resource(1) + population(4) + day(4).
+/// colony 的 payload 长度：id(8) + mother(16) + resource(1) + population(4) + day(4)。
 pub const COLONY_LEN: usize = 8 + 16 + 1 + 4 + 4;
-/// Payload length of a contact: id(8) + tech(1) + stance(1) + day(4).
+/// 接触的 payload 长度：id(8) + tech(1) + stance(1) + day(4)。
 pub const CONTACT_LEN: usize = 8 + 1 + 1 + 4;
-/// Payload length of an expedition: id(8) + leader(16) + destination(16) + day(4).
+/// 远征的 payload 长度：id(8) + leader(16) + destination(16) + day(4)。
 pub const EXPEDITION_LEN: usize = 8 + 16 + 16 + 4;
 
-/// Alias kept for symmetry with the other fact modules.
+/// 为与其他事实模块对称而保留的别名。
 pub const MAX_ROUTE_PAYLOAD_LEN: usize = ROUTE_LEN;
-/// Alias kept for symmetry with the other fact modules.
+/// 为与其他事实模块对称而保留的别名。
 pub const MAX_COLONY_PAYLOAD_LEN: usize = COLONY_LEN;
-/// Alias kept for symmetry with the other fact modules.
+/// 为与其他事实模块对称而保留的别名。
 pub const MAX_CONTACT_PAYLOAD_LEN: usize = CONTACT_LEN;
-/// Alias kept for symmetry with the other fact modules.
+/// 为与其他事实模块对称而保留的别名。
 pub const MAX_EXPEDITION_PAYLOAD_LEN: usize = EXPEDITION_LEN;
 
-/// The fact kind of a route.
+/// 航线的事实种类。
 ///
 /// # Errors
 ///
-/// Returns a [`world_domain::DomainError`] when the kind string is not a valid
+/// 当种类字符串不是合法的
 /// [`world_domain::KindId`].
 pub fn route_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_ROUTE)
 }
 
-/// The fact kind of a colony.
+/// colony 的事实种类。
 ///
 /// # Errors
 ///
-/// See [`route_kind`].
+/// 见 [`route_kind`]。
 pub fn colony_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_COLONY)
 }
 
-/// The fact kind of a first contact.
+/// 首次接触的事实种类。
 ///
 /// # Errors
 ///
-/// See [`route_kind`].
+/// 见 [`route_kind`]。
 pub fn contact_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_CONTACT)
 }
 
-/// The fact kind of an expedition.
+/// 远征的事实种类。
 ///
 /// # Errors
 ///
-/// See [`route_kind`].
+/// 见 [`route_kind`]。
 pub fn expedition_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_EXPEDITION)
 }
 
-/// Why a route was charted — the two old triggers, as a closed set.
+/// 航线为何被勘出——旧的两个触发条件，作为一个封闭集合。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum RouteKind {
-    /// A treaty opened the way (the old 40% trigger).
+    /// 一项条约打开了通道（旧的 40% 触发）。
     Treaty = 0,
-    /// A hero sailed out and found it (the old 10% trigger).
+    /// 一位英雄出海并发现了它（旧的 10% 触发）。
     Voyage = 1,
 }
 
 impl RouteKind {
-    /// Every kind.
+    /// 全部种类。
     pub const ALL: [Self; 2] = [Self::Treaty, Self::Voyage];
 
-    /// The wire code.
+    /// 线上编码。
     #[must_use]
     pub const fn code(self) -> u8 {
         self as u8
     }
 
-    /// Decode a wire code, or `None` outside `0..=1`.
+    /// 解码线上编码，超出 `0..=1` 时返回 `None`。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -123,7 +123,7 @@ impl RouteKind {
         }
     }
 
-    /// The stable English name.
+    /// 稳定的英文名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -133,14 +133,14 @@ impl RouteKind {
     }
 }
 
-/// What a colony was founded to extract — the old `COLONY_RESOURCES` as a closed set.
+/// colony 的建立是为了开采什么——旧的 `COLONY_RESOURCES` 作为封闭集合。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ResourceKind {
     /// Ore.
     Ore = 0,
     /// Helium-3.
     Helium = 1,
-    /// Rare metals.
+    /// 稀有金属。
     RareMetal = 2,
     /// Antimatter.
     Antimatter = 3,
@@ -148,14 +148,14 @@ pub enum ResourceKind {
     Crystal = 4,
     /// Biomass.
     Biomass = 5,
-    /// Water ice.
+    /// 水冰。
     WaterIce = 6,
-    /// Rare earths.
+    /// 稀土。
     RareEarth = 7,
 }
 
 impl ResourceKind {
-    /// Every resource.
+    /// 全部资源。
     pub const ALL: [Self; 8] = [
         Self::Ore,
         Self::Helium,
@@ -167,13 +167,13 @@ impl ResourceKind {
         Self::RareEarth,
     ];
 
-    /// The wire code.
+    /// 线上编码。
     #[must_use]
     pub const fn code(self) -> u8 {
         self as u8
     }
 
-    /// Decode a wire code, or `None` outside `0..=7`.
+    /// 解码线上编码，超出 `0..=7` 时返回 `None`。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -189,7 +189,7 @@ impl ResourceKind {
         }
     }
 
-    /// The stable English name.
+    /// 稳定的英文名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -205,7 +205,7 @@ impl ResourceKind {
     }
 }
 
-/// How another species regards the world — the old `ALIEN_ATTITUDES` as a closed set.
+/// 另一个物种如何看待这个世界——旧的 `ALIEN_ATTITUDES` 作为封闭集合。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Stance {
     /// Friendly.
@@ -221,7 +221,7 @@ pub enum Stance {
 }
 
 impl Stance {
-    /// Every stance.
+    /// 全部立场。
     pub const ALL: [Self; 5] = [
         Self::Friendly,
         Self::Neutral,
@@ -230,13 +230,13 @@ impl Stance {
         Self::Unknown,
     ];
 
-    /// The wire code.
+    /// 线上编码。
     #[must_use]
     pub const fn code(self) -> u8 {
         self as u8
     }
 
-    /// Decode a wire code, or `None` outside `0..=4`.
+    /// 解码线上编码，超出 `0..=4` 时返回 `None`。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -249,7 +249,7 @@ impl Stance {
         }
     }
 
-    /// The stable English name.
+    /// 稳定的英文名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -261,32 +261,32 @@ impl Stance {
         }
     }
 
-    /// Whether this species would trade rather than fight.
+    /// 该物种是否愿意贸易而非交战。
     #[must_use]
     pub const fn is_amicable(self) -> bool {
         matches!(self, Self::Friendly | Self::Neutral)
     }
 }
 
-/// A sea route between two locations, charted on `day`.
+/// 两个地点之间的一条海上航线，勘出于 `day`。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Route {
-    /// The stable identifier.
+    /// 稳定的标识符。
     pub route_id: u64,
-    /// The location it leaves from.
+    /// 它出发的地点。
     pub from: EntityId,
-    /// The location it reaches.
+    /// 它抵达的地点。
     pub to: EntityId,
-    /// How safe it is rated, `0..=`[`crate::exploration::MAX_ROUTE_SAFETY`].
+    /// 它的安全评级，`0..=`[`crate::exploration::MAX_ROUTE_SAFETY`]。
     pub safety: u8,
-    /// Why it was charted.
+    /// 为何被勘出。
     pub kind: RouteKind,
-    /// The local day it was charted.
+    /// 勘出的本地日。
     pub day: u32,
 }
 
 impl Route {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为 payload 字节。
     #[must_use]
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(ROUTE_LEN);
@@ -299,7 +299,7 @@ impl Route {
         payload
     }
 
-    /// Decode a route fact, or `None` when the kind, length or a value is wrong.
+    /// 解码一条航线事实，当种类、长度或某个值不对时返回 `None`。
     #[must_use]
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_ROUTE {
@@ -331,23 +331,23 @@ impl Route {
     }
 }
 
-/// A colony founded off-world on `day`.
+/// 一个在 `day` 于域外建立的 colony。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Colony {
-    /// The stable identifier.
+    /// 稳定的标识符。
     pub colony_id: u64,
-    /// The home region it was sent from.
+    /// 派出它的母地区。
     pub mother: EntityId,
-    /// What it was founded to extract.
+    /// 它建立起来开采什么。
     pub resource: ResourceKind,
-    /// How many settlers it holds.
+    /// 它容纳多少定居者。
     pub population: u32,
-    /// The local day it was founded.
+    /// 建立的本地日。
     pub day: u32,
 }
 
 impl Colony {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为 payload 字节。
     #[must_use]
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(COLONY_LEN);
@@ -359,7 +359,7 @@ impl Colony {
         payload
     }
 
-    /// Decode a colony fact, or `None` when the kind, length or a value is wrong.
+    /// 解码一条 colony 事实，当种类、长度或某个值不对时返回 `None`。
     #[must_use]
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_COLONY {
@@ -383,21 +383,21 @@ impl Colony {
     }
 }
 
-/// Another species met for the first time on `day`.
+/// 在 `day` 首次遇到的另一个物种。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Contact {
-    /// The stable identifier of the species, as this world names it.
+    /// 该物种的稳定标识符，按这个世界给它的命名。
     pub race_id: u64,
-    /// How advanced it is rated, `0..=`[`crate::exploration::MAX_TECH_LEVEL`].
+    /// 它的发达程度评级，`0..=`[`crate::exploration::MAX_TECH_LEVEL`]。
     pub tech_level: u8,
-    /// How it regards the world.
+    /// 它如何看待这个世界。
     pub stance: Stance,
-    /// The local day it was met.
+    /// 遇到它的本地日。
     pub day: u32,
 }
 
 impl Contact {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为 payload 字节。
     #[must_use]
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(CONTACT_LEN);
@@ -408,7 +408,7 @@ impl Contact {
         payload
     }
 
-    /// Decode a contact fact, or `None` when the kind, length or a value is wrong.
+    /// 解码一条接触事实，当种类、长度或某个值不对时返回 `None`。
     #[must_use]
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_CONTACT {
@@ -430,21 +430,21 @@ impl Contact {
     }
 }
 
-/// An expedition that departed on `day`, led by `leader`, aimed at `destination`.
+/// 一支在 `day` 出发、由 `leader` 率领、以 `destination` 为目标的远征队。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Expedition {
-    /// The stable identifier.
+    /// 稳定的标识符。
     pub expedition_id: u64,
-    /// The being that leads it.
+    /// 率领它的 being。
     pub leader: EntityId,
-    /// The region it is aimed at.
+    /// 它所指向的地区。
     pub destination: EntityId,
-    /// The local day it departed.
+    /// 出发的本地日。
     pub day: u32,
 }
 
 impl Expedition {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为 payload 字节。
     #[must_use]
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(EXPEDITION_LEN);
@@ -455,7 +455,7 @@ impl Expedition {
         payload
     }
 
-    /// Decode an expedition fact, or `None` when the kind, length or a value is wrong.
+    /// 解码一条远征事实，当种类、长度或某个值不对时返回 `None`。
     #[must_use]
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_EXPEDITION {
@@ -479,7 +479,7 @@ impl Expedition {
     }
 }
 
-/// Everything the frontier has found, in four folds and their ceilings.
+/// 远疆所发现的一切，分四类折叠及其上限。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FrontierLedger {
     routes: BTreeMap<u64, Route>,
@@ -489,20 +489,20 @@ pub struct FrontierLedger {
 }
 
 impl FrontierLedger {
-    /// Fold the ledger from a committed log.
+    /// 从已提交日志折叠出账本。
     ///
-    /// All four fact kinds are permanent, so the fold reads the whole log. Ceilings are enforced
-    /// at the write side; a fold that meets more than the ceiling keeps what the log holds rather
-    /// than truncating it, because dropping a committed fact would make a replay disagree with
+    /// 四种事实种类都是永久的，因此折叠读取整个日志。上限在
+    /// 写入侧落实；折叠遇到超过上限的记录时保留日志所拥有的内容，
+    /// 而不截断它，因为丢弃一条已提交事实会让回放与
     /// itself.
     #[must_use]
     pub fn fold(state: &WorldState) -> Self {
-        Self::from_events(&state.narrative.events)
+        Self::from_events(state.narrative.folded_events())
     }
 
-    /// Fold the ledger from an explicit event slice.
+    /// 从一段显式事件切片折叠出账本。
     #[must_use]
-    pub fn from_events(events: &[EventEnvelope]) -> Self {
+    pub fn from_events<'a>(events: impl IntoIterator<Item = &'a EventEnvelope>) -> Self {
         let mut ledger = Self::default();
         for event in events {
             if let Some(route) = Route::from_event(event) {
@@ -518,7 +518,7 @@ impl FrontierLedger {
         ledger
     }
 
-    /// Record a route. Returns `false` when the ceiling is already reached.
+    /// 记录一条航线。已达上限时返回 `false`。
     pub fn chart(&mut self, route: Route) -> bool {
         if self.routes.len() >= crate::exploration::MAX_ROUTES
             && !self.routes.contains_key(&route.route_id)
@@ -529,7 +529,7 @@ impl FrontierLedger {
         true
     }
 
-    /// Record a colony. Returns `false` when the ceiling is already reached.
+    /// 记录一个 colony。已达上限时返回 `false`。
     pub fn settle(&mut self, colony: Colony) -> bool {
         if self.colonies.len() >= crate::exploration::MAX_COLONIES
             && !self.colonies.contains_key(&colony.colony_id)
@@ -540,7 +540,7 @@ impl FrontierLedger {
         true
     }
 
-    /// Record a first contact. Returns `false` when the ceiling is already reached.
+    /// 记录一次首次接触。已达上限时返回 `false`。
     pub fn meet(&mut self, contact: Contact) -> bool {
         if self.contacts.len() >= crate::exploration::MAX_ALIEN_RACES
             && !self.contacts.contains_key(&contact.race_id)
@@ -551,7 +551,7 @@ impl FrontierLedger {
         true
     }
 
-    /// Record an expedition. Returns `false` when the ceiling is already reached.
+    /// 记录一支远征队。已达上限时返回 `false`。
     pub fn launch(&mut self, expedition: Expedition) -> bool {
         if self.expeditions.len() >= crate::exploration::MAX_EXPEDITIONS {
             return false;
@@ -560,55 +560,55 @@ impl FrontierLedger {
         true
     }
 
-    /// The routes, in identifier order.
+    /// 航线，按标识符顺序。
     #[must_use]
     pub fn routes(&self) -> Vec<Route> {
         self.routes.values().copied().collect()
     }
 
-    /// The colonies, in identifier order.
+    /// colony，按标识符顺序。
     #[must_use]
     pub fn colonies(&self) -> Vec<Colony> {
         self.colonies.values().copied().collect()
     }
 
-    /// The species met, in identifier order.
+    /// 遇到过的物种，按标识符顺序。
     #[must_use]
     pub fn contacts(&self) -> Vec<Contact> {
         self.contacts.values().copied().collect()
     }
 
-    /// The expeditions, in log order.
+    /// 远征队，按日志顺序。
     #[must_use]
     pub fn expeditions(&self) -> &[Expedition] {
         &self.expeditions
     }
 
-    /// How many routes were charted.
+    /// 勘出过多少条航线。
     #[must_use]
     pub fn route_count(&self) -> usize {
         self.routes.len()
     }
 
-    /// How many colonies were founded.
+    /// 建立过多少个 colony。
     #[must_use]
     pub fn colony_count(&self) -> usize {
         self.colonies.len()
     }
 
-    /// How many species were met.
+    /// 遇到过多少个物种。
     #[must_use]
     pub fn contact_count(&self) -> usize {
         self.contacts.len()
     }
 
-    /// How many expeditions departed.
+    /// 出发过多少支远征队。
     #[must_use]
     pub fn expedition_count(&self) -> usize {
         self.expeditions.len()
     }
 
-    /// Whether a route already exists between two locations, in either direction.
+    /// 两个地点之间是否已有航线，无论方向。
     #[must_use]
     pub fn route_between(&self, first: EntityId, second: EntityId) -> Option<Route> {
         self.routes
@@ -620,7 +620,7 @@ impl FrontierLedger {
             .copied()
     }
 
-    /// Every location reachable from `origin` over one route, in location-identifier order.
+    /// 从 `origin` 经一条航线可达的每个地点，按地点标识符顺序。
     #[must_use]
     pub fn neighbours_of(&self, origin: EntityId) -> Vec<EntityId> {
         let mut out: Vec<EntityId> = self
@@ -641,7 +641,7 @@ impl FrontierLedger {
         out
     }
 
-    /// The most dangerous route charted, if any.
+    /// 最危险的一条航线，若有。
     #[must_use]
     pub fn most_dangerous_route(&self) -> Option<Route> {
         self.routes
@@ -650,7 +650,7 @@ impl FrontierLedger {
             .copied()
     }
 
-    /// The largest colony, if any.
+    /// 最大的 colony，若有。
     #[must_use]
     pub fn largest_colony(&self) -> Option<Colony> {
         self.colonies
@@ -659,7 +659,7 @@ impl FrontierLedger {
             .copied()
     }
 
-    /// How many colonies a home region has sent out.
+    /// 一个母地区派出过多少个 colony。
     #[must_use]
     pub fn colonies_of(&self, mother: EntityId) -> Vec<Colony> {
         self.colonies
@@ -669,7 +669,7 @@ impl FrontierLedger {
             .collect()
     }
 
-    /// Total off-world population, saturating rather than wrapping.
+    /// 域外人口总数，饱和而非回绕。
     #[must_use]
     pub fn colonial_population(&self) -> u32 {
         self.colonies.values().fold(0u32, |total, colony| {
@@ -677,7 +677,7 @@ impl FrontierLedger {
         })
     }
 
-    /// The most advanced species met, if any.
+    /// 遇到过的最发达物种，若有。
     #[must_use]
     pub fn most_advanced_contact(&self) -> Option<Contact> {
         self.contacts
@@ -686,7 +686,7 @@ impl FrontierLedger {
             .copied()
     }
 
-    /// Species that would trade rather than fight, in identifier order.
+    /// 愿意贸易而非交战的物种，按标识符顺序。
     #[must_use]
     pub fn amicable_contacts(&self) -> Vec<Contact> {
         self.contacts
@@ -696,7 +696,7 @@ impl FrontierLedger {
             .collect()
     }
 
-    /// The expeditions one being has led, in log order.
+    /// 一个 being 率领过的远征队，按日志顺序。
     #[must_use]
     pub fn led_by(&self, leader: EntityId) -> Vec<Expedition> {
         self.expeditions
@@ -706,7 +706,7 @@ impl FrontierLedger {
             .collect()
     }
 
-    /// Whether the frontier is at any of its ceilings.
+    /// 远疆是否处于它的任一上限。
     #[must_use]
     pub fn any_ceiling_reached(&self) -> bool {
         self.routes.len() >= crate::exploration::MAX_ROUTES
@@ -716,7 +716,7 @@ impl FrontierLedger {
     }
 }
 
-/// The tick a fact was committed at, for callers that need to bucket by day.
+/// 一条事实提交时的 tick，供需要按日分桶的调用方使用。
 #[must_use]
 pub fn day_of(state: &WorldState, now: Tick) -> u32 {
     crate::culture::day_of(state, now)

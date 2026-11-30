@@ -1,44 +1,44 @@
-//! `bureaucracy` (id 28): offices, the examination, annual reviews, embezzlement and party strife
+//! `bureaucracy`（id 28）：官职、科举、年度考核、贪墨与党争。
 //! (CAP-065).
 //!
-//! # What this system is, and what it is not
+//! # 本系统是什么，以及不是什么
 //!
-//! This is the shell around [`crate::politics::bureaucracy`]. The module owns the record model, the
-//! nine grades and the probability curves; this system decides *which* record gets written on a
+//! 这是 [`crate::politics::bureaucracy`] 的外壳。该模块拥有记录模型、
+//! 九个品级与概率曲线；本系统决定在某一天写下*哪条*记录。
 //! tick.
 //!
-//! It does not give a being a rank field or a settlement a court. [`crate::state::Being`] has
-//! hunger, energy, a place and a life flag, so the port derives its inputs from what the state
-//! carries: vigour stands in for scholarship ([`bureaucracy::candidate_is_scholar`]), and the
-//! world's treasury is the court's purse ([`crate::state::Polity::treasury`]).
+//! 它不给 being 一个品级字段，也不给定居点一座官衙。[`crate::state::Being`] 只带
+//! 饥饿、精力、地点与生命标志，因此移植版从状态所携带的内容导出输入：
+//! vigour 代替学识（[`bureaucracy::candidate_is_scholar`]），而
+//! 世界的国库就是朝廷的钱袋（[`crate::state::Polity::treasury`]）。
 //!
-//! # The two properties the capability is judged on
+//! # 能力所依据的两个性质
 //!
 //! **任免可追溯** — who holds which grade today is
-//! [`bureaucracy::BureaucracyLedger::office_of`], a fold over the appointment and removal facts.
-//! Nothing is written back, so a replay seats the same court.
+//! [`bureaucracy::BureaucracyLedger::office_of`]，对任命与免职事实的折账。
+//! 不回写任何东西，因此回放会安置出同一个朝廷。
 //!
 //! **贪腐有账** — every embezzlement is its own fact carrying the amount and whether it was
-//! discovered, and the money leaves the world treasury in the same change set. The fold
-//! reproduces the yearly total ([`bureaucracy::BureaucracyLedger::embezzled_in`]).
+//! 被发现，钱在同一变更集中离开世界国库。折账
+//! 能复现年度总额（[`bureaucracy::BureaucracyLedger::embezzled_in`]）。
 //!
-//! # Order of business in one tick
+//! # 一个 tick 内的办事顺序
 //!
-//! 1. **Removals** — an official who died or is imprisoned loses the office first, so the count
-//!    the later steps see is the court that actually serves.
-//! 2. **Examinations** — in an examination year, at most [`bureaucracy::MAX_EXAMS_PER_TICK`] of
-//!    the best candidates are examined and seated.
-//! 3. **Reviews** — once a year, the top and the bottom of the court move one grade.
-//! 4. **Embezzlement** — at most [`bureaucracy::MAX_CORRUPTION_PER_TICK`], each draining the
-//!    treasury; at most one court-wide embezzlement a year, as the old engine had it.
-//! 5. **Party strife** — at most [`bureaucracy::MAX_FACTIONALISM_PER_TICK`], once per faction a
+//! 1. **免职** —— 死亡或被囚的官员先失去官职，这样后续步骤
+//!    看到的计数才是实际在任的朝廷。
+//! 2. **科举** —— 在科举年，最多 [`bureaucracy::MAX_EXAMS_PER_TICK`] 名
+//!    最优候选被考试并授职。
+//! 3. **考核** —— 每年一次，朝廷的头尾各移动一个品级。
+//! 4. **贪墨** —— 至多 [`bureaucracy::MAX_CORRUPTION_PER_TICK`]，每次抽干
+//!    国库；每年至多一次全朝廷性贪墨，与旧引擎一致。
+//! 5. **党争** —— 至多 [`bureaucracy::MAX_FACTIONALISM_PER_TICK`]，每个派系一次，
 //!    year.
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no `HashMap`. Beings and factions are visited in ascending identifier order,
-//! every loop is capped, and the only randomness is the system's own [`world_rng`] stream keyed per
-//! being or per faction.
+//! 没有时钟、没有浮点、没有 `HashMap`。being 与派系按标识符升序访问，
+//! 每个循环都有上限，唯一的随机性来自本系统自己的 [`world_rng`] 流，按
+//! being 或派系分键。
 
 use world_domain::{
     Cadence, EntityId, EventActor, KindId, Money, Payload, SchemaVersion, Stage, StateLens,
@@ -54,14 +54,14 @@ use crate::politics::bureaucracy::{
 use crate::politics::{EXAM_ENTRY_GRADE, OfficePath};
 use crate::system::{System, SystemContext};
 
-/// The registry id of the bureaucracy system.
+/// bureaucracy 系统的注册 id。
 pub const SYSTEM_ID: SystemId = SystemId::new(28);
 
-/// How often the court is reviewed: every tick, so a death is seen the day it happens and the
-/// yearly steps are reachable through the day gate.
+/// 朝廷被审视的频率：每个 tick，因此死亡当天就能被看到，而
+/// 年度步骤可通过日门禁抵达。
 pub const CADENCE: Cadence = Cadence::EVERY_TICK;
 
-/// The declared metadata, kept in step with `docs/05-domain-runtime-contracts.md`.
+/// 已声明的元数据，与 `docs/05-domain-runtime-contracts.md` 保持同步。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -79,15 +79,15 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// One full basis-point scale, for rolls compared against a `*_BP` probability.
+/// 一个完整的基点刻度，用于与 `*_BP` 概率比较的掷骰。
 const BP_SCALE: u32 = 10_000;
 
-/// The bureaucracy system.
+/// bureaucracy 系统。
 #[derive(Debug, Default, Clone, Copy)]
 pub struct BureaucracySystem;
 
 impl BureaucracySystem {
-    /// A new bureaucracy system.
+    /// 一个新的 bureaucracy 系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -107,12 +107,12 @@ impl System for BureaucracySystem {
         let year = crate::culture::year_of(cx.state, now);
         let days_per_year = u32::try_from(crate::culture::days_per_year(cx.state)).unwrap_or(0);
         if days_per_year == 0 {
-            // Without a calendar nothing here can be quoted per year, so nothing here is true.
+            // 没有日历，这里的一切都无法按年引用，因此这里的一切都不成立。
             return Ok(());
         }
 
-        // Every rule in this module is quoted per local year or per examination cycle, so the
-        // whole system works on the first tick of a local day and leaves the other ticks alone.
+        // 本模块每条规则都按本地年或按科举周期引用，因此
+        // 整个系统在本地日的第一 tick 工作，其他 tick 不动。
         if !crate::tick::is_first_tick_of_day(cx.state, now) {
             return Ok(());
         }
@@ -120,13 +120,13 @@ impl System for BureaucracySystem {
         let mut ledger = bureaucracy::ledger(cx.state, now);
         let year_start_day = day.saturating_sub(crate::culture::day_of_year(cx.state, now));
 
-        // 1. An office does not outlive its holder, and a prisoner vacates the seat.
+        // 1. 官职不能比其持有者活得更久，囚犯也会腾出席位。
         let vacancies = write_removals(cx, &ledger, day, &kinds, out);
         for being in &vacancies {
             ledger.offices.remove(being);
         }
 
-        // 2. The examination: in an examination year the best candidates are seated.
+        // 2. 科举：在科举年，最优候选被授职。
         let seated = if bureaucracy::is_exam_year(year) {
             write_examinations(cx, &ledger, day, year_start_day, days_per_year, &kinds, out)?
         } else {
@@ -143,20 +143,20 @@ impl System for BureaucracySystem {
             ledger.offices.insert(*being, appointment);
         }
 
-        // 3. The annual review moves the top and the bottom of the court one grade.
+        // 3. 年度考核让朝廷的头尾各移动一个品级。
         if day == year_start_day {
             write_reviews(cx, &ledger, day, year_start_day, days_per_year, &kinds, out)?;
         }
 
-        // 4. Embezzlement: the purse is the world's, so the money leaves it in this change set.
+        // 4. 贪墨：钱袋属于世界，因此钱在同一变更集中离开它。
         let embezzled =
             write_corruption(cx, &ledger, day, year_start_day, days_per_year, &kinds, out)?;
 
-        // 5. Party strife inside a large enough faction.
+        // 5. 足够大的派系内部的党争。
         write_factionalism(cx, &ledger, day, year_start_day, days_per_year, &kinds, out)?;
 
-        // 6. One treasury write for every coin this tick removed. Two writes in one change set
-        //    would make the ledger depend on application order rather than on the facts.
+        // 6. 本 tick 每移走一枚钱币，就写一次国库。同一变更集中两次写入
+        //    会让账本取决于应用顺序而非事实。
         if embezzled > 0 {
             out.push(Mutation::AddPolityTreasury {
                 delta: Money::new(-embezzled),
@@ -167,7 +167,7 @@ impl System for BureaucracySystem {
     }
 }
 
-/// The fact kinds this system writes, resolved once.
+/// 本系统写入的事实 kind，一次性解析。
 fn kinds() -> Result<BureaucracyKinds, SystemError> {
     Ok(BureaucracyKinds {
         appointment: resolve(bureaucracy::appointment_kind())?,
@@ -179,23 +179,23 @@ fn kinds() -> Result<BureaucracyKinds, SystemError> {
     })
 }
 
-/// The resolved fact kinds.
+/// 已解析的事实 kind。
 struct BureaucracyKinds {
-    /// A being took an office.
+    /// 一个 being 就任官职。
     appointment: KindId,
-    /// A being lost an office.
+    /// 一个 being 失去官职。
     removal: KindId,
-    /// An examination was sat.
+    /// 举行了一场科举。
     exam: KindId,
-    /// An official was reviewed.
+    /// 一名官员接受了考核。
     review: KindId,
-    /// An official embezzled.
+    /// 一名官员贪墨。
     corruption: KindId,
-    /// A faction suffered party strife.
+    /// 一个派系遭遇党争。
     factionalism: KindId,
 }
 
-/// Resolve a fact kind, turning a naming failure into a system error.
+/// 解析一个事实 kind，把命名失败转成系统错误。
 fn resolve(source: Result<KindId, world_domain::DomainError>) -> Result<KindId, SystemError> {
     source.map_err(|source| SystemError::InvalidChange {
         system: SYSTEM_ID,
@@ -203,7 +203,7 @@ fn resolve(source: Result<KindId, world_domain::DomainError>) -> Result<KindId, 
     })
 }
 
-/// Push one fact carrying `payload` about `subject`.
+/// 推送一条关于 `subject`、携带 `payload` 的事实。
 fn push(out: &mut ChangeSet, kind: &KindId, subject: EntityId, payload: Vec<u8>) {
     out.push(Mutation::AppendEvent {
         draft: EventDraft::new(kind.clone(), EventActor::System(SYSTEM_ID), subject)
@@ -211,7 +211,7 @@ fn push(out: &mut ChangeSet, kind: &KindId, subject: EntityId, payload: Vec<u8>)
     });
 }
 
-/// Draw one basis-point roll from `stream`, as the `i32` the rules take.
+/// 从 `stream` 抽取一次基点掷骰，以规则所取的 `i32` 形式。
 fn draw(stream: &mut world_rng::RngStream) -> Result<i32, SystemError> {
     let roll = stream
         .next_u32_below(BP_SCALE)
@@ -222,7 +222,7 @@ fn draw(stream: &mut world_rng::RngStream) -> Result<i32, SystemError> {
     Ok(i32::try_from(roll).unwrap_or(i32::MAX))
 }
 
-/// Vacate every office whose holder died or is imprisoned, and report the vacated seats.
+/// 腾出所有持有者已死亡或被囚的官职，并报告腾出的席位。
 fn write_removals(
     cx: &SystemContext<'_>,
     ledger: &BureaucracyLedger,
@@ -256,7 +256,7 @@ fn write_removals(
     written
 }
 
-/// Hold the examination: seat the best candidates up to the quota, and report the seats taken.
+/// 举行科举：按配额授职最优候选，并报告被占的席位。
 fn write_examinations(
     cx: &SystemContext<'_>,
     ledger: &BureaucracyLedger,
@@ -282,8 +282,8 @@ fn write_examinations(
             bureaucracy::exam_score(cx.state, being.id).map(|score| (score, being.id))
         })
         .collect();
-    // Highest score first, ties broken by the lower identifier, so the exam cannot depend on
-    // iteration order.
+    // 分数最高者优先，同分时按较低标识符，因此考试不能依赖
+    // 迭代顺序。
     candidates
         .sort_unstable_by(|left, right| right.0.cmp(&left.0).then_with(|| left.1.cmp(&right.1)));
 
@@ -305,8 +305,8 @@ fn write_examinations(
     Ok(seated)
 }
 
-/// Review the court once a year: the top move up one grade, the bottom move down one, the middle
-/// stays where it is but is still recorded as reviewed.
+/// 每年考核朝廷一次：头部的升一个品级，尾部的降一个品级，中部
+/// 留在原处，但仍被记录为已考核。
 fn write_reviews(
     cx: &SystemContext<'_>,
     ledger: &BureaucracyLedger,
@@ -363,13 +363,13 @@ fn write_reviews(
     Ok(())
 }
 
-/// Let an official embezzle, and report how much left the treasury.
+/// 让一名官员贪墨，并报告有多少钱离开国库。
 ///
 /// JOB-0108：未查获的赃款进贪官自己的钱包（见 `write_corruption` 尾部的说明），查获的留在
 /// 国库里。返回值只算「真的离开国库」的那部分，调用处据此写一次国库变动。
 ///
-/// The old engine allowed one embezzlement a year per court, so the rule is read off the fold —
-/// "has anything been embezzled in this local year" — rather than remembered in a field.
+/// 旧引擎允许每朝廷每年一次贪墨，因此该规则从折账读出 ——
+/// 「本地方年是否发生过贪墨」—— 而不是记在字段里。
 fn write_corruption(
     cx: &SystemContext<'_>,
     ledger: &BureaucracyLedger,
@@ -442,7 +442,7 @@ fn write_corruption(
     Ok(total)
 }
 
-/// Let a large faction suffer party strife.
+/// 让一个大型派系遭遇党争。
 fn write_factionalism(
     cx: &SystemContext<'_>,
     ledger: &BureaucracyLedger,
@@ -460,7 +460,7 @@ fn write_factionalism(
         return Ok(());
     }
     let Some(subject) = crate::politics::world_subject(cx.state) else {
-        // A faction-level fact needs a world region to hang off.
+        // 派系级的事实需要一个世界区域来挂靠。
         return Ok(());
     };
     let mut written = 0usize;
@@ -601,7 +601,7 @@ mod tests {
 
     #[test]
     fn the_system_writes_the_chronicle_the_purse_and_the_treasury() {
-        // Read through locals so the assertions guard the constant instead of restating it.
+        // 通过局部变量读取，使断言守住常量而非重述它。
         let writes = META.writes;
         let parallel_safe = META.parallel_safe;
         let cadence = META.cadence;

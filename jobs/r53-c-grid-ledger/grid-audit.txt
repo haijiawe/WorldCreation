@@ -1,0 +1,19 @@
+[PASS] 0-spec-line docs/14 §5.1 的 CSV 列定义 = "cell_id,scale_id,scale,system_id,system,design_status,project_level,code_evidence,test_evidence,data_evidence,calibration_evidence,replay_evidence,gap,next_batch,updated_on"（15 列，第 179 行）
+[PASS] 1-header-verbatim 表头与 §5.1 原文逐字一致
+[PASS] 1b-field-count 每行字段数：15（应为 15）
+[PASS] 2-row-count 数据行 144
+[PASS] 2b-cell-coverage 144 个 cell_id 恰好覆盖 S0-E0 … S7-E17，无重复
+[PASS] 3-matrix-rows 设计矩阵数据行 144
+[PASS] 3b-matrix-aligned 144 格 scale_id/scale/system_id/system/design_status 与设计矩阵逐行逐字一致
+[PASS] 4-level-domain project_level 取值集合 = {D1, D2, D3, N/A}，越界值：无
+[PASS] 4b-no-que 「缺」出现 0 次（必须为 0）
+[PASS] 5-evidence-no-empty code/test/data/calibration/replay 五列全部非空（缺证据的写 none）
+[FAIL] 6-evidence-paths S6-E4 code_evidence 无行号：soil.rs / S6-E4 code_evidence 无行号：soil.rs / S6-E4 code_evidence 无行号：soil.rs / S6-E4 test_evidence 无行号：crates/world-hydro/src/soil.rs / S6-E5 code_evidence 文件不存在：state.rs / S6-E5 code_evidence 无行号：crates/world-sim/src/nature/ecology.rs
+[FAIL] 7-d3-zero D3 格数 = 1
+[PASS] 8-gap-actionable 144 个 gap 均非空且不含「待完善」类空话
+[PASS] 9-na-consistent design_status=N/A 的 44 格正好对应 project_level=N/A 的 44 格
+[PASS] 10-no-overclaim 无「没有 code_evidence 却判 D2/D3」的格
+
+project_level 分布：{"D1":63,"N/A":44,"D2":36,"D3":1}
+
+合计：PASS 13 / FAIL 2

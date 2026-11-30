@@ -1,80 +1,76 @@
-//! What can go wrong while loading the content pack.
+//! 载入内容包时可能出什么错。
 
 use thiserror::Error;
 
-/// A content pack that cannot be used as-is.
+/// 一个无法直接使用的内容包。
 ///
-/// Every variant names the document it came from, because the pack is authored by
-/// hand and the message is the whole diagnostic a content author gets: a bare
-/// `serde` error without a file path is not actionable.
+/// 每个变体都点明它来自哪份文档：内容包是手工撰写的，而这条消息就是内容作者能拿到的
+/// 全部诊断信息 —— 一条不带文件路径的裸 `serde` 错误无法指导修复。
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum ContentError {
-    /// The pack directory could not be read.
+    /// 内容包目录读不了。
     #[error("content: cannot read {path}: {reason}")]
     Io {
-        /// Path that failed, relative to the pack root.
+        /// 失败的路径，相对于内容包根目录。
         path: String,
-        /// Operating-system message.
+        /// 操作系统给出的消息。
         reason: String,
     },
 
-    /// A document is not valid JSON for its declared shape.
+    /// 某份文档不是其声明形状的合法 JSON。
     #[error("content: {path} is invalid: {reason}")]
     Parse {
-        /// Path that failed, relative to the pack root.
+        /// 失败的路径，相对于内容包根目录。
         path: String,
-        /// Parser message, including line and column.
+        /// 解析器消息，含行号与列号。
         reason: String,
     },
 
-    /// A document's `dataset_version` disagrees with the manifest.
+    /// 某份文档的 `dataset_version` 与清单不一致。
     #[error("content: {path} declares dataset_version {found}, manifest says {expected}")]
     DatasetVersionMismatch {
-        /// Path of the offending document.
+        /// 出错文档的路径。
         path: String,
-        /// Version the manifest declares.
+        /// 清单声明的版本。
         expected: u32,
-        /// Version the document declares.
+        /// 文档声明的版本。
         found: u32,
     },
 
-    /// A file listed in the manifest is missing from disk.
+    /// 清单里列出的某个文件在磁盘上不存在。
     #[error("content: {path} is listed in the manifest but missing from disk")]
     MissingFile {
-        /// Path listed in the manifest.
+        /// 清单里列出的路径。
         path: String,
     },
 
-    /// The pack declares a dataset version of zero, which no world may reference.
+    /// 内容包声明的 dataset 版本为 0，任何世界都不得引用它。
     #[error("content: dataset_version 0 is not a valid pack version")]
     ZeroDatasetVersion,
 
-    /// A document the pack is required to carry is absent from the manifest.
+    /// 内容包必须携带的某份文档不在清单里。
     #[error("content: the manifest does not list {path}")]
     UnlistedDocument {
-        /// Document the loader needs.
+        /// 载入方需要的文档。
         path: String,
     },
 
-    /// A document parses but its tables do not line up.
+    /// 某份文档能解析，但它的各张表对不齐。
     ///
-    /// This is the interesting class of failure: the JSON is well formed and every
-    /// field is known, but a matrix has the wrong number of columns for the code
-    /// list it is indexed by. Reading it would silently use the wrong column, so the
-    /// pack is rejected instead.
+    /// 这是最值得注意的一类失败：JSON 格式良好、每个字段都认识，但某张矩阵的列数与
+    /// 它为之下标索引的代码表对不上。照读会悄悄用错列，所以宁可拒绝整个内容包。
     #[error("content: {path} is structurally inconsistent: {reason}")]
     Structure {
-        /// Path of the offending document.
+        /// 出错文档的路径。
         path: String,
-        /// What does not line up.
+        /// 哪里对不齐。
         reason: String,
     },
 }
 impl ContentError {
-    /// The document inside the pack this error is about.
+    /// 这个错误所涉及的内容包内文档。
     ///
-    /// Variants that concern the pack as a whole report the manifest, because that
-    /// is the file an author has to fix.
+    /// 涉及整个内容包的变体报告清单文件，因为那才是作者必须去改的文件。
     #[must_use]
     pub fn path(&self) -> &str {
         match self {

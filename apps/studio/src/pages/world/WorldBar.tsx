@@ -8,8 +8,8 @@
  * 没有新增查询、没有本地估算：概览没就绪时显示破折号并说明原因，
  * 不拿世界选择器里那份 `list_worlds` 的 tick 冒充概览值 —— 两者可能不是同一 revision。
  *
- * `advanceSlot` 是留给推进单元（世界级 command）的挂载点：本页不实现推进，
- * 也不伪造按钮，槽位为空时明确写成「未接入」。
+ * 推进单元**不在**这条里（2026-11-30 挪到「此刻」分区）：它高 608px，挂在这里
+ * 会把世界条撑到 921px、连天空条一起挤出首屏；世界条只留「我在哪、走到什么时候」。
  */
 import type { ReactNode } from 'react';
 
@@ -29,8 +29,13 @@ export interface WorldBarProps {
   readonly onReloadList: () => void;
   /** 概览面板状态；尚未选中世界时为 `undefined`（区别于「加载中」）。 */
   readonly overview?: PanelState<WorldOverviewRow>;
-  /** 推进单元的挂载点；未接入时留空，由本组件渲染明确的占位说明。 */
-  readonly advanceSlot?: ReactNode;
+  /**
+   * 天空投影条的挂载点（R37）：「此刻」的公历、节气、月相与各城日照。
+   *
+   * 它必须挂在世界条**内部**：世界条是 sticky 的，挂在它后面会被整条盖住
+   * （实测天空条落在文档 1189px 处、且滚动时永远在世界条底下）。
+   */
+  readonly skySlot?: ReactNode;
 }
 
 /** 一份世界条事实的显示值 + 它为什么是这个值。 */
@@ -96,7 +101,7 @@ export function WorldBar({
   onSelect,
   onReloadList,
   overview,
-  advanceSlot,
+  skySlot,
 }: WorldBarProps) {
   const row = overview !== undefined && overview.status === 'ready' ? overview.rows[0] ?? null : null;
   const health = row === null ? null : projectionHealth(row);
@@ -149,13 +154,11 @@ export function WorldBar({
         </div>
       </dl>
 
-      <div className="world-bar__advance" data-testid="world-bar-advance">
-        {advanceSlot ?? (
-          <p className="world-bar__placeholder" data-testid="world-bar-advance-placeholder">
-            推进动作未接入：本页只读，推进由世界级 command 负责，接入后挂在这个槽位。
-          </p>
-        )}
-      </div>
+      {skySlot === undefined ? null : (
+        <div className="world-bar__sky" data-testid="world-bar-sky">
+          {skySlot}
+        </div>
+      )}
 
       {note === null ? null : (
         <p className="world-bar__note" data-testid="world-bar-note">

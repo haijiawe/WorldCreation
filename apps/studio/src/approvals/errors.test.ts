@@ -1,10 +1,10 @@
 /**
- * Reason-mapping tests for the approval panel.
+ * 审批面板的 reason 映射测试。
  *
- * The point of this file is the distinction the task names as an invariant: an **unreadable**
- * store and an **empty** queue must never arrive at the same explanation. Every store failure is
- * pinned below to a failure that says the queue could not be read, and the empty case is pinned in
- * `ApprovalsPanel.test.tsx` where the two branches render side by side.
+ * 本文件的重点是任务定为不变量的那个区分：一个**读不出来**的
+ * store 和一个**空**队列绝不能落到同一句解释。下面把每一种 store 失败钉在
+ * 一句说明队列读取失败的文案上，而空队列的情形钉在
+ * `ApprovalsPanel.test.tsx` 里两个分支并排渲染的地方。
  */
 import { describe, expect, it } from 'vitest';
 
@@ -21,7 +21,7 @@ import {
   readApprovalReason,
 } from './errors';
 
-/** A rejection shaped exactly like the strings Tauri hands back. */
+/** 形态与 Tauri 回传的字符串完全一致的拒绝。 */
 function rejection(code: ErrorCode, reason: string, correlation = 'corr-1'): string {
   return JSON.stringify({
     code,
@@ -42,7 +42,7 @@ describe('approval errors / store states are not empty states', () => {
     expect(failure.reason).toBe(REASON_AGENT_STORE_UNAVAILABLE);
     expect(failure.correlationId).toBe('corr-1');
     expect(failure.title).toContain(REASON_AGENT_STORE_UNAVAILABLE);
-    // The sentence that carries the whole point: unknown is not the same as none.
+    // 承载全部要点的那句话：未知不等于没有。
     expect(failure.explanation).toContain('读不出来');
     expect(failure.explanation).toContain('不是“没有待裁决的请求”');
   });
@@ -108,7 +108,7 @@ describe('approval errors / reason words and fallbacks', () => {
     );
 
     expect(failure.reason).toBeNull();
-    // The catalog's own INVALID_ARGUMENT entry, not an invented one.
+    // 用的是文案目录自己的 INVALID_ARGUMENT 条目，而不是编造的一条。
     expect(failure.code).toBe(ErrorCode.InvalidArgument);
     expect(failure.title).toContain('INVALID_ARGUMENT');
   });

@@ -1,7 +1,7 @@
 //! Contract tests for the projection query (§5.3 of `JOB-0004-simulation-slice`).
 //!
-//! The fixture is a hand-built [`WorldState`]: every count, tick, id and name is chosen
-//! here so an assertion failure points at one number, not at a generated world. The
+//! 夹具是手工搭的 [`WorldState`]：每个计数、tick、id 与名字都在
+//! 此处选定，因此断言失败会指向单个数字，而不是一个生成出来的世界。
 //! fixture is deliberately interesting in three ways: five beings (so `limit = 2` needs
 //! three pages), one dead being (so `being_count != alive_count`), and events pushed in
 //! an order that is *not* the wire order (so `event_feed` proves the server sorts).
@@ -21,33 +21,33 @@ use world_domain::{
 use world_sim::state::{Being, Location, Narrative, Region, WorldMeta, WorldState, default_clock};
 use world_store::archive::{ArchiveFile, ArchivedEvent, ArchivedIdentity};
 
-/// The fixture tick; on the default clock this is year 1, day 104, 04:00.
+/// 夹具 tick；在默认时钟下这是第 1 年、第 104 天、04:00。
 const WORLD_TICK: u64 = 2_500;
 
-/// The fixture revision, so a cursor from it can be made stale by bumping the state.
+/// 夹具 revision，因此由它产生的 cursor 可以通过抬高状态来变旧。
 const WORLD_REVISION: u64 = 7;
 
-/// The fixture world id: sixteen `0x42` bytes, so its hex text is easy to eyeball.
+/// 夹具世界 id：十六个 `0x42` 字节，因此其十六进制文本便于肉眼核对。
 fn world() -> WorldId {
     WorldId::from_bytes([0x42; 16])
 }
 
-/// The fixture world id as wire text.
+/// 夹具世界 id 的 wire 文本。
 fn world_hex() -> String {
     world().to_hex()
 }
 
-/// Builds an entity id of `kind` with the given counter.
+/// 用给定计数器构造 `kind` 的实体 id。
 fn entity(kind: EntityKind, counter: u128) -> EntityId {
     EntityId::from_parts(kind, counter).expect("fixture entity ids are valid")
 }
 
-/// Builds a valid kind tag.
+/// 构造一个合法的 kind 标签。
 fn kind(text: &str) -> KindId {
     KindId::new(text).expect("fixture kind ids are valid")
 }
 
-/// Builds one committed event envelope.
+/// 构造一条已提交的事件信封。
 fn event(
     sequence: u32,
     tick: u64,
@@ -81,7 +81,7 @@ fn metadata() -> WorldMeta {
     }
 }
 
-/// The fixture narrative: four events pushed out of wire order on purpose.
+/// 夹具叙事：四条事件故意不按 wire 顺序推入。
 ///
 /// Append order is 2, 0, 3, 1; the expected feed is (tick desc, sequence desc):
 /// 3, 2, 0 (all tick 2500), then 1 (tick 2490).
@@ -119,13 +119,13 @@ fn narrative() -> Narrative {
         ],
         next_sequence: EventSequence::new(4),
         // JOB-0009 adds fields to `Narrative` (minds/anchors). This fixture only
-        // cares about the event feed, so take the rest from `Default` rather than
-        // enumerate fields it does not test.
+        // 只关心事件流，因此其余部分从 `Default` 取，而
+        // 不去枚举它不测试的字段。
         ..Narrative::default()
     }
 }
 
-/// The hand-built world the whole file asserts against.
+/// 整份文件据以断言的这个手工搭的世界。
 fn fixture() -> WorldState {
     let mut state = WorldState {
         meta: metadata(),
@@ -187,10 +187,19 @@ fn fixture() -> WorldState {
 
     // Pushed out of wire order on purpose: see `narrative()`.
 
+    // R21：给其中一个 being 一张真实的出生台账，其余保持无台账（`census` 这类
+    // 不经过 `materialise` 的诊断路径就是如此），这样投影的 `Option` 两种分支都被覆盖。
+    let founded = entity(EntityKind::Being, 1);
+    let mut record = world_sim::birth::founder_record(&state, founded, 11_900)
+        .expect("fixture founder record must be computable");
+    // R22：这一行有意立户，另一个 being 仍无台账，覆盖 `household_id` 与 `birth=null` 两条分支。
+    record.household_id = 7;
+    state.society.births.insert(founded, record);
+
     state
 }
 
-/// Builds a request against the fixture world.
+/// 构造一个面向夹具世界的请求。
 fn request(view: &str, cursor: Option<&str>, limit: Option<u32>) -> ProjectionRequest {
     ProjectionRequest {
         world_id: world_hex(),
@@ -200,7 +209,7 @@ fn request(view: &str, cursor: Option<&str>, limit: Option<u32>) -> ProjectionRe
     }
 }
 
-/// The single overview row, with the "exactly one row" rule enforced here.
+/// 唯一那行 overview，并在此处落实“恰好一行”规则。
 fn overview_row(page: &ProjectionPage) -> &WorldOverviewRow {
     assert_eq!(
         page.rows.len(),
@@ -213,7 +222,7 @@ fn overview_row(page: &ProjectionPage) -> &WorldOverviewRow {
     }
 }
 
-/// The being ids of a page, in page order.
+/// 某页的 being id，按页内顺序。
 fn being_ids(page: &ProjectionPage) -> Vec<String> {
     page.rows
         .iter()
@@ -224,7 +233,7 @@ fn being_ids(page: &ProjectionPage) -> Vec<String> {
         .collect()
 }
 
-/// The event rows of a page, in page order.
+/// 某页的事件行，按页内顺序。
 fn event_rows(page: &ProjectionPage) -> Vec<&app_api::EventRow> {
     page.rows
         .iter()
@@ -235,7 +244,7 @@ fn event_rows(page: &ProjectionPage) -> Vec<&app_api::EventRow> {
         .collect()
 }
 
-/// Walks a view page by page, returning every page in order.
+/// 逐页走完一个视图，按顺序返回每一页。
 fn collect_pages(state: &WorldState, view: &str, limit: u32) -> Vec<ProjectionPage> {
     let mut pages = Vec::new();
     let mut cursor: Option<String> = None;
@@ -251,12 +260,12 @@ fn collect_pages(state: &WorldState, view: &str, limit: u32) -> Vec<ProjectionPa
     }
 }
 
-/// Queries and asserts the request is rejected.
+/// 查询并断言该请求被拒绝。
 fn query_err(state: &WorldState, request: &ProjectionRequest) -> ApiError {
     projection_query(state, request).expect_err("the request must be rejected")
 }
 
-/// Asserts an `INVALID_ARGUMENT` whose message names `needle`.
+/// 断言一个 `INVALID_ARGUMENT`，其消息点名 `needle`。
 fn assert_invalid(error: &ApiError, needle: &str) {
     assert_eq!(
         error.code,
@@ -313,8 +322,8 @@ fn world_overview_returns_one_row_with_fixture_counts_and_calendar() {
 fn world_overview_ignores_a_larger_limit_and_never_pages() {
     let state = fixture();
     // The shared default `limit` (100) is already above the view's single row, so the
-    // view must clamp rather than reject: every client that does not special-case the
-    // overview still gets its page.
+    // view 必须截断而不是拒绝：每个不特判 overview 的客户端
+    // 仍能拿到自己的页。
     for limit in [None, Some(1), Some(500)] {
         let page = projection_query(&state, &request("world_overview", None, limit))
             .expect("overview page");
@@ -371,6 +380,151 @@ fn being_list_paging_walks_the_whole_list_without_duplicates_or_gaps() {
 }
 
 #[test]
+fn being_list_projects_the_birth_ledger_without_inventing_records() {
+    let state = fixture();
+    let page =
+        projection_query(&state, &request("being_list", None, Some(500))).expect("one-shot list");
+    let rows: Vec<&app_api::BeingRow> = page
+        .rows
+        .iter()
+        .map(|row| match row {
+            ProjectionRow::Being(row) => row,
+            other => panic!("expected a being row, got {other:?}"),
+        })
+        .collect();
+
+    let founded = entity(EntityKind::Being, 1);
+    let ayla = rows
+        .iter()
+        .find(|row| row.being_id == founded.to_base32())
+        .expect("fixture being 1 is present");
+    let birth = ayla.birth.as_ref().expect("fixture being 1 has a ledger");
+    let record = state
+        .society
+        .births
+        .get(&founded)
+        .expect("fixture being 1 has a ledger");
+
+    assert_eq!(birth.birth_day, record.birth_day);
+    assert_eq!(birth.birth_hour, record.birth_hour);
+    assert_eq!(birth.birth_minute, record.birth_minute);
+    assert_eq!(birth.sex, record.sex.as_str());
+    assert_eq!(birth.father_id, None);
+    assert_eq!(birth.mother_id, None);
+    assert_eq!(birth.ancestral_virtue, 0);
+    assert_eq!(birth.pillars.len(), 4);
+    assert!(
+        birth
+            .pillars
+            .iter()
+            .all(|pillar| pillar.chars().count() == 2),
+        "each pillar is one stem plus one branch, got {:?}",
+        birth.pillars
+    );
+    assert_eq!(birth.element_counts.iter().sum::<u16>(), 8);
+    // R22：只有 this fixture 一行立户，因此同户存活人数是 1。
+    assert_eq!(birth.household_id, 7);
+    assert_eq!(birth.household_size, 1);
+    // R24：出生户摘要由同一张台账派生；单成员户的推定户主就是本人。
+    let household = birth
+        .household
+        .as_ref()
+        .expect("fixture household 7 has a ledger and must get a summary");
+    assert_eq!(household.head_id.as_deref(), Some(ayla.being_id.as_str()));
+    assert_eq!(household.head_name.as_deref(), Some("Ayla"));
+    assert_eq!(household.head_age_years, Some(32));
+    assert_eq!(household.member_count, 1);
+    assert_eq!(household.alive_count, 1);
+    assert_eq!(
+        household.current_location_name.as_deref(),
+        Some("River Camp"),
+        "the fixture's only living member is at River Camp"
+    );
+    // WORLD_TICK = 2_500、默认 24 tick/天 → 第 104 天；出生日为 -11_900。
+    assert_eq!(birth.age_days, 12_004);
+    assert_eq!(birth.age_years, 32);
+
+    let unfounded = rows
+        .iter()
+        .find(|row| row.being_id == entity(EntityKind::Being, 2).to_base32())
+        .expect("fixture being 2 is present");
+    assert_eq!(
+        unfounded.birth, None,
+        "no ledger must stay null, not a fake record"
+    );
+
+    let json = serde_json::to_value(ayla).expect("row serializes");
+    assert_eq!(json["birth"]["birth_day"], -11_900);
+    assert_eq!(json["birth"]["pillars"][0], birth.pillars[0]);
+    assert_eq!(json["birth"]["household_id"], 7);
+    assert_eq!(json["birth"]["household_size"], 1);
+    assert_eq!(
+        serde_json::to_value(unfounded).expect("row serializes")["birth"],
+        Value::Null,
+        "the wire keeps an explicit null for a missing ledger"
+    );
+}
+
+#[test]
+fn birth_household_summary_uses_the_oldest_living_member_as_head() {
+    let mut state = fixture();
+    let founded = entity(EntityKind::Being, 1);
+    let second = entity(EntityKind::Being, 2);
+    let mut second_record =
+        world_sim::birth::founder_record(&state, second, 11_000).expect("second founder record");
+    second_record.household_id = 7;
+    state.society.births.insert(second, second_record);
+
+    // 让一个已死者也有出生台账，验证 member_count 含死者、alive_count 不含，
+    // 且死者所在地不参与“当前最常见地点”的统计。
+    let dead = entity(EntityKind::Being, 4);
+    let mut dead_record =
+        world_sim::birth::founder_record(&state, dead, 10_000).expect("dead founder record");
+    dead_record.household_id = 7;
+    state.society.births.insert(dead, dead_record);
+
+    // R26：有实体时成员表是权威，台账只提供出生日/性别等字段。
+    state.society.households.insert(
+        7,
+        world_sim::birth::Household {
+            id: 7,
+            founded_tick: state.meta.tick,
+            members: [founded, second, dead].into_iter().collect(),
+        },
+    );
+
+    let page =
+        projection_query(&state, &request("being_list", None, Some(500))).expect("one-shot list");
+    let ayla = page
+        .rows
+        .iter()
+        .find_map(|row| match row {
+            ProjectionRow::Being(being) if being.name == "Ayla" => Some(being),
+            _ => None,
+        })
+        .expect("Ayla is present");
+    let household = ayla
+        .birth
+        .as_ref()
+        .and_then(|birth| birth.household.as_ref())
+        .expect("Ayla's household summary must be present");
+
+    assert_eq!(household.member_count, 3);
+    assert_eq!(household.alive_count, 2);
+    assert_eq!(household.head_name.as_deref(), Some("Ayla"));
+    assert_eq!(household.head_age_years, Some(32));
+    assert_eq!(
+        household.current_location_name.as_deref(),
+        Some("River Camp"),
+        "dead Doran at Old Quarry must not pull the household location"
+    );
+    assert_eq!(
+        ayla.birth.as_ref().map(|birth| birth.household_size),
+        Some(2)
+    );
+}
+
+#[test]
 fn being_list_reports_no_cursor_once_the_list_is_exhausted() {
     let state = fixture();
     let pages = collect_pages(&state, "being_list", 5);
@@ -403,7 +557,7 @@ fn reset_is_false_for_the_first_page_and_for_a_cursor_page() {
 
 // ---------------------------------------------------------------------------
 // (d) a cursor from an older revision is STALE_REVISION, reset, and carries the
-//     full first page.
+//     完整的第一页。
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -413,7 +567,7 @@ fn stale_revision_invalidates_the_cursor() {
         projection_query(&state, &request("being_list", None, Some(2))).expect("first page");
     let cursor = first.next_cursor.clone().expect("more rows follow");
 
-    // The world advanced after the cursor was issued.
+    // 世界在 cursor 签发之后推进了。
     let mut advanced = state.clone();
     advanced.meta.revision = Revision::new(WORLD_REVISION + 1);
     let fresh = projection_query(&advanced, &request("being_list", None, Some(2)))
@@ -432,7 +586,7 @@ fn stale_revision_invalidates_the_cursor() {
     assert_eq!(details["current_revision"], "8");
 
     // §5.3 rule 7: the invalidated page is a *full first page* with reset: true — not an
-    // empty error the client would have to re-request.
+    // 那种要客户端重新请求的空错误。
     let page = &details["page"];
     assert_eq!(page["reset"], json!(true), "a stale cursor must set reset");
     assert_eq!(page["revision"], "8");
@@ -462,8 +616,8 @@ fn backpressure_keeps_the_cursor_valid() {
         projection_query(&state, &request("being_list", None, Some(2))).expect("first page");
     let cursor = first.next_cursor.clone().expect("more rows follow");
 
-    // A BACKPRESSURE rejection between the two calls is a retryable refusal, not a
-    // cursor invalidation: the client retries the very same cursor.
+    // 两次调用之间的 BACKPRESSURE 拒绝是可重试的拒绝，而不是
+    // cursor 失效：客户端重试的是同一个 cursor。
     let refused = ApiError::new(ErrorCode::Backpressure, "queue is full", "test");
     assert!(
         refused.code.is_retryable(),
@@ -475,7 +629,7 @@ fn backpressure_keeps_the_cursor_valid() {
     assert!(!second.reset, "only STALE_REVISION sets reset");
     assert_eq!(being_ids(&second).len(), 2);
 
-    // Same cursor, same revision: still valid, and byte-for-byte deterministic.
+    // 同一 cursor、同一 revision：仍然有效，且逐字节确定。
     let again = projection_query(&state, &request("being_list", Some(&cursor), Some(2)))
         .expect("the cursor stays valid while the revision does not move");
     assert_eq!(again, second);
@@ -507,7 +661,7 @@ fn event_feed_is_ordered_by_tick_desc_then_sequence_desc() {
     assert_eq!(ticks, vec!["2500", "2500", "2500", "2490"]);
     assert_eq!(page.next_cursor, None);
 
-    // The row payload is projected from the envelope, not from opaque payload bytes.
+    // 行 payload 由信封投影而来，而不是来自不透明的 payload 字节。
     let newest = event_rows(&page)[0];
     assert_eq!(newest.kind, "being.hunger.changed");
     assert_eq!(newest.subject_id, entity(EntityKind::Being, 4).to_base32());
@@ -516,8 +670,8 @@ fn event_feed_is_ordered_by_tick_desc_then_sequence_desc() {
 
 #[test]
 fn event_feed_reports_the_place_the_envelope_recorded() {
-    // JOB-0087: the place is written into the envelope at commit time and projected as-is.
-    // The projection never guesses from the subject's current whereabouts.
+    // JOB-0087：地点在提交时被写入信封，并原样投影。
+    // 投影从不根据主体当前所在的位置去猜。
     let mut state = fixture();
     let river = entity(EntityKind::Location, 1);
     let lowlands = entity(EntityKind::Region, 1);
@@ -725,8 +879,8 @@ fn cursor_is_bound_to_its_world_and_view() {
     assert!(error.message.contains("being_list"), "{:?}", error.message);
     assert!(error.message.contains("event_feed"), "{:?}", error.message);
 
-    // A cursor minted for another world is rejected even when its view, revision and key
-    // are otherwise valid.
+    // 为另一个世界铸造的 cursor 会被拒绝，即使它的 view、revision 与 key
+    // 在其他方面都合法。
     let other = WorldId::from_bytes([0x99; 16]).to_hex();
     let being = entity(EntityKind::Being, 2).to_base32();
     let foreign = format!("p1.{other}.being_list.{WORLD_REVISION}.{being}");
@@ -760,7 +914,7 @@ fn oversized_page_is_rejected_with_a_smaller_limit_suggestion() {
         being.name = "x".repeat(60_000);
     }
 
-    // Five names of 60 kB are ~300 kB of JSON: over the 256 KiB budget.
+    // 五个 60 kB 的名字约合 300 kB JSON：超出 256 KiB 预算。
     let error = query_err(&inflated, &request("being_list", None, None));
     assert_eq!(error.code, ErrorCode::ProjectionPayloadTooLarge);
 
@@ -784,13 +938,13 @@ fn oversized_page_is_rejected_with_a_smaller_limit_suggestion() {
     );
     assert_eq!(details["shrink_steps"], json!([25, 10, 5]));
 
-    // Nothing was truncated: a smaller page of the same view still fits and succeeds.
+    // 什么都没被截断：同一视图更小的一页仍然装得下并成功。
     let smaller = projection_query(&inflated, &request("being_list", None, Some(2)))
         .expect("two inflated rows fit the budget");
     assert_eq!(smaller.rows.len(), 2);
     assert!(!smaller.reset);
 
-    // At the floor of the shrink ladder there is no smaller step to suggest.
+    // 在收缩阶梯的底部，没有更小的步长可建议。
     let at_floor = query_err(&inflated, &request("being_list", None, Some(5)));
     assert_eq!(at_floor.code, ErrorCode::ProjectionPayloadTooLarge);
     let details = at_floor.details.expect("details are present");
@@ -835,7 +989,7 @@ fn every_u64_field_is_a_decimal_string_on_the_wire() {
         !text.contains("\"revision\":7"),
         "revision must never be a JSON number: {text}"
     );
-    // Narrow counters stay numbers: only u64 fields move to strings.
+    // 窄计数器仍保持数字：只有 u64 字段会变为字符串。
     assert!(text.contains("\"being_count\":5"), "{text}");
     assert!(text.contains("\"alive_count\":4"), "{text}");
     assert!(text.contains("\"location_count\":2"), "{text}");
@@ -860,7 +1014,7 @@ fn every_u64_field_is_a_decimal_string_on_the_wire() {
         "a continued page must carry its cursor: {text}"
     );
 
-    // An exhausted page still carries both nullable fields, as explicit nulls.
+    // 耗尽的一页仍携带两个可空字段，以显式 null 出现。
     let last =
         projection_query(&state, &request("event_feed", None, Some(500))).expect("last page");
     let value = serde_json::to_value(&last).expect("serialise last page");
@@ -874,7 +1028,7 @@ fn every_u64_field_is_a_decimal_string_on_the_wire() {
 // (11) list_worlds, behind the host-implemented catalog seam.
 // ---------------------------------------------------------------------------
 
-/// A catalog the tests control, standing in for the host's SQLite-backed one.
+/// 一个测试自己掌控的目录，代替宿主那套基于 SQLite 的实现。
 struct FakeCatalog {
     worlds: Vec<WorldSummary>,
 }
@@ -885,7 +1039,7 @@ impl WorldCatalog for FakeCatalog {
     }
 }
 
-/// Builds a catalog entry.
+/// 构造一条目录条目。
 fn summary(world_id: WorldId, name: &str, tick: u64, revision: u64) -> WorldSummary {
     WorldSummary {
         world_id: world_id.to_hex(),

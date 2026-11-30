@@ -1,13 +1,13 @@
 //! The red line: narrative prose must not touch `state_hash` (§4.5, §5.2).
 //!
 //! `state_hash = blake3(postcard(WorldState))`. If a model's sentence could reach `WorldState`,
-//! then two runs of the same seed would disagree the moment the model was switched on, and
+//! 那么同一个种子的两次运行在模型一打开时就会不一致，于是
 //! replay would break. So this test runs **the same seed twice**: once with no narrative at all,
-//! once with one sentence attached to every accepted proposal, and compares the hash after every
-//! single tick.
+//! 一次给每个被接受的 proposal 附加一句话，并在每个
+//! tick 之后比较哈希。
 //!
 //! The two runs get identical worlds (same world id, same seed, same state) and submit the same
-//! intents at the same ticks. The only difference is the prose in the side channel.
+//! 在同一批 tick 上给出相同的 intents。唯一区别是侧信道里的散文。
 
 use world_domain::{
     BasisPoints, BeingActionPayload, BeingIntent, ContextHash, EntityId, EntityKind, Grams, KindId,
@@ -91,7 +91,7 @@ fn world_state() -> WorldState {
     state
 }
 
-/// A data directory that removes itself.
+/// 一个会自我删除的数据目录。
 struct Scratch {
     data_dir: std::path::PathBuf,
 }
@@ -120,7 +120,7 @@ impl Drop for Scratch {
     }
 }
 
-/// One model proposal per being per tick, matching the world as it stands at that tick.
+/// 每个 being 每个 tick 一个模型 proposal，与该 tick 时的世界状态匹配。
 fn envelope(
     session: &WorldSession<SqliteSaveSink>,
     being: EntityId,
@@ -131,7 +131,7 @@ fn envelope(
         subject_fingerprint(session.world(), being).expect("the subject is in the world");
     ProposalEnvelope::new(
         // Unique per (being, tick): a repeated id would be answered from the first decision and
-        // the two runs would diverge for a reason that has nothing to do with prose.
+        // 两次运行就会因与散文毫无关系的原因而分叉。
         ProposalId::new(format!("narr-det-{being}-{}", tick.get()))
             .expect("the derived ids are valid"),
         session.world_id(),
@@ -146,7 +146,7 @@ fn envelope(
     .expect("the fixture envelope is valid")
 }
 
-/// Runs the seed once and returns the hash after every tick, plus how much prose was stored.
+/// 跑一次该种子，返回每个 tick 之后的哈希，以及存入了多少散文。
 fn run(label: &str, narrated: bool) -> (Vec<String>, u64) {
     let scratch = Scratch::new(label);
     let paths = scratch.paths();
@@ -155,7 +155,7 @@ fn run(label: &str, narrated: bool) -> (Vec<String>, u64) {
     let mut session = WorldSession::new(world_state(), registry, sink);
     session.start().expect("start ticking");
 
-    // With narrative off the side channel is never opened at all, which is also what the
+    // 叙事关闭时，侧信道根本不会被打开，这也正是
     // production path does (`AiPump::narrative` defaults to false).
     let mut store = if narrated {
         Some(NarrativeStore::open(&paths.narratives()).expect("open the side channel"))
@@ -167,7 +167,7 @@ fn run(label: &str, narrated: bool) -> (Vec<String>, u64) {
     let mut attached = 0_u64;
     for step in 0..TICKS {
         let tick = session.tick();
-        // Both beings get an intent every tick, in id order, exactly like the pump would.
+        // 两个 being 每个 tick 都得到一个 intent，按 id 顺序，完全如同泵会做的那样。
         let mut candidates = Vec::new();
         let intent = if step % 2 == 0 {
             BeingIntent::Forage
@@ -195,7 +195,7 @@ fn run(label: &str, narrated: bool) -> (Vec<String>, u64) {
     }
 
     if let Some(store) = store.as_ref() {
-        // The prose really is in the side channel, not merely counted.
+        // 散文确实在侧信道中，而不只是被计数。
         let rows = store
             .rows_for_world(world_id())
             .expect("the side channel answers");
@@ -234,8 +234,8 @@ fn the_same_seed_produces_the_same_state_hash_list_with_and_without_prose() {
         "the narrated run stores one sentence per being per tick"
     );
 
-    // Printed so the evidence is a pair of hash lists a reviewer can compare by eye, not only a
-    // green assertion. `cargo test ... -- --nocapture` shows it.
+    // 打印出来，使证据是一对审阅者可以肉眼比较的哈希列表，而不只是一个
+    // 通过的断言。`cargo test ... -- --nocapture` 会显示它。
     eprintln!("--- determinism: same seed, narrative off vs on ---");
     eprintln!("world_id=0x7c world_seed=99 start_tick={START_TICK} ticks={TICKS}");
     for (index, (off, on)) in without.iter().zip(with.iter()).enumerate() {
@@ -243,8 +243,8 @@ fn the_same_seed_produces_the_same_state_hash_list_with_and_without_prose() {
         eprintln!("tick {tick:>6}  off={off}  on={on}  equal={}", off == on);
     }
 
-    // Per-tick comparison, so a divergence is reported with the tick it starts at rather than
-    // as two opaque lists.
+    // 逐 tick 比较，因此分叉会被报告在它起始的那个 tick 上，而不是
+    // 作为两个不透明的列表。
     for (index, (left, right)) in without.iter().zip(with.iter()).enumerate() {
         assert_eq!(
             left,
@@ -259,8 +259,8 @@ fn the_same_seed_produces_the_same_state_hash_list_with_and_without_prose() {
 
 #[test]
 fn the_hash_list_is_stable_across_repeated_runs() {
-    // Guards the test above: if the run itself were not deterministic, comparing two runs would
-    // prove nothing.
+    // 守护上面的测试：如果运行本身就不确定，比较两次运行
+    // 什么也证明不了。
     let (first, _) = run("stable-a", false);
     let (second, _) = run("stable-b", false);
     assert_eq!(first, second, "the seed must replay identically");
@@ -272,11 +272,11 @@ fn the_hash_list_is_stable_across_repeated_runs() {
 
 /// The counter-proof for the red line: if a sentence *did* reach `WorldState`, the hash would move.
 ///
-/// This is the check that makes the equality test above meaningful rather than vacuous. It cannot
+/// 这项检查让上面的相等测试有意义而不是空洞。它不能
 /// be done by wiring prose into the real state — `WorldSession` exposes `world()` and never a
 /// mutable `world_mut()`, and `crates/world-sim` is outside this slice's write scope — so the
 /// sentence is injected into a **clone** of the state and the hash of the clone is compared with
-/// the hash of the real one. Same hash function, same payload, only the prose differs.
+/// 真实那个的哈希。相同的哈希函数、相同的 payload，只有散文不同。
 #[test]
 fn a_sentence_inside_the_state_would_move_the_hash() {
     let (hashes, _) = run("sensitivity", false);
@@ -284,8 +284,8 @@ fn a_sentence_inside_the_state_would_move_the_hash() {
     let before = Fingerprint::of(session.world());
     let text = "I am simply waiting for the hunger to drop.";
 
-    // A clone plus the sentence is exactly what "prose inside WorldState" would look like to
-    // `state_hash`, minus the code change that would be needed to get it there.
+    // 克隆加上这句话，正是「散文进入 WorldState」在
+    // `state_hash` 眼中会呈现的样子，只是少了把它送进去所需的代码改动。
     let mut polluted = session.world().clone();
     polluted.meta.name.push_str(text);
     let after = Fingerprint::of(&polluted);
@@ -303,8 +303,8 @@ fn a_sentence_inside_the_state_would_move_the_hash() {
         text.len()
     );
 
-    // The world itself is untouched: the real session still hashes to the clean value, and the
-    // narrated run's list is unchanged.
+    // 世界本身未受影响：真实会话仍然哈希到干净值，而
+    // 叙述运行的列表不变。
     assert_eq!(session.world().meta.name, "Determinism");
     let (again, _) = run("sensitivity-again", false);
     assert_eq!(
@@ -314,7 +314,7 @@ fn a_sentence_inside_the_state_would_move_the_hash() {
     let _ = &mut session;
 }
 
-/// A session with no proposals at all, for state-hash comparison.
+/// 一个完全没有任何 proposal 的会话，用于 state-hash 比较。
 fn plain_session(label: &str) -> WorldSession<SqliteSaveSink> {
     let dir = std::env::temp_dir().join(format!(
         "app-api-narr-sensitivity-{}-{label}",

@@ -1,26 +1,26 @@
 /**
- * The forge form — "edit" a card that cannot be edited.
+ * forge 表单——“编辑”一张无法被编辑的卡片。
  *
- * A card id is content-addressed: it is derived from the card's own bytes, so there is no in-place
- * edit to offer and no place to write a change. That is not a limitation of this page, it is what
- * makes `character-<card_id>/` verifiable after the fact, and the honest UI answer is to say so
- * rather than to dress up a create as an edit:
+ * 卡片 id 是内容寻址的：它由卡片自身的字节推导而来，因此没有原地
+ * 编辑可提供，也没有地方写入改动。这不是本页面的局限，而正是
+ * 它让 `character-<card_id>/` 在事后可验证的原因，诚实的 UI 答案是照实说，
+ * 而不是把一次创建打扮成一次编辑：
  *
- *   * the form is seeded from the *loaded* card (the only way to have a `CharacterCard` in hand is
- *     the panel's existing detail read);
- *   * it submits through the same `client.createCard` path the create form uses — there is no second
- *     write path, and adding one would be inventing an IPC command that does not exist;
- *   * after the write it shows the old id **next to** the new id, so "why are there two cards now?"
- *     is answered by the page instead of by a bug report.
+ *   * 表单以*已加载*的卡片为种子（手里能有一个 `CharacterCard` 的唯一途径
+ *     就是面板已有的详情读取）；
+ *   * 它通过与创建表单相同的 `client.createCard` 路径提交——不存在第二条
+ *     写入路径，加一条就等于凭空发明一个并不存在的 IPC 命令；
+ *   * 写入之后它把旧 id 与新 id **并排**显示，于是“为什么现在有两张卡片？”
+ *     由页面来回答，而不是由一份 bug 报告来回答。
  *
- * Two outcomes deserve their own words, because both look like success and neither is:
+ * 有两种结果值得用自己的措辞，因为两者都像成功，而两者都不是：
  *
- *   * the draft is byte-identical to the old card ⇒ the id is unchanged and the host reports
- *     `created: false`. Nothing was written and nothing was edited. The form says that instead of
+ *   * 草稿与旧卡片逐字节相同 ⇒ id 未变，宿主报告
+ *     `created: false`。什么都没写入，也没编辑过。表单照实这么说，而不是
  *     "已写入", which would claim a write that did not happen.
- *   * the old card's `created_by` is `values` ⇒ that word is derived by the world and is not part of
- *     the draft vocabulary, so the provenance chooser here decides the *new* card's provenance. The
- *     form says that too, rather than silently relabelling the card.
+ *   * 旧卡片的 `created_by` 是 `values` ⇒ 那个词是由世界推导的，不属于
+ *     草稿词表，因此这里的 provenance 选择器决定的是*新*卡片的 provenance。表单
+ *     表单也照实这么说，而不是悄悄给卡片换个标签。
  */
 import { useState } from 'react';
 
@@ -35,17 +35,17 @@ import { createdByLabel, explainCardCreateError } from './errors';
 export interface CardEditFormProps {
   readonly client: CardsClient;
   readonly worldId: string;
-  /** The card being forged from. Read-only: this component never writes to the old artifact. */
+  /** 正在以其为模板铸出的卡片。只读：本组件绝不写入旧的产物文件。 */
   readonly card: CharacterCard;
-  /** Called with the host's report, so the panel can re-read the list and show the new row. */
+  /** * 以宿主的报告调用，使面板能重读列表并显示新行。 */
   readonly onForged: (report: CharacterCardReport) => void;
-  /** Closes the form without writing anything. */
+  /** * 关闭表单且不写入任何东西。 */
   readonly onCancel: () => void;
 }
 
 export function CardEditForm({ client, worldId, card, onForged, onCancel }: CardEditFormProps) {
-  // Seeded once. The parent keys this component by `card.card_id`, so switching cards remounts it
-  // with fresh values rather than leaving one card's text in another card's form.
+  // 只设一次种子。父组件以 `card.card_id` 作为本组件的 key，因此切换卡片会重挂载它
+  // 并换上新值，而不是把一张卡片的文本留在另一张卡片的表单里。
   const [values, setValues] = useState<CardCreateValues>(() => valuesFromCard(card));
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -55,15 +55,15 @@ export function CardEditForm({ client, worldId, card, onForged, onCancel }: Card
     setValues((previous) => ({ ...previous, [field]: event.target.value }));
   };
 
-  // The binding is not one of the editable fields on this form, so it is carried through verbatim
-  // and said out loud: silently dropping it would unbind the person the old card was attached to,
-  // and silently keeping it without a word would look like the form changed nothing at all.
+  // 该绑定不是本表单的可编辑字段之一，因此它被原样带过
+  // 并明说出来：悄悄丢弃它会把旧卡片所附着的人解绑，
+  // 而悄悄保留却一言不发则会显得表单什么都没改。
   const carriedBeingId = card.being_id ?? undefined;
 
-  // The draft this render would send, and whether it still says what the old card says. Checking it
-  // before the submit is not an optimisation: a content-addressed id means an unchanged draft cannot
-  // produce a second card, so the honest thing is to say so now rather than let the host answer
-  // `created: false` and explain it afterwards.
+  // 本次渲染将发送的草稿，以及它是否仍然说的是旧卡片所说的内容。在提交前
+  // 检查它并非优化：内容寻址的 id 意味着未改动的草稿不可能
+  // 产生第二张卡片，因此诚实的做法是现在就说明，而不是让宿主回以
+  // `created: false` 再事后解释。
   const draft = draftFrom(values, carriedBeingId);
   const unchanged = sameDraftContent(card, draft);
 
@@ -78,9 +78,9 @@ export function CardEditForm({ client, worldId, card, onForged, onCancel }: Card
     try {
       const report = await client.createCard({ worldId, draft });
       setForged(report);
-      // Values are kept on purpose: the point of this form is iteration, and clearing the text would
-      // throw away the edit the user just made. A second submit with the same text is harmless —
-      // the content-derived id makes it the same artifact, and the host says `created: false`.
+      // 值被刻意保留：本表单的意义就在于迭代，清空文本会
+      // 丢掉用户刚做的那次编辑。用相同文本再次提交是无害的——
+      // 由内容推导的 id 使它成为同一个产物，宿主会说 `created: false`。
       onForged(report);
     } catch (error) {
       const explained = explainCardCreateError(error);

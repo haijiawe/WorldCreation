@@ -1,47 +1,28 @@
-//! MCP servers as a capability declaration (CAP-103, policy side).
+//! MCP 服务器作为能力声明（CAP-103，策略侧）。
 //!
-//! This module is the **policy** half of the MCP client. It decides *whether* a server may be
-//! registered and *whether* one of its tools may be called; it never starts a process, never
-//! touches a pipe and never waits on anything. The IO half lives in [`mcp_client`], which this
-//! crate depends on for the abstract `ServerSpec` / `McpDispatch` types only. Keeping the split
-//! this way is what lets `agent-runtime` stay `io_free: true`: the boundary rule is a text scan of
-//! this crate's own sources, and nothing here names a process, a socket or a file.
+//! 本模块是 MCP 客户端的**策略**部分。它决定一个服务器*是否*可以注册、其某个工具*是否*可以被调用；它从不启动进程、从不接触管道，也从不等待任何东西。IO 部分位于 [`mcp_client`]，本 crate 仅依赖它提供的抽象类型 `ServerSpec` / `McpDispatch`。正是这种拆分让 `agent-runtime` 得以保持 `io_free: true`：边界规则是对本 crate 自身源码做文本扫描，而这里没有任何东西提及进程、套接字或文件。
 //!
-//! # Registration is a declaration, and a declaration can be refused
+//! # 注册是一项声明，而声明可以被拒绝
 //!
-//! Registering a server derives the capabilities the server *necessarily* wants from its spec:
+//! 注册服务器时，会从它的 spec 推导出服务器*必然*需要的能力：
 //!
-//! - [`Capability::Process`] always — the client spawns a child process, so a server is by
-//!   definition a process request;
-//! - [`Capability::Network`] listing `spec.allowed_hosts()`, when the spec allowlists any host;
-//! - [`Capability::Filesystem`] with [`FsScope::Scratch`], when the spec allows any directory.
+//! - 始终包含 [`Capability::Process`] —— 客户端会派生一个子进程，所以服务器按定义就是一项进程请求；
+//! - 当 spec 允许任何主机时，包含 [`Capability::Network`]，其中列出 `spec.allowed_hosts()`；
+//! - 当 spec 允许任何目录时，包含 [`Capability::Filesystem`] 与 [`FsScope::Scratch`]。
 //!
-//! Those requests are measured against the registry's [`CapabilityGrant`] through
-//! [`CapabilityRegistry::adjudicate`], exactly like a plugin manifest is. A server that wants more
-//! than the grant permits is refused with the **existing**
-//! [`ManifestErrorCode::PermissionNotGranted`] code and leaves nothing behind: the server map is
-//! only written after the decision, so there is no half registration to leak a call into.
+//! 这些请求会经由 [`CapabilityRegistry::adjudicate`] 对照注册表拥有的 [`CapabilityGrant`] 来衡量，方式与插件清单完全一致。想要超出授权范围的东西的服务器会被拒绝，并返回**现有的** [`ManifestErrorCode::PermissionNotGranted`] 代码，且不会留下任何痕迹：服务器映射只在判定完成之后才写入，因此不存在能让调用泄漏进去的半成品注册。
 //!
-//! # Every gate is audited
+//! # 每道门禁都会留下审计
 //!
-//! Registration and every `tools/call` gate append [`CapabilityAuditEvent`]s to a bounded
-//! [`CapabilityAuditLog`], so a refusal is visible after the fact and not just as a returned
-//! error. The audit `tool` field is `mcp:<server id>` at registration and `mcp:<server id>/<tool>`
-//! at call time, which is what lets one log cover both plugins and MCP servers without a second
-//! vocabulary.
+//! 注册以及每一次 `tools/call` 门禁都会向一个有界的 [`CapabilityAuditLog`] 追加 [`CapabilityAuditEvent`]，因此拒绝在事后可见，而不只是一个返回的错误。审计的 `tool` 字段在注册时为 `mcp:<server id>`、在调用时为 `mcp:<server id>/<tool>`，正是这一点让一份日志能同时覆盖插件与 MCP 服务器，而无需引入第二套词汇。
 //!
-//! # The gate cannot be skipped
+//! # 门禁无法被绕过
 //!
-//! [`McpServerRegistry::authorize_tools_call`] returns a [`McpCallPermit`], and the only way to
-//! hand a call to a serviced connection is [`McpCallPermit::dispatch`]. A caller that wants to
-//! dispatch therefore has to hold a permit, which can only come from an allowed, audited gate.
-//! [`McpServerRegistry::call_tool`] is the same thing in one step.
+//! [`McpServerRegistry::authorize_tools_call`] 返回一个 [`McpCallPermit`]，而把调用交给已建立服务的连接的唯一途径就是 [`McpCallPermit::dispatch`]。因此想发起 dispatch 的调用方必须持有一个许可，而许可只能来自一次被允许且经过审计的门禁。[`McpServerRegistry::call_tool`] 则是把这一切合成一步。
 //!
-//! # What this module does not do
+//! # 本模块不做什么
 //!
-//! It does not supervise a running server (liveness, restarts, health probes), it does not own the
-//! child process, and it does not re-validate a live server's behaviour. Those are the client's
-//! job; this module only decides who may start one and who may talk to it.
+//! 它不监管正在运行的服务器（存活、重启、健康探测），不拥有子进程，也不重新校验实况服务器的行为。那些都是客户端的职责；本模块只决定谁可以启动服务器、谁可以与它对话。
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -57,23 +38,21 @@ use crate::capability::{
 };
 use crate::plugin::{ManifestError, ManifestErrorCode};
 
-/// How many MCP servers one registry may hold.
+/// 一个注册表最多可容纳多少个 MCP 服务器。
 pub const MAX_MCP_SERVERS: usize = 16;
 
-/// The longest accepted server id.
+/// 可接受的最长服务器 id。
 pub const MAX_MCP_SERVER_ID_BYTES: usize = 64;
 
-/// The longest accepted tool name.
+/// 可接受的最长工具名。
 ///
-/// Re-exported from the client rather than restated, so the client's frame and the policy cannot
-/// disagree about what a legal tool name is.
+/// 从客户端再导出而非重复声明，这样客户端的帧格式与策略就不会对什么才算合法工具名产生分歧。
 pub const MAX_MCP_TOOL_NAME_BYTES: usize = MAX_TOOL_NAME_BYTES;
 
-/// The audit `tool` prefix for MCP records.
+/// MCP 审计记录的 `tool` 前缀。
 const AUDIT_PREFIX: &str = "mcp:";
 
-/// Whether `id` is an acceptable server id: 1..=[`MAX_MCP_SERVER_ID_BYTES`] bytes of ASCII
-/// lowercase, digits, `_` and `-`, not starting with a digit or `-`.
+/// `id` 是否为可接受的服务器 id：长度为 1..=[`MAX_MCP_SERVER_ID_BYTES`] 字节的 ASCII 小写字母、数字、`_` 和 `-`，且不以数字或 `-` 开头。
 #[must_use]
 fn is_valid_server_id(id: &str) -> bool {
     let bytes = id.as_bytes();
@@ -91,13 +70,13 @@ fn is_valid_server_id(id: &str) -> bool {
     })
 }
 
-/// Whether `tool` is an acceptable tool name: non-empty, at most [`MAX_MCP_TOOL_NAME_BYTES`] bytes.
+/// `tool` 是否为可接受的工具名：非空，且长度至多 [`MAX_MCP_TOOL_NAME_BYTES`] 字节。
 #[must_use]
 fn is_valid_tool_name(tool: &str) -> bool {
     !tool.is_empty() && tool.len() <= MAX_MCP_TOOL_NAME_BYTES
 }
 
-/// The capabilities a server necessarily wants, derived from its own spec.
+/// 服务器必然需要的能力，由其自身的 spec 推导而来。
 fn required_capabilities(spec: &ServerSpec) -> Result<CapabilitySet, ManifestError> {
     let mut entries = vec![Capability::Process];
     if !spec.allowed_hosts().is_empty() {
@@ -118,7 +97,7 @@ fn required_capabilities(spec: &ServerSpec) -> Result<CapabilitySet, ManifestErr
     })
 }
 
-/// A registered MCP server: its id, its launch spec, and what it declared.
+/// 一个已注册的 MCP 服务器：它的 id、启动 spec，以及它声明的能力。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct McpRegistration {
     id: String,
@@ -127,30 +106,28 @@ pub struct McpRegistration {
 }
 
 impl McpRegistration {
-    /// The server id the registry knows it by.
+    /// 注册表用它来标识该服务器的 id。
     #[must_use]
     pub fn id(&self) -> &str {
         &self.id
     }
 
-    /// The launch spec the client will use.
+    /// 客户端将使用的启动 spec。
     #[must_use]
     pub fn spec(&self) -> &ServerSpec {
         &self.spec
     }
 
-    /// The capabilities this server declared at registration.
+    /// 该服务器在注册时声明的能力。
     #[must_use]
     pub fn capabilities(&self) -> &CapabilitySet {
         &self.capabilities
     }
 }
 
-/// One server's `tools/call` after it passed the gate.
+/// 通过了门禁之后，某个服务器的一次 `tools/call`。
 ///
-/// Holding a permit is the proof that the gate ran and was recorded. The only way to get one is
-/// [`McpServerRegistry::authorize_tools_call`], and the only thing a permit is good for is
-/// [`Self::dispatch`] — so a call cannot reach a live server without passing the capability check.
+/// 持有一个许可，就是门禁已运行并被记录的证明。获取许可的唯一途径是 [`McpServerRegistry::authorize_tools_call`]，而许可唯一能做的事就是 [`Self::dispatch`] —— 因此一次调用不通过能力检查就无法到达实况服务器。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct McpCallPermit {
     server: String,
@@ -158,23 +135,23 @@ pub struct McpCallPermit {
 }
 
 impl McpCallPermit {
-    /// The server the call is authorised for.
+    /// 该调用获得授权的服务器。
     #[must_use]
     pub fn server(&self) -> &str {
         &self.server
     }
 
-    /// The tool the call is authorised for.
+    /// 该调用获得授权的工具。
     #[must_use]
     pub fn tool(&self) -> &str {
         &self.tool
     }
 
-    /// Send the call over a live connection.
+    /// 通过活动连接发送该调用。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// Returns whatever the connections returns: a wire code, a timeout, or a dead process.
+    /// 返回连接返回的任何错误：一个 wire 代码、一次超时，或一个已死的进程。
     pub fn dispatch(
         self,
         dispatch: &mut dyn McpDispatch,
@@ -185,23 +162,23 @@ impl McpCallPermit {
     }
 }
 
-/// Why a `tools/call` did not produce a result.
+/// 一次 `tools/call` 未能产生结果的原因。
 #[derive(Debug)]
 pub enum McpCallError {
-    /// The capability gate refused the call; nothing was sent.
+    /// 能力门禁拒绝了该调用；未发送任何内容。
     Refused(ManifestError),
-    /// The gate allowed the call and the connection failed.
+    /// 门禁放行了该调用，但连接失败。
     Dispatch(McpError),
 }
 
 impl McpCallError {
-    /// Whether the call was refused before it reached the server.
+    /// 该调用是否在到达服务器之前就被拒绝。
     #[must_use]
     pub const fn is_refused(&self) -> bool {
         matches!(self, Self::Refused(_))
     }
 
-    /// The refusal, when there was one.
+    /// 拒绝信息（如果存在）。
     #[must_use]
     pub const fn refusal(&self) -> Option<&ManifestError> {
         match self {
@@ -210,7 +187,7 @@ impl McpCallError {
         }
     }
 
-    /// The client failure, when the gate allowed the call.
+    /// 客户端故障（当门禁放行了该调用时）。
     #[must_use]
     pub const fn dispatch_error(&self) -> Option<&McpError> {
         match self {
@@ -238,10 +215,9 @@ impl std::error::Error for McpCallError {
     }
 }
 
-/// The MCP servers this runtime may start and talk to.
+/// 本运行时可以启动并与之通信的 MCP 服务器。
 ///
-/// The registry owns no process and no connection. It holds declarations, decides against one
-/// grant, and writes the audit log; the client owns the IO.
+/// 注册表不拥有任何进程，也不拥有任何连接。它持有声明、对照一份授权做出判定，并写入审计日志；IO 则归客户端所有。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct McpServerRegistry {
     capabilities: CapabilityRegistry,
@@ -250,7 +226,7 @@ pub struct McpServerRegistry {
 }
 
 impl McpServerRegistry {
-    /// A registry over `grant`, with no server registered and an empty audit log.
+    /// 基于 `grant` 的注册表，未注册任何服务器，审计日志为空。
     #[must_use]
     pub fn new(grant: CapabilityGrant) -> Self {
         Self {
@@ -260,44 +236,34 @@ impl McpServerRegistry {
         }
     }
 
-    /// The grant registrations and calls are measured against.
+    /// 注册与调用所对照衡量的那份授权。
     #[must_use]
     pub fn grant(&self) -> &CapabilityGrant {
         self.capabilities.grant()
     }
 
-    /// Replace the grant, typically to narrow it.
+    /// 替换授权，通常是为了收窄它。
     ///
-    /// Existing registrations are kept and are **not** re-checked here: the next
-    /// [`Self::authorize_tools_call`] re-adjudicates against the new grant and refuses what is no
-    /// longer permitted, with the refusal recorded. Narrowing is therefore effective immediately
-    /// at the gate, which is the property that matters.
+    /// 已有注册会被保留，且在此处**不会**重新检查：下一次 [`Self::authorize_tools_call`] 会对照新授权重新裁定，并拒绝那些不再被允许的请求，同时记录这次拒绝。因此收窄在门禁处立即生效，而这正是关键的性质。
     pub fn set_grant(&mut self, grant: CapabilityGrant) {
         self.capabilities.set_grant(grant);
     }
 
-    /// The audit log of every registration and every gate.
+    /// 记录每一次注册与每一次门禁的审计日志。
     #[must_use]
     pub fn audit(&self) -> &CapabilityAuditLog {
         &self.audit
     }
 
-    /// Register `spec` as `id`.
+    /// 将 `spec` 注册为 `id`。
     ///
-    /// The declaration is derived from `spec` and measured against the grant. Nothing is written
-    /// unless the whole declaration is permitted, so a refusal never leaves a half registration.
+    /// 声明由 `spec` 推导而来，并对照授权进行衡量。除非整份声明都被允许，否则不会写入任何内容，因此一次拒绝绝不会留下半成品注册。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// Returns a [`ManifestErrorCode::PermissionNotGranted`] when the grant does not permit what
-    /// the server necessarily wants (with the refused label and deny code in the detail), and the
-    /// existing manifest codes for the other refusals: an invalid id ([`ManifestErrorCode::InvalidId`]),
-    /// a spec that fails its own validation ([`ManifestErrorCode::Malformed`], with the spec code in
-    /// the detail), a duplicate id ([`ManifestErrorCode::DuplicatePluginId`]) and a full registry
-    /// ([`ManifestErrorCode::TooLarge`]).
+    /// 当授权不允许服务器所必然需要的东西时，返回 [`ManifestErrorCode::PermissionNotGranted`]（明细中带有被拒的标签与拒绝代码）；其他拒绝则复用现有的清单错误码：id 非法（[`ManifestErrorCode::InvalidId`]）、spec 未通过自身的校验（[`ManifestErrorCode::Malformed`]，明细中带有 spec 代码）、id 重复（[`ManifestErrorCode::DuplicatePluginId`]）以及注册表已满（[`ManifestErrorCode::TooLarge`]）。
     ///
-    /// The code vocabulary is closed and append-only, so an MCP refusal reuses the codes the
-    /// plugin manifest already publishes rather than inventing a second set.
+    /// 代码词汇表是封闭且只追加的，因此 MCP 的拒绝会复用插件清单已经发布的代码，而不是另造一套。
     pub fn register(
         &mut self,
         tick: Tick,
@@ -328,8 +294,8 @@ impl McpServerRegistry {
         })?;
         let required = required_capabilities(&spec)?;
 
-        // Adjudicate in a probe registry so a refusal cannot leave a declaration behind in the
-        // authoritative one: the grant is identical, so the verdicts are identical.
+        // 在一个探针注册表中进行裁定，这样拒绝就不会在权威注册表中留下声明：
+        // 两者的授权完全相同，因此裁定结果也完全相同。
         let key = format!("{AUDIT_PREFIX}{id}");
         let mut probe = CapabilityRegistry::new(self.capabilities.grant().clone());
         probe.declare(&key, required.clone());
@@ -363,53 +329,49 @@ impl McpServerRegistry {
         Ok(())
     }
 
-    /// The registration for `id`, if there is one.
+    /// `id` 的注册信息（如果存在）。
     #[must_use]
     pub fn get(&self, id: &str) -> Option<&McpRegistration> {
         self.servers.get(id)
     }
 
-    /// Whether `id` is registered.
+    /// `id` 是否已注册。
     #[must_use]
     pub fn is_registered(&self, id: &str) -> bool {
         self.servers.contains_key(id)
     }
 
-    /// How many servers are registered.
+    /// 已注册的服务器数量。
     #[must_use]
     pub fn len(&self) -> usize {
         self.servers.len()
     }
 
-    /// Whether no server is registered.
+    /// 是否没有注册任何服务器。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.servers.is_empty()
     }
 
-    /// Every registered id, in sorted order.
+    /// 所有已注册的 id，按排序顺序。
     #[must_use]
     pub fn ids(&self) -> Vec<&str> {
         self.servers.keys().map(String::as_str).collect()
     }
 
-    /// What `id` declared at registration.
+    /// `id` 在注册时声明的能力。
     #[must_use]
     pub fn capabilities_of(&self, id: &str) -> Option<&CapabilitySet> {
         self.servers.get(id).map(McpRegistration::capabilities)
     }
 
-    /// The gate in front of one `tools/call`.
+    /// 位于一次 `tools/call` 之前的门禁。
     ///
-    /// Re-adjudicates the server's declaration against the *current* grant, appends one audit
-    /// event per request, and only then hands back a permit. A narrowed grant therefore refuses
-    /// the next call even though the server was registered under a wider one.
+    /// 对照*当前*的授权重新裁定服务器的声明，为每个请求追加一条审计事件，然后才交回一个许可。因此即使服务器是在更宽的授权下注册的，收窄后的授权也会拒绝下一次调用。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`ManifestErrorCode::PermissionNotGranted`] when any request is denied (with the refused
-    /// label and deny code in the detail); [`ManifestErrorCode::MissingField`] when the server is
-    /// not registered; [`ManifestErrorCode::InvalidName`] when the tool name is empty or too long.
+    /// 当任何请求被拒绝时返回 [`ManifestErrorCode::PermissionNotGranted`]（明细中带有被拒的标签与拒绝代码）；当服务器未注册时返回 [`ManifestErrorCode::MissingField`]；当工具名为空或过长时返回 [`ManifestErrorCode::InvalidName`]。
     pub fn authorize_tools_call(
         &mut self,
         tick: Tick,
@@ -433,8 +395,8 @@ impl McpServerRegistry {
         let audit_tool = format!("{key}/{tool}");
         let outcomes = self.capabilities.adjudicate(&key);
         if outcomes.is_empty() {
-            // Unreachable through `register`, which always declares at least `process`. Refusing
-            // rather than panicking keeps a corrupt registry a refused call, not a crash.
+            // 通过 `register` 无法到达这里，因为它至少会声明 `process`。拒绝
+            // 而不是 panic，能让一个损坏的注册表表现为一次被拒的调用，而不是崩溃。
             return Err(ManifestError::with_detail(
                 ManifestErrorCode::PermissionNotGranted,
                 "server declares no capability",
@@ -465,12 +427,12 @@ impl McpServerRegistry {
         })
     }
 
-    /// Gate one `tools/call` and send it.
+    /// 对一次 `tools/call` 施加门禁并发送它。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`McpCallError::Refused`] when the gate refuses (nothing was sent);
-    /// [`McpCallError::Dispatch`] when the gate allowed the call and the connection failed.
+    /// 门禁拒绝时返回 [`McpCallError::Refused`]（未发送任何内容）；
+    /// 门禁放行但连接失败时返回 [`McpCallError::Dispatch`]。
     pub fn call_tool(
         &mut self,
         tick: Tick,
@@ -514,12 +476,12 @@ mod tests {
         })
     }
 
-    /// A spec that is valid on its own: absolute executable, absolute cwd, one allowed directory.
+    /// 一个自身合法的 spec：绝对可执行路径、绝对工作目录、一个允许的目录。
     fn fake_spec() -> ServerSpec {
         ServerSpec::new(fake_executable(), fixture_root())
     }
 
-    /// A grant that permits a process and its own scratch directory, and nothing else.
+    /// 一份只允许某个进程及其自身 scratch 目录、别的什么都不允许的授权。
     fn permissive_grant() -> CapabilityGrant {
         CapabilityGrant::deny_all()
             .allow_process()
@@ -577,8 +539,8 @@ mod tests {
 
     #[test]
     fn a_server_that_wants_a_process_is_refused_with_the_existing_code() {
-        // The directory is granted so the *process* permission is the one that is missing: a
-        // refusal always names the first capability the grant refuses, and the set is ordered.
+        // 目录已被授予，因此缺失的正是 *进程* 权限：
+        // 拒绝总是点名授权所拒绝的第一个能力，而该集合是有序的。
         let grant = CapabilityGrant::deny_all().allow_scope(FsScope::Scratch);
         let mut registry = McpServerRegistry::new(grant);
         let error = registry

@@ -1,9 +1,9 @@
-//! Tests for [`world_ai::fallback`]: the deterministic stand-in used when the
-//! sidecar is disabled or has failed.
+//! [`world_ai::fallback`] 的测试：sidecar 被禁用或已失败时
+//! 所用的确定性替身。
 //!
-//! Covers contract §4.5 requirement 7 (deterministic, legal, `LocalFallback`,
-//! drawn uniformly rather than constant, and distinguishable from a model
-//! proposal on the same tick).
+//! 覆盖契约 §4.5 第 7 条（确定性、合法、`LocalFallback`、
+//! 均匀抽取而非恒定，且在同一 tick 上可与模型
+//! proposal 区分开）。
 
 mod common;
 
@@ -14,7 +14,7 @@ use world_ai::fallback::{SYSTEM_WORLD_AI, choose_intent, fallback_proposal};
 use world_ai::proposal::{DEFAULT_EXPIRY_TICKS, proposal_from_response};
 use world_domain::{BeingActionPayload, BeingIntent, PROPOSAL_KIND_BEING_ACTION, Source, Tick};
 
-/// The intent carried by a proposal's payload.
+/// proposal 载荷所携带的意图。
 fn payload_intent(proposal: &world_domain::ProposalEnvelope) -> BeingIntent {
     BeingActionPayload::from_bytes(proposal.payload().as_bytes())
         .expect("the payload is a being-action payload")
@@ -155,9 +155,9 @@ fn expiry_can_be_overridden() {
 fn expiry_at_the_end_of_time_saturates() {
     let mut view = context();
     view.tick = Tick::MAX;
-    // Contracts say expiry is a fixed tick count; at the very end of the
-    // timeline there is nowhere left to go, and panicking would take the
-    // tick loop down with it.
+    // 契约说过期是固定的 tick 数；在时间线的极末端
+    // 已经没有地方可去，而 panic 会把 tick 循环一起
+    // 带下去。
     let proposal = fallback_proposal(&view, 1, Tick::MAX);
     assert_eq!(proposal.base_tick(), Tick::MAX);
     assert_eq!(proposal.expires_at_tick(), Tick::MAX);
@@ -180,8 +180,8 @@ fn a_fallback_grows_a_distinguishable_source_on_the_same_tick() {
     let view = context();
     let now = view.tick;
 
-    // The model path is given a reply that is perfectly legal, so the only
-    // difference the consumer can see is the source (and the id prefix).
+    // 给模型路径一条完全合法的应答，因此消费方能看到的
+    // 唯一差别就是来源（以及 id 前缀）。
     let reply = response("{\"intent\":\"forage\"}");
     let from_model = proposal_from_response(&view, &reply, BeingIntent::Forage, now)
         .expect("a legal reply produces a proposal");
@@ -217,9 +217,9 @@ fn the_fallback_system_id_is_a_real_identity() {
 
 #[test]
 fn fallback_hash_uses_the_callers_subject_state_hash() {
-    // Same caller-supplied physical fingerprint, same tick, different legal sets:
-    // the prompt-side summary differs, but the causal fingerprint the simulation
-    // will recompute does not, so the envelopes must carry the same hash.
+    // 相同的调用方提供物理指纹、相同的 tick、不同的合法集合：
+    // prompt 一侧的摘要不同，但模拟将要重算的因果指纹
+    // 不变，因此信封必须携带相同的哈希。
     let view = context();
     let mut narrowed = view.clone();
     narrowed.legal_intents.retain(|i| *i == BeingIntent::Idle);

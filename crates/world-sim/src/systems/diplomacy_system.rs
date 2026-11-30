@@ -1,34 +1,34 @@
-//! `diplomacy` (id 29): envoys, marriages and treaties between factions (CAP-066).
+//! `diplomacy`（id 29）：阵营之间的使节、联姻与条约（CAP-066）。
 //!
-//! # What this system is, and what it is not
+//! # 本系统是什么，又不是什么
 //!
-//! This is the shell around [`crate::politics::diplomacy`]. The module owns the record model and
-//! the relation curve; this system decides which mission gets attempted on a tick.
+//! 这是 [`crate::politics::diplomacy`] 的外壳。模块拥有记录模型与
+//! 关系曲线；本系统决定某个 tick 该尝试哪项使命。
 //!
-//! It does not give a faction a relation field. [`crate::state::Society::factions`] carries an
-//! identifier, a name, a founding tick and a strength, so the relation between two factions is a
-//! fold over the envoy and agreement facts — that is also why a replay reproduces it exactly.
+//! 它不会给阵营一个关系字段。[`crate::state::Society::factions`] 带有
+//! 标识符、名称、创立 tick 与实力，因此两个阵营之间的关系是对使节与
+//! 协定事实的 fold——这也正是回放能精确复现它的原因。
 //!
-//! # The property the capability is judged on
+//! # 该能力被评判的属性
 //!
 //! **关系可推导** — [`diplomacy::DiplomacyLedger::relation_between`] recomputes a pair's standing
-//! from the facts (landed missions warm it, silence drifts it back to neutral), and
-//! [`diplomacy::DiplomacyLedger::allied`] / [`diplomacy::DiplomacyLedger::at_peace`] answer
-//! questions about treaties without any second store.
+//! （落地的使命使之升温，沉默则把它漂回中立），而
+//! [`diplomacy::DiplomacyLedger::allied`] / [`diplomacy::DiplomacyLedger::at_peace`] 无需
+//! 任何第二个存储即可回答关于条约的问题。
 //!
-//! # Order of business in one tick
+//! # 一个 tick 内的办事顺序
 //!
-//! 1. Only the first tick of a season does anything: envoys travel a season at a time, exactly as
-//!    the old engine had it.
-//! 2. An envoy is sent, then its result is written — the outcome is its own fact, so a mission
-//!    that was refused still leaves a trace in the relation.
-//! 3. Marriages and treaties are written only when the pair's relation is warm enough for them.
+//! 1. 只有一季的首个 tick 会做事：使节一季走一趟，与
+//!    旧引擎完全一样。
+//! 2. 先派出使节，再写入其结果——结果是它自己的事实，因此
+//!    哪怕被拒的使命也会在关系中留下痕迹。
+//! 3. 只有当阵营对的关系足够暖时，才写入联姻与条约。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no `HashMap`. Pairs are visited in ascending `(from, to)` order, every loop
-//! is capped, and every roll comes from the system's own [`world_rng`] stream keyed on the pair's
-//! lower member.
+//! 没有时钟、没有浮点、没有 `HashMap`。阵营对按 `(from, to)` 升序遍历，每个
+//! 循环都有上界，每次掷骰都来自系统自己的 [`world_rng`] 流，以该对
+//! 中较小的成员为键。
 
 use world_domain::{
     Cadence, EntityId, EventActor, KindId, Payload, SchemaVersion, Stage, StateLens, SystemId,
@@ -43,14 +43,14 @@ use crate::politics::diplomacy::{
 };
 use crate::system::{System, SystemContext};
 
-/// The registry id of the diplomacy system.
+/// diplomacy 系统的注册表 id。
 pub const SYSTEM_ID: SystemId = SystemId::new(29);
 
-/// How often diplomacy is looked at: every tick, so the seasonal gate decides when a mission is
-/// actually attempted.
+/// 多久审视一次外交：每个 tick，以便季节门控决定使命
+/// 真正何时尝试。
 pub const CADENCE: Cadence = Cadence::EVERY_TICK;
 
-/// The declared metadata, kept in step with `docs/05-domain-runtime-contracts.md`.
+/// 声明的元数据，与 `docs/05-domain-runtime-contracts.md` 保持同步。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -66,15 +66,15 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// One full basis-point scale, for rolls compared against a `*_BP` probability.
+/// 一个完整的 basis point 标尺，用于与 `*_BP` 概率比较的掷骰。
 const BP_SCALE: u32 = 10_000;
 
-/// The diplomacy system.
+/// diplomacy 系统。
 #[derive(Debug, Default, Clone, Copy)]
 pub struct DiplomacySystem;
 
 impl DiplomacySystem {
-    /// A new diplomacy system.
+    /// 一个新的 diplomacy 系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -92,8 +92,8 @@ impl System for DiplomacySystem {
 
         let day = crate::culture::day_of(cx.state, now);
         let days_per_year = u32::try_from(crate::culture::days_per_year(cx.state)).unwrap_or(0);
-        if days_per_year == 0 || diplomacy::SEASON_DAYS == 0 {
-            // Without a calendar there are no seasons, and every rule here is quoted per season.
+        if days_per_year == 0 || days_per_year < 4 {
+            // 没有历法就没有季节，而这里的每条规则都按季表述。
             return Ok(());
         }
         if !crate::tick::is_first_tick_of_day(cx.state, now) {
@@ -110,9 +110,9 @@ impl System for DiplomacySystem {
             return Ok(());
         }
 
-        // The decision happens on a season boundary, but the "one mission a year per pair" dial is
-        // measured from the local year's first day. Passing the season's own day here would make
-        // the window slide with the season and the same pair would be contacted four times a year.
+        // 决定发生在季节边界上，但“每个阵营对每年一次使命”的标度是
+        // 按本地年的第一天来度量的。此处若传入季节自身的日期，
+        // 窗口会随季节滑动，同一个阵营对一年内会被联系四次。
         let window = YearWindow {
             day,
             start: year_start_day,
@@ -125,7 +125,7 @@ impl System for DiplomacySystem {
     }
 }
 
-/// The fact kinds this system writes, resolved once.
+/// 本系统写入的事实类型，只解析一次。
 fn kinds() -> Result<DiplomacyKinds, SystemError> {
     Ok(DiplomacyKinds {
         sent: resolve(diplomacy::envoy_sent_kind())?,
@@ -135,29 +135,29 @@ fn kinds() -> Result<DiplomacyKinds, SystemError> {
     })
 }
 
-/// The resolved fact kinds.
+/// 解析出的事实类型。
 struct DiplomacyKinds {
-    /// An envoy left.
+    /// 使节出发。
     sent: KindId,
-    /// An envoy came back with an answer.
+    /// 使节带着答复返回。
     result: KindId,
-    /// Two factions were joined by marriage.
+    /// 两个阵营缔结婚姻。
     marriage: KindId,
-    /// Two factions signed an agreement.
+    /// 两个阵营签署协定。
     treaty: KindId,
 }
 
-/// The subject a world-level political fact hangs off: the lowest region, so the kernel can
-/// resolve it. A world with no region yet cannot carry such a fact.
-/// The subject diplomatic facts hang off: the lowest region, so the kernel accepts them.
+/// 世界级政治事实所依附的主体：最低的区域，以便内核能
+/// 解析它。尚无区域的世界无法承载这类事实。
+/// 外交事实所依附的主体：最低的区域，以便内核接受它们。
 ///
-/// `None` means the world has no region. A world without regions has no factions to send envoys
-/// between, so it is inert, not broken.
+/// `None` 意味着世界没有区域。没有区域的世界没有阵营可供
+/// 互派使节，因此它是惰性的，而非损坏的。
 fn world_subject(cx: &SystemContext<'_>) -> Option<EntityId> {
     crate::politics::world_subject(cx.state)
 }
 
-/// Resolve a fact kind, turning a naming failure into a system error.
+/// 解析一个事实类型，把命名失败转换为系统错误。
 fn resolve(source: Result<KindId, world_domain::DomainError>) -> Result<KindId, SystemError> {
     source.map_err(|source| SystemError::InvalidChange {
         system: SYSTEM_ID,
@@ -165,7 +165,7 @@ fn resolve(source: Result<KindId, world_domain::DomainError>) -> Result<KindId, 
     })
 }
 
-/// Push one fact carrying `payload` about `subject`.
+/// 推送一条关于 `subject`、携带 `payload` 的事实。
 fn push(out: &mut ChangeSet, kind: &KindId, subject: EntityId, payload: Vec<u8>) {
     out.push(Mutation::AppendEvent {
         draft: EventDraft::new(kind.clone(), EventActor::System(SYSTEM_ID), subject)
@@ -173,7 +173,7 @@ fn push(out: &mut ChangeSet, kind: &KindId, subject: EntityId, payload: Vec<u8>)
     });
 }
 
-/// Draw one basis-point roll from `stream`, as the `i32` the rules take.
+/// 从 `stream` 取一次 basis point 掷骰，返回规则所采用的 `i32`。
 fn draw(stream: &mut world_rng::RngStream) -> Result<i32, SystemError> {
     let roll = stream
         .next_u32_below(BP_SCALE)
@@ -184,19 +184,19 @@ fn draw(stream: &mut world_rng::RngStream) -> Result<i32, SystemError> {
     Ok(i32::try_from(roll).unwrap_or(i32::MAX))
 }
 
-/// The span the annual dial is measured over: the tick's own day, the local year's first day and
-/// the length of that year.
+/// 年度标度所度量的跨度：该 tick 所在的日、本地年的第一天，与
+/// 该年的长度。
 #[derive(Clone, Copy, Debug)]
 struct YearWindow {
-    /// The local day the system is deciding on.
+    /// 系统正在决策的本地日。
     day: u32,
-    /// The local day the current year began.
+    /// 当前年份开始的本地日。
     start: u32,
-    /// How many local days a year holds.
+    /// 一年有多少本地日。
     days: u32,
 }
 
-/// Send envoys, at most [`diplomacy::MAX_ENVOYS_PER_TICK`] of them, and record each answer.
+/// 派出使节，至多 [`diplomacy::MAX_ENVOYS_PER_TICK`] 个，并记录每个答复。
 fn write_missions(
     cx: &SystemContext<'_>,
     ledger: &DiplomacyLedger,
@@ -248,7 +248,7 @@ fn write_missions(
     Ok(())
 }
 
-/// Sign marriages and treaties where the relation has warmed enough for them.
+/// 在关系已足够暖的地方签署联姻与条约。
 fn write_agreements(
     cx: &SystemContext<'_>,
     ledger: &DiplomacyLedger,
@@ -265,6 +265,7 @@ fn write_agreements(
     };
     let mut written = 0usize;
     let mut used: Vec<EntityId> = Vec::new();
+    let days_per_year = cx.state.rules.days_per_year.max(1);
     for (index, first) in factions.iter().enumerate() {
         if written >= diplomacy::MAX_AGREEMENTS_PER_TICK {
             return Ok(());
@@ -277,7 +278,7 @@ fn write_agreements(
             if used.contains(&low) || used.contains(&high) {
                 continue;
             }
-            let relation = ledger.relation_between(low, high, day);
+            let relation = ledger.relation_between_on_calendar(low, high, day, days_per_year);
             if relation.alliance_ready() {
                 let treaty = Treaty {
                     pair: (low, high),
@@ -293,8 +294,8 @@ fn write_agreements(
             if !relation.friendly() {
                 continue;
             }
-            // A warm pair marries its two lowest living members when it can, and signs peace
-            // otherwise. A marriage is the stronger bond, so it is tried first.
+            // 关系暖热的阵营对在能办到时让双方最低 id 的存活成员成婚，否则
+            // 签署和平。婚姻是更强的纽带，因此先尝试它。
             let wedded = match (
                 diplomacy::lowest_living_member(cx.state, low),
                 diplomacy::lowest_living_member(cx.state, high),
@@ -327,7 +328,7 @@ fn write_agreements(
     Ok(())
 }
 
-/// Put a pair in ascending identifier order, the order every record insists on.
+/// 把阵营对按标识符升序排列，这是每条记录都坚持的顺序。
 fn ordered(first: EntityId, second: EntityId) -> (EntityId, EntityId) {
     if first <= second {
         (first, second)
@@ -336,7 +337,7 @@ fn ordered(first: EntityId, second: EntityId) -> (EntityId, EntityId) {
     }
 }
 
-/// Map a roll onto one of the six diplomatic postures, spreading the scale evenly.
+/// 把掷骰映射到六种外交姿态之一，均匀铺开标尺。
 fn pick_action(roll: i32) -> DiplomacyAction {
     let all = DiplomacyAction::ALL;
     let width = i64::from(BP_SCALE) / all.len() as i64;
@@ -345,7 +346,7 @@ fn pick_action(roll: i32) -> DiplomacyAction {
     all[index.min(all.len() - 1)]
 }
 
-/// Map a roll onto an envoy result: most missions land, a few are refused, some are lost.
+/// 把掷骰映射为使节结果：多数使命落地，少数被拒，有些石沉大海。
 fn pick_result(roll: i32) -> EnvoyResult {
     let value = i64::from(roll).rem_euclid(i64::from(BP_SCALE));
     if value < 6_000 {
@@ -369,7 +370,7 @@ mod tests {
 
     #[test]
     fn the_system_writes_only_the_narrative_lens() {
-        // Read through locals so the assertions guard the constant instead of restating it.
+        // 通过局部变量读取，使断言守护的是常量而不是把它重述一遍。
         let writes = META.writes;
         let parallel_safe = META.parallel_safe;
         let cadence = META.cadence;

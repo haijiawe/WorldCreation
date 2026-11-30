@@ -1,12 +1,12 @@
-//! Geography and territory: where a region sits, what terrain it carries, who claims it, and
-//! how much of its carrying capacity its locations may consume.
+//! 地理与领地：一个地区坐落在哪里、承载什么地形、谁声称拥有它，以及
+//! 它的地点可以消耗其承载力的多少。
 //!
-//! Regions have no coordinates in [`crate::state::Region`], so the natural layer derives a
-//! stable site from the region id itself: the entity counter is laid out on a
-//! [`SITE_GRID_WIDTH`]-wide grid. That is enough for the two questions the layer asks —
-//! *are these two regions neighbours* (migration and territory expansion are adjacency
-//! gated) and *is this region coastal* (a hazard gate) — while keeping the answer a pure
-//! function of state, so it survives a snapshot round trip and a replay.
+//! [`crate::state::Region`] 中的地区没有坐标，因此自然层从地区 id 本身推导出一个
+//! 稳定的站点：实体计数器被铺在宽度为 [`SITE_GRID_WIDTH`] 的网格上。
+//! 这已足够回答本层要问的两个问题——
+//! *这两个地区是否相邻*（迁徙与领地扩张以相邻为门禁）以及*这个地区是否沿海*
+//! （一项灾害门禁）——同时让答案保持为状态的纯函数，
+//! 因此它能经受快照往返与回放。
 
 use std::collections::BTreeMap;
 
@@ -15,43 +15,43 @@ use world_domain::{EntityId, EntityKind, Grams};
 use crate::nature::{EVENT_KIND_TERRITORY_CLAIM, PayloadReader, payload_entity, recent_events_of};
 use crate::state::WorldState;
 
-/// How many region sites fit on one row of the derived site grid.
+/// 推导出的站点网格一行能放多少个地区站点。
 pub const SITE_GRID_WIDTH: u32 = 8;
 
-/// The altitude (in the `0..=99` band) below which a site counts as water-adjacent.
+/// 高度（在 `0..=99` 区间内）低于此值的站点算作临水。
 pub const COASTAL_ALTITUDE: u8 = 20;
 
-/// The exclusive altitude bound of plains; above it the site is forest.
+/// 平原的高度上界（不含）；高于它的站点是森林。
 pub const PLAINS_ALTITUDE: u8 = 45;
 
-/// The exclusive altitude bound of forest; above it the site is mountains.
+/// 森林的高度上界（不含）；高于它的站点是山地。
 pub const FOREST_ALTITUDE: u8 = 65;
 
-/// The exclusive altitude bound of mountains; above it the site is swamp.
+/// 山地的高度上界（不含）；高于它是沼泽。
 pub const MOUNTAINS_ALTITUDE: u8 = 80;
 
-/// The exclusive altitude bound of swamp; above it the site is volcanic.
+/// 沼泽的高度上界（不含）；高于它是火山地。
 pub const SWAMP_ALTITUDE: u8 = 90;
 
-/// The coarsest terrain band a region can carry.
+/// 一个地区可能承载的最粗地形带。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Terrain {
-    /// Water-adjacent: low altitude, or next to a low-altitude neighbour.
+    /// 临水：高度低，或者紧邻一个低高度邻居。
     Coastal,
-    /// Open ground, the default farmland and flood terrain.
+    /// 开阔地，默认的农田与洪泛地形。
     Plains,
-    /// Wooded ground.
+    /// 林地。
     Forest,
-    /// High ground; volcanoes only erupt here.
+    /// 高地；只有这里会喷发火山。
     Mountains,
-    /// Wetland: floods, poor footing.
+    /// 湿地：洪水，难以立足。
     Swamp,
-    /// Volcanic ground.
+    /// 火山地。
     Volcanic,
 }
 
 impl Terrain {
-    /// Every terrain band, in code order.
+    /// 每一种地形带，按编码顺序。
     pub const ALL: [Self; 6] = [
         Self::Coastal,
         Self::Plains,
@@ -61,7 +61,7 @@ impl Terrain {
         Self::Volcanic,
     ];
 
-    /// The stable code of the band.
+    /// 该带的稳定编码。
     #[must_use]
     pub const fn code(self) -> u8 {
         match self {
@@ -74,7 +74,7 @@ impl Terrain {
         }
     }
 
-    /// The stable spelling of the band.
+    /// 该带的稳定拼写。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -87,7 +87,7 @@ impl Terrain {
         }
     }
 
-    /// Looks a band up by code.
+    /// 按编码查一个地形带。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -101,7 +101,7 @@ impl Terrain {
         }
     }
 
-    /// Returns `true` for terrain a flood can reach.
+    /// 对洪水可达的地形返回 `true`。
     #[must_use]
     pub const fn floods(self) -> bool {
         matches!(
@@ -110,34 +110,34 @@ impl Terrain {
         )
     }
 
-    /// Returns `true` for terrain a volcano can erupt through.
+    /// 对火山可以喷发穿过的地形返回 `true`。
     #[must_use]
     pub const fn erupts(self) -> bool {
         matches!(self, Self::Mountains | Self::Volcanic)
     }
 }
 
-/// The low 32 bits of a region's entity counter.
+/// 一个地区实体计数器的低 32 位。
 ///
-/// Region ids are `(Region, counter)` pairs; the counter is the only per-region variation the
-/// state carries, so the site layout reads it and nothing else.
+/// 地区 id 是 `(Region, counter)` 对；计数器是状态中
+/// 唯一的逐地区变量，因此站点布局只读它，别的都不读。
 #[must_use]
 pub fn site_counter(region: EntityId) -> u32 {
     (region.counter() & u128::from(u32::MAX)) as u32
 }
 
-/// The derived grid site of a region.
+/// 一个地区在推导网格上的站点。
 #[must_use]
 pub fn site(region: EntityId) -> (u32, u32) {
     let counter = site_counter(region);
     (counter % SITE_GRID_WIDTH, counter / SITE_GRID_WIDTH)
 }
 
-/// Returns `true` when the two regions share a grid edge.
+/// 当两个地区共享一条网格边时返回 `true`。
 ///
-/// Adjacency is Manhattan distance one on the derived grid: diagonal sites are *not*
-/// neighbours. This is the gate for migration and for territory expansion, so the answer has
-/// to be a hard geometric fact rather than a similarity threshold.
+/// 相邻性是推导网格上的曼哈顿距离一：对角线站点*不是*
+/// 邻居。这是迁徙与领地扩张的门禁，因此答案必须是
+/// 一个硬性几何事实，而不是相似度阈值。
 #[must_use]
 pub fn are_adjacent(a: EntityId, b: EntityId) -> bool {
     let (ax, ay) = site(a);
@@ -145,7 +145,7 @@ pub fn are_adjacent(a: EntityId, b: EntityId) -> bool {
     ax.abs_diff(bx) + ay.abs_diff(by) == 1
 }
 
-/// The four neighbouring sites of a region, in row-major order.
+/// 一个地区的四个相邻站点，按行优先顺序。
 #[must_use]
 pub fn neighbour_sites(region: EntityId) -> [(u32, u32); 4] {
     let (x, y) = site(region);
@@ -157,7 +157,7 @@ pub fn neighbour_sites(region: EntityId) -> [(u32, u32); 4] {
     ]
 }
 
-/// The regions of `state` adjacent to `region`, in id order.
+/// `state` 中与 `region` 相邻的地区，按 id 顺序。
 #[must_use]
 pub fn neighbours(state: &WorldState, region: EntityId) -> Vec<EntityId> {
     let sites = neighbour_sites(region);
@@ -170,12 +170,12 @@ pub fn neighbours(state: &WorldState, region: EntityId) -> Vec<EntityId> {
         .collect()
 }
 
-/// The SplitMix64 finalizer.
+/// SplitMix64 的收尾混合函数。
 ///
-/// A fixed, well-known integer mixer: the same input always yields the same output on every
-/// platform, which is what a derived physical attribute needs. It is a *hash*, not a random
-/// source — the world seed is part of the input, so two worlds differ, but one world never
-/// changes its mind.
+/// 一个固定的、广为人知的整数混合器：相同输入在每个平台上
+/// 总是得到相同输出，这正是推导出的物理属性所需要的。它是一个*哈希*，
+/// 不是随机源——世界种子是输入的一部分，因此两个世界不同，但一个世界
+/// 永远不会改变主意。
 #[must_use]
 pub const fn splitmix64(value: u64) -> u64 {
     let mut z = value.wrapping_add(0x9E37_79B9_7F4A_7C15);
@@ -184,17 +184,17 @@ pub const fn splitmix64(value: u64) -> u64 {
     z ^ (z >> 31)
 }
 
-/// The derived altitude of a region, in the `0..=99` band.
+/// 一个地区推导出的高度，在 `0..=99` 区间内。
 ///
-/// Derived from the world seed and the region counter, so terrain is stable across replays and
-/// differs between worlds. Altitude is the input to [`terrain`], not state.
+/// 由世界种子与地区计数器推导，因此地形跨回放稳定，
+/// 且在世界之间不同。高度是 [`terrain`] 的输入，而不是状态。
 #[must_use]
 pub fn altitude(state: &WorldState, region: EntityId) -> u8 {
     let seed = state.meta.world_seed ^ u64::from(site_counter(region));
     (splitmix64(seed) % 100) as u8
 }
 
-/// The terrain band a bare altitude falls in.
+/// 光凭高度落入的地形带。
 #[must_use]
 pub const fn terrain_of_altitude(altitude: u8) -> Terrain {
     if altitude < COASTAL_ALTITUDE {
@@ -212,12 +212,12 @@ pub const fn terrain_of_altitude(altitude: u8) -> Terrain {
     }
 }
 
-/// The terrain of a region.
+/// 一个地区的地形。
 ///
-/// Altitude alone would never make a high site coastal, but a high site *next to* the sea is:
-/// the neighbour scan is what turns the site grid into a coastline. This is also the cheapest
-/// proof that adjacency is load-bearing rather than decorative — remove the neighbour clause
-/// and a mountain coast stops being coastal.
+/// 仅凭高度永远不会让一个高处站点成为沿海，但一个*紧邻*海的高处站点是：
+/// 邻居扫描正是把站点网格变成海岸线的东西。这也是相邻性确实
+/// 承担实际作用、而非装饰的最便宜证明——去掉邻居条款，
+/// 一段山地海岸就不再沿海。
 #[must_use]
 pub fn terrain(state: &WorldState, region: EntityId) -> Terrain {
     let own = terrain_of_altitude(altitude(state, region));
@@ -230,7 +230,7 @@ pub fn terrain(state: &WorldState, region: EntityId) -> Terrain {
     if touches_water { Terrain::Coastal } else { own }
 }
 
-/// The region a location belongs to.
+/// 一个地点所属的地区。
 #[must_use]
 pub fn region_of_location(state: &WorldState, location: EntityId) -> Option<EntityId> {
     state
@@ -240,11 +240,11 @@ pub fn region_of_location(state: &WorldState, location: EntityId) -> Option<Enti
         .map(|record| record.region)
 }
 
-/// The food capacity a region of each terrain can carry at full health.
+/// 每种地形的一个地区在完全健康时可承载的食物产能。
 ///
-/// Ordered as [`Terrain::ALL`]. A plain is the breadbasket, a mountain barely feeds anything, and
-/// a volcano feeds almost nothing: this ordering is what makes terrain a *cause* rather than a
-/// label, because the region capacity the ecology grows against is derived from it.
+/// 按 [`Terrain::ALL`] 排序。平原是粮仓，山地几乎养不活任何东西，
+/// 而火山地几乎什么都养不出：这个排序正是让地形成为*原因*而非
+/// 标签的东西，因为生态所依据而生长（或萎缩）的地区产能正是由它推导的。
 pub const TERRAIN_CAPACITY_GRAMS: [Grams; 6] = [
     Grams::new(800),
     Grams::new(1_000),
@@ -254,16 +254,16 @@ pub const TERRAIN_CAPACITY_GRAMS: [Grams; 6] = [
     Grams::new(200),
 ];
 
-/// The food capacity a region of `terrain` supports before any degradation.
+/// `terrain` 的一个地区在任何退化之前所能支撑的食物产能。
 #[must_use]
 pub const fn terrain_capacity(terrain: Terrain) -> Grams {
     TERRAIN_CAPACITY_GRAMS[terrain.code() as usize]
 }
 
-/// The capacity a region derives from its terrain and its present health.
+/// 一个地区由地形与当前健康推导出的产能。
 ///
 /// `output_bp` is the environment's output modifier (10 000 = untouched, 0 = dead ground), so a
-/// degraded region genuinely carries less and the number the ecology grows against moves with it.
+/// 退化地区确实承载更少，而生态所依据的那个数字也随之移动。
 #[must_use]
 pub fn derived_capacity(terrain: Terrain, output_bp: i32) -> Grams {
     let base = terrain_capacity(terrain).get();
@@ -274,7 +274,7 @@ pub fn derived_capacity(terrain: Terrain, output_bp: i32) -> Grams {
     )
 }
 
-/// The summed food capacity of every location in a region.
+/// 一个地区内每个地点食物产能的总和。
 #[must_use]
 pub fn total_location_capacity(state: &WorldState, region: EntityId) -> Grams {
     let total = state
@@ -288,12 +288,12 @@ pub fn total_location_capacity(state: &WorldState, region: EntityId) -> Grams {
     Grams::new(total)
 }
 
-/// Every region whose locations claim more carrying capacity than the region holds.
+/// 其地点声称的承载能力超过该地区所拥有的每一个地区。
 ///
-/// This is the CAP-030 resource-boundary invariant, expressed as a check rather than a
-/// comment: a region's land can feed at most `food_capacity` grams, so the locations inside it
-/// may not promise more. The natural layer repairs violations (see
-/// `nature_world_system::rebalance_regions`) instead of ignoring them.
+/// 这是 CAP-030 资源边界不变量，以检查而非注释的形式
+/// 表达：一个地区的土地最多能养 `food_capacity` 克，因此其中的地点
+/// 不得承诺更多。自然层修复违反（见
+/// `nature_world_system::rebalance_regions`）而不是忽略它们。
 #[must_use]
 pub fn resource_boundary_violations(state: &WorldState) -> Vec<(EntityId, Grams, Grams)> {
     let mut violations = Vec::new();
@@ -306,11 +306,11 @@ pub fn resource_boundary_violations(state: &WorldState) -> Vec<(EntityId, Grams,
     violations
 }
 
-/// The territory currently claimed by each faction, region to claimant.
+/// 每个阵营当前声称的领地，地区到声称者。
 ///
-/// Folded from the newest `nature.territory.claim` events in chronological order, so a later
-/// claim of the same region replaces an earlier one. Regions whose claim is older than the
-/// scan window are reported as unclaimed — see [`crate::nature::EVENT_SCAN_WINDOW`].
+/// 从按时间顺序最新的 `nature.territory.claim` 事件折叠而来，因此对同一地区
+/// 较晚的声称取代较早的。其声称早于扫描窗口的地区
+/// 被报告为无主——见 [`crate::nature::EVENT_SCAN_WINDOW`]。
 #[must_use]
 pub fn territorial_claims(state: &WorldState) -> BTreeMap<EntityId, EntityId> {
     let mut newest_first: Vec<(EntityId, EntityId)> =
@@ -329,14 +329,14 @@ pub fn territorial_claims(state: &WorldState) -> BTreeMap<EntityId, EntityId> {
     claims
 }
 
-/// Returns `true` when `faction` may claim `region`.
+/// 当 `faction` 可以声称 `region` 时返回 `true`。
 ///
-/// The gate has three clauses, and each one is a separate refusal:
+/// 该门禁有三个条款，每一条都是独立的拒绝：
 ///
-/// 1. the claimant must exist as a faction;
-/// 2. the region must not already belong to somebody else;
-/// 3. expansion must be contiguous — a faction's first claim may fall anywhere, every later
-///    claim has to touch land the faction already holds.
+/// 1. 声称者必须作为一个阵营存在；
+/// 2. 该地区不能已经属于别人；
+/// 3. 扩张必须是连续的——一个阵营的首次声称可以落在任何地方，之后的每次
+///    声称都必须接触该阵营已经占有的土地。
 #[must_use]
 pub fn can_claim(state: &WorldState, faction: EntityId, region: EntityId) -> bool {
     if faction.kind() != EntityKind::Faction || !state.society.factions.contains_key(&faction) {
@@ -364,11 +364,11 @@ pub fn can_claim(state: &WorldState, faction: EntityId, region: EntityId) -> boo
     !holds_anything || touches_own_land
 }
 
-/// Scales a mass by `numerator / denominator`, rounding toward zero.
+/// 按 `numerator / denominator` 缩放一个质量，向零取整。
 ///
-/// Integer-only, saturating on overflow: this is the single multiplier used by every transfer,
-/// growth and hazard-loss computation in the natural layer, so a conservation identity can be
-/// asserted by checking that a loss and the matching gain were produced by the same call.
+/// 仅整数，溢出时饱和：这是自然层中每次转移、
+/// 生长与灾害损失计算所用的唯一乘数，因此可以通过检查损失与对应
+/// 收益是否来自同一次调用来断言一条守恒恒等式。
 #[must_use]
 pub fn scale_grams(value: Grams, numerator: i64, denominator: i64) -> Grams {
     if denominator <= 0 {
@@ -445,11 +445,11 @@ mod tests {
     fn adjacency_is_manhattan_one_and_never_self() {
         assert!(are_adjacent(region(1), region(2)));
         assert!(are_adjacent(region(1), region(9)));
-        // Diagonal sites are not neighbours.
+        // 对角线站点不是邻居。
         assert!(!are_adjacent(region(1), region(10)));
-        // Two sites apart on a row.
+        // 同一行上相隔两个位置的站点。
         assert!(!are_adjacent(region(1), region(3)));
-        // A region is never its own neighbour.
+        // 一个地区从不是自己的邻居。
         assert!(!are_adjacent(region(1), region(1)));
     }
 
@@ -458,7 +458,7 @@ mod tests {
         let state = state(7);
         assert_eq!(neighbours(&state, region(1)), vec![region(2)]);
         assert_eq!(neighbours(&state, region(2)), vec![region(1), region(3)]);
-        // A site with no region on its row neighbours nothing in this state.
+        // 一个该行上没有地区的站点在本状态中不与任何东西相邻。
         assert!(neighbours(&state, region(40)).is_empty());
     }
 
@@ -495,7 +495,7 @@ mod tests {
 
     #[test]
     fn a_high_site_next_to_the_sea_is_coastal() {
-        // Find a seed where region 1 is high ground and region 2 is below sea level.
+        // 找一个使地区 1 为高地、地区 2 低于海平面的种子。
         let mut found = None;
         for seed in 0..10_000u64 {
             let state = state(seed);
@@ -527,7 +527,7 @@ mod tests {
             .physical
             .locations
             .insert(id(EntityKind::Location, 2), location(2, region(1), 600));
-        // 400 + 600 is exactly the 1000 gram region capacity: equality is not a violation.
+        // 400 + 600 恰好等于 1000 克的地区产能：相等并不构成违反。
         state
             .physical
             .locations
@@ -571,13 +571,13 @@ mod tests {
                 strength: BasisPoints::new(1_000),
             },
         );
-        // The first claim may fall anywhere.
+        // 首次声称可以落在任何地方。
         assert!(can_claim(&state, faction, region(1)));
-        // A non-existent faction cannot claim.
+        // 不存在的阵营不能声称。
         assert!(!can_claim(&state, id(EntityKind::Faction, 2), region(1)));
-        // A being id is not a faction.
+        // 一个 being id 不是阵营。
         assert!(!can_claim(&state, id(EntityKind::Being, 1), region(1)));
-        // An unclaimed, non-adjacent region is still reachable before any claim exists.
+        // 一个无主、不相邻的地区在任何声称存在之前仍然可达。
         assert!(can_claim(&state, faction, region(4)));
     }
 
@@ -598,7 +598,7 @@ mod tests {
             );
         }
 
-        // Region 1 claimed by `faction`; region 2 is adjacent, region 4 is not.
+        // 地区 1 由 `faction` 声称；地区 2 相邻，地区 4 不相邻。
         push_claim(&mut state, region(1), faction, 0);
         let claims = territorial_claims(&state);
         assert_eq!(claims.get(&region(1)), Some(&faction));

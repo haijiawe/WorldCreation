@@ -1,17 +1,17 @@
 /**
- * The card panel's copy and error mapping (JOB-0027, CAP-079).
+ * 卡片面板的文案与错误映射（JOB-0027，CAP-079）。
  *
- * Two closed vocabularies meet here, and the assertions are about the closures:
+ * 两套封闭词表在此相遇，断言针对的正是封闭性：
  *
- *   1. `CARD_REASONS` — app-api's 31 frozen reason words. Every one must have a Chinese
- *      line, because a missing row would leak an English wire word into a panel that
- *      otherwise speaks Chinese. The list below is the frozen array copied from
- *      `crates/app-api/src/export/cards/mod.rs`; a new reason there must fail here.
- *   2. `ErrorCode` — the ten wire codes, already mapped by `projection/errors.ts`. This
- *      module must delegate rather than restate them, so a `BACKPRESSURE` rejection still
- *      lands in the backpressure state instead of becoming a generic card error.
+ *   1. `CARD_REASONS`——app-api 的 31 个冻结原因词。每一个都必须有中文
+ *      文案，因为缺一行就会把英文线上用词漏进一个
+ *      本来讲中文的面板。下面的列表是从
+ *      `crates/app-api/src/export/cards/mod.rs` 复制的冻结数组；那边新增原因必须在这里失败。
+ *   2. `ErrorCode`——十个线上错误码，已由 `projection/errors.ts` 映射。本
+ *      模块必须委托而不是复述它们，这样一个 `BACKPRESSURE` 拒绝仍然
+ *      落在 backpressure 状态，而不是变成一个泛化的卡片错误。
  *
- * Nothing here invents a card's text; these are labels *about* a card.
+ * 这里不编造卡片的文本；这些是*关于*卡片的标签。
  */
 import { ErrorCode } from '@worldcreation/contracts';
 import { describe, expect, it } from 'vitest';
@@ -31,9 +31,9 @@ import {
 } from './errors';
 
 /**
- * The frozen `CARD_REASONS` array from `crates/app-api/src/export/cards/mod.rs`, verbatim
- * and in source order. Duplicated on purpose: this is the test that notices when the Rust
- * side adds a word and the panel's table does not.
+ * 来自 `crates/app-api/src/export/cards/mod.rs` 的冻结 `CARD_REASONS` 数组，逐字
+ * 按源码顺序。刻意再抄一份：正是这个测试会察觉 Rust
+ * 侧加了词而面板的表没跟上。
  */
 const FROZEN_CARD_REASONS: readonly string[] = [
   'world-not-found',
@@ -86,8 +86,8 @@ describe('cards errors / the frozen reason vocabulary', () => {
       expect(CARD_PROBLEM_LABELS[reason], `CARD_PROBLEM_LABELS is missing ${reason}`).toBeTruthy();
       expect(isKnownProblem(reason)).toBe(true);
     }
-    // The table must not grow rows the backend cannot produce: a stale row would be a
-    // reason the panel claims to understand but never receives.
+    // 表格不能长出后端产不出的行：一行过期的行会是一个
+    // 面板声称理解却永远收不到的原因。
     expect(Object.keys(CARD_PROBLEM_LABELS).sort()).toEqual([...FROZEN_CARD_REASONS].sort());
   });
 
@@ -216,10 +216,10 @@ describe('cards errors / explaining a world-card import refusal', () => {
     expect(failure.kind).toBe('not_retryable');
     expect(failure.code).toBe(ErrorCode.InvalidArgument);
     expect(failure.retryable).toBe(false);
-    // The frozen word travels through, so this panel can be read against a log line.
+    // 这个冻结的词会传过来，所以这个面板可以对着日志行来读。
     expect(failure.title).toContain('card-world-mismatch');
     expect(failure.explanation).toContain('另一个世界');
-    // The generic INVALID_ARGUMENT copy blames the request; here the request was fine.
+    // 通用的 INVALID_ARGUMENT 文案怪罪请求；而这里请求本身是好的。
     expect(failure.title).not.toContain('INVALID_ARGUMENT');
     expect(failure.correlationId).toBe('studio-0061');
   });

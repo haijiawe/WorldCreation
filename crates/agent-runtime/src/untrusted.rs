@@ -1,68 +1,68 @@
-//! Bounding untrusted input before it is parsed or stored (contract rule 4).
+//! 在解析或存储之前限定不可信输入的边界（契约规则 4）。
 //!
-//! Everything an agent proposes is hostile until bounded: the text of a tool call, the strings
-//! inside its arguments, the shape of that argument tree. Two limits apply, and both are
-//! checked *before* the value reaches any other code:
+//! agent 提出的一切在被限定之前都是敌意的：工具调用的文本、其参数中的
+//! 字符串、该参数树的结构。适用两项限制，且两者都在
+//! 取值到达任何其他代码*之前*被检查：
 //!
-//! * no single string (value or object key) may exceed [`MAX_STRING_BYTES`] (8 KiB);
-//! * no value tree may nest deeper than [`MAX_NESTING_DEPTH`] (16).
+//! * 任何单个字符串（值或对象键）都不得超过 [`MAX_STRING_BYTES`]（8 KiB）；
+//! * 任何值树的嵌套深度都不得超过 [`MAX_NESTING_DEPTH`]（16）。
 //!
-//! A third, coarser limit bounds the raw text ([`MAX_INPUT_TEXT_BYTES`], 64 KiB) so a
-//! multi-megabyte payload is rejected by a length comparison instead of being handed to the
-//! JSON parser at all.
+//! 第三项更粗的限制约束原始文本（[`MAX_INPUT_TEXT_BYTES`]，64 KiB），因此
+//! 数兆字节的 payload 会因长度比较而被拒绝，而不是被交给
+//! JSON 解析器。
 //!
-//! # Depth is defined, not assumed
+//! # 深度是定义出来的，而非假定的
 //!
-//! A scalar is depth 0. An array or object is one more than its deepest child, so `{}` is
-//! depth 1 and `{"a":{"b":1}}` is depth 2. The limit is inclusive: depth 16 is accepted, depth
-//! 17 is [`UntrustedInput`]. Both sides of that boundary are tested.
+//! 标量是深度 0。数组或对象比其最深的子节点多一，因此 `{}` 是
+//! 深度 1，`{"a":{"b":1}}` 是深度 2。该限制是闭区间：深度 16 被接受，深度
+//! 17 为 [`UntrustedInput`]。该边界的两侧都有测试。
 //!
-//! # Why walk with an explicit stack
+//! # 为何用显式栈遍历
 //!
-//! The check runs on attacker-controlled data, so it must not recurse on attacker-controlled
-//! depth. `serde_json`'s own parser refuses trees deeper than 128 by default, which already
-//! bounds the walk; walking iteratively means the bound holds even if that parser setting is
-//! relaxed later.
+//! 检查运行在攻击者可控的数据上，因此它绝不能按攻击者可控的
+//! 深度递归。`serde_json` 自带的解析器默认拒绝深于 128 的树，这已经
+//! 限定了遍历；改为迭代遍历意味着即使该解析器设置
+//! 日后被放宽，这个界限依然成立。
 //!
-//! # Paths are sanitised
+//! # 路径经过净化
 //!
-//! Violation reports carry a path like `$.a[2].b`, built from indices and from keys with every
-//! non-`[A-Za-z0-9_-]` byte replaced by `_` and each key cut to 24 characters. A hostile key
-//! therefore cannot inject newlines, control characters or unbounded text into a log line or
-//! trace detail.
+//! 违规报告携带形如 `$.a[2].b` 的路径，由索引与键构建，键中每个
+//! 非 `[A-Za-z0-9_-]` 字节替换为 `_`，且每个键截到 24 个字符。因此敌意的键
+//! 无法把换行、控制字符或无限长的文本注入一行日志或
+//! trace 详情。
 
 use core::fmt;
 
 use serde_json::Value;
 
-/// Maximum length in bytes of any one string inside a tool input.
+/// 工具输入中任何单个字符串的最大字节长度。
 pub const MAX_STRING_BYTES: usize = 8 * 1024;
 
-/// Maximum nesting depth of a tool input. Depth 16 is allowed, 17 is not.
+/// 工具输入的最大嵌套深度。深度 16 允许，17 不允许。
 pub const MAX_NESTING_DEPTH: usize = 16;
 
-/// Maximum length in bytes of the raw JSON text of a tool input.
+/// 工具输入原始 JSON 文本的最大字节长度。
 ///
-/// This is a pre-parse guard, not the per-string rule: it stops an enormous payload before the
-/// parser allocates a tree for it.
+/// 这是解析前的前置守卫，而非逐字符串规则：它让巨大的 payload
+/// 在解析器为其分配树之前就被拦下。
 pub const MAX_INPUT_TEXT_BYTES: usize = 64 * 1024;
 
-/// Maximum number of characters of an object key kept in a reported path.
+/// 上报路径中保留的对象键最大字符数。
 const PATH_KEY_CHARS: usize = 24;
 
-/// Which limit was crossed.
+/// 越过了哪项限制。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum UntrustedKind {
-    /// A string (value or key) is longer than [`MAX_STRING_BYTES`].
+    /// 某个字符串（值或键）长于 [`MAX_STRING_BYTES`]。
     StringTooLong,
-    /// The tree nests deeper than [`MAX_NESTING_DEPTH`].
+    /// 树的嵌套深度超过 [`MAX_NESTING_DEPTH`]。
     TooDeep,
-    /// The raw JSON text is longer than [`MAX_INPUT_TEXT_BYTES`].
+    /// 原始 JSON 文本长于 [`MAX_INPUT_TEXT_BYTES`]。
     TextTooLong,
 }
 
 impl UntrustedKind {
-    /// The stable lowercase name used in trace details.
+    /// 用于 trace 详情的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -73,21 +73,21 @@ impl UntrustedKind {
     }
 }
 
-/// A concrete violation of rule 4.
+/// 规则 4 的一次具体违规。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UntrustedInput {
-    /// Which limit was crossed.
+    /// 越过了哪项限制。
     pub kind: UntrustedKind,
-    /// Where it was crossed, sanitised for logging (`$` for the root).
+    /// 在何处越过，已为日志净化（根为 `$`）。
     pub path: String,
-    /// The observed size (bytes or depth, matching `kind`).
+    /// 观察到的尺寸（字节或深度，与 `kind` 对应）。
     pub observed: usize,
-    /// The limit that was crossed.
+    /// 被越过的限制。
     pub limit: usize,
 }
 
 impl UntrustedInput {
-    /// A one-line summary safe to put in a trace detail.
+    /// 可安全放入 trace 详情的一行摘要。
     #[must_use]
     pub fn summary(&self) -> String {
         match self.kind {
@@ -115,11 +115,11 @@ impl fmt::Display for UntrustedInput {
 
 impl std::error::Error for UntrustedInput {}
 
-/// Check the raw JSON text of a tool input against the pre-parse length bound.
+/// 将工具输入的原始 JSON 文本与解析前长度上限比对。
 ///
 /// # Errors
 ///
-/// [`UntrustedInput`] with [`UntrustedKind::TextTooLong`].
+/// [`UntrustedInput`]，类型为 [`UntrustedKind::TextTooLong`]。
 pub fn check_text(text: &str) -> Result<(), UntrustedInput> {
     if text.len() > MAX_INPUT_TEXT_BYTES {
         return Err(UntrustedInput {
@@ -132,14 +132,14 @@ pub fn check_text(text: &str) -> Result<(), UntrustedInput> {
     Ok(())
 }
 
-/// Check a parsed tool input against the per-string and depth limits.
+/// 将已解析的工具输入与逐字符串限制及深度限制比对。
 ///
 /// # Errors
 ///
-/// [`UntrustedInput`] describing the first offending string or the deepest path found. Object
-/// keys are checked as strings too: a 1 MiB key is as much of a payload as a 1 MiB value.
+/// 返回描述首个违规字符串或所发现最深路径的 [`UntrustedInput`]。对象
+/// 键也按字符串检查：1 MiB 的键与 1 MiB 的值同样是一份载荷。
 pub fn check_value(value: &Value) -> Result<(), UntrustedInput> {
-    // (value, depth, path) — an explicit stack so depth is bounded by data, not by our stack.
+    // （值、深度、路径）——显式栈，因此深度由数据而非我们的调用栈所限。
     let mut stack: Vec<(&Value, usize, String)> = vec![(value, 0, "$".to_owned())];
     while let Some((current, depth, path)) = stack.pop() {
         match current {
@@ -195,10 +195,10 @@ pub fn check_value(value: &Value) -> Result<(), UntrustedInput> {
     Ok(())
 }
 
-/// Render a key for a log path: alphanumerics, `-` and `_` survive, anything else becomes `_`,
-/// and the result is cut to [`PATH_KEY_CHARS`].
+/// 为日志路径渲染一个键：字母数字、`-` 与 `_` 保留，其他一律变为 `_`，
+/// 结果截到 [`PATH_KEY_CHARS`]。
 ///
-/// Shared with [`crate::schema`], which puts property names into violation paths.
+/// 与 [`crate::schema`] 共用，后者把属性名放进违规路径。
 pub(crate) fn sanitise_key(key: &str) -> String {
     let mut rendered = String::with_capacity(key.len().min(PATH_KEY_CHARS));
     for character in key.chars() {
@@ -298,8 +298,8 @@ mod tests {
     #[test]
     fn hostile_keys_cannot_inject_control_characters_into_a_path() {
         let value = json!({ "a\nb\tc": "fine" });
-        // A key that only contains control characters and separators, so the violation path is
-        // the sanitised key; check_ok on the value itself, the assertion is about sanitiser.
+        // 一个只含控制字符与分隔符的键，因此违规路径就是
+        // 净化后的键；对值本身执行 check_ok，断言针对的是净化器。
         assert_eq!(sanitise_key("a\nb\tc"), "a_b_c");
         assert_eq!(sanitise_key("$../\\evil"), "_____evil");
         assert!(sanitise_key("x".repeat(100).as_str()).len() <= PATH_KEY_CHARS);

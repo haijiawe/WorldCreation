@@ -1,0 +1,102 @@
+/*
+ * 「此刻的天空」条（R37）。
+ *
+ * 颜色与间距一律引用 :root 与 styles.css 的公共 token，不写死色值；
+ * 城市行只在极昼/极夜时用一颗小圆点标出，不引入新配色。
+ */
+
+.sky-strip {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  margin-bottom: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-panel);
+}
+
+.sky-strip__title {
+  margin: 0;
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.sky-strip__facts {
+  display: grid;
+  /* 三块固定三列：这条是常驻信息条，不是卡片网格，纵向堆三行会把首屏吃掉。 */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.sky-strip__fact dt {
+  margin: 0 0 2px;
+  font-size: var(--text-2xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.sky-strip__fact dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.sky-strip__muted {
+  color: var(--color-muted);
+}
+
+.sky-strip__cities {
+  display: flex;
+  /* 单行横排，放不下就横向滚动：七座城换行会把这条撑成半屏高。 */
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 0 2px;
+  list-style: none;
+  overflow-x: auto;
+}
+
+.sky-strip__city {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 1px;
+  padding: 4px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 极昼/极夜不是异常，只是当地那一天的正常状态；用边框粗细区分，不改配色。 */
+.sky-strip__city[data-polar='polar_day'],
+.sky-strip__city[data-polar='polar_night'] {
+  border-style: dashed;
+}
+
+.sky-strip__city[data-polar='unknown'] {
+  opacity: 0.72;
+}
+
+.sky-strip__city-name {
+  font-weight: 600;
+}
+
+/* 日照一行是次要信息，压到名字下面一档，避免七城横排时抢视线。 */
+.sky-strip__city-daylight {
+  font-size: var(--text-xs);
+  opacity: 0.78;
+}
+
+.sky-strip__note,
+.sky-strip__error {
+  margin: 0;
+  font-size: var(--text-xs);
+}
+
+.sky-strip__error {
+  color: var(--color-danger, var(--color-muted));
+}

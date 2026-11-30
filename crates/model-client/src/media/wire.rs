@@ -106,7 +106,7 @@ pub fn build_speech_body(request: &MediaRequest, config: &MediaConfig) -> Value 
 
 /// 从 images 回包里取出字节与对端自报的模型名。
 ///
-/// # Errors
+/// # 错误
 ///
 /// 回包不是这个形状、base64 解不开、或者只给了 `url` 时都是
 /// [`MediaError::BadResponse`]；解出来的字节超过上限是 [`MediaError::TooLarge`]。
@@ -166,7 +166,7 @@ pub fn parse_image_response(body: &str) -> Result<(Vec<u8>, Option<String>), Med
 /// 自己写而不引 crate：`app-api` 没有 base64 依赖，而 `model-client` 的依赖表是
 /// `docs/dependency-rules.json` 审过的，为了几十行解码加一个 crate 不划算。
 ///
-/// # Errors
+/// # 错误
 ///
 /// 非法字符、非法长度、非法填充都是 [`MediaError::BadResponse`]。
 pub fn decode_base64(text: &str) -> Result<Vec<u8>, MediaError> {
@@ -355,7 +355,7 @@ pub fn family_of(media_type: &str) -> MediaKind {
 
 /// 把「认出来的类型」和「要的类型」对齐。
 ///
-/// # Errors
+/// # 错误
 ///
 /// 要图片却收到音频（或反过来）、或者魔数认不出来时是
 /// [`MediaError::UnsupportedMedia`]。

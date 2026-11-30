@@ -1,17 +1,17 @@
 /**
- * Turns whatever the AI panel's two commands rejected with into the copy and
- * retry policy the panel renders (same shape as `projection/errors.ts`).
+ * 把 AI 面板那两个命令抛出的拒绝，转成面板渲染的文案与
+ * 重试策略（形状与 `projection/errors.ts` 相同）。
  *
- * The two catalogs are separate on purpose even though both are
+ * 两份目录刻意分开，尽管两者都是
  * `Record<ErrorCode, ...>`: the projection copy explains a *query* ("这一页投影…"),
- * which would be wrong for "turn AI on". The ErrorCode set itself is untouched
- * (contract §3: no new codes for the model sidecar), so the exhaustiveness rule
- * still applies — a new wire code is a typecheck failure here, not a silent
- * fallback in production.
+ * `Record<ErrorCode, ...>`：投影文案解释的是一次*查询*（“这一页投影…”），
+ * 这对“打开 AI”会是不对的。ErrorCode 集合本身未被改动
+ * （契约 §3：不为模型 sidecar 新增错误码），所以穷尽性规则
+ * 仍然适用——新的线上错误码在这里是类型检查失败，而不是生产环境里的
  *
- * `MODEL_UNAVAILABLE` is the code the sidecar uses for "no model / model offline"
- * (§3), and its copy is the honest-degradation text: AI is unavailable, the world
- * keeps advancing.
+ * 静默回退。
+ * `MODEL_UNAVAILABLE` 是 sidecar 用于“没有模型 / 模型离线”的错误码
+ * （§3），其文案是诚实降级的文本：AI 不可用，世界
  */
 import { ErrorCode } from '@worldcreation/contracts';
 
@@ -19,7 +19,7 @@ import { toTypedApiError } from '../appInfo';
 import type { ProjectionFailure, ProjectionFailureKind } from '../projection/errors';
 import { AiDecodeError } from './status';
 
-/** Everything the AI panel needs to explain one failed call. */
+/** AI 面板解释一次失败调用所需的全部信息。 */
 export type AiFailure = ProjectionFailure;
 
 interface CatalogEntry {
@@ -31,8 +31,8 @@ interface CatalogEntry {
 }
 
 /**
- * Exhaustive per-code copy for the AI panel. `Record<ErrorCode, ...>` makes a new
- * wire code a typecheck failure instead of a silent fallback.
+ * 继续推进。
+ * AI 面板逐错误码的穷尽文案。`Record<ErrorCode, ...>` 让新的
  */
 const CATALOG: Record<ErrorCode, CatalogEntry> = {
   [ErrorCode.InvalidArgument]: {
@@ -113,10 +113,10 @@ const CATALOG: Record<ErrorCode, CatalogEntry> = {
 };
 
 /**
- * Maps any rejection from `ai_status` / `set_ai_enabled` to panel copy.
+ * 线上错误码成为类型检查失败，而不是静默回退。
  *
- * An undecodable payload is its own not-retryable failure: the panel must not
- * render half a status (or an `undefined` model name) as if it were real.
+ * 把来自 `ai_status` / `set_ai_enabled` 的任何拒绝映射为面板文案。
+ * 不可解码的 payload 是它自己那种不可重试的失败：面板不得
  */
 export function explainAiError(value: unknown): AiFailure {
   if (value instanceof AiDecodeError) {

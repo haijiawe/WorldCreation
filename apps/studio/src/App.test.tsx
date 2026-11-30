@@ -26,9 +26,9 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 const invokeMock = vi.mocked(invoke);
 
 /**
- * Both seams are injected here on purpose: the world page now also mounts the AI
- * panel, and without an injected AI client its production Tauri client would be
- * the only IPC call left — breaking the "no invoke at all" assertions below.
+ * 这里的两个接缝都是刻意注入的：世界页面现在还会挂载 AI
+ * 面板，若不注入 AI 客户端，它的生产 Tauri 客户端就会成为
+ * 仅剩的 IPC 调用——破坏下面“完全不 invoke”的断言。
  */
 const AI_OFF: AiStatus = {
   enabled: false,
@@ -47,34 +47,34 @@ const AI_OFF: AiStatus = {
 const AI_CLIENT = createMockAiClient(AI_OFF);
 
 /**
- * The world page also mounts the narrative panel (JOB-0025), whose production
- * client would otherwise be the remaining IPC call in these tests. An empty
- * mock store renders that panel's empty state — a real state, not a stub — and
- * keeps every "no invoke at all" assertion below honest.
+ * 世界页面还会挂载叙事面板（JOB-0025），否则它的生产
+ * 客户端就会成为这些测试里剩下的 IPC 调用。一个空的
+ * mock store 会渲染该面板的空状态——这是真实状态，不是桩——并
+ * 让下面每条“完全不 invoke”的断言仍然诚实。
  */
 const NARRATIVE_CLIENT = createMockNarrativeClient();
 
 /**
- * The world page also mounts the card panel (JOB-0027). Its production client would
- * otherwise be the remaining IPC call, so an in-memory card store is injected here:
- * "no world has cards" is a real state of the panel, not a stub of it.
+ * 世界页面还会挂载卡片面板（JOB-0027）。它的生产客户端
+ * 否则就会成为剩下的 IPC 调用，因此这里注入一个内存卡片 store：
+ * “这个世界没有卡片”是该面板的一个真实状态，而不是它的桩。
  */
 const CARDS_CLIENT = createStubCardsClient({ worldId: 'world-1', cards: [] });
 
 /**
- * The world page also mounts the diagnostics panel (JOB-0030). Its production
- * client would otherwise be the remaining IPC call (`diagnostics_report`), so a
- * mock report is injected here: the panel then renders real zero counters, an
- * empty ring and no process sample, which is a real state of the panel, not a
- * stub of it — and the "no invoke at all" assertions below stay honest.
+ * 世界页面还会挂载诊断面板（JOB-0030）。它的生产
+ * 客户端否则就会成为剩下的 IPC 调用（`diagnostics_report`），因此
+ * 这里注入一份 mock 报告：面板随之渲染真实的零计数、一个
+ * 空的环形缓冲和没有进程采样，这是该面板的真实状态，而不是
+ * 它的桩——下面“完全不 invoke”的断言因而保持诚实。
  */
 const DIAGNOSTICS_CLIENT = createMockDiagnosticsClient();
 
 /**
- * The world page also mounts the layer-view panel (the five `world_layer_view`
- * read models), which reads on mount. Its production client would otherwise be
- * the remaining IPC call, so an in-memory stub holding one fixture per layer is
- * injected here: the panel renders real rows, not a stubbed state.
+ * 世界页面还会挂载图层视图面板（五个 `world_layer_view`
+ * 读模型），它在挂载时就会读取。它的生产客户端否则就会成为
+ * 剩下的 IPC 调用，因此这里注入一个内存桩，为每个图层各持一份 fixture，并在
+ * 此处注入：面板于是渲染真实行，而不是被桩住的状态。
  */
 const LAYER_VIEW_CLIENT = fixtureLayerViewClient('world-1');
 
@@ -105,7 +105,7 @@ const readyInfo: AppInfoDto = {
   view_mode: 'studio',
 };
 
-/** The app-info probe is now one page of two, so these tests open it directly. */
+/** 应用信息探针现在只是两页中的一页，因此这些测试直接打开它。 */
 function renderAppInfo(loader?: () => Promise<AppInfoDto>) {
   const props =
     loader === undefined
@@ -142,9 +142,9 @@ describe('App navigation', () => {
     expect(screen.getByTestId('nav-world').getAttribute('aria-current')).toBe('page');
     expect(screen.queryByTestId('nav-app-info')?.getAttribute('aria-current')).toBeNull();
     expect(await screen.findByTestId('studio-world')).toBeTruthy();
-    // The mock client declares no worlds, so the page stops at the world-list
-    // empty state: without a world_id no projection query may be sent
-    // (contract §5.3 item 1).
+    // mock 客户端不声明任何世界，于是页面停在世界列表的
+    // 空状态：没有 world_id 就不允许发出任何投影查询
+    // （contract §5.3 第 1 条）。
     expect(await screen.findByTestId('world-list-empty')).toBeTruthy();
 
     fireEvent.click(screen.getByTestId('nav-app-info'));
@@ -152,7 +152,7 @@ describe('App navigation', () => {
     expect(screen.getByTestId('nav-app-info').getAttribute('aria-current')).toBe('page');
     expect(screen.getByTestId('state-loading')).toBeTruthy();
     expect(screen.queryByTestId('studio-world')).toBeNull();
-    // The projection client is injected, so the app-info probe is the only IPC call.
+    // 投影客户端已注入，因此探测 app-info 是唯一的 IPC 调用。
     expect(invokeMock).not.toHaveBeenCalled();
   });
 
@@ -170,7 +170,7 @@ describe('App navigation', () => {
       />,
     );
 
-    // The first world is auto-selected, then the empty panels are queried.
+    // 第一个世界被自动选中，随后查询各个空面板。
     expect(
       await screen.findByTestId('world-option-world-1'),
     ).toBeTruthy();
@@ -235,7 +235,7 @@ describe('App / app-info probe', () => {
     expect(screen.getByTestId('backpressure-code').textContent).toBe('BACKPRESSURE');
     expect(screen.getByTestId('backpressure-message').textContent).toContain('20x');
     expect(screen.getByTestId('backpressure-correlation-id').textContent).toBe('corr-bp-003');
-    // The generic error panel must not swallow the dedicated state.
+    // 通用错误面板不得吞掉专用状态。
     expect(screen.queryByTestId('state-error')).toBeNull();
   });
 
@@ -293,8 +293,8 @@ const UNIVERSE_SYSTEMS: StarSystemRow[] = [
 ];
 
 /**
- * The star map is a third page next to the world view and the app-info probe. It is
- * read-only and seeded by a decimal u64, so navigations here never need a world_id.
+ * 星图是与世界视图、app-info 探测并列的第三个页面。它
+ * 只读，并由一个十进制 u64 作种子，因此这里的导航从不需要 world_id。
  */
 describe('App / star map navigation', () => {
   it('keeps the star map in the navigation (re-enabled after JOB-0088)', async () => {
@@ -347,7 +347,7 @@ describe('App / star map navigation', () => {
     expect(await screen.findByTestId('system-row-0')).toBeTruthy();
     expect(screen.getByTestId(`planet-${UNIVERSE_PLANET.planet_id}`)).toBeTruthy();
     expect(screen.queryByTestId('studio-world')).toBeNull();
-    // Injected client: navigating must not reach the Tauri transport at all.
+    // 注入客户端：导航绝不能抵达 Tauri 传输层。
     expect(invokeMock).not.toHaveBeenCalled();
   });
 
@@ -414,11 +414,11 @@ describe('App / star map navigation', () => {
 });
 
 /**
- * The approval queue (JOB-0061) got its own page rather than a world panel, because the
- * queue is process-wide: `approval_list` takes no `world_id`, the rows live in
- * the approvals store under `<data_dir>/agent/`, and a request waiting for a human outlives any
- * one save.
- * This test is the wiring proof for that decision.
+ * 审批队列（JOB-0061）拿到的是独立页面而不是世界面板，因为该
+ * 队列是进程级的：`approval_list` 不接受 `world_id`，行存放在
+ * `<data_dir>/agent/` 下的 approvals store 里，而一个等待人工处理的请求会比任何
+ * 一次存档活得更久。
+ * 这条测试就是该决定的接线证据。
  */
 describe('App navigation / approval queue', () => {
   it('reaches the approval queue as its own page, not a world panel', async () => {
@@ -437,14 +437,14 @@ describe('App navigation / approval queue', () => {
       />,
     );
 
-    // The queue is not part of the world page: selecting a world must not mount it.
+    // 队列不属于世界页面：选择世界不得挂载它。
     expect(screen.queryByTestId('panel-approvals')).toBeNull();
 
     fireEvent.click(screen.getByTestId('nav-approvals'));
 
     expect(screen.getByTestId('nav-approvals').getAttribute('aria-current')).toBe('page');
     expect(await screen.findByTestId('approvals-page')).toBeTruthy();
-    // A queued request is not permission, all the way out at the app level.
+    // 排队中的请求不是许可，一直到应用层也是如此。
     const row = await screen.findByTestId('approvals-row-1');
     expect(row.getAttribute('data-granted')).toBe('false');
     expect(screen.getByTestId('approvals-row-1-not-granted').textContent).toContain(

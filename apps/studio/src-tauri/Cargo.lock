@@ -5183,6 +5183,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "world-hydro"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "world-domain",
+]
+
+[[package]]
 name = "world-math"
 version = "0.1.0"
 dependencies = [
@@ -5198,10 +5206,12 @@ name = "world-sim"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "fate-engine",
  "postcard",
  "serde",
  "thiserror 2.0.21",
  "world-domain",
+ "world-hydro",
  "world-math",
  "world-rng",
  "world-store",

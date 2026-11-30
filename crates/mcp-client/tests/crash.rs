@@ -1,7 +1,7 @@
-//! What happens when the server dies, writes half a frame, writes nonsense, or writes too much.
+//! 服务器死掉、写出半帧、写出乱码或写得太多时会发生什么。
 //!
-//! A crash is an outcome, never a panic: every test here asserts a closed code and, where a client
-//! is still in hand, that [`ClientState::Dead`] is visible and further calls are refused.
+//! 崩溃是一种结果，绝不是一次 panic：这里每个测试都断言一个封闭代码，并且在
+//! 客户端仍在手上时，断言 [`ClientState::Dead`] 可见且后续调用被拒绝。
 
 mod support;
 

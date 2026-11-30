@@ -1,30 +1,30 @@
 /**
- * Transport seam for the host command `world_state_view`.
+ * 宿主命令 `world_state_view` 的传输接缝。
  *
- * This family reads the authoritative **current state** (geography / economy /
- * ecology / civilization), not a fact log folded into a view. Two consequences
- * shape this file:
+ * 这一族读取权威的**当前状态**（地理 / 经济 /
+ * 生态 / 文明），而不是折成视图的事实日志。由此有两个后果
+ * 塑造了本文件：
  *
- * 1. There is no `coverage` field. That family warns "the log may be
- *    incomplete"; this one reads the state the simulation is holding right now,
- *    so there is nothing to qualify.
- * 2. The body is `#[serde(untagged)]` on the Rust side, exactly like
- *    `world_layer_view`'s `LayerView`. `world_state_view` therefore carries no
- *    discriminator inside `view` — the envelope's `layer` is the only thing that
- *    says which of the four bodies came back, so it is checked before anything
- *    else is read.
+ * 1. 没有 `coverage` 字段。那一族会警告“日志可能
+ *    不完整”；这一族读取的是模拟此刻持有的状态，
+ *    因此没什么可限定的。
+ * 2. Rust 侧的 body 是 `#[serde(untagged)]`，与
+ *    `world_layer_view` 的 `LayerView` 完全一样。因此 `world_state_view` 在
+ *    `view` 内不带判别符——信封的 `layer` 是唯一说明
+ *    四种 body 中哪一种回来的东西，所以它在其他一切被读取之前
+ *    先被检查。
  *
- * Two wire details are load-bearing:
+ * 两个 wire 细节是关键承重的：
  *
- * 1. `#[tauri::command(rename_all = "snake_case")]` means the webview must send
- *    `world_id`, not `worldId`; a camelCase key arrives as a *missing* argument.
- * 2. The generated bindings type the `i64` fields as `bigint`
- *    (`treasury: bigint`, `total_food_capacity_g: bigint`, …), but Rust sends a
- *    bare `i64`, and serde emits a JSON number. The value on this side of the
- *    wire is a `number`, not a `bigint` — `bindings.ts` admits as much in its
- *    header for `last_latency_ms`. Every quantity is therefore handled as
- *    `number | bigint` and never mixed in arithmetic: `formatQuantity` is the
- *    only crossing point, and it does not do maths.
+ * 1. `#[tauri::command(rename_all = "snake_case")]` 意味着 webview 必须发送
+ *    `world_id` 而不是 `worldId`；camelCase 键会以*缺失*参数的形式到达。
+ * 2. 生成的绑定把 `i64` 字段类型定为 `bigint`
+ *    （`treasury: bigint`、`total_food_capacity_g: bigint`，…），但 Rust 发送的是
+ *    裸 `i64`，而 serde 输出的是 JSON number。wire 这一侧的值
+ *    是 `number`，不是 `bigint`——`bindings.ts` 在其
+ *    `last_latency_ms` 的文件头里也承认了这一点。因此每个量都按
+ *    `number | bigint` 处理，且绝不在算术中混用：`formatQuantity` 是
+ *    唯一的交叉点，而它不做数学运算。
  */
 import { invoke } from '@tauri-apps/api/core';
 
@@ -39,7 +39,7 @@ import type {
 
 import { createTauriClient } from '../projection/client';
 
-/** Command name, exported so tests assert against one constant. */
+/** 命令名，导出以便测试针对同一个常量断言。 */
 export const STATE_VIEW_COMMAND = 'world_state_view';
 
 /** 宿主接受的五层（对应 Rust 侧 `StateLayerKind::NAMES`），顺序与宿主一致。 */
@@ -63,13 +63,13 @@ export interface StateViewBody {
 }
 
 /**
- * One decoded answer. `layer` is the envelope's own value (the only tag the
- * untagged body has), `worldId` is the snake_case `world_id` from the wire.
+ * 一个已解码的应答。`layer` 是信封自身的值（untagged body 唯一的
+ * 标签），`worldId` 是 wire 上的 snake_case `world_id`。
  */
 export interface StateViewAnswer<L extends StateLayer = StateLayer> {
   layer: L;
   worldId: string;
-  /** Current tick as a decimal string — kept as a string, never parsed into a number. */
+  /** 当前 tick 的十进制字符串——保持为字符串，从不解析成数字。 */
   tick: string;
   /**
    * 版本戳（JOB-0122）：读这份视图时世界的 `meta.revision`，十进制字符串。
@@ -95,7 +95,7 @@ export interface StateStamp {
   readonly revision: string;
 }
 
-/** Injectable transport, one method per command (same shape as the other panels). */
+/** 可注入的 transport，每个命令一个方法（与其他面板形状相同）。 */
 export interface StateViewClient {
   view<L extends StateLayer>(
     layer: L,
@@ -111,7 +111,7 @@ export interface StateViewClient {
   stamp?(worldId: string): Promise<StateStamp>;
 }
 
-/** Chinese tab labels; the wire names stay the identifiers. */
+/** 中文页签标签；上报格式仍使用原标识符。 */
 export const STATE_LAYER_LABELS: Record<StateLayer, string> = {
   geography: '地理',
   economy: '经济',
@@ -131,7 +131,7 @@ export function formatQuantity(value: number | bigint): string {
   return String(value);
 }
 
-/** The host rejected the command; carries the stable code and the `details.reason`. */
+/** 宿主拒绝了该命令；携带稳定错误码和 `details.reason`。 */
 export class StateViewError extends Error {
   readonly code: string | null;
   readonly reason: string | null;
@@ -144,7 +144,7 @@ export class StateViewError extends Error {
   }
 }
 
-/** The host answered, but not with the shape this app compiles against. */
+/** 宿主有回答，但不是本应用编译时依赖的形状。 */
 export class StateViewDecodeError extends Error {
   constructor(message: string) {
     super(message);
@@ -161,12 +161,12 @@ function isStateLayer(value: unknown): value is StateLayer {
 }
 
 /**
- * Builds the snake_case request, refusing an empty world id.
+ * 构造 snake_case 请求，拒绝空世界 id。
  *
- * It deliberately does **not** fall back to "the current world": the host treats
- * an empty `world_id` as `INVALID_ARGUMENT` and the panel must not invent a
- * target. Failing here keeps the failure identical to the host's own path
- * (same code, same reason) while sparing a round trip.
+ * 它刻意**不**回退到“当前世界”：宿主把
+ * 空 `world_id` 当作 `INVALID_ARGUMENT`，面板也绝不能凭空捏造
+ * 一个目标。在此失败可让失败与宿主自身的路径完全一致
+ * （同错误码、同原因），同时省下一次往返。
  */
 function buildStateViewRequest<L extends StateLayer>(
   layer: L,
@@ -185,12 +185,12 @@ function buildStateViewRequest<L extends StateLayer>(
       { code: ErrorCode.InvalidArgument, reason: `unknown-layer: ${describe(layer)}` },
     );
   }
-  // snake_case on the wire: the command uses `rename_all = "snake_case"`.
+  // wire 上使用 snake_case：该命令用 `rename_all = "snake_case"`。
   return { world_id: worldId, layer };
 }
 
 /**
- * The real client: `invoke` lives here and nowhere else in this feature.
+ * 真实客户端：`invoke` 只出现在此处，本功能中别无他处。
  *
  * `stamp` 走既有的 `projection_query` + `world_overview`，不新增宿主命令：
  * 那条投影读的是同一个活会话，封套自带 `revision`，而 `world_overview` 永远只有
@@ -218,28 +218,28 @@ export function createTauriStateViewClient(): StateViewClient {
 
 export interface StubStateViewData {
   /**
-   * One body per layer, returned verbatim (a full `{ layer, tick, view }` answer
-   * is also accepted, so a fixture can pin its own tick). A layer without a
-   * fixture answers with the self-consistent empty world below.
+   * 每层一个 body，原样返回（完整的 `{ layer, tick, view }` 应答
+   * 也被接受，因此 fixture 可以钉住自己的 tick）。没有
+   * fixture 的层则用下方自洽的空世界应答。
    */
   answers?: Partial<{ [L in StateLayer]: unknown }>;
-  /** Injected transport failure (thrown as-is), for the error-state tests. */
+  /** 注入的 transport 失败（按原样抛出），用于错误状态测试。 */
   error?: unknown;
-  /** Records every request the panel actually made. */
+  /** 记录面板实际发出的每个请求。 */
   onView?: (layer: StateLayer, worldId: string | undefined) => void;
   /**
    * 版本戳读数（JOB-0122）。给了它，桩传输才带 `stamp()`——自动刷新的测试靠它模拟
    * 「世界变没变」。缺省表示这条桩传输没有版本戳，面板便不会轮询。
    */
   stamp?: (worldId: string) => StateStamp | Promise<StateStamp>;
-  /** Records every stamp read the panel actually made. */
+  /** 记录面板实际进行的每次 stamp 读取。 */
   onStamp?: (worldId: string) => void;
 }
 
 /**
- * The empty world, per layer. Constructed rather than zero-filled blindly so it
- * stays internally consistent: `money_supply` is `treasury + Σ purses` (0 + 0),
- * `stage_since_tick` is a decimal string, and counts agree with their arrays.
+ * 按层给出的空世界。是构造出来的，而不是盲目填零，因此它
+ * 保持内部自洽：`money_supply` 为 `treasury + Σ purses`（0 + 0），
+ * `stage_since_tick` 是十进制字符串，各项计数与其数组一致。
  *
  * 末尾那次断言是对生成物 `bigint` 谎言的唯一让步：`i64` 在那边写成 `bigint`，但 serde
  * 发的是 JSON number，所以下面这些 0 有意写成 `number`。把断言压在整份字面量的末尾，
@@ -250,6 +250,7 @@ const EMPTY_STATE_VIEWS: Readonly<StateViewBody> = {
   geography: {
     regions: [],
     locations: [],
+    cities: [],
     grid_columns: 0,
     grid_rows: 0,
     total_food_capacity_g: 0,
@@ -308,7 +309,7 @@ function isEmptyWorldBody(layer: StateLayer): StateViewBody[StateLayer] {
   return EMPTY_STATE_VIEWS[layer];
 }
 
-/** Is this value a full answer fixture (`{ view, tick?, revision?, layer? }`)? */
+/** 这个值是否是一份完整回答 fixture（`{ view, tick?, revision?, layer? }`）？ */
 function asAnswerFixture(
   value: unknown,
 ): { view: unknown; tick: string | null; revision: string | null } | null {
@@ -323,10 +324,10 @@ function asAnswerFixture(
 }
 
 /**
- * In-memory client for tests and stories. It validates the request exactly like
- * the real client (so a test that forgets `worldId` sees the same failure the
- * panel would), then answers from `answers` / the empty world or throws
- * `error` as-is.
+ * 供测试与 story 使用的内存客户端。它像真实客户端一样校验请求
+ * （因此忘记 `worldId` 的测试会看到面板会看到的同一失败），
+ * 然后从 `answers` / 空世界应答，或抛出
+ * `error`（原样抛出）。
  */
 export function createStubStateViewClient(data: StubStateViewData = {}): StateViewClient {
   const client: StateViewClient = {
@@ -366,7 +367,7 @@ export function createStubStateViewClient(data: StubStateViewData = {}): StateVi
   return client;
 }
 
-/** How a body field must look on the wire. */
+/** body 字段在上报格式中必须呈现的样子。 */
 type FieldSpec =
   | { readonly kind: 'string' }
   | { readonly kind: 'decimal' }
@@ -378,14 +379,15 @@ type FieldSpec =
   | { readonly kind: 'nullable-object' };
 
 /**
- * Per-layer required keys. Every entry is a field the host promises; a missing
- * or mistyped one means the app and the host disagree about the contract, and
- * that must surface as a decode error rather than as a defaulted zero.
+ * 按层给出的必需键。每一项都是宿主承诺的字段；缺失
+ * 或类型不对意味着应用与宿主在契约上不一致，而这必须
+ * 以解码错误的形式浮现，而不是变成一个默认的零。
  */
 const REQUIRED_BODY_FIELDS: Record<StateLayer, ReadonlyArray<readonly [string, FieldSpec]>> = {
   geography: [
     ['regions', { kind: 'array' }],
     ['locations', { kind: 'array' }],
+    ['cities', { kind: 'array' }],
     ['grid_columns', { kind: 'count' }],
     ['grid_rows', { kind: 'count' }],
     ['total_food_capacity_g', { kind: 'quantity' }],
@@ -444,22 +446,22 @@ const REQUIRED_BODY_FIELDS: Record<StateLayer, ReadonlyArray<readonly [string, F
 };
 
 /**
- * Validates a raw host answer against the compiled contract.
+ * 按编译期契约校验原始宿主应答。
  *
- * Order matters: the envelope's `layer` is checked first because the body is
- * untagged — a body of the wrong layer is indistinguishable by its contents, so
- * a mismatched envelope would otherwise be rendered as if it belonged to the
- * selected tab. `expected` is the request we sent, echoed back for the same
+ * 顺序很重要：信封的 `layer` 先被检查，因为 body 是
+ * untagged——层次不对的 body 从其内容上无法分辨，因此
+ * 不匹配的信封否则会像属于所选页签一样被渲染。
+ * `expected` 是我们发出的请求，为同样目的回显。
  * reason.
  */
 export function decodeStateViewAnswer<L extends StateLayer>(
   value: unknown,
   expected: { readonly world_id: string; readonly layer: L },
 ): StateViewAnswer<L> {
-  // 1. Response must be an object.
+  // 1. 应答必须是对象。
   const record = requireRecord(value, STATE_VIEW_COMMAND);
 
-  // 2. The envelope's layer must be exactly the requested one.
+  // 2. 信封的 layer 必须恰好是所请求的那个。
   const layer = readString(record, 'layer', STATE_VIEW_COMMAND);
   if (!isStateLayer(layer)) {
     throw new StateViewDecodeError(
@@ -472,7 +474,7 @@ export function decodeStateViewAnswer<L extends StateLayer>(
     );
   }
 
-  // 6. world id comes from the snake_case wire field, and must be the world we asked for.
+  // 6. 世界 id 来自 snake_case wire 字段，且必须是我们要的世界。
   const worldId = readString(record, 'world_id', STATE_VIEW_COMMAND);
   if (worldId !== expected.world_id) {
     throw new StateViewDecodeError(
@@ -480,7 +482,7 @@ export function decodeStateViewAnswer<L extends StateLayer>(
     );
   }
 
-  // 5. tick is a decimal string that `BigInt()` can parse.
+  // 5. tick 是 `BigInt()` 能解析的十进制字符串。
   const tick = readDecimal(record.tick, 'tick', STATE_VIEW_COMMAND);
 
   // 5b. 版本戳（JOB-0122）：与 tick 同一表示法（十进制字符串）。它是封套的一部分，
@@ -488,10 +490,10 @@ export function decodeStateViewAnswer<L extends StateLayer>(
   // 「世界还是第 0 版」，从此再也不刷新。
   const revision = readDecimal(record.revision, 'revision', STATE_VIEW_COMMAND);
 
-  // 3. The body must be an object.
+  // 3. body 必须是对象。
   const view = requireRecord(record.view, `${STATE_VIEW_COMMAND}.view`);
 
-  // 4. Per-layer required keys, checked against the table above.
+  // 4. 逐层必需键，按上表检查。
   assertLayerBody(view, layer);
 
   // 物质层的行还要逐行核对（JOB-0119）：这一层的行会被界面拿去下钻，
@@ -500,8 +502,8 @@ export function decodeStateViewAnswer<L extends StateLayer>(
     assertMaterialRows(view);
   }
 
-  // The layer table is what makes this cast honest: at this point `layer` is
-  // `expected.layer` (checked above), and the body passed that layer's field table.
+  // 层表正是让这次 cast 诚实的原因：此时 `layer` 已是
+  // `expected.layer`（上面已检查），且 body 通过了该层的字段表。
   return {
     layer: layer as L,
     worldId,
@@ -758,7 +760,7 @@ function readString(record: Record<string, unknown>, field: string, where: strin
   return value;
 }
 
-/** Decimal wire string (u64): digits only, and `BigInt()` must accept it. */
+/** 十进制上报字符串（u64）：只能是数字，且 `BigInt()` 必须能接受。 */
 function readDecimal(value: unknown, field: string, where: string): string {
   if (typeof value !== 'string' || !/^[0-9]+$/.test(value)) {
     throw new StateViewDecodeError(
@@ -797,10 +799,10 @@ function readInteger(value: unknown, field: string, where: string): number {
 }
 
 /**
- * A quantity may arrive as a `number` (what serde actually sends for `i64`) or
- * as a `bigint` (what the generated types claim). Both are accepted and passed
- * through untouched — no normalization, because converting here would be a
- * silent arithmetic decision this layer is not allowed to make.
+ * 一个量可能以 `number` 到达（serde 对 `i64` 实际发送的就是它），也可能
+ * 以 `bigint` 到达（生成类型所声称的）。两者都接受并原样
+ * 透传——不做归一化，因为在此转换会是本层不被允许做出的
+ * 静默算术决定。
  */
 function readQuantity(value: unknown, field: string, where: string): number | bigint {
   if (typeof value === 'bigint') {

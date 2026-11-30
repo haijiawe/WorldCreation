@@ -70,18 +70,17 @@
 #![deny(missing_docs)]
 #![deny(missing_debug_implementations)]
 #![forbid(unsafe_op_in_unsafe_fn)]
-// Deliberately NOT `#![forbid(unsafe_code)]`: this crate is the single reviewed
-// home of the Win32 job-object and thread calls. See the crate documentation
-// above and the `process-guard` module entry in `docs/dependency-rules.json`.
+// 刻意**不**用 `#![forbid(unsafe_code)]`：本 crate 是唯一经过评审的
+// Win32 job 对象与线程调用的存放地。见上面的 crate 文档，以及
+// `docs/dependency-rules.json` 中 `process-guard` 的模块条目。
 
 use std::fmt;
 use std::io;
 use std::process::{Child, Command};
 
-// The two backends are chosen here and nowhere else. `force-noop-backend`
-// deliberately compiles the empty implementation on Windows so that its "this
-// platform promises nothing" behaviour is testable on a machine that does have
-// the real thing; it is a test switch, never a shipping configuration.
+// 两个后端只在这里选择，别处都不选。`force-noop-backend` 刻意在 Windows 上
+// 编译那个空实现，好让它的「本平台什么都不承诺」行为在一台确实拥有真东西的机器上
+// 也能被测到；它是一个测试开关，绝不是出货配置。
 #[cfg(all(windows, not(feature = "force-noop-backend")))]
 #[path = "windows.rs"]
 mod backend;
@@ -90,110 +89,100 @@ mod backend;
 #[path = "unsupported.rs"]
 mod backend;
 
-/// Whether this build can actually guarantee anything when the owner dies.
+/// 本次构建在属主死亡时是否真的能担保任何事情。
 ///
-/// `true` only where the operating system has a kernel-level kill-on-close
-/// mechanism *and* this build uses it. Code that needs to know whether a hard
-/// kill of the host would leave the sidecar running must check this instead of
-/// assuming the crate's presence means protection.
+/// 只有当操作系统具备内核级 kill-on-close 机制**并且**本次构建确实用了它时
+/// 才为 `true`。需要知道「硬杀宿主后 sidecar 是否还会活着」的代码必须检查
+/// 这个值，而不是假定「本 crate 存在就等于有保护」。
 pub const PLATFORM_GUARDS_ON_CLOSE: bool = cfg!(windows) && !cfg!(feature = "force-noop-backend");
 
-/// Owns the operating-system object that ties a process tree to its owner.
+/// 持有那个把进程树与属主绑定在一起的操作系统对象。
 ///
-/// Creating one and calling [`ProcessGuard::spawn`] — or, for a process that is
-/// already running, [`ProcessGuard::attach`] — is the whole contract: from then
-/// on the spawned or attached process and every process it starts die when this
-/// value is dropped **or** when the process holding it dies, whichever comes
-/// first.
+/// 创建一个它并调用 [`ProcessGuard::spawn`] —— 对于已经在运行的进程则是
+/// [`ProcessGuard::attach`] —— 就是全部契约：此后被 spawn 或被 attach 的进程及其
+/// 启动的每个进程，都会在这个值被丢弃**或**持有它的进程死亡时结束，
+/// 以先发生者为准。
 ///
-/// The guard holds one kernel handle for its whole life. It is not cloned, not
-/// shared and not reference counted; moving it between threads is fine (see the
-/// `Send`/`Sync` justification in `src/windows.rs`), and dropping it is the only
-/// way to release the tree. Dropping a guard therefore *terminates* the attached
-/// process — that is the intended behaviour, not a leak, and the reason to keep
-/// the guard alive exactly as long as the child should live.
+/// 该守卫在其整个生命周期内持有一个内核句柄。它不被克隆、不被共享、
+/// 也不做引用计数；在线程之间移动它是可以的（`Send`/`Sync` 的理由见
+/// `src/windows.rs`），而丢弃它是释放这棵树的唯一途径。因此丢弃一个守卫
+/// 会*终止*被 attach 的进程 —— 这是预期行为，不是泄漏，也正是要把守卫
+/// 保持到与子进程应存活时间一样长的原因。
 pub struct ProcessGuard {
     inner: backend::Guard,
 }
 
 impl ProcessGuard {
-    /// Creates the operating-system object and arms it.
+    /// 创建操作系统对象并把它武装起来。
     ///
-    /// On Windows this creates an unnamed job object and sets
-    /// [`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`]. Unnamed means no other process
-    /// can open it by name: the only handle that can close it is the one this
-    /// value owns.
+    /// 在 Windows 上这会创建一个未命名 job 对象并设置
+    /// [`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`]。未命名意味着别的进程无法按名字打开它：
+    /// 唯一能关闭它的句柄，就是本值持有的那一个。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// Returns [`GuardError::CreateJobObject`] or [`GuardError::Configure`] when
-    /// the operating system refuses. A caller that cannot create a guard must
-    /// decide explicitly what an unguarded child means for it; `model-client`
-    /// treats it as a spawn failure rather than running a sidecar that a crash
-    /// would leave behind.
+    /// 操作系统拒绝时返回 [`GuardError::CreateJobObject`] 或 [`GuardError::Configure`]。
+    /// 创建不出守卫的调用方必须显式决定「无守卫的子进程」对它意味着什么；
+    /// `model-client` 把它当作 spawn 失败，而不是运行一个崩溃后会
+    /// 残留的 sidecar。
     ///
-    /// On a platform without the mechanism this always succeeds and protects
-    /// nothing.
+    /// 在没有该机制的平台上，这总是成功，且什么都不保护。
     pub fn new() -> Result<Self, GuardError> {
         Ok(Self {
             inner: backend::create()?,
         })
     }
 
-    /// Creates `command`'s process inside the guard: suspended, assigned, then
-    /// resumed.
+    /// 在守卫之内创建 `command` 的进程：先挂起，再指派，然后恢复。
     ///
-    /// This is the constructor that closes the window [`ProcessGuard::attach`]
-    /// cannot close. The `Command` is taken by value because the creation flag
-    /// this needs (`CREATE_SUSPENDED`) belongs to one spawn, not to a command a
-    /// caller might spawn again afterwards.
+    /// 这是那个能关上 [`ProcessGuard::attach`] 关不上的窗口的构造器。
+    /// `Command` 按值接收，因为这里需要的创建标志（`CREATE_SUSPENDED`）
+    /// 属于一次 spawn，而不属于一个调用方之后可能再次 spawn 的命令。
     ///
-    /// On Windows the child is created suspended, put in the job object while it
-    /// has executed no instruction at all, and only then resumed. Every process it
-    /// starts from then on is born inside the job, so a child that spawns a
-    /// grandchild the instant it starts has no window to escape through.
+    /// 在 Windows 上，子进程被挂起创建，在它一条指令都还没执行时就被放进
+    /// job 对象，之后才被恢复。此后它启动的每个进程都诞生在
+    /// job 之内，因此一个一启动就立刻生成孙进程的子进程
+    /// 没有任何可以逃逸的窗口。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`GuardError::Spawn`] when the process cannot be created at all — a missing
-    /// executable, a refused standard handle, an empty program name.
-    /// [`GuardError::Assign`] when the created process cannot be put in the job,
-    /// and [`GuardError::Resume`] when its primary thread cannot be resumed. In
-    /// both of those cases the child is killed and reaped before the error is
-    /// returned, so a failed call never leaves a frozen or unguarded process
-    /// behind. A caller that treats "no job" as "no sidecar" — as `model-client`
-    /// does — can therefore branch on the error alone.
+    /// 进程完全无法创建时返回 [`GuardError::Spawn`] —— 可执行文件缺失、
+    /// 标准句柄被拒、程序名为空。
+    /// 已创建的进程无法放进 job 时返回 [`GuardError::Assign`]，
+    /// 其主线程无法恢复时返回 [`GuardError::Resume`]。这两种情况下，
+    /// 子进程都会在返回错误之前被杀掉并回收，因此一次失败的调用
+    /// 绝不会留下一个冻结的或无守卫的进程。于是把「没有 job」当作
+    /// 「没有 sidecar」的调用方（`model-client` 正是如此）
+    /// 只凭错误即可分支。
     ///
-    /// On a platform without the mechanism this is an ordinary spawn: it succeeds
-    /// and protects nothing, which [`PLATFORM_GUARDS_ON_CLOSE`] and
-    /// [`ProcessGuard::kill_on_close_is_armed`] report rather than this call.
+    /// 在没有该机制的平台上，这就是一次普通 spawn：它成功
+    /// 且什么都不保护，这一点由 [`PLATFORM_GUARDS_ON_CLOSE`] 与
+    /// [`ProcessGuard::kill_on_close_is_armed`] 报告，而不是由本调用报告。
     ///
-    /// On Windows this sets the process creation flags, which *replaces* any the
-    /// caller set on `command` before handing it over; a caller that needs its own
-    /// flags uses [`ProcessGuard::spawn_with_flags`] instead.
+    /// 在 Windows 上，这会设置进程创建标志，从而*替换*调用方在交出 `command`
+    /// 之前设置的任何标志；需要自己那套标志的调用方
+    /// 应改用 [`ProcessGuard::spawn_with_flags`]。
     pub fn spawn(&self, command: Command) -> Result<Child, GuardError> {
         self.inner.spawn(command)
     }
 
-    /// Creates `command`'s process inside the guard, with creation flags of the
-    /// caller's own.
+    /// 在守卫之内创建 `command` 的进程，创建标志由调用方自行给出。
     ///
-    /// Same guarantee as [`ProcessGuard::spawn`]; the extra argument exists because
-    /// [`std::os::windows::process::CommandExt::creation_flags`] *replaces* the
-    /// command's flags and offers no way to read them back. A caller that needs
-    /// `CREATE_NO_WINDOW` (as `model-client` does to keep a sidecar's console
-    /// hidden) therefore has to pass it here instead of setting it on the command
-    /// beforehand — setting it beforehand would be silently overwritten by the
-    /// suspend bit this crate must add. The flags reach `CreateProcessW` ORed with
-    /// `CREATE_SUSPENDED`, and nothing else about them is interpreted.
+    /// 与 [`ProcessGuard::spawn`] 相同的保证；多出的参数之所以存在，是因为
+    /// [`std::os::windows::process::CommandExt::creation_flags`] 会*替换*
+    /// 命令上的标志，且无法读回。因此需要 `CREATE_NO_WINDOW` 的调用方
+    /// （`model-client` 为了隐藏 sidecar 的控制台正是如此）
+    /// 必须在这里传入，而不是事先设置在命令上 —— 事先设置会被
+    /// 本 crate 必须添加的挂起位悄悄覆盖。这些标志与 `CREATE_SUSPENDED`
+    /// 按位或后传给 `CreateProcessW`，除此之外不作任何解释。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// As [`ProcessGuard::spawn`]; a flag the kernel refuses surfaces as
-    /// [`GuardError::Spawn`], and in that case no process was created.
+    /// 同 [`ProcessGuard::spawn`]；内核拒绝的某个标志会以
+    /// [`GuardError::Spawn`] 呈现，此时没有创建任何进程。
     ///
-    /// Only Windows has process creation flags; on other platforms there is
-    /// nothing to pass and no windows variant of this method.
+    /// 只有 Windows 有进程创建标志；其它平台上没有东西可传，
+    /// 也没有本方法的 Windows 变体。
     #[cfg(windows)]
     pub fn spawn_with_flags(
         &self,
@@ -203,62 +192,61 @@ impl ProcessGuard {
         self.inner.spawn_with_flags(command, creation_flags)
     }
 
-    /// Puts `child` — and everything it spawns from now on — inside the guard.
+    /// 把 `child` —— 以及它此后 spawn 的一切 —— 放进守卫之内。
     ///
-    /// Takes the [`std::process::Child`] rather than a pid or a raw handle on
-    /// purpose: a `Child` owns a live process handle with all access rights, so
-    /// the call cannot be made against a reused pid and needs no `OpenProcess`.
-    /// The child is not borrowed for longer than the call.
+    /// 刻意接收 [`std::process::Child`] 而不是 pid 或裸句柄：
+    /// 一个 `Child` 持有带全部访问权限的活进程句柄，因此该调用不可能
+    /// 作用在一个已被复用的 pid 上，也不需要 `OpenProcess`。
+    /// 子进程的借用不超过本次调用。
     ///
-    /// A process that already belongs to another job cannot be assigned to a
-    /// second one before Windows 8; the assignment fails and this returns
-    /// [`GuardError::Assign`] instead of pretending the child is protected.
+    /// 在 Windows 8 之前，已属于另一个 job 的进程无法被指派到
+    /// 第二个 job；该指派会失败，本方法返回
+    /// [`GuardError::Assign`]，而不是假装子进程受到了保护。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// Returns [`GuardError::Assign`] when the operating system refuses to put
-    /// this process in the job.
+    /// 操作系统拒绝把该进程放进 job 时返回
+    /// [`GuardError::Assign`]。
     pub fn attach(&self, child: &Child) -> Result<(), GuardError> {
         self.inner.attach(child)
     }
 
-    /// Kills every process currently in the guard, including the attached one.
+    /// 杀掉当前在守卫中的每个进程，包括被 attach 的那个。
     ///
-    /// This is the explicit "stop everything now" path. It exists for callers
-    /// that want the tree gone *before* they drop the guard — the guarantee
-    /// already fires on drop, but a handler that must report a failed shutdown
-    /// needs an answer it can look at.
+    /// 这是显式的「立刻停掉一切」路径。它存在的意义，是给那些想在丢弃守卫
+    /// *之前*就让树消失的调用方 —— 保证本来在 drop 时也会触发，
+    /// 但一个必须报告关停失败的处理程序需要一个能拿来看的答案。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// Returns [`GuardError::Terminate`] when the operating system refuses. On a
-    /// platform without the mechanism this is a no-op that reports success, and
-    /// [`PLATFORM_GUARDS_ON_CLOSE`] is the way to know that.
+    /// 操作系统拒绝时返回 [`GuardError::Terminate`]。在
+    /// 没有该机制的平台上，这是一个报告成功的 no-op，
+    /// [`PLATFORM_GUARDS_ON_CLOSE`] 才是知道这一点的途径。
     pub fn terminate_tree(&self) -> Result<(), GuardError> {
         self.inner.terminate_tree()
     }
 
-    /// Asks the operating system whether kill-on-close is really armed.
+    /// 询问操作系统 kill-on-close 是否真的已武装。
     ///
-    /// This is not "did we ask for the flag": it re-reads the job object's limit
-    /// flags from the kernel, so it is evidence that the flag was accepted rather
-    /// than a restatement of this crate's own intent. `false` on a platform
-    /// without the mechanism.
+    /// 这不是「我们有没有请求该标志」：它会从内核重新读取 job 对象的限制
+    /// 标志，因此它是「该标志被接受」的证据，
+    /// 而不是对本 crate 自身意图的复述。在没有该机制的平台上为
+    /// `false`。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// Returns [`GuardError::Query`] when the operating system refuses to answer.
+    /// 操作系统拒绝作答时返回 [`GuardError::Query`]。
     pub fn kill_on_close_is_armed(&self) -> Result<bool, GuardError> {
         self.inner.kill_on_close_is_armed()
     }
 }
 
 impl fmt::Debug for ProcessGuard {
-    /// Reports what the guard promises, without touching the operating system.
+    /// 报告该守卫承诺什么，而不触碰操作系统。
     ///
-    /// Deliberately not derived: the only field is an opaque handle (or nothing
-    /// at all), so a derived `Debug` would print a pointer or `Guard`, neither of
-    /// which says anything useful in a `SidecarHandle`'s diagnostics.
+    /// 刻意不派生：唯一的字段是一个不透明句柄（或者什么都没有），
+    /// 因此派生出的 `Debug` 只会打印一个指针或 `Guard`，
+    /// 在 `SidecarHandle` 的诊断信息里都说明不了任何有用的东西。
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("ProcessGuard")
@@ -267,54 +255,53 @@ impl fmt::Debug for ProcessGuard {
     }
 }
 
-/// What went wrong while creating, arming, or using a guard.
+/// 创建、武装或使用守卫时出了什么问题。
 ///
-/// Every variant carries the operating-system error that caused it, because the
-/// only useful thing to say about a refused job-object call is which call it was
-/// and what Windows said.
+/// 每个变体都携带导致它的操作系统错误，因为关于一次被拒绝的 job 对象调用，
+/// 唯一有用的信息就是「是哪次调用」以及「Windows 说了什么」。
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum GuardError {
-    /// `CreateJobObjectW` failed; the guard could not be created at all.
+    /// `CreateJobObjectW` 失败；守卫完全无法创建。
     CreateJobObject {
-        /// Error returned by the operating system.
+        /// 操作系统返回的错误。
         source: io::Error,
     },
-    /// The job object exists but its limit flags were rejected.
+    /// job 对象已存在，但它的限制标志被拒绝。
     Configure {
-        /// Error returned by the operating system.
+        /// 操作系统返回的错误。
         source: io::Error,
     },
-    /// The process could not be created, so nothing was guarded.
+    /// 进程无法创建，因此什么都没有被保护。
     Spawn {
-        /// Error returned by the operating system.
+        /// 操作系统返回的错误。
         source: io::Error,
     },
-    /// The created process could not be resumed after it was assigned.
+    /// 已创建的进程在被指派之后无法恢复。
     ///
-    /// It has already been killed and reaped when this is returned: a child that
-    /// cannot be resumed would otherwise stay suspended forever.
+    /// 返回该错误时它已被杀掉并回收：一个无法恢复的子进程
+    /// 否则会永远挂起。
     Resume {
-        /// The process id whose primary thread could not be resumed.
+        /// 主线程无法恢复的那个进程 id。
         pid: u32,
-        /// Error returned by the operating system.
+        /// 操作系统返回的错误。
         source: io::Error,
     },
-    /// The process could not be assigned to the job object.
+    /// 进程无法被指派到 job 对象。
     Assign {
-        /// The process id that could not be assigned, for the diagnostic.
+        /// 无法被指派的进程 id，用于诊断。
         pid: u32,
-        /// Error returned by the operating system.
+        /// 操作系统返回的错误。
         source: io::Error,
     },
-    /// The job object's state could not be read back.
+    /// job 对象的状态无法读回。
     Query {
-        /// Error returned by the operating system.
+        /// 操作系统返回的错误。
         source: io::Error,
     },
-    /// The tree could not be terminated through the job object.
+    /// 无法通过 job 对象终止这棵树。
     Terminate {
-        /// Error returned by the operating system.
+        /// 操作系统返回的错误。
         source: io::Error,
     },
 }

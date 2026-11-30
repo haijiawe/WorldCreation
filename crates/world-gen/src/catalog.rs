@@ -936,7 +936,7 @@ impl CosmosCatalog {
     /// 三段的种子各自取自 `LayerSeeds` 上属于自己那一格，互不读取，所以「改任一层种子，
     /// 只有那一层的目录变」是结构上成立的，不是靠约定。
     ///
-    /// # Errors
+    /// # 错误
     ///
     /// [`GenError::Rng`]：随机流取尽（每次生成最多几千次抽取，正常不会发生）。
     pub fn build(seeds: &LayerSeeds) -> Result<Self, GenError> {
@@ -976,7 +976,7 @@ impl CosmicBackground {
     /// 红移与宇宙时是同一件事的两种说法。分别抽两个数会得到「年龄与红移不一致」的组合——
     /// 那正是设计卡 S0 的验收要挡的东西。所以只抽宇宙时，其余全部是它的函数。
     ///
-    /// # Errors
+    /// # 错误
     ///
     /// [`GenError::Rng`]：随机流取尽。
     pub fn build(seed: WorldSeed) -> Result<Self, GenError> {
@@ -1001,7 +1001,7 @@ impl LargeScaleStructure {
     ///
     /// 每个晕取三次坐标抽样 + 一次质量分位抽样，顺序固定，所以结果只取决于种子。
     ///
-    /// # Errors
+    /// # 错误
     ///
     /// [`GenError::Rng`]：随机流取尽。
     pub fn build(seed: WorldSeed) -> Result<Self, GenError> {
@@ -1038,7 +1038,7 @@ impl GalaxyCatalog {
     /// 每颗星系的状态全部来自它**自己的**子流（`derive_galaxy_seed(seed, index)`），因此
     /// 放大或缩小 [`GALAXY_COUNT`] 不会改动既有前缀。
     ///
-    /// # Errors
+    /// # 错误
     ///
     /// [`GenError::Rng`]：随机流取尽。
     pub fn build(seed: WorldSeed) -> Result<Self, GenError> {
@@ -1053,7 +1053,7 @@ impl GalaxyCatalog {
 
 /// 生成单颗星系：它只取决于自己的子种子与序号，所以放大 `GALAXY_COUNT` 不动既有前缀。
 ///
-/// # Errors
+/// # 错误
 ///
 /// [`GenError::Rng`]：随机流取尽。
 pub fn galaxy_entry_at(child: WorldSeed, index: u16) -> Result<GalaxyEntry, GenError> {
@@ -1062,7 +1062,7 @@ pub fn galaxy_entry_at(child: WorldSeed, index: u16) -> Result<GalaxyEntry, GenE
 
 /// `index` 号星系的全部字段：一次抽样，顺序固定。
 ///
-/// # Errors
+/// # 错误
 ///
 /// [`GenError::Rng`]：随机流取尽。
 fn galaxy_entry(child: WorldSeed, index: u16) -> Result<GalaxyEntry, GenError> {

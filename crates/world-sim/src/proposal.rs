@@ -1,57 +1,57 @@
-//! Proposal intake: an external proposal becomes a being intent, or it does not.
+//! proposal 接入：外部 proposal 变成 being 的 intent，或者不变成。
 //!
-//! The model side of the system never writes state. It submits a
-//! [`world_domain::ProposalEnvelope`] describing what a being *should try to do*; this module
-//! decides whether that proposal still describes the world it was generated against and, only
-//! when the answer is yes, turns it into the single [`Mutation::SetBeingIntent`] write plus a
-//! `proposal.accepted` fact.
+//! 系统的模型侧从不写状态。它提交一个
+//! [`world_domain::ProposalEnvelope`]，描述某个 being *应该尝试做什么*；本模块
+//! 判断该 proposal 是否仍然描述它生成时所依据的世界，并且只在
+//! 答案为是时，把它转成单次 [`Mutation::SetBeingIntent`] 写入外加一条
+//! `proposal.accepted` 事实。
 //!
-//! # Intent is an input, not an output
+//! # intent 是输入，不是输出
 //!
-//! This is the seam that keeps "the model chooses, the world decides what happens" checkable
-//! rather than aspirational:
+//! 这道缝隙让“模型选择、世界决定发生什么”成为可检查的命题，
+//! 而不只是愿景：
 //!
-//! * the write is authored by [`SYSTEM_PROPOSAL_INTAKE`], a channel that is *not* a registered
-//!   simulation system, and it lands in [`world_domain::Stage::ValidateInputs`] — the stage
-//!   that exists for inputs, before any system of the tick runs;
-//! * [`crate::applier::apply`] refuses the mutation from any other system, so a simulation
-//!   system cannot invent an intent even by accident;
-//! * [`crate::systems::needs_system`] and [`crate::systems::movement_system`] read the intent
-//!   and never write it.
+//! * 这次写入由 [`SYSTEM_PROPOSAL_INTAKE`] 撰写，该通道 *不是* 已注册的
+//!   模拟系统，并且落在 [`world_domain::Stage::ValidateInputs`]——这个阶段
+//!   专为输入而存在，位于该 tick 的任何系统运行之前；
+//! * [`crate::applier::apply`] 拒绝来自其他任何系统的该 mutation，因此模拟
+//!   系统即使意外也无法凭空发明 intent；
+//! * [`crate::systems::needs_system`] 与 [`crate::systems::movement_system`] 读取 intent
+//!   而从不写入它。
 //!
-//! # Decision order
+//! # 裁决顺序
 //!
-//! The checks run in a fixed order and the first failure wins, so the same envelope always
-//! produces the same outcome:
+//! 各项检查按固定顺序执行，第一个失败即胜出，因此同一份 envelope 总是
+//! 产生同一结果：
 //!
-//! 1. the proposal names another world → [`PERMISSION_DENIED`], no fact recorded;
-//! 2. `expires_at_tick < current tick` → `proposal.expired`, counted as expired;
-//! 3. [`subject_fingerprint`] differs from the envelope's `context_hash` (including "the
-//!    subject no longer exists") → `proposal.stale` with [`STALE_PROPOSAL`];
-//! 4. `kind` is not [`world_domain::PROPOSAL_KIND_BEING_ACTION`] → `proposal.unknown_kind`;
-//! 5. the payload is not a valid [`BeingActionPayload`] (or names a different being than the
-//!    envelope) → `proposal.malformed`;
-//! 6. otherwise the intent is written and `proposal.accepted` is appended.
+//! 1. proposal 指向另一个世界 → [`PERMISSION_DENIED`]，不记录任何事实；
+//! 2. `expires_at_tick < current tick` → `proposal.expired`，按过期计数；
+//! 3. [`subject_fingerprint`] 与 envelope 的 `context_hash` 不同（包括“该
+//!    主体已不存在”）→ `proposal.stale`，附 [`STALE_PROPOSAL`]；
+//! 4. `kind` 不是 [`world_domain::PROPOSAL_KIND_BEING_ACTION`] → `proposal.unknown_kind`；
+//! 5. payload 不是合法的 [`BeingActionPayload`]（或指明了与 envelope 不同的
+//!    being）→ `proposal.malformed`；
+//! 6. 否则写入 intent 并追加 `proposal.accepted`。
 //!
-//! Expiry is checked before staleness on purpose: a proposal that ran out of time is expired
-//! regardless of what happened to its subject, and the counter an operator looks at should say
-//! "too late" rather than "stale".
+//! 过期刻意先于陈旧检查：一份超时的 proposal 就是过期的，
+//! 无论其主体发生了什么，操作者查看的计数器应当显示
+//! “太迟”而不是“陈旧”。
 //!
-//! # The subject fingerprint
+//! # 主体指纹
 //!
-//! [`subject_fingerprint`] is `blake3(postcard(subject's physical record))`. It covers exactly
-//! the facts a proposal's viability depends on — identity, location, hunger, energy, alive —
-//! and deliberately covers neither the being's `name` (a rename must not invalidate a
-//! proposal) nor its intent (intent is what a proposal *produces*; including it would make
-//! every accepted proposal invalidate the next one for the same being). Nothing in the
-//! fingerprint reads a clock, so the same subject state always hashes the same.
+//! [`subject_fingerprint`] 是 `blake3(postcard(subject's physical record))`。它恰好覆盖
+//! proposal 可行性所依赖的事实——身份、地点、饥饿度、能量、存活——
+//! 并刻意既不覆盖 being 的 `name`（改名不得使 proposal 失效），
+//! 也不覆盖其 intent（intent 正是 proposal *产出* 的东西；把它纳入会让
+//! 每个被接受的 proposal 都使同一 being 的下一个 proposal 失效）。指纹中没有任何
+//! 东西读取时钟，因此同一主体状态总是散列出相同的值。
 //!
 //! # Replay
 //!
-//! An accepted proposal is an input to a tick, so it has to be replayed as one. The session
-//! records the change set this module returns and re-applies it in `Stage::ValidateInputs`
-//! before the tick's systems run, which is why [`crate::session::WorldSession::replay_to`]
-//! reproduces a world that was steered by accepted proposals.
+//! 被接受的 proposal 是 tick 的输入，因此必须作为输入重放。会话
+//! 记录本模块返回的变更集，并在 `Stage::ValidateInputs` 中于该 tick 的系统运行
+//! 之前重新应用它，这就是为什么 [`crate::session::WorldSession::replay_to`]
+//! 能复现一个由已接受 proposal 引导的世界。
 
 use core::fmt;
 
@@ -66,93 +66,93 @@ use crate::change::{ChangeSet, EventDraft, Mutation};
 use crate::error::ApplyError;
 use crate::state::WorldState;
 
-/// Identifier of the proposal intake channel.
+/// proposal 接入通道的标识符。
 ///
-/// This is **not** a registered system: it never appears in a `SystemRegistry` and owns no
-/// stage, cadence or lens. It exists so that a `SetBeingIntent` mutation has an author
-/// distinct from every real system, and so its RNG stream (if it ever drew one) could not
-/// collide with a real system's.
+/// 这 **不是** 已注册系统：它从不出现于 `SystemRegistry`，也不拥有任何
+/// stage、节奏或 lens。它的存在是为了让 `SetBeingIntent` mutation 有一个区别于
+/// 每个真实系统的作者，并且使其 RNG 流（若它曾抽取过）不会
+/// 与真实系统的相撞。
 ///
-/// Registered systems number `1..=999`. Authors that are not registered systems use
-/// `>= 1000`, which keeps the two spaces from ever overlapping again — the previous id `7`
-/// silently collided with `agriculture_system`.
+/// 已注册系统的编号为 `1..=999`。非注册系统的作者使用
+/// `>= 1000`，从而让两个编号空间不再重叠——先前的 id `7`
+/// 曾静默地与 `agriculture_system` 相撞。
 ///
-/// It is deliberately *not* a registered [`crate::system::System`]: it runs no simulation
-/// logic, it only carries the authority to write [`crate::change::Mutation::SetBeingIntent`].
-/// The value `7` is the next free slot after the six batch-1 systems
-/// (`1` calendar … `6` narrative) and is frozen by the JOB-0005 contract.
+/// 它刻意 *不是* 已注册的 [`crate::system::System`]：它不运行任何模拟
+/// 逻辑，只携带写入 [`crate::change::Mutation::SetBeingIntent`] 的权限。
+/// 值 `7` 是六个 batch-1 系统之后的下一空槽位
+/// (`1` calendar … `6` narrative)，并由 JOB-0005 契约冻结。
 pub const SYSTEM_PROPOSAL_INTAKE: SystemId = SystemId::new(1000);
 
-/// Event kind recorded when a proposal was accepted and its intent landed.
+/// 当 proposal 被接受且其 intent 落地时记录的事件类型。
 pub const EVENT_PROPOSAL_ACCEPTED: &str = "proposal.accepted";
 
-/// Event kind recorded when a proposal arrived after `expires_at_tick`.
+/// 当 proposal 在 `expires_at_tick` 之后到达时记录的事件类型。
 pub const EVENT_PROPOSAL_EXPIRED: &str = "proposal.expired";
 
-/// Event kind recorded when the subject no longer matches the proposal's `context_hash`.
+/// 当主体不再匹配 proposal 的 `context_hash` 时记录的事件类型。
 pub const EVENT_PROPOSAL_STALE: &str = "proposal.stale";
 
-/// Event kind recorded when the proposal's `kind` is not a known proposal kind.
+/// 当 proposal 的 `kind` 不是已知 proposal 类型时记录的事件类型。
 pub const EVENT_PROPOSAL_UNKNOWN_KIND: &str = "proposal.unknown_kind";
 
-/// Event kind recorded when the proposal's payload cannot be decoded.
+/// 当 proposal 的 payload 无法解码时记录的事件类型。
 pub const EVENT_PROPOSAL_MALFORMED: &str = "proposal.malformed";
 
-/// Rejection code: the world moved on since the proposal was generated.
+/// 拒绝码：自 proposal 生成以来世界已经前进。
 ///
-/// Also used for expiry, because "too late" is a form of "no longer true".
+/// 也用于过期，因为“太迟”是“不再为真”的一种形式。
 pub const STALE_PROPOSAL: &str = "STALE_PROPOSAL";
 
-/// Rejection code: the proposal itself is not well formed (unknown kind, bad payload).
+/// 拒绝码：proposal 本身格式不正确（未知 kind、坏 payload）。
 pub const INVALID_ARGUMENT: &str = "INVALID_ARGUMENT";
 
-/// Rejection code: the proposal has no authority here (it names another world).
+/// 拒绝码：proposal 在此没有权限（它指向另一个世界）。
 pub const PERMISSION_DENIED: &str = "PERMISSION_DENIED";
 
-/// Outcome code reported for an accepted proposal.
+/// 被接受的 proposal 所报告的结果码。
 pub const ACCEPTED: &str = "ACCEPTED";
 
-/// A proposal that was accepted and whose intent has been written.
+/// 一个被接受且其 intent 已写入的 proposal。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AcceptedProposal {
-    /// The idempotency key of the proposal; unique per world.
+    /// proposal 的幂等键；在每个世界中唯一。
     pub proposal_id: ProposalId,
-    /// The tick the proposal was generated against.
+    /// proposal 生成时所依据的 tick。
     pub base_tick: Tick,
-    /// The tick whose input stage the intent was written in.
+    /// intent 被写入其输入阶段的 tick。
     ///
-    /// This is the tick the intent acts on: the systems of this tick read it.
+    /// 这是 intent 生效的 tick：该 tick 的系统会读取它。
     pub accepted_at_tick: Tick,
-    /// The subject fingerprint the proposal was accepted against.
+    /// proposal 被接受时所依据的主体指纹。
     ///
-    /// Stored rather than recomputed so an accepted proposal can be audited against the
-    /// snapshot it was landed in, even after the subject has moved on.
+    /// 将其存储而非重新计算，是为了让被接受的 proposal 可以对照它落地时的
+    /// 快照审计，即使主体后来已经变化。
     pub context_hash: [u8; 32],
 }
 
-/// What happened to one submitted proposal.
+/// 一份已提交 proposal 的处置结果。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProposalOutcome {
-    /// The intent was written; the world will act on it this tick.
+    /// intent 已写入；世界将在本 tick 对它行动。
     Accepted(AcceptedProposal),
-    /// The proposal was refused and nothing about the world changed.
+    /// proposal 被拒绝，世界没有任何改变。
     Rejected {
-        /// Stable machine-readable code: [`STALE_PROPOSAL`], [`INVALID_ARGUMENT`] or
+        /// 稳定的机器可读码：[`STALE_PROPOSAL`]、[`INVALID_ARGUMENT`] 或
         /// [`PERMISSION_DENIED`].
         code: &'static str,
-        /// Human-readable explanation, for logs. Never hashed into state.
+        /// 供日志使用的人类可读说明。绝不散列进状态。
         detail: String,
     },
 }
 
 impl ProposalOutcome {
-    /// Returns `true` when the proposal was accepted.
+    /// 当 proposal 被接受时返回 `true`。
     #[must_use]
     pub const fn is_accepted(&self) -> bool {
         matches!(self, Self::Accepted(_))
     }
 
-    /// The stable outcome code: [`ACCEPTED`] or the rejection code.
+    /// 稳定结果码：[`ACCEPTED`] 或拒绝码。
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
@@ -175,34 +175,34 @@ impl fmt::Display for ProposalOutcome {
     }
 }
 
-/// The physical record of a proposal subject, as hashed into
+/// proposal 主体的物理记录，其散列方式见
 /// [`subject_fingerprint`].
 ///
-/// Field order is the hash input: append only, and never reuse a field for a different
-/// meaning, or every stored `context_hash` silently changes meaning.
+/// 字段顺序就是哈希输入：只能追加，绝不为不同含义复用同一
+/// 字段，否则每个已存储的 `context_hash` 都会静默改变含义。
 #[derive(Serialize)]
 struct SubjectRecord {
-    /// The subject being.
+    /// 主体 being。
     being: EntityId,
-    /// Where the subject stands.
+    /// 主体所在的位置。
     location: EntityId,
-    /// Hunger, in basis points.
+    /// 饥饿度，单位为基点。
     hunger: i32,
-    /// Energy, in basis points.
+    /// 能量，单位为基点。
     energy: i32,
-    /// Whether the subject is alive.
+    /// 主体是否存活。
     alive: bool,
 }
 
-/// The causal fingerprint of `subject` as it is now, or `None` when no such being exists.
+/// `subject` 当前状态的因果指纹；若不存在这样的 being 则为 `None`。
 ///
-/// A caller generating a proposal stores this value in the envelope's `context_hash`; the
-/// intake recomputes it at landing time and refuses the proposal when the two differ, which
-/// is how "the model decided against a world that no longer exists" becomes a rejection
-/// instead of a surprise.
+/// 生成 proposal 的调用方把该值存入 envelope 的 `context_hash`；
+/// 接入通道在落地时重新计算，并在两者不同时拒绝该 proposal，
+/// 这正是“模型基于一个已不存在的世界作出的决定”变成拒绝而非
+/// 意外的方式。
 ///
-/// The hash covers the subject's physical record only — see the module documentation for what
-/// is included and, more importantly, what is not.
+/// 该哈希只覆盖主体的物理记录——关于包含什么、更重要的是不包含什么，
+/// 见模块文档。
 #[must_use]
 pub fn subject_fingerprint(state: &WorldState, subject: EntityId) -> Option<[u8; 32]> {
     let being = state.society.beings.get(&subject)?;
@@ -217,23 +217,23 @@ pub fn subject_fingerprint(state: &WorldState, subject: EntityId) -> Option<[u8;
     Some(*blake3::hash(&bytes).as_bytes())
 }
 
-/// Why a proposal was refused, before it is turned into an outcome and an event.
+/// proposal 在转成结果与事件之前被拒绝的原因。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Cause {
-    /// Later than `expires_at_tick`.
+    /// 晚于 `expires_at_tick`。
     Expired,
-    /// The subject is gone or its physical record changed.
+    /// 主体已消失或其物理记录已改变。
     Stale,
-    /// The `kind` is not a known proposal kind.
+    /// `kind` 不是已知的 proposal 类型。
     UnknownKind,
-    /// The payload does not decode into a `being_action` payload.
+    /// payload 无法解码为 `being_action` payload。
     Malformed,
-    /// The envelope names a different world.
+    /// envelope 指向另一个世界。
     ForeignWorld,
 }
 
 impl Cause {
-    /// The rejection code reported to the caller.
+    /// 向调用方报告的拒绝码。
     const fn code(self) -> &'static str {
         match self {
             Self::Expired | Self::Stale => STALE_PROPOSAL,
@@ -242,11 +242,11 @@ impl Cause {
         }
     }
 
-    /// The event kind recording this rejection, when it is recorded at all.
+    /// 记录该拒绝的事件类型（若确实记录）。
     ///
-    /// A proposal for another world is not recorded here: it was never an input to this
-    /// world, and writing it into this world's narrative would let a misaddressed proposal
-    /// rewrite history it does not belong to.
+    /// 指向另一个世界的 proposal 不在此记录：它从来不是本世界的
+    /// 输入，把它写进本世界叙事会让一份错投的 proposal
+    /// 改写不属于它的历史。
     const fn event_kind(self) -> Option<&'static str> {
         match self {
             Self::Expired => Some(EVENT_PROPOSAL_EXPIRED),
@@ -258,32 +258,32 @@ impl Cause {
     }
 }
 
-/// One decided proposal: the outcome to report, the change set that records it, and whether
-/// the decision was an expiry.
+/// 一份已裁决的 proposal：要报告的结果、记录该裁决的变更集，以及
+/// 该裁决是否为过期。
 ///
-/// A session needs the three apart: the outcome goes back to the submitter, the change set is
-/// the input it must replay, and "expired" is counted separately from "rejected" because a
-/// proposal that ran out of time is not a proposal that was wrong.
+/// 会话需要把三者分开：结果回给提交者，变更集是它必须重放的
+/// 输入，而“过期”与“拒绝”分开计数，因为超时的 proposal
+/// 并不是错误的 proposal。
 pub(crate) struct Landed {
-    /// What the caller is told.
+    /// 向调用方告知的内容。
     pub(crate) outcome: ProposalOutcome,
-    /// The writes that make the decision a fact. Empty for a foreign-world proposal.
+    /// 使裁决成为事实的写入。对外世界 proposal 为空。
     pub(crate) changes: ChangeSet,
-    /// Whether the proposal was refused for being late.
+    /// proposal 是否因来迟而被拒绝。
     pub(crate) expired: bool,
 }
 
-/// Decides `envelope` against `state` without writing anything.
+/// 在不写任何东西的情况下对 `state` 裁决 `envelope`。
 ///
-/// This is the half a session calls when a proposal arrives: it validates against the current
-/// world and produces the change set that will be landed at the next tick boundary. Separating
-/// decision from landing is what keeps a submission from writing outside a tick.
+/// 这是会话在 proposal 到达时调用的那一半：它对照当前世界进行校验，
+/// 并产生将在下一个 tick 边界落地的变更集。把裁决与落地分开，
+/// 正是让一次提交不会在 tick 之外写入的原因。
 ///
 /// # Errors
 ///
-/// Returns [`ApplyError`] only when the decision's own event drafts cannot be built (an event
-/// kind that is not a valid [`KindId`]). A decision that *refuses* the proposal is not an
-/// error: it is a [`ProposalOutcome::Rejected`], because refusing a bad proposal is normal
+/// 仅当裁决自身的事件草稿无法构建时（事件类型不是合法的 [`KindId`]）
+/// 才返回 [`ApplyError`]。一个 *拒绝* proposal 的裁决不是错误：
+/// 它是 [`ProposalOutcome::Rejected`]，因为拒绝一份坏 proposal 是正常
 /// operation.
 pub(crate) fn evaluate(
     state: &WorldState,
@@ -292,16 +292,16 @@ pub(crate) fn evaluate(
     decide(state, envelope)
 }
 
-/// Decides `envelope` against `state` and lands the decision in one step.
+/// 对 `state` 裁决 `envelope`，并在一步内落地该裁决。
 ///
-/// This is what a caller with no tick boundary of its own uses — a test, or a host that owns the
-/// tick. A session does not: it decides with [`evaluate`] when the proposal arrives and lands
-/// with [`land_decision`] at the tick boundary, so that no submission writes outside a tick.
+/// 这是没有自己 tick 边界的调用方所用的——测试，或拥有 tick 的
+/// 宿主。会话不用它：会话在 proposal 到达时用 [`evaluate`] 裁决，并在 tick
+/// 边界用 [`land_decision`] 落地，从而任何提交都不会在 tick 之外写入。
 ///
 /// # Errors
 ///
-/// Returns [`ApplyError`] when the decision's writes cannot be landed — for example when the
-/// narrative has no sequence number left. A refused proposal is not an error.
+/// 当裁决的写入无法落地时返回 [`ApplyError`]——例如叙事
+/// 已无剩余序号时。被拒绝的 proposal 不是错误。
 #[cfg(test)]
 pub(crate) fn land(
     state: &mut WorldState,
@@ -312,15 +312,15 @@ pub(crate) fn land(
     Ok(landed)
 }
 
-/// Applies an already-decided change set at the current tick's input stage.
+/// 在当前 tick 的输入阶段应用一个已裁决的变更集。
 ///
-/// Split out so a session can hold a decision's writes and land them later without re-deciding:
-/// the decision was made against a world that cannot change between the two points (a tick only
-/// moves forward through the same session, and a load clears the held decisions).
+/// 将其拆出，是为了让会话能持有裁决的写入并稍后落地而无需重新裁决：
+/// 裁决是对照一个在这两点之间不会改变的世界作出的（tick 只会
+/// 在同一会话内向前推进，而加载会清除持有的裁决）。
 ///
 /// # Errors
 ///
-/// Returns [`ApplyError`] from [`crate::applier::apply`] when a write is invalid or the tick
+/// 当某次写入非法时，由 [`crate::applier::apply`] 返回 [`ApplyError`]。
 /// moved.
 pub(crate) fn land_decision(state: &mut WorldState, changes: ChangeSet) -> Result<(), ApplyError> {
     if changes.is_empty() {
@@ -335,7 +335,7 @@ pub(crate) fn land_decision(state: &mut WorldState, changes: ChangeSet) -> Resul
     Ok(())
 }
 
-/// Decides one proposal without writing anything.
+/// 在不写任何东西的情况下裁决一份 proposal。
 fn decide(state: &WorldState, envelope: &ProposalEnvelope) -> Result<Landed, ApplyError> {
     let current = state.meta.tick;
 
@@ -417,8 +417,8 @@ fn decide(state: &WorldState, envelope: &ProposalEnvelope) -> Result<Landed, App
         );
     }
 
-    // Accepted: the intent write and the fact that records it travel in one change set, so
-    // either both land or neither does.
+    // 接受：intent 写入与记录它的事实同处一个变更集，因此
+    // 要么两者都落地，要么都不落地。
     let intent = payload.intent();
     let mut changes = ChangeSet::new();
     changes.push(Mutation::SetBeingIntent {
@@ -446,11 +446,11 @@ fn decide(state: &WorldState, envelope: &ProposalEnvelope) -> Result<Landed, App
     })
 }
 
-/// Builds the refusal outcome and, when the subject is still addressable, its event.
+/// 构建拒绝结果，并在主体仍可寻址时构建其事件。
 ///
-/// A rejection is only written into the narrative when its subject exists: an event about a
-/// subject the state has never heard of is a dangling fact, and [`crate::applier::apply`]
-/// refuses those. The counter and the returned outcome still record the rejection.
+/// 只有当其主体存在时，拒绝才会被写入叙事：关于一个状态从未听说过的
+/// 主体的事件是悬空事实，[`crate::applier::apply`] 会
+/// 拒绝这些。计数器与返回的结果仍然记录该拒绝。
 fn refuse(
     state: &WorldState,
     envelope: &ProposalEnvelope,
@@ -480,10 +480,10 @@ fn refuse(
     })
 }
 
-/// Builds an event draft authored by the intake channel on behalf of one proposal.
+/// 构建一个由接入通道代表某份 proposal 撰写的事件草稿。
 ///
-/// The causal link is the proposal id, which is what lets an operator ask "what did this
-/// proposal do?" and get both the accepted and the rejected attempts.
+/// 因果链接是 proposal id，这正是让操作者可以问“这份
+/// proposal 做了什么”并同时得到被接受与被拒绝尝试的原因。
 fn event_draft(
     kind: &'static str,
     subject: EntityId,
@@ -500,13 +500,13 @@ fn event_draft(
     )
 }
 
-/// Renders a 32-byte hash as lowercase hex, for rejection details only.
+/// 把 32 字节哈希渲染为小写十六进制，仅用于拒绝详情。
 fn hex(bytes: &[u8; 32]) -> String {
     use core::fmt::Write as _;
 
     let mut text = String::with_capacity(64);
     for byte in bytes {
-        // Writing into a `String` cannot fail; the result is discarded on purpose.
+        // 写入 `String` 不可能失败；结果被刻意丢弃。
         let _ = write!(text, "{byte:02x}");
     }
     text
@@ -617,7 +617,7 @@ mod tests {
         let baseline = state();
         let hash = subject_fingerprint(&baseline, being_id()).expect("fingerprint");
 
-        // A rename must not invalidate a proposal.
+        // 改名不得使 proposal 失效。
         let mut renamed = baseline.clone();
         renamed
             .society
@@ -627,7 +627,7 @@ mod tests {
             .name = "renamed".to_owned();
         assert_eq!(subject_fingerprint(&renamed, being_id()), Some(hash));
 
-        // Intent is what a proposal produces, so writing it must not invalidate the next one.
+        // intent 是 proposal 的产物，因此写入它不得使下一个失效。
         let mut with_intent = baseline.clone();
         with_intent
             .society
@@ -635,7 +635,7 @@ mod tests {
             .insert(being_id(), BeingIntent::Forage);
         assert_eq!(subject_fingerprint(&with_intent, being_id()), Some(hash));
 
-        // The tick is not part of the record either: the same subject hashes the same forever.
+        // tick 也不属于该记录：同一主体永远散列出相同的值。
         let mut next_tick = baseline.clone();
         next_tick.meta.tick = Tick::new(9);
         assert_eq!(subject_fingerprint(&next_tick, being_id()), Some(hash));
@@ -702,7 +702,7 @@ mod tests {
 
     #[test]
     fn a_late_proposal_expires_before_anything_else_is_checked() {
-        // Generated at tick 0 against a world that then ran past the proposal's expiry.
+        // 在第 0 tick 生成，而世界随后越过了该 proposal 的过期时间。
         let mut state = state();
         let envelope = envelope_with(
             &state,
@@ -805,7 +805,7 @@ mod tests {
     fn a_proposal_for_another_world_is_refused_without_leaving_a_trace() {
         let mut state = state();
         let mut envelope = envelope(&state, BeingIntent::Idle);
-        // Rebuild the envelope against a different world id.
+        // 针对不同的世界 id 重建 envelope。
         envelope = ProposalEnvelope::new(
             envelope.proposal_id().clone(),
             WorldId::from_bytes([0x44; 16]),

@@ -1,49 +1,44 @@
-//! A pending-approval queue the host can drive: submit, list, approve, deny.
+//! 供宿主驱动的待审批队列：提交、列出、批准、拒绝。
 //!
-//! # Why this exists next to [`crate::approval`]
+//! # 为什么它与 [`crate::approval`] 并存
 //!
-//! [`crate::approval::ApprovalLedger`] answers one question — *was this exact grant handed in?* —
-//! and it answers it for the dispatch path, after the fact. It has no notion of a request that is
-//! *waiting for a human*: nothing there can be listed, nothing can be refused, and a refusal
-//! leaves no record at all.
+//! [`crate::approval::ApprovalLedger`] 只回答一个问题——*这份确切的授权是否交接过？*——而且是
+//! 在事后、针对派发路径来回答。它对「*正等待人工裁决*的请求」毫无概念：那里没有可列出的东西，
+//! 没有可拒绝的东西，一次拒绝也不留下任何记录。
 //!
-//! The host needs the other half. `docs/08-security-capabilities.md` §6 requires an approval UI
-//! where the operator sees what is pending and says yes or no; a UI cannot be built on a ledger
-//! whose only outcome is "granted". So this module models the request lifecycle, and it makes
-//! **denial a first-class outcome** rather than the absence of a grant:
+//! 宿主需要的是另一半。`docs/08-security-capabilities.md` §6 要求有审批 UI，让操作者看到
+//! 有哪些在等待并作出同意或否定；这样的 UI 无法建立在唯一结果只有「已授权」的台账上。因此
+//! 本模块建模请求的生命周期，并把**拒绝提升为一等结果**，而非「授权缺失」：
 //!
-//! * every request is visible while pending ([`ApprovalQueue::pending`]);
-//! * approving and denying are both recorded in an append-only [`ApprovalQueue::audit`];
-//! * a denial carries a reason from a closed vocabulary ([`DenialReason`]) — an operator who
-//!   refuses must say why, and the reason survives in the audit trail.
+//! * 每个请求在等待期间都可见（[`ApprovalQueue::pending`]）；
+//! * 批准与拒绝都记录进只追加的 [`ApprovalQueue::audit`]；
+//! * 拒绝携带一个来自封闭词表的理由（[`DenialReason`]）——操作者一旦拒绝就必须说明原因，
+//!   而该理由会保留在审计轨迹里。
 //!
-//! The queue is the authority on *state*; it is not the authority on *permission*. Approving a
-//! request here does not by itself let a call through: the host still has to hand the resulting
-//! [`Approval`] to [`AgentRuntime::grant_approval`](crate::AgentRuntime::grant_approval), which
-//! is the only path that writes the ledger. Keeping the two apart is deliberate — an approval UI
-//! that could write the ledger directly would be a second, unaudited way to grant permission.
+//! 队列是*状态*的权威，不是*权限*的权威。在这里批准一个请求本身并不放行一次调用：宿主仍须
+//! 把产生的 [`Approval`] 交给 [`AgentRuntime::grant_approval`](crate::AgentRuntime::grant_approval)，
+//! 那是唯一会写入台账的路径。把两者分开是有意为之——一个能直接写台账的审批 UI，会成为第二种
+//! 未经审计的授权途径。
 //!
-//! # No clock, no IO
+//! # 无时钟、无 IO
 //!
-//! `agent-runtime` is `io_free` (see `docs/dependency-rules.json`): this module never reads a
-//! clock. Every timestamp is a [`Tick`] the caller supplies, so a replay with the same arguments
-//! produces the same queue. Expiry is judged with [`Approval::is_expired_at`], which is half-open
-//! — the expiry tick itself is expired.
+//! `agent-runtime` 是 `io_free` 的（见 `docs/dependency-rules.json`）：本模块从不读取时钟。
+//! 每个时间戳都是调用方提供的 [`Tick`]，因此用相同参数重放会得到相同的队列。过期由
+//! [`Approval::is_expired_at`] 判定，采用半开区间——过期时刻本身即视为已过期。
 //!
-//! # Bounded on purpose
+//! # 有意设上限
 //!
-//! An unbounded queue is a memory leak a hostile agent can drive, and an unbounded audit log is
-//! a disk leak a chatty one can drive. Both are capped:
+//! 无上限的队列是恶意 agent 能触发的内存泄漏，无上限的审计日志则是话痨 agent 能触发的磁盘
+//! 泄漏。两者都有上限：
 //!
-//! * [`MAX_PENDING`] pending requests — a submit past the cap is [`ApprovalQueueError::QueueFull`];
-//! * [`MAX_NOTE_BYTES`] per request justification — a longer note is
-//!   [`ApprovalQueueError::TextTooLong`];
-//! * [`MAX_AUDIT`] audit entries — a submit that could not be recorded is
-//!   [`ApprovalQueueError::AuditFull`], and **nothing is recorded or changed**.
+//! * 最多 [`MAX_PENDING`] 个待处理请求——超出上限的提交返回 [`ApprovalQueueError::QueueFull`]；
+//! * 每个请求的理由说明最多 [`MAX_NOTE_BYTES`] 字节——更长的说明返回
+//!   [`ApprovalQueueError::TextTooLong`]；
+//! * 最多 [`MAX_AUDIT`] 条审计记录——无法记录的提交返回
+//!   [`ApprovalQueueError::AuditFull`]，且**不记录、不改变任何东西**。
 //!
-//! The audit cap is enforced the strict way round: a request that cannot be audited is *refused*,
-//! never accepted and quietly dropped from the trail. Dropping history is the one failure mode
-//! that would make the audit worthless exactly when it matters.
+//! 审计上限按严格的方向执行：无法被审计的请求会被*拒绝*，绝不会被接受后又被悄悄从轨迹中丢弃。
+//! 丢弃历史正是那种会在最关键的时刻让审计变得毫无价值的失效模式。
 
 use core::fmt;
 
@@ -51,37 +46,36 @@ use world_domain::Tick;
 
 use crate::approval::Approval;
 
-/// How many requests may wait for a decision at the same time.
+/// 同一时间最多有多少个请求在等待裁决。
 pub const MAX_PENDING: usize = 256;
 
-/// How many bytes of justification one request may carry.
+/// 一个请求最多可携带多少字节的理由说明。
 pub const MAX_NOTE_BYTES: usize = 512;
 
-/// How many audit entries the queue keeps.
+/// 队列最多保留多少条审计记录。
 pub const MAX_AUDIT: usize = 1024;
 
-/// Where a request is in its lifecycle.
+/// 一个请求在其生命周期中所处的位置。
 ///
-/// `Expired` is a terminal state reached by the clock, not by a decision: a request whose window
-/// closed before anyone acted on it can neither be approved nor denied afterwards, because
-/// approving it would grant a permission that is already dead.
+/// `Expired` 是由时钟而非某个裁决到达的终态：一个窗口在任何人处理之前就已关闭的请求，
+/// 之后既不能被批准也不能被拒绝，因为批准它等于授予一个已经失效的权限。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ApprovalRequestState {
-    /// Waiting for an operator. The only state a decision may move.
+    /// 等待操作者。唯一可以由裁决改变的状态。
     Pending,
-    /// An operator said yes.
+    /// 操作者已同意。
     Approved,
-    /// An operator said no, with a [`DenialReason`].
+    /// 操作者已拒绝，并附一个 [`DenialReason`]。
     Denied,
-    /// Nobody acted before the approval's window closed.
+    /// 在授权窗口关闭前无人处理。
     Expired,
 }
 
 impl ApprovalRequestState {
-    /// Every variant, in declaration order.
+    /// 所有变体，按声明顺序。
     pub const ALL: [Self; 4] = [Self::Pending, Self::Approved, Self::Denied, Self::Expired];
 
-    /// The stable lowercase name used in traces and in the host's wire format.
+    /// 用于轨迹和宿主线格式的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -92,7 +86,7 @@ impl ApprovalRequestState {
         }
     }
 
-    /// Whether no further decision may be applied.
+    /// 是否已不可再施加任何裁决。
     #[must_use]
     pub const fn is_terminal(self) -> bool {
         !matches!(self, Self::Pending)
@@ -105,20 +99,20 @@ impl fmt::Display for ApprovalRequestState {
     }
 }
 
-/// What an operator decided.
+/// 操作者作出的裁决。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Decision {
-    /// Let the call through. The host must then grant the approval to the runtime.
+    /// 放行该调用。宿主随后必须把该批准授予运行时。
     Approve,
-    /// Refuse it. A reason is mandatory — see [`ApprovalQueue::decide`].
+    /// 拒绝该调用。必须给出理由——见 [`ApprovalQueue::decide`]。
     Deny,
 }
 
 impl Decision {
-    /// Every variant, in declaration order.
+    /// 所有变体，按声明顺序。
     pub const ALL: [Self; 2] = [Self::Approve, Self::Deny];
 
-    /// The stable lowercase name.
+    /// 稳定的小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -128,29 +122,28 @@ impl Decision {
     }
 }
 
-/// Why an operator refused a request.
+/// 操作者拒绝某请求的原因。
 ///
-/// Closed on purpose: "it was denied" is not an explanation an operator can act on six months
-/// later, and free text would not be greppable. Six reasons cover the cases the host can
-/// actually distinguish.
+/// 有意做成封闭集合：「它被拒绝了」不是一个操作者半年后还能据以行动的解释，而自由文本又无法被
+/// 检索。六种理由覆盖了宿主实际能够区分的各种情形。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DenialReason {
-    /// The operator simply declined this particular call.
+    /// 操作者只是拒绝了这一次特定的调用。
     OperatorDeclined,
-    /// The world's policy forbids this tool regardless of who asks.
+    /// 世界策略禁止该工具，无论由谁提出。
     PolicyForbidden,
-    /// The request asked for more than its scope covers (another tool, another world, longer).
+    /// 请求索取了超出其范围的东西（另一个工具、另一个世界、更长的时长）。
     OutOfScope,
-    /// The call would write in a way the operator judges too risky to allow unattended.
+    /// 该调用会以操作者认为风险过高、不宜无人值守放行的方式写入。
     RiskTooHigh,
-    /// The session has spent the budget this approval would have authorised.
+    /// 会话已花光这份批准原本会授权的预算。
     BudgetSpent,
-    /// The world the request names no longer exists, or never did.
+    /// 请求所指的世界已不存在，或从未存在。
     StaleWorld,
 }
 
 impl DenialReason {
-    /// Every variant, in declaration order.
+    /// 所有变体，按声明顺序。
     pub const ALL: [Self; 6] = [
         Self::OperatorDeclined,
         Self::PolicyForbidden,
@@ -160,7 +153,7 @@ impl DenialReason {
         Self::StaleWorld,
     ];
 
-    /// The stable, log-safe wire code.
+    /// 稳定、适合日志的线格式代码。
     #[must_use]
     pub const fn code(self) -> &'static str {
         match self {
@@ -180,30 +173,30 @@ impl fmt::Display for DenialReason {
     }
 }
 
-/// Why an operation on the queue was refused.
+/// 对队列的某次操作被拒绝的原因。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ApprovalQueueError {
-    /// No request carries that id.
+    /// 没有请求携带该 id。
     NotFound,
-    /// The request is not pending: it was already decided, or it expired.
+    /// 该请求不在待处理状态：它已被裁决，或已过期。
     AlreadyDecided,
-    /// [`MAX_PENDING`] requests are already waiting.
+    /// 已有 [`MAX_PENDING`] 个请求在等待。
     QueueFull,
-    /// The justification is longer than [`MAX_NOTE_BYTES`].
+    /// 理由说明长于 [`MAX_NOTE_BYTES`]。
     TextTooLong,
-    /// The approval's window had already closed when the decision was attempted. The request is
-    /// now [`ApprovalRequestState::Expired`] and can never be approved.
+    /// 尝试裁决时授权的窗口已经关闭。该请求现在是 [`ApprovalRequestState::Expired`]，
+    /// 且永远不能再被批准。
     Expired,
-    /// Recording the entry would push the audit past [`MAX_AUDIT`]. Nothing was changed.
+    /// 记录该条目会使审计超出 [`MAX_AUDIT`]。未做任何改动。
     AuditFull,
-    /// [`Decision::Deny`] was given without a [`DenialReason`].
+    /// 给出了 [`Decision::Deny`] 却没有提供 [`DenialReason`]。
     MissingReason,
-    /// [`Decision::Approve`] was given a [`DenialReason`], which contradicts itself.
+    /// 给了 [`Decision::Approve`] 一个 [`DenialReason`]，二者自相矛盾。
     UnexpectedReason,
 }
 
 impl ApprovalQueueError {
-    /// Every variant, in declaration order.
+    /// 所有变体，按声明顺序。
     pub const ALL: [Self; 8] = [
         Self::NotFound,
         Self::AlreadyDecided,
@@ -215,7 +208,7 @@ impl ApprovalQueueError {
         Self::UnexpectedReason,
     ];
 
-    /// The stable, log-safe wire code.
+    /// 稳定、适合日志的线格式代码。
     #[must_use]
     pub const fn code(self) -> &'static str {
         match self {
@@ -239,7 +232,7 @@ impl fmt::Display for ApprovalQueueError {
 
 impl std::error::Error for ApprovalQueueError {}
 
-/// One request waiting for (or already given) an operator's answer.
+/// 一个正在等待（或已经得到）操作者答复的请求。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ApprovalRequest {
     id: u64,
@@ -252,70 +245,70 @@ pub struct ApprovalRequest {
 }
 
 impl ApprovalRequest {
-    /// The queue-assigned id. Stable for the request's whole life, and never reused.
+    /// 队列分配的 id。请求在整个生命周期内保持稳定，且从不复用。
     #[must_use]
     pub const fn id(&self) -> u64 {
         self.id
     }
 
-    /// The grant the operator is being asked to allow.
+    /// 正请操作者放行的这份授权。
     #[must_use]
     pub const fn approval(&self) -> &Approval {
         &self.approval
     }
 
-    /// When the request arrived.
+    /// 请求到达的时间。
     #[must_use]
     pub const fn requested_at(&self) -> Tick {
         self.requested_at
     }
 
-    /// The requester's justification, capped at [`MAX_NOTE_BYTES`].
+    /// 请求方的理由说明，上限为 [`MAX_NOTE_BYTES`]。
     #[must_use]
     pub fn note(&self) -> &str {
         &self.note
     }
 
-    /// Where the request is in its lifecycle.
+    /// 请求在其生命周期中所处的位置。
     #[must_use]
     pub const fn state(&self) -> ApprovalRequestState {
         self.state
     }
 
-    /// When it was decided, if it has been.
+    /// 被裁决的时间（若已裁决）。
     #[must_use]
     pub const fn decided_at(&self) -> Option<Tick> {
         self.decided_at
     }
 
-    /// Why it was denied, if it was denied.
+    /// 被拒绝的原因（若被拒绝）。
     #[must_use]
     pub const fn denial(&self) -> Option<DenialReason> {
         self.denial
     }
 
-    /// Whether this request may still be acted on.
+    /// 该请求是否仍可被处理。
     #[must_use]
     pub const fn is_pending(&self) -> bool {
         matches!(self.state, ApprovalRequestState::Pending)
     }
 }
 
-/// What kind of event an audit entry records.
+/// 一条审计记录所记录的事件类型。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum AuditKind {
-    /// A request arrived.
+    /// 一个请求到达。
     Submitted,
-    /// An operator approved it.
+    /// 操作者批准了它。
     Approved,
-    /// An operator denied it, with a reason.
+    /// 操作者拒绝了它，并附理由。
     Denied,
-    /// Its window closed with nobody acting.
+    /// 其窗口关闭时无人处理。
     Expired,
 }
 
 impl AuditKind {
-    /// The stable lowercase name.
+    /// 稳定的小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -327,7 +320,7 @@ impl AuditKind {
     }
 }
 
-/// One appended fact about the queue. Entries are never edited or removed.
+/// 关于队列的一条追加事实。条目永不编辑或删除。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AuditEntry {
     id: u64,
@@ -337,37 +330,36 @@ pub struct AuditEntry {
 }
 
 impl AuditEntry {
-    /// Which request the entry is about.
+    /// 该条目所涉及的请求。
     #[must_use]
     pub const fn id(&self) -> u64 {
         self.id
     }
 
-    /// What happened.
+    /// 发生了什么。
     #[must_use]
     pub const fn kind(&self) -> AuditKind {
         self.kind
     }
 
-    /// When it happened.
+    /// 何时发生的。
     #[must_use]
     pub const fn at(&self) -> Tick {
         self.at
     }
 
-    /// The denial reason, for a denial. Always `Some` for [`AuditKind::Denied`], never otherwise.
+    /// 拒绝时的拒绝理由。对 [`AuditKind::Denied`] 恒为 `Some`，其余情况恒不为。
     #[must_use]
     pub const fn denial(&self) -> Option<DenialReason> {
         self.denial
     }
 }
 
-/// The queue itself: pending requests, decided requests, and the audit trail of both.
+/// 队列本身：待处理请求、已裁决请求，以及两者的审计轨迹。
 ///
-/// Requests are kept after they are decided so that [`get`](Self::get) can answer "what happened
-/// to request 3?" long after the operator clicked. The list is therefore bounded by
-/// [`MAX_AUDIT`] in the worst case rather than by [`MAX_PENDING`]; [`pending`](Self::pending) is
-/// what the UI should render.
+/// 请求在被裁决后仍会保留，好让 [`get`](Self::get) 能在操作者点击很久之后回答「请求 3 后来怎样了？」。
+/// 因此最坏情况下该列表受 [`MAX_AUDIT`] 而非 [`MAX_PENDING`] 约束；UI 应当渲染的是
+/// [`pending`](Self::pending)。
 #[derive(Debug, Clone, Default)]
 pub struct ApprovalQueue {
     next_id: u64,
@@ -376,23 +368,23 @@ pub struct ApprovalQueue {
 }
 
 impl ApprovalQueue {
-    /// An empty queue: nothing pending, nothing audited.
+    /// 空队列：没有待处理项，没有审计记录。
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Submit a request for an operator to decide on.
+    /// 提交一个请求供操作者裁决。
     ///
-    /// Submitting an approval that is already pending is idempotent: the existing id comes back
-    /// instead of a second request, so a retrying caller cannot flood the UI with duplicates.
+    /// 提交一个已处于待处理状态的授权是幂等的：返回已有的 id，而不是生成第二个请求，这样
+    /// 反复重试的调用方无法用重复项淹没 UI。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// * [`ApprovalQueueError::TextTooLong`] when `note` exceeds [`MAX_NOTE_BYTES`];
-    /// * [`ApprovalQueueError::QueueFull`] when [`MAX_PENDING`] requests already wait;
-    /// * [`ApprovalQueueError::AuditFull`] when the entry could not be recorded. Nothing is
-    ///   changed in that case — a request that cannot be audited is not accepted.
+    /// * 当 `note` 超过 [`MAX_NOTE_BYTES`] 时返回 [`ApprovalQueueError::TextTooLong`]；
+    /// * 当已有 [`MAX_PENDING`] 个请求在等待时返回 [`ApprovalQueueError::QueueFull`]；
+    /// * 当条目无法记录时返回 [`ApprovalQueueError::AuditFull`]。这种情况下不做任何改动——
+    ///   无法被审计的请求不被接受。
     pub fn submit(
         &mut self,
         approval: Approval,
@@ -412,11 +404,10 @@ impl ApprovalQueue {
         if self.pending_count() >= MAX_PENDING {
             return Err(ApprovalQueueError::QueueFull);
         }
-        // Room for *this* entry is not enough: the request being accepted must still be decidable
-        // later, and deciding it writes one more entry. Admitting a request whose decision could
-        // never be recorded would leave it `Pending` forever — visible in the UI as actionable,
-        // and every click returning `AuditFull`. So the guard reserves one slot per waiting
-        // request plus one for the decision of the request being submitted now.
+        // 只给*这一条*条目留空间还不够：被接受的请求之后必须仍然可裁决，而裁决它还会再写一条条目。
+        // 若接纳一个其裁决永远无法被记录的请求，它就会永远停留在 `Pending`——在 UI 中显示为可操作，
+        // 而每次点击都返回 `AuditFull`。因此这道守卫为每个等待中的请求保留一个位置，
+        // 再为当前正在提交的请求的裁决额外保留一个。
         if self.audit.len() + self.pending_count() + 2 > MAX_AUDIT {
             return Err(ApprovalQueueError::AuditFull);
         }
@@ -440,7 +431,7 @@ impl ApprovalQueue {
         Ok(id)
     }
 
-    /// Every request still waiting, oldest first.
+    /// 所有仍在等待的请求，最旧的在前。
     #[must_use]
     pub fn pending(&self) -> Vec<&ApprovalRequest> {
         self.requests
@@ -449,59 +440,59 @@ impl ApprovalQueue {
             .collect()
     }
 
-    /// How many requests are waiting.
+    /// 有多少个请求在等待。
     #[must_use]
     pub fn pending_count(&self) -> usize {
         self.requests.iter().filter(|r| r.is_pending()).count()
     }
 
-    /// Look a request up by id, whatever its state.
+    /// 按 id 查找请求，无论其状态如何。
     #[must_use]
     pub fn get(&self, id: u64) -> Option<&ApprovalRequest> {
         self.requests.iter().find(|request| request.id == id)
     }
 
-    /// Every request ever submitted, oldest first. Bounded by [`MAX_AUDIT`].
+    /// 所有曾提交过的请求，最旧的在前。受 [`MAX_AUDIT`] 约束。
     #[must_use]
     pub fn requests(&self) -> &[ApprovalRequest] {
         &self.requests
     }
 
-    /// The append-only audit trail.
+    /// 只追加的审计轨迹。
     #[must_use]
     pub fn audit(&self) -> &[AuditEntry] {
         &self.audit
     }
 
-    /// How many requests have ever been submitted.
+    /// 有多少个请求曾提交过。
     #[must_use]
     pub fn len(&self) -> usize {
         self.requests.len()
     }
 
-    /// Whether nothing has ever been submitted.
+    /// 是否从未提交过任何请求。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.requests.is_empty()
     }
 
-    /// Approve a pending request.
+    /// 批准一个待处理请求。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`ApprovalQueueError::NotFound`] for an unknown id, [`AlreadyDecided`](ApprovalQueueError::AlreadyDecided)
-    /// for a terminal request, [`Expired`](ApprovalQueueError::Expired) when the window has
-    /// closed — in which case the request is marked expired and the refusal is audited.
+    /// id 未知时返回 [`ApprovalQueueError::NotFound`]，请求已处于终态时返回
+    /// [`AlreadyDecided`](ApprovalQueueError::AlreadyDecided)，窗口已关闭时返回
+    /// [`Expired`](ApprovalQueueError::Expired)——此时请求被标记为过期，且该拒绝会被审计。
     pub fn approve(&mut self, id: u64, at: Tick) -> Result<(), ApprovalQueueError> {
         self.decide(id, Decision::Approve, at, None)
     }
 
-    /// Deny a pending request. The reason is mandatory and is kept in the audit trail.
+    /// 拒绝一个待处理请求。理由为必填，并会保留在审计轨迹中。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// As [`approve`](Self::approve), plus [`ApprovalQueueError::MissingReason`] if `reason` is
-    /// [`None`].
+    /// 同 [`approve`](Self::approve)，另外若 `reason` 为 [`None`] 则返回
+    /// [`ApprovalQueueError::MissingReason`]。
     pub fn deny(
         &mut self,
         id: u64,
@@ -511,15 +502,14 @@ impl ApprovalQueue {
         self.decide(id, Decision::Deny, at, Some(reason))
     }
 
-    /// Apply an operator decision.
+    /// 施加一个操作者裁决。
     ///
-    /// `reason` must accompany [`Decision::Deny`] and must be absent for
-    /// [`Decision::Approve`]; a mismatch is refused rather than silently corrected, because
-    /// guessing would put words in the operator's mouth in the audit trail.
+    /// `reason` 必须与 [`Decision::Deny`] 一同给出，且对 [`Decision::Approve`] 必须缺省；
+    /// 不匹配时会被拒绝而非被悄悄纠正，因为猜测会在审计轨迹中替操作者说话。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// See [`approve`](Self::approve) and [`deny`](Self::deny).
+    /// 见 [`approve`](Self::approve) 与 [`deny`](Self::deny)。
     pub fn decide(
         &mut self,
         id: u64,
@@ -527,10 +517,9 @@ impl ApprovalQueue {
         at: Tick,
         reason: Option<DenialReason>,
     ) -> Result<(), ApprovalQueueError> {
-        // Precedence: the request's identity and lifecycle are checked before the shape of the
-        // call. A caller who asks to deny request 9 twice should learn "already decided", not
-        // "you forgot a reason" — the reason is only meaningful for a decision that could be
-        // applied, and reporting the shape first would hide the fact that nothing can change.
+        // 优先级：先检查请求的身份与生命周期，再检查调用的形态。一个第二次请求拒绝 9 号请求的
+        // 调用方应当得知「已裁决」，而不是「你忘了理由」——理由只对一个能够被施加的裁决才有意义，
+        // 先报告形态问题会掩盖「什么都无法改变」这一事实。
         let position = self
             .requests
             .iter()
@@ -582,16 +571,15 @@ impl ApprovalQueue {
         Ok(())
     }
 
-    /// Mark every pending request whose window has closed at `at` as expired, returning how many.
+    /// 把所有在 `at` 时刻窗口已关闭的待处理请求标记为过期，并返回标记的数量。
     ///
-    /// This is the sweep a host runs on its tick loop; without it a request nobody clicked would
-    /// sit in [`pending`](Self::pending) forever and show up in the UI as still actionable.
+    /// 这是宿主在其 tick 循环中执行的清扫；没有它，一个无人点击的请求会永远留在
+    /// [`pending`](Self::pending) 中，并在 UI 里显示为仍可操作。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`ApprovalQueueError::AuditFull`] when the expiries could not all be recorded. In that
-    /// case **nothing is marked** — the queue is left exactly as it was rather than partially
-    /// expiring without a trail.
+    /// 当这些过期无法全部被记录时返回 [`ApprovalQueueError::AuditFull`]。此时**不标记任何东西**——
+    /// 队列保持原样，而不是在没有轨迹的情况下部分过期。
     pub fn expire_due(&mut self, at: Tick) -> Result<usize, ApprovalQueueError> {
         let due: Vec<u64> = self
             .requests
@@ -877,7 +865,7 @@ mod tests {
     #[test]
     fn the_audit_cap_refuses_rather_than_dropping_history() {
         let mut queue = ApprovalQueue::new();
-        // Fill the audit to one short of the cap by submitting and deciding in pairs.
+        // 通过成对地提交与裁决，把审计填到只差上限一条。
         for index in 0..(MAX_AUDIT / 2) {
             let granted = u64::try_from(index).expect("small");
             let id = queue
@@ -895,16 +883,15 @@ mod tests {
         assert_eq!(queue.len(), MAX_AUDIT / 2);
     }
 
-    /// The reason `submit` reserves room for a decision, not just for itself.
+    /// `submit` 为裁决预留空间而不只为自身预留的原因。
     ///
-    /// If it admitted a request whose decision could never be audited, that request would sit in
-    /// `pending()` forever: the UI would keep offering it, and every click would return
-    /// `AuditFull`. A request nobody can ever decide is worse than a refused submission, so the
-    /// queue refuses to create one.
+    /// 若它接纳了一个其裁决永远无法被审计的请求，该请求就会永远留在 `pending()` 中：UI 会不断
+    /// 提供它，而每次点击都会返回 `AuditFull`。一个永远无法被裁决的请求比一次被拒绝的提交更糟，
+    /// 因此队列拒绝创建这样的请求。
     #[test]
     fn a_request_that_is_admitted_can_always_be_decided() {
         let mut queue = ApprovalQueue::new();
-        // Leave exactly the room the guard reserves: one submission plus one decision.
+        // 恰好留下守卫所预留的空间：一次提交加一次裁决。
         let rounds = (MAX_AUDIT - 2) / 2;
         for index in 0..rounds {
             let granted = u64::try_from(index).expect("small");

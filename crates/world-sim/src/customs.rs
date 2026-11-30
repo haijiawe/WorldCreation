@@ -1,40 +1,40 @@
-//! Custom facts: regional customs, taboos, rites and the language of a region (CAP-063).
+//! 习俗事实：区域的习俗、禁忌、仪式，以及一个地区的语言（CAP-063）。
 //!
-//! # What this module is, and what it is not
+//! # 本模块是什么，以及不是什么
 //!
-//! The fact layer behind [`crate::systems::customs_system`]. It ports
-//! `culture/CustomsEngine.ts` and `culture/LanguageScriptEngine.ts` of the old project without
-//! adding a single field to [`crate::state::WorldState`]: a region's marriage, funeral, diet and
-//! attire customs, the taboos it keeps, a violation of one of them, the rite a death is honoured
-//! with and the dialect and script a region speaks are all **records in the narrative log**.
+//! 这是 [`crate::systems::customs_system`] 背后的事实层。它移植了
+//! 旧项目的 `culture/CustomsEngine.ts` 与 `culture/LanguageScriptEngine.ts`，而没有
+//! 向 [`crate::state::WorldState`] 添加任何一个字段：一个地区的婚姻、丧葬、饮食与
+//! 服饰习俗、它恪守的禁忌、对其某一禁忌的违反、一次死亡所受的仪式，
+//! 以及一个地区所说的方言与文字，全都是**叙事日志中的记录**。
 //!
-//! # The two acceptance criteria, and where they are enforced
+//! # 两条验收标准，以及它们各自在哪里落实
 //!
 //! CAP-063 is judged on "区域/族群映射完整" and "违反事件有界".
 //!
-//! * **The region map is complete.** A region's customs are a pure function of its own identity
-//!   ([`customs_for`]), so the record cannot disagree with the region it names, and
-//!   [`missing_regions`] is the exact list of regions the log has not described yet. The system
-//!   writes one per tick until the list is empty, so completeness is reached in bounded time
-//!   rather than by a single unbounded loop.
-//! * **Violations are bounded.** A being may break a taboo at most once per local year
-//!   ([`CustomsLedger::violated_in`]), a tick may append at most
-//!   [`MAX_TABOO_VIOLATIONS_PER_TICK`], and a region keeps at most [`MAX_TABOOS_PER_REGION`].
-//!   [`CustomsLedger::violations_in`] is the query an auditor uses to check the bound, and it is
-//!   a fold over facts, not a counter.
+//! * **区域映射是完整的。** 一个地区的习俗是其自身身份的纯函数
+//!   （[`customs_for`]），因此记录不可能与它指名的地区相矛盾，而
+//!   [`missing_regions`] 则是日志尚未描述的地区的确切清单。系统
+//!   每 tick 写入一条，直到清单为空，因此完整性的达成是在有界时间内
+//!   完成的，而不是靠一次无界循环。
+//! * **违反是有界的。** 一个 being 在每本地年最多违反一次禁忌
+//!   （[`CustomsLedger::violated_in`]），一个 tick 至多追加
+//!   [`MAX_TABOO_VIOLATIONS_PER_TICK`] 条，而一个地区至多保留 [`MAX_TABOOS_PER_REGION`] 条。
+//!   [`CustomsLedger::violations_in`] 是审计者用来检查该上界的查询，它
+//!   是对事实的一次折叠，而不是一个计数器。
 //!
-//! # Derivation instead of randomness
+//! # 用推导而非随机
 //!
-//! The old engine built a region's customs from `hashString(regionId)` and then drew its taboos
-//! with `Math.random()`. Only the first half survives: a taboo set derived from randomness could
-//! not be replayed, so [`taboos_for`] derives the whole set from the region identity, and
-//! [`CustomsLedger::customs`] refuses a record whose mask does not match the derivation. A region
-//! therefore has exactly one possible customs record, and a corrupted one is detectable.
+//! 旧引擎用 `hashString(regionId)` 构造地区的习俗，随后
+//! 用 `Math.random()` 抽取禁忌。只有前半部分被保留：由随机性推导出的禁忌集合
+//! 无法回放，因此 [`taboos_for`] 从地区身份推导整个集合，而
+//! [`CustomsLedger::customs`] 会拒绝掩码与推导不符的记录。因此一个地区
+//! 只有唯一一种可能的习俗记录，被损坏的记录也可以被检出。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no [`std::collections::HashMap`]. Regions and beings are visited in
-//! [`std::collections::BTreeMap`] order, and every derivation is FNV-1a over the identity bytes.
+//! 无时钟、无浮点、无 [`std::collections::HashMap`]。地区与 being 按
+//! [`std::collections::BTreeMap`] 顺序遍历，每个推导都是对身份字节做 FNV-1a。
 
 use std::collections::BTreeMap;
 
@@ -42,142 +42,142 @@ use world_domain::{EntityId, Tick};
 
 use crate::state::WorldState;
 
-/// The fact kind of a region's customs.
+/// 一个地区习俗的事实种类。
 ///
 /// # Errors
 ///
-/// Returns a [`world_domain::DomainError`] when the kind string is not a valid
+/// 当种类字符串不是合法的
 /// [`world_domain::KindId`].
 pub fn region_customs_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_REGION_CUSTOMS)
 }
 
-/// The fact kind of a taboo violation.
+/// 禁忌违反的事实种类。
 ///
 /// # Errors
 ///
-/// See [`region_customs_kind`].
+/// 见 [`region_customs_kind`]。
 pub fn taboo_violated_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_TABOO_VIOLATED)
 }
 
-/// The fact kind of a rite.
+/// 仪式的事实种类。
 ///
 /// # Errors
 ///
-/// See [`region_customs_kind`].
+/// 见 [`region_customs_kind`]。
 pub fn rite_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_RITE)
 }
 
-/// The fact kind of a language shift.
+/// 语言转变的事实种类。
 ///
 /// # Errors
 ///
-/// See [`region_customs_kind`].
+/// 见 [`region_customs_kind`]。
 pub fn language_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_LANGUAGE)
 }
 
-/// Fact kind: the customs of a region.
+/// 事实种类：一个地区的习俗。
 pub const EVENT_KIND_REGION_CUSTOMS: &str = "customs.region";
-/// Fact kind: a being broke one of its region's taboos.
+/// 事实种类：一个 being 违反了其所在地区的禁忌之一。
 pub const EVENT_KIND_TABOO_VIOLATED: &str = "customs.taboo_violated";
-/// Fact kind: a death was honoured with a rite.
+/// 事实种类：一次死亡以仪式得到尊崇。
 pub const EVENT_KIND_RITE: &str = "customs.rite";
-/// Fact kind: the language of a region evolved.
+/// 事实种类：一个地区的语言发生了演化。
 pub const EVENT_KIND_LANGUAGE: &str = "language.region_shift";
 
-/// How far back the ledger reads, in local years.
+/// 账本回溯多久，以本地年计。
 pub const LEDGER_WINDOW_YEARS: u64 = 12;
 
-/// The fewest taboos a region keeps (old `MIN_TABOOS_PER_REGION`).
+/// 一个地区保留的最少禁忌数（旧 `MIN_TABOOS_PER_REGION`）。
 pub const MIN_TABOOS_PER_REGION: u32 = 3;
-/// The most taboos a region keeps (old `MAX_TABOOS_PER_REGION`).
+/// 一个地区保留的最多禁忌数（旧 `MAX_TABOOS_PER_REGION`）。
 pub const MAX_TABOOS_PER_REGION: u32 = 5;
-/// How many taboos exist in the pool.
+/// 禁忌池中共有多少条禁忌。
 pub const TABOO_COUNT: u8 = 12;
-/// The mask bit above the last taboo, used to reject an out-of-range mask bit.
+/// 最后一条禁忌之上的掩码位，用于拒绝越界的掩码位。
 pub const TABOO_MASK_LIMIT: u16 = 1 << TABOO_COUNT;
-/// The highest marriage rite code.
+/// 最高的婚俗仪式编码。
 pub const MARRIAGE_CODE_MAX: u8 = 3;
-/// The highest funeral rite code.
+/// 最高的丧葬仪式编码。
 pub const FUNERAL_CODE_MAX: u8 = 3;
-/// The highest diet code.
+/// 最高的饮食编码。
 pub const DIET_CODE_MAX: u8 = 3;
-/// The highest attire code.
+/// 最高的服饰编码。
 pub const ATTIRE_CODE_MAX: u8 = 3;
 
-/// How many local days one season lasts, the old engine's quarter.
+/// 一个季节持续多少本地日，即旧引擎的四分之一。
 pub const DAYS_PER_SEASON: u32 = 90;
 
-/// Chance (basis points) that a being breaks a taboo in a local season
-/// (old `TABOO_VIOLATION_PROBABILITY = 0.05`).
+/// 一个 being 在一个本地季节内违反禁忌的几率（以基点计，
+/// 旧 `TABOO_VIOLATION_PROBABILITY = 0.05`）。
 pub const TABOO_VIOLATION_BP: i64 = 500;
-/// How many days of mourning a burial demands, at least.
+/// 土葬至少要求多少天哀悼。
 pub const MOURNING_DAYS_BURIAL: u16 = 90;
-/// How many days of mourning a cremation demands, at least.
+/// 火葬至少要求多少天哀悼。
 pub const MOURNING_DAYS_CREMATION: u16 = 49;
-/// How many days of mourning a sky burial demands, at least.
+/// 天葬至少要求多少天哀悼。
 pub const MOURNING_DAYS_SKY: u16 = 30;
-/// How many days of mourning a water burial demands, at least.
+/// 水葬至少要求多少天哀悼。
 pub const MOURNING_DAYS_WATER: u16 = 30;
 
-/// Chance (basis points) that a region's language drifts in a local year
-/// (old `LANGUAGE_EVOLVE_PROBABILITY = 0.05`).
+/// 一个地区的语言在一个本地年内漂移的几率（以基点计，
+/// 旧 `LANGUAGE_EVOLVE_PROBABILITY = 0.05`）。
 pub const LANGUAGE_EVOLVE_BP: i64 = 500;
-/// The evolution level a region starts at (old `REGION_DEFAULT_EVOLUTION_LEVEL = 1`).
+/// 一个地区起始的演化等级（旧 `REGION_DEFAULT_EVOLUTION_LEVEL = 1`）。
 pub const LANGUAGE_DEFAULT_LEVEL: u8 = 1;
-/// How many scripts of the ladder exist.
+/// 梯子上共有多少种文字。
 pub const SCRIPT_COUNT: u8 = 7;
-/// The highest script code, which is also the highest evolution level.
+/// 最高的文字编码，同时也是最高的演化等级。
 pub const SCRIPT_CODE_MAX: u8 = SCRIPT_COUNT - 1;
-/// How many dialects exist.
+/// 共有多少种方言。
 pub const DIALECT_COUNT: u8 = 8;
 
-/// The most customs records one tick may append, which is what makes the map complete in
-/// bounded time instead of in one unbounded pass.
+/// 一个 tick 至多追加多少条习俗记录，这正是让映射在
+/// 有界时间内完整、而非一次无界遍历完成的原因。
 pub const MAX_CUSTOMS_PER_TICK: usize = 1;
-/// The most taboo violations one tick may append.
+/// 一个 tick 至多追加多少条禁忌违反。
 pub const MAX_TABOO_VIOLATIONS_PER_TICK: usize = 4;
-/// The most rites one tick may append.
+/// 一个 tick 至多追加多少条仪式。
 pub const MAX_RITES_PER_TICK: usize = 2;
-/// The most language shifts one tick may append.
+/// 一个 tick 至多追加多少次语言转变。
 pub const MAX_LANGUAGE_PER_TICK: usize = 1;
 
-/// Length of a [`RegionCustoms`] payload: region(16) marriage(1) funeral(1) diet(1) attire(1)
-/// mask(2) day(4).
+/// [`RegionCustoms`] payload 的长度：region(16) marriage(1) funeral(1) diet(1) attire(1)
+/// mask(2) day(4)。
 pub const REGION_CUSTOMS_LEN: usize = 16 + 1 + 1 + 1 + 1 + 2 + 4;
-/// Largest [`RegionCustoms`] payload.
+/// 最大的 [`RegionCustoms`] payload。
 pub const MAX_REGION_CUSTOMS_PAYLOAD_LEN: usize = REGION_CUSTOMS_LEN;
-/// Length of a [`TabooViolation`] payload.
+/// [`TabooViolation`] payload 的长度。
 pub const TABOO_VIOLATION_LEN: usize = 16 + 16 + 1 + 4;
-/// Largest [`TabooViolation`] payload.
+/// 最大的 [`TabooViolation`] payload。
 pub const MAX_TABOO_VIOLATION_PAYLOAD_LEN: usize = TABOO_VIOLATION_LEN;
-/// Length of a [`Rite`] payload.
+/// [`Rite`] payload 的长度。
 pub const RITE_LEN: usize = 16 + 16 + 1 + 2 + 4;
-/// Largest [`Rite`] payload.
+/// 最大的 [`Rite`] payload。
 pub const MAX_RITE_PAYLOAD_LEN: usize = RITE_LEN;
-/// Length of a [`LanguageShift`] payload.
+/// [`LanguageShift`] payload 的长度。
 pub const LANGUAGE_LEN: usize = 16 + 1 + 1 + 1 + 4;
-/// Largest [`LanguageShift`] payload.
+/// 最大的 [`LanguageShift`] payload。
 pub const MAX_LANGUAGE_PAYLOAD_LEN: usize = LANGUAGE_LEN;
 
-/// How a marriage is arranged.
+/// 婚姻如何安排。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum MarriageRite {
-    /// The full six-rite ceremony.
+    /// 完整的六礼仪式。
     SixRites,
-    /// Arranged by the parents.
+    /// 由父母安排。
     Arranged,
-    /// By capture.
+    /// 通过抢亲。
     Capture,
-    /// By elopement.
+    /// 通过私奔。
     Elopement,
 }
 
 impl MarriageRite {
-    /// The stable byte code.
+    /// 稳定的字节编码。
     pub const fn code(self) -> u8 {
         match self {
             Self::SixRites => 0,
@@ -187,7 +187,7 @@ impl MarriageRite {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码字节编码，不在封闭集内时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::SixRites),
@@ -198,7 +198,7 @@ impl MarriageRite {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::SixRites => "six_rites",
@@ -208,7 +208,7 @@ impl MarriageRite {
         }
     }
 
-    /// Every variant, in code order.
+    /// 全部变体，按编码顺序。
     pub const ALL: [Self; 4] = [
         Self::SixRites,
         Self::Arranged,
@@ -217,21 +217,21 @@ impl MarriageRite {
     ];
 }
 
-/// How the dead are treated.
+/// 死者如何安葬。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum FuneralRite {
     /// Buried.
     Burial,
     /// Burned.
     Cremation,
-    /// Given to the birds.
+    /// 交给鸟。
     Sky,
-    /// Given to the water.
+    /// 交给水。
     Water,
 }
 
 impl FuneralRite {
-    /// The stable byte code.
+    /// 稳定的字节编码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Burial => 0,
@@ -241,7 +241,7 @@ impl FuneralRite {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码字节编码，不在封闭集内时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Burial),
@@ -252,7 +252,7 @@ impl FuneralRite {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Burial => "burial",
@@ -262,25 +262,25 @@ impl FuneralRite {
         }
     }
 
-    /// Every variant, in code order.
+    /// 全部变体，按编码顺序。
     pub const ALL: [Self; 4] = [Self::Burial, Self::Cremation, Self::Sky, Self::Water];
 }
 
-/// What a region eats.
+/// 一个地区吃什么。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Diet {
-    /// Wheat and noodles.
+    /// 小麦与面条。
     Wheat,
     /// Rice.
     Rice,
-    /// Roasted meat.
+    /// 烤肉。
     Roast,
-    /// Sour preserves.
+    /// 酸味腌菜。
     Sour,
 }
 
 impl Diet {
-    /// The stable byte code.
+    /// 稳定的字节编码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Wheat => 0,
@@ -290,7 +290,7 @@ impl Diet {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码字节编码，不在封闭集内时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Wheat),
@@ -301,7 +301,7 @@ impl Diet {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Wheat => "wheat",
@@ -311,11 +311,11 @@ impl Diet {
         }
     }
 
-    /// Every variant, in code order.
+    /// 全部变体，按编码顺序。
     pub const ALL: [Self; 4] = [Self::Wheat, Self::Rice, Self::Roast, Self::Sour];
 }
 
-/// What a region wears.
+/// 一个地区穿什么。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Attire {
     /// Linen.
@@ -329,7 +329,7 @@ pub enum Attire {
 }
 
 impl Attire {
-    /// The stable byte code.
+    /// 稳定的字节编码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Linen => 0,
@@ -339,7 +339,7 @@ impl Attire {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码字节编码，不在封闭集内时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Linen),
@@ -350,7 +350,7 @@ impl Attire {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Linen => "linen",
@@ -360,41 +360,41 @@ impl Attire {
         }
     }
 
-    /// Every variant, in code order.
+    /// 全部变体，按编码顺序。
     pub const ALL: [Self; 4] = [Self::Linen, Self::Silk, Self::Felt, Self::Brocade];
 }
 
-/// One of the twelve taboos.
+/// 十二禁忌之一。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Taboo {
-    /// Do not eat beef.
+    /// 不吃牛肉。
     Beef,
-    /// Do not leave the house at night.
+    /// 夜间不出门。
     NightTravel,
-    /// Do not kill at the spring equinox.
+    /// 春分不杀生。
     SpringKilling,
-    /// Do not wash clothes at the dragon-boat festival.
+    /// 端午不洗衣。
     NoWashing,
-    /// Do not marry in the seventh month.
+    /// 七月不婚。
     NoWedding,
-    /// Do not move house in the twelfth month.
+    /// 腊月不迁居。
     NoMigration,
-    /// Do not sweep on the first of the month.
+    /// 初一不扫地。
     NoSweeping,
-    /// Do not swear an oath in a thunderstorm.
+    /// 雷雨天不立誓。
     NoOath,
-    /// Do not spill water by the well.
+    /// 井边不洒水。
     NoWaterAtWell,
-    /// Do not look back on a bridge.
+    /// 过桥不回头。
     NoLookingBack,
-    /// Do not eat meat while in mourning.
+    /// 服丧期间不食肉。
     NoMeatInMourning,
-    /// Do not burn offerings at the ancestral hall.
+    /// 祠堂不焚祭品。
     NoBurningAtAncestral,
 }
 
 impl Taboo {
-    /// The stable byte code.
+    /// 稳定的字节编码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Beef => 0,
@@ -412,7 +412,7 @@ impl Taboo {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码字节编码，不在封闭集内时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Beef),
@@ -431,7 +431,7 @@ impl Taboo {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Beef => "beef",
@@ -449,7 +449,7 @@ impl Taboo {
         }
     }
 
-    /// Every variant, in code order.
+    /// 全部变体，按编码顺序。
     pub const ALL: [Self; TABOO_COUNT as usize] = [
         Self::Beef,
         Self::NightTravel,
@@ -466,12 +466,12 @@ impl Taboo {
     ];
 }
 
-/// The lowest mourning period the rite demands, in local days.
+/// 仪式所要求的最低哀悼期，以本地日计。
 ///
-/// The old engine drew a length from a range per rite (`burial 90..=360`, `cremation 49..=180`,
-/// `sky 30..=90`, `water 30..=120`). A drawn length could not be replayed, so the port keeps the
-/// bottom of each range: the shortest a rite may honour its dead, and a fact that can be checked
-/// against the table rather than trusted.
+/// 旧引擎按仪式从区间中抽取长度（`burial 90..=360`、`cremation 49..=180`、
+/// `sky 30..=90`、`water 30..=120`）。抽取出的长度无法回放，因此移植版保留
+/// 每个区间的下界：仪式尊崇其死者所需的最短时长，以及一条可以对照
+/// 表格核验、而不必信任的事实。
 pub const fn mourning_days(rite: FuneralRite) -> u16 {
     match rite {
         FuneralRite::Burial => MOURNING_DAYS_BURIAL,
@@ -481,7 +481,7 @@ pub const fn mourning_days(rite: FuneralRite) -> u16 {
     }
 }
 
-/// FNV-1a over the region identity and a salt. Stable across builds and platforms.
+/// 对地区身份与一个盐值做 FNV-1a。跨构建与平台稳定。
 const fn region_hash(region: EntityId, salt: u64) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64 ^ salt;
     let bytes = region.raw().to_le_bytes();
@@ -494,16 +494,16 @@ const fn region_hash(region: EntityId, salt: u64) -> u64 {
     hash
 }
 
-/// The number of taboos a region keeps: three to five, derived from its identity.
+/// 一个地区保留的禁忌数：三到五条，由它的身份推导。
 pub const fn taboo_count_for(region: EntityId) -> u32 {
     let hash = region_hash(region, 0x5441_424f_4f43_4e54);
     MIN_TABOOS_PER_REGION + (hash % 3) as u32
 }
 
-/// The taboo mask a region keeps: three to five distinct taboos, derived from its identity.
+/// 一个地区保留的禁忌掩码：三到五条不同禁忌，由它的身份推导。
 ///
-/// A region's taboos are a pure function of the region, so the record and the region can never
-/// disagree, and [`CustomsLedger::customs`] can reject a record that lies.
+/// 一个地区的禁忌是其自身的纯函数，因此记录与地区
+/// 永远不会相矛盾，而 [`CustomsLedger::customs`] 可以拒绝说谎的记录。
 pub fn taboos_for(region: EntityId) -> u16 {
     let count = taboo_count_for(region) as usize;
     let mut mask = 0u16;
@@ -512,8 +512,8 @@ pub fn taboos_for(region: EntityId) -> u16 {
     while picked < count && attempt < 64 {
         let hash = region_hash(region, 0x5441_424f_4f00_0000 ^ attempt);
         let mut code = (hash % u64::from(TABOO_COUNT)) as u8;
-        // Resolve a collision by walking forward; a bounded twelve-step walk finds a free slot
-        // whenever fewer than twelve have been taken.
+        // 通过向前推进解决冲突；只要被占用的少于十二个，
+        // 有界的十二步推进就总能找到空位。
         let mut step = 0;
         while step < TABOO_COUNT {
             let bit = 1u16 << code;
@@ -530,7 +530,7 @@ pub fn taboos_for(region: EntityId) -> u16 {
     mask
 }
 
-/// The customs a region keeps, derived entirely from its identity.
+/// 一个地区保留的习俗，完全由它的身份推导。
 pub fn customs_for(region: EntityId) -> RegionCustoms {
     let hash = region_hash(region, 0x4355_5354_4f4d_5300);
     let marriage = MarriageRite::ALL[(hash % 4) as usize];
@@ -548,27 +548,27 @@ pub fn customs_for(region: EntityId) -> RegionCustoms {
     }
 }
 
-/// The customs of one region, as committed.
+/// 一个地区已提交的习俗。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RegionCustoms {
-    /// The region these customs belong to.
+    /// 这些习俗所属的地区。
     pub region: EntityId,
-    /// How marriages are arranged.
+    /// 婚姻如何安排。
     pub marriage: MarriageRite,
-    /// How the dead are treated.
+    /// 死者如何安葬。
     pub funeral: FuneralRite,
-    /// What the region eats.
+    /// 该地区吃什么。
     pub diet: Diet,
-    /// What the region wears.
+    /// 该地区穿什么。
     pub attire: Attire,
-    /// The taboos the region keeps, as a bit mask over [`Taboo::ALL`].
+    /// 该地区保留的禁忌，表示为 [`Taboo::ALL`] 上的比特掩码。
     pub taboo_mask: u16,
-    /// The local day the record was written.
+    /// 记录写入时的本地日。
     pub day: u32,
 }
 
 impl RegionCustoms {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为 payload 字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(REGION_CUSTOMS_LEN);
         payload.extend_from_slice(&self.region.raw().to_le_bytes());
@@ -581,7 +581,7 @@ impl RegionCustoms {
         payload
     }
 
-    /// Decode a customs fact, or `None` when the kind, length or a value is wrong.
+    /// 解码一条习俗事实，当种类、长度或某个值不对时返回 `None`。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_REGION_CUSTOMS {
             return None;
@@ -610,7 +610,7 @@ impl RegionCustoms {
         })
     }
 
-    /// The taboos in the mask, ascending by code.
+    /// 掩码中的禁忌，按编码升序。
     pub fn taboos(&self) -> Vec<Taboo> {
         Taboo::ALL
             .into_iter()
@@ -618,7 +618,7 @@ impl RegionCustoms {
             .collect()
     }
 
-    /// Whether this record is the one its region's identity implies.
+    /// 这条记录是否就是它所在地区的身份所蕴含的那一条。
     pub fn is_authentic(&self) -> bool {
         let derived = customs_for(self.region);
         derived.marriage == self.marriage
@@ -629,21 +629,21 @@ impl RegionCustoms {
     }
 }
 
-/// One being breaking one taboo.
+/// 一个 being 违反了一条禁忌。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TabooViolation {
-    /// The being that broke it.
+    /// 违反它的 being。
     pub being: EntityId,
-    /// The region whose taboo it broke.
+    /// 被违反的禁忌所属的地区。
     pub region: EntityId,
-    /// Which taboo.
+    /// 违反了哪条禁忌。
     pub taboo: Taboo,
-    /// The local day.
+    /// 本地日。
     pub day: u32,
 }
 
 impl TabooViolation {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为 payload 字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(TABOO_VIOLATION_LEN);
         payload.extend_from_slice(&self.being.raw().to_le_bytes());
@@ -653,7 +653,7 @@ impl TabooViolation {
         payload
     }
 
-    /// Decode a violation fact, or `None` when the kind, length or code is wrong.
+    /// 解码一条违反事实，当种类、长度或编码不对时返回 `None`。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_TABOO_VIOLATED {
             return None;
@@ -671,23 +671,23 @@ impl TabooViolation {
     }
 }
 
-/// A death honoured with the rite the region prescribes.
+/// 一次以该地区规定的仪式得到尊崇的死亡。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Rite {
-    /// The being the rite is for.
+    /// 该仪式为其举行的 being。
     pub being: EntityId,
-    /// The region that held it.
+    /// 举行该仪式的地区。
     pub region: EntityId,
-    /// Which rite.
+    /// 哪一种仪式。
     pub rite: FuneralRite,
-    /// How many days of mourning the rite demands, from [`mourning_days`].
+    /// 仪式要求多少天哀悼，取自 [`mourning_days`]。
     pub mourning_days: u16,
-    /// The local day.
+    /// 本地日。
     pub day: u32,
 }
 
 impl Rite {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为 payload 字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(RITE_LEN);
         payload.extend_from_slice(&self.being.raw().to_le_bytes());
@@ -698,7 +698,7 @@ impl Rite {
         payload
     }
 
-    /// Decode a rite fact, or `None` when the kind, length or a value is wrong.
+    /// 解码一条仪式事实，当种类、长度或某个值不对时返回 `None`。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_RITE {
             return None;
@@ -710,7 +710,7 @@ impl Rite {
         let rite = FuneralRite::from_code(payload[32])?;
         let days = u16::from_le_bytes(word2(payload, 33));
         if days != mourning_days(rite) {
-            // The fact carries the table's own number; a record that disagrees is corrupt.
+            // 事实携带的是表中自带的数值；与之不符的记录即为损坏。
             return None;
         }
         Some(Self {
@@ -723,19 +723,19 @@ impl Rite {
     }
 }
 
-/// Why a region's language moved.
+/// 一个地区的语言为何变动。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum LanguageCause {
-    /// The region was described for the first time.
+    /// 该地区第一次被描述。
     Established,
-    /// The language drifted on its own.
+    /// 语言自行漂移。
     Drift,
-    /// The script was reformed.
+    /// 文字被改革。
     Reform,
 }
 
 impl LanguageCause {
-    /// The stable byte code.
+    /// 稳定的字节编码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Established => 0,
@@ -744,7 +744,7 @@ impl LanguageCause {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码字节编码，不在封闭集内时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Established),
@@ -754,7 +754,7 @@ impl LanguageCause {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Established => "established",
@@ -764,28 +764,28 @@ impl LanguageCause {
     }
 }
 
-/// The language a region speaks at one moment.
+/// 一个地区在某一时刻所说的语言。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct LanguageShift {
-    /// The region.
+    /// 该地区。
     pub region: EntityId,
-    /// Which of the eight dialects.
+    /// 八种方言中的哪一种。
     pub dialect: u8,
-    /// Which of the seven scripts, which is also the evolution level minus one.
+    /// 七种文字中的哪一种，同时也是演化等级减一。
     pub script: u8,
-    /// Why the record was written.
+    /// 记录为何被写入。
     pub cause: LanguageCause,
-    /// The local day.
+    /// 本地日。
     pub day: u32,
 }
 
 impl LanguageShift {
-    /// The evolution level this record carries.
+    /// 这条记录携带的演化等级。
     pub const fn level(&self) -> u8 {
         self.script.saturating_add(1)
     }
 
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为 payload 字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(LANGUAGE_LEN);
         payload.extend_from_slice(&self.region.raw().to_le_bytes());
@@ -796,7 +796,7 @@ impl LanguageShift {
         payload
     }
 
-    /// Decode a language fact, or `None` when the kind, length or a value is wrong.
+    /// 解码一条语言事实，当种类、长度或某个值不对时返回 `None`。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_LANGUAGE {
             return None;
@@ -820,12 +820,12 @@ impl LanguageShift {
     }
 }
 
-/// The dialect a region speaks, derived from its identity.
+/// 一个地区所说的方言，由它的身份推导。
 pub const fn dialect_for(region: EntityId) -> u8 {
     (region_hash(region, 0x4449_414c_4543_5400) % DIALECT_COUNT as u64) as u8
 }
 
-/// The script a region starts with, derived from its identity.
+/// 一个地区起始使用的文字，由它的身份推导。
 pub const fn initial_script_for(region: EntityId) -> u8 {
     let script = (region_hash(region, 0x5343_5249_5054_0000) % SCRIPT_COUNT as u64) as u8;
     if script > SCRIPT_CODE_MAX {
@@ -835,7 +835,7 @@ pub const fn initial_script_for(region: EntityId) -> u8 {
     }
 }
 
-/// The script a region reaches after one reform, capped at the top of the ladder.
+/// 一个地区经过一次改革后达到的文字，封顶在梯子顶端。
 pub const fn next_script(script: u8) -> u8 {
     if script >= SCRIPT_CODE_MAX {
         SCRIPT_CODE_MAX
@@ -844,31 +844,31 @@ pub const fn next_script(script: u8) -> u8 {
     }
 }
 
-/// The customs, taboos, rites and languages visible at `now`.
+/// 在 `now` 时刻可见的习俗、禁忌、仪式与语言。
 #[derive(Debug, Clone, Default)]
 pub struct CustomsLedger {
-    /// Every region's customs by region.
+    /// 按地区索引的每个地区的习俗。
     pub customs: BTreeMap<EntityId, RegionCustoms>,
-    /// Every violation, in committed order.
+    /// 每一件违反，按提交顺序。
     pub violations: Vec<TabooViolation>,
-    /// Every rite, in committed order.
+    /// 每一次仪式，按提交顺序。
     pub rites: Vec<Rite>,
-    /// The latest language record per region.
+    /// 每个地区最新的语言记录。
     pub languages: BTreeMap<EntityId, LanguageShift>,
 }
 
 impl CustomsLedger {
-    /// The customs of `region`, or `None` when the log has not described it yet.
+    /// `region` 的习俗，当日志尚未描述它时返回 `None`。
     pub fn customs_of(&self, region: EntityId) -> Option<RegionCustoms> {
         self.customs.get(&region).copied()
     }
 
-    /// The language `region` speaks, or `None` when the log has not described it yet.
+    /// `region` 所说的语言，当日志尚未描述它时返回 `None`。
     pub fn language_of(&self, region: EntityId) -> Option<LanguageShift> {
         self.languages.get(&region).copied()
     }
 
-    /// Every violation in `year`, ascending.
+    /// `year` 中的每一件违反，升序。
     pub fn violations_in(&self, year_start_day: u32, days_per_year: u32) -> Vec<TabooViolation> {
         self.violations
             .iter()
@@ -878,26 +878,26 @@ impl CustomsLedger {
             .collect()
     }
 
-    /// Whether `being` already broke a taboo in the local year beginning at `year_start_day`.
+    /// `being` 是否在始于 `year_start_day` 的那个本地年中已经违反过禁忌。
     ///
-    /// This is the bound the capability is judged on: at most one violation per being per year,
-    /// answered by scanning the log rather than by remembering a flag.
+    /// 这正是评判该能力所依据的上界：每个 being 每年至多一次违反，
+    /// 其判定方式是扫描日志，而不是记住一个标志。
     pub fn violated_in(&self, being: EntityId, year_start_day: u32, days_per_year: u32) -> bool {
         self.violations_in(year_start_day, days_per_year)
             .iter()
             .any(|violation| violation.being == being)
     }
 
-    /// Whether `being` has already been honoured with a rite.
+    /// `being` 是否已得到过仪式的尊崇。
     pub fn has_rite(&self, being: EntityId) -> bool {
         self.rites.iter().any(|rite| rite.being == being)
     }
 }
 
-/// The regions the log has not described yet, ascending.
+/// 日志尚未描述的地区，升序。
 ///
 /// This is the "区域映射完整" query: it is empty exactly when every region in the state has a
-/// customs record, and it names the ones that do not.
+/// 习俗记录时它恰好为空，并指名那些还没有的。
 pub fn missing_regions(state: &WorldState, ledger: &CustomsLedger) -> Vec<EntityId> {
     state
         .physical
@@ -908,7 +908,7 @@ pub fn missing_regions(state: &WorldState, ledger: &CustomsLedger) -> Vec<Entity
         .collect()
 }
 
-/// The regions whose language the log has not described yet, ascending.
+/// 日志尚未描述其语言的地区，升序。
 pub fn undescribed_languages(state: &WorldState, ledger: &CustomsLedger) -> Vec<EntityId> {
     state
         .physical
@@ -919,30 +919,30 @@ pub fn undescribed_languages(state: &WorldState, ledger: &CustomsLedger) -> Vec<
         .collect()
 }
 
-/// The region a being belongs to, through the place it stands on.
+/// 一个 being 所属的地区，经由它所站立的地点。
 pub fn region_of_being(state: &WorldState, being: EntityId) -> Option<EntityId> {
     let record = state.society.beings.get(&being)?;
     let place = state.physical.locations.get(&record.location)?;
     Some(place.region)
 }
 
-/// Rebuild the customs ledger from the facts in the narrative log.
+/// 从叙事日志中的事实重建习俗账本。
 ///
-/// # A permanent map and a bounded flow
+/// # 永久的映射与有界的流
 ///
-/// A region's customs and its language are **permanent** claims: they are keyed by region, so
-/// there is at most one record per region and the map cannot grow with time. Dropping one out of
-/// a rolling window would make [`missing_regions`] report a region that has been described, and
-/// the system would describe it again.
+/// 一个地区的习俗与语言是**永久**声明：它们以地区为键，因此
+/// 每个地区至多一条记录，映射不会随时间增长。把一条从
+/// 滚动窗口中丢弃，会让 [`missing_regions`] 报告一个已被描述的地区，
+/// 系统就会再次描述它。
 ///
-/// Violations and rites are a **flow**: they are what grows without limit, so they are read over
-/// [`LEDGER_WINDOW_YEARS`] only.
+/// 违反与仪式则是**流**：它们才是无限增长的部分，因此只在
+/// [`LEDGER_WINDOW_YEARS`] 范围内读取。
 pub fn ledger(state: &WorldState, now: Tick) -> CustomsLedger {
     let mut ledger = CustomsLedger::default();
     let window_start = now
         .get()
         .saturating_sub(LEDGER_WINDOW_YEARS.saturating_mul(crate::culture::ticks_per_year(state)));
-    for event in &state.narrative.events {
+    for event in state.narrative.folded_events() {
         let inside_window = event.tick().get() >= window_start;
         if let Some(customs) = RegionCustoms::from_event(event) {
             ledger.customs.insert(customs.region, customs);
@@ -959,21 +959,21 @@ pub fn ledger(state: &WorldState, now: Tick) -> CustomsLedger {
     ledger
 }
 
-/// Read a 2-byte little-endian word out of a payload.
+/// 从 payload 中读出 2 字节小端字。
 fn word2(payload: &[u8], offset: usize) -> [u8; 2] {
     let mut out = [0u8; 2];
     out.copy_from_slice(&payload[offset..offset + 2]);
     out
 }
 
-/// Read a 4-byte little-endian word out of a payload.
+/// 从 payload 中读出 4 字节小端字。
 fn word4(payload: &[u8], offset: usize) -> [u8; 4] {
     let mut out = [0u8; 4];
     out.copy_from_slice(&payload[offset..offset + 4]);
     out
 }
 
-/// Read a 16-byte identifier out of a payload.
+/// 从 payload 中读出 16 字节标识符。
 fn block(payload: &[u8], offset: usize) -> [u8; 16] {
     let mut out = [0u8; 16];
     out.copy_from_slice(&payload[offset..offset + 16]);
@@ -1043,7 +1043,7 @@ mod tests {
             assert_eq!(value.code(), index as u8);
             assert_eq!(LanguageCause::from_code(index as u8), Some(value));
         }
-        // One past the end of every table is refused.
+        // 每张表末尾之后的一位都会被拒绝。
         assert_eq!(MarriageRite::from_code(4), None);
         assert_eq!(FuneralRite::from_code(4), None);
         assert_eq!(Diet::from_code(4), None);
@@ -1072,7 +1072,7 @@ mod tests {
                 "the count and the mask agree"
             );
         }
-        // The derivation is stable and region-specific.
+        // 推导是稳定的，且因地区而异。
         assert_eq!(taboos_for(region(1)), taboos_for(region(1)));
         let distinct: std::collections::BTreeSet<u16> =
             (1..=200u128).map(|c| taboos_for(region(c))).collect();
@@ -1095,7 +1095,7 @@ mod tests {
                     .contains(&(customs.taboos().len() as u32))
             );
         }
-        // Two identities, two different records: the map is not a constant.
+        // 两个身份，两条不同记录：映射不是常量。
         assert_ne!(customs_for(region(1)), customs_for(region(2)));
     }
 
@@ -1111,7 +1111,7 @@ mod tests {
         assert_eq!(RegionCustoms::from_event(&event), Some(customs));
         assert!(customs.to_payload().len() <= MAX_REGION_CUSTOMS_PAYLOAD_LEN);
 
-        // Two taboos is below the floor.
+        // 两条禁忌低于下限。
         let mut thin = customs.to_payload();
         let two = u16::from(thin[20]) & 0b0000_0011;
         thin[20..22].copy_from_slice(&two.to_le_bytes());
@@ -1125,7 +1125,7 @@ mod tests {
             None,
             "a region with fewer than three taboos is refused, never padded"
         );
-        // Six taboos is above the ceiling.
+        // 六条禁忌高于上限。
         let mut fat = customs.to_payload();
         fat[20] = 0b0011_1111;
         fat[21] = 0;
@@ -1134,7 +1134,7 @@ mod tests {
             None,
             "a region with more than five taboos is refused"
         );
-        // A bit outside the pool.
+        // 池外的一个位。
         let mut stray = customs.to_payload();
         stray[21] = 0x80;
         assert_eq!(
@@ -1146,7 +1146,7 @@ mod tests {
             )),
             None
         );
-        // A truncated payload.
+        // 一段被截断的 payload。
         let mut short = customs.to_payload();
         short.pop();
         assert_eq!(
@@ -1195,7 +1195,7 @@ mod tests {
             Rite::from_event(&envelope(EVENT_KIND_RITE, 3, rite.being, rite.to_payload())),
             Some(rite)
         );
-        // The fact carries the table's number: a lying record is refused.
+        // 事实携带的是表中的数值：说谎的记录会被拒绝。
         let mut lying = rite.to_payload();
         lying[33..35].copy_from_slice(&(mourning_days(rite.rite) + 1).to_le_bytes());
         assert_eq!(
@@ -1250,7 +1250,7 @@ mod tests {
             LanguageShift::from_event(&envelope(EVENT_KIND_LANGUAGE, 3, shift.region, bad_script)),
             None
         );
-        // The ladder never runs off the top.
+        // 梯子永远不会越过顶端。
         let mut script = 0u8;
         let mut seen = Vec::new();
         loop {
@@ -1287,9 +1287,9 @@ mod tests {
         assert!(ledger.violated_in(being(1), year_start, days_per_year));
         assert!(!ledger.violated_in(being(2), year_start, days_per_year));
         assert_eq!(ledger.violations_in(year_start, days_per_year).len(), 1);
-        // The next year starts clean.
+        // 下一年干净地开始。
         assert!(!ledger.violated_in(being(1), year_start + days_per_year, days_per_year));
-        // A violation before the window is not counted.
+        // 窗口之前的违反不计入。
         ledger.violations.push(TabooViolation {
             being: being(3),
             region: region(1),

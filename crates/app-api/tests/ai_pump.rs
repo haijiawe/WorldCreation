@@ -1,13 +1,13 @@
 //! The AI pump's contract with the tick loop (§4.6, §4.7.1).
 //!
 //! Every test here fails if the pump starts *waiting* for the model, if a model failure
-//! stops producing a local fallback, or if the counters stop describing what happened.
-//! They drive the real `Workspace` against a real on-disk world; only the model port is a
-//! stand-in, because a real backend is not part of this crate's contract.
+//! 停止产出本地兜底，或计数器不再描述实际发生的事。
+//! 它们驱动真实 `Workspace` 面对一个真实的磁盘上世界；只有模型端口是
+//! 替身，因为真实后端不属于本 crate 的契约。
 //!
-//! Timing is deliberately absent from the assertions: "did not block" is expressed as a
-//! bounded number of operations plus a watchdog that only fires when a pump really hangs,
-//! so a loaded machine cannot make these tests flaky.
+//! 断言中故意不出现时序：“没有阻塞”被表达为
+//! 有界的操作次数，加上一个只在 pump 真正挂死时才触发的看门狗，
+//! 因此负载高的机器也无法让这些测试变得不稳定。
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
@@ -57,7 +57,7 @@ fn request(world_id: &str, view: &str) -> ProjectionRequest {
     }
 }
 
-/// A data directory that removes itself, plus one world with two live beings and one dead.
+/// 一个会自删的数据目录，外加一个世界，其中有两个活着的 being 和一个死去的。
 struct Fixture {
     data_dir: std::path::PathBuf,
 }
@@ -87,7 +87,7 @@ impl Fixture {
         &self.data_dir
     }
 
-    /// A workspace with this fixture's world open, exactly as the host would open it.
+    /// 一个打开了本夹具世界的 workspace，与宿主打开它的方式完全一致。
     fn workspace(&self) -> Workspace {
         let mut workspace = Workspace::new();
         workspace
@@ -170,10 +170,10 @@ fn world_state() -> WorldState {
 
 // ------------------------------------------------------------------------------- ports
 
-/// A model backend that never answers, and remembers where it was asked from.
+/// 一个永不回答的模型后端，并记住它是在哪里被询问的。
 ///
-/// This is the shape of a wedged llama-server: the call is accepted and then simply never
-/// returns. Nothing in the pump may wait for it.
+/// 这就是卡死的 llama-server 的形态：调用被接受，然后干脆永不
+/// 返回。pump 里任何东西都不得等待它。
 struct HangingPort {
     calls: Arc<AtomicU32>,
     threads: Arc<Mutex<Vec<String>>>,
@@ -240,10 +240,10 @@ impl ModelPort for UnavailablePort {
     }
 }
 
-/// One scripted reply with real usage and the backend's own latency reading.
+/// 一条脚本化回复，带真实用量与后端自己的延迟读数。
 fn model_response(text: &str, latency_ms: u64) -> Result<ModelResponse, ModelError> {
     Ok(ModelResponse {
-        // The mock fills an empty id from the request it answers.
+        // mock 会从它所回答的请求中补上空 id。
         request_id: String::new(),
         text: text.to_string(),
         usage: Usage {
@@ -261,7 +261,7 @@ fn model_response(text: &str, latency_ms: u64) -> Result<ModelResponse, ModelErr
     })
 }
 
-/// A backend that answers `text` for the next `replies` calls.
+/// 一个在接下来 `replies` 次调用中回答 `text` 的后端。
 fn answering_model(text: &str, replies: usize) -> MockModelPort {
     let steps = (0..replies)
         .map(|_| model_response(text, LATENCY_MS))
@@ -282,7 +282,7 @@ fn pump_until(
         if done(workspace, &report) {
             return Some(report);
         }
-        // The answer is produced on the AI thread; give it a turn without depending on how
+        // 答案在 AI 线程上产出；给它一个回合，而不去依赖
         // long it takes on a loaded machine (the bound above is what makes this finite).
         std::thread::sleep(Duration::from_millis(2));
     }
@@ -303,9 +303,9 @@ fn pump_ai_returns_while_the_model_never_answers() {
     )));
     workspace.set_ai_enabled(true).expect("the queue turns on");
 
-    // 64 ticks with a backend that never answers. A pump that waited for the answer would
-    // never finish this loop at all; the watchdog below turns that into a failure instead
-    // of a hang, and the assertions below are what actually define "did not block".
+    // 64 个 tick，后端从不回答。等待答案的 pump 根本
+    // 跑不完这个循环；下面的看门狗会把那种情况变成失败而不是
+    // 挂死，而下面的断言才真正定义了“没有阻塞”。
     let (done, finished) = mpsc::channel();
     let handle = std::thread::spawn(move || {
         let mut last = AiPumpReport::default();
@@ -434,8 +434,8 @@ fn a_saturated_queue_counts_drops_and_sends_nothing() {
     let mut workspace = fixture.workspace();
     let (port, calls, _threads) = HangingPort::new();
 
-    // One request per tick with room for two in flight: the first subject is planned, the
-    // second is over the per-tick budget. Every later pump in the same tick is refused too
+    // 每 tick 一个请求，且允许两个在飞：第一个主体被规划，
+    // 第二个超出每 tick 预算。同一 tick 内之后每次 pump 也同样被拒绝。
     // (duplicate, then budget), and none of it may reach the model.
     let settings = world_ai::queue::AiQueueSettings {
         max_in_flight: 2,
@@ -467,8 +467,8 @@ fn a_saturated_queue_counts_drops_and_sends_nothing() {
         "the refused subject must be counted as a drop"
     );
 
-    // Same tick: the pending subject is a duplicate and the second subject is over the
-    // per-tick budget. Both are drops, and neither may reach the model.
+    // 同一 tick：待处理的主体是重复的，第二个主体超出
+    // 每 tick 预算。两者都是丢弃，且都不得抵达模型。
     let mut dropped_reports = Vec::new();
     for _ in 0..8 {
         dropped_reports.push(workspace.pump_ai(tick, 1));
@@ -500,7 +500,7 @@ fn counters_stay_consistent_and_the_queue_drains() {
     let fixture = Fixture::new("counters");
     let mut workspace = fixture.workspace();
 
-    // A backend that answers properly: a JSON intent, a non-empty completion, and its own
+    // 一个正常回答的后端：一段 JSON intent、一个非空完成，以及它自己的
     // latency reading (the only latency the pump is allowed to report).
     workspace.set_ai_model(Some(AiModel::new(
         "mock-model",
@@ -554,8 +554,8 @@ fn counters_stay_consistent_and_the_queue_drains() {
         "the counters must describe the work that happened"
     );
 
-    // Every tick decides at most what it submitted, and the lifetime decisions can never
-    // outrun the lifetime submissions.
+    // 每个 tick 至多决定它提交了什么，而生命周期决策永不能
+    // 跑在生命周期提交之前。
     let mut submitted = 0_u64;
     for report in &reports {
         assert!(
@@ -572,7 +572,7 @@ fn counters_stay_consistent_and_the_queue_drains() {
     );
 }
 
-// ---------------------------------------------------------------- disabled and empty
+// ---------------------------------------------------------------- 禁用与空
 
 #[test]
 fn a_disabled_pump_never_touches_the_model() {
@@ -626,12 +626,12 @@ fn a_pump_with_no_model_never_plans_and_says_no_model() {
     assert_eq!(workspace.ai_status().requests_dropped, "0");
 }
 
-// ------------------------------------------------------------------- the answered path
+// ------------------------------------------------------------------- 已应答路径
 
 #[test]
 fn a_forage_intent_from_the_model_reaches_the_simulation() {
-    // The accepted intent is the visible effect of the whole path: the reply is parsed,
-    // the proposal is built from the plan-time context, and the simulation takes it.
+    // 被接受的 intent 是整条路径的可见效果：回复被解析，
+    // proposal 由规划期上下文构建，模拟接受它。
     let fixture = Fixture::new("intent");
     let mut workspace = fixture.workspace();
     workspace.set_ai_model(Some(AiModel::new(
@@ -661,8 +661,8 @@ fn a_forage_intent_from_the_model_reaches_the_simulation() {
 fn an_intent_outside_the_legal_set_falls_back_instead_of_failing() {
     let fixture = Fixture::new("illegal");
     let mut workspace = fixture.workspace();
-    // `teleport` is not a `BeingIntent`; the proposal layer must refuse it and the pump
-    // must answer with a local fallback rather than dropping the subject's turn.
+    // `teleport` 不是 `BeingIntent`；proposal 层必须拒绝它，而 pump
+    // 必须以本地兜底作答，而不是丢掉该主体的回合。
     workspace.set_ai_model(Some(AiModel::new(
         "mock-model",
         Arc::new(answering_model("{\"intent\":\"teleport\"}", 16)),
@@ -691,7 +691,7 @@ fn an_intent_outside_the_legal_set_falls_back_instead_of_failing() {
 
 #[test]
 fn the_status_shape_is_the_frozen_one() {
-    // The UI decodes these names and types, and `just generate` exports them; a rename
+    // UI 解码这些名称与类型，而 `just generate` 会导出它们；
     // here is a breaking change (§4.7.1).
     let workspace = Workspace::new();
     let status = workspace.ai_status();
@@ -741,9 +741,9 @@ fn the_status_shape_is_the_frozen_one() {
 
 #[test]
 fn a_populated_latency_crosses_the_wire_as_a_number() {
-    // §4.7.1 pins two different shapes on the same object: the four lifetime counters
-    // are decimal strings, but the latency reading is a JSON number. A null reading
-    // serialises to `null` whatever the field does, so pinning it needs a real value.
+    // §4.7.1 在同一对象上钉住两种不同形状：四个生命周期计数器
+    // 是十进制字符串，但延迟读数是 JSON 数字。null 读数
+    // 无论该字段做什么都序列化为 `null`，因此钉住它需要一个真实值。
     let status = AiStatusDto {
         last_latency_ms: Some(2_138),
         ..Workspace::new().ai_status()

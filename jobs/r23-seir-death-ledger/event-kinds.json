@@ -1,0 +1,27 @@
+{
+  "world_dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\jobs\\r23-seir-death-ledger\\world-28",
+  "pages": 9,
+  "total": 4102,
+  "counts": {
+    "narrative.tick_digest": 1000,
+    "being.contact": 1000,
+    "trade.clearing": 65,
+    "calendar.day_boundary": 102,
+    "seir.census": 102,
+    "material.field_harvested": 116,
+    "stage.ambiance": 101,
+    "sports.champion_crowned": 2,
+    "life.medical": 204,
+    "water.shortage": 1019,
+    "nature.weather.extreme": 325,
+    "nature.environment.degrade": 22,
+    "sports.tournament": 2,
+    "culture.building_state": 3,
+    "underworld.gang_hit": 34,
+    "exploration.first_contact": 1,
+    "nature.disaster.start": 2,
+    "culture.festival": 1,
+    "culture.building": 1
+  },
+  "deaths": []
+}

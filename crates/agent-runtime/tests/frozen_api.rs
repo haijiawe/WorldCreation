@@ -1,8 +1,8 @@
-//! The frozen seam: types that a later slice, a UI or an auditor is allowed to depend on.
+//! 冻结的接缝：后续切片、UI 或审计方被允许依赖的类型。
 //!
 //! These tests fail if a field is renamed, reordered, added, or if a type changes shape (for
 //! example if [`Decision`] were flattened into a `bool`). They are deliberately boring and
-//! deliberately literal: contract `JOB-0011` §4 freezes this surface, so the test spells it out.
+//! 故意逐字写：契约 `JOB-0011` §4 冻结此界面，因此测试把它拼出来。
 
 mod common;
 
@@ -20,8 +20,8 @@ use world_domain::Tick;
 fn the_frozen_structs_still_have_exactly_these_fields() {
     let id = AgentSessionId::try_new("frozen").expect("valid id");
 
-    // Constructed with every field named: a rename or a removal fails to compile, and a new
-    // required field fails to compile too.
+    // 以点名每个字段的方式构造：改名或删除会编译失败，新增
+    // 必填字段也会编译失败。
     let session = AgentSession {
         id: id.clone(),
         opened_at_tick: Tick::ZERO,
@@ -138,8 +138,8 @@ fn the_frozen_structs_still_have_exactly_these_fields() {
 ///
 /// `offset_of!` cannot pin declaration order: under the default `repr(Rust)` layout the compiler
 /// is free to reorder fields, so the offsets only pin *layout*, not the contract's field order.
-/// The declaration order is what serde serialises and what a reader sees, so it is read from the
-/// source text itself.
+/// 声明顺序正是 serde 序列化的顺序，也是读者看到的顺序，因此它从
+/// 源文本本身读取。
 fn declared_fields(file: &str, declaration: &str) -> Vec<String> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join(file);
     let text =
@@ -278,7 +278,7 @@ fn deny_code_has_exactly_the_seven_frozen_variants() {
         "the wire names must be distinct: {names:?}"
     );
 
-    // Spelling each variant out means a rename or a removal is a compile error here.
+    // 把每个变体拼出来意味着改名或删除会在此处成为编译错误。
     let spelled = [
         DenyCode::UnknownTool,
         DenyCode::NotApproved,
@@ -306,8 +306,8 @@ fn deny_code_has_exactly_the_seven_frozen_variants() {
 
 #[test]
 fn trace_hash_keeps_its_frozen_signature() {
-    // Assigning to an explicit fn pointer pins the signature: arity, receiver-free, and the
-    // `[u8; 32]` return type the contract names.
+    // 赋值给显式 fn 指针钉住签名：元数、无接收者，以及
+    // 契约点名的 `[u8; 32]` 返回类型。
     let hasher: fn(&[TraceEvent]) -> [u8; 32] = trace_hash;
     let encoder: fn(&[TraceEvent]) -> Vec<u8> = encode_trace;
     let empty: &[TraceEvent] = &[];
@@ -337,7 +337,7 @@ fn the_agent_tool_trait_is_object_safe_and_gets_its_context_by_reference() {
     assert!(outcome.was_permitted());
 
     // The trait is used as `Box<dyn AgentTool>` inside the registry; if it stopped being
-    // object-safe this test would not compile.
+    // object-safe 的话，本测试就无法编译。
     let boxed: Box<dyn AgentTool> = Box::new(common::Echo);
     let mut registry = ToolRegistry::new();
     registry.register(boxed).expect("a boxed tool registers");

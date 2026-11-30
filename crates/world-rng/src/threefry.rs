@@ -1,42 +1,41 @@
-//! Threefry4x32-20 block function, as specified by Random123 (Salmon et al., 2011).
+//! Threefry4x32-20 块函数，按 Random123（Salmon 等，2011）的规范实现。
 //!
-//! Kept as the **non-default** candidate: it is fully implemented, fully tested
-//! against the published Random123 known-answer vectors, and available for
-//! cross-checking, but the project's frozen algorithm is
-//! [`crate::philox::philox4x32_10`]. See `crates/world-rng/README.md` for the
-//! freeze decision and the measured throughput comparison.
+//! 作为**非默认**候选保留：它被完整实现、按公布的 Random123
+//! 已知答案向量完整测试，可用于交叉核对，但本项目冻结的算法是
+//! [`crate::philox::philox4x32_10`]。冻结决定与实测吞吐对比
+//! 见 `crates/world-rng/README.md`。
 //!
-//! Like [`crate::philox`], this module contains only the block function: a pure
-//! function of a 128-bit counter and a 128-bit key.
+//! 与 [`crate::philox`] 一样，本模块只包含块函数：一个对 128 位计数器
+//! 与 128 位键的纯函数。
 //!
-//! # Specification
+//! # 规范
 //!
-//! Threefry4x32 is a 20-round ARX (add-rotate-xor) construction over four
-//! 32-bit words. The key schedule expands the 128-bit key to five words:
+//! Threefry4x32 是在四个 32 位字上做 20 轮的 ARX（加-循环移位-异或）构造。
+//! 密钥编排把 128 位键扩展成五个字：
 //!
 //! ```text
 //! ks[i] = key[i]                    for i in 0..4
 //! ks[4] = 0x1BD11BDA ^ ks[0] ^ ks[1] ^ ks[2] ^ ks[3]   // SKEIN_KS_PARITY32
 //! ```
 //!
-//! and the state is initialised with `X[i] = counter[i] + ks[i]`. After every
-//! fourth round (`r = 1..=5`) the keys are injected as
-//! `X[i] += ks[(r + i) % 5]` together with the round-group counter
-//! `X[3] += r`. The rotation amounts cycle with period 8:
+//! 状态初始化为 `X[i] = counter[i] + ks[i]`。每四轮之后
+//! （`r = 1..=5`）注入密钥
+//! `X[i] += ks[(r + i) % 5]`，同时加上轮组计数器
+//! `X[3] += r`。循环移位量以 8 为周期轮转：
 //!
 //! ```text
 //! (10, 26) (11, 21) (13, 27) (23, 5) (6, 20) (17, 11) (25, 10) (18, 20)
 //! ```
 //!
-//! with even rounds mixing `(X0, X1)` and `(X2, X3)` and odd rounds mixing
-//! `(X0, X3)` and `(X2, X1)`.
+//! 偶数轮混合 `(X0, X1)` 与 `(X2, X3)`，奇数轮混合
+//! `(X0, X3)` 与 `(X2, X1)`。
 
-/// Skein key-schedule parity constant (`SKEIN_KS_PARITY32`).
+/// Skein 密钥编排的奇偶常量（`SKEIN_KS_PARITY32`）。
 pub const KS_PARITY: u32 = 0x1BD1_1BDA;
-/// Number of rounds in the frozen `Threefry4x32-20` variant.
+/// 冻结变体 `Threefry4x32-20` 的轮数。
 pub const ROUNDS: u32 = 20;
 
-/// Rotation amounts per round within an 8-round cycle, as `(even_round, odd_round)`.
+/// 8 轮周期内每一轮的循环移位量，按 `(偶数轮, 奇数轮)` 给出。
 const ROTATIONS: [(u32, u32); 8] = [
     (10, 26),
     (11, 21),
@@ -48,11 +47,11 @@ const ROTATIONS: [(u32, u32); 8] = [
     (18, 20),
 ];
 
-/// The `Threefry4x32-20` block function.
+/// `Threefry4x32-20` 块函数。
 ///
-/// Pure: `(counter, key)` fully determines the output. Defined entirely in
-/// terms of `u32` wrapping arithmetic, bit rotation and xor, so the result is
-/// identical on every platform.
+/// 纯函数：`(counter, key)` 完全决定输出。整个定义只用
+/// `u32` 回绕算术、位循环移位与异或，因此结果
+/// 在每个平台上都相同。
 #[inline]
 pub fn threefry4x32_20(counter: [u32; 4], key: [u32; 4]) -> [u32; 4] {
     let ks = [

@@ -1,30 +1,30 @@
-//! Narrative replies: the model's prose, validated before anything can store it.
+//! 叙事应答：模型的散文，在有任何东西能存下它之前先被校验。
 //!
-//! # What this module decides
+//! # 本模块决定什么
 //!
-//! A narrative request asks one being, in one call, for two things: the intent it wants to act
-//! on, and one sentence of prose describing the moment. The intent is not new machinery — it goes
-//! through the same [`crate::proposal`] path and the same
-//! [`world_domain::PROPOSAL_KIND_BEING_ACTION`] envelope as a plain proposal, so the simulation
-//! remains the only thing that decides whether the being acts. This module only adds the second
-//! half of the reply and decides whether it is *well formed*.
+//! 一次叙事请求在单次调用中向一个 being 要两样东西：它想采取的意图，
+//! 以及一句描述此刻的散文。意图不是新机制 —— 它走的是同一个
+//! [`crate::proposal`] 路径和同一个
+//! [`world_domain::PROPOSAL_KIND_BEING_ACTION`] 信封，与普通 proposal 无异，因此模拟
+//! 依然是唯一决定该 being 是否行动的环节。本模块只补充应答的另一半，
+//! 并判定它是否*格式良好*。
 //!
-//! Well formed is checked here, before a proposal is built and long before anything is stored:
-//! a reply that is not a JSON object with a string `intent` and a non-empty, bounded, plain-text
-//! `text` is refused as a whole. Refusing the whole reply is deliberate — a reply whose prose is
-//! unusable is a reply whose intent was produced by a model that did not follow the instruction,
-//! and the deterministic fallback decision is the better answer for that tick.
+//! 格式良好在这里检查，早于 proposal 被构造，更早于任何东西被存储：
+//! 一条不是「带字符串 `intent` 与一个非空、有界、纯文本 `text` 的 JSON 对象」的应答
+//! 会被整条拒绝。整条拒绝是刻意的 —— 散文不可用的应答，
+//! 其意图也出自一个没有遵循指令的模型，
+//! 对那个 tick 而言确定性回退决策是更好的答案。
 //!
-//! # What this module must never do
+//! # 本模块绝不能做的事
 //!
-//! * It does not store prose. Storage lives in `world-store`'s side channel, because this crate
-//!   must stay I/O-free (`docs/dependency-rules.json`).
-//! * It does not put prose into a proposal payload. The payload is a frozen 24-byte-ish
-//!   `BeingActionPayload`; prose in there would change `postcard(WorldState)` and therefore
-//!   `state_hash`, and the same seed would stop replaying. Prose travels beside the proposal, not
-//!   inside it.
-//! * It does not trust the backend's stop reason. A reply is usable when it parses and passes the
-//!   checks here, never because a backend said it stopped naturally.
+//! * 它不存散文。存储位于 `world-store` 的旁路通道，因为本 crate
+//!   必须保持无 IO（`docs/dependency-rules.json`）。
+//! * 它不把散文放进 proposal 载荷。载荷是冻结的约 24 字节
+//!   `BeingActionPayload`；把散文放进去会改变 `postcard(WorldState)`，从而改变
+//!   `state_hash`，同一个种子就无法再重放。散文走在 proposal 旁边，而不是
+//!   放在里面。
+//! * 它不信任后端的停止原因。一条应答可用，当且仅当它能被解析并通过
+//!   这里的检查，绝不是因为某个后端说它自然停止了。
 
 use model_client::{ChatMessage, ChatRole, JsonSchemaSpec, ModelRequest, Sampling};
 use serde_json::Value;
@@ -33,81 +33,81 @@ use world_domain::BeingIntent;
 use crate::context::ContextView;
 use crate::proposal::{AiProposalError, parse_reply_intent};
 
-/// Longest prose, in UTF-8 bytes, this build will accept.
+/// 本次构建可接受的最长散文，单位为 UTF-8 字节。
 ///
-/// One sentence of scene-setting. The cap exists so a runaway generation cannot become a
-/// megabyte of text in the side channel, and so the size limit is a property of the schema rather
-/// than of whoever remembers to check. Roughly 4–8 printed sentences in English, which is far
-/// more than one sentence needs; the point is a hard bound, not a tight fit.
+/// 一句场景描写。这个上限的存在，是为了让失控的生成不会变成旁路通道里的
+/// 一兆字节文本，也让大小限制成为 schema 的性质，
+/// 而不是取决于谁记得去检查。英文大约 4–8 个印刷句，远超一句话所需；
+/// 要点是硬性上界，而不是精打细算的贴合。
 pub const NARRATIVE_MAX_BYTES: usize = 1_024;
 
-/// Token budget for a narrative reply.
+/// 一次叙事应答的 token 预算。
 ///
-/// Larger than [`PROPOSAL_MAX_TOKENS`] because the answer now contains a sentence, and small
-/// enough that a model which starts rambling is cut off rather than paid for.
+/// 比 [`PROPOSAL_MAX_TOKENS`] 大，因为答案现在包含一句话；又足够小，
+/// 使得一个开始漫谈的模型会被截断，而不是继续计费。
 pub const NARRATIVE_MAX_TOKENS: u32 = 160;
 
-/// Name the backend echoes for the constrained-decoding schema.
+/// 受限解码 schema 时后端回显的名称。
 pub const NARRATIVE_SCHEMA_NAME: &str = "being_narrative";
 
-/// A usable narrative reply: which intent, and the sentence that describes it.
+/// 一条可用的叙事应答：哪个意图，以及描述它的那句话。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NarrativeReply {
-    /// The intent the being chose. Still only a proposal: the simulation decides.
+    /// 该 being 选中的意图。仍然只是一个 proposal：由模拟决定。
     pub intent: BeingIntent,
-    /// The prose, trimmed of surrounding whitespace.
+    /// 散文，已去掉首尾空白。
     pub text: String,
 }
 
 impl NarrativeReply {
-    /// Length of the prose in UTF-8 bytes — the number [`NARRATIVE_MAX_BYTES`] bounds.
+    /// 散文的 UTF-8 字节长度 —— [`NARRATIVE_MAX_BYTES`] 所约束的那个数。
     #[must_use]
     pub fn text_bytes(&self) -> usize {
         self.text.len()
     }
 }
 
-/// Why a narrative reply was refused.
+/// 一条叙事应答为何被拒绝。
 #[derive(Debug, thiserror::Error)]
 pub enum NarrativeError {
-    /// The reply was not a JSON object, or a required field had the wrong type.
+    /// 应答不是 JSON 对象，或某个必需字段类型不符。
     #[error("narrative reply is not a JSON object with a string intent and text: {reason}")]
     Schema {
-        /// What was wrong, in terms of the shape rather than the content.
+        /// 错在哪里，按形状而非内容描述。
         reason: String,
     },
-    /// The prose was empty once trimmed.
+    /// 去掉首尾空白之后散文为空。
     #[error("narrative reply carried no prose")]
     Empty,
-    /// The prose exceeded [`NARRATIVE_MAX_BYTES`].
+    /// 散文超出 [`NARRATIVE_MAX_BYTES`]。
     #[error("narrative prose is {bytes} bytes, over the {limit}-byte limit")]
     TooLarge {
-        /// Actual size.
+        /// 实际大小。
         bytes: usize,
-        /// Configured limit.
+        /// 配置的上限。
         limit: usize,
     },
-    /// The prose contained a control character that is not a newline or a tab.
+    /// 散文含有不是换行或制表符的控制字符。
     ///
-    /// Prose is text a person reads. NUL is not storable in a SQLite `TEXT` column without
-    /// truncation, and the rest of C0 is not something a chronicle should carry, so the reply is
-    /// refused rather than silently cleaned: cleaning would make two different model outputs
-    /// store the same bytes.
+    /// 散文是人要读的文本。NUL 存进 SQLite 的 `TEXT` 列会被截断，
+    /// 以及 C0 的其余部分都不是一部编年史该承载的东西，因此该应答
+    /// 与其悄悄清洗，不如拒绝：清洗会让两份不同的模型输出
+    /// 存成同样的字节。
     #[error("narrative prose contains the control character {code:#04x}")]
     ControlCharacter {
-        /// The offending code point.
+        /// 违规的那个码位。
         code: u32,
     },
-    /// The intent half of the reply was unusable.
+    /// 应答中意图那一半不可用。
     #[error(transparent)]
     Intent(#[from] AiProposalError),
 }
 
 impl NarrativeError {
-    /// A stable, greppable code for logs, counters and error assertions.
+    /// 供日志、计数器与错误断言使用的稳定、可 grep 的代码。
     ///
-    /// The two new codes are this module's; everything else is delegated to
-    /// [`AiProposalError::code`] so a bad `intent` keeps the spelling it already had.
+    /// 这两个新代码属于本模块；其余一律委托给
+    /// [`AiProposalError::code`]，好让坏的 `intent` 保持它原有的拼写。
     #[must_use]
     pub fn code(&self) -> &'static str {
         match self {
@@ -120,17 +120,17 @@ impl NarrativeError {
     }
 }
 
-/// Parses a narrative reply and checks it against this build's schema.
+/// 解析一条叙事应答，并对照本次构建的 schema 校验它。
 ///
-/// The checks, in order: it is a JSON object; `text` is a string; the trimmed prose is not empty;
-/// it is at most [`NARRATIVE_MAX_BYTES`]; it contains no control characters; and `intent` names a
-/// known intent (through [`parse_reply_intent`], so the accepted spellings are exactly the ones a
-/// plain proposal accepts, and unknown extra fields stay tolerated).
+/// 检查顺序：它是 JSON 对象；`text` 是字符串；去空白后的散文非空；
+/// 至多 [`NARRATIVE_MAX_BYTES`] 字节；不含控制字符；且 `intent` 命名了一个
+/// 已知意图（经由 [`parse_reply_intent`]，因此可接受的拼写与
+/// 普通 proposal 完全一致，未知的多余字段仍被容忍）。
 ///
-/// # Errors
+/// # 错误
 ///
-/// Returns the [`NarrativeError`] describing the first check that failed. Never returns a cleaned
-/// or truncated reply: a refusal is a refusal.
+/// 返回描述第一个失败检查的 [`NarrativeError`]。绝不返回被清洗或
+/// 被截断的应答：拒绝就是拒绝。
 pub fn parse_narrative_reply(text: &str) -> Result<NarrativeReply, NarrativeError> {
     let value: Value = serde_json::from_str(text).map_err(|error| NarrativeError::Schema {
         reason: format!("not JSON: {error}"),
@@ -176,13 +176,13 @@ pub fn parse_narrative_reply(text: &str) -> Result<NarrativeReply, NarrativeErro
     })
 }
 
-/// The inference request for a narrative reply.
+/// 叙事应答的推理请求。
 ///
-/// Same view, same metadata keys and the same greedy sampling as [`ContextView::to_request`], but
-/// a prompt that asks for two fields, and a `json_schema` so a backend that supports constrained
-/// decoding (the local `llama-server`) cannot emit anything else. A backend that ignores
-/// `json_schema` still gets the whole reply validated by [`parse_narrative_reply`], which is why
-/// this is safe to send everywhere.
+/// 与 [`ContextView::to_request`] 相同的视图、相同的元数据键、相同的贪心采样，但
+/// prompt 要求两个字段，并附带 `json_schema`，使得支持受限
+/// 解码的后端（本地 `llama-server`）无法输出别的东西。忽略
+/// `json_schema` 的后端仍会得到由 [`parse_narrative_reply`] 校验的完整应答，这正是
+/// 它可以安全地发往任何地方的原因。
 #[must_use]
 pub fn narrative_request(
     view: &ContextView,
@@ -211,11 +211,11 @@ pub fn narrative_request(
     request
 }
 
-/// The JSON Schema a narrative reply must satisfy.
+/// 一条叙事应答必须满足的 JSON Schema。
 ///
-/// Both fields are required and no others are described; `additionalProperties` stays open because
-/// the parser tolerates extra fields (as [`parse_reply_intent`] always has), and a schema that
-/// forbids them would refuse replies the parser would otherwise accept.
+/// 两个字段都是必需的，且不描述其它字段；`additionalProperties` 保持开放，因为
+/// 解析器容忍多余字段（[`parse_reply_intent`] 一直如此），而一个
+/// 禁止它们的 schema 会拒绝解析器本可接受的应答。
 #[must_use]
 pub fn reply_schema() -> Value {
     serde_json::json!({
@@ -228,7 +228,7 @@ pub fn reply_schema() -> Value {
     })
 }
 
-/// The standing instruction, including the exact allowed intent spellings.
+/// 固定指令，包含确切的合法意图拼写。
 fn system_prompt(view: &ContextView) -> String {
     let names = view.allowed_intent_names();
     let allowed = if names.is_empty() {
@@ -247,7 +247,7 @@ fn system_prompt(view: &ContextView) -> String {
     )
 }
 
-/// The state description. Contains no internal entity identifiers.
+/// 状态描述。不含任何实体内部标识。
 fn user_prompt(view: &ContextView) -> String {
     let state = serde_json::json!({
         "tick": view.tick.get(),
@@ -269,7 +269,7 @@ fn user_prompt(view: &ContextView) -> String {
     )
 }
 
-/// Names a JSON value's kind for an error message, without echoing its content.
+/// 为一个 JSON 值命名其种类，用于错误消息，而不回显其内容。
 fn kind_of(value: &Value) -> &'static str {
     match value {
         Value::Null => "null",

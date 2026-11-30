@@ -1,0 +1,13 @@
+# 快照篡改拒绝（2026-11-30，R45）
+
+副本 `.tmp\r45-corrupt-snapshot/` 来自 tick 8764 世界；改最新一代快照（gen 6）中间 1 字节：
+
+```text
+target=f674308499d1075095b6fa2be6f5f5575132b5896517c7215558e55813e5e526.wcsnap size=948995
+flipped byte at 474498
+$ target\release\worldctl.exe info --world-dir .tmp\r45-corrupt-snapshot
+worldctl: could not open the world: snapshot rejected: snapshot corrupt: field payload_hash: header declares f674308499d1075095b6fa2be6f5f5575132b5896517c7215558e55813e5e526, actual payload is 086fb97345f6ca51abbfb579693b3ae43c51710b7e8d6d4395c5db81e125178a
+snapshot-exit=1
+```
+
+结论：快照头的 `payload_hash` 与实际字节不符时被拒绝，且把两个摘要都打印出来，能直接看出是被改过还是读错了代。

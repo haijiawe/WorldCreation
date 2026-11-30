@@ -19,11 +19,11 @@
  */
 import type { ModelDownloadStatus } from './protocol';
 
-/** One failure, already turned into copy plus the backend's stable code. */
+/** 一次失败，已转成文案加上后端的稳定错误码。 */
 export interface ModelDownloadFailure {
-  /** The backend's stable wire code, rendered verbatim. Never a generic word. */
+  /** 后端的稳定线上错误码，原样渲染。绝不用泛泛的词语。 */
   readonly code: string;
-  /** The host's raw message, shown last so the numbers stay checkable. */
+  /** 宿主的原始消息，放在最后显示，让那些数字仍可核对。 */
   readonly detail: string;
   readonly title: string;
   readonly explanation: string;
@@ -40,12 +40,12 @@ interface CatalogEntry {
 }
 
 /**
- * The code used only when the host sent none at all.
+ * 仅在宿主完全没有发送任何错误码时使用的码。
  *
- * Deliberately a real word rather than "failed": a support paste that says
- * `unreported` points at the missing contract between host and panel, while a
+ * 刻意用一个真实的词而不是 “failed”：一份写着
+ * `unreported` 的支持粘贴能指出宿主与面板之间缺失的契约，而一份写着
  * paste that says "下载失败" points nowhere. The panel never invents a code that
- * the backend did not send.
+ * 后端没有发送的码。
  */
 export const UNREPORTED_CODE = 'unreported';
 
@@ -59,15 +59,15 @@ const FALLBACK_COPY: CatalogEntry = {
 };
 
 /**
- * Per-code copy for the model-client vocabulary.
+ * 针对 model-client 词表的逐错误码文案。
  *
- * Keyed by the backend's own names (`invalid_url`, `hash_mismatch`, …), lowercased
- * at lookup so an `ApiError` envelope carrying `INVALID_ARGUMENT` lands on the
- * same entry as a model-client code. It is **not** `Record<ErrorCode, …>` on
- * purpose: these codes are `model-client`'s closed set, not the `ErrorCode` enum
- * from `@worldcreation/contracts`, and that set is not exported to TypeScript —
- * so `Record<ErrorCode, …>` would reject the very codes this panel exists to
- * show, and a missing entry degrades to copy that still prints the raw code
+ * 以后端自己的名称（`invalid_url`、`hash_mismatch`……）为键，查找时转小写，
+ * 使携带 `INVALID_ARGUMENT` 的 `ApiError` 信封落到
+ * 与 model-client 错误码相同的条目上。它**不是** `Record<ErrorCode, …>`，
+ * 这是有意的：这些码是 `model-client` 的封闭集合，而不是
+ * 来自 `@worldcreation/contracts` 的 `ErrorCode` enum，且该集合并未导出到 TypeScript——
+ * 因此 `Record<ErrorCode, …>` 会拒绝这个面板本就是要展示的那些码，
+ * 而缺失条目会降级成仍然印出原始码的文案，
  * rather than to a silent "失败".
  */
 const FAILURE_COPY: Record<string, CatalogEntry> = {
@@ -280,7 +280,7 @@ const FAILURE_COPY: Record<string, CatalogEntry> = {
   },
 };
 
-/** Looks a code up case-insensitively, never returning `undefined`. */
+/** 以大小写不敏感的方式查一个错误码，绝不返回 `undefined`。 */
 function copyFor(code: string): CatalogEntry {
   return FAILURE_COPY[code.toLowerCase()] ?? FALLBACK_COPY;
 }
@@ -296,15 +296,15 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 }
 
 /**
- * Digs a stable code out of whatever the IPC rejected with.
+ * 从 IPC 拒绝时给出的任何东西里挖出一个稳定错误码。
  *
- * Tauri normally rejects with an object (`{ code, message, correlation_id }` for
- * an `ApiError`, or `{ wire_code, message }` when the command passes a fetch
- * failure through), but a stringified JSON payload and a bare `Error` also reach
- * the UI on some transports — `appInfo.toTypedApiError` documents the same three
- * shapes. Both `wire_code` and `code` are accepted so this panel works whichever
- * envelope the lead wires, and anything unrecognisable becomes
- * [`UNREPORTED_CODE`] rather than a word like "failed".
+ * Tauri 通常以一个对象拒绝（`ApiError` 为 `{ code, message, correlation_id }`，
+ * `ApiError`，或命令透传一次 fetch 失败时的 `{ wire_code, message }`），
+ * 但字符串化的 JSON payload 与裸 `Error` 在某些传输方式下也会到达 UI——
+ * `appInfo.toTypedApiError` 记录了同样的三种形态。
+ * `wire_code` 与 `code` 都接受，因此无论 lead 接的是哪种
+ * 信封，这个面板都能工作，而任何无法识别的东西都会变成
+ * [`UNREPORTED_CODE`]，而不是 “failed” 这样的词。
  */
 function readWireFailure(value: unknown): WireFailure {
   if (typeof value === 'string') {
@@ -316,7 +316,7 @@ function readWireFailure(value: unknown): WireFailure {
           return readWireFailure(parsed);
         }
       } catch {
-        // Not JSON after all; fall through to the plain-text handling below.
+        // 终究不是 JSON；落到下面的纯文本处理。
       }
     }
     return {
@@ -350,7 +350,7 @@ function readWireFailure(value: unknown): WireFailure {
   };
 }
 
-/** Turns any rejection into code + copy. Matched as a value, never as a substring. */
+/** 把任何拒绝转成错误码 + 文案。按值匹配，绝不按子串匹配。 */
 export function explainModelFailure(value: unknown): ModelDownloadFailure {
   const wire = readWireFailure(value);
   const entry = copyFor(wire.code);
@@ -366,9 +366,9 @@ export function explainModelFailure(value: unknown): ModelDownloadFailure {
 }
 
 /**
- * A failed *status* (as opposed to a rejected call) carries the code in its own
- * fields. Both roads lead to the same copy, so the panel cannot show a
- * well-explained rejection from one path and a bare word from the other.
+ * 失败的*状态*（相对于被拒绝的调用）在自己的字段里携带错误码。
+ * 两条路通向同一份文案，因此面板不会
+ * 从一条路径展示解释清楚的拒绝、从另一条只展示一个光秃秃的词。
  */
 export function failureFromStatus(status: ModelDownloadStatus): ModelDownloadFailure {
   return explainModelFailure({

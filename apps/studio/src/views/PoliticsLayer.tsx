@@ -1,12 +1,12 @@
 /**
- * Politics layer: offices, exams, reviews, corruption, factions, envoys,
- * marriages, treaties, dynasties and successions — eighteen row vectors plus the
- * window they were cut from.
+ * 政治层：官职、考选、考核、腐败、派系、使节、
+ * 婚盟、条约、王朝与继承——十八组行向量，再加上它们截取所用的
+ * 窗口。
  *
- * Presentational only: the container fetches, this renders. Every scalar goes
+ * 只负责呈现：容器取数，这里渲染；每个标量都走 `formatValue`，
  * through `formatValue`, so a field the wire did not carry prints 未测量 rather
- * than a fabricated 0, and every id goes through `IdChip`/`EntityRef`, so an
- * unnamed being shows a compact id instead of an invented name.
+ * 所以 wire 未携带的字段打印 未测量，而不是编造的 0；每个 id 都经 `IdChip`/`EntityRef`，于是
+ * 一个没有名字的 being 显示紧凑 id，而不是编造的名字。
  */
 import type {
   AscensionRow,

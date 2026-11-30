@@ -1,0 +1,8 @@
+surges 7
+{"kind":"information.rumor_surge","place_id":"AIAAAAAAAAAAAAAAAAAAAAAAAH","place_name":"tundra 7","sequence":"8313","subject_id":"AIAAAAAAAAAAAAAAAAAAAAAAAH","summary":"information.rumor_surge by system:55","tick":"1080"}
+{"kind":"information.rumor_surge","place_id":"AIAAAAAAAAAAAAAAAAAAAAAAAG","place_name":"continental_dry 6","sequence":"8312","subject_id":"AIAAAAAAAAAAAAAAAAAAAAAAAG","summary":"information.rumor_surge by system:55","tick":"1080"}
+{"kind":"information.rumor_surge","place_id":"AIAAAAAAAAAAAAAAAAAAAAAAAF","place_name":"mediterranean 5","sequence":"8311","subject_id":"AIAAAAAAAAAAAAAAAAAAAAAAAF","summary":"information.rumor_surge by system:55","tick":"1080"}
+{"kind":"information.rumor_surge","place_id":"AIAAAAAAAAAAAAAAAAAAAAAAAE","place_name":"tropical_savanna 4","sequence":"8310","subject_id":"AIAAAAAAAAAAAAAAAAAAAAAAAE","summary":"information.rumor_surge by system:55","tick":"1080"}
+{"kind":"information.rumor_surge","place_id":"AIAAAAAAAAAAAAAAAAAAAAAAAD","place_name":"tropical_monsoon 3","sequence":"8309","subject_id":"AIAAAAAAAAAAAAAAAAAAAAAAAD","summary":"information.rumor_surge by system:55","tick":"1080"}
+{"kind":"information.rumor_surge","place_id":"AIAAAAAAAAAAAAAAAAAAAAAAAB","place_name":"tropical_rainforest 1","sequence":"8308","subject_id":"AIAAAAAAAAAAAAAAAAAAAAAAAB","summary":"information.rumor_surge by system:55","tick":"1080"}
+{"kind":"information.rumor_surge","place_id":"AIAAAAAAAAAAAAAAAAAAAAAAAC","place_name":"ice_cap 2","sequence":"8151","subject_id":"AIAAAAAAAAAAAAAAAAAAAAAAAC","summary":"information.rumor_surge by system:55","tick":"1056"}

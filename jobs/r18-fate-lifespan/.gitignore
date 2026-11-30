@@ -1,0 +1,3 @@
+# 世界目录是本地复现证据，不入库：13 MB 级、可由 tick 重建。
+world-default/
+world-chunk/

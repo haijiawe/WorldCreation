@@ -1,7 +1,7 @@
 /**
- * Container behaviour: one layer at a time, a visible error that drops the stale
- * table, the current world id on the wire, and a hint (not a broken panel) when
- * no world is selected.
+ * 容器行为：一次只显示一个图层，错误可见并丢弃过期
+ * 表格，线上携带当前世界 id，以及一个提示（而不是坏掉的面板），在
+ * 未选中世界时。
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -51,7 +51,7 @@ describe('LayerViewPanel', () => {
     await waitFor(() => {
       expect(screen.getByTestId('layer-military')).toBeTruthy();
     });
-    // The previous layer must not linger under the new tab label.
+    // 上一图层不得残留到新标签名下。
     expect(screen.queryByTestId('layer-politics')).toBeNull();
     expect(screen.getByTestId('layer-tab-military').getAttribute('aria-selected')).toBe('true');
     expect(screen.getByTestId('layer-tab-politics').getAttribute('aria-selected')).toBe('false');
@@ -61,7 +61,7 @@ describe('LayerViewPanel', () => {
     const calls: LayerViewOptions[] = [];
     const inner = fixtureClient();
     // Record first, then delegate. Spreading over the stub (`{ ...stub, layerView }`)
-    // would let the replaced method win and the recorder would never run.
+    // 会让被替换的方法胜出，而记录器永远不会运行。
     const recording: LayerViewClient = {
       async layerView(options) {
         calls.push(options);
@@ -102,7 +102,7 @@ describe('LayerViewPanel', () => {
     await waitFor(() => {
       expect(screen.getByTestId('layer-view-error')).toBeTruthy();
     });
-    // Nothing from the previous answer may survive: no table, no verdict line.
+    // 上一个答案的任何东西都不得残留：没有表格，没有结论行。
     expect(screen.queryByTestId('layer-politics')).toBeNull();
     expect(screen.queryByTestId('layer-coverage')).toBeNull();
     expect(screen.getByTestId('layer-view-error-code').textContent ?? '').not.toBe('');

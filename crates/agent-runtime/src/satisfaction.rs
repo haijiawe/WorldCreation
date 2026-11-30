@@ -1,70 +1,70 @@
-//! User satisfaction feedback and its windowed statistics: the pure logic for CAP-118
-//! (`用户满意度反馈与统计`, agent side).
+//! 用户满意度反馈及其窗口化统计：CAP-118 的纯逻辑
+//!（`用户满意度反馈与统计`，agent 侧）。
 //!
-//! # What this module is
+//! # 本模块是什么
 //!
-//! A [`SatisfactionEntry`] is one rating a user gave, plus an optional comment and the tick the
-//! caller observed it at. [`SatisfactionLog`] is the bounded store, and
-//! [`SatisfactionLog::stats_in`] is the windowed report over it: `count`, a mean in thousandths of
-//! a rating point, the nearest-rank `p50`/`p90`, the `min`/`max` and a five-bucket histogram.
+//! [`SatisfactionEntry`] 表示用户给出的一次评分，外加可选评论，以及调用方
+//! 观察到该评分时的 tick。[`SatisfactionLog`] 是有界存储，
+//! [`SatisfactionLog::stats_in`] 是覆盖它的窗口化报告：`count`、以千分之一评分点
+//! 为单位的均值、最近秩 `p50`/`p90`、`min`/`max` 以及五桶直方图。
 //!
-//! The old implementation was an HTTP router (`api/routers/satisfaction.ts`): a POST that validated
-//! and stored, a GET that filtered by an `hours` window and averaged. Only the decisions move here.
-//! The request line, the JSON body and the process-lifetime store stay in the caller.
+//! 旧实现是一个 HTTP 路由（`api/routers/satisfaction.ts`）：POST 负责校验并
+//! 存储，GET 按 `hours` 窗口过滤并求平均。只有决策部分迁移到这里。
+//! 请求行、JSON 请求体和进程生命周期内的存储仍留在调用方。
 //!
-//! # The one rule: this module decides, its caller acts
+//! # 唯一规则：本模块负责决策，调用方负责执行
 //!
-//! `agent-runtime` is `io_free` (see `docs/dependency-rules.json`), so nothing here reads a clock,
-//! opens a file, listens on a socket or reads an environment variable. That is the boundary, not a
-//! gap:
+//! `agent-runtime` 是 `io_free` 的（见 `docs/dependency-rules.json`），因此这里不读取时钟、
+//! 不打开文件、不监听套接字、不读取环境变量。这是边界，而非
+//! 缺陷：
 //!
-//! * **Time is a parameter.** An entry carries the [`Tick`] its caller observed; a window is two
-//!   ticks the caller chose. This module never asks what time it is, so a store replayed from the
-//!   same ticks produces the same report forever.
-//! * **Storage is a parameter.** [`SatisfactionLog`] is a plain value the caller owns, keeps for as
-//!   long as it wants and swaps out. There is no global store and no lock.
-//! * **Transport is the caller's job.** Parsing a request, choosing the status code and rendering
-//!   the report belong to `app-api`.
+//! * **时间是参数。** 一条记录携带调用方观察到的 [`Tick`]；窗口是调用方选定的两个
+//!   tick。本模块从不询问现在是什么时间，因此用相同 tick 重放的存储
+//!   会永远产出相同的报告。
+//! * **存储是参数。** [`SatisfactionLog`] 是一个普通值，由调用方拥有、可按需保留
+//!   任意长时间并可替换。没有全局存储，也没有锁。
+//! * **传输是调用方的职责。** 解析请求、选择状态码以及渲染
+//!   报告都属于 `app-api`。
 //!
-//! # Validation is a closed gate
+//! # 校验是一道封闭的门
 //!
-//! Every refusal is one variant of [`SatisfactionErrorCode`] (8 codes), each with a stable
-//! spelling, and the checks run in a frozen order: the rating first (it is the required field), then
-//! the session identifier, then the comment. A caller that sends two problems learns about the
-//! first one only, which is what makes the order observable in a test.
+//! 每一次拒绝都是 [`SatisfactionErrorCode`] 的一个变体（共 8 个码），每个都有稳定的
+//! 拼写，检查按固定顺序执行：先是评分（必填字段），再
+//! 是会话标识符，最后是评论。同时提交两个问题的调用方只会
+//! 知道第一个，这正是让该顺序在测试中可观测的原因。
 //!
-//! Where the old router *coerced* (it clamped a rating into `1..=5` with `Math.max`/`Math.min` and
-//! truncated a comment to 200 characters), this module *refuses*. Silent coercion rewrites what a
-//! user said and makes a bad client look like a good one; a [`SatisfactionErrorCode::RatingOutOfRange`]
-//! or [`SatisfactionErrorCode::FieldTooLong`] tells the caller exactly what to fix.
+//! 旧路由会*强制转换*（用 `Math.max`/`Math.min` 把评分夹到 `1..=5`，并把评论截断到 200
+//! 个字符），而本模块选择*拒绝*。静默强制转换会改写用户所说的内容，
+//! 让坏客户端看起来像好客户端；而 [`SatisfactionErrorCode::RatingOutOfRange`]
+//! 或 [`SatisfactionErrorCode::FieldTooLong`] 会确切告诉调用方该修什么。
 //!
-//! # Bounded storage
+//! # 有界存储
 //!
-//! At most [`MAX_SATISFACTION_ENTRIES`] entries are kept — the same number the old router used
-//! (`SATISFACTION_MAX_ENTRIES = 10_000`). When the store is full, [`SatisfactionLog::record`]
-//! evicts the *oldest inserted* entry and counts it in [`SatisfactionLog::dropped`], so the bound
-//! is on the memory, never on the count of what happened. Eviction is by insertion order, not by
-//! tick order: the store never reorders what it was given.
+//! 最多保留 [`MAX_SATISFACTION_ENTRIES`] 条记录——与旧路由使用的数字相同
+//!（`SATISFACTION_MAX_ENTRIES = 10_000`）。存储已满时，[`SatisfactionLog::record`]
+//! 会淘汰*最早插入*的记录并计入 [`SatisfactionLog::dropped`]，因此界限
+//! 落在内存上，而非"发生了多少事"上。淘汰按插入顺序，而非
+//! tick 顺序：存储从不重排它收到的内容。
 //!
-//! A log read back from bytes cannot evict anything (eviction is an act of recording), so
-//! deserialisation refuses a payload that already breaks the bound instead of quietly shrinking it:
-//! that is [`SatisfactionErrorCode::TooManyEntries`].
+//! 从字节读回的日志无法淘汰任何东西（淘汰是一种记录动作），因此
+//! 反序列化会拒绝已经突破界限的载荷，而不是悄悄把它缩小：
+//! 这就是 [`SatisfactionErrorCode::TooManyEntries`]。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! Statistics are a single pass over the stored entries, accumulated into a fixed
-//! `[u32; RATING_BUCKETS]` histogram. There is no sort, no hash map, no float and no iteration over
-//! anything whose order is unspecified, so two logs with the same entries report identical values —
-//! and the percentiles are defined by nearest rank, not by an interpolating library call.
+//! 统计是对已存记录的一次遍历，累加进一个固定的
+//! `[u32; RATING_BUCKETS]` 直方图。没有排序、没有哈希表、没有浮点数，也不遍历
+//! 任何顺序未指定的东西，因此具有相同记录的两个日志报告相同的值——
+//! 百分位由最近秩定义，而不是由插值的库调用定义。
 //!
-//! # Deliberate gaps (recorded, not hidden)
+//! # 有意留下的空白（已记录，而非隐藏）
 //!
-//! * **No wall clock.** "Last 168 hours" is a caller-side translation from hours to a [`Tick`]
-//!   window; this module only knows ticks.
-//! * **No persistence and no locking.** The store is a value; keeping it, sharing it and writing it
-//!   down are the caller's decisions.
-//! * **No free-text rejection.** A comment is user prose, so it is bounded and checked for control
-//!   characters but not for markup: the crate renders text as text.
+//! * **没有墙钟。**“最近 168 小时”是调用方把小时换算成 [`Tick`]
+//!   窗口；本模块只认识 tick。
+//! * **没有持久化，也没有锁。** 存储是一个值；保留它、共享它以及把它写下来
+//!   都是调用方的决定。
+//! * **不拒绝自由文本。** 评论是用户散文，因此只做长度限制并检查控制字符，
+//!   不检查标记：crate 把文本渲染为文本。
 
 use std::fmt;
 
@@ -73,25 +73,25 @@ use world_domain::Tick;
 
 use crate::importer::{ImportFinding, scan};
 
-/// Most entries one [`SatisfactionLog`] keeps before evicting the oldest.
+/// 一个 [`SatisfactionLog`] 在淘汰最旧记录之前最多保留的条目数。
 pub const MAX_SATISFACTION_ENTRIES: usize = 10_000;
 
-/// Longest session identifier, in bytes.
+/// 会话标识符的最大长度，单位字节。
 pub const MAX_SATISFACTION_SESSION_BYTES: usize = 64;
 
-/// Longest comment kept, in bytes.
+/// 保留评论的最大长度，单位字节。
 pub const MAX_SATISFACTION_COMMENT_BYTES: usize = 200;
 
-/// Lowest accepted rating.
+/// 接受的最低评分。
 pub const RATING_MIN: u8 = 1;
 
-/// Highest accepted rating.
+/// 接受的最高评分。
 pub const RATING_MAX: u8 = 5;
 
-/// How many buckets the histogram has: one per accepted rating.
+/// 直方图有多少个桶：每个可接受评分一个。
 pub const RATING_BUCKETS: usize = 5;
 
-/// Every accepted rating, ascending, so `RATINGS[i]` is the rating `i + 1`.
+/// 每个可接受评分，按升序排列，因此 `RATINGS[i]` 就是评分 `i + 1`。
 const RATINGS: [Rating; RATING_BUCKETS] = [
     Rating(RATING_MIN),
     Rating(2),
@@ -100,27 +100,27 @@ const RATINGS: [Rating; RATING_BUCKETS] = [
     Rating(RATING_MAX),
 ];
 
-/// A validated rating: an integer in `RATING_MIN..=RATING_MAX`.
+/// 一个已校验的评分：取值在 `RATING_MIN..=RATING_MAX` 内的整数。
 ///
-/// There is no unchecked constructor, and deserialisation runs the same check (`try_from`), so
-/// every `Rating` value that exists is in range and the statistics never have to re-check one.
+/// 没有不做检查的构造函数，反序列化也运行同样的检查（`try_from`），因此
+/// 存在的每个 `Rating` 值都在范围内，统计永远无需再检查一个。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "u8", into = "u8")]
 pub struct Rating(u8);
 
 impl Rating {
-    /// The lowest accepted rating.
+    /// 接受的最低评分。
     pub const MIN: Self = Self(RATING_MIN);
 
-    /// The highest accepted rating.
+    /// 接受的最高评分。
     pub const MAX: Self = Self(RATING_MAX);
 
-    /// Validate and wrap a rating.
+    /// 校验并包装一个评分。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`SatisfactionErrorCode::RatingOutOfRange`] when `value` is outside
-    /// `RATING_MIN..=RATING_MAX`.
+    /// 当 `value` 超出 `RATING_MIN..=RATING_MAX` 时，返回
+    /// [`SatisfactionErrorCode::RatingOutOfRange`]。
     pub fn new(value: u8) -> Result<Self, SatisfactionError> {
         if !(RATING_MIN..=RATING_MAX).contains(&value) {
             return Err(SatisfactionError::new(
@@ -131,13 +131,13 @@ impl Rating {
         Ok(Self(value))
     }
 
-    /// The rating as a number.
+    /// 评分对应的数字。
     #[must_use]
     pub const fn get(self) -> u8 {
         self.0
     }
 
-    /// The zero-based histogram bucket this rating falls in.
+    /// 该评分落入的、从零开始的直方图桶。
     #[must_use]
     fn bucket(self) -> usize {
         usize::from(self.0) - usize::from(RATING_MIN)
@@ -158,33 +158,33 @@ impl From<Rating> for u8 {
     }
 }
 
-/// The closed set of satisfaction failures.
+/// 满意度失败的封闭集合。
 ///
-/// Every variant has a stable spelling ([`Self::as_str`]) so a report, an audit filter and a test
-/// assertion can name the same failure, and nothing here is a free-text message.
+/// 每个变体都有稳定的拼写（[`Self::as_str`]），因此报告、审计过滤器和测试
+/// 断言都能指称同一个失败，这里没有任何自由文本消息。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SatisfactionErrorCode {
-    /// The rating was absent. It is the one required field.
+    /// 评分缺失。它是唯一的必填字段。
     MissingRating,
-    /// The rating is outside `RATING_MIN..=RATING_MAX`.
+    /// 评分超出 `RATING_MIN..=RATING_MAX`。
     RatingOutOfRange,
-    /// The session identifier is empty or whitespace.
+    /// 会话标识符为空或只有空白。
     EmptySession,
-    /// A text field is longer than its limit.
+    /// 某个文本字段超过其长度限制。
     FieldTooLong,
-    /// A text field carries a control character or a bidi override.
+    /// 某个文本字段携带控制字符或双向覆盖符。
     ControlCharacter,
-    /// A text field carries active markup or a suspicious URI shape.
+    /// 某个文本字段携带活动标记或可疑的 URI 形态。
     ForbiddenMarkup,
-    /// A statistics window ends before it starts.
+    /// 统计窗口的结束早于开始。
     BackwardsWindow,
-    /// A stored log holds more than [`MAX_SATISFACTION_ENTRIES`] entries.
+    /// 已存储的日志包含超过 [`MAX_SATISFACTION_ENTRIES`] 条记录。
     TooManyEntries,
 }
 
 impl SatisfactionErrorCode {
-    /// Every variant, in declaration order.
+    /// 每个变体，按声明顺序。
     pub const ALL: [Self; 8] = [
         Self::MissingRating,
         Self::RatingOutOfRange,
@@ -196,7 +196,7 @@ impl SatisfactionErrorCode {
         Self::TooManyEntries,
     ];
 
-    /// The stable lowercase name stored in reports and shown in the UI.
+    /// 存入报告并展示在 UI 中的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -218,10 +218,10 @@ impl fmt::Display for SatisfactionErrorCode {
     }
 }
 
-/// One satisfaction failure: a closed code and a bounded detail.
+/// 一次满意度失败：一个封闭的错误码和一个有界的细节。
 ///
-/// The detail names the field and the count — never the offending payload. Echoing a comment into
-/// an error message is how a validation report becomes a copy of user text in a log file.
+/// 细节只指明字段和计数——绝不包含出错的载荷。把评论回显进
+/// 错误消息，就是让校验报告变成用户文本在日志文件里的副本的原因。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SatisfactionError {
     code: SatisfactionErrorCode,
@@ -229,10 +229,10 @@ pub struct SatisfactionError {
 }
 
 impl SatisfactionError {
-    /// Longest detail kept, in bytes.
+    /// 保留细节的最大长度，单位字节。
     pub const MAX_DETAIL_BYTES: usize = 160;
 
-    /// Build an error, truncating the detail on a character boundary.
+    /// 构造一个错误，在字符边界处截断细节。
     #[must_use]
     pub fn new(code: SatisfactionErrorCode, detail: impl Into<String>) -> Self {
         let detail = detail.into();
@@ -251,13 +251,13 @@ impl SatisfactionError {
         Self { code, detail }
     }
 
-    /// The code.
+    /// 错误码。
     #[must_use]
     pub const fn code(&self) -> SatisfactionErrorCode {
         self.code
     }
 
-    /// The detail.
+    /// 细节。
     #[must_use]
     pub fn detail(&self) -> &str {
         &self.detail
@@ -272,10 +272,10 @@ impl fmt::Display for SatisfactionError {
 
 impl std::error::Error for SatisfactionError {}
 
-/// Validate one free-text field against its byte limit and the crate's hard import findings.
+/// 依据字节上限与 crate 的硬性导入检查结果校验一个自由文本字段。
 ///
-/// `allow_blank` separates a field that carries meaning (a session id) from one that may be empty
-/// (a comment nobody wrote).
+/// `allow_blank` 用以区分承载含义的字段（会话 id）和允许为空的字段
+///（没人写的评论）。
 fn check_text(
     place: &str,
     text: &str,
@@ -312,12 +312,12 @@ fn check_text(
     Ok(())
 }
 
-/// One recorded rating.
+/// 一条已记录的评分。
 ///
-/// Fields are private because the invariants are the point: a value that exists has a rating in
-/// range and text that fits its bounds, so the store and the report never re-validate.
-/// Deserialisation goes through the same checks (`try_from`), so a hand-edited payload that breaks
-/// a bound is refused rather than stored.
+/// 字段是私有的，因为不变量才是重点：一个存在的值其评分必在范围内、
+/// 文本必符合其界限，因此存储和报告永远无需再校验。
+/// 反序列化经过同样的检查（`try_from`），因此手工编辑过、破坏
+/// 界限的载荷会被拒绝，而不是存储。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "SatisfactionEntryWire")]
 pub struct SatisfactionEntry {
@@ -328,18 +328,18 @@ pub struct SatisfactionEntry {
 }
 
 impl SatisfactionEntry {
-    /// Validate and build one entry.
+    /// 校验并构建一条记录。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// The checks run in a frozen order and stop at the first failure:
+    /// 检查按固定顺序执行，并在第一个失败处停止：
     ///
-    /// 1. the rating — [`SatisfactionErrorCode::MissingRating`] when `rating` is `None`, then
-    ///    [`SatisfactionErrorCode::RatingOutOfRange`];
-    /// 2. the session id — [`SatisfactionErrorCode::EmptySession`],
-    ///    [`SatisfactionErrorCode::FieldTooLong`], [`SatisfactionErrorCode::ControlCharacter`] or
-    ///    [`SatisfactionErrorCode::ForbiddenMarkup`];
-    /// 3. the comment, with the same three text codes but empty allowed.
+    /// 1. 评分——`rating` 为 `None` 时返回 [`SatisfactionErrorCode::MissingRating`]，随后是
+    ///    [`SatisfactionErrorCode::RatingOutOfRange`]；
+    /// 2. 会话 id——[`SatisfactionErrorCode::EmptySession`]、
+    ///    [`SatisfactionErrorCode::FieldTooLong`]、[`SatisfactionErrorCode::ControlCharacter`] 或
+    ///    [`SatisfactionErrorCode::ForbiddenMarkup`]；
+    /// 3. 评论，使用同样的三个文本错误码，但允许为空。
     pub fn new(
         tick: Tick,
         session: impl Into<String>,
@@ -365,37 +365,37 @@ impl SatisfactionEntry {
         })
     }
 
-    /// The tick the caller observed this rating at.
+    /// 调用方观察到该评分时的 tick。
     #[must_use]
     pub const fn tick(&self) -> Tick {
         self.tick
     }
 
-    /// The session identifier the rating came from.
+    /// 该评分来自的会话标识符。
     #[must_use]
     pub fn session(&self) -> &str {
         &self.session
     }
 
-    /// The rating.
+    /// 评分。
     #[must_use]
     pub const fn rating(&self) -> Rating {
         self.rating
     }
 
-    /// The comment, which may be empty.
+    /// 评论，可能为空。
     #[must_use]
     pub fn comment(&self) -> &str {
         &self.comment
     }
 }
 
-/// Validate a session identifier.
+/// 校验一个会话标识符。
 fn ensure_session(session: &str) -> Result<(), SatisfactionError> {
     check_text("session", session, MAX_SATISFACTION_SESSION_BYTES, false)
 }
 
-/// The persisted shape of [`SatisfactionEntry`], re-validated on the way in.
+/// [`SatisfactionEntry`] 的持久化形态，读入时会重新校验。
 #[derive(Deserialize)]
 struct SatisfactionEntryWire {
     tick: Tick,
@@ -412,10 +412,10 @@ impl TryFrom<SatisfactionEntryWire> for SatisfactionEntry {
     }
 }
 
-/// A half-open tick window: `from <= tick < to`.
+/// 一个半开 tick 窗口：`from <= tick < to`。
 ///
-/// Half-open matches the rest of the crate (a capability grant, an approval) and makes adjacent
-/// windows tile without double counting an entry that sits exactly on the boundary.
+/// 半开与 crate 其余部分（能力授予、审批）一致，并让相邻
+/// 窗口无缝拼接，不会重复计入正好落在边界上的记录。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SatisfactionWindow {
     from: Tick,
@@ -423,12 +423,12 @@ pub struct SatisfactionWindow {
 }
 
 impl SatisfactionWindow {
-    /// Build a window.
+    /// 构建一个窗口。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`SatisfactionErrorCode::BackwardsWindow`] when `to` is before `from`. An empty window
-    /// (`from == to`) is legal and reports zero entries.
+    /// 当 `to` 早于 `from` 时返回 [`SatisfactionErrorCode::BackwardsWindow`]。空窗口
+    ///（`from == to`）是合法的，报告零条记录。
     pub fn new(from: Tick, to: Tick) -> Result<Self, SatisfactionError> {
         if to < from {
             return Err(SatisfactionError::new(
@@ -443,64 +443,64 @@ impl SatisfactionWindow {
         Ok(Self { from, to })
     }
 
-    /// The inclusive start.
+    /// 含端起点。
     #[must_use]
     pub const fn from(&self) -> Tick {
         self.from
     }
 
-    /// The exclusive end.
+    /// 排端终点。
     #[must_use]
     pub const fn to(&self) -> Tick {
         self.to
     }
 
-    /// Whether `tick` falls in `from <= tick < to`.
+    /// `tick` 是否落在 `from <= tick < to` 内。
     #[must_use]
     pub fn contains(&self, tick: Tick) -> bool {
         self.from <= tick && tick < self.to
     }
 
-    /// Whether the window covers no tick at all.
+    /// 窗口是否根本不覆盖任何 tick。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.from == self.to
     }
 
-    /// How many ticks the window spans.
+    /// 窗口跨越多少个 tick。
     #[must_use]
     pub fn span(&self) -> u64 {
         self.to.get().saturating_sub(self.from.get())
     }
 }
 
-/// The report for one window.
+/// 一个窗口的报告。
 ///
-/// An empty window reports `count == 0`, `mean_milli_rating == 0`, `None` percentiles and an
-/// all-zero histogram — the same shape the old router sent (`{count: 0, avg_rating: 0}`), widened
-/// with the distribution so a caller does not have to recompute it.
+/// 空窗口报告 `count == 0`、`mean_milli_rating == 0`、百分位为 `None` 以及
+/// 全零直方图——与旧路由发送的形态（`{count: 0, avg_rating: 0}`）相同，只是用
+/// 分布做了扩展，以便调用方无需自行重算。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SatisfactionStats {
-    /// How many entries fell in the window.
+    /// 有多少条记录落在该窗口内。
     pub count: u32,
-    /// The mean rating in thousandths of a point: `3500` is `3.5`.
+    /// 以千分之一评分点为单位的平均评分：`3500` 即 `3.5`。
     ///
-    /// Integer division, so the value is truncated towards zero and never a float.
+    /// 使用整数除法，因此该值向零截断，绝非浮点数。
     pub mean_milli_rating: u32,
-    /// The nearest-rank 50th percentile, or `None` when the window is empty.
+    /// 最近秩 50 分位，窗口为空时为 `None`。
     pub p50: Option<Rating>,
-    /// The nearest-rank 90th percentile, or `None` when the window is empty.
+    /// 最近秩 90 分位，窗口为空时为 `None`。
     pub p90: Option<Rating>,
-    /// The lowest rating in the window, or `None` when the window is empty.
+    /// 窗口内的最低评分，窗口为空时为 `None`。
     pub min: Option<Rating>,
-    /// The highest rating in the window, or `None` when the window is empty.
+    /// 窗口内的最高评分，窗口为空时为 `None`。
     pub max: Option<Rating>,
-    /// How many entries carried each rating, indexed by `rating - RATING_MIN`.
+    /// 各评分分别有多少条记录，按 `rating - RATING_MIN` 索引。
     pub histogram: [u32; RATING_BUCKETS],
 }
 
 impl SatisfactionStats {
-    /// The report for a window that held nothing.
+    /// 空无一物的窗口的报告。
     #[must_use]
     pub const fn empty() -> Self {
         Self {
@@ -514,7 +514,7 @@ impl SatisfactionStats {
         }
     }
 
-    /// Whether the window held nothing.
+    /// 窗口是否空无一物。
     #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.count == 0
@@ -527,7 +527,7 @@ impl Default for SatisfactionStats {
     }
 }
 
-/// The nearest rank for a percentile: `ceil(percentile * count / 100)`, clamped into `1..=count`.
+/// 某个百分位的最近秩：`ceil(percentile * count / 100)`，夹取到 `1..=count`。
 fn nearest_rank(count: u32, percentile: u32) -> u32 {
     let scaled = u64::from(percentile) * u64::from(count);
     let rank = scaled.div_ceil(100);
@@ -535,7 +535,7 @@ fn nearest_rank(count: u32, percentile: u32) -> u32 {
     u32::try_from(bounded).unwrap_or(count)
 }
 
-/// The rating at a percentile of `histogram`, whose buckets already sum to `count`.
+/// `histogram` 在某百分位处的评分，其各桶已合计为 `count`。
 fn percentile_of(histogram: &[u32; RATING_BUCKETS], count: u32, percentile: u32) -> Rating {
     let rank = nearest_rank(count, percentile);
     let mut seen: u32 = 0;
@@ -548,11 +548,11 @@ fn percentile_of(histogram: &[u32; RATING_BUCKETS], count: u32, percentile: u32)
     Rating::MAX
 }
 
-/// The bounded store of every rating a caller recorded.
+/// 调用方记录的每一次评分的有界存储。
 ///
-/// A plain value: the caller owns it, decides how long it lives and can swap it out. Recording past
-/// [`MAX_SATISFACTION_ENTRIES`] evicts, so the memory is bounded and the count of evictions is
-/// visible in [`Self::dropped`] rather than lost.
+/// 一个普通值：由调用方拥有、决定其存活多久并可替换。记录超过
+/// [`MAX_SATISFACTION_ENTRIES`] 时会淘汰，因此内存有界，淘汰次数
+/// 在 [`Self::dropped`] 中可见，而非丢失。
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "SatisfactionLogWire")]
 pub struct SatisfactionLog {
@@ -561,7 +561,7 @@ pub struct SatisfactionLog {
 }
 
 impl SatisfactionLog {
-    /// An empty store.
+    /// 一个空存储。
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -570,13 +570,12 @@ impl SatisfactionLog {
         }
     }
 
-    /// Validate and record one submission, in the frozen check order of
-    /// [`SatisfactionEntry::new`].
+    /// 按 [`SatisfactionEntry::new`] 的固定检查顺序校验并记录一次提交。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// Any [`SatisfactionError`] from [`SatisfactionEntry::new`]; a refused submission leaves the
-    /// store untouched.
+    /// [`SatisfactionEntry::new`] 产生的任意 [`SatisfactionError`]；被拒绝的提交
+    /// 会让存储保持原样。
     pub fn submit(
         &mut self,
         tick: Tick,
@@ -589,10 +588,10 @@ impl SatisfactionLog {
         Ok(())
     }
 
-    /// Store an already-validated entry, evicting the oldest when the store is full.
+    /// 存储一条已校验的记录，存储满时淘汰最旧的记录。
     ///
-    /// Eviction is by insertion order: the store never reorders what it was handed, so an entry
-    /// that arrives with a tick older than its neighbours still leaves in the order it arrived.
+    /// 淘汰按插入顺序：存储从不重排它收到的内容，因此一条到达时 tick
+    /// 比邻居更旧的记录，仍按它到达的顺序离开。
     pub fn record(&mut self, entry: SatisfactionEntry) {
         if self.entries.len() >= MAX_SATISFACTION_ENTRIES {
             self.entries.remove(0);
@@ -601,40 +600,40 @@ impl SatisfactionLog {
         self.entries.push(entry);
     }
 
-    /// Every stored entry, oldest insertion first.
+    /// 每条已存记录，最早插入的在前。
     #[must_use]
     pub fn entries(&self) -> &[SatisfactionEntry] {
         &self.entries
     }
 
-    /// How many entries are stored.
+    /// 存储了多少条记录。
     #[must_use]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
-    /// Whether nothing is stored.
+    /// 是否什么都没存储。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
-    /// How many entries were evicted to stay inside the bound.
+    /// 为保持在界限内而淘汰了多少条记录。
     #[must_use]
     pub const fn dropped(&self) -> u64 {
         self.dropped
     }
 
-    /// The most recently stored entry.
+    /// 最近存储的一条记录。
     #[must_use]
     pub fn last(&self) -> Option<&SatisfactionEntry> {
         self.entries.last()
     }
 
-    /// Report over one tick window.
+    /// 对一个 tick 窗口生成报告。
     ///
-    /// One pass over the stored entries, accumulated into a fixed histogram: no sort, no hash map,
-    /// no float. The cost is linear in the stored entries (at most [`MAX_SATISFACTION_ENTRIES`]).
+    /// 对已存记录的一次遍历，累加进一个固定直方图：没有排序、没有哈希表、
+    /// 没有浮点数。开销与已存记录数成线性（最多 [`MAX_SATISFACTION_ENTRIES`]）。
     #[must_use]
     pub fn stats_in(&self, window: SatisfactionWindow) -> SatisfactionStats {
         let mut histogram = [0u32; RATING_BUCKETS];
@@ -667,7 +666,7 @@ impl SatisfactionLog {
     }
 }
 
-/// The persisted shape of [`SatisfactionLog`], re-validated on the way in.
+/// [`SatisfactionLog`] 的持久化形态，读入时会重新校验。
 #[derive(Deserialize)]
 struct SatisfactionLogWire {
     entries: Vec<SatisfactionEntry>,

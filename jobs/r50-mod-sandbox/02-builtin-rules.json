@@ -1,0 +1,5 @@
+{
+  "exit": 0,
+  "stdout": "{\"action\":\"rules\",\"capabilities\":\"content,rules\",\"dataset_version\":\"1\",\"format_version\":\"2\",\"kind\":\"content\",\"needs_migration\":\"false\",\"overridden_fields\":[{\"field\":\"hunger_per_tick_bp\",\"origin\":\"harsh\"}],\"pack_dir\":\"E:/GitHub/我的项目/WorldCreation-main/assets/content\",\"rules_digest\":\"fe9869fb71d838dd8dc26c1ff2da4563\",\"ruleset_ids\":[\"standard\",\"harsh\"],\"status\":\"ok\"}",
+  "stderr": ""
+}

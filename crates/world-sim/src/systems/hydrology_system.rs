@@ -14,10 +14,16 @@
 //! # 雨从哪来
 //!
 //! 从这一系统自己的随机流来：`RngScope::stream(行星, Purpose::Hydrology)`，键里带世界
-//! 种子、系统 id、行星、tick 与 purpose。所以同一世界重放必然同一天下雨，别的系统也拿不到
-//! 这条流（`docs/05-domain-runtime-contracts.md` §5.1）。雨量是**设计默认**情景，不是
-//! 任何流域的实测雨量——这一条与 `world-hydro` 的 `CALIBRATION.md` 口径一致：本仓只有
-//! 产流系数 0.735 一个实测数，其余全是设计默认。
+//! 种子、系统 id、天气块与行星。R11c2 起，湿/干仍是每 256 天一块的二态 Markov 链，
+//! 但初始湿日概率与湿→湿 / 干→湿转移按**月份**取自 Alptal（`rain_climatology`）；
+//! 湿润日雨量不再均匀，而是按真实湿润日的 1 mm 直方图计数抽样，P99 与 160 mm 桶都进来。
+//! 所以同一世界重放必然同一天下雨，别的系统也拿不到这条流
+//! （`docs/05-domain-runtime-contracts.md` §5.1）。
+//!
+//! R11c2 把湿干转移与强度分布按 Alptal 月度表 / 直方图生成；R11c3 再把干段
+//! 达到 15 天后的“转湿风险”交给实测 hazard，允许 36 天长旱尾出现。
+//! 这仍是**统计对齐**，不是逐日回放；块长 256 天、给定 `(world_seed, planet, day)`
+//! 仍可单独重算某一天。
 //!
 //! # 只写变化了的格
 //!
@@ -40,6 +46,12 @@ use crate::change::{ChangeSet, EventDraft, Mutation};
 use crate::error::SystemError;
 use crate::system::{RngScope, System, SystemContext};
 
+use super::rain_climatology::{
+    DRY_RUN_HAZARD_PER_MILLE, DRY_RUN_TAIL_END, DRY_RUN_TAIL_START, MONTH_DRY_TO_WET_PER_MILLE,
+    MONTH_INITIAL_WET_PER_MILLE, MONTH_WET_TO_WET_PER_MILLE, RAIN_HISTOGRAM_MM,
+    RAIN_HISTOGRAM_TOTAL,
+};
+
 /// 水文系统的标识符（R4 追加，接在 50 之后）。
 pub const SYSTEM_ID: SystemId = SystemId::new(51);
 
@@ -52,14 +64,31 @@ pub const CADENCE: Cadence = match Cadence::every(RUN_EVERY_TICKS) {
     Err(_) => Cadence::EVERY_TICK,
 };
 
-/// 一天下雨的概率，千分之一：350 = 35%。**设计默认**，不是该流域的降水频率统计。
-pub const RAIN_CHANCE_PER_MILLE: u32 = 350;
+/// 湿润日雨量上限（微米）：160 mm。
+///
+/// 来源：Alptal 48 年湿润日最大 160.356 mm，直方图最高桶取 160 mm。这里保留一个显式
+/// 上限，是为了让 `rain_on` 的边界测试与快照解释有一个整数天花板；不再用 21 mm 均匀
+/// 模型的上限冒充真实尾部。
+pub const MAX_DAILY_RAIN_UM: i64 = 160_000;
 
-/// 概率的分母，与 `RAIN_CHANCE_PER_MILLE` 同一把尺子。
+/// 湿润日雨量上限的整毫米值：160 mm。
+pub const MAX_DAILY_RAIN_MM: i64 = MAX_DAILY_RAIN_UM / 1_000;
+
+/// 天气分块长度（世界日）：每块从初始湿日重新起链，块内由 Markov 链推进。
+///
+/// 选 256 天不是实测值：真实最大连旱是 36 天，256 天足够覆盖它；块边界重置的概率是
+/// 1/256 天，对 48 年尺度的统计影响很小。它换来的是「不把天气状态写进快照」——
+/// 给定 `(world_seed, planet, day)` 仍可单独重算某一天，`worldctl explain` 不需要新状态。
+pub const WEATHER_BLOCK_DAYS: u64 = 256;
+
+/// 概率的分母：月度初始概率与转移概率都用千分比。
 pub const RAIN_CHANCE_DENOMINATOR: u32 = 1_000;
 
-/// 一个雨天最多下多少微米（40 mm）。**设计默认**情景，不是重现期暴雨。
-pub const MAX_DAILY_RAIN_UM: i64 = 40_000;
+/// 公历月长，用来把 `day % days_per_year` 映射到月份。
+const MONTH_LENGTHS: [u64; 12] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+/// 世界时钟没有给出年长时的兜底：地球 365 天。
+const DAYS_PER_YEAR_DEFAULT: u16 = 365;
 
 /// 静态描述。
 ///
@@ -173,8 +202,20 @@ impl System for HydrologySystem {
         // 供水账（R6）：产流 → 取水 → 供水/缺口。日门与土壤水共用同一处
         // `crate::nature::is_day_start`，所以同一天里两段账不会脱节。
         let sites = site_demands(cx.state);
-        let ledger = crate::water::advance_day(&cx.state.water, &runoff_ml_day, &sites)
+        let mut ledger = crate::water::advance_day(&cx.state.water, &runoff_ml_day, &sites)
             .map_err(|error| water_failure("推进一天的取水与供水", error))?;
+        // R46：文明层调水在单块水账之后、报缺之前。调完再报缺，缺口才是「调完还差多少」。
+        let plan = crate::civil_water::plan_transfers(&ledger.water);
+        if !plan.is_empty() {
+            ledger.water = crate::civil_water::apply_transfers(ledger.water, &plan);
+            ledger.shortage_sites = ledger
+                .water
+                .sites
+                .values()
+                .filter(|site| site.shortfall_ml_day > 0)
+                .count();
+            emit_transfers(cx, out, &plan)?;
+        }
         emit_shortages(cx, out, &ledger)?;
         out.push(Mutation::SetWaterDay {
             value: ledger.water,
@@ -220,6 +261,52 @@ fn emit_shortages(
         });
     }
     let _ = cx;
+    Ok(())
+}
+
+/// 把这一天的调水计划发成 `water.transfer` 事件（每对一条，R46）。
+///
+/// 主体取受水块里 id 最小的站点：块本身不是 `EntityId`，而调水这件事的受益方是受水站点。
+/// `caused_by` 留 `None`，与 `water.shortage` 同口径——调水是规则裁决，不是某条事件引起。
+fn emit_transfers(
+    cx: &SystemContext<'_>,
+    out: &mut ChangeSet,
+    plan: &crate::civil_water::TransferPlan,
+) -> Result<(), SystemError> {
+    let kind = world_domain::KindId::new(crate::civil_water::EVENT_KIND_WATER_TRANSFER).map_err(
+        |source| SystemError::InvalidChange {
+            system: SYSTEM_ID,
+            detail: source.to_string(),
+        },
+    )?;
+    for transfer in &plan.transfers {
+        let subject = cx
+            .state
+            .water
+            .sites
+            .iter()
+            .find(|(_, site)| site.subcatchment == transfer.to)
+            .map(|(id, _)| *id);
+        let Some(subject) = subject else {
+            continue;
+        };
+        out.push(Mutation::AppendEvent {
+            draft: EventDraft::new(
+                kind.clone(),
+                world_domain::EventActor::System(SYSTEM_ID),
+                subject,
+            )
+            .with_payload(world_domain::Payload::new(
+                crate::civil_water::encode_water_transfer(
+                    transfer.from,
+                    transfer.to,
+                    transfer.volume_ml,
+                    transfer.loss_ml,
+                    plan.unserved_ml,
+                ),
+            )),
+        });
+    }
     Ok(())
 }
 
@@ -291,6 +378,8 @@ fn site_demands(
         }
         let entry = site_demand(state, &mut demands, being.location);
         entry.demand_ml = entry.demand_ml.saturating_add(per_capita);
+        // R46：生活用水单独记一笔，作为文明层调水的上限。
+        entry.domestic_demand_ml = entry.domestic_demand_ml.saturating_add(per_capita);
     }
     for parcel in state.material.parcels.values() {
         if !irrigable(parcel.kind) {
@@ -314,6 +403,7 @@ fn site_demand<'a>(
         .or_insert_with(|| crate::water::SiteDemand {
             subcatchment: subcatchment_of(state, location),
             demand_ml: 0,
+            domestic_demand_ml: 0,
         })
 }
 
@@ -339,57 +429,178 @@ fn irrigable(kind: crate::material::ParcelKind) -> bool {
 
 /// 今天这个行星下多少雨（微米）。
 ///
-/// 两次抽取共用一条流：先问「下不下」，再在雨天里抽雨量。**抽取顺序是契约的一部分**
-/// ——换顺序就是换天气，所以在中间插第三次抽取等于改了每个世界的气候史。
+/// 每天都从天气块的起点重算到当天，因此同一天只由 `(world_seed, planet, day)` 决定；
+/// `worldctl explain` 与系统自身走同一条路径。块长是 [`WEATHER_BLOCK_DAYS`]，最坏
+/// 每算一天循环 256 次，不新增状态，也不改变快照格式。
 fn daily_rain(
     cx: &SystemContext<'_>,
     planet: world_domain::EntityId,
 ) -> Result<Micrometres, SystemError> {
-    rain_on_planet(cx.state.meta.world_seed, planet, cx.tick)
+    let day = crate::nature::day_index(&cx.state.meta.clock, cx.tick).ok_or_else(|| {
+        SystemError::Failed {
+            system: SYSTEM_ID,
+            detail: "世界时钟的日长为 0，无法定位降雨日".to_string(),
+        }
+    })?;
+    rain_on_planet(
+        cx.state.meta.world_seed,
+        planet,
+        day,
+        cx.state.meta.clock.days_per_year,
+    )
 }
 
 /// 重算某个 tick 上的降雨（微米），**不写任何状态**（R5b）。
 ///
-/// 这是 [`daily_rain`] 的孪生入口：同一个 `RngScope` 键、同一条 `Purpose::Hydrology` 流、
-/// 同样的两次抽取顺序。它存在的原因是 `worldctl explain` 需要「那一天到底下了多少雨」的
-/// 旁证，而语料里没有保存过任何一天的 RNG 输出，只能重抽。
+/// 这是 [`daily_rain`] 的孪生入口：同一个 `RngScope` 键、同一条 `Purpose::Hydrology`
+/// 流、同一个分块 Markov 链。它存在的原因是 `worldctl explain` 需要「那一天到底下了
+/// 多少雨」的旁证，而语料里没有保存过任何一天的 RNG 输出，只能重抽。
 ///
-/// 放在这里而不是放进 CLI，是为了让**键的写法只有一个来源**：将来谁改了抽取顺序，两边一起
-/// 变；写在两个地方就一定会悄悄分叉。
+/// 放在这里而不是放进 CLI，是为了让**键的写法只有一个来源**：将来谁改了抽取顺序，两边
+/// 一起变；写在两个地方就一定会悄悄分叉。
 ///
 /// 返回 `None` 表示这个世界没有主行星，没有雨可算。
 #[must_use]
 pub fn rain_on(state: &crate::state::WorldState, tick: world_domain::Tick) -> Option<Micrometres> {
     let planet = state.physical.primary_planet?;
-    rain_on_planet(state.meta.world_seed, planet, tick).ok()
+    let day = crate::nature::day_index(&state.meta.clock, tick)?;
+    rain_on_planet(
+        state.meta.world_seed,
+        planet,
+        day,
+        state.meta.clock.days_per_year,
+    )
+    .ok()
 }
 
-/// 按（世界种子、行星、tick）重放那一天的雨。
+/// 把世界日映射到 0..=11 的月份。
+///
+/// `days_per_year` 不是 365 时，先把年内日按比例压到 365 天的概念年，再查公历月长；
+/// 这样 360 天或 400 天的世界也能继承同一套地球季节，而不用在快照里多存一份月历。
+/// `days_per_year == 0` 是时钟缺陷；这里按 365 兜底，不让除零把 tick 打断。
+fn month_index(day: u64, days_per_year: u16) -> usize {
+    let year_days = if days_per_year == 0 {
+        u64::from(DAYS_PER_YEAR_DEFAULT)
+    } else {
+        u64::from(days_per_year)
+    };
+    let day_of_year = day % year_days;
+    let scaled = day_of_year * 365 / year_days;
+    let mut end = 0_u64;
+    for (index, length) in MONTH_LENGTHS.iter().enumerate() {
+        end += *length;
+        if scaled < end {
+            return index;
+        }
+    }
+    11
+}
+
+/// 干段已经持续 `dry_run` 天时的转湿概率（千分比）。
+///
+/// 前 14 天沿用月度 `dry_to_wet`，让季节与短干段主导；从第 15 天起改用 Alptal
+/// 实测的连旱风险表，直到真实最长 36 天。这样长旱尾由数据决定，不再靠一个常数
+/// 转移概率碰运气。
+fn dry_to_wet_per_mille(dry_run: u32, month: usize) -> u32 {
+    if (DRY_RUN_TAIL_START..=DRY_RUN_TAIL_END).contains(&dry_run) {
+        DRY_RUN_HAZARD_PER_MILLE[(dry_run - DRY_RUN_TAIL_START) as usize]
+    } else {
+        MONTH_DRY_TO_WET_PER_MILLE[month]
+    }
+}
+
+/// 按 Alptal 湿润日 1 mm 直方图抽一个雨量（毫米）。
+///
+/// 直方图第 `i` 桶代表 `i + 1 mm`，`RAIN_HISTOGRAM_MM` 存的是天数；先抽一个
+/// `0..total` 的计数，再沿桶累计，等价于按真实频数做离散逆 CDF。这样 160 mm 桶的
+/// 概率是 1/9,898，不会被“101 个等权分位点”放大成 1%。
+fn rain_amount_mm(stream: &mut world_rng::RngStream) -> Result<u32, SystemError> {
+    let roll = stream
+        .next_u32_below(RAIN_HISTOGRAM_TOTAL)
+        .map_err(|source| SystemError::Rng {
+            system: SYSTEM_ID,
+            source,
+        })?;
+    let mut cumulative = 0_u32;
+    for (index, count) in RAIN_HISTOGRAM_MM.iter().enumerate() {
+        cumulative = cumulative.saturating_add(*count);
+        if roll < cumulative {
+            return Ok((index as u32) + 1);
+        }
+    }
+    Err(SystemError::Failed {
+        system: SYSTEM_ID,
+        detail: "降雨直方图的累计计数没有覆盖抽到的 roll".to_string(),
+    })
+}
+
+/// 按（世界种子、行星、世界日、年长）重放那一天的雨。
+///
+/// 二态 Markov 链，每 [`WEATHER_BLOCK_DAYS`] 天一块：
+/// * 块首按**当月**初始湿日概率抽状态；
+/// * 块内每天的转移用**前一天所在月**的湿→湿 / 干→湿概率；
+/// * 若当天为湿，再按 Alptal 湿润日 1 mm 直方图抽雨量。
+///
+/// 为了重算第 `offset` 天，必须把块内前 `offset` 天的转移与雨量抽取都走一遍；
+/// 雨量抽取决定随机流的位置，不能跳过。这是「不把天气状态写进快照」的代价。
 fn rain_on_planet(
     world_seed: u64,
     planet: world_domain::EntityId,
-    tick: world_domain::Tick,
+    day: u64,
+    days_per_year: u16,
 ) -> Result<Micrometres, SystemError> {
-    let scope = RngScope::new(world_seed, SYSTEM_ID, tick);
+    let block = day / WEATHER_BLOCK_DAYS;
+    let offset = day % WEATHER_BLOCK_DAYS;
+    let block_start = day - offset;
+    let scope = RngScope::new(world_seed, SYSTEM_ID, world_domain::Tick::new(block));
     let mut stream = scope.stream(planet, Purpose::Hydrology);
-    let roll = stream
+
+    let initial_month = month_index(block_start, days_per_year);
+    let initial = stream
         .next_u32_below(RAIN_CHANCE_DENOMINATOR)
         .map_err(|source| SystemError::Rng {
             system: SYSTEM_ID,
             source,
         })?;
-    if roll >= RAIN_CHANCE_PER_MILLE {
-        return Ok(Micrometres::ZERO);
+    let mut wet = initial < MONTH_INITIAL_WET_PER_MILLE[initial_month];
+    // 块首不知道上一块已经干了几天；把块首的干日当成第 1 天，块内重算时保持可解释。
+    let mut dry_run = if wet { 0 } else { 1 };
+
+    for step in 0..=offset {
+        if step > 0 {
+            let month = month_index(block_start + step - 1, days_per_year);
+            let roll = stream
+                .next_u32_below(RAIN_CHANCE_DENOMINATOR)
+                .map_err(|source| SystemError::Rng {
+                    system: SYSTEM_ID,
+                    source,
+                })?;
+            if wet {
+                wet = roll < MONTH_WET_TO_WET_PER_MILLE[month];
+                if !wet {
+                    dry_run = 1;
+                }
+            } else {
+                wet = roll < dry_to_wet_per_mille(dry_run, month);
+                if wet {
+                    dry_run = 0;
+                } else if dry_run < DRY_RUN_TAIL_END {
+                    dry_run += 1;
+                }
+            }
+        }
+        if wet {
+            let depth_mm = rain_amount_mm(&mut stream)?;
+            if step == offset {
+                return Ok(Micrometres::new(i64::from(depth_mm) * 1_000));
+            }
+        } else if step == offset {
+            return Ok(Micrometres::ZERO);
+        }
     }
-    // 雨天：在 1 … MAX_DAILY_RAIN_UM 里均匀抽一个量。零点走上面那条零雨分支，
-    // 所以「下了但下 0 mm」这种既不算旱也不算涝的状态不会出现。
-    let depth = stream
-        .next_i64_in(1, MAX_DAILY_RAIN_UM + 1)
-        .map_err(|source| SystemError::Rng {
-            system: SYSTEM_ID,
-            source,
-        })?;
-    Ok(Micrometres::new(depth))
+
+    // `0..=offset` 必然包含 `offset`，循环里一定已经返回；此行只是让编译器安心。
+    Ok(Micrometres::ZERO)
 }
 
 /// 把水账的错误翻成系统错误，并带上是哪一段账出的问题。
@@ -872,7 +1083,21 @@ mod tests {
     #[test]
     fn the_water_ledger_carries_the_runoff_the_basin_produced() {
         let state = world();
-        let tick = day_start(1);
+        let planet = state.physical.primary_planet.expect("世界有行星");
+        // R11c2 的日雨有季节与湿干持续，第 1 天不再保证下雨；先找前 60 天里第一个
+        // 真有雨的日子，否则下面的「产流 > 0」断言会在干燥日空转。
+        let tick = (1..=60)
+            .map(day_start)
+            .find(|tick| {
+                let cx = SystemContext {
+                    state: &state,
+                    tick: *tick,
+                    rng: RngScope::new(state.meta.world_seed, SYSTEM_ID, *tick),
+                    events: &[],
+                };
+                daily_rain(&cx, planet).expect("抽取今日雨量").get() > 0
+            })
+            .expect("前 60 天至少有一个雨天");
         let changes = run_at(&state, tick);
 
         // 影子：按系统自己的输入重算一遍逐格收支，再走同一条换算路径汇总。
@@ -882,7 +1107,6 @@ mod tests {
             rng: RngScope::new(state.meta.world_seed, SYSTEM_ID, tick),
             events: &[],
         };
-        let planet = state.physical.primary_planet.expect("世界有行星");
         let rain = daily_rain(&cx, planet).expect("抽取今日雨量");
         let coefficient = RunoffCoefficient::from_ppm(state.hydro.runoff_ppm).expect("系数合法");
         let mut shadow = state.hydro.basin.clone();

@@ -1,46 +1,46 @@
-//! A dependency-free BLAKE3, used by [`trace_hash`](crate::trace_hash).
+//! 一个无依赖的 BLAKE3，供 [`trace_hash`](crate::trace_hash) 使用。
 //!
-//! `jobs/JOB-0011-agent-runtime/contract.md` §4 freezes the trace digest as "blake3 over a
-//! canonical encoding" while §3 freezes this crate's dependency list to `world-domain`,
-//! `model-client`, `serde`, `serde_json` and `thiserror` — the `blake3` crate itself cannot
-//! be added. This module therefore implements the unkeyed BLAKE3 hash function of a byte
-//! string from the published specification, with no dependencies and no `unsafe`.
+//! `jobs/JOB-0011-agent-runtime/contract.md` §4 把 trace 摘要冻结为"对规范编码的
+//! blake3"，而 §3 把本 crate 的依赖清单冻结为 `world-domain`、
+//! `model-client`、`serde`、`serde_json` 和 `thiserror` —— `blake3` crate 本身不能
+//! 加入。因此本模块按已发布的规范实现字节串的无密钥 BLAKE3 哈希函数，
+//! 无依赖、无 `unsafe`。
 //!
-//! Scope, stated so a later slice does not over-trust it:
+//! 范围，写明以免后来的切片过度信任它：
 //!
-//! * only the plain hash mode is implemented (`CHUNK_START`, `CHUNK_END`, `PARENT`, `ROOT`);
-//!   keyed hashing and derive-key mode are not, because nothing in this slice needs them;
-//! * the digest is used as *tamper evidence* for the audit log — it is not a MAC, not a
-//!   signature and not a password hash, and it protects nothing against an attacker who can
-//!   rewrite both the events and the digest;
-//! * known-answer tests below pin the implementation against the official BLAKE3 vectors,
-//!   including multi-chunk inputs, so a refactor that "looks right" fails loudly.
+//! * 只实现普通哈希模式（`CHUNK_START`、`CHUNK_END`、`PARENT`、`ROOT`）；
+//!   带密钥哈希和派生密钥模式没有实现，因为本切片不需要；
+//! * 摘要用作审计日志的*篡改证据* —— 它不是 MAC、不是
+//!   签名、也不是口令哈希，对能同时改写 event 和摘要的攻击者
+//!   什么也保护不了；
+//! * 下面的已知答案测试用官方 BLAKE3 向量锁定实现，
+//!   包括多 chunk 输入，所以"看起来对"的重构会响亮失败。
 //!
-//! If the dependency freeze is ever widened, replacing this module with the `blake3` crate
-//! is a one-line call-site change: [`hash`] has the same semantics as `blake3::hash`.
+//! 若依赖冻结被放宽，用 `blake3` crate 替换本模块
+//! 只是一行调用点改动：[`hash`] 的语义与 `blake3::hash` 相同。
 
-/// Length of the digest in bytes.
+/// 摘要的字节长度。
 const OUT_LEN: usize = 32;
 
-/// Length of one compression block in bytes.
+/// 一个压缩块的字节长度。
 const BLOCK_LEN: usize = 64;
 
-/// Length of one chunk in bytes; a chunk is the unit of the BLAKE3 tree.
+/// 一个 chunk 的字节长度；chunk 是 BLAKE3 树的单位。
 const CHUNK_LEN: usize = 1024;
 
-/// First block of a message is flagged so a zero-length block cannot alias a continuation.
+/// 消息的第一个块被标记，使零长块不会与续块混淆。
 const CHUNK_START: u32 = 1 << 0;
 
-/// Last block of a chunk.
+/// 一个 chunk 的最后一个块。
 const CHUNK_END: u32 = 1 << 1;
 
-/// A parent node of two chaining values.
+/// 两个链值的父节点。
 const PARENT: u32 = 1 << 2;
 
-/// The root node, whose output is the digest itself rather than a chaining value.
+/// 根节点，其输出是摘要本身而不是链值。
 const ROOT: u32 = 1 << 3;
 
-/// The BLAKE3 initialization vector (the same constants as SHA-256).
+/// BLAKE3 初始化向量（与 SHA-256 相同的常量）。
 const IV: [u32; 8] = [
     0x6A09_E667,
     0xBB67_AE85,
@@ -52,22 +52,22 @@ const IV: [u32; 8] = [
     0x5BE0_CD19,
 ];
 
-/// Message word permutation applied between rounds.
+/// 轮间施加的消息字置换。
 const MSG_PERMUTATION: [usize; 16] = [2, 6, 3, 10, 7, 0, 4, 13, 1, 11, 12, 5, 9, 14, 15, 8];
 
-/// Number of rounds in the BLAKE3 compression function.
+/// BLAKE3 压缩函数的轮数。
 const ROUNDS: usize = 7;
 
-/// The 32-byte unkeyed BLAKE3 digest of `input`.
+/// `input` 的 32 字节无密钥 BLAKE3 摘要。
 ///
-/// The tree is built with the reference structure: one chunk for inputs up to 1024 bytes,
-/// otherwise a left subtree of the largest power-of-two number of whole chunks that still
-/// leaves something on the right, recursively.
+/// 树按参考结构构建：不超过 1024 字节的输入用一个 chunk，
+/// 否则左子树取最大的 2 的幂个整 chunk、且右侧仍留
+/// 有内容，递归处理。
 pub(crate) fn hash(input: &[u8]) -> [u8; OUT_LEN] {
     hash_subtree(input, 0).root_hash()
 }
 
-/// A node whose output is either a chaining value (inner node) or the digest (root).
+/// 输出为链值（内部节点）或摘要（根）的节点。
 struct Output {
     input_chaining_value: [u32; 8],
     block_words: [u32; 16],
@@ -77,7 +77,7 @@ struct Output {
 }
 
 impl Output {
-    /// The chaining value an inner node hands to its parent.
+    /// 内部节点交给其父节点的链值。
     fn chaining_value(&self) -> [u32; 8] {
         let words = compress(
             &self.input_chaining_value,
@@ -91,7 +91,7 @@ impl Output {
         out
     }
 
-    /// The 32-byte digest of the root node.
+    /// 根节点的 32 字节摘要。
     fn root_hash(&self) -> [u8; OUT_LEN] {
         let words = compress(
             &self.input_chaining_value,
@@ -108,7 +108,7 @@ impl Output {
     }
 }
 
-/// Hash one subtree of the input, whose first chunk has index `chunk_counter`.
+/// 对输入的某一棵子树求哈希，其首个 chunk 的索引为 `chunk_counter`。
 fn hash_subtree(input: &[u8], chunk_counter: u64) -> Output {
     if input.len() <= CHUNK_LEN {
         return chunk_output(input, chunk_counter);
@@ -130,11 +130,11 @@ fn hash_subtree(input: &[u8], chunk_counter: u64) -> Output {
     }
 }
 
-/// Byte length of the left subtree of an input of `content_len` bytes.
+/// `content_len` 字节输入的左子树字节长度。
 ///
-/// The largest power-of-two number of whole chunks strictly below `content_len`, in bytes:
-/// this keeps the tree balanced and is what makes the digest independent of how the caller
-/// slices its input.
+/// 严格小于 `content_len` 的最大 2 的幂个整 chunk，以字节计：
+/// 这保持树平衡，也正是摘要与调用方如何切分输入
+/// 无关的原因。
 fn left_subtree_len(content_len: usize) -> usize {
     debug_assert!(content_len > CHUNK_LEN);
     let full_chunks = (content_len - 1) / CHUNK_LEN;
@@ -145,7 +145,7 @@ fn left_subtree_len(content_len: usize) -> usize {
     power * CHUNK_LEN
 }
 
-/// The output node of a single chunk (1..=1024 bytes, or zero bytes at the root).
+/// 单个 chunk 的输出节点（1..=1024 字节，或根处的零字节）。
 fn chunk_output(chunk: &[u8], chunk_counter: u64) -> Output {
     debug_assert!(chunk.len() <= CHUNK_LEN);
     let mut chaining_value = IV;
@@ -179,7 +179,7 @@ fn chunk_output(chunk: &[u8], chunk_counter: u64) -> Output {
     unreachable!("a chunk always produces at least one block")
 }
 
-/// Load up to 64 bytes into 16 little-endian words, zero padding the remainder.
+/// 把至多 64 字节装入 16 个小端字，余下补零。
 fn block_words(bytes: &[u8]) -> [u32; 16] {
     debug_assert!(bytes.len() <= BLOCK_LEN);
     let mut words = [0u32; 16];
@@ -196,7 +196,7 @@ fn block_words(bytes: &[u8]) -> [u32; 16] {
     words
 }
 
-/// The BLAKE3 compression function.
+/// BLAKE3 压缩函数。
 fn compress(
     chaining_value: &[u32; 8],
     block: &[u32; 16],
@@ -244,7 +244,7 @@ fn compress(
     output
 }
 
-/// The BLAKE3 quarter-round `G`, in place.
+/// BLAKE3 quarter-round `G`，就地执行。
 fn mix(state: &mut [u32; 16], a: usize, b: usize, c: usize, d: usize, mx: u32, my: u32) {
     state[a] = state[a].wrapping_add(state[b]).wrapping_add(mx);
     state[d] = (state[d] ^ state[a]).rotate_right(16);
@@ -256,7 +256,7 @@ fn mix(state: &mut [u32; 16], a: usize, b: usize, c: usize, d: usize, mx: u32, m
     state[b] = (state[b] ^ state[c]).rotate_right(7);
 }
 
-/// Apply [`MSG_PERMUTATION`] to the message words.
+/// 对消息字施加 [`MSG_PERMUTATION`]。
 fn permute(message: &mut [u32; 16]) {
     let mut permuted = [0u32; 16];
     for (slot, source) in permuted.iter_mut().zip(MSG_PERMUTATION) {
@@ -269,7 +269,7 @@ fn permute(message: &mut [u32; 16]) {
 mod tests {
     use super::*;
 
-    /// Lowercase hexadecimal, so a failing known-answer test prints a diffable digest.
+    /// 小写十六进制，使失败的已知答案测试打印出可 diff 的摘要。
     fn hex(bytes: &[u8]) -> String {
         let mut text = String::with_capacity(bytes.len() * 2);
         for byte in bytes {
@@ -281,7 +281,7 @@ mod tests {
 
     #[test]
     fn known_answers_match_the_official_blake3_vectors() {
-        // (input, blake3 digest), cross-checked against the reference `blake3` crate.
+        // （输入，blake3 摘要），与参考 `blake3` crate 交叉核对。
         let pattern: Vec<u8> = (0..4096u32).map(|index| (index % 251) as u8).collect();
         let vectors: [(&[u8], &str); 7] = [
             (
@@ -344,9 +344,9 @@ mod tests {
 
     #[test]
     fn multi_chunk_tree_covers_every_length_around_chunk_boundaries() {
-        // The tree shape changes at every multiple of the 1024-byte chunk: every length that
-        // straddles a boundary must produce a distinct digest, and every length must be
-        // reproducible across two independent calls.
+        // 树形在每个 1024 字节 chunk 的倍数处变化：每个
+        // 跨越边界的长度都必须产出不同摘要，且每个长度都必须
+        // 在两次独立调用间可复现。
         let data: Vec<u8> = (0..4096u32).map(|index| (index % 251) as u8).collect();
         let mut seen = std::collections::BTreeSet::new();
         for len in [

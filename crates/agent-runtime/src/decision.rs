@@ -1,38 +1,38 @@
-//! The policy verdict and its denial codes.
+//! 策略裁决及其拒绝码。
 //!
-//! [`Decision`] is what the runtime concludes about one proposed call *before* the tool runs;
-//! it is handed back on [`ToolOutcome`](crate::ToolOutcome) so a caller can log "allowed" and
-//! "denied for reason" with the same type. It is an enum rather than a `bool` on purpose: a
-//! denial has to carry why, or the trace entry and the UI both end up reconstructing the
-//! reason from side channels.
+//! [`Decision`] 是运行时在工具运行*之前*对一次拟议调用所得出的结论；
+//! 它经由 [`ToolOutcome`](crate::ToolOutcome) 交回，因此调用方可以用同一类型
+//! 记录“允许”与“因某原因拒绝”。它是一个 enum 而非 `bool` 是刻意的：
+//! 拒绝必须携带原因，否则 trace 条目与 UI 都只能从侧信道
+//! 重建理由。
 //!
-//! [`DenyCode`] is the closed, frozen set from contract §4. Seven variants, no more, no fewer;
-//! tests pin the count and the spelling so a later refactor cannot quietly retire one.
+//! [`DenyCode`] 是契约 §4 的封闭、冻结集合。七个变体，不多不少；
+//! 测试钉住数量与拼写，好让日后的重构无法悄悄退掉一个。
 
 use core::fmt;
 
-/// What the runtime decided about a proposed tool call.
+/// 运行时对一次拟议工具调用所作的决定。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Decision {
-    /// Every gate passed and the call may run.
+    /// 所有门禁都通过，调用可以运行。
     Allow,
-    /// A gate refused the call. The tool was not invoked.
+    /// 某道门禁拒绝了调用。工具未被调用。
     Deny {
-        /// Which gate refused, in the closed vocabulary of [`DenyCode`].
+        /// 哪道门禁拒绝，用 [`DenyCode`] 的封闭词表。
         code: DenyCode,
-        /// Why, in words meant for an operator reading the trace.
+        /// 原因，写给阅读 trace 的操作者的文字。
         reason: String,
     },
 }
 
 impl Decision {
-    /// The permissive verdict.
+    /// 放行的裁决。
     #[must_use]
     pub const fn allow() -> Self {
         Self::Allow
     }
 
-    /// A denial with a code and a reason.
+    /// 带拒绝码与原因的拒绝。
     #[must_use]
     pub fn deny(code: DenyCode, reason: impl Into<String>) -> Self {
         Self::Deny {
@@ -41,13 +41,13 @@ impl Decision {
         }
     }
 
-    /// Whether the call may run.
+    /// 调用是否可以运行。
     #[must_use]
     pub const fn is_allowed(&self) -> bool {
         matches!(self, Self::Allow)
     }
 
-    /// The denial code, when denied.
+    /// 被拒绝时的拒绝码。
     #[must_use]
     pub const fn code(&self) -> Option<DenyCode> {
         match self {
@@ -56,7 +56,7 @@ impl Decision {
         }
     }
 
-    /// The denial reason, when denied.
+    /// 被拒绝时的拒绝原因。
     #[must_use]
     pub fn reason(&self) -> Option<&str> {
         match self {
@@ -75,29 +75,29 @@ impl fmt::Display for Decision {
     }
 }
 
-/// Why a call was refused. The frozen vocabulary from contract §4.
+/// 一次调用为何被拒。契约 §4 的冻结词表。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DenyCode {
-    /// No tool with that name is registered. The name came from the agent and is untrusted.
+    /// 没有以该名字注册的工具。该名字来自 agent，不可信。
     UnknownTool,
-    /// A world-writing call arrived without a currently valid approval.
+    /// 一次写世界的调用到达时没有当前有效的批准。
     NotApproved,
-    /// The tool is not in the allowlist, or the session is unknown or closed.
+    /// 该工具不在 allowlist 中，或会话未知或已关闭。
     AclDenied,
-    /// The session's call or write budget is spent.
+    /// 该会话的调用或写入预算已用尽。
     BudgetExceeded,
-    /// The arguments are not valid JSON, or do not satisfy the tool's JSON Schema.
+    /// 参数不是合法 JSON，或不满足工具的 JSON Schema。
     SchemaInvalid,
-    /// The arguments contain an over-long string or exceed the nesting depth limit.
+    /// 参数中包含过长的字符串，或超过嵌套深度限制。
     UntrustedInput,
-    /// The tool writes the world and the ACL does not permit world writes at all.
+    /// 该工具写世界，而 ACL 根本不允许世界写入。
     WorldWriteForbidden,
 }
 
 impl DenyCode {
-    /// Every variant, in the order of contract §4.
+    /// 每个变体，按契约 §4 的顺序。
     ///
-    /// Kept as data so tests can assert the set is exactly seven and that no two share a
+    /// 保持为数据，好让测试断言集合恰好是七个、且没有两个共享
     /// spelling.
     pub const ALL: [Self; 7] = [
         Self::UnknownTool,
@@ -109,10 +109,10 @@ impl DenyCode {
         Self::WorldWriteForbidden,
     ];
 
-    /// The stable lowercase name used in trace details and diagnostics.
+    /// 用于 trace 详情与诊断的稳定小写名。
     ///
-    /// This string is part of the audit format: changing it changes every trace hash that
-    /// contains a denial, so it is treated as frozen.
+    /// 这个字符串是审计格式的一部分：改动它就会改动每一个
+    /// 包含拒绝的 trace 哈希，因此它被视为冻结。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -154,9 +154,9 @@ mod tests {
 
     #[test]
     fn an_added_or_removed_variant_breaks_this_exhaustive_match() {
-        // Deliberately exhaustive and without a wildcard arm: this is the compile-time half of
+        // 刻意穷举且没有通配分支：这是编译期的那一半，
         // "`DenyCode` 不许少变体". Adding a variant fails to compile here, and the length
-        // assertion above fails at run time.
+        // 上面的断言在运行期失败。
         fn name(code: DenyCode) -> &'static str {
             match code {
                 DenyCode::UnknownTool => "unknown_tool",

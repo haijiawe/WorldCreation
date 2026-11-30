@@ -1,16 +1,14 @@
-//! Logical time and monotonic counters (`docs/05-domain-runtime-contracts.md` §2.2).
+//! 逻辑时间与单调计数器（`docs/05-domain-runtime-contracts.md` §2.2）。
 //!
-//! All time that crosses a boundary is a [`Tick`]. The wall clock may decide *how many*
-//! ticks to run, but it never becomes world time and never enters a decision.
+//! 凡是跨边界的时间都是 [`Tick`]。墙钟可以决定要运行*多少*个 tick，但它永远不会成为世界时间，也不会参与任何决策。
 
 use core::fmt;
 
 use crate::DomainError;
 
-/// Integer logical time. One tick is the smallest advance of the simulation.
+/// 整数逻辑时间。一个 tick 是模拟的最小推进单位。
 ///
-/// Ticks only move forward. There is no catch-up path that skips ticks to follow the
-/// wall clock: a slow simulation reports backpressure and falls behind.
+/// tick 只会前进。不存在为了追赶墙钟而跳过 tick 的路径：模拟过慢时只会上报背压并落后。
 #[derive(
     Debug,
     Clone,
@@ -28,29 +26,28 @@ use crate::DomainError;
 pub struct Tick(u64);
 
 impl Tick {
-    /// The first tick of a world.
+    /// 世界的第一个 tick。
     pub const ZERO: Self = Self(0);
 
-    /// The last representable tick.
+    /// 可表示的最后一个 tick。
     pub const MAX: Self = Self(u64::MAX);
 
-    /// Wrap a raw tick number.
+    /// 包装一个原始的 tick 数值。
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
-    /// The raw tick number.
+    /// 原始 tick 数值。
     pub const fn get(self) -> u64 {
         self.0
     }
 
-    /// The next tick.
+    /// 下一个 tick。
     ///
     /// # Panics
     ///
-    /// Panics at [`Tick::MAX`]. Use [`Self::checked_next`] on paths where exhaustion is
-    /// a recoverable error; the panic exists to make an unrepresentable tick loud
-    /// instead of silently wrapping.
+    /// 在 [`Tick::MAX`] 处会 panic。在耗尽属于可恢复错误的路径上请使用 [`Self::checked_next`]；
+    /// 此处保留 panic 是为了让无法表示的 tick 显式报错，而不是静默回绕。
     #[must_use]
     pub const fn next(self) -> Self {
         match self.0.checked_add(1) {
@@ -59,7 +56,7 @@ impl Tick {
         }
     }
 
-    /// The next tick, or `None` at [`Tick::MAX`].
+    /// 下一个 tick；在 [`Tick::MAX`] 处为 `None`。
     pub const fn checked_next(self) -> Option<Self> {
         match self.0.checked_add(1) {
             Some(next) => Some(Self(next)),
@@ -67,7 +64,7 @@ impl Tick {
         }
     }
 
-    /// Advance by `delta` ticks, or `None` on overflow.
+    /// 前进 `delta` 个 tick；溢出时返回 `None`。
     pub const fn checked_add(self, delta: u64) -> Option<Self> {
         match self.0.checked_add(delta) {
             Some(sum) => Some(Self(sum)),
@@ -82,10 +79,9 @@ impl fmt::Display for Tick {
     }
 }
 
-/// Monotonic world revision, incremented once per successful commit.
+/// 世界修订号，单调递增，每次成功提交增加一次。
 ///
-/// The revision is the concurrency token of a world: a command names the revision it
-/// expects, and a commit that would move the revision backwards is rejected.
+/// 修订号是世界的并发令牌：命令声明它期望的修订号，任何会让修订号回退的提交都会被拒绝。
 #[derive(
     Debug,
     Clone,
@@ -103,24 +99,23 @@ impl fmt::Display for Tick {
 pub struct Revision(u64);
 
 impl Revision {
-    /// The revision of a world before its first commit.
+    /// 世界首次提交之前的修订号。
     pub const ZERO: Self = Self(0);
 
-    /// The last representable revision.
+    /// 可表示的最后一个修订号。
     pub const MAX: Self = Self(u64::MAX);
 
-    /// Wrap a raw revision number. Used on the snapshot load path, where the number is
-    /// data rather than a promise about the future.
+    /// 包装一个原始修订号。用于快照加载路径——在那里这个数字只是数据，而不是对未来的承诺。
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
-    /// The raw revision number.
+    /// 原始修订号。
     pub const fn get(self) -> u64 {
         self.0
     }
 
-    /// The next revision, or `None` at [`Revision::MAX`].
+    /// 下一个修订号；在 [`Revision::MAX`] 处为 `None`。
     pub const fn checked_next(self) -> Option<Self> {
         match self.0.checked_add(1) {
             Some(next) => Some(Self(next)),
@@ -128,13 +123,12 @@ impl Revision {
         }
     }
 
-    /// Move forward to `target`.
+    /// 前进到 `target`。
     ///
     /// # Errors
     ///
-    /// Returns [`DomainError::RevisionRegression`] when `target` is not greater than the
-    /// current revision, including when it equals it: a commit always advances the
-    /// revision by exactly one.
+    /// 当 `target` 不大于当前修订号（包括相等的情况）时返回 [`DomainError::RevisionRegression`]：
+    /// 每次提交总是恰好让修订号增加一。
     pub fn advance_to(self, target: Self) -> Result<Self, DomainError> {
         if target.0 <= self.0 {
             return Err(DomainError::RevisionRegression {
@@ -152,10 +146,9 @@ impl fmt::Display for Revision {
     }
 }
 
-/// Identifier of a registered simulation system (`docs/05` §4.1).
+/// 已注册模拟系统的标识符（`docs/05` §4.1）。
 ///
-/// Registration assigns these once; the mapping from id to system is part of the frozen
-/// system registry and never depends on discovery or registration order.
+/// 注册时一次性分配；id 到系统的映射属于冻结的系统注册表，永不依赖发现顺序或注册顺序。
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
 )]
@@ -163,18 +156,18 @@ impl fmt::Display for Revision {
 pub struct SystemId(u16);
 
 impl SystemId {
-    /// The first system id.
+    /// 第一个系统 id。
     pub const ZERO: Self = Self(0);
 
-    /// The last representable system id.
+    /// 可表示的最后一个系统 id。
     pub const MAX: Self = Self(u16::MAX);
 
-    /// Wrap a raw system id.
+    /// 包装一个原始系统 id。
     pub const fn new(value: u16) -> Self {
         Self(value)
     }
 
-    /// The raw system id.
+    /// 原始系统 id。
     pub const fn get(self) -> u16 {
         self.0
     }

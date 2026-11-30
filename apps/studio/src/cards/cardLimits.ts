@@ -1,24 +1,24 @@
 /**
- * The five card-draft limits, and the one validator that enforces them.
+ * 五条卡草稿上限，以及唯一执行它们的校验器。
  *
- * Why this module exists: before the edit form, the five numbers lived in `client.ts` and were
- * re-typed in `CardCreateForm.tsx` as `maxLength={128}` — two homes for one number, and only one
- * of them mirrored the Rust constant. A second *form* (the edit form, which forges a new card from
- * an old one) would have made that a third home, and the two forms could then disagree about what
- * "too long" means. Everything that needs a limit now reads it from here:
+ * 本模块为何存在：在编辑表单出现之前，这五个数字住在 `client.ts`，并在
+ * `CardCreateForm.tsx` 中以 `maxLength={128}` 被重新敲了一遍——一个数字两处安家，而且只有一
+ * 处与 Rust 常量保持一致。第二个 *表单*（编辑表单，从旧卡锻造新卡）
+ * 会让它变成第三处，两个表单随后就可能对
+ * “太长”的含义产生分歧。现在所有需要上限的东西都从这里读取：
  *
- *   * `client.ts` refuses an over-limit draft before the wire, with the same messages it always
+ *   * `client.ts` 在上线前拒绝超限草稿，所用消息与它一贯的相同
  *     emitted (`REASON_CARD_*` names included, so an existing log line still matches);
- *   * both forms derive their `maxLength`, their byte counter and their tag hint from the table.
+ *   * 两个表单都从该表推导其 `maxLength`、字节计数器与标签提示。
  *
- * The numbers mirror `crates/app-api/src/export/cards/mod.rs:103-118`. They are **byte** limits
- * because the host counts `String::len()`, and this project is Chinese-first: a character count
- * would accept a name the host refuses (43 CJK characters is 129 bytes — see
- * `CardCreateForm.test.tsx`'s "counts name length in UTF-8 bytes" arm).
+ * 这些数字镜像 `crates/app-api/src/export/cards/mod.rs:103-118`。它们是 **字节** 上限，
+ * 因为宿主统计 `String::len()`，而本项目是中文优先的：按字符计数
+ * 会接受一个宿主拒绝的名字（43 个中日韩字符是 129 字节——见
+ * `CardCreateForm.test.tsx` 的“counts name length in UTF-8 bytes”用例）。
  *
- * What is deliberately *not* here: the `created_by` vocabulary and the `being_id` format. Those are
- * enumerated by `errors.ts` and the decoder respectively, and the draft only ever carries two of
- * the three provenance words (`manual` / `ai`; `values` is derived by the world, never submitted).
+ * 刻意 *不* 放在这里的东西：`created_by` 词表与 `being_id` 格式。它们分别由
+ * `errors.ts` 与解码器枚举，而草稿只携带三种来源词中的
+ * 两个（`manual` / `ai`；`values` 由世界推导，从不提交）。
  */
 import type { CharacterCardDraft } from './client';
 
@@ -33,32 +33,32 @@ export const MAX_TAGS = 16;
 /** `app_api::export::cards::MAX_TAG_BYTES`. */
 export const MAX_TAG_BYTES = 32;
 
-/** The four draft fields that carry a limit. `being_id` and `created_by` are enumerations. */
+/** 带上限的四个草稿字段。`being_id` 和 `created_by` 属于枚举。 */
 export type CardDraftField = 'name' | 'epithet' | 'description' | 'tags';
 
 /**
- * One field's limit, in the three units a form needs.
+ * 一个字段的上限，用表单需要的三种单位表示。
  *
- * `maxBytes` is the host's rule. `maxChars` is the `maxLength` attribute, which counts UTF-16 code
- * units: for UTF-8 text a string's character count is never larger than its byte count, so a
- * character cap equal to the byte limit is a *safe* loose bound that still stops absurd input —
- * the byte check remains the gate. `maxEntries` exists only for the tag list.
+ * `maxBytes` 是宿主规则。`maxChars` 是 `maxLength` 属性，它统计 UTF-16 码
+ * 元：对 UTF-8 文本，字符串的字符数永不大于其字节数，因此
+ * 字符上限等于字节上限是一种 *安全* 的宽松界，仍能拦住荒谬输入——
+ * 字节检查仍然是闸门。`maxEntries` 只对标签列表存在。
  */
 export interface CardFieldLimit {
   readonly field: CardDraftField;
-  /** The Chinese field name, used in the form labels. */
+  /** 该字段的中文名，供表单标签使用。 */
   readonly label: string;
-  /** UTF-8 byte ceiling for one value of this field, or `null` for the tag list. */
+  /** 该字段单个值的 UTF-8 字节上限；标签列表为 `null`。 */
   readonly maxBytes: number | null;
-  /** `maxLength` for the input, or `null` when the field has no single-value cap. */
+  /** 输入框的 `maxLength`；该字段没有单值上限时为 `null`。 */
   readonly maxChars: number | null;
-  /** Entry ceiling for a list field, or `null` for a text field. */
+  /** 列表字段的条目上限；文本字段为 `null`。 */
   readonly maxEntries: number | null;
-  /** The Rust constant the host refuses with, so a message can be matched to `mod.rs`. */
+  /** 宿主拒绝时用的 Rust 常量，便于把消息对回 `mod.rs`。 */
   readonly reasonTooLong: string;
 }
 
-/** The table. Both forms read limits from here; nothing else may spell them. */
+/** 限值表。两种表单都从这里读取上限，别处不得再写一遍。 */
 export const CARD_FIELD_LIMITS: Readonly<Record<CardDraftField, CardFieldLimit>> = {
   name: {
     field: 'name',
@@ -76,9 +76,9 @@ export const CARD_FIELD_LIMITS: Readonly<Record<CardDraftField, CardFieldLimit>>
     maxEntries: null,
     reasonTooLong: 'REASON_CARD_EPITHET_TOO_LONG',
   },
-  // No `maxChars` on the description on purpose: the field was uncapped before this batch, and
-  // adding a character cap here would silently refuse text the current form accepts. The byte
-  // check is the rule; the counter below shows it.
+  // 描述上刻意没有 `maxChars`：本批次之前该字段无上限，
+  // 在这里加字符上限会静默拒绝当前表单接受的文本。字节
+  // 检查才是规则；下面的计数器展示它。
   description: {
     field: 'description',
     label: '正文',
@@ -97,35 +97,35 @@ export const CARD_FIELD_LIMITS: Readonly<Record<CardDraftField, CardFieldLimit>>
   },
 };
 
-/** One limit by field. Exists so a component reads a field's rule without importing the table. */
+/** 按字段取一条上限。存在是为了让组件不必导入整张表就能读到某字段的规则。 */
 export function cardFieldLimit(field: CardDraftField): CardFieldLimit {
   return CARD_FIELD_LIMITS[field];
 }
 
-/** The tag field's human hint, built from the constants so it cannot drift from them. */
+/** 标签字段的提示文案，由常量拼出，因此不会与常量脱节。 */
 export const TAG_LIMIT_HINT = `逗号分隔，最多 ${MAX_TAGS} 个，每个不超过 ${MAX_TAG_BYTES} 字节`;
 
 /**
- * Byte length in UTF-8, which is what the Rust side counts.
+ * UTF-8 的字节长度，这正是 Rust 侧所统计的。
  *
- * `String::len()` is bytes, so a page that counted characters would accept a name the host
- * refuses the moment it contains CJK — and this project is Chinese-first, so that is the common
- * case rather than the edge case.
+ * `String::len()` 就是字节，因此按字符计数的页面会接受一个宿主
+ * 一旦含中日韩字符就拒绝的名字——而本项目中文优先，所以那是常见
+ * 情形而非边缘情形。
  */
 export function utf8Length(text: string): number {
   return new TextEncoder().encode(text).length;
 }
 
-/** One reason a draft would be refused, in the order the host checks it. */
+/** 草稿会被拒绝的一条理由，按宿主检查的顺序排列。 */
 export interface CardDraftProblem {
   readonly field: CardDraftField;
-  /** The frozen reason word the host puts in `details.reason` (`card-name-too-long`, …). */
+  /** 宿主放进 `details.reason` 的冻结理由词（`card-name-too-long` 等）。 */
   readonly reason: string;
-  /** The message this module has always produced, kept verbatim for log-to-UI matching. */
+  /** 本模块一贯产出的消息，为日志到 UI 的匹配而原样保留。 */
   readonly message: string;
 }
 
-/** The part of a draft this module validates (all of it except the two enumerations). */
+/** 本模块校验的那部分草稿（除两个枚举字段外的全部）。 */
 export interface DraftCandidate {
   readonly name: string;
   readonly epithet?: string;
@@ -134,14 +134,14 @@ export interface DraftCandidate {
 }
 
 /**
- * Every way a draft breaks a limit, in the host's check order, as data.
+ * 草稿违反某条上限的所有方式，按宿主检查顺序，作为数据。
  *
- * Returning a list rather than throwing keeps this module free of the transport's error classes
- * (`client.ts` owns those) and lets a caller show more than the first refusal. `buildDraft` in
- * `client.ts` throws the first entry, which preserves its old one-message behaviour exactly.
+ * 返回列表而非抛出异常，使本模块不沾染传输层的错误类
+ * （那些归 `client.ts` 所有），并让调用方展示不止第一条拒绝。`client.ts` 中的
+ * `buildDraft` 抛出第一条，这恰好保留了它原先的单消息行为。
  *
- * An empty `name` is checked before its length because that is the host's order: a 0-byte name is
- * `REASON_CARD_NAME_EMPTY`, not `TOO_LONG`.
+ * `name` 为空先于其长度被检查，因为那是宿主的顺序：0 字节的名字是
+ * `REASON_CARD_NAME_EMPTY`，而不是 `TOO_LONG`。
  */
 export function draftProblems(draft: DraftCandidate): readonly CardDraftProblem[] {
   const problems: CardDraftProblem[] = [];
@@ -220,22 +220,22 @@ export function draftProblems(draft: DraftCandidate): readonly CardDraftProblem[
 }
 
 /**
- * True when every field of a submitted draft equals the card it was forged from.
+ * 当提交草稿的每个字段都等于它由之锻造的卡时为真。
  *
  * The edit form uses this to answer the question the user actually has after pressing "写入新卡":
- * the host reports `created: false` and the same `card_id`, which is not a failure but *is* the
+ * 宿主报告 `created: false` 与同一个 `card_id`，这不是失败，但 *确实* 是
  * fact that no second card exists. Saying "已写入" there would claim a write that did not happen.
- * It is also checked before the submit, so the form can warn instead of spending a round trip on a
- * draft the content-addressed id already knows. The tag list is compared as a list because the host
- * compares the document, not the field text.
+ * 它也在提交前被检查，因此表单可以发出警告，而不是为一个
+ * 内容寻址 id 已知的草稿花掉一次往返。标签列表按列表比较，因为宿主
+ * 比较的是文档，而非字段文本。
  *
- * The compared set is exactly the framed field list of
- * `crates/app-api/src/export/cards/schema.rs:516-536` — name, epithet, description, the tag count
- * and each tag, a `being_id` presence flag plus its value, and `created_by`. The last two are easy
- * to miss and were nearly missed here: they are not "content" to a reader, but they *are* hashed, so
- * switching provenance or binding on an otherwise identical card yields a different id and a real
- * second card. Leaving them out would make this helper claim "unchanged" about a draft that the host
- * will store beside the original.
+ * 被比较的集合恰是
+ * `crates/app-api/src/export/cards/schema.rs:516-536` 的带定界字段列表——名字、称号、描述、标签数量
+ * 与每个标签、`being_id` 存在标志及其值，以及 `created_by`。最后两个容易
+ * 遗漏，在这里也差点被漏掉：它们对读者不是“内容”，但它们 *确实* 参与哈希，因此
+ * 在其余方面完全相同的卡上切换来源或绑定会得到不同的 id 和一
+ * 张真正的新卡。漏掉它们会让本辅助函数对一份宿主
+ * 会与原卡并存的草稿声称“未改动”。
  */
 export function sameDraftContent(
   card: {
@@ -243,7 +243,7 @@ export function sameDraftContent(
     readonly epithet: string | null;
     readonly description: string;
     readonly tags: readonly string[];
-    /** `null` and "absent" are the same absence; the host hashes a presence flag, not a sentinel. */
+    /** `null` 与"缺失"是同一种缺失；宿主哈希的是存在标志，不是哨兵值。 */
     readonly being_id: string | null;
     readonly created_by: string;
   },

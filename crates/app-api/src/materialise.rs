@@ -1,63 +1,63 @@
-//! From a generated [`WorldOutput`] to a live [`WorldState`], and the identity in between.
+//! 从生成的 [`WorldOutput`] 到可运行的 [`WorldState`]，以及两者之间的身份。
 //!
-//! `world-gen` produces a *description* of a world (climate zones, a species roster, a
-//! civilisation); `world-sim` simulates a *state*. This module is the bridge, and it lives
-//! here — in the composition root the desktop app already depends on — rather than in a
-//! developer tool, so that "make me a world from this seed" is a library call: a shell-out
-//! to `worldctl` is no longer needed to create a world.
+//! `world-gen` 产出一个世界的*描述*（气候带、物种名册、一个文明）；`world-sim` 模拟的是*状态*。
+//! 本模块就是这座桥，而且放在这里——放在桌面应用本就依赖的组合根里——而不是放进某个开发工具，
+//! 这样「用这颗种子给我造一个世界」就成了一次库调用：创建一个世界不再需要 shell 出去调
+//! `worldctl`。
 //!
-//! The mapping is deliberately boring: every decision below is a pure function of the
-//! generated output, so `generate` + `materialise` twice with the same seed produces the same
-//! `state_hash`, which is what contract §5.4 rule 2 demands.
+//! 这套映射是刻意无趣的：下面每一个决策都是生成输出的纯函数，所以用同一颗种子跑两遍
+//! `generate` + `materialise` 会得到同一个 `state_hash`，这正是契约 §5.4 第 2 条要求的。
 //!
-//! # The mapping, and why each part of it exists
+//! # 这套映射，以及每一块为什么存在
 //!
-//! * **world id** — the first 16 bytes of `blake3(postcard(WorldOutput))`. Deriving it from
-//!   content (rather than a counter or a random draw) makes the id reproducible from the
-//!   seed alone and makes the golden digest and the live world share one root of trust.
-//! * **regions** — one per climate zone, in zone order, with the zone's climate code
-//!   ([`ClimateKind::ALL`] position, the documented `0..=14` code) and a food capacity derived
-//!   from the zone's annual precipitation.
-//! * **locations** — [`LOCATIONS_PER_REGION`] per region, each starting with a full food
-//!   stock and a small regeneration rate, so the resource system has something to do.
-//! * **species** — one [`SpeciesRecord`] per generator-drawn species, so the ecology count and
-//!   the record list agree.
-//! * **beings** — [`BEINGS_PER_LOCATION`] per location, only when the biosphere has life.
-//!   Hunger and energy are staggered so that some beings move and some do not, which is what
-//!   makes a `tick` run exercise more than one system.
+//! * **世界 id** —— `blake3(postcard(WorldOutput))` 的前 16 字节。从内容派生它（而不是用计数器
+//!   或随机抽取）使得 id 只凭种子就可复现，也让金样摘要与运行时世界共享同一个信任根。
+//! * **regions** —— 每个气候带一个，按带顺序排列，带上该带的气候码
+//!   （[`ClimateKind::ALL`] 中的位置，即文档化的 `0..=14` 码）以及一份由该带年降水量派生的
+//!   食物容量。
+//! * **locations** —— 每个区域 [`LOCATIONS_PER_REGION`] 个，每个都以满仓食物存量与一个很小的
+//!   再生速率开局，好让资源系统有活可干。
+//! * **species** —— 生成器抽出的每个物种对应一条 [`SpeciesRecord`]，好让生态计数与记录列表
+//!   保持一致。
+//! * **beings** —— 每个地点 [`BEINGS_PER_LOCATION`] 个，仅当生物圈有生命时才创建。饥饿与能量
+//!   是错开的，使得有些居民会移动、有些不会，这正是让一次 `tick` 运行能操练不止一个系统的
+//!   原因。
 //!
-//! Nothing here reads the clock, the environment or a random source: two runs of the same
-//! seed produce byte-identical state.
+//! 这里不读时钟、不读环境、也不读随机源：同一颗种子跑两遍产生逐字节相同的状态。
 //!
-//! # How failures are reported
+//! # 失败如何上报
 //!
-//! The ten [`ErrorCode`] variants are a frozen closed set, so the distinctions this module
-//! needs ride in `details.reason` instead (the convention [`crate::layer_view`] set). Caller
-//! mistakes — an archetype name outside [`Archetype::ALL`], a seed the generator refuses, a
-//! generation run that fails — are [`ErrorCode::InvalidArgument`]; failures that mean the
-//! *world* could not be encoded or identified are [`ErrorCode::Internal`], because no input
-//! a caller can send would avoid them.
+//! 十个 [`ErrorCode`] 变体是一个冻结的封闭集合，所以本模块需要的区分改放在
+//! `details.reason` 里（[`crate::layer_view`] 定下的惯例）。调用方的错误——[`Archetype::ALL`]
+//! 之外的 archetype 名、生成器拒绝的种子、失败的生成运行——都是 [`ErrorCode::InvalidArgument`]；
+//! 而意味着*世界*无法被编码或识别的失败是 [`ErrorCode::Internal`]，因为调用方能发来的任何输入
+//! 都躲不开它们。
 //!
-//! Every fallible entry point takes the caller's `correlation_id`, which the returned
-//! [`ApiError`] carries verbatim. A caller with no request of its own to attribute the call
-//! to can pass [`UNBOUND_CORRELATION_ID`].
+//! 每个可失败的入口都接收调用方的 `correlation_id`，返回的 [`ApiError`] 会原样携带它。若调用方
+//! 没有属于自己的请求可供归属，可以传 [`UNBOUND_CORRELATION_ID`]。
 //!
-//! # What this module does not do
+//! # 本模块不做什么
 //!
-//! It does not populate the world with a scenario's beings and it does not build a system
-//! registry: those are policies of whoever is about to simulate, not of materialisation. The
-//! census tool keeps its own `populate` and `registry_with_layers` for exactly that reason.
+//! 它不用某个场景的居民来填充世界，也不构建系统注册表：那些是即将进行仿真的那一方的策略，
+//! 而非物化的职责。census 工具保留它自己的 `populate` 与 `registry_with_layers`，正是出于这个
+//! 原因。
+
+use std::collections::BTreeSet;
 
 use world_content::{ContentOrigin, ContentPack, RulesSection, RulesetTemplate};
 use world_domain::{BasisPoints, EntityId, EntityKind, Grams, Money, Revision, Tick, WorldId};
 use world_gen::layers::climate::{ClimateKind, ClimateZone};
 use world_gen::{Archetype, Fixed, WorldGenInput, WorldOutput, WorldRecipe, WorldSeed};
+use world_sim::aging;
+use world_sim::birth;
 use world_sim::rules::WorldRules;
 use world_sim::state::{
-    Being, BreedDef, CONTENT_ORIGIN_BUILTIN, CONTENT_ORIGIN_USER, Catalog, CropDef, GoodDef,
+    Being, BreedDef, CONTENT_ORIGIN_BUILTIN, CONTENT_ORIGIN_USER, Catalog, City, CropDef, GoodDef,
     Location, Region, SpeciesRecord, WorkDef, WorldState, default_clock,
 };
 use world_sim::state::{GoodId, Recipe, RecipeId};
+use world_sim::system::RngScope;
+use world_sim::systems::aging_system::SYSTEM_ID as AGING_SYSTEM_ID;
 
 use crate::error::{ApiError, ErrorCode};
 
@@ -67,40 +67,90 @@ use crate::error::{ApiError, ErrorCode};
 /// 它的量级只要能撑起「买饭 → 税与工钱 → 再买饭」的循环即可，不影响任何物质读数。
 pub const GENESIS_PURSE: i64 = 1_000;
 
-/// Stable `details.reason` for an archetype name outside [`Archetype::ALL`].
+/// 当 archetype 名落在 [`Archetype::ALL`] 之外时的稳定 `details.reason`。
 pub const REASON_UNKNOWN_ARCHETYPE: &str = "unknown-archetype";
 
-/// Stable `details.reason` for a seed the generator refuses (it accepts `1..`, not `0`).
+/// 当生成器拒绝某个种子时的稳定 `details.reason`（它接受 `1..`，不接受 `0`）。
 pub const REASON_UNUSABLE_SEED: &str = "unusable-seed";
 
-/// Stable `details.reason` for a generation run that failed.
+/// 当一次生成运行失败时的稳定 `details.reason`。
 pub const REASON_GENERATION_FAILED: &str = "generation-failed";
 
-/// Stable `details.reason` for a generated world that could not be encoded for its digest.
+/// 当生成的世界无法为计算摘要而编码时的稳定 `details.reason`。
 pub const REASON_UNENCODABLE_WORLD: &str = "unencodable-world";
 
-/// Stable `details.reason` for a content pack this build cannot read.
+/// 当本构建无法读取某个内容包时的稳定 `details.reason`。
 pub const REASON_CONTENT_UNAVAILABLE: &str = "content-unavailable";
 
-/// Stable `details.reason` for a content pack whose hash is not a 32-byte hex string.
+/// 当某个内容包的哈希不是 32 字节十六进制字符串时的稳定 `details.reason`。
 pub const REASON_CONTENT_HASH_MALFORMED: &str = "content-hash-malformed";
 
-/// Stable `details.reason` for an entity id that could not be minted.
+/// 当某个实体 id 无法铸造时的稳定 `details.reason`。
 pub const REASON_ENTITY_ID_EXHAUSTED: &str = "entity-id-exhausted";
 
-/// Stable `details.reason` for a ruleset id the content pack does not define（JOB-0121）.
+/// 当内容包未定义某个 ruleset id 时的稳定 `details.reason`（JOB-0121）。
 pub const REASON_UNKNOWN_RULESET: &str = "unknown-ruleset";
 
-/// The `correlation_id` used when the caller has no request to attribute the call to.
+/// 当开局既有居民的出生台账无法生成时使用的稳定 `details.reason`（R19）。
+pub const REASON_FOUNDER_BIRTH: &str = "founder-birth";
+
+/// 当调用方没有可归属的请求时所使用的 `correlation_id`。
 pub const UNBOUND_CORRELATION_ID: &str = "materialise";
 
-/// Locations created per climate zone. Two gives the movement system a choice to make.
+/// 每个气候带创建的地点数量。两个让移动系统有得选。
 pub const LOCATIONS_PER_REGION: usize = 2;
 
-/// Beings created per location. Two is enough for the contact system to have pairs.
+/// 每个地点创建的居民数量。两个足以让接触系统凑成对；不传 [`StartPopulation`] 时的默认值。
 pub const BEINGS_PER_LOCATION: usize = 2;
 
-/// Every archetype name the generator accepts, comma separated (for diagnostics).
+/// 默认世界的开局总人数：14 个地点 × 2 人（R19 基线）。
+///
+/// 显式传 `--region` 但没传 `--beings` 时也用它，避免“选了地区却得到 0 人”的歧义。
+pub const DEFAULT_START_BEINGS: u32 = 28;
+
+/// 可配置开局人口的硬上限。
+///
+/// 这是防止一次误调用把内存打爆的护栏，不是世界引擎的人口上限。100,000 人已经远超
+/// 当前默认 14 个地点的承载；真要在单次 `materialise` 里造更多人，应当另立分批/流式入口。
+pub const MAX_START_BEINGS: u32 = 100_000;
+
+/// 开局人口的稳定 `details.reason`（R20）。
+pub const REASON_START_POPULATION: &str = "start-population";
+
+/// 第一世界的开局人口参数（R20）。
+///
+/// 它不是“外来人口名单”，也不是“逐人八字清单”：用户只选总人数与 Region，年龄、性别、
+/// 出生时刻与四柱由 [`aging::initial_life`] / [`birth::founder_record`] 自动生成。
+/// `regions` 为空表示使用全部 Region；非空时按 [`Region::name`] 精确匹配。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StartPopulation {
+    /// 开局总人数，必须落在 `1..=MAX_START_BEINGS`。
+    pub total: u32,
+    /// 选中的 Region 名；空表示全部。
+    pub regions: Vec<String>,
+}
+
+impl StartPopulation {
+    /// 全部 Region、指定总人数。
+    #[must_use]
+    pub fn everywhere(total: u32) -> Self {
+        Self {
+            total,
+            regions: Vec::new(),
+        }
+    }
+
+    /// 指定 Region、指定总人数。
+    #[must_use]
+    pub fn in_regions(total: u32, regions: impl IntoIterator<Item = String>) -> Self {
+        Self {
+            total,
+            regions: regions.into_iter().collect(),
+        }
+    }
+}
+
+/// 生成器接受的每一个 archetype 名，逗号分隔（用于诊断）。
 #[must_use]
 pub fn legal_archetypes() -> String {
     Archetype::ALL
@@ -110,16 +160,15 @@ pub fn legal_archetypes() -> String {
         .join(", ")
 }
 
-/// Resolves an archetype name against [`Archetype::ALL`].
+/// 将 archetype 名解析到 [`Archetype::ALL`] 中的一个。
 ///
-/// The match is exact, not case-folded: the name is a wire value a caller sends, and accepting
-/// `HighFantasy` here would put a second spelling of it in the vocabulary.
+/// 匹配是精确的，不做大小写折叠：这个名字是调用方发来的线上值，在这里接受
+/// `HighFantasy` 会把它的另一种拼写塞进词汇表。
 ///
-/// # Errors
+/// # 错误
 ///
-/// [`ErrorCode::InvalidArgument`] with [`REASON_UNKNOWN_ARCHETYPE`], naming the legal set. The
-/// generator's own serde representation is not used here on purpose: an unknown name must
-/// produce a diagnostic that *lists the alternatives*, which a deserialiser error cannot do.
+/// [`ErrorCode::InvalidArgument`]，带 [`REASON_UNKNOWN_ARCHETYPE`]，并点名合法集合。这里刻意
+/// 不用生成器自己的 serde 表示：未知名字必须产出一条*列出所有备选*的诊断，而反序列化错误做不到。
 pub fn parse_archetype(name: &str, correlation_id: &str) -> Result<Archetype, ApiError> {
     match Archetype::ALL
         .iter()
@@ -138,23 +187,23 @@ pub fn parse_archetype(name: &str, correlation_id: &str) -> Result<Archetype, Ap
     }
 }
 
-/// A generated world plus its content digest and derived identity.
+/// 一个生成的世界，外加它的内容摘要与派生出的身份。
 #[derive(Debug, Clone)]
 pub struct GeneratedWorld {
-    /// The frozen generator output.
+    /// 冻结的生成器输出。
     pub output: WorldOutput,
-    /// `blake3(postcard(WorldOutput))` — the value the golden file pins.
+    /// `blake3(postcard(WorldOutput))` —— 金样文件钉住的那个值。
     pub digest: [u8; 32],
-    /// The world id derived from the digest.
+    /// 由摘要派生出的世界 id。
     pub world_id: WorldId,
 }
 
-/// `blake3(postcard(output))` — the golden cross-check value, as raw bytes.
+/// `blake3(postcard(output))` —— 金样交叉校验值，以原始字节表示。
 ///
-/// # Errors
+/// # 错误
 ///
-/// [`ErrorCode::Internal`] with [`REASON_UNENCODABLE_WORLD`] if the output cannot be encoded (a
-/// broken `serde` implementation, not a caller mistake).
+/// 若输出无法编码，则返回带 [`REASON_UNENCODABLE_WORLD`] 的 [`ErrorCode::Internal`]（这是 `serde`
+/// 实现坏了，不是调用方的错误）。
 pub fn output_digest(output: &WorldOutput, correlation_id: &str) -> Result<[u8; 32], ApiError> {
     let bytes = world_store::Codec::Postcard
         .serialize(output)
@@ -169,24 +218,22 @@ pub fn output_digest(output: &WorldOutput, correlation_id: &str) -> Result<[u8; 
     Ok(*blake3::hash(&bytes).as_bytes())
 }
 
-/// Generates a world for `archetype`/`seed`, optionally overriding the world name.
+/// 为 `archetype`/`seed` 生成一个世界，可选地覆盖世界名。
 ///
-/// The result is a *description*: pass it to [`materialise`] for a [`WorldState`].
+/// 结果是*描述*：把它交给 [`materialise`] 得到 [`WorldState`]。
 ///
-/// # Errors
+/// # 错误
 ///
-/// [`ErrorCode::InvalidArgument`] with [`REASON_UNUSABLE_SEED`] for a seed the generator
-/// rejects (`0`), with [`REASON_GENERATION_FAILED`] for any generation failure, or with
-/// [`REASON_UNENCODABLE_WORLD`]'s internal sibling if the output cannot be digested. All of
-/// those are the caller's input, not internal breakage.
+/// 生成器拒绝的种子（`0`）返回带 [`REASON_UNUSABLE_SEED`] 的 [`ErrorCode::InvalidArgument`]；任何
+/// 生成失败返回带 [`REASON_GENERATION_FAILED`] 的错误；若输出无法计算摘要则返回
+/// [`REASON_UNENCODABLE_WORLD`] 对应的内部同族错误。这些都是调用方的输入问题，不是内部损坏。
 pub fn generate(
     archetype: Archetype,
     seed: u64,
     name: Option<&str>,
     correlation_id: &str,
 ) -> Result<GeneratedWorld, ApiError> {
-    // The embedded pack is the built-in content; a build that cannot read it is broken, so
-    // this is an internal error rather than a caller mistake.
+    // 内嵌包就是内置内容；读不出它的构建是坏的，所以这是内部错误而非调用方的错误。
     let pack = ContentPack::embedded().map_err(|error| {
         reason_error(
             ErrorCode::Internal,
@@ -198,11 +245,11 @@ pub fn generate(
     generate_with_pack(archetype, seed, name, pack, correlation_id)
 }
 
-/// Generates a world against an explicit content pack (JOB-0095).
+/// 针对一个显式内容包生成一个世界（JOB-0095）。
 ///
-/// # Errors
+/// # 错误
 ///
-/// The same set as [`generate`].
+/// 与 [`generate`] 相同的错误集合。
 pub fn generate_with_pack(
     archetype: Archetype,
     seed: u64,
@@ -210,9 +257,8 @@ pub fn generate_with_pack(
     pack: &ContentPack,
     correlation_id: &str,
 ) -> Result<GeneratedWorld, ApiError> {
-    // The message keeps the `--seed` spelling the developer CLI prints, because the seed's
-    // contract ("a one-based handle, not a random draw") is the same one either way and the
-    // CLI's diagnostic is part of the behaviour this module inherited.
+    // 这条消息保留开发者 CLI 打印的 `--seed` 拼法，因为种子的契约（“一个从 1 起算的句柄，而
+    // 非随机抽取”）两者都一样，而 CLI 的诊断是本模块继承下来的行为的一部分。
     let seed = WorldSeed::new(seed).map_err(|error| {
         reason_error(
             ErrorCode::InvalidArgument,
@@ -247,13 +293,12 @@ pub fn generate_with_pack(
     })
 }
 
-/// Builds the initial [`WorldState`] for a generated world.
+/// 为一个生成的世界构建初始 [`WorldState`]。
 ///
-/// # Errors
+/// # 错误
 ///
-/// [`ErrorCode::Internal`] with [`REASON_ENTITY_ID_EXHAUSTED`] if an entity id cannot be
-/// minted, which would mean the generated world has more than `ENTITY_ID_MAX_COUNTER` zones —
-/// impossible in practice, and reported rather than panicked on.
+/// 若某个实体 id 无法铸造，则返回带 [`REASON_ENTITY_ID_EXHAUSTED`] 的 [`ErrorCode::Internal`]；
+/// 这意味生成的世界拥有超过 `ENTITY_ID_MAX_COUNTER` 个带，实际上不可能发生，报告它而非 panic。
 pub fn materialise(
     generated: &GeneratedWorld,
     correlation_id: &str,
@@ -269,14 +314,14 @@ pub fn materialise(
     materialise_with_pack(generated, pack, correlation_id)
 }
 
-/// Builds the initial state against an explicit content pack (JOB-0095).
+/// 针对一个显式内容包构建初始状态（JOB-0095）。
 ///
-/// The pack is frozen into `state.material.catalog` and stamped into
-/// `state.meta.content_hash`, so the world carries the definitions it was born with.
+/// 内容包被冻结进 `state.material.catalog`，并盖印到 `state.meta.content_hash`，所以这个世界
+/// 携带着它与生俱来的那些定义。
 ///
-/// # Errors
+/// # 错误
 ///
-/// The same set as [`materialise`].
+/// 与 [`materialise`] 相同的错误集合。
 pub fn materialise_with_pack(
     generated: &GeneratedWorld,
     pack: &ContentPack,
@@ -285,23 +330,72 @@ pub fn materialise_with_pack(
     materialise_with_pack_and_ruleset(generated, pack, None, correlation_id)
 }
 
-/// Builds the initial state against a pack and, optionally, one of its named rulesets
-/// (JOB-0121).
+/// 针对一个内容包构建初始状态，可选地使用它的某一套具名规则预设（JOB-0121）。
 ///
-/// `ruleset` names a preset in the pack's `templates/rulesets.json`; `None` means "whatever the
-/// pack's own `rules` section says", which is what [`materialise_with_pack`] does. A preset is
-/// layered *on top of* the pack's `rules` section rather than replacing it, so choosing
-/// `standard` (an empty section in the built-in pack) produces the very same world as choosing
-/// nothing, and a user pack that wrote its own `rules` keeps them under every preset.
+/// `ruleset` 指定包中 `templates/rulesets.json` 里的一套预设；`None` 表示「内容包自己的 `rules`
+/// 段说什么就是什么」，这正是 [`materialise_with_pack`] 的做法。预设是*叠加在*内容包 `rules` 段
+/// 之上，而非替换它，所以选 `standard`（内置包里的空段）造出的世界与什么都不选完全相同；
+/// 一个写了自己 `rules` 的用户包，在每套预设下都能保住它们。
 ///
-/// # Errors
+/// 本函数等价于 [`materialise_with_population`] 传 `population=None`：默认仍是 R19 的
+/// 每地点 [`BEINGS_PER_LOCATION`] 人，逐位不变。
 ///
-/// [`ErrorCode::InvalidArgument`] with [`REASON_UNKNOWN_RULESET`] if the pack has no such
-/// preset, plus the same set as [`materialise`].
+/// # 错误
+///
+/// 若包没有这样的预设，返回带 [`REASON_UNKNOWN_RULESET`] 的 [`ErrorCode::InvalidArgument`]；
+/// 另外还有与 [`materialise`] 相同的错误集合。
 pub fn materialise_with_pack_and_ruleset(
     generated: &GeneratedWorld,
     pack: &ContentPack,
     ruleset: Option<&str>,
+    correlation_id: &str,
+) -> Result<WorldState, ApiError> {
+    materialise_with_pack_population(generated, pack, ruleset, None, correlation_id)
+}
+
+/// 针对内置内容包构建初始状态，可选地带开局人口参数（R20）。
+///
+/// 这是 `worldctl new --beings/--region` 使用的入口：`None` 等价于 [`materialise`]，
+/// `Some` 走可配置路径，但仍只读取内置内容包。
+///
+/// # 错误
+///
+/// 与 [`materialise_with_pack_population`] 相同，外加内置内容包读取失败。
+pub fn materialise_with_population(
+    generated: &GeneratedWorld,
+    population: Option<&StartPopulation>,
+    correlation_id: &str,
+) -> Result<WorldState, ApiError> {
+    let pack = ContentPack::embedded().map_err(|error| {
+        reason_error(
+            ErrorCode::Internal,
+            REASON_CONTENT_UNAVAILABLE,
+            format!("the embedded content pack cannot be read: {error}"),
+            correlation_id,
+        )
+    })?;
+    materialise_with_pack_population(generated, pack, None, population, correlation_id)
+}
+
+/// 针对一个内容包构建初始状态，可选地使用具名规则预设与开局人口参数（R20）。
+///
+/// `population` 为 `None` 时走 R19 默认路径：每个地点 [`BEINGS_PER_LOCATION`] 人，ID、年龄流、
+/// 饥饿/能量、出生台账与初始哈希都保持不变。为 `Some` 时，先按 `population.regions` 过滤
+/// [`Region::name`]（空表示全部），再把 `population.total` 人连续、确定性地分配到选中地点：
+/// 前 `total % locations` 个地点各多 1 人。每人的年龄仍由 [`aging::initial_life`] 从现实参照的
+/// 年龄金字塔抽，出生日/时与四柱仍由 [`birth::founder_record`] 从出生时刻自动排出；本函数不接受
+/// 外部八字，也不生成“外来人口”。
+///
+/// # 错误
+///
+/// - `total=0`、`total>MAX_START_BEINGS`、空/未知 Region、选中 Region 没有 Location：
+///   [`ErrorCode::InvalidArgument`]，带 [`REASON_START_POPULATION`]。
+/// - 与 [`materialise`] 相同的生成/内容包错误。
+pub fn materialise_with_pack_population(
+    generated: &GeneratedWorld,
+    pack: &ContentPack,
+    ruleset: Option<&str>,
+    population: Option<&StartPopulation>,
     correlation_id: &str,
 ) -> Result<WorldState, ApiError> {
     // 用户点了某套预设而包里没有：报错，不悄悄退回默认——否则他以为自己在玩「严酷」。
@@ -358,12 +452,14 @@ pub fn materialise_with_pack_and_ruleset(
         region_counter += 1;
         let region_id = entity(EntityKind::Region, region_counter, correlation_id)?;
         let capacity = food_capacity_of(zone);
+        let region_name = format!("{} {}", zone.kind.as_str(), region_counter);
+        let climate_code = climate_code_of(zone.kind);
         state.physical.regions.insert(
             region_id,
             Region {
                 id: region_id,
-                name: format!("{} {}", zone.kind.as_str(), region_counter),
-                climate_code: climate_code_of(zone.kind),
+                name: region_name.clone(),
+                climate_code,
                 food_capacity: Grams::new(capacity),
                 x: zone.x,
                 y: zone.y,
@@ -371,6 +467,7 @@ pub fn materialise_with_pack_and_ruleset(
         );
 
         let per_location = capacity / i64::try_from(LOCATIONS_PER_REGION).unwrap_or(1);
+        let mut city_locations = BTreeSet::new();
         for slot in 1..=LOCATIONS_PER_REGION {
             location_counter += 1;
             let location_id = entity(EntityKind::Location, location_counter, correlation_id)?;
@@ -386,7 +483,20 @@ pub fn materialise_with_pack_and_ruleset(
                     regen_per_tick: Grams::new((per_location / 100).max(1)),
                 },
             );
+            city_locations.insert(location_id);
         }
+        let city_id = entity(EntityKind::Settlement, region_counter, correlation_id)?;
+        state.physical.cities.insert(
+            city_id,
+            City {
+                id: city_id,
+                region: region_id,
+                name: format!("{region_name}城"),
+                founded_tick: state.meta.tick,
+                locations: city_locations,
+                reference: world_sim::geo::reference_city_for_climate(climate_code),
+            },
+        );
     }
 
     state.ecology.species_count = output.biosphere.species_count;
@@ -416,32 +526,15 @@ pub fn materialise_with_pack_and_ruleset(
             || "dweller".to_owned(),
             |sapient| sapient.common_name.clone(),
         );
-        let locations: Vec<EntityId> = state.physical.locations.keys().copied().collect();
-        let mut being_counter: u128 = 0;
-        for location in locations {
-            for slot in 0..BEINGS_PER_LOCATION {
-                being_counter += 1;
-                let id = entity(EntityKind::Being, being_counter, correlation_id)?;
-                // Staggered so that the first slot starts hungry enough to travel and the
-                // second does not; both start with enough energy for a short run.
-                let hunger = 400 + i32::try_from(slot).unwrap_or(0) * 1_900;
-                let energy = 6_000 + i32::try_from(being_counter % 4).unwrap_or(0) * 500;
-                state.society.beings.insert(
-                    id,
-                    Being {
-                        id,
-                        name: format!("{species_name} {being_counter}"),
-                        location,
-                        hunger: BasisPoints::new(hunger),
-                        energy: BasisPoints::new(energy),
-                        alive: true,
-                    },
-                );
-                // 开局钱包（JOB-0108）：这是全世界唯一的造币点。此后每一文钱都在居民、
-                // 商队与国库之间转手，一分也不会凭空长出来，所以 `money` 门禁可以要求
-                // 「总数守恒」。不发这笔钱，居民就买不起饭、国库收不到税、谁也拿不到
-                // 工钱——钱这一层在真实世界里是空转的。
-                state.economy.purses.insert(id, Money::new(GENESIS_PURSE));
+        // R19：开局居民没有父母记录，但必须在入世时拿到固化的出生台账。起始年龄仍由
+        // `aging::initial_life` 抽（与 R15/R18 同一条种子流），然后写进 `BirthRecord`；
+        // AgingSystem 第一次看到时会从台账算年龄，不再重抽。R20 只在“写多少人、写到哪些
+        // 地点”上加参数，不另造年龄表或八字表。
+        let inception = RngScope::new(state.meta.world_seed, AGING_SYSTEM_ID, Tick::ZERO);
+        match population {
+            None => populate_default(&mut state, &species_name, inception, correlation_id)?,
+            Some(start) => {
+                populate_start(&mut state, &species_name, inception, start, correlation_id)?
             }
         }
     }
@@ -449,11 +542,245 @@ pub fn materialise_with_pack_and_ruleset(
     Ok(state)
 }
 
+/// R19 默认开局：每个地点 [`BEINGS_PER_LOCATION`] 人。
+///
+/// 顺序、ID、hunger/energy 与 R19 逐位相同；R20 不传参数时必须走这里，才能保住
+/// `8356c413…` 这个初始哈希。
+fn populate_default(
+    state: &mut WorldState,
+    species_name: &str,
+    inception: RngScope<'_>,
+    correlation_id: &str,
+) -> Result<(), ApiError> {
+    let locations: Vec<EntityId> = state.physical.locations.keys().copied().collect();
+    let mut being_counter: u128 = 0;
+    for location in locations {
+        for slot in 0..BEINGS_PER_LOCATION {
+            being_counter += 1;
+            let id = entity(EntityKind::Being, being_counter, correlation_id)?;
+            // 错开设置，让第一个槽位开局就饿到要出门、第二个则不；两者的初始能量都够短途一跑。
+            let hunger = 400 + i32::try_from(slot).unwrap_or(0) * 1_900;
+            let energy = 6_000 + i32::try_from(being_counter % 4).unwrap_or(0) * 500;
+            insert_founder(
+                state,
+                id,
+                location,
+                species_name,
+                being_counter,
+                hunger,
+                energy,
+            );
+            let life = aging::initial_life(inception, id, &state.rules);
+            insert_birth_record(state, id, life.age_days, correlation_id)?;
+        }
+    }
+    birth::assign_founder_households(state);
+    Ok(())
+}
+
+/// R20 自定义开局：按 Region 过滤地点，再把 `start.total` 人连续分配到这些地点。
+///
+/// 前 `total % locations` 个地点各多 1 人；每个地点内部 slot 从 0 连续编号。这样
+/// `total=28` 且不过滤时，分配恰好回到每地点 2 人，与 [`populate_default`] 同序。
+fn populate_start(
+    state: &mut WorldState,
+    species_name: &str,
+    inception: RngScope<'_>,
+    start: &StartPopulation,
+    correlation_id: &str,
+) -> Result<(), ApiError> {
+    let locations = start_locations(state, start, correlation_id)?;
+    let total = start.total;
+    let location_count = u32::try_from(locations.len()).map_err(|_| {
+        reason_error(
+            ErrorCode::InvalidArgument,
+            REASON_START_POPULATION,
+            "the selected location count does not fit in u32".to_owned(),
+            correlation_id,
+        )
+    })?;
+    let base = total / location_count;
+    let extra = total % location_count;
+    let mut being_counter: u128 = 0;
+    for (position, location) in locations.into_iter().enumerate() {
+        let position = u32::try_from(position).unwrap_or(u32::MAX);
+        let count = base + u32::from(position < extra);
+        for slot in 0..count {
+            being_counter += 1;
+            let id = entity(EntityKind::Being, being_counter, correlation_id)?;
+            // 28 人默认布局逐位复现：slot 0 → 400，slot 1 → 2,300；超过两人的地点在
+            // 400/2,300 之间交替，既不同时饿死，也不把 BasisPoints 顶出上限。
+            let hunger = 400 + i32::try_from(slot % 2).unwrap_or(0) * 1_900;
+            let energy = 6_000 + i32::try_from(being_counter % 4).unwrap_or(0) * 500;
+            insert_founder(
+                state,
+                id,
+                location,
+                species_name,
+                being_counter,
+                hunger,
+                energy,
+            );
+            let life = aging::initial_life(inception, id, &state.rules);
+            insert_birth_record(state, id, life.age_days, correlation_id)?;
+        }
+    }
+    birth::assign_founder_households(state);
+    Ok(())
+}
+
+/// 把一名开局居民插入 `society.beings` 并领开局钱包。
+fn insert_founder(
+    state: &mut WorldState,
+    id: EntityId,
+    location: EntityId,
+    species_name: &str,
+    counter: u128,
+    hunger: i32,
+    energy: i32,
+) {
+    state.society.beings.insert(
+        id,
+        Being {
+            id,
+            name: format!("{species_name} {counter}"),
+            location,
+            hunger: BasisPoints::new(hunger),
+            energy: BasisPoints::new(energy),
+            alive: true,
+        },
+    );
+    // 开局钱包（JOB-0108）：这是全世界唯一的造币点。此后每一文钱都在居民、
+    // 商队与国库之间转手，一分也不会凭空长出来，所以 `money` 门禁可以要求
+    // 「总数守恒」。不发这笔钱，居民就买不起饭、国库收不到税、谁也拿不到
+    // 工钱——钱这一层在真实世界里是空转的。
+    state.economy.purses.insert(id, Money::new(GENESIS_PURSE));
+}
+
+/// 用起始年龄反推出生日/时，并写入出生台账（R19）。
+fn insert_birth_record(
+    state: &mut WorldState,
+    id: EntityId,
+    age_days: u32,
+    correlation_id: &str,
+) -> Result<(), ApiError> {
+    let record = birth::founder_record(state, id, age_days).map_err(|source| {
+        reason_error(
+            ErrorCode::Internal,
+            REASON_FOUNDER_BIRTH,
+            source.to_string(),
+            correlation_id,
+        )
+    })?;
+    state.society.births.insert(id, record);
+    Ok(())
+}
+
+/// 校验 `StartPopulation` 并返回选中的地点。
+///
+/// 空 `regions` = 全部地点；非空时按 `Region.name` 精确匹配。未知名字直接报错并列出
+/// 可选 Region，不静默退回全部，否则用户以为自己在选“宿州”，引擎却给了整个世界。
+fn start_locations(
+    state: &WorldState,
+    start: &StartPopulation,
+    correlation_id: &str,
+) -> Result<Vec<EntityId>, ApiError> {
+    if start.total == 0 {
+        return Err(reason_error(
+            ErrorCode::InvalidArgument,
+            REASON_START_POPULATION,
+            "start population must be at least one person".to_owned(),
+            correlation_id,
+        ));
+    }
+    if start.total > MAX_START_BEINGS {
+        return Err(reason_error(
+            ErrorCode::InvalidArgument,
+            REASON_START_POPULATION,
+            format!(
+                "start population {} exceeds the materialise cap {MAX_START_BEINGS}; \
+                 split it into batches instead of one materialise call",
+                start.total
+            ),
+            correlation_id,
+        ));
+    }
+
+    let all: Vec<EntityId> = state.physical.locations.keys().copied().collect();
+    if start.regions.is_empty() {
+        if all.is_empty() {
+            return Err(reason_error(
+                ErrorCode::InvalidArgument,
+                REASON_START_POPULATION,
+                "the world has no locations to place the start population".to_owned(),
+                correlation_id,
+            ));
+        }
+        return Ok(all);
+    }
+
+    let mut selected_regions: Vec<EntityId> = Vec::new();
+    for name in &start.regions {
+        if name.trim().is_empty() {
+            return Err(reason_error(
+                ErrorCode::InvalidArgument,
+                REASON_START_POPULATION,
+                "region names must not be blank".to_owned(),
+                correlation_id,
+            ));
+        }
+        let region = state
+            .physical
+            .regions
+            .iter()
+            .find(|(_, region)| region.name.as_str() == name.as_str())
+            .map(|(id, _)| *id);
+        let Some(region) = region else {
+            let available = state
+                .physical
+                .regions
+                .values()
+                .map(|region| region.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ");
+            return Err(reason_error(
+                ErrorCode::InvalidArgument,
+                REASON_START_POPULATION,
+                format!("unknown region {name:?}; available regions: {available}"),
+                correlation_id,
+            ));
+        };
+        if !selected_regions.contains(&region) {
+            selected_regions.push(region);
+        }
+    }
+
+    let locations: Vec<EntityId> = state
+        .physical
+        .locations
+        .iter()
+        .filter(|(_, location)| selected_regions.contains(&location.region))
+        .map(|(id, _)| *id)
+        .collect();
+    if locations.is_empty() {
+        return Err(reason_error(
+            ErrorCode::InvalidArgument,
+            REASON_START_POPULATION,
+            "the selected regions contain no locations".to_owned(),
+            correlation_id,
+        ));
+    }
+    Ok(locations)
+}
+
 /// 按顺序把若干 `rules` 段叠到默认世界规则上（JOB-0121）。
 ///
 /// 后一层只覆盖自己写了的字段，所以「内容包 + 预设」两层都生效；空段等于没写。这份顺序也
 /// 就是 `standard`（内置包里是空段）与「不选预设」逐位相同的原因。
-fn world_rules_from_sections(sections: &[&RulesSection]) -> WorldRules {
+///
+/// R50 起 `content::rules::compile_rules` 复用本函数做搬运，自己只负责记「哪个字段来自哪
+/// 一层」。所以搬运动作始终只有这一份实现，编译结果与这里逐位相同。
+pub(crate) fn world_rules_from_sections(sections: &[&RulesSection]) -> WorldRules {
     let mut rules = WorldRules::default();
     for section in sections {
         apply_rules_section(&mut rules, section);
@@ -681,12 +1008,11 @@ fn known_ruleset<'a>(
     ))
 }
 
-/// Compiles the pack's goods table into the catalogue this world will carry.
+/// 把内容包的商品表编译进这个世界将携带的目录。
 ///
-/// The price band is derived here for the same reason it is derived in the built-in table:
-/// a pack names a base price and a target stock, and `min = base / 2`, `max = base * 10`
-/// keep the band from drifting away from it. Computed in `i64` with saturation so a pack
-/// cannot make the band wrap.
+/// 在这里派生价格区间，与在内置表里派生的理由相同：一个包点明基准价与目标存量，而
+/// `min = base / 2`、`max = base * 10` 让区间不至于漂离基准价。用 `i64` 并带饱和计算，
+/// 这样内容包无法让区间回绕。
 fn catalog_from_pack(pack: &ContentPack, correlation_id: &str) -> Result<Catalog, ApiError> {
     let mut goods = Vec::with_capacity(pack.goods().len());
     for template in pack.goods() {
@@ -871,10 +1197,10 @@ fn catalog_from_pack(pack: &ContentPack, correlation_id: &str) -> Result<Catalog
     })
 }
 
-/// Compiles the pack's recipes into the state's recipe table.
+/// 把内容包的配方编译进状态的配方表。
 ///
-/// `Recipe` is what `production_system` already reads, so a user pack that changes a recipe
-/// takes effect without any system knowing content came from somewhere else.
+/// `Recipe` 正是 `production_system` 已经在读的东西，所以一个改了配方的用户包会直接生效，
+/// 而没有任何系统需要知道内容来自别处。
 fn recipes_from_pack(pack: &ContentPack, correlation_id: &str) -> Result<Vec<Recipe>, ApiError> {
     let mut recipes = Vec::with_capacity(pack.recipes().len());
     for template in pack.recipes() {
@@ -919,7 +1245,7 @@ fn recipes_from_pack(pack: &ContentPack, correlation_id: &str) -> Result<Vec<Rec
     Ok(recipes)
 }
 
-/// The pack's `content_hash` as the 32 bytes the state stores.
+/// 内容包的 `content_hash`，即状态所存储的那 32 个字节。
 fn content_hash_bytes(pack: &ContentPack, correlation_id: &str) -> Result<[u8; 32], ApiError> {
     let hex = pack.content_hash();
     if hex.len() != 64 {
@@ -945,17 +1271,17 @@ fn content_hash_bytes(pack: &ContentPack, correlation_id: &str) -> Result<[u8; 3
     Ok(out)
 }
 
-/// Formats a digest as lowercase hex (the golden file's form).
+/// 把摘要格式化为小写十六进制（金样文件的形态）。
 ///
-/// The encoder is [`crate::export`]'s, so a digest and a snapshot's `payload_hash` cannot
-/// disagree about how a 32-byte identity is spelled.
+/// 编码器来自 [`crate::export`]，所以一个摘要与一个快照的 `payload_hash` 不会在「32 字节身份怎么
+/// 拼写」这件事上出现分歧。
 #[must_use]
 pub fn digest_hex(digest: &[u8; 32]) -> String {
     crate::export::hash::to_hex(digest)
 }
 
-/// The climate code of a zone: its position in [`ClimateKind::ALL`], which
-/// `world_sim::state` documents as the on-state code (`0..=CLIMATE_CODE_MAX`).
+/// 一个气候带的气候码：它在 [`ClimateKind::ALL`] 中的位置，`world_sim::state` 把该位置记录为
+/// 状态上的码（`0..=CLIMATE_CODE_MAX`）。
 fn climate_code_of(kind: ClimateKind) -> u8 {
     ClimateKind::ALL
         .iter()
@@ -964,9 +1290,9 @@ fn climate_code_of(kind: ClimateKind) -> u8 {
         .unwrap_or(0)
 }
 
-/// 一个地点的食物容量，单位是**公斤**（R9 按 1:1 地球尺度重算）。
+/// 一个地点的 `food_capacity`：这块土地**一年的谷物产量**，单位是**公斤**。
 ///
-/// # 推导
+/// # 推导（R9 定形，R10 换了输出口径）
 ///
 /// ```text
 /// 一个地点 = 10 km² ÷ 14 地点 = 71.43 ha          （1 area_bp = 71.43 m²，10,000 bp）
@@ -974,19 +1300,29 @@ fn climate_code_of(kind: ClimateKind) -> u8 {
 /// 水分利用效率 WUE = 7.5 kg 谷物 / ha / mm          （雨养谷物的常用量级：1 mm 水 ≈ 7.5 kg/ha）
 /// 年产量 = 17.86 ha × 降水(mm) × 7.5 kg/ha/mm
 /// 日产量 = 年产量 ÷ 365
-/// food_capacity = 2 × 日产量                       （两天的存量，见下）
+/// food_capacity = 年产量                            （R10 起就是这个数，不再折成两天）
 /// ```
 ///
-/// 即 `food_capacity = 降水(mm) × 734 / 1000`。800 mm 的温带地点得 587 公斤；
-/// 这个地点一年产 17.86 × 800 × 7.5 ≈ 107 吨谷物，够 293 人吃一年（每人每日 1 公斤）。
+/// 即 `区域容量 = 降水(mm) × 133,955 / 1000 × 2 个地点`，除回地点数之后每个地点
+/// `降水(mm) × 133,955 / 1000` 公斤。800 mm 的温带地点得 107,164 公斤，也就是
+/// 17.86 × 800 × 7.5 ≈ 107 吨谷物——年产量与这条 1:1 公式逐位对齐。
 ///
-/// # 为什么是「两天的存量」而不是「一年的产量」
+/// # 为什么是「一年的产量」（R10）
 ///
-/// ``world_sim::systems::agriculture_system` 每 12 tick（半个模拟日）产出
-/// `food_capacity / 4` × 气候 × 季节 × 生态，也就是一天 `food_capacity / 2`。要让这个产量
-/// 等于上面的日产量，容量就必须是**两天**的产量。容量被当作存量来用：
-/// `population_system` 拿 `food_capacity / GRAIN_CAPACITY_PER_RESIDENT` 当常住人口上限，
-/// 拿一年的产量去除会把它放大 180 倍。
+/// R9 把这个字段写成「两天的产量」，于是同一块地被两个消费者读成两件事：
+/// `agriculture_system` 把它当**流量**（每 12 tick 收 `/ 4`，一天 `/ 2`），
+/// `population_system::capacity_for` 把它当**存量**（`/ 8` 个座位）。结果是一块年产 107 吨、
+/// 够养 1,464 人的地只给出 73 个座位——**同一块地，粮食够养 1,644 人，座位只给 82**。
+///
+/// R10 把语义统一到**年产量**之后，每个消费者各自求自己需要的派生量：
+///
+/// | 消费者 | 派生 | 位置 |
+/// |---|---|---|
+/// | 收成 | 年产量 ÷ 730（一个半模拟日的产量） | `agriculture_system::cycle_capacity` |
+/// | 座位 | 年产量 ÷ 73（一人一年的口粮） | `population_system::capacity_for` |
+/// | 文化档位 / 开市门槛 / 医疗档位 | 年产量本身 | `culture.rs` / `charter.rs` / `life.rs` |
+///
+/// 1:1 的产量锚点一分不动：日产量仍然是「面积 × 降水 × WUE ÷ 365」，与 R9 逐位相同。
 ///
 /// # 等级
 ///
@@ -997,20 +1333,27 @@ fn climate_code_of(kind: ClimateKind) -> u8 {
 /// 旧值 `200 + mm`（钳到 200..2_600）是**模型自洽值**：它没有面积、没有单产，只是「让容量
 /// 恒为正」的占位。R9 之前的地点容量与它自己的耕地面积、降水单产都没有关系。
 fn food_capacity_of(zone: &ClimateZone) -> i64 {
-    // 1,000 分之 734：71.43 ha × 25% × 7.5 kg/ha/mm × 2 ÷ 365 天，约到千分位。
-    whole(zone.avg_precipitation_mm).clamp(0, 2_400) * 734 / 1_000
+    // 一个**地点**的年产量：71.43 ha × 25% × 7.5 kg/ha/mm × 365 天
+    //                    = 降水(mm) × 133,955 / 1,000
+    // 一个**区域**的年产量还要乘上地点数（LOCATIONS_PER_REGION）：容量字段挂在 `Region` 上，
+    // `materialise` 随后把它平均分给该区域的每个地点。乘 2 之后再除回去，正好是一个地点的
+    // 年产量。
+    //
+    // 800 mm 的温带地点：800 × 133,955 / 1,000 = 107,164 公斤/年 —— 与 R9 的 1:1 锚点
+    // （17.86 ha、WUE 7.5、年产约 107 吨）逐位对齐，也与 brief 的「一块地年产约 120 吨
+    // （895 mm）」同一个公式。
+    whole(zone.avg_precipitation_mm).clamp(0, 2_400) * 133_955 / 1_000 * 2
 }
 
-/// The whole-number part of a Q20 [`Fixed`], truncated toward zero.
+/// 一个 Q20 [`Fixed`] 的整数部分，向零截断。
 ///
-/// The scale comes from [`Fixed::ONE`] rather than a literal `1 << 20` so this module does not
-/// duplicate the fixed-point contract it cannot depend on (`world-math` is not a dependency of
-/// this crate).
+/// 标度取自 [`Fixed::ONE`] 而非字面量 `1 << 20`，这样本模块就不必重复它无法依赖的定点契约
+/// （`world-math` 并非本 crate 的依赖）。
 fn whole(fixed: Fixed) -> i64 {
     fixed.raw() / Fixed::ONE.raw()
 }
 
-/// Mints a deterministic entity id, reporting overflow instead of panicking.
+/// 铸造一个确定性的实体 id，溢出时报错而非 panic。
 fn entity(kind: EntityKind, counter: u128, correlation_id: &str) -> Result<EntityId, ApiError> {
     EntityId::from_parts(kind, counter).map_err(|error| {
         reason_error(
@@ -1022,8 +1365,7 @@ fn entity(kind: EntityKind, counter: u128, correlation_id: &str) -> Result<Entit
     })
 }
 
-/// One error shape for every failure this module reports: `code` + `details.reason` + the
-/// message the caller sees.
+/// 本模块上报的每一种失败都共用一个错误形态：`code` + `details.reason` + 调用方看到的消息。
 fn reason_error(code: ErrorCode, reason: &str, message: String, correlation_id: &str) -> ApiError {
     ApiError::new(code, message, correlation_id)
         .with_details(serde_json::json!({ "reason": reason }))
@@ -1032,36 +1374,32 @@ fn reason_error(code: ErrorCode, reason: &str, message: String, correlation_id: 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::{BTreeMap, BTreeSet};
 
-    /// The `worldctl new --seed 1 --archetype realistic_earth` state hash, recorded from the
-    /// CLI before the bridge moved here, re-recorded for JOB-0064 from the same command
-    /// (`.tmp/target-main/release/worldctl.exe new --world-dir <dir> --seed 1 --archetype
-    /// realistic_earth`, generator version 2), and re-recorded once more for JOB-0073. It is the
-    /// witness that this module still materialises the same world: every region, location,
-    /// species and being, in the same slots, the same grid point on every region, and now the
-    /// narrative archive's two new fields.
+    /// 类地世界 seed 1 的物化状态哈希。它最初是桥接迁到这里之前从 CLI 记录的
+    /// （`worldctl new --seed 1 --archetype realistic_earth`），JOB-0064 用同一条命令重新记录
+    /// （`.tmp/target-main/release/worldctl.exe new --world-dir <dir> --seed 1 --archetype
+    /// realistic_earth`，生成器版本 2），JOB-0073 又记录了一次。它是「本模块仍然物化出同一个
+    /// 世界」的见证：每个区域、地点、物种与居民，都在同一槽位、每个区域都落在同一个格点，如今
+    /// 还多了叙事档案的两个新字段。
     ///
-    /// JOB-0073 moved this hash without moving the world: `Narrative` gained
-    /// `archived_through`/`archive_digest` (OPEN-25), and `state_hash` is `blake3` over the
-    /// postcard encoding of the whole `WorldState`, so any new field moves it by construction —
-    /// exactly why JOB-0064 re-recorded this constant for its two coordinate fields. Both new
-    /// fields are at their empty value here (watermark `EventSequence::FIRST`, digest all zeros),
-    /// which is what a freshly materialised world must carry.
+    /// JOB-0073 移动了这个哈希，却没有移动世界：`Narrative` 多了
+    /// `archived_through`/`archive_digest`（OPEN-25），而 `state_hash` 是对整个 `WorldState` 的
+    /// postcard 编码求 `blake3`，所以任何新字段都会按构造移动它——这正是 JOB-0064 为它的两个坐标
+    /// 字段重录这个常数的原因。此处两个新字段都处于空值（水位 `EventSequence::FIRST`、摘要全零），
+    /// 这正是一个刚物化出的世界必须携带的东西。
     ///
-    /// JOB-0080 moved it again, and this time the world really did change: `SpeciesRecord` used to
-    /// carry `trophic_code: 0` for every species because the materialisation bridge dropped the
-    /// biosphere's trophic roles. Re-recorded through the same entry the doc names (`worldctl new
-    /// --seed 1 --archetype realistic_earth`, no `--name`): the world's name is part of
-    /// `WorldState`, so a run that names the world records a different hash — that is how the
-    /// first attempt at this constant was caught.
+    /// JOB-0080 又移动了它，而这一次世界真的变了：以前 `SpeciesRecord` 给每个物种都带
+    /// `trophic_code: 0`，因为物化桥漏掉了生物圈的营养级角色。通过文档点名的那同一个入口重新记录
+    /// （`worldctl new --seed 1 --archetype realistic_earth`，不带 `--name`）：世界的名字是
+    /// `WorldState` 的一部分，所以一次给世界命名的运行会记录到不同的哈希——这个常数第一次尝试时
+    /// 就是这么被逮到的。
     ///
-    /// JOB-0087 moved it a third time and this time the world did **not** change: every
-    /// `EventEnvelope` gained `place`, and `state_hash` hashes the postcard layout of the whole
-    /// `WorldState` — `Narrative.events` sits inside it, so one more field per event moves the
-    /// digest even though the same facts happen at the same ticks. The place values are facts the
-    /// old world could not state (it did not record them at all); nothing that used to be true
-    /// stopped being true. Re-recorded through the same entry the doc names (`worldctl new --seed 1
-    /// --archetype realistic_earth`, no `--name`).
+    /// JOB-0087 第三次移动了它，而这一次世界**没有**变：每个 `EventEnvelope` 多了 `place`，而
+    /// `state_hash` 对整个 `WorldState` 的 postcard 布局求哈希——`Narrative.events` 就在其中，所以
+    /// 每个事件多一个字段就会移动摘要，即便相同的事实仍发生在相同的 tick 上。place 值是世界以前
+    /// 无法陈述的事实（它压根没记录）；没有哪条曾经为真的事实因此变得不真。通过文档点名的同一个
+    /// 入口重新记录（`worldctl new --seed 1 --archetype realistic_earth`，不带 `--name`）。
     /// 类地世界 seed 1 的物化状态哈希。
     ///
     /// 这个数会随**世界里装了什么**而变，不只是随桥接代码而变：JOB-0094 把配方表从 1 条
@@ -1151,8 +1489,81 @@ mod tests {
     /// `Location::food_capacity` 都换了量级（800 mm 的地点从 1,000 变成 587）。同一个种子
     /// 现在物化出的是一颗容量按现实面积与单产标定的行星，所以哈希必须跟着换，而不是
     /// 「格式又动了」。
+    ///
+    /// R10 第八次重钉，同样是**世界真的变了**：`food_capacity_of` 的输出口径从「两天产量」
+    /// 换成「一年产量」（同一块地乘 365 / 2，800 mm 的地点从 587 变成 107,164 公斤），
+    /// 因为 `food_capacity` 从此只有一个含义。种子的其他一切未动：生成器、物化桥、
+    /// 每个地点的坐标与名称、每种物种的生物量，连 `food_stock` 都是原值。
+    /// R18 第九次重钉，原因不是生成器或物化桥，而是**世界规则变了**：默认
+    /// `days_per_year` 从 360 改成 365，`WorldRules` 是 `WorldState` 的一部分，
+    /// 因此同一个 seed 的初始 `state_hash` 换新；生成器、地点、物种与
+    /// `food_stock` 都未动。CLI 的 `new` 仍产出同一颗星球，只是历法字段不同。
+    ///
+    /// R19 第十次重钉：开局人口现在带 `Society.births`（无父母、祖德 0、按种子定性别），
+    /// 并且 `SchemaVersion` 25→26。生成器、地点、物种、钱包都没动。
+    ///
+    /// R22 第十一次重钉：`BirthRecord` 末尾追加 `household_id`，`SchemaVersion` 26→27；
+    /// 28 个开局居民按地点分成 14 户。生成器、地点、物种、钱包与人口数都没动。
+    ///
+    /// R26 第十二次重钉：`Society` 末尾追加 `households`（户实体：户号、成立 tick、成员表），
+    /// `SchemaVersion` 27→28。开局还是 14 户、28 名成员，生成器、地点、物种、钱包与人口数都没动。
+    ///
+    /// R29 第十四次重钉：`WorldState` 末尾追加 `health`（空的免疫表），
+    /// `SchemaVersion` 30→31；生成器、地点、城市、物种、钱包、人口与户都没动。
+    ///
+    /// R35 第十五次重钉：`CityReference` 末尾追加 `utc_offset_minutes`（标准时偏移），
+    /// `SchemaVersion` 31→32；生成器、地点、城市数、物种、钱包、人口与户都没动。
+    ///
+    /// R38 第十六次重钉：`Physical` 末尾追加 `celestial`（黄赤交角 + 可选月球轨道），
+    /// `SchemaVersion` 32→33；默认即现实地球，生成器、地点、城市数、物种、钱包、人口与户都没动。
+    ///
+    /// R47 第十八次重钉：`WorldRules` 末尾追加 `civil`（文明法七字段），
+    /// `SchemaVersion` 34→35；默认值逐位等于 R27 的常量，生成器、地点、城市数、
+    /// 物种、钱包、人口与户都没动，差异只来自新结构本身。
+    ///
+    /// R49 第十九次重钉：`Ecology` 末尾追加 `cohorts`/`succession`（三龄级与演替），
+    /// `SchemaVersion` 35→36；两者在开局都是空表（缺省读作「全是成体」「顶极群落」），
+    /// 生成器、地点、城市数、物种、钱包、人口与户都没动，差异只来自两个空表的长度前缀。
+    ///
+    /// R51 第二十次重钉：`Polity` 末尾追加 `legitimacy_bp`/`tax_compliance_bp`/
+    /// `unrest_bp`/`treasury_at_last_day` 四个标量，`SchemaVersion` 36→37；开局取
+    /// 中性值（合法性 5000、遵从 7500、动荡 3000、上一日国库 0），生成器、地点、
+    /// 城市数、物种、钱包、人口与户都没动，差异只来自这四个标量的字节。
     const REALISTIC_EARTH_SEED_ONE_STATE_HASH: &str =
-        "3c43f9f95e5df4a564ee000df3c6ef65ea8cf2de4cbcf0681b1001331255fa4a";
+        "a5a1d13b9925872c22ce4086b321ba45e2816ff9d2a6900f558a2491e2c7feaa";
+
+    /// R10 的量化锚点：一块 17.86 ha 的雨养耕地，年产 107 吨谷，够养 1,468 人。
+    ///
+    /// 这是 brief §2 第 1、2 条目标的直接读数，也是本批唯一一处把「面积 × 降水 × 水分利用
+    /// 效率」与「一人一年的口粮」摆在一起的地方。两条都从**公开入口**测：容量走
+    /// `world_sim::state::Location::food_capacity`，座位走
+    /// `world_sim::systems::population_system::capacity_for`。
+    #[test]
+    fn an_800_mm_location_yields_107_tonnes_a_year_and_seats_about_1468() {
+        let generated = generate(Archetype::RealisticEarth, 1, None, UNBOUND_CORRELATION_ID)
+            .expect("generates");
+        let state = materialise(&generated, UNBOUND_CORRELATION_ID).expect("materialises");
+        // 每个地点的年产量按材料化时的派生量复算：区域容量 ÷ LOCATIONS_PER_REGION。
+        let mut yields: Vec<i64> = state
+            .physical
+            .locations
+            .values()
+            .map(|location| location.food_capacity.get())
+            .collect();
+        yields.sort_unstable();
+        let median = yields[yields.len() / 2];
+        // 800 mm 的温带地点：800 × 133,955 / 1,000 = 107,164 公斤/年（±10% 覆盖气候层取整）。
+        assert!(
+            (90_000..=130_000).contains(&median),
+            "a mid-latitude location must yield about 107 tonnes a year, got {median} kg"
+        );
+        // 座位：107,164 ÷ 73 ≈ 1,468 人，落在 brief 要求的 1,400–1,800 之间。
+        let seats = world_sim::systems::population_system::capacity_for(Grams::new(median));
+        assert!(
+            (1_400..=1_800).contains(&seats),
+            "a mid-latitude location must seat about 1,468, got {seats}"
+        );
+    }
 
     #[test]
     fn every_archetype_name_round_trips_through_the_parser() {
@@ -1232,6 +1643,41 @@ mod tests {
         for region in state.physical.regions.values() {
             assert!(region.climate_code <= world_sim::state::CLIMATE_CODE_MAX);
         }
+        // R28：每个 region 一座城市，覆盖该区全部地点；城市不是 Location 的别名。
+        assert_eq!(
+            state.physical.cities.len(),
+            state.physical.regions.len(),
+            "默认每个区域建一座城"
+        );
+        for city in state.physical.cities.values() {
+            assert_eq!(
+                state.physical.regions[&city.region].id, city.region,
+                "城市只挂一个存在的 region"
+            );
+            assert_eq!(city.locations.len(), LOCATIONS_PER_REGION);
+            assert!(city.name.ends_with('城'), "城市名由 region 名派生");
+            assert_eq!(city.founded_tick, Tick::ZERO, "开局城市成立于 0 tick");
+            for location in &city.locations {
+                assert_eq!(
+                    state.physical.locations[location].region, city.region,
+                    "城市不能跨区域覆盖地点"
+                );
+            }
+            let climate = state.physical.regions[&city.region].climate_code;
+            assert_eq!(
+                city.reference,
+                world_sim::geo::reference_city_for_climate(climate),
+                "现实参照由该区气候代码决定"
+            );
+        }
+        // 每个地点恰好属于一座城，不重不漏。
+        let covered: BTreeSet<world_domain::EntityId> = state
+            .physical
+            .cities
+            .values()
+            .flat_map(|city| city.locations.iter().copied())
+            .collect();
+        assert_eq!(covered.len(), state.physical.locations.len());
     }
 
     #[test]
@@ -1247,8 +1693,8 @@ mod tests {
         assert_eq!(state.meta.name, "Vespera");
     }
 
-    /// The regression witness for "moving the bridge changed nothing": the world the developer
-    /// CLI built for this seed before the move is the world this module builds after it.
+    /// 「搬走桥接没有改变任何东西」的回归见证：开发者在搬走之前
+    /// CLI 为这个 seed 构建出的世界，就是本模块在搬走之后构建出的世界。
     #[test]
     fn the_materialised_world_keeps_the_cli_recorded_state_hash() {
         let generated = generate(Archetype::RealisticEarth, 1, None, UNBOUND_CORRELATION_ID)
@@ -1258,6 +1704,303 @@ mod tests {
             digest_hex(&world_sim::projection::state_hash(&state)),
             REALISTIC_EARTH_SEED_ONE_STATE_HASH
         );
+    }
+
+    #[test]
+    fn every_founder_carries_a_birth_record_without_parents() {
+        let generated = generate(Archetype::RealisticEarth, 1, None, UNBOUND_CORRELATION_ID)
+            .expect("generates");
+        let state = materialise(&generated, UNBOUND_CORRELATION_ID).expect("materialises");
+        assert_eq!(
+            state.society.births.len(),
+            state.society.beings.len(),
+            "R19: every starting being has a birth record"
+        );
+        for id in state.society.beings.keys() {
+            let record = state
+                .society
+                .births
+                .get(id)
+                .unwrap_or_else(|| panic!("{id} has no birth record"));
+            assert_eq!(
+                record.father, None,
+                "开局居民在本世界没有父亲记录，不是没有父亲"
+            );
+            assert_eq!(
+                record.mother, None,
+                "开局居民在本世界没有母亲记录，不是没有母亲"
+            );
+            assert_eq!(record.ancestral_virtue, 0, "开局居民的祖德按未知中性记");
+            assert!(record.birth_day <= 0, "开局居民出生在本世界纪元之前");
+            assert!(record.birth_hour < 24, "出生小时是本地小时");
+            assert!(record.birth_minute < 60, "出生分钟是本地分钟");
+            assert_eq!(
+                record.bazi,
+                world_sim::birth::bazi_for_day(
+                    &state,
+                    record.birth_day,
+                    record.birth_hour,
+                    record.birth_minute,
+                )
+                .expect("开局居民的四柱可以复算"),
+                "开局居民同样有四柱完整命盘"
+            );
+            for [stem, branch] in record.bazi.pillars {
+                assert!(stem < 10, "天干编码合法");
+                assert!(branch < 12, "地支编码合法");
+            }
+            assert!(
+                matches!(
+                    record.sex,
+                    world_sim::birth::Sex::Female | world_sim::birth::Sex::Male
+                ),
+                "开局居民有确定的性别"
+            );
+        }
+        let households: BTreeSet<u32> = state
+            .society
+            .births
+            .values()
+            .map(|record| record.household_id)
+            .collect();
+        assert!(
+            households.iter().all(|id| *id > 0),
+            "R22：开局既有居民都必须有出生户号"
+        );
+        assert_eq!(
+            households.len(),
+            state.physical.locations.len(),
+            "默认每地点 2 人，按 2.2 尺寸循环应恰好一地一户"
+        );
+        for household in households {
+            let members = state
+                .society
+                .births
+                .values()
+                .filter(|record| record.household_id == household)
+                .count();
+            assert_eq!(members, 2, "默认 28 人每户 2 人");
+            // R26：台账户号必须有对应户实体，且实体成员与台账户号一致。
+            let entity = state
+                .society
+                .households
+                .get(&household)
+                .unwrap_or_else(|| panic!("户 {household} 没有实体"));
+            assert_eq!(entity.id, household, "实体户号与键一致");
+            assert_eq!(
+                entity.founded_tick, state.meta.tick,
+                "开局户成立于初始 tick"
+            );
+            assert_eq!(entity.members.len(), 2, "实体成员含全部开局居民");
+            for member in &entity.members {
+                assert_eq!(
+                    state.society.births[member].household_id, household,
+                    "实体成员与出生台账户号一致"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn start_population_defaults_to_the_r19_twenty_eight() {
+        let generated = generate(Archetype::RealisticEarth, 1, None, UNBOUND_CORRELATION_ID)
+            .expect("generates");
+        let state = materialise_with_population(
+            &generated,
+            Some(&StartPopulation::everywhere(DEFAULT_START_BEINGS)),
+            UNBOUND_CORRELATION_ID,
+        )
+        .expect("materialises");
+        assert_eq!(state.society.beings.len(), 28);
+        assert_eq!(state.society.births.len(), 28);
+        assert_eq!(
+            digest_hex(&world_sim::projection::state_hash(&state)),
+            REALISTIC_EARTH_SEED_ONE_STATE_HASH,
+            "显式 28 人且不过滤 Region 时，必须逐位回到 R28 默认世界（R29 只为空免疫表重钉）"
+        );
+    }
+
+    #[test]
+    fn start_population_places_the_requested_number_in_the_chosen_region() {
+        let generated = generate(Archetype::RealisticEarth, 1, None, UNBOUND_CORRELATION_ID)
+            .expect("generates");
+        let default = materialise(&generated, UNBOUND_CORRELATION_ID).expect("materialises");
+        let (region_id, region_name) = default
+            .physical
+            .regions
+            .iter()
+            .map(|(id, region)| (*id, region.name.clone()))
+            .next()
+            .expect("a generated world has at least one region");
+
+        let state = materialise_with_population(
+            &generated,
+            Some(&StartPopulation::in_regions(3, [region_name.clone()])),
+            UNBOUND_CORRELATION_ID,
+        )
+        .expect("materialises");
+
+        assert_eq!(state.society.beings.len(), 3);
+        assert_eq!(state.society.births.len(), 3);
+        for being in state.society.beings.values() {
+            let location = state
+                .physical
+                .locations
+                .get(&being.location)
+                .expect("being is in a location");
+            assert_eq!(location.region, region_id, "所有人都落在选中的 Region");
+            let record = state
+                .society
+                .births
+                .get(&being.id)
+                .unwrap_or_else(|| panic!("{} has no birth record", being.id));
+            assert_eq!(
+                record.bazi,
+                world_sim::birth::bazi_for_day(
+                    &state,
+                    record.birth_day,
+                    record.birth_hour,
+                    record.birth_minute,
+                )
+                .expect("bazi recomputes"),
+                "四柱仍由出生时刻自动排出，不是外部输入"
+            );
+        }
+        let households: BTreeSet<u32> = state
+            .society
+            .births
+            .values()
+            .map(|record| record.household_id)
+            .collect();
+        let occupied: BTreeSet<EntityId> = state
+            .society
+            .beings
+            .values()
+            .map(|being| being.location)
+            .collect();
+        assert_eq!(
+            households.len(),
+            occupied.len(),
+            "3 人分在已占用的每个地点至少 1 户"
+        );
+        assert!(households.iter().all(|id| *id > 0));
+        for household in households {
+            let members = state
+                .society
+                .births
+                .values()
+                .filter(|record| record.household_id == household)
+                .count();
+            assert!((1..=2).contains(&members), "3 人开局每户不超过 2 人");
+        }
+    }
+
+    #[test]
+    fn start_population_scales_to_one_thousand_with_birth_records() {
+        let generated = generate(Archetype::RealisticEarth, 1, None, UNBOUND_CORRELATION_ID)
+            .expect("generates");
+        let state = materialise_with_population(
+            &generated,
+            Some(&StartPopulation::everywhere(1_000)),
+            UNBOUND_CORRELATION_ID,
+        )
+        .expect("materialises");
+
+        assert_eq!(state.society.beings.len(), 1_000);
+        assert_eq!(state.society.births.len(), 1_000);
+        let mut by_location: BTreeMap<EntityId, usize> = BTreeMap::new();
+        for being in state.society.beings.values() {
+            *by_location.entry(being.location).or_default() += 1;
+            let record = state
+                .society
+                .births
+                .get(&being.id)
+                .unwrap_or_else(|| panic!("{} has no birth record", being.id));
+            assert_eq!(
+                record.bazi,
+                world_sim::birth::bazi_for_day(
+                    &state,
+                    record.birth_day,
+                    record.birth_hour,
+                    record.birth_minute,
+                )
+                .expect("bazi recomputes"),
+                "1000 人开局也没有一条四柱是外部输入的"
+            );
+        }
+        assert_eq!(by_location.len(), state.physical.locations.len());
+        let smallest = by_location.values().copied().min().expect("has locations");
+        let largest = by_location.values().copied().max().expect("has locations");
+        assert_eq!(
+            (smallest, largest),
+            (71, 72),
+            "1000 人按 14 个地点连续分配：前 6 个 72，其余 71"
+        );
+        let households: BTreeSet<u32> = state
+            .society
+            .births
+            .values()
+            .map(|record| record.household_id)
+            .collect();
+        assert!(
+            (400..=500).contains(&households.len()),
+            "1000 人按平均 2.2 人/户应落在 400–500 户，实际 {}",
+            households.len()
+        );
+        for household in households {
+            let members = state
+                .society
+                .births
+                .values()
+                .filter(|record| record.household_id == household)
+                .count();
+            assert!(
+                (1..=4).contains(&members),
+                "户内人数 {members} 超出尺寸循环"
+            );
+        }
+    }
+
+    #[test]
+    fn start_population_rejects_zero_unknown_region_and_over_cap() {
+        let generated = generate(Archetype::RealisticEarth, 1, None, UNBOUND_CORRELATION_ID)
+            .expect("generates");
+        let zero = materialise_with_population(
+            &generated,
+            Some(&StartPopulation::everywhere(0)),
+            UNBOUND_CORRELATION_ID,
+        )
+        .expect_err("zero is refused");
+        assert_eq!(zero.code, ErrorCode::InvalidArgument);
+        assert_eq!(
+            zero.details
+                .as_ref()
+                .and_then(|details| details.get("reason"))
+                .and_then(serde_json::Value::as_str),
+            Some(REASON_START_POPULATION)
+        );
+
+        let unknown = materialise_with_population(
+            &generated,
+            Some(&StartPopulation::in_regions(3, ["not-a-region".to_owned()])),
+            UNBOUND_CORRELATION_ID,
+        )
+        .expect_err("unknown region is refused");
+        assert_eq!(unknown.code, ErrorCode::InvalidArgument);
+        assert!(
+            unknown.message.contains("available regions"),
+            "{}",
+            unknown.message
+        );
+
+        let over = materialise_with_population(
+            &generated,
+            Some(&StartPopulation::everywhere(MAX_START_BEINGS + 1)),
+            UNBOUND_CORRELATION_ID,
+        )
+        .expect_err("over cap is refused");
+        assert_eq!(over.code, ErrorCode::InvalidArgument);
+        assert!(over.message.contains("exceeds"), "{}", over.message);
     }
 
     #[test]
@@ -1383,8 +2126,10 @@ mod tests {
         .expect("materialises");
         let defaults = WorldRules::default();
 
-        // 内置的「严酷」预设把饥饿翻倍（50 → 100）、把赈济砍半（20 → 10）。
-        assert_eq!(defaults.hunger_per_tick_bp, BasisPoints::new(50));
+        // 内置的「严酷」预设把饥饿抬到 100 基点/tick（默认 5 的二十倍）、把赈济砍半（20 → 10）。
+        // 预设里写的是绝对值，所以默认值从 50 收到 5 之后，两层的差从两倍变成了二十倍；
+        // 这是内容包数据（assets/content/templates/rulesets.json），不在本批允许修改的路径里。
+        assert_eq!(defaults.hunger_per_tick_bp, BasisPoints::new(5));
         assert_eq!(defaults.relief_grant, 20);
         assert_eq!(state.rules.hunger_per_tick_bp, BasisPoints::new(100));
         assert_eq!(state.rules.relief_grant, 10);

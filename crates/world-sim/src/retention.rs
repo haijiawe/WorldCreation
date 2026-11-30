@@ -1,58 +1,58 @@
-//! The narrative log's retention policy: which events may be dropped, and what proves they can
-//! be (JOB-0048).
+//! 叙事日志的 retention 策略：哪些事件可以丢弃，以及什么能证明它们可以被丢弃
+//! （JOB-0048）。
 //!
-//! # Why this exists
+//! # 为什么需要它
 //!
-//! [`crate::state::Narrative::events`] is append-only and nothing ever removed an entry, so a
-//! long-running world grew without bound. Measured on the shipped 37-system registry, 200 beings,
-//! ten thousand ticks: 5,979 events at tick 1,000 and **58,900 at tick 10,000**, with the whole
-//! state's postcard encoding going from 702 KB to 6.5 MB. The growth is linear and the two facts
-//! that dominate it are known exactly — `being.contact` (40,000 of those events) and
-//! `narrative.tick_digest` (10,000, one per tick).
+//! [`crate::state::Narrative::events`] 是只追加的，从来没有任何东西移除过条目，因此一个
+//! 长期运行的世界会无界增长。在出货的 37 系统注册表、200 个 being、
+//! 一万个 tick 上实测：tick 1,000 时 5,979 条事件，**tick 10,000 时 58,900 条**，
+//! 整个状态的 postcard 编码从 702 KB 涨到 6.5 MB。增长是线性的，而主导它的两个事实
+//! 是已知确切的——`being.contact`（其中 40,000 条事件）与
+//! `narrative.tick_digest`（10,000 条，每 tick 一条）。
 //!
-//! # The shape of the answer, and why it is not "drop the oldest N"
+//! # 答案的形状，以及为什么不是「丢掉最旧的 N 条」
 //!
-//! A uniform cap would delete `politics.dynasty_ascended` on the same schedule as a contact
-//! between two strangers, and the first of those is the sort of fact a world's history is *for*.
-//! So retention is graded by **kind**:
+//! 统一的 cap 会把 `politics.dynasty_ascended` 与两个陌生人之间的一次接触
+//! 按同一节奏删掉，而前者恰恰是一个世界的历史*所要*承载的那类事实。
+//! 因此 retention 按 **kind** 分级：
 //!
-//! * [`Retention::Derived`] — a fact the kernel can recompute from the current state, or one that
-//!   is only meaningful for the tick it happened on. These are the high-frequency kinds, and a
-//!   bounded number of the newest is kept.
-//! * [`Retention::Durable`] — everything else. **Never dropped**, because "when did this dynasty
-//!   fall" has no other home in the state.
+//! * [`Retention::Derived`]——内核可以从当前状态重新计算的事实，或者只对
+//!   它发生的那一个 tick 有意义的事实。这些是高频率的 kind，只保留有界的
+//!   最新若干条。
+//! * [`Retention::Durable`]——其余所有。**永不丢弃**，因为「这个王朝何时
+//!   覆灭」在状态中没有别的落脚处。
 //!
-//! The classification is an explicit, exhaustive table keyed by the exact kind string, and the
-//! table's default is `Durable`: a kind nobody thought about is kept rather than silently
-//! discarded. That default is the difference between a retention policy and a data-loss bug.
+//! 分类是一张以精确 kind 字符串为键的显式、穷尽的表，而该表的默认值
+//! 是 `Durable`：一个没人考虑过的 kind 会被保留，而不是被静默
+//! 丢弃。这个默认值正是 retention 策略与数据丢失 bug 之间的区别。
 //!
-//! # What a `Derived` classification has to prove
+//! # 一个 `Derived` 分类必须证明什么
 //!
-//! Dropping a `being.contact` is only safe because nothing reads yesterday's contacts:
-//! [`crate::systems::information_system`] builds its contact graph from **this tick's** events
-//! ([`SystemContext::events`], the suffix of the log the driver hands each system), so a contact
-//! older than the current tick has no reader in the kernel. The same is true of the tick digest:
-//! it is a summary of one tick, read by whoever is looking at that tick.
+//! 丢弃一条 `being.contact` 之所以安全，只是因为没有任何东西读取昨天的接触：
+//! [`crate::systems::information_system`] 从**本 tick 的**事件构建接触图
+//! （[`SystemContext::events`]，即驱动方交给每个系统的那段日志后缀），因此比当前 tick 更早的
+//! 接触在内核中没有读取者。tick digest 也是如此：
+//! 它是某一个 tick 的摘要，由正在查看那个 tick 的人读取。
 //!
-//! This module does not decide *when* to prune; [`prune`] is a pure function the caller invokes,
-//! and [`Retention::plan`] tells the caller what it would do without doing it. That keeps the
-//! policy testable and keeps the tick path free of a decision it does not need to make.
+//! 本模块不决定*何时*修剪；[`prune`] 是调用方调用的纯函数，
+//! 而 [`Retention::plan`] 告诉调用方它会怎么做，而不实际执行。这使策略
+//! 可测试，也让 tick 路径不必去做一个它不需要做的决定。
 //!
-//! # The durable kinds are not dropped — they are archived (OPEN-25)
+//! # 持久的 kind 不会被丢弃——它们会被归档（OPEN-25）
 //!
-//! Grading by kind bounded the two derived kinds but left the log linear in ticks, because every
-//! other event is [`Retention::Durable`] and was kept forever: measured 6,139 durable events at
-//! 10,000 ticks / 200 beings, still growing with the clock. The decided policy is not a second cap
-//! — nobody has measured what a durable event is worth — but a move: the oldest durable prefix is
-//! written to the world's archive file, and [`crate::state::Narrative::archived_through`] records
-//! how far it got. The live log keeps the newest [`DURABLE_KEEP`] durable facts, so `events_kept`
-//! stops depending on the tick count, and nothing is lost: replay verifies the archive instead of
-//! skipping it ([`world_store::archive::verify`]).
+//! 按 kind 分级给这两种 derived kind 划了界，但让日志仍然随 tick 线性增长，因为其他
+//! 每个事件都是 [`Retention::Durable`] 且被永久保留：在
+//! 10,000 ticks / 200 being 上实测 6,139 条 durable 事件，仍随时钟增长。确定的策略不是第二个 cap
+//! ——没有人测过一条 durable 事件值多少——而是移动：最旧的 durable 前缀被
+//! 写入世界的归档文件，而 [`crate::state::Narrative::archived_through`] 记录
+//! 它推进到了哪里。实时日志保留最新的 [`DURABLE_KEEP`] 条 durable 事实，因此 `events_kept`
+//! 不再取决于 tick 计数，而什么也没有丢失：回放会校验归档而不是
+//! 跳过它（[`world_store::archive::verify`]）。
 //!
-//! The plan/commit split ([`plan_archive`] / [`commit_archive`]) exists so the file can be written
-//! *before* the state changes. A state whose digest describes records that never reached the disk
-//! is a world whose history cannot be replayed, and the ordering makes that unreachable rather
-//! than merely unlikely.
+//! plan/commit 拆分（[`plan_archive`] / [`commit_archive`]）之所以存在，是为了让文件能在
+//! 状态改变*之前*写入。一个其 digest 描述了从未落盘的记录的状态，
+//! 就是一个历史无法回放的世界，而这样的排序让它变得不可达，
+//! 而不只是不太可能。
 
 use std::collections::BTreeMap;
 
@@ -61,36 +61,36 @@ use world_store::archive::{ArchivedEvent, ArchivedIdentity, chain_step};
 
 use crate::state::WorldState;
 
-/// How many events of a [`Retention::Derived`] kind are kept, newest first.
+/// 一个 [`Retention::Derived`] kind 的事件保留多少条，最新的优先。
 ///
-/// One thousand is a round number that is deliberately much larger than any cadence the kernel
-/// uses to re-derive a fact (a year is 360 days, a season 90), so a reader can still look back far
-/// enough for a projection to draw a recent history — while the log as a whole stops growing at
-/// `DERIVED_KEEP × (number of derived kinds)` instead of `kinds × ticks`.
+/// 一千是一个整数，且刻意远大于内核用来重新推导某个事实的任何节奏
+/// （一年 360 天，一季 90 天），这样读取者仍能回溯得足够远，让投影画出
+/// 足够让投影画出一段近期的历史——而日志整体停止增长于
+/// `DERIVED_KEEP × (派生 kind 数量)`，而不是 `kind 数 × tick 数`。
 pub const DERIVED_KEEP: usize = 1_000;
 
-/// How many [`Retention::Durable`] events the live log keeps before the oldest are archived.
+/// 实时日志在归档最旧事件之前保留多少条 [`Retention::Durable`] 事件。
 ///
-/// This is a *bound on the live log*, not on the world's memory: the overflow is written to the
-/// world's archive file and stays replayable, so the number can be small without losing history.
-/// Two thousand is twice [`DERIVED_KEEP`] and roughly one measurement's worth of a busy decade
-/// (6,139 durable events at 10,000 ticks / 200 beings, so about 3,000 ticks of live history),
-/// which is the horizon projections draw from. It is deliberately a constant and not a parameter:
-/// a caller that could raise it would reintroduce the unbounded growth this policy exists to stop.
+/// 这是对*实时日志*的界，而不是对世界记忆的界：溢出部分被写入
+/// 世界的归档文件并保持可回放，因此这个数可以很小而不丢失历史。
+/// 两千是 [`DERIVED_KEEP`] 的两倍，大约相当于一个忙碌十年的实测体量
+/// （10,000 ticks / 200 being 下 6,139 条 durable 事件，即约 3,000 ticks 的实时历史），
+/// 这是投影所依据的视野。它被刻意设为常量而非参数：
+/// 能提高它的调用方会重新引入这项策略所要阻止的无界增长。
 pub const DURABLE_KEEP: usize = 2_000;
 
-/// What the kernel promises about one event kind's persistence.
+/// 内核对单一事件 kind 持久性的承诺。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Retention {
-    /// The fact can be recomputed from the current state, or is only meaningful for its own tick.
-    /// A bounded number of the newest is kept; older ones may be dropped.
+    /// 该事实可以从当前状态重新计算，或者只对它自己的 tick 有意义。
+    /// 保留有界的最新若干条；更旧的可以被丢弃。
     Derived,
-    /// The fact has no other home: dropping it would lose history. Never dropped.
+    /// 该事实没有别的落脚处：丢弃它就丢失历史。永不丢弃。
     Durable,
 }
 
 impl Retention {
-    /// The stable wire name, for logs and projections.
+    /// 稳定的线上名称，供日志与投影使用。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -100,63 +100,63 @@ impl Retention {
     }
 }
 
-/// The kind table. Exact strings, because a `starts_with` match would quietly absorb a future
-/// `being.contact_attempt` into a policy written for something else.
+/// kind 表。使用精确字符串，因为 `starts_with` 匹配会悄悄把一个未来的
+/// `being.contact_attempt` 吸收进为别的东西写的策略里。
 ///
-/// Every entry that is `Derived` must name a kind whose reader only consumes the current tick.
-/// The two in here are the whole reason the policy exists at all: together they were 50,000 of
-/// the 58,900 events measured at tick 10,000.
+/// 每一个为 `Derived` 的条目，都必须指明其读取者只消费当前 tick 的 kind。
+/// 这里的这两个正是该策略存在的全部理由：在 tick 10,000 实测的 58,900 条事件中，
+/// 它们合计占了 50,000 条。
 #[must_use]
 pub fn retention_of(kind: &str) -> Retention {
     match kind {
-        // Recomputed every tick from the beings' locations, and consumed only as this tick's
-        // contact graph by the information system.
+        // 每 tick 从 being 的位置重新计算，且只被信息系统当作本 tick 的
+        // 接触图消费。
         "being.contact" => Retention::Derived,
-        // A summary of one tick, by definition about that tick only.
+        // 某一个 tick 的摘要，按定义只关于那个 tick。
         "narrative.tick_digest" => Retention::Derived,
         // R7a：一天一条的分舱汇总。它是 A′ 的全部依赖对象——折叠只需要最近一条 census 加上
         // 它之后的转移事件，所以旧 census 被回收是安全的；四类 seir 转移事件则保持 durable，
         // 因为「谁病了多久」没有别的家。
         "seir.census" => Retention::Derived,
-        // `calendar.day_boundary` is deliberately NOT derived: the calendar is the one fact a
-        // reader needs in order to date everything else, and it is cheap — one event a day.
+        // `calendar.day_boundary` 刻意**不**被归为 derived：日历是读取者为其余一切
+        // 标注日期所需的那一个事实，而且它很便宜——一天一条事件。
         _ => Retention::Durable,
     }
 }
 
-/// Every kind the policy classifies as [`Retention::Derived`], for tests and for reporting.
+/// 该策略归类为 [`Retention::Derived`] 的所有 kind，供测试与报告使用。
 #[must_use]
 pub fn derived_kinds() -> Vec<&'static str> {
     vec!["being.contact", "narrative.tick_digest", "seir.census"]
 }
 
-/// What [`prune`] would do to a log, without doing it.
+/// [`prune`] 会对一份日志做什么，但不实际执行。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Plan {
-    /// Events in the log.
+    /// 日志中的事件。
     pub total: usize,
-    /// Events that would be dropped.
+    /// 将会被丢弃的事件。
     pub drop: usize,
 }
 
 impl Plan {
-    /// Events that would be kept.
+    /// 将会被保留的事件。
     #[must_use]
     pub const fn keep(&self) -> usize {
         self.total - self.drop
     }
 
-    /// Whether the plan would change anything.
+    /// 该 plan 是否会改变任何东西。
     #[must_use]
     pub const fn is_noop(&self) -> bool {
         self.drop == 0
     }
 }
 
-/// The indices [`prune`] would drop, given the log's order.
+/// 按日志顺序，[`prune`] 将丢弃的索引。
 ///
-/// The log is in ascending sequence order, so "the newest `keep` of a kind" is a suffix of that
-/// kind's occurrences. The scan therefore counts backwards and marks everything past the budget.
+/// 日志按 sequence 升序排列，因此「某个 kind 最新的 `keep` 条」就是该
+/// kind 出现位置的后缀。扫描因此从后往前计数，并标记超出预算的一切。
 #[must_use]
 pub fn plan(events: &[EventEnvelope], keep: usize) -> Plan {
     let mut seen: BTreeMap<&'static str, usize> = BTreeMap::new();
@@ -177,10 +177,10 @@ pub fn plan(events: &[EventEnvelope], keep: usize) -> Plan {
     }
 }
 
-/// The [`Retention::Derived`] kind a string names, as a `'static` key.
+/// 一个字符串所指的 [`Retention::Derived`] kind，作为 `'static` 键。
 ///
-/// The match is written once here rather than in `retention_of`, so the two cannot disagree: any
-/// kind this returns `Some` for is by construction the same set the table classifies.
+/// 匹配只在这里写一次，而不是在 `retention_of` 里，这样两者不会不一致：任何
+/// 由此返回 `Some` 的 kind，按构造就与该表所归类的集合相同。
 #[must_use]
 fn derived_kind(kind: &str) -> Option<&'static str> {
     match kind {
@@ -191,11 +191,11 @@ fn derived_kind(kind: &str) -> Option<&'static str> {
     }
 }
 
-/// Drops the events [`plan`] names, in place, and returns the plan that was executed.
+/// 就地丢弃 [`plan`] 指明的事件，并返回被执行的那个 plan。
 ///
-/// A `Durable` event is never removed, whatever `keep` says. Passing `keep = 0` therefore still
-/// keeps every durable fact — the parameter bounds the derived ones only, which is the one
-/// property a caller must not be able to talk themselves out of.
+/// 无论 `keep` 说什么，`Durable` 事件都永不被移除。因此传 `keep = 0` 仍然
+/// 保留每一条 durable 事实——该参数只约束 derived 的那些，这是调用方
+/// 绝不能说服自己放弃的那一条性质。
 pub fn prune(state: &mut WorldState, keep: usize) -> Plan {
     let executed = plan(&state.narrative.events, keep);
     if executed.is_noop() {
@@ -203,7 +203,7 @@ pub fn prune(state: &mut WorldState, keep: usize) -> Plan {
     }
     let mut budget: BTreeMap<&'static str, usize> = BTreeMap::new();
     let mut kept: Vec<EventEnvelope> = Vec::with_capacity(executed.keep());
-    // Walk backwards so the newest events are the ones that survive, then restore order.
+    // 从后往前遍历，使最新的事件存活下来，然后恢复顺序。
     for event in state.narrative.events.iter().rev() {
         let Some(kind) = derived_kind(event.kind().as_str()) else {
             kept.push(event.clone());
@@ -220,56 +220,56 @@ pub fn prune(state: &mut WorldState, keep: usize) -> Plan {
     executed
 }
 
-/// What [`commit_archive`] would move out of the live log, computed without touching anything.
+/// [`commit_archive`] 会从实时日志中移出什么，在不触碰任何东西的情况下计算得出。
 ///
-/// Produced by [`plan_archive`]. It is a *plan*, not an effect: the caller writes
-/// [`ArchivePlan::records`] to the world's archive file first and only then calls
-/// [`commit_archive`], so a write failure leaves the state exactly as it was.
+/// 由 [`plan_archive`] 生成。它是一个 *plan*，而不是一个效果：调用方先写
+/// [`ArchivePlan::records`] 到世界的归档文件，然后才调用
+/// [`commit_archive`]，因此写入失败会让状态与之前完全相同。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArchivePlan {
-    /// Sequence of the last event the plan removes. Every event after it stays in the live log.
+    /// 该 plan 所移除的最后一条事件的 sequence。它之后的每条事件都留在实时日志中。
     pub through: EventSequence,
-    /// The [`Retention::Durable`] events of the removed prefix, in ascending sequence order.
+    /// 被移除前缀中的 [`Retention::Durable`] 事件，按 sequence 升序。
     ///
-    /// These are the records that must be on disk before [`commit_archive`] runs; the live log
-    /// never holds them again.
+    /// 这些是 [`commit_archive`] 运行之前必须先落盘的记录；实时日志
+    /// 不会再持有它们。
     pub archived: Vec<EventEnvelope>,
-    /// How many [`Retention::Derived`] events the same prefix removes.
+    /// 同一前缀移除了多少条 [`Retention::Derived`] 事件。
     ///
-    /// They need no archive: the derived kinds are droppable by policy, and this field exists so
-    /// the reconciliation can say how much of the prefix was derived rather than durable.
+    /// 它们无需归档：derived kind 按策略即可丢弃，这个字段存在是为了
+    /// 让对账能说明前缀中有多少是 derived 而非 durable。
     pub dropped_derived: usize,
-    /// The archive chain after appending [`ArchivePlan::archived`], continuing the world's
-    /// existing chain. This is the value [`crate::state::Narrative::archive_digest`] must carry
-    /// once the records are on disk.
+    /// 追加 [`ArchivePlan::archived`] 之后的归档链，续接世界
+    /// 已有的链。这就是记录落盘之后 [`crate::state::Narrative::archive_digest`] 必须
+    /// 携带的值。
     pub digest: [u8; 32],
 }
 
 impl ArchivePlan {
-    /// The plan's durable events in the on-disk form [`world_store::archive`] writes.
+    /// 该 plan 的 durable 事件，以 [`world_store::archive`] 写入的落盘形式表示。
     ///
-    /// Both the file writer and [`commit_archive`]'s reconciliation use this, so the bytes the
-    /// chain is computed over and the bytes that reach the file cannot be two different encodings.
+    /// 文件写入器与 [`commit_archive`] 的对账都用这个，因此计算链所依据的字节
+    /// 与到达文件的字节不可能是两种不同的编码。
     #[must_use]
     pub fn records(&self) -> Vec<ArchivedEvent> {
         self.archived.iter().map(archived_record).collect()
     }
 }
 
-/// Decides whether the live log needs archiving, and what exactly would move.
+/// 决定实时日志是否需要归档，以及究竟会移动什么。
 ///
-/// Pure: no I/O and no mutation, which is what lets the caller write the archive file first and
-/// only then commit (see [`commit_archive`]). Returns `None` when the durable count is within
-/// `durable_keep` — there is nothing to do, and a caller that asks every tick pays a count.
+/// 纯函数：没有 I/O 也没有变更，这正是调用方能先写归档文件、
+/// 然后才提交（见 [`commit_archive`]）。返回 `None`——当 durable 计数在
+/// `durable_keep` 之内时：无事可做，而每 tick 都询问的调用方只付一次计数的代价。
 ///
-/// The prefix ends at the `overflow`-th durable event, so exactly `durable - durable_keep` durable
-/// events leave the log: the remaining durable count is exactly `durable_keep`, never below it.
-/// Derived events inside the prefix are counted in [`ArchivePlan::dropped_derived`] and are simply
-/// dropped — they were already allowed to go, and keeping them would leave a hole in the prefix.
+/// 前缀止于第 `overflow` 条 durable 事件，因此恰好 `durable - durable_keep` 条 durable
+/// 事件离开日志：剩余的 durable 计数恰好是 `durable_keep`，绝不会更低。
+/// 前缀内的 derived 事件计入 [`ArchivePlan::dropped_derived`]，并被直接
+/// 丢弃——它们本来就已被允许离开，保留它们会在前缀中留下空洞。
 ///
-/// `durable_keep` is the live-log bound; `derived_keep` is the caller's derived budget, accepted so
-/// the two policy numbers travel together and checked here rather than at the call site (a caller
-/// may tighten it for a test, but not loosen it past the shipped default).
+/// `durable_keep` 是实时日志的界；`derived_keep` 是调用方的 derived 预算，接受它是为了让
+/// 两个策略数字一起传递，并在此处而非调用点校验（调用方
+/// 可以在测试中收紧它，但不能放松到超过出货默认值）。
 #[must_use]
 pub fn plan_archive(
     state: &WorldState,
@@ -309,30 +309,34 @@ pub fn plan_archive(
         .cloned()
         .collect();
     debug_assert_eq!(archived.len(), durable - durable_keep);
+    let dropped_derived = prefix
+        .iter()
+        .filter(|event| retention_of(event.kind().as_str()) == Retention::Derived)
+        .count();
     let mut digest = state.narrative.archive_digest;
     for event in &archived {
         digest = chain_step(&digest, &archived_record(event).encode());
     }
     Some(ArchivePlan {
         through: events[end].sequence(),
-        dropped_derived: prefix.len() - archived.len(),
+        dropped_derived,
         archived,
         digest,
     })
 }
 
-/// Removes [`ArchivePlan`]'s prefix from the live log and records the new archive boundary.
+/// 从实时日志移除 [`ArchivePlan`] 的前缀，并记录新的归档边界。
 ///
-/// **Call this only after the plan's records are on disk.** The pair is split for exactly that
-/// reason: the archive file is written first and this function second, so there is no window in
-/// which the state claims a digest the file does not contain. A caller that writes the file and
-/// then fails to commit merely archives twice on the next attempt (the append is rejected as
-/// [`world_store::ArchiveError::OutOfOrder`], which is a loud, recoverable error); a caller that
-/// commits first and then fails to write has lost history, which is not recoverable.
+/// **只在 plan 的记录已落盘之后调用。** 两者被拆分正是为此：
+/// 归档文件先写、这个函数后跑，因此不存在状态声称一个文件并不包含的
+/// digest 的窗口。一个写了文件、随后
+/// 提交失败的调用方，只会在下一次尝试时重复归档（追加被拒绝为
+/// [`world_store::ArchiveError::OutOfOrder`]，这是一个响亮的、可恢复的错误）；而一个先
+/// 提交、再写文件失败的调用方，已经丢失了历史，那是不可恢复的。
 ///
-/// The checks that the removed prefix is exactly the planned one are `debug_assert!`s: they are
-/// reconciliation against a plan produced by this module in the same call chain, not input
-/// validation, and a release build must not refuse to save a world because of them.
+/// 对被移除前缀恰好是所计划的那一段的检查是 `debug_assert!`：它们是在同一调用链中
+/// 对本模块产出的 plan 做对账，而不是输入校验，release 构建不能因为它们
+/// 就拒绝保存一个世界。
 pub fn commit_archive(state: &mut WorldState, plan: &ArchivePlan) {
     let end = state
         .narrative
@@ -352,6 +356,10 @@ pub fn commit_archive(state: &mut WorldState, plan: &ArchivePlan) {
         .filter(|event| retention_of(event.kind().as_str()) == Retention::Durable)
         .map(EventEnvelope::sequence)
         .collect();
+    let derived_removed = removed
+        .iter()
+        .filter(|event| retention_of(event.kind().as_str()) == Retention::Derived)
+        .count();
     let planned: Vec<EventSequence> = plan.archived.iter().map(EventEnvelope::sequence).collect();
     debug_assert_eq!(
         durable_removed, planned,
@@ -366,25 +374,25 @@ pub fn commit_archive(state: &mut WorldState, plan: &ArchivePlan) {
         plan.archived.len()
     );
     debug_assert_eq!(
-        removed.len() - durable_removed.len(),
-        plan.dropped_derived,
+        derived_removed, plan.dropped_derived,
         "the plan miscounted the derived events in its prefix"
     );
+    state.narrative.remember_archive(&plan.archived);
     state.narrative.events.drain(..=end);
     state.narrative.archived_through = plan.through;
     state.narrative.archive_digest = plan.digest;
 }
 
-/// The on-disk form of one envelope, as [`world_store::archive`] writes it.
+/// 一个 envelope 的落盘形式，即 [`world_store::archive`] 写出的样子。
 fn archived_record(event: &EventEnvelope) -> ArchivedEvent {
     ArchivedEvent {
         sequence: event.sequence().get(),
         kind: event.kind().as_str().to_owned(),
         payload: event.payload().as_bytes().to_vec(),
         tick: event.tick().get(),
-        // The identity triple is what makes an archived event renderable as a row (JOB-0090):
-        // without it the oldest history could be read but not shown, and the feed stopped at
-        // whatever was still in memory.
+        // 身份三元组是让已归档事件能作为一行渲染的东西（JOB-0090）：
+        // 没有它，最古老的历史可以被读取却不能显示，而 feed 会停在
+        // 内存里还在的那些。
         identity: ArchivedIdentity {
             actor: event.actor(),
             subject: event.subject(),
@@ -414,7 +422,7 @@ mod tests {
 
     #[test]
     fn an_unknown_kind_is_kept_rather_than_dropped() {
-        // The default is the whole safety property: a kind nobody classified must survive.
+        // 默认值就是全部的安全性：一个没人归类的 kind 必须存活下来。
         for kind in [
             "politics.dynasty_ascended",
             "military.war",
@@ -434,17 +442,17 @@ mod tests {
 
     #[test]
     fn a_durable_kind_is_never_dropped_however_small_the_budget() {
-        // `keep = 0` bounds the derived kinds only. If `DERIVED_KEEP` ever reached zero the
-        // shipped default would stop keeping any derived history at all, so the constant is
-        // asserted through a binding rather than as a literal the compiler can fold.
+        // `keep = 0` 只约束 derived kind。如果 `DERIVED_KEEP` 有朝一日变成零，
+        // 出货默认值将不再保留任何 derived 历史，因此该常量通过一个绑定来断言，
+        // 而不是写成编译器可以折叠的字面量。
         let keep = DERIVED_KEEP;
         assert!(keep > 0);
     }
 
     #[test]
     fn the_budget_is_a_bound_not_a_target() {
-        // The plan is a no-op when the log is under budget, so a caller can call it every tick
-        // and pay nothing.
+        // 当日志未超预算时该 plan 是一次空操作，因此调用方可以每 tick 调用
+        // 它而不付出任何代价。
         let executed = plan(&[], DERIVED_KEEP);
         assert_eq!(executed.total, 0);
         assert!(executed.is_noop());
@@ -455,9 +463,11 @@ mod tests {
 #[cfg(test)]
 mod archive_tests {
     use super::*;
-    use world_domain::{EntityId, EntityKind, EventActor, EventId, KindId, Payload, SystemId};
+    use world_domain::{
+        EntityId, EntityKind, EventActor, EventId, KindId, Payload, SystemId, Tick,
+    };
 
-    /// Appends one fact to the log as if a system had written it, advancing the sequence.
+    /// 把一条事实追加进日志，仿佛某个系统写过它一样，并推进 sequence。
     fn plant(state: &mut WorldState, kind: &str) {
         let sequence = state.narrative.next_sequence;
         let event = EventEnvelope::new(
@@ -475,10 +485,10 @@ mod archive_tests {
         state.narrative.next_sequence = sequence.checked_next().expect("sequence room");
     }
 
-    /// `durable` durable facts interleaved with `derived` derived ones.
+    /// `durable` 条 durable 事实与 `derived` 条 derived 事实交错。
     ///
-    /// The interleaving is what makes the prefix boundary interesting: a plan that assumed the two
-    /// kinds were contiguous would pick a different prefix.
+    /// 交错正是让前缀边界变得有趣的原因：一个假定两种 kind
+    /// 相邻的 plan 会选出不同的前缀。
     fn interleaved(durable: usize, derived: usize) -> WorldState {
         let mut state = WorldState::default();
         for index in 0..durable.max(derived) {
@@ -500,6 +510,33 @@ mod archive_tests {
             .collect()
     }
 
+    fn ticks_since(state: &WorldState, since: Tick) -> Vec<u64> {
+        state
+            .narrative
+            .folded_events_since(since)
+            .map(|event| event.tick().get())
+            .collect()
+    }
+
+    #[test]
+    fn folded_events_since_bisects_both_slices_and_keeps_order() {
+        let mut state = WorldState::default();
+        for tick in [1, 1, 2, 3, 5, 5] {
+            state.meta.tick = Tick::new(tick);
+            plant(&mut state, "being.contact");
+        }
+        let all = state.narrative.events.clone();
+        // 前三条进归档镜像，后三条留在活日志；边界正好落在 tick 2 与 tick 3 之间。
+        state.narrative.remember_archive(&all[..3]);
+        state.narrative.events = all[3..].to_vec();
+
+        assert_eq!(ticks_since(&state, Tick::new(0)), vec![1, 1, 2, 3, 5, 5]);
+        assert_eq!(ticks_since(&state, Tick::new(2)), vec![2, 3, 5, 5]);
+        assert_eq!(ticks_since(&state, Tick::new(3)), vec![3, 5, 5]);
+        assert_eq!(ticks_since(&state, Tick::new(4)), vec![5, 5]);
+        assert_eq!(ticks_since(&state, Tick::new(6)), Vec::<u64>::new());
+    }
+
     #[test]
     fn nothing_is_planned_below_the_cap() {
         let state = interleaved(10, 10);
@@ -511,7 +548,7 @@ mod archive_tests {
             plan_archive(&state, 11, DERIVED_KEEP).is_none(),
             "a log under the cap has no overflow"
         );
-        // Derived volume alone is not a reason to archive: that is what `prune` is for.
+        // 仅凭 derived 的数量并不构成归档的理由：那是 `prune` 的职责。
         let mut state = interleaved(3, 3_000);
         assert!(
             plan_archive(&state, DURABLE_KEEP, DERIVED_KEEP).is_none(),
@@ -544,7 +581,7 @@ mod archive_tests {
             durable_before[4],
             "the watermark is the last removed event"
         );
-        // Everything derived in that prefix is counted as dropped, and only that.
+        // 该前缀中所有 derived 都被计为丢弃，且仅此而已。
         let prefix = &state.narrative.events[..=plan.through.get() as usize];
         let derived_in_prefix = prefix
             .iter()
@@ -606,8 +643,8 @@ mod archive_tests {
         world_store::archive::verify(plan.digest, plan.through.get(), &records)
             .expect("the plan's own digest verifies against its records");
 
-        // And after commit the state carries exactly that digest, so a reader with the file can
-        // reproduce it without ever seeing the plan.
+        // 而在提交之后，状态恰好携带那个 digest，因此持有该文件的读取者
+        // 无需见到 plan 就能复现它。
         commit_archive(&mut state, &plan);
         assert_eq!(state.narrative.archive_digest, scratch);
         world_store::archive::verify(
@@ -617,7 +654,7 @@ mod archive_tests {
         )
         .expect("the committed state verifies against the records");
 
-        // A second archive continues the chain rather than restarting it.
+        // 第二次归档续接这条链，而不是重新开始。
         for index in 0..10 {
             plant(
                 &mut state,

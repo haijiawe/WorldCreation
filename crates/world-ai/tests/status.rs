@@ -1,7 +1,7 @@
-//! Tests for [`world_ai::status`]: the five modes and the snapshot a host shows.
+//! [`world_ai::status`] 的测试：五个模式与宿主展示的那份快照。
 //!
-//! The contract fixes the mode set and the classification order; everything
-//! else here is about the snapshot being a faithful copy of the queue's facts.
+//! 契约固定了模式集合与分类顺序；这里其余的一切
+//! 都是关于「快照必须忠实复制队列的事实」。
 
 mod common;
 

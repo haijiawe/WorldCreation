@@ -1,8 +1,8 @@
-//! What a server is *allowed* to see and to be: only the environment it was granted, only inside
-//! the directories its spec declares, and only attached to a process guard.
+//! 服务器被*允许*看到什么、被允许成为什么：只能看到被授予的环境，只能待在
+//! 其 spec 声明的目录之内，并且只能挂在进程守卫之上。
 //!
-//! The policy half of CAP-103 (which capabilities a server may declare, and who refuses it when it
-//! overreaches) lives in `agent-runtime`; these tests cover the half that touches the process.
+//! CAP-103 中策略的那一半（服务器可以声明哪些能力，越界时由谁拒绝）位于
+//! `agent-runtime`；这些测试覆盖的是触碰进程的那一半。
 
 mod support;
 
@@ -11,10 +11,10 @@ use serde_json::{Value, json};
 use std::path::Path;
 use support::{fixture_dir, fixture_exe, spec, start};
 
-/// The variables these tests let a server see. Deliberately short and boring.
+/// 这些测试允许服务器看到的环境变量。刻意短而无聊。
 const WHITELIST: [&str; 3] = ["PATH", "SystemRoot", "ComSpec"];
 
-/// Asks the fixture what it can see of its own environment and working directory.
+/// 向 fixture 询问它对自己环境与工作目录能看到什么。
 fn report(client: &mut McpClient) -> Value {
     client
         .call_tool("whoami", json!({}))
@@ -23,7 +23,7 @@ fn report(client: &mut McpClient) -> Value {
         .clone()
 }
 
-/// Compares two paths the way the platform does: Windows ignores the case of a path.
+/// 按平台的方式比较两个路径：Windows 忽略路径大小写。
 fn same_path(left: &str, right: &Path) -> bool {
     if cfg!(windows) {
         left.eq_ignore_ascii_case(&right.display().to_string())
@@ -52,8 +52,8 @@ fn the_child_receives_only_the_variables_the_spec_names() {
         .iter()
         .map(|name| name.as_str().unwrap_or_default().to_owned())
         .collect();
-    // Windows keeps a handful of "=C:" style entries for drive working directories; those are not
-    // variables a parent chose to pass on, so they are not part of this claim.
+    // Windows 会为各驱动器的工作目录保留少量 “=C:” 形式的条目；它们不是
+    // 父进程主动传递的变量，因此不在这项声明的范围内。
     let named: Vec<&String> = reported
         .iter()
         .filter(|name| !name.starts_with('='))
@@ -132,9 +132,9 @@ fn an_executable_outside_every_declared_directory_is_refused_before_anything_is_
 
 #[test]
 fn a_working_directory_outside_every_declared_directory_is_refused_before_spawn() {
-    // The executable's directory is declared, the working directory is not. Nothing here exists on
-    // disk: validation is lexical and must happen before the launcher touches the filesystem, so
-    // an `invalid spec` (and not a spawn failure) is the proof that nothing was started.
+    // 可执行文件所在目录已声明，工作目录没有。这里磁盘上什么都不存在：
+    // 校验是字面的，且必须发生在启动器碰文件系统之前，因此
+    // 报出 `invalid spec`（而不是 spawn 失败）恰恰证明什么都没启动。
     let bin = fixture_dir().join("bin");
     let spec = ServerSpec::new(bin.join("fake-mcp-server.exe"), fixture_dir())
         .with_allowed_directories([bin]);
@@ -186,7 +186,7 @@ fn a_declared_host_is_carried_but_this_client_never_dials_it() {
     assert_eq!(bad.validate(), Err(SpecError::InvalidHost));
 }
 
-/// A spec whose host declaration is invalid: a scheme is not a host name.
+/// 一个主机声明非法的 spec：scheme 不是主机名。
 fn spec_with_host(host: &str) -> ServerSpec {
     ServerSpec::new(fixture_exe(), fixture_dir()).with_allowed_hosts([host.to_owned()])
 }

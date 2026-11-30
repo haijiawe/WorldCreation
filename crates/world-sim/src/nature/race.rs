@@ -1,13 +1,13 @@
-//! Races and their movements: who migrates where, which species can produce a hybrid, and how
-//! far a biosphere has climbed the civilization ladder.
+//! 种族及其迁徙：谁迁往何处、哪些物种能产生混种，以及
+//! 一个生物圈在文明阶梯上爬了多远。
 //!
-//! Every historical fact here is read back from the event log, never from a shadow copy. A
-//! migration is a `nature.population.migration` event carrying its source region, its destination
-//! region, how many beings moved and on which day; a hybrid is a `nature.species.hybrid` event
-//! carrying both parents, the child species and the day. That is what makes the records
-//! *traceable*: you can always answer "who moved, from where, to where, when" and "which two
-//! species produced this one" by replaying the log, and no bookkeeping can drift out of sync with
-//! the world because there is no bookkeeping.
+//! 这里所有历史事实都从事件日志读回，绝不从影子副本读取。一次
+//! 迁徙是一条 `nature.population.migration` 事件，携带其源区域、目标
+//! 区域、移动了多少 being 以及在哪一天；一个混种是一条 `nature.species.hybrid` 事件，
+//! 携带两个亲本、子代物种和日期。这正是让记录
+//! 成为*可追溯*的原因：你总能通过回放日志回答「谁在何时从何处迁往何处」以及
+//! 「哪两个物种产生了这一个」，而且任何簿记都不会与世界失步，
+//! 因为根本没有簿记。
 
 use world_domain::{EntityId, Grams, Payload};
 
@@ -19,22 +19,22 @@ use super::{
     recent_events_of,
 };
 
-/// The chance two compatible species produce a hybrid, in basis points.
+/// 两个相容物种产生混种的概率，以基点表示。
 pub const HYBRID_PROBABILITY_BP: i32 = 6_000;
 
-/// The fertility of a cross-race pairing, in basis points of a same-race pairing.
+/// 跨种族配对相对同种族配对的生育力，以基点表示。
 pub const CROSS_RACE_FERTILITY_BP: i32 = 8_000;
 
-/// The aptitude bonus a hybrid carries over its parents, in basis points.
+/// 混种相对其亲本携带的资质加成，以基点表示。
 pub const HYBRID_APTITUDE_BONUS_BP: i32 = 500;
 
-/// The biomass both parents need before a hybrid is possible.
+/// 产生混种之前两个亲本各自所需的生物量。
 pub const HYBRID_MIN_BIOMASS: Grams = Grams::new(300);
 
-/// The highest civilization level.
+/// 最高的文明等级。
 pub const CIVILIZATION_LEVEL_MAX: u8 = 5;
 
-/// The labels of the civilization levels, indexed by level.
+/// 文明等级的标签，按等级索引。
 pub const CIVILIZATION_LABELS: [&str; 6] = [
     "savage",
     "tribal",
@@ -44,45 +44,45 @@ pub const CIVILIZATION_LABELS: [&str; 6] = [
     "transcendent",
 ];
 
-/// The smallest number of beings a migration moves.
+/// 一次迁徙移动的 being 数下限。
 pub const MIGRATION_MIN_BEINGS: u32 = 10;
 
-/// The largest number of beings a migration moves.
+/// 一次迁徙移动的 being 数上限。
 pub const MIGRATION_MAX_BEINGS: u32 = 100;
 
-/// The pressure at which a population starts to migrate, in basis points.
+/// 种群开始迁徙时的压力，以基点表示。
 pub const MIGRATION_PRESSURE_BP: i32 = 4_000;
 
-/// The food per being at which a population is comfortable, in grams.
+/// 每个 being 拥有的食物达到多少克时种群感到舒适。
 pub const SUFFICIENT_FOOD_PER_BEING: Grams = Grams::new(100);
 
-/// A recorded migration.
+/// 一条已记录的迁徙。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MigrationRecord {
-    /// The region the beings left.
+    /// being 们离开的区域。
     pub from: EntityId,
-    /// The region they arrived in.
+    /// 它们抵达的区域。
     pub to: EntityId,
-    /// How many beings moved.
+    /// 移动了多少 being。
     pub count: u32,
-    /// The absolute day the move happened.
+    /// 这次移动发生的绝对日。
     pub day: u64,
 }
 
-/// A recorded hybrid birth.
+/// 一次已记录的混种出生。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HybridRecord {
-    /// One parent species.
+    /// 一个亲本物种。
     pub parent_a: EntityId,
-    /// The other parent species.
+    /// 另一个亲本物种。
     pub parent_b: EntityId,
-    /// The child species.
+    /// 子代物种。
     pub child: EntityId,
-    /// The absolute day the child appeared.
+    /// 子代出现的绝对日。
     pub day: u64,
 }
 
-/// The payload of a migration event.
+/// 迁徙事件的 payload。
 #[must_use]
 pub fn migration_payload(from: EntityId, to: EntityId, count: u32, day: u64) -> Vec<u8> {
     let mut payload = Vec::with_capacity(44);
@@ -93,7 +93,7 @@ pub fn migration_payload(from: EntityId, to: EntityId, count: u32, day: u64) -> 
     payload
 }
 
-/// The payload of a hybrid event.
+/// 混种事件的 payload。
 #[must_use]
 pub fn hybrid_payload(
     parent_a: EntityId,
@@ -109,7 +109,7 @@ pub fn hybrid_payload(
     payload
 }
 
-/// Reads a migration payload back.
+/// 把迁徙 payload 读回。
 #[must_use]
 pub fn read_migration_payload(payload: &Payload) -> Option<MigrationRecord> {
     let mut reader = PayloadReader::new(payload);
@@ -125,7 +125,7 @@ pub fn read_migration_payload(payload: &Payload) -> Option<MigrationRecord> {
     })
 }
 
-/// Reads a hybrid payload back.
+/// 把混种 payload 读回。
 #[must_use]
 pub fn read_hybrid_payload(payload: &Payload) -> Option<HybridRecord> {
     let mut reader = PayloadReader::new(payload);
@@ -141,7 +141,7 @@ pub fn read_hybrid_payload(payload: &Payload) -> Option<HybridRecord> {
     })
 }
 
-/// Every recorded migration, oldest first.
+/// 每条已记录的迁徙，最旧的在前。
 #[must_use]
 pub fn migration_records(state: &WorldState) -> Vec<MigrationRecord> {
     let mut records: Vec<MigrationRecord> = recent_events_of(state, EVENT_KIND_MIGRATION)
@@ -151,7 +151,7 @@ pub fn migration_records(state: &WorldState) -> Vec<MigrationRecord> {
     records
 }
 
-/// Every recorded hybrid, oldest first.
+/// 每个已记录的混种，最旧的在前。
 #[must_use]
 pub fn hybrid_records(state: &WorldState) -> Vec<HybridRecord> {
     let mut records: Vec<HybridRecord> = recent_events_of(state, EVENT_KIND_HYBRID)
@@ -161,7 +161,7 @@ pub fn hybrid_records(state: &WorldState) -> Vec<HybridRecord> {
     records
 }
 
-/// Every migration that arrived in a region.
+/// 抵达某个区域的每一次迁徙。
 #[must_use]
 pub fn migrations_into(state: &WorldState, region: EntityId) -> Vec<MigrationRecord> {
     migration_records(state)
@@ -170,11 +170,11 @@ pub fn migrations_into(state: &WorldState, region: EntityId) -> Vec<MigrationRec
         .collect()
 }
 
-/// Returns `true` when the two species are compatible enough to produce a hybrid.
+/// 当两个物种相容到足以产生混种时返回 `true`。
 ///
-/// Compatibility is deliberately narrow — different ids, both present, both carrying enough
-/// biomass, sharing a habitat — because a hybrid that cannot be explained by the parents' state
-/// would be an untraceable record.
+/// 相容性有意收得很窄 —— 不同 id、两者都存在、两者都携带足够
+/// 生物量、共享生境 —— 因为无法用亲本状态解释的混种
+/// 会是一条无法追溯的记录。
 #[must_use]
 pub fn hybrid_possible(state: &WorldState, parent_a: EntityId, parent_b: EntityId) -> bool {
     if parent_a == parent_b {
@@ -191,10 +191,10 @@ pub fn hybrid_possible(state: &WorldState, parent_a: EntityId, parent_b: EntityI
     shares_habitat(state, parent_a, parent_b)
 }
 
-/// The chance a compatible pairing produces a hybrid, given the day's draw.
+/// 给定当日的抽取，相容配对产生混种的概率。
 ///
-/// The draw is compared against [`HYBRID_PROBABILITY_BP`] scaled by the cross-race fertility, so a
-/// pairing with low fertility needs a lower roll.
+/// 抽取值会与经跨种族生育力缩放的 [`HYBRID_PROBABILITY_BP`] 比较，因此
+/// 生育力低的配对需要更低的掷骰。
 #[must_use]
 pub fn hybrid_roll_bp(roll_bp: i32) -> bool {
     let threshold = HYBRID_PROBABILITY_BP
@@ -203,7 +203,7 @@ pub fn hybrid_roll_bp(roll_bp: i32) -> bool {
     roll_bp < threshold
 }
 
-/// The names of a hybrid's parents, for a readable event payload.
+/// 混种亲本的名字，用于可读的事件 payload。
 #[must_use]
 pub fn hybrid_descendants(state: &WorldState, parent_a: EntityId, parent_b: EntityId) -> String {
     let left = species_name(state, parent_a).unwrap_or("unknown");
@@ -211,10 +211,10 @@ pub fn hybrid_descendants(state: &WorldState, parent_a: EntityId, parent_b: Enti
     format!("{left}x{right}")
 }
 
-/// The pressure a population feels to leave, in basis points.
+/// 种群感到要离开的压力，以基点表示。
 ///
-/// Pressure is zero while there is enough food per being and rises to the full scale as the food
-/// runs out; a region with nobody in it feels nothing.
+/// 每个 being 食物充足时压力为零，随着食物耗尽
+/// 升到满刻度；无人的区域感受不到压力。
 #[must_use]
 pub fn migration_pressure_bp(food_stock: Grams, capacity: Grams, beings: usize) -> i32 {
     if beings == 0 || capacity <= Grams::ZERO {
@@ -235,32 +235,32 @@ pub fn migration_pressure_bp(food_stock: Grams, capacity: Grams, beings: usize) 
         .clamp(0, FULL_SCALE_BP)
 }
 
-/// How many times better the destination has to look before a migration is worth it.
+/// 目的地要好多少倍，一次迁徙才值得。
 ///
-/// The pass used to move beings toward whatever neighbour offered the best food-per-resident,
-/// without asking whether that offer beat what they already had. Two regions oscillating around
-/// the pressure threshold then swapped the same people back and forth: the reference world
-/// recorded 279 migrations in 600 ticks and 247 of them had a reverse within 60 ticks, with
-/// nearly symmetric flows (23 out and 23 back on the same pair). Requiring the destination to be
-/// twice as rich makes the flow one-way: after A sends a band to B, A's food-per-being rises and
-/// B's falls, so B cannot turn around and send the same band home while the rule still holds.
+/// 这条限制用于把 being 移向某个食物-居民比最好的邻居，
+/// 而不去问那个报价是否优于他们已有的。两个区域在
+/// 压力阈值附近振荡时，于是把同一批人来回对调：参考世界
+/// 在 600 tick 内记录了 279 次迁徙，其中 247 次在 60 tick 内出现反向，流量
+/// 近乎对称（同一对上 23 次去、23 次回）。要求目的地富足
+/// 两倍使流量单向化：A 把一群人送往 B 之后，A 的人均食物上升，
+/// B 的下降，因此在该规则仍成立时，B 无法掉头把同一群人送回家。
 pub const MIGRATION_MIN_GAIN: i64 = 2;
 
-/// How many days a region has to wait before it may send people back the way they came.
+/// 一个区域在可以把人送回原路之前需要等多少天。
 ///
-/// Even with the gain test above, the reference world kept reversing itself: 184 migrations in
-/// 600 ticks and 159 of them had a reverse within 60 ticks, because food stocks move between the
-/// two events. This cooldown is the direct instrument — after a band arrives in B, B may not send
-/// a band back into A for a few days. Four days is long enough to break the two-pass rhythm the
-/// twelve-tick cadence creates, and short enough that a region that is genuinely dying can still
+/// 即便有上面的增益检验，参考世界仍不断自我反转：600 tick 内 184 次
+/// 迁徙中有 159 次在 60 tick 内出现反向，因为食物库存在两个事件之间
+/// 会变动。这段冷却就是直接手段 —— 一群人到 B 之后，B 在数天内
+/// 不得把一群人送回 A。四天足以打破十二 tick 节奏所造的
+/// 两趟韵律，又短到让真正在衰亡的区域仍能
 /// leave.
 pub const MIGRATION_RETURN_COOLDOWN_DAYS: u64 = 4;
 
-/// Whether `from` sent a band into `to` within the cooldown window ending at `day`.
+/// `from` 是否在截至 `day` 的冷却窗口内往 `to` 送过一群人。
 ///
-/// `records` is the log's recent migrations (oldest first). Only moves between these two regions
-/// in this direction count: a region may still send people to a third region, and may still
-/// receive from `to`.
+/// `records` 是日志中最近的迁徙（最旧的在前）。只有这两个区域之间、
+/// 这个方向上的移动才计入：一个区域仍可把人送往第三个区域，也仍可
+/// 从 `to` 接收。
 #[must_use]
 pub fn moved_into_recently(
     records: &[MigrationRecord],
@@ -276,11 +276,11 @@ pub fn moved_into_recently(
     })
 }
 
-/// Whether moving to `dest` is worth it, given what the movers have where they are.
+/// 给定迁徙者在原地拥有的东西，迁往 `dest` 是否值得。
 ///
-/// Compares food per being on both sides, cross-multiplied to stay in integers. A region with
-/// nobody in it is infinitely rich per being and always worth moving to; a source with nobody in
-/// it never migrates (the caller does not ask). Zero food on both sides is a tie, not a gain.
+/// 比较双方的人均食物，用交叉相乘保持整数。无人的区域
+/// 人均富足无穷，永远值得迁入；无人的源区域
+/// 永不迁徙（调用方不会问）。双方食物皆零是平局，不是增益。
 #[must_use]
 pub fn worth_migrating(
     source_stock: Grams,
@@ -307,16 +307,16 @@ pub fn worth_migrating(
             * i128::try_from(dest_beings).unwrap_or(i128::MAX)
 }
 
-/// Returns `true` when the pressure is high enough to justify a migration.
+/// 当压力高到足以支持一次迁徙时返回 `true`。
 #[must_use]
 pub fn should_migrate(pressure_bp: i32, rules: &crate::rules::WorldRules) -> bool {
     pressure_bp >= rules.migration_pressure_bp.get()
 }
 
-/// How many beings a migration of this population moves.
+/// 这个种群的迁徙会移动多少 being。
 ///
-/// The size scales with the pressure but never leaves the documented band, so a migration is
-/// always a visible demographic event rather than a rounding error.
+/// 规模随压力缩放，但绝不离开文档记载的区间，因此一次迁徙
+/// 总是可见的人口事件，而不是舍入误差。
 #[must_use]
 pub fn migration_size(beings: usize, pressure_bp: i32, rules: &crate::rules::WorldRules) -> u32 {
     if beings == 0 {
@@ -335,7 +335,7 @@ pub fn migration_size(beings: usize, pressure_bp: i32, rules: &crate::rules::Wor
     size.clamp(low, high).min(population)
 }
 
-/// The civilization level of a biosphere, from its total biomass.
+/// 生物圈的文明等级，由其总生物量决定。
 #[must_use]
 pub fn civilization_level(total_biomass: Grams) -> u8 {
     let grams = total_biomass.get().max(0);
@@ -349,17 +349,17 @@ pub fn civilization_level(total_biomass: Grams) -> u8 {
     }
 }
 
-/// The label of a civilization level.
+/// 文明等级的标签。
 #[must_use]
 pub fn civilization_label(level: u8) -> &'static str {
     let index = usize::from(level.min(CIVILIZATION_LEVEL_MAX));
     CIVILIZATION_LABELS[index]
 }
 
-/// The trophic code a hybrid inherits from its parents.
+/// 混种从亲本继承的营养级代码。
 ///
-/// A hybrid of two producers is a producer; anything involving a consumer is a consumer. This
-/// keeps the food web closed: a hybrid can never invent a trophic level that was not present.
+/// 两个生产者产生的混种是生产者；任何涉及消费者的都是消费者。这
+/// 保持了食物网的封闭：混种永远不会发明一个原本不存在的营养级。
 #[must_use]
 pub fn hybrid_trophic_code(parent_a: EntityId, parent_b: EntityId, state: &WorldState) -> u8 {
     let a = trophic_of(state, parent_a).unwrap_or(0);
@@ -367,10 +367,10 @@ pub fn hybrid_trophic_code(parent_a: EntityId, parent_b: EntityId, state: &World
     a.max(b)
 }
 
-/// Events that look like a hybrid record but cannot be decoded are skipped, never guessed at.
+/// 看起来像混种记录但无法解码的事件会被跳过，绝不被猜测。
 ///
-/// This is a tiny helper for the integration test that plants a malformed payload and expects the
-/// fold to stay quiet rather than panic.
+/// 这是集成测试用的小助手，它埋入一个畸形 payload 并期望
+/// 折账保持安静而不是 panic。
 #[must_use]
 pub fn decodable_hybrids(state: &WorldState) -> usize {
     recent_events_of(state, EVENT_KIND_HYBRID)
@@ -515,9 +515,9 @@ mod tests {
         let grain = id(EntityKind::CreatureSpecies, 1);
         let grazer = id(EntityKind::CreatureSpecies, 2);
         let wolf = id(EntityKind::CreatureSpecies, 3);
-        // Habitat is `counter % region_count` over two regions, so grain (1) and wolf (3) land in
-        // the same region while grazer (2) sits alone in the other one. That makes this fixture
-        // the habitat gate itself, not an accident of the biomass numbers.
+        // 生境是 `counter % region_count` 作用于两个区域，因此谷物（1）与狼（3）落在
+        // 同一区域，而食草动物（2）独自待在另一个里。这让本 fixture 成为
+        // 生境门禁本身，而不是生物量数字上的偶然。
         assert!(
             hybrid_possible(&state, grain, wolf),
             "same habitat, both fed: compatible"
@@ -566,7 +566,7 @@ mod tests {
         );
         assert_eq!(migration_pressure_bp(Grams::new(0), Grams::ZERO, 5), 0);
         let starving = migration_pressure_bp(Grams::new(0), capacity, 10);
-        // 900 grams for 10 beings is 90 each, just under the 100 gram sufficiency line.
+        // 10 个 being 分 900 克，即每人 90，刚好低于 100 克的充足线。
         let hungry = migration_pressure_bp(Grams::new(900), capacity, 10);
         assert_eq!(starving, FULL_SCALE_BP);
         assert!(
@@ -596,7 +596,7 @@ mod tests {
         assert_eq!(big, MIGRATION_MAX_BEINGS);
         assert!(migration_size(1_000, 5_000, &rules) >= MIGRATION_MIN_BEINGS);
         assert!(migration_size(1_000, 5_000, &rules) <= MIGRATION_MAX_BEINGS);
-        // More pressure never moves fewer beings.
+        // 压力更大永远不会移动更少的 being。
         assert!(
             migration_size(1_000, FULL_SCALE_BP, &rules)
                 >= migration_size(1_000, MIGRATION_PRESSURE_BP, &rules)
@@ -605,7 +605,7 @@ mod tests {
 
     #[test]
     fn a_move_has_to_buy_something() {
-        // Twice as rich per head is worth walking to; a hair richer is not.
+        // 人均富足两倍值得走一趟；只多一点则不。
         assert!(worth_migrating(
             Grams::new(1_000),
             10,
@@ -620,7 +620,7 @@ mod tests {
             10,
             &rules()
         ));
-        // Equal food and equal people is a tie, not a gain.
+        // 食物相等、人数相等是平局，不是增益。
         assert!(!worth_migrating(
             Grams::new(1_000),
             10,
@@ -628,7 +628,7 @@ mod tests {
             10,
             &rules()
         ));
-        // An empty region is infinitely rich per head: always worth it if it has food.
+        // 空区域的人均富足无穷：只要有食物就永远值得。
         assert!(worth_migrating(
             Grams::new(1_000),
             10,
@@ -643,7 +643,7 @@ mod tests {
             0,
             &rules()
         ));
-        // Nobody here means nobody to move.
+        // 这里没有人就意味着没人可迁。
         assert!(!worth_migrating(
             Grams::ZERO,
             0,
@@ -651,7 +651,7 @@ mod tests {
             10,
             &rules()
         ));
-        // A neighbour with no food is not a destination even when it is empty of people.
+        // 没有食物的邻居即使无人也不是目的地。
         assert!(!worth_migrating(
             Grams::new(1_000),
             10,
@@ -659,7 +659,7 @@ mod tests {
             10,
             &rules()
         ));
-        // The test is per head, not absolute: 1,200 grams for 10 beats 1,000 for 20.
+        // 检验是按人均而非绝对值：10 人 1,200 克胜于 20 人 1,000 克。
         assert!(worth_migrating(
             Grams::new(1_000),
             20,
@@ -667,7 +667,7 @@ mod tests {
             10,
             &rules()
         ));
-        // ... and 900 for 10 does not, even though 900 is a big pile: 90 per head is not twice 50.
+        // ... 而 10 人 900 克则不行，尽管 900 是很大一堆：人均 90 并非 50 的两倍。
         assert!(!worth_migrating(
             Grams::new(1_000),
             20,

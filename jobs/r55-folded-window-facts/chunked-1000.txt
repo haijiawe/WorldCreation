@@ -1,0 +1,15 @@
+== chunked 500+500 info ==
+
+tick            : 1000
+state_hash      : d56a88d54e6903409fc3f19cc573f9734bec1385cca25d41cba86460b0cf85ed
+alive_count     : 986
+being_count     : 1001
+event_count     : 3854
+archive_records : 815
+archive_bytes   : 101888
+
+
+== replay to 1000 ==
+worldctl: reconstructed the archive boundary at tick 1000 (815 durable events)
+worldctl: replayed 500 ticks from the save at tick 500 (421177beb0fec07906f9ee0d66527956/f5f75f0f065250bb3920ad48cb915864418205d1d79f5de20e217f1667fb570d.wcsnap) and matched the trace
+{"baseline_generation":"2","baseline_tick":"500","final_hash":"7377bd802d42e9b46476a2c2f1ac733846ec41357f3eae1e03f3926380e3fec2","final_revision":"1000","first_divergence":null,"kind":"replay","oldest_baseline_tick":"0","saves_verified":[{"generation":"2","state_hash":"f5f75f0f065250bb3920ad48cb915864418205d1d79f5de20e217f1667fb570d","tick":"500"},{"generation":"3","state_hash":"d56a88d54e6903409fc3f19cc573f9734bec1385cca25d41cba86460b0cf85ed","tick":"1000"}],"state_hash":"d56a88d54e6903409fc3f19cc573f9734bec1385cca25d41cba86460b0cf85ed","target_tick":"1000","ticks_compared":500,"world_id":"421177beb0fec07906f9ee0d66527956"}

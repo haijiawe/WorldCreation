@@ -206,7 +206,7 @@ export interface GeographyPanelProps {
 }
 
 export function GeographyPanel({ view }: GeographyPanelProps) {
-  const { regions, locations } = view;
+  const { regions, locations, cities } = view;
   // 只在算占比处转 number；出字面量一律走 asLiteral。
   const totalPercent = ratioPercent(view.total_food_stock_g, view.total_food_capacity_g);
 
@@ -270,10 +270,16 @@ export function GeographyPanel({ view }: GeographyPanelProps) {
         command <code>world_state_view</code> · layer <code>geography</code>。坐标是
         <strong>栅格坐标</strong>（原点左上、一格一个 region），不是经纬度；气候是模型里的
         <code>u8</code> 编号，没有名字表，所以这里只显示编号，不翻译成气候类型。
+        城市是独立的 <code>City</code> 实体，地点仍只挂区域；「现实参照」只是气候带的
+        现实城市类比，不是世界坐标。
       </p>
 
-      {/* 三个数字卡：区域数、地点数、总库存 / 总容量（占比）。 */}
+      {/* 四个数字卡：城市数、区域数、地点数、总库存 / 总容量（占比）。 */}
       <ul className="geo-metrics" data-testid="geography-metrics">
+        <li className="geo-metric" data-testid="geography-metric-cities">
+          <p className="geo-metric__title">城市数</p>
+          <p className="geo-metric__value">{asLiteral(cities.length)}</p>
+        </li>
         <li className="geo-metric" data-testid="geography-metric-regions">
           <p className="geo-metric__title">区域数</p>
           <p className="geo-metric__value">{asLiteral(regions.length)}</p>
@@ -342,6 +348,65 @@ export function GeographyPanel({ view }: GeographyPanelProps) {
           <p className="hint geo-grid-narrow" data-testid="geography-grid-narrow">
             窗口太窄，不画栅格图：下面的表格是同一份数据的完整形式。
           </p>
+        </>
+      ) : null}
+
+      {/* 城市表：先讲清层级 Region → City → Location，再给每个城市的地点集合。 */}
+      {cities.length > 0 ? (
+        <>
+          <h3 className="geo-section-title">城市</h3>
+          <div className="geo-table-wrap">
+            <table className="facts__table geo-table__grid" data-testid="geography-cities-table">
+              <caption className="geo-table__caption">
+                共 {asLiteral(cities.length)} 个城市，顺序与宿主返回一致（按 id 升序）。
+                城市是独立实体，地点仍只挂区域；现实参照不是世界坐标。
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">城市 id</th>
+                  <th scope="col">名称</th>
+                  <th scope="col">所属区域</th>
+                  <th scope="col">地点数</th>
+                  <th scope="col">活人</th>
+                  <th scope="col">现实参照（国家 / 纬度 / 经度）</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cities.map((city, index) => (
+                  <tr key={`${city.id}-${index}`} data-testid={`geography-cities-row-${index}`}>
+                    <td>
+                      <IdCell id={city.id} testId={`geography-city-id-${index}`} />
+                    </td>
+                    <td data-testid={`geography-city-name-${index}`}>{city.name}</td>
+                    <td data-testid={`geography-city-region-${index}`}>{city.region_name}</td>
+                    <td data-testid={`geography-city-location-count-${index}`}>
+                      {asLiteral(city.location_count)}
+                    </td>
+                    <td data-testid={`geography-city-beings-${index}`}>
+                      {asLiteral(city.alive_beings)}
+                    </td>
+                    <td data-testid={`geography-city-reference-${index}`}>
+                      {city.reference_name === null ? (
+                        <span className="geo-muted">无现实参照</span>
+                      ) : (
+                        <>
+                          {city.reference_name}（{city.reference_country_code ?? '—'}，
+                          {city.reference_latitude_micro_deg === null
+                            ? '—'
+                            : (city.reference_latitude_micro_deg / 1_000_000).toFixed(2)}
+                          °，
+                          {city.reference_longitude_micro_deg === null
+                            ? '—'
+                            : (city.reference_longitude_micro_deg / 1_000_000).toFixed(2)}
+                          °）
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </>
       ) : null}
 
@@ -417,6 +482,7 @@ export function GeographyPanel({ view }: GeographyPanelProps) {
                   <th scope="col">地点 id</th>
                   <th scope="col">名称</th>
                   <th scope="col">所属区域</th>
+                  <th scope="col">所属城市</th>
                   <th scope="col">活人 / 座位</th>
                   <th scope="col">库存 / 容量（克，占比）</th>
                   {/*
@@ -457,6 +523,16 @@ export function GeographyPanel({ view }: GeographyPanelProps) {
                           regionLabel
                         ) : (
                           <code className="geo-id">{shortId(location.region)}</code>
+                        )}
+                      </td>
+                      <td
+                        data-testid={`geography-location-city-${index}`}
+                        title={location.city ?? undefined}
+                      >
+                        {location.city_name === null ? (
+                          <span className="geo-muted">未归属城市</span>
+                        ) : (
+                          location.city_name
                         )}
                       </td>
                       <td data-testid={`geography-location-beings-${index}`}>

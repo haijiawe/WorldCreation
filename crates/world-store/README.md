@@ -68,7 +68,7 @@ pub fn read_snapshot_with_schemas(
 | `Codec` | `Postcard`（=1，`DEFAULT`）、`Bincode`（=2，debug only）、`tag()`、`from_tag()`、`serialize()`/`deserialize()` |
 | `PayloadCodec` | codec 抽象；`PostcardCodec`/`BincodeCodec` 两个真实实现 |
 | `F32Bits`/`F64Bits` | 只装 IEEE-754 bits 的浮点，拒绝 NaN/∞，规范化 `-0.0` |
-| `SUPPORTED_SCHEMA_VERSIONS` | 当前 `&[23]`（`snapshot.rs:91`，与 `SchemaVersion::CURRENT` 同源）；写入也按它校验 |
+| `SUPPORTED_SCHEMA_VERSIONS` | 当前 `&[31]`（`snapshot.rs:95`，与 `SchemaVersion::CURRENT` 同源）；写入也按它校验 |
 | `SnapshotError` | 见 §6 |
 | `synthetic::*` | 仅用于测量与测试的合成世界状态聚合，不是领域 schema |
 
@@ -159,7 +159,7 @@ pub fn read_snapshot_with_schemas(
 ## 5. 版本与迁移
 
 * `format_version`：容器布局。当前 `1`；未知值 → `VersionUnsupported`，不猜。
-* `schema_version`：payload 布局。当前 `SUPPORTED_SCHEMA_VERSIONS = &[23]`。读未知版本 → `VersionUnsupported`；**写未知版本也被拒绝**——写一个自己读不回来的 schema 是 bug，应该迁移后再写。
+* `schema_version`：payload 布局。当前 `SUPPORTED_SCHEMA_VERSIONS = &[31]`。读未知版本 → `VersionUnsupported`；**写未知版本也被拒绝**——写一个自己读不回来的 schema 是 bug，应该迁移后再写。
 * 迁移缝：`read_snapshot_with_schemas(path, &[old, ...])` 显式给出一组可接受版本，供迁移器读旧文件；hash/length 校验与正常读完全一致。
 * `N → N+1` 的义务（`docs/10` §2.4）：迁移必须有往返测试——旧快照 → 新格式 → 关键字段等价，且迁移后 hash 稳定。本 job 只冻结 v1 并提供缝；**还没有 v1→v2 迁移器，因此该往返测试本 job 无法提供**（见 §7）。
 

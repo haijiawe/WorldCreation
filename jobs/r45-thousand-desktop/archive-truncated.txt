@@ -1,0 +1,12 @@
+# 截断归档拒绝（2026-11-30，R45）
+
+副本 `.tmp\r45-corrupt-archive/` 来自 tick 8764 世界（`f6743084…`），把 `narrative-archive.bin` 截到一半：
+
+```text
+archive truncated 1198330 -> 599165
+$ target\release\worldctl.exe info --world-dir .tmp\r45-corrupt-archive
+worldctl: could not open the world: narrative archive failed for .tmp\r45-corrupt-archive\narrative-archive.bin: archive is truncated: a record runs past the end of the file
+archive-exit=1
+```
+
+结论：归档长度与头/记录边界不符时，加载器直接拒绝并指明「记录越过文件末尾」，不返回半份档案。

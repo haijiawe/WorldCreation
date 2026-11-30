@@ -734,6 +734,7 @@ version = "0.0.0"
 dependencies = [
  "serde",
  "serde_json",
+ "world-domain",
  "world-sim",
  "worldctl",
 ]
@@ -1680,6 +1681,7 @@ name = "world-sim"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "fate-engine",
  "postcard",
  "serde",
  "thiserror",

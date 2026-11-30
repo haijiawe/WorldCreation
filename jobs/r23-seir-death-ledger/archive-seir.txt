@@ -1,0 +1,20 @@
+{
+  magic: 'WCARCH01',
+  format: 3,
+  world: '421177beb0fec07906f9ee0d66527956',
+  through: 37421,
+  records: 5599,
+  offset: 70
+}
+parsed 5599 offset 520673 len 520673 seir { transitions: 6, died: 0 }
+seir census 0 first undefined last undefined
+max census died 0
+seir events sample [
+  { tick: 0, kind: 'seir.exposed', seq: 47 },
+  { tick: 26, kind: 'seir.infectious', seq: 261 },
+  { tick: 43, kind: 'seir.exposed', seq: 364 },
+  { tick: 48, kind: 'seir.infectious', seq: 429 },
+  { tick: 97, kind: 'seir.recovered', seq: 790 },
+  { tick: 121, kind: 'seir.recovered', seq: 963 }
+]
+death kinds in archive { beingDied: 0, deathCause: 0 }

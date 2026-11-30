@@ -1,0 +1,1 @@
+worldctl: could not submit the player command: INVALID_ARGUMENT [worldctl.command]: location is required for this command kind

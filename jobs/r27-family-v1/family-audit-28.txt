@@ -1,0 +1,1 @@
+{"alive":28,"beings":28,"births":28,"guardians":3,"households":14,"marriages_active":1,"marriages_ended":0,"marriages_total":1,"orphans":3,"purses":26242,"tick":8760,"treasury":1758}

@@ -1,41 +1,41 @@
 /**
- * Transport for the diagnostics panel (JOB-0030, CAP-114).
+ * 诊断面板的传输层（JOB-0030，CAP-114）。
  *
- * Two commands, both read-mostly:
+ * 两条命令，都以读为主：
  *
- *   - `diagnostics_report` returns a snapshot of the process-wide counters, the
- *     recent-error ring and one process sample. It writes nothing.
- *   - `export_diagnostics` asks the host to write a `.wcdiag` package under its
- *     own data directory. The destination is derived by the host from its
- *     correlation id — this client cannot name a path, which is what keeps a
- *     webview from aiming the write.
+ *   - `diagnostics_report` 返回进程级计数器、最近错误环
+ *     与一次进程采样的快照。它不写入任何东西。
+ *   - `export_diagnostics` 要求宿主在其自身数据目录下写一个 `.wcdiag`
+ *     包。目的地由宿主根据其关联 id 推导——本客户端无法指明路径，
+ *     这正是让
+ *     webview 无法把写入瞄准某处的原因。
  *
- * Wire shape (frozen by contract §5/§6 of the job, not by `@worldcreation/
- * contracts`): counters are `{name, value}` with `value` a decimal *string*
- * (u64), `errors` are oldest-first as the ring stores them, and every sample
- * field is a decimal string or `null`. The report uses numbers only for its
- * schema versions and the redaction count.
+ * 线上形状（由本 job 的契约 §5/§6 冻结，而不是由 `@worldcreation/
+ * contracts` 冻结）：计数器是 `{name, value}`，`value` 为十进制 *字符串*
+ * （u64），`errors` 按环存储顺序从旧到新，每个采样
+ * 字段是十进制字符串或 `null`。报告仅为其
+ * schema 版本与脱敏计数使用数字。
  *
- * The DTOs are hand-written here on purpose: `packages/contracts` is generated
- * from the Rust types and is outside this job's write scope, so a wrong field
- * name in this module must fail in `parseDiagnosticsReport` instead of at the
- * generated-type boundary. That is a declared deviation (verification.md).
+ * 这些 DTO 刻意手写于此：`packages/contracts` 由 Rust 类型生成，
+ * 在本 job 的写入范围之外，因此本模块中错误的字段名
+ * 必须在 `parseDiagnosticsReport` 处失败，而不是在生成类型边界处失败。
+ * 这是一条声明在案的偏差（verification.md）。
  */
 import { invoke } from '@tauri-apps/api/core';
 
-/** The pure read behind the panel (§5). */
+/** 面板背后的纯读取（§5）。 */
 export const DIAGNOSTICS_REPORT_COMMAND = 'diagnostics_report';
 
-/** The one command that writes anything, and only under the host's data dir (§6). */
+/** 唯一会写入任何东西的命令，且只在宿主数据目录下（§6）。 */
 export const EXPORT_DIAGNOSTICS_COMMAND = 'export_diagnostics';
 
-/** One counter row: the stable name and its decimal value. */
+/** 一行计数器：稳定名与其十进制值。 */
 export interface CounterRow {
   readonly name: string;
   readonly value: string;
 }
 
-/** One process sample. Every measurement is optional: sampling is Windows-only. */
+/** 一次进程采样。每项测量都是可选的：采样仅限 Windows。 */
 export interface ProcessSample {
   readonly platform: string;
   readonly rss_bytes: string | null;
@@ -43,11 +43,11 @@ export interface ProcessSample {
   readonly thread_count: string | null;
   readonly cpu_time_ms: string | null;
   readonly cpu_percent_milli: string | null;
-  /** Present when the platform could not answer; never a silent zero. */
+  /** 平台无法作答时存在；绝不是静默的零。 */
   readonly unavailable_reason: string | null;
 }
 
-/** One row of the 20-entry error ring. */
+/** 20 条错误环中的一行。 */
 export interface RecentErrorRow {
   readonly code: string;
   readonly correlation_id: string;
@@ -55,30 +55,30 @@ export interface RecentErrorRow {
   readonly message: string;
 }
 
-/** What the package filter removed, and which rules fired. */
+/** 包过滤器移除了什么，以及哪些规则被触发。 */
 export interface RedactionSummary {
   readonly applied: number;
   readonly rules: readonly string[];
 }
 
-/** `diagnostics_report`: counters, ring, sample, switch and version in one read. */
+/** `diagnostics_report`：一次读取中的计数器、环、采样、开关与版本。 */
 export interface DiagnosticsReport {
   readonly schema_version: number;
   readonly package_kind: string;
   readonly app_version: string;
   readonly diagnostics_schema_version: number;
-  /** The `diagnostics.enabled` switch as the process sees it right now. */
+  /** 进程此刻所见的 `diagnostics.enabled` 开关。 */
   readonly enabled: boolean;
   readonly platform: string;
   readonly metrics: readonly CounterRow[];
   readonly operations: readonly CounterRow[];
   readonly sample: ProcessSample;
-  /** Oldest first, as the ring stores them; the panel renders newest first. */
+  /** 从旧到新，如环所存储；面板按从新到旧渲染。 */
   readonly errors: readonly RecentErrorRow[];
   readonly redaction: RedactionSummary;
 }
 
-/** `export_diagnostics`: where the package landed and what it weighs. */
+/** `export_diagnostics`：包落在哪里以及它有多重。 */
 export interface DiagnosticsExportReport {
   readonly schema_version: number;
   readonly package_kind: string;
@@ -86,20 +86,20 @@ export interface DiagnosticsExportReport {
   readonly directory: string;
   readonly content_hash: string;
   readonly file_count: number;
-  /** Decimal string: the payload plus the manifest. */
+  /** 十进制字符串：payload 加清单。 */
   readonly bytes_written: string;
   readonly enabled: boolean;
   readonly redactions: number;
   readonly correlation_id: string;
 }
 
-/** The two reads the panel needs; a stub with these two methods is enough. */
+/** 面板所需的两次读取；一个带这两个方法的桩实现即可。 */
 export interface DiagnosticsClient {
   readReport(): Promise<DiagnosticsReport>;
   exportPackage(): Promise<DiagnosticsExportReport>;
 }
 
-/** A payload that does not match the frozen shape. Thrown instead of coerced. */
+/** 不匹配冻结形状的 payload。抛出而非强制转换。 */
 export class DiagnosticsDecodeError extends Error {
   constructor(message: string) {
     super(message);
@@ -107,7 +107,7 @@ export class DiagnosticsDecodeError extends Error {
   }
 }
 
-/** Production client: two `invoke`s, each followed by a strict decode. */
+/** 生产客户端：两次 `invoke`，各接一次严格解码。 */
 export function createTauriDiagnosticsClient(): DiagnosticsClient {
   return {
     async readReport() {
@@ -121,23 +121,23 @@ export function createTauriDiagnosticsClient(): DiagnosticsClient {
   };
 }
 
-/** What a mock client may be told to do; all of it is in-memory. */
+/** 可以告诉 mock 客户端做的事；全都在内存中。 */
 export interface MockDiagnosticsOptions {
   readonly report?: Partial<DiagnosticsReport>;
   readonly exportReport?: Partial<DiagnosticsExportReport>;
-  /** Rejection value for `readReport`; the panel must render it, not crash. */
+  /** `readReport` 的拒绝值；面板必须渲染它，而不是崩溃。 */
   readonly readFailure?: unknown;
-  /** Rejection value for `exportPackage`. */
+  /** `exportPackage` 的拒绝值。 */
   readonly exportFailure?: unknown;
 }
 
 /**
- * Deterministic in-memory client for tests and stories.
+ * 用于测试与故事的确定性内存客户端。
  *
- * The defaults are deliberately *not* plausible production numbers: eight zero
- * counters, six zero operations, an empty ring and a sample the platform could
- * not take. A test that wants "data exists" has to pass it in, which keeps a
- * fabricated number out of an empty-state screenshot.
+ * 默认值刻意 *不是* 看似合理的生产数字：八个零
+ * 计数器、六个零操作、一个空环，以及一个平台无法
+ * 采集的采样。想要“数据存在”的测试必须自己传入它，这使
+ * 编造的数字不会出现在空状态截图里。
  */
 export function createMockDiagnosticsClient(
   options: MockDiagnosticsOptions = {},
@@ -195,7 +195,7 @@ export function createMockDiagnosticsClient(
   };
 }
 
-/** The frozen §4.4 counter names, in the order the API serialises them. */
+/** 冻结的 §4.4 计数器名，按 API 序列化它们的顺序。 */
 const DEFAULT_METRIC_NAMES = [
   'model.calls',
   'model.empty_completions',
@@ -207,7 +207,7 @@ const DEFAULT_METRIC_NAMES = [
   'save.commits',
 ] as const;
 
-/** The frozen lifecycle counter names (app-api `diagnostics::ops`). */
+/** 冻结的生命周期计数器名（app-api `diagnostics::ops`）。 */
 const DEFAULT_OPERATION_NAMES = [
   'narrative.query',
   'projection.query',
@@ -217,7 +217,7 @@ const DEFAULT_OPERATION_NAMES = [
   'world.open',
 ] as const;
 
-/** Decodes the `diagnostics_report` payload, rejecting anything else. */
+/** 解码 `diagnostics_report` payload，拒绝其他一切。 */
 export function parseDiagnosticsReport(value: unknown): DiagnosticsReport {
   const record = requireRecord(value, 'diagnostics report');
   const sample = requireRecord(record['sample'], 'diagnostics.sample');
@@ -257,7 +257,7 @@ export function parseDiagnosticsReport(value: unknown): DiagnosticsReport {
   };
 }
 
-/** Decodes the `export_diagnostics` payload, rejecting anything else. */
+/** 解码 `export_diagnostics` payload，拒绝其他一切。 */
 export function parseDiagnosticsExportReport(value: unknown): DiagnosticsExportReport {
   const record = requireRecord(value, 'diagnostics export report');
 
@@ -285,12 +285,12 @@ function readContentHash(value: unknown): string {
 }
 
 /**
- * Reads a counter block.
+ * 读取一个计数器块。
  *
- * Order and names are the API's, never re-sorted here: the table must show what
- * the process actually counted, including a name this UI does not know yet. An
- * empty block is allowed (a fresh process) but a duplicate name is not — two
- * rows with one name would make the table lie about cardinality.
+ * 顺序与名字都是 API 的，绝不在此重排：表格必须展示
+ * 进程实际计数的内容，包括这个 UI 尚不认识的名字。
+ * 空块是允许的（新进程），但重复名字不允许——两行
+ * 同名会让表格在基数上说谎。
  */
 function readCounters(value: unknown, path: string): readonly CounterRow[] {
   if (!Array.isArray(value)) {
@@ -377,7 +377,7 @@ function readBoolean(record: Record<string, unknown>, key: string, path: string)
   return value;
 }
 
-/** Reads an unsigned count that the API serialises as a JSON number. */
+/** 读取一个以 JSON 数字序列化的无符号计数。 */
 function readU64(record: Record<string, unknown>, key: string, path: string): number {
   const value = record[key];
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
@@ -397,10 +397,10 @@ function readU32(record: Record<string, unknown>, key: string, path: string): nu
 }
 
 /**
- * Reads a u64 that the API serialises as a decimal *string*.
+ * 读取一个以十进制 *字符串* 序列化的 u64。
  *
- * Kept as a string: `Number` would round a value past 2^53-1, and the panel's job
- * is to show the exact number the process counted, not an approximation of it.
+ * 保持为字符串：`Number` 会让超过 2^53-1 的值舍入，而面板的职责
+ * 是展示进程所计数的精确数字，而不是它的近似值。
  */
 function readDecimal(record: Record<string, unknown>, key: string, path: string): string {
   const value = record[key];

@@ -1,39 +1,39 @@
-//! Religion facts: sects, conversions, conflicts, deification and the dharma era (CAP-061).
+//! 宗教事实：教派、皈依、冲突、神化与法纪纪元（CAP-061）。
 //!
-//! # What this module is, and what it is not
+//! # 本模块是什么，不是什么
 //!
-//! The fact layer behind [`crate::systems::religion_system`]. A sect, a conversion, a conflict
-//! between two sects, a deified ancestor and a turn of the dharma era are all *records in the
-//! narrative log*, not [`crate::state::WorldState`] fields, so the world schema stays at
-//! version 5 and every snapshot layout is untouched.
+//! [`crate::systems::religion_system`] 背后的事实层。教派、皈依、教派之间的冲突、
+//! 神化的先祖以及法纪纪元的一轮，全都是*叙事日志里的记录*，而不是
+//! [`crate::state::WorldState`] 的字段，所以世界 schema 仍停在
+//! 版本 5，每一份快照布局都没有被动过。
 //!
-//! The port replaces `apps/desktop/.../culture/ReligionEngine.ts` of the old project. Its data
-//! model had a mutable `influence` counter per sect plus a `conflictEmittedRegions` set that was
-//! cleared on a yearly timer. Neither can be a state field here, so both are **derived**: a
-//! sect's influence at any day is a pure function of its founding record and the conversions
-//! committed since, and "was this conflict already narrated this year?" is a question answered by
-//! scanning the log rather than by remembering a flag.
+//! 本移植取代旧项目的 `apps/desktop/.../culture/ReligionEngine.ts`。它的数据
+//! 模型里，每个教派有一个可变的 `influence` 计数器，外加一个每年定时清空的
+//! `conflictEmittedRegions` 集合。这两者在这里都不能作为状态字段，所以都改为**派生**：
+//! 某个教派在任意一天的影响力，是其创立记录与此后提交的皈依的纯函数；
+//! 而「这场冲突今年是否已被叙述过？」则通过扫描日志来回答，
+//! 而不是靠记住一个标志位。
 //!
-//! # The two acceptance criteria, and where they are enforced
+//! # 两条验收标准，以及它们在哪里被强制
 //!
-//! CAP-061 is judged on "教派冲突不重复" and "信仰状态可追溯".
+//! CAP-061 以「教派冲突不重复」和「信仰状态可追溯」为验收标准。
 //!
-//! * **A conflict is not repeated.** [`Conflict`] stores its pair in canonical order
-//!   (`a < b`) and the decoder refuses a record where it is not, so two orderings of one pair
-//!   cannot both exist in the log. [`ReligionLedger::conflicted`] answers whether the pair was
-//!   already narrated in a given local year, and the system asks it before every write. The
-//!   deduplication therefore survives a restart, a replay and a ledger window that has rolled
-//!   forward — unlike the old engine's per-sect `Set` that lived only in memory.
-//! * **The belief state is traceable.** [`ReligionLedger::belief_in`] returns every sect's
-//!   influence in a region at a day, and [`ReligionLedger::influence_at`] returns it world-wide.
-//!   Both are folds over committed facts: an auditor who re-reads the log reaches the same number
-//!   without trusting this crate.
+//! * **冲突不重复。** [`Conflict`] 按规范顺序（`a < b`）存放其教派对，
+//!   解码器会拒绝不满足该顺序的记录，所以同一对教派不可能以两种顺序
+//!   同时存在于日志中。[`ReligionLedger::conflicted`] 回答这一对是否
+//!   在某个本地年份已被叙述过，系统在每次写入前都会先问它。因此去重
+//!   在重启、回放以及已向前滚动的账本窗口之后依然有效——
+//!   不像旧引擎那份只活在内存里的教派级 `Set`。
+//! * **信仰状态可追溯。** [`ReligionLedger::belief_in`] 返回某一天某个区域内
+//!   每个教派的影响力，[`ReligionLedger::influence_at`] 则返回全世界范围的影响力。
+//!   两者都是对已提交事实的折叠：复核者只要重读日志就能得到同一个数字，
+//!   无需信任本 crate。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no [`std::collections::HashMap`]. Regions, sects and the dead are visited in
-//! [`std::collections::BTreeMap`] / ascending-identifier order, every probability is integer basis
-//! points, and the decay curve is a table of per-mille integers rather than a `pow`.
+//! 不用时钟、不用浮点、不用 [`std::collections::HashMap`]。区域、教派与亡者按
+//! [`std::collections::BTreeMap`] / 标识符升序顺序遍历，每个概率都是整数基点，
+//! 衰减曲线是一张每千分整数表，而不是 `pow`。
 
 use std::collections::BTreeMap;
 
@@ -41,167 +41,167 @@ use world_domain::{EntityId, Tick};
 
 use crate::state::WorldState;
 
-/// The fact kind of a sect founding.
+/// 教派创立的事实类型。
 ///
-/// # Errors
+/// # 错误
 ///
-/// Returns a [`world_domain::DomainError`] when the kind string is not a valid
-/// [`world_domain::KindId`].
+/// 当类型字符串不是合法的 [`world_domain::KindId`] 时，返回
+/// [`world_domain::DomainError`]。
 pub fn sect_founded_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_SECT_FOUNDED)
 }
 
-/// The fact kind of a conversion.
+/// 皈依的事实类型。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`sect_founded_kind`].
+/// 见 [`sect_founded_kind`]。
 pub fn conversion_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_CONVERSION)
 }
 
-/// The fact kind of a conflict.
+/// 冲突的事实类型。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`sect_founded_kind`].
+/// 见 [`sect_founded_kind`]。
 pub fn conflict_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_CONFLICT)
 }
 
-/// The fact kind of a deification.
+/// 神化的事实类型。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`sect_founded_kind`].
+/// 见 [`sect_founded_kind`]。
 pub fn deity_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_DEITY_ASCENDED)
 }
 
-/// The fact kind of a dharma turn.
+/// 法纪纪元轮转的事实类型。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`sect_founded_kind`].
+/// 见 [`sect_founded_kind`]。
 pub fn dharma_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_DHARMA)
 }
 
-/// Fact kind: a sect was founded.
+/// 事实类型：一个教派被创立。
 pub const EVENT_KIND_SECT_FOUNDED: &str = "religion.sect_founded";
-/// Fact kind: a sect gained influence in one region.
+/// 事实类型：一个教派在一个区域内扩大了影响力。
 pub const EVENT_KIND_CONVERSION: &str = "religion.conversion";
-/// Fact kind: two sects came into conflict in one region.
+/// 事实类型：两个教派在一个区域内发生冲突。
 pub const EVENT_KIND_CONFLICT: &str = "religion.conflict";
-/// Fact kind: a being was deified.
+/// 事实类型：一个存在被神化。
 pub const EVENT_KIND_DEITY_ASCENDED: &str = "religion.deity_ascended";
-/// Fact kind: the dharma era turned.
+/// 事实类型：法纪纪元发生轮转。
 pub const EVENT_KIND_DHARMA: &str = "religion.dharma";
 
-/// How far back the ledger reads, in local years.
+/// 账本回溯的时间跨度，单位为本地年。
 ///
-/// A faith outlives the twelve-year window the culture module uses: a sect founded a generation
-/// ago is still the sect people belong to, and dropping its founding record would make its
-/// derived influence jump.
+/// 一种信仰的寿命长过文化模块所用的十二年窗口：一代人之前创立的教派
+/// 仍是人们所归属的那个教派；丢掉它的创立记录，其派生影响力就会
+/// 跳变。
 pub const LEDGER_WINDOW_YEARS: u64 = 48;
 
-/// How many sects a world may hold at once (the old engine's `MAX_SECTS`).
+/// 一个世界同时最多能容纳多少个教派（旧引擎的 `MAX_SECTS`）。
 pub const MAX_SECTS: usize = 12;
-/// How many deified beings a world may hold at once.
+/// 一个世界同时最多能容纳多少个被神化的存在。
 pub const MAX_DEITIES: usize = 16;
-/// The highest influence a sect may carry.
+/// 一个教派能承载的最高影响力。
 pub const MAX_INFLUENCE: u8 = 100;
-/// Influence a sect needs before it can be a party to a conflict (old `CONFLICT_MIN_INFLUENCE`).
+/// 一个教派要成为冲突一方所必需的影响力（旧 `CONFLICT_MIN_INFLUENCE`）。
 pub const CONFLICT_MIN_INFLUENCE: u8 = 25;
-/// The competitiveness window, in per-mille of the larger influence (old `0.35`).
+/// 竞争力窗口，以较大影响力的每千分之几表示（旧 `0.35`）。
 pub const COMPETITIVENESS_WINDOW_PER_MILLE: u16 = 350;
-/// A sect younger than this many years carries the "liability of newness" heavier decay.
+/// 创立不足这么多年的教派要承受「新生劣势」的额外衰减。
 pub const SECT_NEWBORN_YEARS: u32 = 8;
-/// Base chance (basis points) that a region founds a sect in a local year.
+/// 一个区域在一个本地年里创立教派的基础概率（基点）。
 pub const BASE_FOUND_BP: i64 = 1_500;
-/// The floor applied to a founding chance.
+/// 施加于创立概率的下限。
 pub const MIN_FOUND_BP: i64 = 200;
-/// Base chance (basis points) that a sect converts a region in a local year.
+/// 一个教派在一个本地年里让一个区域皈依的基础概率（基点）。
 pub const BASE_CONVERT_BP: i64 = 800;
-/// The cap applied to a conversion chance (old `0.4`).
+/// 施加于皈依概率的上限（旧 `0.4`）。
 pub const MAX_CONVERT_BP: i64 = 4_000;
-/// Wisdom at or above which a being counts as prestigious (old `HIGH_PRESTIGE_WISDOM`).
+/// 达到或超过这一智慧的存有才算有声望（旧 `HIGH_PRESTIGE_WISDOM`）。
 pub const HIGH_PRESTIGE_WISDOM: u8 = 70;
-/// Influence a deification adds to the sect that carried the being.
+/// 一次神化为承载该存在的教派增加的影响力。
 pub const DEIFY_INFLUENCE_BONUS: u8 = 10;
-/// Numerator of the dharma-ending founding multiplier (old `1.8`).
+/// 法纪终结期创立倍数的分子（旧 `1.8`）。
 pub const DHARMA_FOUND_NUMERATOR: i64 = 18;
-/// Denominator of the dharma-ending founding multiplier.
+/// 法纪终结期创立倍数的分母。
 pub const DHARMA_FOUND_DENOMINATOR: i64 = 10;
-/// Numerator of the dharma-ending spread multiplier (old `1.5`).
+/// 法纪终结期传播倍数的分子（旧 `1.5`）。
 pub const DHARMA_SPREAD_NUMERATOR: i64 = 15;
-/// Denominator of the dharma-ending spread multiplier.
+/// 法纪终结期传播倍数的分母。
 pub const DHARMA_SPREAD_DENOMINATOR: i64 = 10;
-/// Numerator of the famine founding multiplier (old `PLAGUE_FOUND_MULTIPLIER`).
+/// 饥荒期创立倍数的分子（旧 `PLAGUE_FOUND_MULTIPLIER`）。
 pub const FAMINE_FOUND_NUMERATOR: i64 = 13;
-/// Denominator of the famine founding multiplier.
+/// 饥荒期创立倍数的分母。
 pub const FAMINE_FOUND_DENOMINATOR: i64 = 10;
-/// Numerator of the famine spread multiplier (old `PLAGUE_SPREAD_MULTIPLIER`).
+/// 饥荒期传播倍数的分子（旧 `PLAGUE_SPREAD_MULTIPLIER`）。
 pub const FAMINE_SPREAD_NUMERATOR: i64 = 15;
-/// Denominator of the famine spread multiplier.
+/// 饥荒期传播倍数的分母。
 pub const FAMINE_SPREAD_DENOMINATOR: i64 = 10;
-/// Numerator of the multiplier when both the dharma ends and the world starves (old `2`).
+/// 法纪终结与世界饥荒同时发生时的倍数的分子（旧 `2`）。
 pub const BOTH_BOOST_NUMERATOR: i64 = 2;
-/// Denominator of the both-boost multiplier.
+/// 双重增益倍数的分母。
 pub const BOTH_BOOST_DENOMINATOR: i64 = 1;
-/// Total sect influence at which founding stops being easier (old `max(0.2, 1 - total/150)`).
+/// 达到该教派影响力总量后，创立不再变得更容易（旧 `max(0.2, 1 - total/150)`）。
 pub const TOTAL_INFLUENCE_SATURATION: i64 = 150;
-/// The floor of the saturation factor, in per-mille (old `0.2`).
+/// 饱和因子的下限，以每千分之几表示（旧 `0.2`）。
 pub const SATURATION_FLOOR_PER_MILLE: i64 = 200;
-/// The most sects one tick may found.
+/// 单个 tick 最多能创立的教派数。
 pub const MAX_SECTS_PER_TICK: usize = 1;
-/// The most conversions one tick may append.
+/// 单个 tick 最多能追加的皈依数。
 pub const MAX_CONVERSIONS_PER_TICK: usize = 4;
-/// The most conflicts one tick may append.
+/// 单个 tick 最多能追加的冲突数。
 pub const MAX_CONFLICTS_PER_TICK: usize = 2;
-/// The most deifications one tick may append.
+/// 单个 tick 最多能追加的神化数。
 pub const MAX_DEITIES_PER_TICK: usize = 1;
-/// The most dharma facts one tick may append.
+/// 单个 tick 最多能追加的法纪事实数。
 pub const MAX_DHARMA_PER_TICK: usize = 1;
 
-/// Length of a [`Sect`] payload: id(8) founder(16) region(16) alignment(1) influence(1)
-/// region influence(1) day(4).
+/// [`Sect`] 载荷的长度：id(8) 创立者(16) 区域(16) 倾向(1) 影响力(1)
+/// 区域影响力(1) 日(4)。
 pub const SECT_LEN: usize = 8 + 16 + 16 + 1 + 1 + 1 + 4;
-/// Largest [`Sect`] payload.
+/// [`Sect`] 载荷的最大长度。
 pub const MAX_SECT_PAYLOAD_LEN: usize = SECT_LEN;
-/// Length of a [`Conversion`] payload.
+/// [`Conversion`] 载荷的长度。
 pub const CONVERSION_LEN: usize = 8 + 16 + 1 + 4;
-/// Largest [`Conversion`] payload.
+/// [`Conversion`] 载荷的最大长度。
 pub const MAX_CONVERSION_PAYLOAD_LEN: usize = CONVERSION_LEN;
-/// Length of a [`Conflict`] payload.
+/// [`Conflict`] 载荷的长度。
 pub const CONFLICT_LEN: usize = 8 + 8 + 16 + 4 + 4;
-/// Largest [`Conflict`] payload.
+/// [`Conflict`] 载荷的最大长度。
 pub const MAX_CONFLICT_PAYLOAD_LEN: usize = CONFLICT_LEN;
-/// Length of a [`Deity`] payload.
+/// [`Deity`] 载荷的长度。
 pub const DEITY_LEN: usize = 16 + 8 + 4;
-/// Largest [`Deity`] payload.
+/// [`Deity`] 载荷的最大长度。
 pub const MAX_DEITY_PAYLOAD_LEN: usize = DEITY_LEN;
-/// Length of a [`DharmaShift`] payload.
+/// [`DharmaShift`] 载荷的长度。
 pub const DHARMA_LEN: usize = 1 + 4;
-/// Largest [`DharmaShift`] payload.
+/// [`DharmaShift`] 载荷的最大长度。
 pub const MAX_DHARMA_PAYLOAD_LEN: usize = DHARMA_LEN;
 
-/// The moral alignment of a sect.
+/// 教派的道德倾向。
 ///
-/// The old engine used the three Chinese strings `正` / `邪` / `中立`; the closed set is the same,
-/// the stable text form is English so the kind and payload stay ASCII like every other fact.
+/// 旧引擎用的是三个中文字符串 `正` / `邪` / `中立`；这里封闭集合相同，
+/// 但稳定文本形式取英文，以便种类（kind）与载荷像其他事实一样保持 ASCII。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Alignment {
-    /// A righteous sect.
+    /// 正义的教派。
     Righteous,
-    /// A wicked sect.
+    /// 邪恶的教派。
     Wicked,
-    /// Neither.
+    /// 两者皆非。
     Neutral,
 }
 
 impl Alignment {
-    /// The stable byte code of the alignment.
+    /// 该倾向的稳定字节编码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Righteous => 0,
@@ -210,7 +210,7 @@ impl Alignment {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码字节编码；不在封闭集合内时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Righteous),
@@ -220,7 +220,7 @@ impl Alignment {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Righteous => "righteous",
@@ -229,7 +229,7 @@ impl Alignment {
         }
     }
 
-    /// Whether the two alignments are opposed, which is the only pair that may conflict.
+    /// 两个倾向是否对立，这是唯一可以发生冲突的组合。
     pub const fn opposes(self, other: Self) -> bool {
         matches!(
             (self, other),
@@ -238,22 +238,22 @@ impl Alignment {
     }
 }
 
-/// The phase of the dharma era.
+/// 法纪纪元的阶段。
 ///
-/// The old engine only ever set `isDharmaEndingEra = true` and never cleared it, so an era of
-/// decline was permanent. This machine can leave the decline: a prosperous year turns the era
-/// back. That is a deliberate behaviour difference and is recorded in the job's
-/// `verification.md`.
+/// 旧引擎只会把 `isDharmaEndingEra = true` 置上而从不清除，所以衰败期是
+/// 永久的。本状态机可以退出衰败：一个丰年会把纪元转回去。这是有意为之的
+/// 行为差异，已记录在该任务的
+/// `verification.md` 中。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DharmaPhase {
-    /// The teaching is alive.
+    /// 教法尚存。
     Flourishing,
-    /// The teaching is ending.
+    /// 教法正在终结。
     Declining,
 }
 
 impl DharmaPhase {
-    /// The stable byte code of the phase.
+    /// 该阶段的稳定字节编码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Flourishing => 0,
@@ -261,7 +261,7 @@ impl DharmaPhase {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码字节编码；不在封闭集合内时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Flourishing),
@@ -270,7 +270,7 @@ impl DharmaPhase {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Flourishing => "flourishing",
@@ -279,19 +279,19 @@ impl DharmaPhase {
     }
 }
 
-/// What the world currently says about the health of the teaching.
+/// 世界当下对教法健康程度给出的判断。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DharmaSignal {
-    /// Somebody is starving somewhere.
+    /// 某处有人在挨饿。
     Famine,
-    /// A faction has grown strong enough to fight.
+    /// 某个派系已强大到足以动武。
     Unrest,
-    /// Nothing is wrong.
+    /// 一切正常。
     Prosperity,
 }
 
 impl DharmaSignal {
-    /// The stable byte code of the signal.
+    /// 该信号的稳定字节编码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Famine => 0,
@@ -300,7 +300,7 @@ impl DharmaSignal {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码字节编码；不在封闭集合内时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Famine),
@@ -310,7 +310,7 @@ impl DharmaSignal {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Famine => "famine",
@@ -320,12 +320,12 @@ impl DharmaSignal {
     }
 }
 
-/// The dharma transition table.
+/// 法纪转移表。
 ///
-/// Exactly three edges, and no self edge: a starving or warring world ends the teaching, and a
-/// prosperous one restores it. Any other (phase, signal) pair is a no-op, which is why the
-/// function returns `None` rather than the unchanged phase — a fold over the log can then tell
-/// "nothing happened" from "the era turned and turned back".
+/// 恰好三条边，且没有自环：饥饿或战乱的世界令教法终结，
+/// 繁荣的世界令其恢复。其他任何 (阶段, 信号) 组合都是空操作，
+/// 因此本函数返回 `None` 而不是原样返回阶段——
+/// 这样对日志的折叠才能区分「什么都没发生」与「纪元转过去又转回来」。
 pub const fn dharma_transition(from: DharmaPhase, signal: DharmaSignal) -> Option<DharmaPhase> {
     match (from, signal) {
         (DharmaPhase::Flourishing, DharmaSignal::Famine)
@@ -337,27 +337,27 @@ pub const fn dharma_transition(from: DharmaPhase, signal: DharmaSignal) -> Optio
     }
 }
 
-/// One sect, as committed.
+/// 一个教派，以已提交的形态表示。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Sect {
-    /// The sect's stable identifier.
+    /// 教派的稳定标识符。
     pub sect_id: u64,
-    /// The being that founded it.
+    /// 创立它的存有。
     pub founder: EntityId,
-    /// The region it was founded in.
+    /// 它创立的区域。
     pub region: EntityId,
-    /// Its alignment.
+    /// 它的倾向。
     pub alignment: Alignment,
-    /// Its world-wide influence at founding, `0..=100`.
+    /// 它创立时的全世界影响力，`0..=100`。
     pub influence: u8,
-    /// Its influence in the founding region, `0..=100`.
+    /// 它在创立区域内的影响力，`0..=100`。
     pub region_influence: u8,
-    /// The local day it was founded.
+    /// 它创立的本地日。
     pub founded_day: u32,
 }
 
 impl Sect {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(SECT_LEN);
         payload.extend_from_slice(&self.sect_id.to_le_bytes());
@@ -370,7 +370,7 @@ impl Sect {
         payload
     }
 
-    /// Decode a sect fact, or `None` when the kind, length or a value is wrong.
+    /// 解码一条教派事实；事实类型、长度或某个取值不对时返回 `None`。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_SECT_FOUNDED {
             return None;
@@ -396,21 +396,21 @@ impl Sect {
     }
 }
 
-/// One conversion: `sect_id` gained `gain` influence in `region` on `day`.
+/// 一次皈依：`sect_id` 在 `day` 这天使 `region` 增加了 `gain` 影响力。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Conversion {
-    /// The sect that gained.
+    /// 获益的教派。
     pub sect_id: u64,
-    /// The region it gained in.
+    /// 它获益的区域。
     pub region: EntityId,
-    /// The influence gained, `1..=100`.
+    /// 获得的影响力，`1..=100`。
     pub gain: u8,
-    /// The local day it happened.
+    /// 发生此事的本地日。
     pub day: u32,
 }
 
 impl Conversion {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(CONVERSION_LEN);
         payload.extend_from_slice(&self.sect_id.to_le_bytes());
@@ -420,7 +420,7 @@ impl Conversion {
         payload
     }
 
-    /// Decode a conversion fact, or `None` when the kind, length or a value is wrong.
+    /// 解码一条皈依事实；事实类型、长度或某个值不对时返回 `None`。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_CONVERSION {
             return None;
@@ -442,27 +442,27 @@ impl Conversion {
     }
 }
 
-/// One narrated conflict between two sects in one region.
+/// 一场在一个区域内两个教派之间被叙述的冲突。
 ///
-/// The pair is stored in canonical order (`a < b`). That is the structural half of "教派冲突不重复":
-/// the two orderings of one pair are not two records, and [`Conflict::from_event`] refuses a
-/// payload that tries to introduce the second.
+/// 教派对按规范顺序（`a < b`）存放。这是「教派冲突不重复」的结构性一半：
+/// 同一对教派的两种顺序不是两条记录，[`Conflict::from_event`] 会拒绝
+/// 试图引入第二种顺序的载荷。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Conflict {
-    /// The lower sect identifier.
+    /// 较小的教派标识符。
     pub a: u64,
-    /// The higher sect identifier.
+    /// 较大的教派标识符。
     pub b: u64,
-    /// The region the two compete in.
+    /// 两者竞争所在的区域。
     pub region: EntityId,
-    /// The local day.
+    /// 本地日。
     pub day: u32,
-    /// The local year, carried so the deduplication does not need the calendar.
+    /// 本地年，随之携带，使去重无需知道历法。
     pub year: u32,
 }
 
 impl Conflict {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(CONFLICT_LEN);
         payload.extend_from_slice(&self.a.to_le_bytes());
@@ -473,7 +473,7 @@ impl Conflict {
         payload
     }
 
-    /// Decode a conflict fact, or `None` when the kind, length or the ordering is wrong.
+    /// 解码一条冲突事实；事实类型、长度或顺序不对时返回 `None`。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_CONFLICT {
             return None;
@@ -496,29 +496,29 @@ impl Conflict {
         })
     }
 
-    /// Whether this record is the one for `(a, b, year)`, in either argument order.
+    /// 本条记录是否就是 `(a, b, year)` 对应的那一条，参数顺序不限。
     pub fn matches(&self, a: u64, b: u64, year: u32) -> bool {
         let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
         self.a == lo && self.b == hi && self.year == year
     }
 }
 
-/// One deification.
+/// 一次神化。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Deity {
-    /// The being that was deified.
+    /// 被神化的存有。
     pub being: EntityId,
-    /// The sect that carried the cult, or [`NO_SECT`].
+    /// 承载该信仰的教派，或 [`NO_SECT`]。
     pub sect_id: u64,
-    /// The local day.
+    /// 本地日。
     pub day: u32,
 }
 
-/// The sect identifier used when a deification has no carrier sect.
+/// 一次神化没有承载教派时使用的教派标识符。
 pub const NO_SECT: u64 = 0;
 
 impl Deity {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(DEITY_LEN);
         payload.extend_from_slice(&self.being.raw().to_le_bytes());
@@ -527,7 +527,7 @@ impl Deity {
         payload
     }
 
-    /// Decode a deification fact, or `None` when the kind or length is wrong.
+    /// 解码一条神化事实；事实类型或长度不对时返回 `None`。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_DEITY_ASCENDED {
             return None;
@@ -544,17 +544,17 @@ impl Deity {
     }
 }
 
-/// One turn of the dharma era.
+/// 法纪纪元的一次轮转。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DharmaShift {
-    /// The phase the era turned to.
+    /// 纪元转向的阶段。
     pub phase: DharmaPhase,
-    /// The local day.
+    /// 本地日。
     pub day: u32,
 }
 
 impl DharmaShift {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(DHARMA_LEN);
         payload.push(self.phase.code());
@@ -562,7 +562,7 @@ impl DharmaShift {
         payload
     }
 
-    /// Decode a dharma fact, or `None` when the kind, length or phase code is wrong.
+    /// 解码一条法纪事实；事实类型、长度或阶段编码不对时返回 `None`。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_DHARMA {
             return None;
@@ -578,28 +578,28 @@ impl DharmaShift {
     }
 }
 
-/// The religion facts visible at `now`.
+/// 在 `now` 时刻可见的宗教事实。
 #[derive(Debug, Clone, Default)]
 pub struct ReligionLedger {
-    /// Every sect by identifier.
+    /// 按标识符存放的每个教派。
     pub sects: BTreeMap<u64, Sect>,
-    /// Every conversion in committed order.
+    /// 按提交顺序存放的每次皈依。
     pub conversions: Vec<Conversion>,
-    /// Every conflict in committed order.
+    /// 按提交顺序存放的每场冲突。
     pub conflicts: Vec<Conflict>,
-    /// Every deification by being.
+    /// 按存有存放的每次神化。
     pub deities: BTreeMap<EntityId, Deity>,
-    /// The latest dharma phase and the day it turned.
+    /// 最近一次法纪阶段以及它轮转的那一天。
     pub dharma: Option<DharmaShift>,
 }
 
 impl ReligionLedger {
-    /// The sect with `sect_id`.
+    /// 标识符为 `sect_id` 的教派。
     pub fn sect(&self, sect_id: u64) -> Option<Sect> {
         self.sects.get(&sect_id).copied()
     }
 
-    /// The sect the being founded, if it founded one.
+    /// 该存有创立的教派，若它创立过。
     pub fn sect_founded_by(&self, being: EntityId) -> Option<Sect> {
         self.sects
             .values()
@@ -607,12 +607,12 @@ impl ReligionLedger {
             .copied()
     }
 
-    /// Whether the being has already been deified.
+    /// 该存有是否已被神化。
     pub fn is_deified(&self, being: EntityId) -> bool {
         self.deities.contains_key(&being)
     }
 
-    /// Every conflict narrated in `year`, ascending.
+    /// `year` 年里被叙述过的每一场冲突，升序。
     pub fn conflicts_in(&self, year: u32) -> Vec<Conflict> {
         self.conflicts
             .iter()
@@ -621,26 +621,26 @@ impl ReligionLedger {
             .collect()
     }
 
-    /// Whether `(a, b)` has already conflicted in `year`.
+    /// `(a, b)` 是否已在 `year` 年发生过冲突。
     ///
-    /// This is the whole of "教派冲突不重复": the answer is a fold over committed facts, so it
-    /// survives a restart and a replay, and it does not need a mutable per-sect set.
+    /// 这就是「教派冲突不重复」的全部：答案是已提交事实的折叠，因此
+    /// 重启与回放后依然成立，也不需要可变的教派级集合。
     pub fn conflicted(&self, a: u64, b: u64, year: u32) -> bool {
         self.conflicts
             .iter()
             .any(|conflict| conflict.matches(a, b, year))
     }
 
-    /// The current dharma phase; [`DharmaPhase::Flourishing`] before the first fact.
+    /// 当前的法纪阶段；在第一条事实之前为 [`DharmaPhase::Flourishing`]。
     pub fn phase(&self) -> DharmaPhase {
         self.dharma
             .map_or(DharmaPhase::Flourishing, |shift| shift.phase)
     }
 
-    /// Whether a sect was already founded in `region` in the local year of `day`.
+    /// 在 `day` 所在的本地年里，`region` 是否已创立过教派。
     ///
-    /// The old engine founded at most one sect per region per game year; the rule is derived
-    /// from the founding records rather than remembered in a per-region flag.
+    /// 旧引擎每个游戏年在每个区域至多创立一个教派；这条规则是由创立记录
+    /// 派生出来的，而不是记在一个区域级标志位里。
     pub fn region_founded_this_year(&self, region: EntityId, days_per_year: u32, day: u32) -> bool {
         let year = year_of_day(days_per_year, day);
         self.sects.values().any(|sect| {
@@ -648,7 +648,7 @@ impl ReligionLedger {
         })
     }
 
-    /// Whether `sect_id` already gained ground in the local year of `day`.
+    /// `sect_id` 是否在 `day` 所在的本地年里已经扩大过地盘。
     pub fn converted_this_year(&self, sect_id: u64, days_per_year: u32, day: u32) -> bool {
         let year = year_of_day(days_per_year, day);
         self.conversions.iter().any(|conversion| {
@@ -656,11 +656,11 @@ impl ReligionLedger {
         })
     }
 
-    /// The influence `sect_id` carries in `region` on local day `day`.
+    /// `sect_id` 在本地日 `day` 于 `region` 承载的影响力。
     ///
-    /// The founding record contributes its regional figure, every conversion in that region adds
-    /// its gain, a deification carried by this sect adds [`DEIFY_INFLUENCE_BONUS`], and the decay
-    /// of the sect's age is subtracted. Clamped to `0..=100`.
+    /// 创立记录贡献其区域数值，该区域内每一次皈依加上其增益，
+    /// 由本教派承载的一次神化加上 [`DEIFY_INFLUENCE_BONUS`]，
+    /// 再减去教派年岁的衰减。结果夹在 `0..=100`。
     pub fn region_influence_at(
         &self,
         sect_id: u64,
@@ -684,8 +684,8 @@ impl ReligionLedger {
                 raw += i64::from(conversion.gain);
             }
         }
-        // A deified ancestor is the sect's own claim to legitimacy, so the cult it carries adds
-        // its bonus to that sect's regional standing.
+        // 被神化的先祖是教派自己的合法性主张，所以它所承载的信仰给该教派
+        // 的区域地位加上这份增益。
         for deity in self.deities.values() {
             if deity.sect_id == sect_id && deity.day <= day {
                 raw += i64::from(DEIFY_INFLUENCE_BONUS);
@@ -699,7 +699,7 @@ impl ReligionLedger {
         raw.clamp(0, i64::from(MAX_INFLUENCE))
     }
 
-    /// The world-wide influence `sect_id` carries on local day `day`.
+    /// `sect_id` 在本地日 `day` 承载的全世界影响力。
     pub fn influence_at(&self, sect_id: u64, days_per_year: u32, day: u32) -> i64 {
         let Some(sect) = self.sects.get(&sect_id).copied() else {
             return 0;
@@ -721,10 +721,10 @@ impl ReligionLedger {
         raw.clamp(0, i64::from(MAX_INFLUENCE))
     }
 
-    /// The belief state of `region` on local day `day`: every sect with influence there,
-    /// ascending by sect identifier.
+    /// `region` 在本地日 `day` 的信仰状态：每个在此有影响力的教派，
+    /// 按教派标识符升序。
     ///
-    /// This is the "信仰状态可追溯" query. It reads facts only.
+    /// 这就是「信仰状态可追溯」查询。它只读事实。
     pub fn belief_in(&self, region: EntityId, days_per_year: u32, day: u32) -> Vec<(u64, i64)> {
         let mut belief = Vec::new();
         for sect_id in self.sects.keys().copied() {
@@ -736,7 +736,7 @@ impl ReligionLedger {
         belief
     }
 
-    /// The total world-wide influence of every sect on local day `day`.
+    /// 本地日 `day` 时所有教派的全世界影响力总和。
     pub fn total_influence(&self, days_per_year: u32, day: u32) -> i64 {
         self.sects
             .keys()
@@ -745,11 +745,11 @@ impl ReligionLedger {
     }
 }
 
-/// The per-mille of one influence point a sect loses in its `age_years`-th year.
+/// 一个教派在第 `age_years` 年损失一个影响力点的每千分比。
 ///
-/// This is the old engine's [`sectYearlyDecay`](crate) curve in integers: `2500` per-mille (2.5
-/// points) at age zero, falling linearly to `1000` (one point) at
-/// [`SECT_NEWBORN_YEARS`], and one point a year forever after.
+/// 这是旧引擎 [`sectYearlyDecay`](crate) 曲线的整数版：零岁时 `2500` 每千分（2.5
+/// 点），线性下降到 [`SECT_NEWBORN_YEARS`] 时的 `1000`（一点），
+/// 此后每年固定一点。
 pub const fn decay_per_mille(age_years: u32) -> u16 {
     if age_years >= SECT_NEWBORN_YEARS {
         return 1_000;
@@ -759,7 +759,7 @@ pub const fn decay_per_mille(age_years: u32) -> u16 {
     (2_500u32 - fall) as u16
 }
 
-/// The whole influence a sect founded on local day `founded_day` has lost by local day `day`.
+/// 一个在本地日 `founded_day` 创立的教派到本地日 `day` 为止损失的全部影响力。
 pub fn decay_points(days_per_year: u32, founded_day: u32, day: u32) -> u32 {
     let years = crate::culture::years_between(days_per_year, founded_day, day);
     let mut per_mille = 0u32;
@@ -769,10 +769,10 @@ pub fn decay_points(days_per_year: u32, founded_day: u32, day: u32) -> u32 {
     per_mille / 1_000
 }
 
-/// The local year a local day falls in.
+/// 一个本地日落在哪个本地年。
 ///
-/// A day counter rather than a tick: every rule in this module is quoted per local year, and the
-/// facts carry the day so an auditor can re-derive the year without the calendar.
+/// 用的是日计数器而非 tick：本模块每条规则都按本地年表述，而事实携带了
+/// 日，使复核者不必知道历法也能重新推导出年份。
 pub const fn year_of_day(days_per_year: u32, day: u32) -> u32 {
     if days_per_year == 0 {
         return 0;
@@ -780,10 +780,10 @@ pub const fn year_of_day(days_per_year: u32, day: u32) -> u32 {
     day / days_per_year
 }
 
-/// The chance (basis points) that a being is deified, given whether a sect carries it.
+/// 给定是否有教派承载，一个存在被神化的概率（基点）。
 ///
-/// A faithful integer port of the old `deifyProbability`: the base is `3500` (carrier) or `300`
-/// (no carrier) basis points, scaled by `(60 + max(0, wisdom - 70)) / 60` and capped at certainty.
+/// 对旧 `deifyProbability` 的忠实整数移植：基础值为 `3500`（有承载）或 `300`
+/// （无承载）基点，按 `(60 + max(0, wisdom - 70)) / 60` 缩放，上限为必然。
 pub const fn deify_probability_bp(has_carrier_sect: bool, wisdom: u8) -> i64 {
     let base: i64 = if has_carrier_sect { 3_500 } else { 300 };
     let above = if wisdom > HIGH_PRESTIGE_WISDOM {
@@ -795,10 +795,10 @@ pub const fn deify_probability_bp(has_carrier_sect: bool, wisdom: u8) -> i64 {
     if scaled > 10_000 { 10_000 } else { scaled }
 }
 
-/// Whether two sect influences are close enough, and both large enough, to be rivals.
+/// 两个教派的影响力是否足够接近、且都足够大，从而算得上对手。
 ///
-/// The old `isCompetitivePair`: both at least [`CONFLICT_MIN_INFLUENCE`], and the difference no
-/// more than thirty-five percent of the larger.
+/// 旧的 `isCompetitivePair`：双方都至少 [`CONFLICT_MIN_INFLUENCE`]，且差值
+/// 不超过较大者的百分之三十五。
 pub fn is_competitive_pair(influence_a: u8, influence_b: u8) -> bool {
     if influence_a < CONFLICT_MIN_INFLUENCE || influence_b < CONFLICT_MIN_INFLUENCE {
         return false;
@@ -812,12 +812,12 @@ pub fn is_competitive_pair(influence_a: u8, influence_b: u8) -> bool {
         <= large.saturating_mul(i64::from(COMPETITIVENESS_WINDOW_PER_MILLE))
 }
 
-/// The founding chance (basis points) for a region.
+/// 一个区域的创立概率（基点）。
 ///
-/// The old rule is `0.15 * dharma * plague * max(0.2, 1 - total_influence / 150)`, with the
-/// plague factor replaced here by famine: the new state has no plague flag, but it does have
-/// settlements with an empty granary, which is what the old engine's plague year meant for a
-/// region.
+/// 旧规则是 `0.15 * dharma * plague * max(0.2, 1 - total_influence / 150)`，其中
+/// 瘟疫因子在这里换成饥荒：新状态没有瘟疫标志，但它确实有
+/// 谷仓空空的聚落，而这就是旧引擎的瘟疫年对一个
+/// 区域所意味着的东西。
 pub const fn founding_chance_bp(dharma_ending: bool, famine: bool, total_influence: i64) -> i64 {
     let mut chance = BASE_FOUND_BP;
     if dharma_ending {
@@ -847,11 +847,11 @@ pub const fn founding_chance_bp(dharma_ending: bool, famine: bool, total_influen
     }
 }
 
-/// The conversion chance (basis points) for a sect in a region.
+/// 一个教派在一个区域的皈依概率（基点）。
 ///
-/// The old rule is `min(0.4, 0.08 * multiplier * pop_factor)`, where the multiplier is the dharma
-/// one and the pop factor grows with the settlement. The population factor is replaced by the
-/// crowd standing on the region's places, which is what the state can actually count.
+/// 旧规则是 `min(0.4, 0.08 * multiplier * pop_factor)`，其中 `multiplier` 即法纪
+/// 倍数，人口因子随聚落增长。这里把人口因子换成了站在该区域各地点上的人群，
+/// 这是状态实际能统计出来的东西。
 pub fn conversion_chance_bp(dharma_ending: bool, famine: bool, crowd: u32) -> i64 {
     let mut chance = BASE_CONVERT_BP;
     if dharma_ending {
@@ -864,35 +864,35 @@ pub fn conversion_chance_bp(dharma_ending: bool, famine: bool, crowd: u32) -> i6
         chance = chance.saturating_mul(BOTH_BOOST_NUMERATOR) / BOTH_BOOST_DENOMINATOR;
     }
     let crowd = i64::from(crowd).clamp(1, 1_000);
-    // `1 + log10(crowd) / 5` in the old engine; `10..=1000` people give at most two.
+    // 旧引擎里是 `1 + log10(crowd) / 5`；`10..=1000` 人最多给出两倍。
     let factor = 1_000 + crowd.min(1_000) / 5;
     let scaled = chance.saturating_mul(factor) / 1_000;
     scaled.min(MAX_CONVERT_BP)
 }
 
-/// The influence a conversion grants, from a basis-point roll.
+/// 一次皈依授予的影响力，由一次基点掷点决定。
 pub const fn conversion_gain(roll_bp: i32) -> u8 {
-    // Old engine: `max(1, floor(5 * multiplier))`, multiplier >= 1.
+    // 旧引擎：`max(1, floor(5 * multiplier))`，乘数（multiplier）>= 1。
     let roll = if roll_bp < 0 { 0 } else { roll_bp as u32 };
     1u8.saturating_add((roll % 5) as u8)
 }
 
-/// The wisdom the world can attribute to a being: its vigour, `40..=100`.
+/// 世界能赋予一个存有的智慧：其活力，`40..=100`。
 ///
-/// [`crate::state::Being`] has no wisdom, charisma or age field and must not grow one. What it has
-/// is `energy`, which is the closest thing the state carries to a being's standing: an exhausted
-/// being is not a sage. The mapping is stated once here so an auditor can reproduce it.
+/// [`crate::state::Being`] 没有智慧、魅力或年龄字段，也不得新增一个。它有的是
+/// `energy`，这是状态所携带的、最接近存有资质的东西：一个精疲力竭的存有
+/// 不是智者。映射只在这里声明一次，以便复核者复现。
 pub fn wisdom_of(energy_bp: i32) -> u8 {
     let energy = energy_bp.clamp(0, 10_000);
     let span = i64::from(energy).saturating_mul(60) / 10_000;
     u8::try_from((40i64 + span).clamp(0, 100)).unwrap_or(40)
 }
 
-/// The alignment a founder's identity implies.
+/// 创立者身份所隐含的倾向。
 ///
-/// The old engine assigned alignments at random. There is no alignment field in the state, so the
-/// alignment is a stable function of the founder's identifier: the same being always founds the
-/// same kind of sect, which is what makes the record replayable.
+/// 旧引擎随机分配倾向。状态里没有倾向字段，所以倾向是创立者标识符的
+/// 稳定函数：同一个存有总是创立同一类教派，
+/// 这正是记录可回放的原因。
 pub const fn alignment_for(founder: EntityId) -> Alignment {
     match founder.raw() % 3 {
         0 => Alignment::Righteous,
@@ -901,7 +901,7 @@ pub const fn alignment_for(founder: EntityId) -> Alignment {
     }
 }
 
-/// The stable identifier of a sect founded in `region` on local day `day`.
+/// 在本地日 `day` 于 `region` 创立的教派的稳定标识符。
 pub const fn sect_id_for(day: u32, region: EntityId) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
     hash ^= day as u64;
@@ -912,7 +912,7 @@ pub const fn sect_id_for(day: u32, region: EntityId) -> u64 {
     hash.wrapping_mul(0x0000_0100_0000_01b3)
 }
 
-/// The dharma signal the world state implies.
+/// 世界状态所隐含的法纪信号。
 pub fn dharma_signal(state: &WorldState) -> DharmaSignal {
     let starving = state
         .physical
@@ -933,7 +933,7 @@ pub fn dharma_signal(state: &WorldState) -> DharmaSignal {
     DharmaSignal::Prosperity
 }
 
-/// Whether any place in the world has an empty granary, the new state's stand-in for a plague.
+/// 世界上是否有任何地点谷仓空空，这是新状态对瘟疫的替代说法。
 pub fn famine(state: &WorldState) -> bool {
     state
         .physical
@@ -942,23 +942,23 @@ pub fn famine(state: &WorldState) -> bool {
         .any(|place| place.food_capacity.get() > 0 && place.food_stock.get() <= 0)
 }
 
-/// Rebuild the religion ledger from the facts in the narrative log.
+/// 从叙事日志中的事实重建宗教账本。
 ///
-/// # A permanent core and a bounded flow
+/// # 永久核心与有界流量
 ///
-/// A sect, a deification and a dharma turn are **permanent** claims: a sect that fell out of a
-/// rolling window would look like it had never been founded, and could be founded again in the
-/// same region under a new identifier. They are therefore read from the whole log.
+/// 教派、神化与法纪轮转都是**永久**主张：一个滑出滚动窗口的教派会
+/// 看起来从未被创立过，于是可能在同一个区域以新的标识符被再次创立。
+/// 因此它们从整份日志读取。
 ///
-/// Conversions and conflicts are a **flow**: they are what a window has to bound, because they
-/// are the events that grow without limit. The window is what keeps a long-lived world from
-/// folding an unbounded number of them on every tick.
+/// 皈依与冲突则是**流量**：它们正是窗口需要限定的东西，因为它们是
+/// 会无限增长的事件。窗口的作用，是不让一个长命世界在每个 tick 都去
+/// 折叠数量无界的它们。
 pub fn ledger(state: &WorldState, now: Tick) -> ReligionLedger {
     let mut ledger = ReligionLedger::default();
     let window_start = now
         .get()
         .saturating_sub(LEDGER_WINDOW_YEARS.saturating_mul(crate::culture::ticks_per_year(state)));
-    for event in &state.narrative.events {
+    for event in state.narrative.folded_events() {
         let inside_window = event.tick().get() >= window_start;
         if let Some(sect) = Sect::from_event(event) {
             ledger.sects.insert(sect.sect_id, sect);
@@ -977,10 +977,10 @@ pub fn ledger(state: &WorldState, now: Tick) -> ReligionLedger {
     ledger
 }
 
-/// Every deification in the whole log, ascending by being.
+/// 整份日志里的每一次神化，按存有升序。
 ///
-/// Separate from [`ledger`] so the deification arm can bound itself on a permanent count without
-/// folding conversions and conflicts over the whole log every tick.
+/// 与 [`ledger`] 分开，使神化那一支可以在永久计数上自我限定，而不必每个 tick
+/// 都去折叠整份日志的皈依与冲突。
 pub fn deifications(state: &WorldState) -> Vec<Deity> {
     state
         .narrative
@@ -990,10 +990,10 @@ pub fn deifications(state: &WorldState) -> Vec<Deity> {
         .collect()
 }
 
-/// The being that would found a sect in `region`: the lowest living being standing there.
+/// 会在 `region` 创立教派的存有：站在那里、标识符最小的存活存有。
 ///
-/// The founder must be a real being, because a founding is filed under the region and names the
-/// founder in its payload; a region with nobody in it cannot found a faith.
+/// 创立者必须是真实的存有，因为创立记在区域名下，并在载荷中写明
+/// 创立者；一个空无一人的区域无法创立信仰。
 pub fn founder_in(state: &WorldState, region: EntityId) -> Option<EntityId> {
     state
         .society
@@ -1010,16 +1010,16 @@ pub fn founder_in(state: &WorldState, region: EntityId) -> Option<EntityId> {
         .map(|being| being.id)
 }
 
-/// The entity a world-wide fact is filed under: the lowest region.
+/// 世界级事实登记在哪个实体名下：标识符最小的区域。
 ///
-/// A dharma turn belongs to the world rather than to one place, but every fact needs an entity to
-/// hang from, and [`WorldState::has_entity`] only knows beings, places, regions and the ecology.
-/// Filing it under the lowest region makes the subject stable across a replay.
+/// 法纪轮转属于世界而非某个地点，但每条事实都需要一个可挂靠的实体，
+/// 而 [`WorldState::has_entity`] 只认得存有、地点、区域与生态。把它挂在
+/// 标识符最小的区域名下，可使主体在回放中保持稳定。
 pub fn world_subject(state: &WorldState) -> Option<EntityId> {
     state.physical.regions.keys().next().copied()
 }
 
-/// The regions a sect may be founded in, ascending, with the crowd standing there.
+/// 可以在其中创立教派的区域，升序，并附上站在那里的人群。
 pub fn founding_candidates(state: &WorldState, ledger: &ReligionLedger) -> Vec<(EntityId, u32)> {
     if ledger.sects.len() >= MAX_SECTS {
         return Vec::new();
@@ -1028,7 +1028,7 @@ pub fn founding_candidates(state: &WorldState, ledger: &ReligionLedger) -> Vec<(
     for region in state.physical.regions.keys().copied() {
         let crowd = crowd_in(state, region);
         if crowd == 0 {
-            // A region with nobody in it cannot found a faith.
+            // 空无一人的区域无法创立信仰。
             continue;
         }
         candidates.push((region, crowd));
@@ -1037,7 +1037,7 @@ pub fn founding_candidates(state: &WorldState, ledger: &ReligionLedger) -> Vec<(
     candidates
 }
 
-/// How many living beings stand on the places of `region`.
+/// 有多少存活存有站在 `region` 的各地点上。
 pub fn crowd_in(state: &WorldState, region: EntityId) -> u32 {
     let places: Vec<EntityId> = state
         .physical
@@ -1055,7 +1055,7 @@ pub fn crowd_in(state: &WorldState, region: EntityId) -> u32 {
     u32::try_from(count).unwrap_or(u32::MAX)
 }
 
-/// The sects that may convert a region this tick, ascending.
+/// 本 tick 可以皈依某个区域的教派，升序。
 pub fn conversion_candidates(ledger: &ReligionLedger, day: u32) -> Vec<(u64, EntityId)> {
     let mut candidates = Vec::new();
     for sect in ledger.sects.values() {
@@ -1070,11 +1070,11 @@ pub fn conversion_candidates(ledger: &ReligionLedger, day: u32) -> Vec<(u64, Ent
     candidates
 }
 
-/// The conflicting pairs the log implies on `day`, ascending by pair.
+/// `day` 那天日志所隐含的冲突对，按对升序。
 ///
-/// A pair qualifies when the two sects are opposed in alignment, both carry at least
-/// [`CONFLICT_MIN_INFLUENCE`] in some region, they are competitive there, and the pair has not
-/// already been narrated in this local year.
+/// 一对教派满足条件是指：两者倾向对立、都在某个区域至少承载
+/// [`CONFLICT_MIN_INFLUENCE`]、在那里互为对手，且这一对尚未在本本地年
+/// 被叙述过。
 pub fn conflict_candidates(
     state: &WorldState,
     ledger: &ReligionLedger,
@@ -1126,21 +1126,21 @@ pub fn conflict_candidates(
     candidates
 }
 
-/// Read a 8-byte little-endian word out of a payload.
+/// 从载荷中读出一个 8 字节小端字。
 fn word(payload: &[u8], offset: usize) -> [u8; 8] {
     let mut out = [0u8; 8];
     out.copy_from_slice(&payload[offset..offset + 8]);
     out
 }
 
-/// Read a 4-byte little-endian word out of a payload.
+/// 从载荷中读出一个 4 字节小端字。
 fn word4(payload: &[u8], offset: usize) -> [u8; 4] {
     let mut out = [0u8; 4];
     out.copy_from_slice(&payload[offset..offset + 4]);
     out
 }
 
-/// Read a 16-byte identifier out of a payload.
+/// 从载荷中读出一个 16 字节标识符。
 fn block(payload: &[u8], offset: usize) -> [u8; 16] {
     let mut out = [0u8; 16];
     out.copy_from_slice(&payload[offset..offset + 16]);
@@ -1184,7 +1184,7 @@ mod tests {
         for value in all {
             assert_eq!(back(code(value)), Some(value), "a code must round-trip");
         }
-        // Codes are dense: every code of every variant, plus one past the end, is covered.
+        // 编码是稠密的：每个变体的每个编码，再加末端之后的一个，都被覆盖。
         for code in 0u8..=N as u8 {
             let decoded = back(code);
             if code < N as u8 {
@@ -1286,7 +1286,7 @@ mod tests {
                 }
             }
         }
-        // The decline is not a trap: the old engine set its flag and never cleared it.
+        // 衰败不是陷阱：旧引擎把标志位置上后就再没清除过。
         assert_eq!(
             dharma_transition(DharmaPhase::Declining, DharmaSignal::Prosperity),
             Some(DharmaPhase::Flourishing),
@@ -1317,8 +1317,8 @@ mod tests {
             }
             previous = decay;
         }
-        // The cumulative decay over eight years is the old curve integrated: well under the
-        // founding influence, which is what keeps a young sect alive.
+        // 八年的累积衰减就是旧曲线的积分：远小于创立时的影响力，
+        // 这正是让年轻教派活下来的原因。
         let points = decay_points(360, 0, 8 * 360);
         assert_eq!(points, 14, "eight years of decay must cost fourteen points");
         assert_eq!(decay_points(360, 100, 100), 0, "no time, no decay");
@@ -1327,15 +1327,15 @@ mod tests {
 
     #[test]
     fn the_deify_port_matches_the_old_curve() {
-        // No carrier, no prestige: the old 0.03.
+        // 无承载、无声望：旧值 0.03。
         assert_eq!(deify_probability_bp(false, 0), 300);
         assert_eq!(deify_probability_bp(true, 0), 3_500);
-        // At the prestige threshold the wisdom bonus still starts at zero.
+        // 在声望阈值处，智慧带来的加成为零。
         assert_eq!(deify_probability_bp(true, HIGH_PRESTIGE_WISDOM), 3_500);
-        // Thirty points above the threshold is a factor of 1.5.
+        // 高于阈值三十点即 1.5 倍。
         assert_eq!(deify_probability_bp(true, 100), 5_250);
         assert_eq!(deify_probability_bp(false, 100), 450);
-        // And it is monotone, and it never exceeds certainty.
+        // 并且它是单调的，也从不超过必然。
         let mut previous = 0i64;
         for wisdom in 0..=100u8 {
             let chance = deify_probability_bp(true, wisdom);
@@ -1356,7 +1356,7 @@ mod tests {
         assert!(!is_competitive_pair(25, 60), "too far apart");
         assert!(is_competitive_pair(60, 60));
         assert!(!is_competitive_pair(0, 0));
-        // Thirty-five percent of the larger is the boundary, inclusive.
+        // 较大者的百分之三十五为边界，含边界。
         assert!(is_competitive_pair(65, 100));
         assert!(!is_competitive_pair(64, 100));
         assert!(is_competitive_pair(100, 65), "the test is symmetric");
@@ -1372,7 +1372,7 @@ mod tests {
         assert!(ending > calm, "an ending teaching founds faster");
         assert!(starving > calm, "a famine founds faster");
         assert!(both > ending && both > starving, "both boosts stack");
-        // Saturation: a world already full of faith founds slowly, but never stops founding.
+        // 饱和：一个已充满信仰的世界创立得慢，但从不会完全停止创立。
         let saturated = founding_chance_bp(false, false, TOTAL_INFLUENCE_SATURATION * 2);
         assert!(saturated < calm);
         assert!(saturated >= MIN_FOUND_BP);
@@ -1642,7 +1642,7 @@ mod tests {
             "with no new conversions the sect fades"
         );
         assert!(ledger.influence_at(1, 360, 0) <= 100);
-        // A sect that saturates stays at the cap rather than overflowing.
+        // 饱和的教派停在上限，而不是溢出。
         let mut saturated = ledger.clone();
         for _ in 0..40 {
             saturated.conversions.push(Conversion {
@@ -1657,7 +1657,7 @@ mod tests {
             i64::from(MAX_INFLUENCE),
             "influence saturates at the cap"
         );
-        // The belief query reads the region, not the world.
+        // 信仰查询读的是区域，而不是全世界。
         let belief = ledger.belief_in(region(1), 360, 720);
         assert_eq!(belief, vec![(1, 46)]);
         assert!(ledger.belief_in(region(2), 360, 720).is_empty());
@@ -1704,8 +1704,8 @@ mod tests {
         assert_eq!(ledger.phase(), DharmaPhase::Declining);
     }
 
-    /// A world with one region, one town and one living being standing in it: the smallest
-    /// state in which `founding_candidates` has anything to offer.
+    /// 一个只有一个区域、一座城镇、一个存活存有站在其中的世界：即
+    /// `founding_candidates` 能给出候选的最小状态。
     fn world_with_one_crowded_region() -> WorldState {
         use crate::state::{Being, Location, Physical, Region};
         use world_domain::{BasisPoints, Grams};
@@ -1715,6 +1715,7 @@ mod tests {
         let place_id = EntityId::from_parts(EntityKind::Location, 1).expect("test place");
         let being_id = being(1);
         state.physical = Physical {
+            celestial: Default::default(),
             primary_planet: None,
             regions: BTreeMap::from([(
                 region_id,
@@ -1738,6 +1739,7 @@ mod tests {
                     regen_per_tick: Grams::ZERO,
                 },
             )]),
+            cities: std::collections::BTreeMap::new(),
         };
         state.society.beings.insert(
             being_id,
@@ -1753,13 +1755,13 @@ mod tests {
         state
     }
 
-    /// The cap is enforced where the answer is given, not only where the log is read back.
+    /// 上限是在给出答案处强制的，而不只是在日志被读回时强制。
     ///
-    /// The integration test drives real ticks and asserts the map never overruns the cap; a
-    /// founding is a low-probability roll, so twelve years of runs never reach the ceiling and
-    /// that assertion stays green even with the ceiling widened fourfold. This test pins the
-    /// query itself: a full pantheon offers no candidate, and one seat below the cap offers
-    /// exactly the crowded region.
+    /// 集成测试驱动真实 tick 并断言该映射从不突破上限；
+    /// 创立是一次低概率掷点，所以十二年的运行从不到达天花板，
+    /// 即便把天花板放宽四倍，那条断言依然是绿的。本测试钉住
+    /// 查询本身：满额神系不提供任何候选，而比上限低一位时
+    /// 恰好提供那个拥挤的区域。
     #[test]
     fn the_sect_ceiling_is_enforced_at_the_candidate_query() {
         let state = world_with_one_crowded_region();

@@ -1,7 +1,7 @@
-//! The three budgets: starting, one call, and doing nothing.
+//! 三种预算：启动、单次调用，以及什么都不做。
 //!
-//! Each test asserts a *bound*, never a stopwatch: it checks that the client gave up inside the
-//! window it was given and that the process it gave up on is gone.
+//! 每个测试断言的是一个*上界*，绝不是秒表：它检查客户端在给定窗口内放弃，
+//! 并且它放弃的那个进程确实已经消失。
 
 mod support;
 
@@ -10,7 +10,7 @@ use serde_json::json;
 use std::time::{Duration, Instant};
 use support::{process_is_running, spec, start, wait_until};
 
-/// Slack for comparing an elapsed duration with a budget the same machine produced.
+/// 把实测耗时与同一台机器产生的预算作比较时留出的余量。
 const SLACK: Duration = Duration::from_millis(5);
 
 #[test]

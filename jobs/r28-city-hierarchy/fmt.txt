@@ -1,0 +1,70 @@
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\materialise.rs:1629:
+         );
+         for city in state.physical.cities.values() {
+             assert_eq!(
+[31m-                state.physical.regions[&city.region].id,
+[0m[31m-                city.region,
+[0m[32m+                state.physical.regions[&city.region].id, city.region,
+[0m                 "城市只挂一个存在的 region"
+             );
+             assert_eq!(city.locations.len(), LOCATIONS_PER_REGION);
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\state_view\geography.rs:205:
+     for city in state.physical.cities.values() {
+         let mut alive_beings = 0u32;
+         for location in &city.locations {
+[31m-            alive_beings = alive_beings
+[0m[31m-                .saturating_add(alive_by_location.get(location).copied().unwrap_or(0));
+[0m[32m+            alive_beings =
+[0m[32m+                alive_beings.saturating_add(alive_by_location.get(location).copied().unwrap_or(0));
+[0m         }
+         cities.push(CityRow {
+             id: city.id.to_base32(),
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\state_view\geography.rs:216:
+             founded_tick: city.founded_tick.get().to_string(),
+             location_count: u32::try_from(city.locations.len()).unwrap_or(u32::MAX),
+             alive_beings,
+[31m-            reference_name: city.reference.as_ref().map(|reference| reference.name.clone()),
+[0m[32m+            reference_name: city
+[0m[32m+                .reference
+[0m[32m+                .as_ref()
+[0m[32m+                .map(|reference| reference.name.clone()),
+[0m             reference_country_code: city
+                 .reference
+                 .as_ref()
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\tests\state_view.rs:372:
+             region: north,
+             name: "Northern Reach城".to_string(),
+             founded_tick: Tick::new(0),
+[31m-            locations: [entity(EntityKind::Location, 1), entity(EntityKind::Location, 2)]
+[0m[31m-                .into_iter()
+[0m[31m-                .collect(),
+[0m[32m+            locations: [
+[0m[32m+                entity(EntityKind::Location, 1),
+[0m[32m+                entity(EntityKind::Location, 2),
+[0m[32m+            ]
+[0m[32m+            .into_iter()
+[0m[32m+            .collect(),
+[0m             reference: reference_city_for_climate(3),
+         },
+     );
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\geo.rs:23:
+ }
+ 
+ /// 现实参照数据的一句话出处；不随世界快照序列化。
+[31m-pub const CITY_REFERENCE_NOTE: &str = "作者选取的 15 个气候代表城市，坐标为公开城市中心近似值（±0.01°），不是世界坐标";
+[0m[32m+pub const CITY_REFERENCE_NOTE: &str =
+[0m[32m+    "作者选取的 15 个气候代表城市，坐标为公开城市中心近似值（±0.01°），不是世界坐标";
+[0m 
+ /// 按气候码取一个现实参照城市；未知码返回 `None`。
+ ///
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\tools\dev\contracts-gen\src\main.rs:64:
+ use app_api::state_view::civilization::{CivilizationView, NextTechRow, TechRow};
+ use app_api::state_view::ecology::{EcologyView, SpeciesRow, TrophicRow};
+ use app_api::state_view::economy::{EconomyView, GoodDefRow, GoodRow, MarketRow, PurseRow};
+[31m-use app_api::state_view::geography::{CityRow, GeographyView, LocationRow, RegionFlowRow, RegionRow};
+[0m[32m+use app_api::state_view::geography::{
+[0m[32m+    CityRow, GeographyView, LocationRow, RegionFlowRow, RegionRow,
+[0m[32m+};
+[0m use app_api::state_view::material::{
+     DepositGoodRow, FieldCropRow, HerdBreedRow, LocationMaterialRow, MaterialEntityRow,
+     MaterialView, ParcelKindRow, RegionMaterialRow, StructureWorkRow, VehicleWorkRow,

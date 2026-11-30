@@ -1,29 +1,29 @@
 /**
- * Shared row renderers for the five layer panels.
+ * 五个层面板共用的行渲染器。
  *
- * Two rules drive every helper here:
+ * 这里每个辅助函数都由两条规则驱动：
  *
- * 1. **Never invent a number.** Formatters take `unknown` so a field that is
+ * 1. **绝不编造数字。** 格式化函数接受 `unknown`，因此缺失的字段
  *    absent (older host, older contract) prints 未测量 instead of the 0 that a
- *    `Number(undefined)` would have produced. A missing measurement and a
- *    measured zero must never look the same.
- * 2. **Ids are not prose.** These views carry opaque ids (26-char base32 being
- *    ids, 32-hex world ids, decimal row ids) and no names at all for many rows,
- *    so ids are shortened to a prefix with the full value in `title` — never
- *    dressed up as a fabricated name.
+ *    `Number(undefined)` 本会产出的那个 0。缺失的测量与
+ *    实测为零绝不能看起来一样。
+ * 2. **id 不是散文。** 这些视图携带不透明 id（26 字符 base32 的 being
+ *    id、32 位十六进制的世界 id、十进制的行 id），而很多行根本没有名字，
+ *    因此 id 会被缩短为前缀、完整值放进 `title`——绝不
+ *    被装扮成一个编造出来的名字。
  */
 import { useCallback, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import './layers.css';
 
-/** Printed wherever the wire did not carry a value at all. */
+/** 在线上完全没有携带值时打印的内容。 */
 export const NOT_MEASURED = '未测量';
 
-/** How many rows of a long vector a layer table shows before it summarises. */
+/** 长向量的行在层表格汇总前会显示多少行。 */
 export const DEFAULT_ROW_LIMIT = 6;
 
-/** A scalar as the player reads it, or the explicit "we have no value" marker. */
+/** 一个标量，按玩家读到它的方式呈现，或那个显式的“没有值”标记。 */
 export function formatValue(value: unknown): string {
   if (value === null || value === undefined) {
     return NOT_MEASURED;
@@ -44,14 +44,14 @@ export function formatValue(value: unknown): string {
   return NOT_MEASURED;
 }
 
-/** Booleans get their own formatter because `formatValue(true)` reads badly. */
+/** 布尔值有自己的格式化函数，因为 `formatValue(true)` 读起来很别扭。 */
 export function formatBool(value: unknown): string {
   return typeof value === 'boolean' ? (value ? '是' : '否') : NOT_MEASURED;
 }
 
 /**
  * Basis points to a percentage. 10000 bp = 100%; the rest of the Studio prints
- * the same way (`formatBasisPoints` in WorldPage).
+ * 也这样打印（WorldPage 里的 `formatBasisPoints`）。
  */
 export function formatBp(value: unknown): string {
   return typeof value === 'number' && Number.isFinite(value)
@@ -59,7 +59,7 @@ export function formatBp(value: unknown): string {
     : NOT_MEASURED;
 }
 
-/** First eight characters plus an ellipsis; short ids pass through unchanged. */
+/** 前八个字符加一个省略号；短 id 原样通过。 */
 export function shortId(value: unknown): string {
   if (typeof value !== 'string') {
     return NOT_MEASURED;
@@ -71,7 +71,7 @@ export function shortId(value: unknown): string {
   return trimmed.length <= 12 ? trimmed : `${trimmed.slice(0, 8)}…`;
 }
 
-/** A sequence number, where `null` means "the log holds no sequence at all". */
+/** 序列号，其中 `null` 表示“日志里根本没有序列”。 */
 export function formatSequence(value: number | null | undefined): string {
   return typeof value === 'number' && Number.isFinite(value) ? String(value) : '无';
 }
@@ -169,13 +169,13 @@ export function IdChip({ value }: IdChipProps) {
 }
 
 export interface EntityRefProps {
-  /** The name field, when the wire carries one (`*_name`). */
+  /** 名字字段，当线上携带一个时（`*_name`）。 */
   readonly name: unknown;
-  /** The id that is always there. */
+  /** 始终存在的那个 id。 */
   readonly id: unknown;
 }
 
-/** Name when the host has one, the compact id otherwise. Never a made-up name. */
+/** 宿主有名字时用名字，否则用紧凑 id。绝不编造名字。 */
 export function EntityRef({ name, id }: EntityRefProps) {
   const label = typeof name === 'string' ? name.trim() : '';
   if (label.length > 0) {
@@ -189,7 +189,7 @@ export interface FactsProps {
   readonly rows: readonly (readonly [label: string, value: ReactNode])[];
 }
 
-/** The `<dl className="facts">` block the other panels already use. */
+/** 其他面板已经在用的那个 `<dl className="facts">` 块。 */
 export function Facts({ testId, rows }: FactsProps) {
   return (
     <dl className="facts" data-testid={testId}>
@@ -212,7 +212,7 @@ export interface LayerColumn<T> {
 export interface LayerTableSpec {
   readonly testId: string;
   readonly caption: string;
-  /** Rows are opaque here on purpose: the owning layer typed them already. */
+  /** 行在此处刻意是不透明的：所属的层已经为它们定过型。 */
   readonly rows: readonly unknown[];
   readonly columns: readonly LayerColumn<unknown>[];
 }
@@ -225,9 +225,9 @@ export interface LayerTableInput<T> {
 }
 
 /**
- * Erases the row type. `LayerColumn<T>` is contravariant in `T`, so widening it
- * to `LayerColumn<unknown>` is exactly the unsafe step the cast marks: only the
- * layer that declared the columns ever passes the matching rows back in.
+ * 抹掉行类型。`LayerColumn<T>` 在 `T` 上是逆变的，因此把它
+ * 放宽为 `LayerColumn<unknown>` 正是类型断言标记出的那一步不安全操作：只有
+ * 声明了这些列的层才会把匹配的行传回来。
  */
 export function tableSpec<T>(input: LayerTableInput<T>): LayerTableSpec {
   return input as unknown as LayerTableSpec;
@@ -238,7 +238,7 @@ export interface LayerTableProps {
   readonly limit?: number;
 }
 
-/** One vector of rows: a caption, the table, or an explicit "nothing here". */
+/** 一整个行向量：标题、表格，或显式的“这里什么都没有”。 */
 export function LayerTable({ spec, limit = DEFAULT_ROW_LIMIT }: LayerTableProps) {
   const shown = spec.rows.slice(0, limit);
   return (

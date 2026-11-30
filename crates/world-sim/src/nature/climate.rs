@@ -1,23 +1,23 @@
-//! Climate and weather: season-driven temperature, a weighted weather draw, and the extreme
-//! days that degrade an environment.
+//! 气候与天气：季节驱动的温度、加权天气抽取，以及使环境退化的极端
+//! 日子。
 //!
-//! Weather is not stored: it is re-derived for a region and a day from the deterministic RNG
-//! stream the system owns. Only the *consequences* of an extreme day (a degradation step) are
-//! recorded, as an event. That keeps `WorldState` free of a weather field while still making
-//! the sequence of extreme days replayable: same seed, same stream, same weather.
+//! 天气不被存储：它按确定性 RNG 流为某个区域和某一天重新推导，
+//! 该流由系统拥有。只有极端日的*后果*（一次退化步进）被
+//! 记录为事件。这既让 `WorldState` 不含天气字段，又让
+//! 极端日的序列可回放：同一种子、同一流、同一天气。
 
 use world_domain::CentiCelsius;
 
 use crate::economy::SEASON_COUNT;
 
-/// One kind of weather a region can have on one day.
+/// 一个区域某天可能拥有的一种天气。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Weather {
-    /// Clear sky.
+    /// 晴空。
     Clear,
     /// Overcast.
     Cloudy,
-    /// Ordinary rain.
+    /// 寻常降雨。
     Rain,
     /// Thunderstorm.
     Storm,
@@ -27,16 +27,16 @@ pub enum Weather {
     Drought,
     /// Flood.
     Flood,
-    /// High wind.
+    /// 大风。
     Wind,
     /// Hail.
     Hail,
-    /// Dust storm.
+    /// 沙尘暴。
     Sandstorm,
 }
 
 impl Weather {
-    /// Every weather kind, in code order.
+    /// 每种天气类型，按码序。
     pub const ALL: [Self; 10] = [
         Self::Clear,
         Self::Cloudy,
@@ -50,10 +50,10 @@ impl Weather {
         Self::Sandstorm,
     ];
 
-    /// How many weather kinds there are.
+    /// 有多少种天气类型。
     pub const COUNT: usize = Self::ALL.len();
 
-    /// The stable code of the kind.
+    /// 该类型的稳定码。
     #[must_use]
     pub const fn code(self) -> u8 {
         match self {
@@ -70,7 +70,7 @@ impl Weather {
         }
     }
 
-    /// The stable spelling of the kind.
+    /// 该类型的稳定拼写。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -87,7 +87,7 @@ impl Weather {
         }
     }
 
-    /// Looks a kind up by code.
+    /// 按码查找一种类型。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -105,11 +105,11 @@ impl Weather {
         }
     }
 
-    /// Returns `true` for weather that damages the region it lands on.
+    /// 对会给所落区域造成损害的天气返回 `true`。
     ///
-    /// The set is the old engine's extreme list (storm, snow, drought, flood, wind, hail, dust
-    /// storm): every one of them is a day a harvest can be lost on. Snow counts even though it
-    /// is not violent, because in a temperate world it is the extreme that kills crops.
+    /// 这个集合是旧引擎的极端清单（暴风雨、雪、旱、洪、风、冰雹、沙尘
+    /// 暴）：其中每一个都是可能失收的一天。雪也算，尽管它
+    /// 并不暴烈，因为在温带世界里它正是杀死庄稼的极端天气。
     #[must_use]
     pub const fn is_extreme(self) -> bool {
         matches!(
@@ -125,13 +125,13 @@ impl Weather {
     }
 }
 
-/// Weather weights in basis points per season, summing to `10_000` per row.
+/// 按季节的天气权重（以基点计），每行之和为 `10_000`。
 ///
-/// Rows are spring, summer, autumn, winter. Snow only falls in winter and drought only bites in
-/// summer, which is what makes a season a real constraint rather than a label: a snow event in
-/// spring is not "unlikely", it is impossible.
+/// 各行依次是春、夏、秋、冬。雪只在冬季落，旱只在
+/// 夏季发作，这就是让季节成为真实约束而不是标签的原因：春季的
+/// 雪事件不是“不太可能”，而是不可能。
 pub const WEATHER_WEIGHTS_BP: [[u16; Weather::COUNT]; SEASON_COUNT] = [
-    // spring: clear cloudy rain storm snow drought flood wind hail sandstorm
+    // 春：晴 多云 雨 暴风雨 雪 旱 洪水 风 冰雹 沙暴
     [3_500, 2_500, 2_000, 500, 0, 0, 800, 500, 200, 0],
     // summer
     [5_000, 1_500, 800, 600, 0, 700, 200, 300, 400, 500],
@@ -141,10 +141,10 @@ pub const WEATHER_WEIGHTS_BP: [[u16; Weather::COUNT]; SEASON_COUNT] = [
     [2_000, 2_500, 800, 500, 2_500, 0, 300, 1_200, 200, 0],
 ];
 
-/// The sum the weight rows must have: one hundred percent in basis points.
+/// 权重行必须达到的总和：一百分的基点表示。
 pub const WEATHER_WEIGHT_TOTAL_BP: u16 = 10_000;
 
-/// The extreme weather kinds a season can produce, in draw order.
+/// 一个季节可产出的极端天气类型，按抽取顺序。
 pub const EXTREME_BY_SEASON: [[Weather; 5]; SEASON_COUNT] = [
     [
         Weather::Storm,
@@ -176,13 +176,13 @@ pub const EXTREME_BY_SEASON: [[Weather; 5]; SEASON_COUNT] = [
     ],
 ];
 
-/// The chance of an extreme day, in basis points, per season.
+/// 每个季节极端日的概率，以基点计。
 ///
-/// Winter is the harshest and summer the mildest. The probability is applied to the same draw
-/// that picks the weather, so an extreme day and its weather are one decision.
+/// 冬季最严酷、夏季最温和。该概率应用到抽取天气的
+/// 同一次掷骰上，所以极端日与其天气是一次决策。
 pub const EXTREME_WEATHER_PROBABILITY_BP: [i32; SEASON_COUNT] = [300, 200, 200, 350];
 
-/// The temperature a season sits at before the climate is applied, in hundredths of a degree.
+/// 气候应用之前一个季节所处的温度，以百分之一度计。
 pub const SEASON_BASE_TEMPERATURE: [CentiCelsius; SEASON_COUNT] = [
     CentiCelsius::new(1_500),
     CentiCelsius::new(2_500),
@@ -190,11 +190,11 @@ pub const SEASON_BASE_TEMPERATURE: [CentiCelsius; SEASON_COUNT] = [
     CentiCelsius::new(-500),
 ];
 
-/// The temperature offset of each climate code, in hundredths of a degree.
+/// 每个气候码的温度偏移，以百分之一度计。
 ///
-/// Indexed by [`crate::state::Region::climate_code`] (`0..=14`), matching the yield table in
-/// [`crate::economy::CLIMATE_YIELD_BP`]: warm codes yield more and sit hotter, the ice cap
-/// yields nothing and sits coldest. Code `14` is the mild "other" bucket.
+/// 按 [`crate::state::Region::climate_code`]（`0..=14`）索引，与
+/// [`crate::economy::CLIMATE_YIELD_BP`] 中的产量表对应：暖码产量更高且更热，冰盖
+/// 不产任何东西且最冷。码 `14` 是温和的“其他”桶。
 pub const CLIMATE_TEMPERATURE_OFFSET: [CentiCelsius; 15] = [
     CentiCelsius::new(1_000),
     CentiCelsius::new(900),
@@ -213,20 +213,20 @@ pub const CLIMATE_TEMPERATURE_OFFSET: [CentiCelsius; 15] = [
     CentiCelsius::new(500),
 ];
 
-/// The offset used for a climate code outside `0..=14`.
+/// `0..=14` 之外的气候码所用的偏移。
 pub const UNKNOWN_CLIMATE_TEMPERATURE_OFFSET: CentiCelsius = CentiCelsius::new(0);
 
-/// Wraps a season index into `0..SEASON_COUNT`.
+/// 把季节索引折回 `0..SEASON_COUNT`。
 #[must_use]
 pub const fn season_index(season: usize) -> usize {
     season % SEASON_COUNT
 }
 
-/// Picks the weather of one day from a basis-point draw.
+/// 从一次基点掷骰中挑选某一天的天气。
 ///
-/// `roll_bp` is taken modulo one hundred percent, so any `u32` is a legal draw. The rows are
-/// walked in weather-code order, which makes the choice a pure function of the roll and keeps
-/// the mapping stable if a weight is later tuned.
+/// `roll_bp` 对一百分取模，所以任何 `u32` 都是合法掷骰。各行按
+/// 天气码顺序遍历，这让选择成为掷骰的纯函数，并在
+/// 之后调整权重时保持映射稳定。
 #[must_use]
 pub fn pick_weather(season: usize, roll_bp: u32) -> Weather {
     let row = WEATHER_WEIGHTS_BP[season_index(season)];
@@ -237,16 +237,16 @@ pub fn pick_weather(season: usize, roll_bp: u32) -> Weather {
         }
         roll -= *weight;
     }
-    // Unreachable while the row sums to one hundred percent; the fallback keeps the function
-    // total instead of panicking on a future weight edit.
+    // 在该行之和为一百分时不可达；回退让函数保持
+    // 全函数，而不是在未来某次权重编辑时 panic。
     Weather::Cloudy
 }
 
-/// The temperature of a season in a climate, in hundredths of a degree Celsius.
+/// 某个气候下某个季节的温度，以摄氏度百分之一计。
 ///
-/// A pure function of the two inputs: the season sets the baseline and the climate code shifts
-/// it. Two worlds with the same clock, same tick and same climate read the same temperature
-/// forever, which is what lets a test assert "summer is warmer than winter" without a clock.
+/// 两个输入的纯函数：季节设定基线，气候码
+/// 平移它。具有相同时钟、相同 tick 和相同气候的两个世界永远读出
+/// 相同温度，这正是让测试能在没有时钟的情况下断言“夏天比冬天暖”的原因。
 #[must_use]
 pub fn temperature(season: usize, climate_code: u8) -> CentiCelsius {
     let base = SEASON_BASE_TEMPERATURE[season_index(season)];
@@ -257,11 +257,11 @@ pub fn temperature(season: usize, climate_code: u8) -> CentiCelsius {
     CentiCelsius::new(base.get().saturating_add(offset.get()))
 }
 
-/// Returns the extreme weather of the day, if the day is extreme.
+/// 若这一天是极端日，返回该日的极端天气。
 ///
-/// One draw decides both questions: the low four digits are the probability roll, the digits
-/// above them pick among the season's extreme kinds. So a caller needs one `u32` per region and
-/// day, not two.
+/// 一次掷骰同时决定两个问题：低四位是概率掷骰，
+/// 其上的位在该季节的极端类型中选择。所以调用方每个区域每天只需要一个
+/// `u32`，而不是两个。
 #[must_use]
 pub fn extreme_weather(season: usize, roll_bp: u32) -> Option<Weather> {
     let probability = EXTREME_WEATHER_PROBABILITY_BP[season_index(season)];
@@ -291,10 +291,10 @@ mod tests {
 
     #[test]
     fn every_season_draws_exactly_the_weather_its_table_weighs() {
-        // The weight table is the contract, so it must be falsifiable: over the whole 0..10_000
-        // roll space a season has to draw each weather exactly as often as its weight says, and
-        // never draw a weather it weighs at zero. A hand-written "spring cannot snow" list would
-        // pass even if the table silently drifted; the exact counts cannot.
+        // 权重表就是契约，所以它必须可证伪：在整个 0..10_000
+        // 掷骰空间中，一个季节抽出每种天气的次数必须恰好等于其权重所述，
+        // 且永不抽出权重为零的天气。手写的“春不能下雪”清单即使
+        // 表悄悄漂移也会通过；精确计数不会。
         for (season, row) in WEATHER_WEIGHTS_BP.iter().enumerate() {
             for weather in Weather::ALL {
                 let drawn = (0..10_000u32)
@@ -307,7 +307,7 @@ mod tests {
                 );
             }
         }
-        // The prohibitions the old engine spelled out by hand still hold, now as a consequence.
+        // 旧引擎手工写明的禁令仍然成立，如今作为推论。
         for roll in 0..10_000u32 {
             assert_ne!(pick_weather(0, roll), Weather::Snow, "spring cannot snow");
             assert_ne!(pick_weather(1, roll), Weather::Snow, "summer cannot snow");
@@ -361,7 +361,7 @@ mod tests {
 
     #[test]
     fn a_normal_roll_is_not_extreme() {
-        // The lowest non-extreme roll for winter is exactly the probability.
+        // 冬季最低的非极端掷骰恰好等于该概率。
         let probability = u32::try_from(EXTREME_WEATHER_PROBABILITY_BP[3]).unwrap_or(0);
         assert_eq!(extreme_weather(3, probability), None);
         assert!(extreme_weather(3, probability - 1).is_some());
@@ -369,7 +369,7 @@ mod tests {
 
     #[test]
     fn temperatures_are_ordered_by_season_and_climate() {
-        // Summer, spring, autumn, winter, in that order, for a temperate climate.
+        // 温带气候下依次为夏、春、秋、冬。
         let summer = temperature(1, 8);
         let spring = temperature(0, 8);
         let autumn = temperature(2, 8);
@@ -378,11 +378,11 @@ mod tests {
         assert!(spring > autumn, "{spring:?} should beat {autumn:?}");
         assert!(autumn > winter, "{autumn:?} should beat {winter:?}");
 
-        // The ice cap is genuinely cold and the desert genuinely hot.
+        // 冰盖确实冷，沙漠确实热。
         assert!(temperature(3, 13).get() < 0, "an ice-cap winter freezes");
         assert!(temperature(1, 3).get() > 3_000, "a desert summer bakes");
 
-        // An unknown climate code falls back instead of panicking.
+        // 未知气候码回退而不是 panic。
         assert_eq!(
             temperature(0, 99),
             CentiCelsius::new(
@@ -407,8 +407,8 @@ mod tests {
 
     #[test]
     fn extreme_days_match_the_probability_table_exactly() {
-        // One draw in `0..4 * 10 000` decides both "is it extreme" and "which extreme", so the
-        // table can be checked exactly rather than statistically.
+        // `0..4 * 10 000` 中的一次掷骰同时决定“是否极端”和“哪种极端”，所以
+        // 该表可以精确检查而不是统计检查。
         for season in 0..SEASON_COUNT {
             let span = u32::from(WEATHER_WEIGHT_TOTAL_BP) * 4;
             let mut extremes = 0u32;

@@ -59,6 +59,9 @@
 mod macros;
 
 pub mod calendar;
+pub mod civil;
+pub mod command;
+pub mod decision;
 pub mod envelope;
 pub mod error;
 pub mod id;
@@ -71,6 +74,15 @@ pub mod units;
 pub mod version;
 
 pub use calendar::{CalendarError, LocalDateTime, WorldClock};
+pub use command::{
+    COMMAND_KIND_ORDER_BEING, COMMAND_KIND_SET_CENSORSHIP, COMMAND_KIND_SET_CIVIL_LAW,
+    COMMAND_KIND_SET_MARKET_TAX, COMMAND_KIND_TREASURY_GRANT, COMMAND_KINDS,
+    COMMAND_SCHEMA_VERSION, CivilLawField, CivilLawPayload, MAX_CENSORSHIP_BP, MAX_TAX_BP,
+    ORDER_BEING_PAYLOAD_LEN, OrderBeingPayload, SET_CENSORSHIP_PAYLOAD_LEN,
+    SET_CIVIL_LAW_PAYLOAD_LEN, SET_MARKET_TAX_PAYLOAD_LEN, SetCensorshipPayload,
+    SetMarketTaxPayload, TREASURY_GRANT_PAYLOAD_LEN, TreasuryGrantPayload,
+};
+pub use decision::{CommandDecision, CommandDecisionRecord};
 pub use envelope::{
     CausedBy, CommandEnvelope, ContextHash, EventActor, EventEnvelope, EventSequence, KindId,
     Payload, ProposalEnvelope, Source,
@@ -106,7 +118,7 @@ mod crate_tests {
 
     #[test]
     fn the_crate_exposes_the_documented_vocabulary() {
-        // A compile-time smoke test: these are the names other crates depend on.
+        // 编译期冒烟测试：这些是其它 crate 依赖的名字。
         let _: WorldId = WorldId::from_bytes([0u8; 16]);
         let _: EntityId = EntityId::from_parts(EntityKind::Planet, 1).expect("valid");
         let _: Tick = Tick::ZERO;

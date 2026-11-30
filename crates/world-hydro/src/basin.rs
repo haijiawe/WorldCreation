@@ -55,7 +55,7 @@ pub struct CellIndex {
 impl CellIndex {
     /// 校验并构造一个单元格坐标（构造期校验用）。
     ///
-    /// # Errors
+    /// # 错误
     ///
     /// 行列越界时返回 [`HydroError::CellOutOfGrid`]。
     pub fn new(row: usize, column: usize) -> Result<Self, HydroError> {
@@ -73,7 +73,7 @@ impl CellIndex {
 
     /// 由线性下标还原坐标。
     ///
-    /// # Errors
+    /// # 错误
     ///
     /// 下标越界时返回 [`HydroError::CellOutOfGrid`]。
     pub fn from_linear(index: usize) -> Result<Self, HydroError> {
@@ -144,7 +144,7 @@ impl Grid {
 
     /// 某一块子流域覆盖的 40 格，同样按行主序。
     ///
-    /// # Errors
+    /// # 错误
     ///
     /// 编号 ≥ 25 时返回 [`HydroError::UnknownSubcatchment`]。
     pub fn cells_of_subcatchment(
@@ -177,7 +177,7 @@ impl RunoffCoefficient {
 
     /// 由 ppm 构造并校验范围。
     ///
-    /// # Errors
+    /// # 错误
     ///
     /// 超出 0 … 1,000,000 ppm 时返回 [`HydroError::CoefficientOutOfRange`]。
     pub const fn from_ppm(ppm: i64) -> Result<Self, HydroError> {
@@ -261,7 +261,7 @@ pub struct Basin {
 impl Basin {
     /// 用统一的初始含水量建一个满格流域。
     ///
-    /// # Errors
+    /// # 错误
     ///
     /// 容量 ≤ 0，或初始含水量为负 / 超过容量。
     pub fn new(capacity: Micrometres, initial: Micrometres) -> Result<Self, HydroError> {
@@ -287,7 +287,7 @@ impl Basin {
     /// 与 [`Basin::new`] 的区别只有输入形状：那里是「统一初始值」，这里是「逐格现值」。
     /// 校验强度一样：格数必须等于网格格数，每格都必须在 `0 … 容量` 之内。
     ///
-    /// # Errors
+    /// # 错误
     ///
     /// 格数不对时返回 [`HydroError::SoilCountMismatch`]；容量 ≤ 0 或某格越界时返回
     /// [`HydroError::NonPositiveCapacity`] / [`HydroError::InitialSoilAboveCapacity`]。
@@ -330,7 +330,7 @@ impl Basin {
 
     /// 某一格的含水量。
     ///
-    /// # Errors
+    /// # 错误
     ///
     /// 坐标越界时返回 [`HydroError::CellOutOfGrid`]。
     pub fn soil(&self, cell: CellIndex) -> Result<Micrometres, HydroError> {
@@ -346,7 +346,7 @@ impl Basin {
 
     /// 把某一格的含水量设成指定值（重放、故障注入与测试用）。
     ///
-    /// # Errors
+    /// # 错误
     ///
     /// 坐标越界，或取值不在 0 … 容量之内。
     pub fn set_soil(&mut self, cell: CellIndex, depth: Micrometres) -> Result<(), HydroError> {
@@ -378,7 +378,7 @@ impl Basin {
     /// `evapotranspiration_target` 是**上限**：土壤里没有那么多水时按实际扣。
     /// 返回逐格收支，下标与 [`Grid::cells`] 的行主序一致。
     ///
-    /// # Errors
+    /// # 错误
     ///
     /// 雨量或蒸散目标为负时返回对应错误；整数运算溢出时返回 [`HydroError::Overflow`]。
     pub fn apply_day(
@@ -431,7 +431,7 @@ impl Basin {
     ///
     /// 体积换算只走 [`Millilitres::from_depth_and_area`]，一格一次求和。
     ///
-    /// # Errors
+    /// # 错误
     ///
     /// 面积换算溢出或块编号越界时返回对应错误。
     pub fn route_subcatchments(fluxes: &[CellFlux]) -> Result<Vec<Millilitres>, HydroError> {

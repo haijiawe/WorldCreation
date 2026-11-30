@@ -1,20 +1,20 @@
-//! Source hygiene: the crate must stay synchronous, deterministic and inert.
+//! 源码卫生：本 crate 必须保持同步、确定且惰性。
 //!
-//! These are not style preferences. `world-ai` runs inside the fixed tick loop,
-//! so a wall clock read, a thread sleep, a network client or an unordered map
-//! would make the simulation non-reproducible, which in turn breaks replay and
-//! the golden trace tests. The dependency rules and the architecture decision
-//! that put the model call in `app-api` are both encoded here as text checks, so
-//! that a later edit cannot quietly reintroduce them.
+//! 这些不是风格偏好。`world-ai` 运行在固定的 tick 循环里，
+//! 因此一次墙钟读取、一次线程休眠、一个网络客户端或一张无序映射
+//! 都会让模拟不可复现，进而破坏重放与
+//! golden 轨迹测试。把模型调用放进 `app-api` 的依赖规则与架构
+//! 决定，都在这里以文本检查的形式编码，因此
+//! 后来的编辑无法悄悄把它们放回来。
 //!
-//! The clock and sleep needles are assembled from fragments rather than written
-//! out: the repository's own boundary checker scans `tests/` for exactly those
-//! tokens, and a literal here would be indistinguishable from a real clock read.
+//! 时钟与休眠探针是用片段拼出来的，而不是直接写出：
+//! 仓库自己的边界检查器正是到 `tests/` 里扫这些
+//! 记号，而这里的字面量会与一次真实的时钟读取无法区分。
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Dependency, runtime and escape-hatch tokens that must not appear in `src/`.
+/// 不得出现在 `src/` 中的依赖、运行时与逃生舱口记号。
 const FORBIDDEN: &[&str] = &[
     "tokio",
     "reqwest",
@@ -30,14 +30,14 @@ const FORBIDDEN: &[&str] = &[
     "FinishReason",
 ];
 
-/// Join fragments into one needle.
+/// 把片段拼成一根探针。
 ///
-/// See the module docs for why this is not a plain string literal.
+/// 为什么不写成普通字符串字面量，见模块文档。
 fn needle(fragments: &[&str]) -> String {
     fragments.concat()
 }
 
-/// Clock, sleep and elapsed-time needles that must not appear in `src/`.
+/// 不得出现在 `src/` 中的时钟、休眠与流逝时间探针。
 fn forbidden_time_tokens() -> Vec<String> {
     vec![
         needle(&["Instant", "::now"]),
@@ -51,7 +51,7 @@ fn forbidden_time_tokens() -> Vec<String> {
     ]
 }
 
-/// A file of the crate's source tree.
+/// 该 crate 源码树中的一个文件。
 struct SourceFile {
     path: PathBuf,
     text: String,
@@ -66,7 +66,7 @@ impl SourceFile {
     }
 }
 
-/// Every `.rs` file under `src/`, sorted for a stable report.
+/// `src/` 下的每个 `.rs` 文件，排序以获得稳定报告。
 fn sources() -> Vec<SourceFile> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut paths: Vec<PathBuf> = fs::read_dir(&root)

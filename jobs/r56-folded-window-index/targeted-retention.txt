@@ -1,0 +1,20 @@
+   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.94s
+     Running unittests src\lib.rs (target\debug\deps\world_sim-486f1c4f1550b9d4.exe)
+
+running 12 tests
+test retention::tests::a_durable_kind_is_never_dropped_however_small_the_budget ... ok
+test retention::tests::an_unknown_kind_is_kept_rather_than_dropped ... ok
+test retention::tests::the_table_classifies_exactly_the_three_kinds_it_names ... ok
+test retention::tests::the_budget_is_a_bound_not_a_target ... ok
+test retention::archive_tests::folded_events_since_bisects_both_slices_and_keeps_order ... ok
+test retention::archive_tests::commit_removes_only_the_prefix_and_leaves_the_tail_identical ... ok
+test retention::archive_tests::the_plan_takes_exactly_the_overflow ... ok
+test retention::archive_tests::the_digest_equals_a_chain_recomputed_from_scratch ... ok
+test retention::archive_tests::a_second_call_is_a_noop ... ok
+test retention::archive_tests::durable_events_are_never_counted_as_dropped_derived ... ok
+test retention::archive_tests::nothing_is_planned_below_the_cap ... ok
+test session::tests::a_long_run_replays_across_daily_retention_boundaries ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 998 filtered out; finished in 4.70s
+

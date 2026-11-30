@@ -1,14 +1,14 @@
-//! Individual animals, as a read model over the species biomass ledger.
+//! 个体动物，作为物种生物量账本之上的读模型。
 //!
-//! Individuals are **derived, never authoritative**. A caller asking "what animals are in this
-//! region" gets views computed from `Ecology::biomass` and the event log; nothing here writes to
-//! the world, so an individual can never contradict — or worse, overwrite — the population total
-//! it was derived from. That is the invariant the ecosystem is built on: the biomass ledger is the
-//! single source of truth, and every finer-grained view is a projection of it.
+//! 个体是**推导出来的，从不权威**。调用方问“这个 region 里有什么动物”
+//! 拿到的是由 `Ecology::biomass` 与事件日志算出的视图；这里不会写入
+//! 世界，因此一个个体永远不会与它所推导自的种群总量矛盾——更不会覆盖它。
+//! 这正是生态系统赖以成立的不变量：生物量账本是
+//! 唯一事实来源，每一个更细粒度的视图都是它的投影。
 //!
-//! The views are deterministic: the same world produces the same individual ids, the same masses
-//! and the same injuries, because every variation comes from [`super::geography::splitmix64`] over
-//! the species counter and the world seed rather than from a clock or a random source.
+//! 这些视图是确定性的：同一个世界会产生相同的个体 id、相同的质量
+//! 和相同的伤势，因为每一种变化都来自 [`super::geography::splitmix64`] 对
+//! 物种计数器与世界种子所做的运算，而不是来自时钟或随机源。
 
 use world_domain::{EntityId, Grams};
 
@@ -19,48 +19,48 @@ use super::geography::splitmix64;
 use super::predation::{MAX_INJURY_BP, herd_size};
 use super::recent_events;
 
-/// The most individuals a card view lists for one species.
+/// 一张卡片视图为一个物种列出的最大个体数。
 pub const MAX_INDIVIDUALS_PER_SPECIES: usize = 256;
 
-/// How many sampled individuals a card view returns per species.
+/// 一张卡片视图为每个物种返回多少个抽样个体。
 pub const SAMPLE_PER_SPECIES: usize = 8;
 
-/// The biomass one individual stands for, in grams.
+/// 一个个体所代表的生物量，以克计。
 pub const INDIVIDUAL_MASS: Grams = Grams::new(10);
 
-/// One observed animal.
+/// 一头被观察到的动物。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct IndividualView {
-    /// The derived individual id.
+    /// 推导出来的个体 id。
     pub id: EntityId,
-    /// The species the individual belongs to.
+    /// 该个体所属的物种。
     pub species: EntityId,
-    /// The region the individual lives in.
+    /// 该个体所居住的 region。
     pub region: EntityId,
-    /// The individual's biomass, in grams.
+    /// 该个体的生物量，以克计。
     pub mass: Grams,
-    /// How hungry the individual is, `0..=10_000`.
+    /// 该个体有多饿，`0..=10_000`。
     pub hunger_bp: i32,
-    /// How healthy the individual is, `0..=10_000`.
+    /// 该个体有多健康，`0..=10_000`。
     pub health_bp: i32,
-    /// How injured the individual is, `0..=10_000`.
+    /// 该个体受伤有多重，`0..=10_000`。
     ///
-    /// This is behaviour-layer state: it never touches a health field owned elsewhere. A predator
-    /// reads `health_bp - injury_bp` through [`IndividualView::effective_health_bp`].
+    /// 这是行为层状态：它绝不触碰别处拥有的健康字段。捕食者
+    /// 通过 [`IndividualView::effective_health_bp`] 读取 `health_bp - injury_bp`。
     pub injury_bp: i32,
-    /// How many animals the individual moves with.
+    /// 该个体与多少只动物一起行动。
     pub herd_size: u32,
 }
 
 impl IndividualView {
-    /// The health a predator can actually overcome: health reduced by injury, floored at zero.
+    /// 捕食者实际能克服的健康值：健康减去伤势，下限为零。
     #[must_use]
     pub fn effective_health_bp(self) -> i32 {
         self.health_bp.saturating_sub(self.injury_bp).max(0)
     }
 }
 
-/// How many individuals a species' biomass represents, before any sampling cap.
+/// 一个物种的生物量代表多少个个体，在任何抽样上限之前。
 #[must_use]
 pub fn population_estimate(state: &WorldState, species: EntityId) -> u32 {
     let biomass = biomass_of(state, species);
@@ -71,10 +71,10 @@ pub fn population_estimate(state: &WorldState, species: EntityId) -> u32 {
     u32::try_from(units).unwrap_or(u32::MAX)
 }
 
-/// The injury a species carries, summed from recent predation events against it.
+/// 一个物种承受的伤势，由针对它的近期捕食事件求和而来。
 ///
-/// Injuries fade: only the most recent hit counts, and it is clamped to [`MAX_INJURY_BP`]. Reading
-/// the log rather than a stored field means an injury cannot outlive the events that justify it.
+/// 伤势会消退：只有最近的一次命中算数，且会被夹到 [`MAX_INJURY_BP`]。读取
+/// 日志而不是存储字段，意味着伤势无法比支撑它的事件活得更久。
 #[must_use]
 pub fn injury_bp_of(state: &WorldState, species: EntityId) -> i32 {
     let mut injury = 0i32;
@@ -94,10 +94,10 @@ pub fn injury_bp_of(state: &WorldState, species: EntityId) -> i32 {
     injury.clamp(0, MAX_INJURY_BP)
 }
 
-/// The hunger an individual of this species would feel, given how degraded its region is.
+/// 该物种的一个个体在 region 退化到这种程度时会感到的饥饿。
 ///
-/// A healthy region leaves animals fed; a degraded one leaves them hungry, which is the visible
-/// consequence of environmental decay rather than a separate counter.
+/// 健康的 region 让动物吃饱；退化的 region 让它们挨饿，这是环境衰退的
+/// 可见后果，而不是另一个独立计数器。
 #[must_use]
 pub fn hunger_bp_of(state: &WorldState, species: EntityId) -> i32 {
     let region = super::ecology::habitat(state, species);
@@ -112,10 +112,10 @@ pub fn hunger_bp_of(state: &WorldState, species: EntityId) -> i32 {
         .clamp(0, super::FULL_SCALE_BP)
 }
 
-/// The health an individual of this species would show, from its population's share of capacity.
+/// 该物种的一个个体会表现出的健康，来自其种群占容量的份额。
 ///
-/// A population far below the region's carrying capacity is in good shape; one pressed against it
-/// shows the stress of scarcity.
+/// 远低于 region 承载力的种群状况良好；紧贴承载力的种群
+/// 则表现出稀缺的压力。
 #[must_use]
 pub fn health_bp_of(state: &WorldState, species: EntityId) -> i32 {
     let Some(region) = super::ecology::habitat(state, species) else {
@@ -133,13 +133,13 @@ pub fn health_bp_of(state: &WorldState, species: EntityId) -> i32 {
     let fill_bp = i32::try_from(fill_bp)
         .unwrap_or(super::FULL_SCALE_BP)
         .clamp(0, super::FULL_SCALE_BP);
-    // Full capacity means the population is at its limits: the healthiest value is when fill is
-    // moderate, so map fill to a floor of 40% health.
+    // 满容量意味着种群到了极限：最健康的取值在填充度
+    // 适中时，因此把填充度映射到 40% 健康的下限。
     let floor = 4_000;
     (super::FULL_SCALE_BP - (fill_bp.saturating_div(2))).max(floor)
 }
 
-/// The individual ids a species exposes, derived from the world seed and the species counter.
+/// 一个物种暴露的个体 id，由世界种子与物种计数器推导而来。
 #[must_use]
 pub fn individual_ids(state: &WorldState, species: EntityId) -> Vec<EntityId> {
     let population = population_estimate(state, species);
@@ -161,11 +161,11 @@ pub fn individual_ids(state: &WorldState, species: EntityId) -> Vec<EntityId> {
         .collect()
 }
 
-/// Observes a species, returning up to [`SAMPLE_PER_SPECIES`] individual views.
+/// 观察一个物种，最多返回 [`SAMPLE_PER_SPECIES`] 个个体视图。
 ///
-/// This is a pure projection: it reads the world and returns values. Calling it a thousand times
-/// leaves the world bit-for-bit identical, which is exactly why an individual view can never
-/// overwrite the population it came from.
+/// 这是纯投影：它读世界并返回值。调用一千次
+/// 之后世界仍逐位完全相同，这正是个体视图永远无法
+/// 覆盖它所来自的种群的原因。
 #[must_use]
 pub fn observe(state: &WorldState, species: EntityId) -> Vec<IndividualView> {
     if !is_known_species(state, species) {
@@ -187,8 +187,8 @@ pub fn observe(state: &WorldState, species: EntityId) -> Vec<IndividualView> {
     let total = biomass_of(state, species);
     let mut views = Vec::with_capacity(sample);
     for (index, id) in ids.into_iter().take(sample).enumerate() {
-        // Split the biomass evenly, giving the remainder to the first individuals so the masses sum
-        // back to the species total.
+        // 把生物量平均分配，余数给前面的个体，使各质量之和
+        // 回到物种总量。
         let base = total.get() / i64::from(population).max(1);
         let remainder = total.get() % i64::from(population).max(1);
         let extra = i64::try_from(index).unwrap_or(i64::MAX);
@@ -207,13 +207,13 @@ pub fn observe(state: &WorldState, species: EntityId) -> Vec<IndividualView> {
     views
 }
 
-/// The trophic role of a species, for a card that wants to say what the animal eats.
+/// 一个物种的营养角色，供想说明这种动物吃什么的卡片使用。
 #[must_use]
 pub fn trophic_label(state: &WorldState, species: EntityId) -> &'static str {
     super::ecology::trophic_name(trophic_of(state, species).unwrap_or(0))
 }
 
-/// A one-line summary of a species, as a card header would show it.
+/// 一个物种的一行摘要，如卡片标题会显示的那样。
 #[must_use]
 pub fn card_title(state: &WorldState, species: EntityId) -> String {
     let name = species_name(state, species).unwrap_or("unknown");
@@ -283,7 +283,7 @@ mod tests {
         let views = observe(&state, grain);
         assert!(!views.is_empty());
         assert_eq!(state, before, "observation must not mutate the world");
-        // And it is stable: the same world yields the same view.
+        // 而且它是稳定的：同一个世界产生同一个视图。
         assert_eq!(views, observe(&state, grain));
     }
 
@@ -296,7 +296,7 @@ mod tests {
         empty.ecology.biomass.insert(grazer, Grams::ZERO);
         assert_eq!(population_estimate(&empty, grazer), 0);
         assert!(observe(&empty, grazer).is_empty());
-        // An unknown species has no population rather than a panic.
+        // 未知物种没有种群，而不是 panic。
         assert_eq!(
             population_estimate(&state, id(EntityKind::CreatureSpecies, 99)),
             0

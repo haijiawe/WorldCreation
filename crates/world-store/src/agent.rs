@@ -1,32 +1,32 @@
-//! Durable storage for the agent runtime's approval queue (`<app_data>/agent/agent.sqlite`).
+//! agent runtime 审批队列的持久存储（`<app_data>/agent/agent.sqlite`）。
 //!
-//! # What this module is, and what it is not
+//! # 本模块是什么，不是什么
 //!
-//! This module writes rows and reads them back. It decides nothing: there is no `approve` or
-//! `deny` here, no state machine and no clock. Those live in
-//! `agent_runtime::ApprovalQueue`, where they are already tested. A store that could move a row
-//! from `pending` to `approved` on its own would be a second, unaudited way to grant a tool call,
-//! which is exactly the property `jobs/JOB-0039-agent-runtime-wiring` exists to protect.
+//! 本模块只写入行并读回。它不做任何决定：这里没有 `approve` 或
+//! `deny`，没有状态机，也没有时钟。那些在
+//! `agent_runtime::ApprovalQueue` 中，那里已经对其做了测试。一个能自行把行
+//! 从 `pending` 改成 `approved` 的存储，将成为授予工具调用的第二个未经审计的途径，
+//! 而这正是 `jobs/JOB-0039-agent-runtime-wiring` 要保护的性质。
 //!
-//! # Why the owner is `world-store` and not `agent-runtime`
+//! # 为何所有者是 `world-store` 而不是 `agent-runtime`
 //!
-//! `docs/dependency-rules.json` gives the runtime `io_free: true` and no driver at all, and
-//! `app-api` is explicitly forbidden `rusqlite`. SQLite therefore may only be opened by this
-//! crate, so this is where the handle lives (see [`crate::layout::AGENT_DB_FILE`]).
+//! `docs/dependency-rules.json` 规定运行时 `io_free: true` 且完全没有驱动，而
+//! `app-api` 明确禁止使用 `rusqlite`。因此 SQLite 只能由本 crate 打开，
+//! 所以句柄放在这里（见 [`crate::layout::AGENT_DB_FILE`]）。
 //!
-//! The consequence worth stating plainly: because [`agent_runtime::ApprovalQueue`] keeps its
-//! fields private and offers no row-injection constructor, a queue cannot be *loaded* from here.
-//! It has to be *replayed* through the same public operations the host called the first time
-//! (submit, then decide). That is deliberate — a persisted row cannot become an approval the
-//! runtime never saw granted, because restoring state means re-running the real transition.
+//! 值得明说的后果是：由于 [`agent_runtime::ApprovalQueue`] 将其
+//! 字段保持私有且不提供行注入构造函数，队列无法从这里*加载*。
+//! 它必须通过宿主首次调用时相同的公开操作来*重放*
+//! （先提交，再裁决）。这是刻意的——持久化的行不能变成一个运行时
+//! 从未见过被授予的审批，因为恢复状态意味着重新执行真实的转换。
 //!
-//! # Schema discipline
+//! # Schema 纪律
 //!
-//! Same rule as the save index ([`crate::saves::sqlite`]): `schema_migrations` records
-//! `AGENT_SCHEMA_VERSION` together with a `blake3` checksum of the DDL text, and a database whose
-//! recorded version or checksum disagrees with this build is refused at open time instead of
-//! being written to. A database that already holds tables this crate does not own is refused
-//! too, so a foreign file is never silently adopted and never silently replaced.
+//! 与存档索引（[`crate::saves::sqlite`]）规则相同：`schema_migrations` 记录
+//! `AGENT_SCHEMA_VERSION` 以及 DDL 文本的 `blake3` 校验和；记录的版本或校验和与本构建不符的数据库
+//! 会在打开时被拒绝，而不是被写入。
+//! 已含有本 crate 不拥有的表的数据库同样被拒绝，
+//! 因此外部文件绝不会被静默采纳，也绝不会被静默替换。
 
 use std::path::{Path, PathBuf};
 
@@ -35,26 +35,26 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::layout::AgentPaths;
 use crate::saves::SaveError;
 
-/// Schema version recorded in `schema_migrations` for the layout below.
+/// 下面布局在 `schema_migrations` 中记录的 schema 版本。
 pub const AGENT_SCHEMA_VERSION: u32 = 1;
 
-/// The states a stored approval row may carry.
+/// 存储的审批行可以具有的状态。
 ///
-/// Mirrors `agent_runtime::ApprovalRequestState::as_str` exactly. The literal is repeated rather
-/// than imported because `world-store` must not depend on `agent-runtime` (the edge runs
-/// `app-api` → both), and because the database has to refuse a state it does not know even when
-/// the caller is something other than this build.
+/// 与 `agent_runtime::ApprovalRequestState::as_str` 完全一致。这里重复字面量而非
+/// 导入，是因为 `world-store` 不得依赖 `agent-runtime`（依赖边是 `app-api` → 两者），
+/// 也因为即使调用方不是本构建，数据库也必须拒绝它不认识的状态。
+///
 pub const AGENT_APPROVAL_STATES: [&str; 4] = ["pending", "approved", "denied", "expired"];
 
-/// The scopes a stored approval row may carry, mirroring `agent_runtime::ApprovalScope`.
+/// 存储的审批行可以具有的作用域，对应 `agent_runtime::ApprovalScope`。
 pub const AGENT_APPROVAL_SCOPES: [&str; 2] = ["one_shot", "repeating"];
 
-/// The approval table plus the migration ledger the rest of this crate already uses.
+/// 审批表，加上本 crate 其余部分已在使用的迁移账本。
 ///
-/// The `CHECK`s are the invariants a row must satisfy to *be* an approval row, so a caller that
-/// gets one of them wrong is refused by the database rather than only by Rust. The two paired
-/// checks say the same thing from both sides: a row is open exactly while its `decided_at` is
-/// null, and only a denied row carries a denial code.
+/// 这些 `CHECK` 是一行要*成为*审批行必须满足的不变量，因此写错的调用方
+/// 会被数据库拒绝，而不仅仅是被 Rust 拒绝。成对的两个
+/// 检查从两侧表达同一件事：一行当且仅当 `decided_at` 为 null 时是开放的，
+/// 且只有被拒绝的行才带有拒绝码。
 const SCHEMA_DDL: &str = "CREATE TABLE IF NOT EXISTS agent_approvals (
     id           INTEGER PRIMARY KEY CHECK (id >= 0),
     tool         TEXT    NOT NULL CHECK (length(tool) > 0),
@@ -77,49 +77,49 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 );
 ";
 
-/// Column order every reader below relies on.
+/// 下面每个读取器都依赖的列顺序。
 const ROW_COLUMNS: &str =
     "id, tool, scope, granted_at, expires_at, requested_at, note, state, decided_at, denial";
 
-/// One approval request exactly as it is stored.
+/// 一条审批请求，与其存储形式完全一致。
 ///
-/// Field-for-field the wire shape of `app_api::ApprovalRequestDto`, minus the parts the queue
-/// derives (`total`, `pending`, `audit_total`): those are computed from the rows, never stored,
-/// so a counter cannot drift away from the rows it counts.
+/// 逐字段对应 `app_api::ApprovalRequestDto` 的线形状，去掉队列
+/// 派生的部分（`total`、`pending`、`audit_total`）：那些由行计算得出，绝不存储，
+/// 因此计数器不会与其计数的行发生漂移。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AgentApprovalRow {
-    /// Queue id, allocated by the runtime's queue (which numbers the first request `0`).
+    /// 队列 id，由运行时队列分配（首个请求编号为 `0`）。
     pub id: u64,
-    /// The tool the approval would permit.
+    /// 该审批允许的工具。
     pub tool: String,
-    /// `one_shot` or `repeating` (`agent_runtime::ApprovalScope::as_str`).
+    /// `one_shot` 或 `repeating`（`agent_runtime::ApprovalScope::as_str`）。
     pub scope: String,
-    /// First tick the approval covers.
+    /// 审批覆盖的第一个 tick。
     pub granted_at: u64,
-    /// First tick it no longer covers (half-open window).
+    /// 不再覆盖的第一个 tick（半开区间）。
     pub expires_at: u64,
-    /// Tick the request was submitted at.
+    /// 请求提交的 tick。
     pub requested_at: u64,
-    /// The operator-facing note the request was submitted with.
+    /// 提交请求时附带的、面向操作者的备注。
     pub note: String,
-    /// `pending`, `approved`, `denied` or `expired`.
+    /// `pending`、`approved`、`denied` 或 `expired`。
     pub state: String,
-    /// When it stopped being pending; `None` while pending.
+    /// 停止处于 pending 的时刻；pending 期间为 `None`。
     pub decided_at: Option<u64>,
-    /// The denial code, present exactly when the state is `denied`.
+    /// 拒绝码，仅当状态为 `denied` 时存在。
     pub denial: Option<String>,
 }
 
 impl AgentApprovalRow {
-    /// Checks the invariants the DDL also enforces, with messages a caller can act on.
+    /// 检查 DDL 也强制的不变量，附带调用方可据以处理的消息。
     ///
     /// # Errors
     ///
-    /// [`SaveError::Corrupt`] when a field is outside the vocabulary the column allows.
+    /// 字段超出列允许的词汇表时返回 [`SaveError::Corrupt`]。
     pub fn validate(&self) -> Result<(), SaveError> {
-        // The queue numbers requests from zero: `agent_runtime::ApprovalQueue::new` starts
-        // `next_id` at 0 and hands that id to the first submission, so zero is a valid id and
-        // only a negative one (which the DDL refuses) can be wrong.
+        // 队列从零开始给请求编号：`agent_runtime::ApprovalQueue::new` 将
+        // `next_id` 设为 0 并把该 id 交给第一次提交，因此 0 是合法 id，
+        // 只有负数（DDL 会拒绝）才是错的。
         if self.tool.trim().is_empty() {
             return Err(corrupt("agent approval tool must not be empty"));
         }
@@ -162,7 +162,7 @@ impl AgentApprovalRow {
     }
 }
 
-/// The approval queue's database.
+/// 审批队列的数据库。
 pub struct AgentStore {
     conn: Connection,
     path: Option<PathBuf>,
@@ -177,16 +177,16 @@ impl std::fmt::Debug for AgentStore {
 }
 
 impl AgentStore {
-    /// Opens (or creates) the agent database at `db_path` and applies the schema.
+    /// 在 `db_path` 打开（或创建）agent 数据库并应用 schema。
     ///
-    /// The parent directory is created when missing. An existing file is opened and its recorded
-    /// schema version and checksum are verified; a file that already holds tables this crate does
-    /// not own is refused.
+    /// 父目录不存在时创建。已有文件会被打开，并校验其记录的
+    /// schema 版本与校验和；已含有本 crate 不拥有的表的数据库
+    /// 会被拒绝。
     ///
     /// # Errors
     ///
-    /// [`SaveError::Index`] when the file is not a database, belongs to another schema, or cannot
-    /// be configured; [`SaveError::Io`] when the parent directory cannot be created.
+    /// 文件不是数据库、属于其它 schema 或无法配置时返回 [`SaveError::Index`]；
+    /// 父目录无法创建时返回 [`SaveError::Io`]。
     pub fn open(db_path: &Path) -> Result<Self, SaveError> {
         if let Some(parent) = db_path.parent()
             && !parent.as_os_str().is_empty()
@@ -205,20 +205,20 @@ impl AgentStore {
         })
     }
 
-    /// Opens the database that belongs to `paths` (`<app_data>/agent/agent.sqlite`).
+    /// 打开属于 `paths` 的数据库（`<app_data>/agent/agent.sqlite`）。
     ///
     /// # Errors
     ///
-    /// As [`AgentStore::open`].
+    /// 同 [`AgentStore::open`]。
     pub fn open_for(paths: &AgentPaths) -> Result<Self, SaveError> {
         Self::open(&paths.database())
     }
 
-    /// An in-memory store, for tests that only care about the table's behaviour.
+    /// 内存存储，供只关心表行为的测试使用。
     ///
     /// # Errors
     ///
-    /// [`SaveError::Index`] when the schema cannot be applied.
+    /// schema 无法应用时返回 [`SaveError::Index`]。
     pub fn open_in_memory() -> Result<Self, SaveError> {
         let conn = Connection::open_in_memory().map_err(index_error)?;
         configure(&conn, false)?;
@@ -226,28 +226,28 @@ impl AgentStore {
         Ok(Self { conn, path: None })
     }
 
-    /// Where this store lives, when it is on disk.
+    /// 该存储在磁盘上时的位置。
     #[must_use]
     pub fn path(&self) -> Option<&Path> {
         self.path.as_deref()
     }
 
-    /// The schema version recorded in the database.
+    /// 数据库中记录的 schema 版本。
     #[must_use]
     pub const fn schema_version(&self) -> u32 {
         AGENT_SCHEMA_VERSION
     }
 
-    /// Writes one row, replacing any row with the same id.
+    /// 写入一行，替换 id 相同的任意行。
     ///
-    /// Replacing is the honest operation for this table: the runtime's queue owns the id, and a
-    /// decision mutates the row the queue already handed out. Refusing the second write would
-    /// make "record the decision" fail exactly when a decision has been taken.
+    /// 替换是这张表诚实的做法：运行时的队列拥有 id，而一次
+    /// 裁决会修改队列已经交出的那一行。拒绝第二次写入会
+    /// 让“记录裁决”恰好在裁决已经作出时失败。
     ///
     /// # Errors
     ///
-    /// [`SaveError::Corrupt`] when the row breaks the table's invariants;
-    /// [`SaveError::Index`] when the write itself fails.
+    /// 行违反表不变量时返回 [`SaveError::Corrupt`]；
+    /// 写入本身失败时返回 [`SaveError::Index`]。
     pub fn save(&self, row: &AgentApprovalRow) -> Result<(), SaveError> {
         row.validate()?;
         let written = self
@@ -279,12 +279,12 @@ impl AgentStore {
         }
     }
 
-    /// Every stored row, in queue-id order.
+    /// 所有存储的行，按队列 id 顺序。
     ///
     /// # Errors
     ///
-    /// [`SaveError::Index`] when the query fails; [`SaveError::Corrupt`] when a column holds a
-    /// value that is not a valid row.
+    /// 查询失败时返回 [`SaveError::Index`]；某列持有无效行值时返回 [`SaveError::Corrupt`]。
+    ///
     pub fn rows(&self) -> Result<Vec<AgentApprovalRow>, SaveError> {
         let mut statement = self
             .conn
@@ -300,11 +300,11 @@ impl AgentStore {
         raw.into_iter().map(RawRow::into_row).collect()
     }
 
-    /// One stored row, when it exists.
+    /// 一条存储的行（如果存在）。
     ///
     /// # Errors
     ///
-    /// As [`AgentStore::rows`].
+    /// 同 [`AgentStore::rows`]。
     pub fn row(&self, id: u64) -> Result<Option<AgentApprovalRow>, SaveError> {
         let raw: Option<RawRow> = self
             .conn
@@ -318,11 +318,11 @@ impl AgentStore {
         raw.map(RawRow::into_row).transpose()
     }
 
-    /// How many rows are stored.
+    /// 存储了多少行。
     ///
     /// # Errors
     ///
-    /// [`SaveError::Index`] when the query fails.
+    /// 查询失败时返回 [`SaveError::Index`]。
     pub fn count(&self) -> Result<u64, SaveError> {
         let count: i64 = self
             .conn
@@ -332,7 +332,7 @@ impl AgentStore {
     }
 }
 
-/// A row exactly as the driver hands it over, before the `u64` conversion.
+/// 驱动原样交出的一行，尚未做 `u64` 转换。
 struct RawRow {
     id: i64,
     tool: String,
@@ -366,7 +366,7 @@ impl RawRow {
     }
 }
 
-/// Reads the [`ROW_COLUMNS`] shape.
+/// 读取 [`ROW_COLUMNS`] 形状。
 fn raw_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<RawRow> {
     Ok(RawRow {
         id: row.get(0)?,
@@ -382,10 +382,10 @@ fn raw_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<RawRow> {
     })
 }
 
-/// Applies the pragmas an on-disk agent database needs.
+/// 应用磁盘上 agent 数据库需要的 pragma。
 fn configure(conn: &Connection, on_disk: bool) -> Result<(), SaveError> {
-    // The page size is fixed by the first page, and setting it on a reopened database in WAL
-    // mode is an error rather than a no-op, so it is only worth setting on a brand-new file.
+    // 页大小由第一页固定，在 WAL 模式下对已重新打开的数据库设置它是错误而非空操作，
+    // 因此只值得在全新文件上设置。
     let page_count: i64 = conn
         .query_row("PRAGMA page_count", [], |row| row.get(0))
         .map_err(index_error)?;
@@ -396,8 +396,8 @@ fn configure(conn: &Connection, on_disk: bool) -> Result<(), SaveError> {
     conn.execute_batch("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;")
         .map_err(index_error)?;
     if on_disk {
-        // Same reasoning as the save index (`docs/10` §8): one writer, occasional readers, and a
-        // crash must not lose a decision that was already reported as written.
+        // 与存档索引同理（`docs/10` §8）：一个写入者、偶尔的读取者，
+        // 且崩溃不得丢失已报告为写入成功的裁决。
         conn.query_row("PRAGMA journal_mode = WAL", [], |row| {
             row.get::<_, String>(0)
         })
@@ -408,11 +408,11 @@ fn configure(conn: &Connection, on_disk: bool) -> Result<(), SaveError> {
     Ok(())
 }
 
-/// Creates the tables and checks the recorded schema version/checksum.
+/// 创建表并检查记录的 schema 版本/校验和。
 ///
-/// A database that already contains tables this crate does not own is refused before anything is
-/// created: the alternative is adopting a foreign file, applying `IF NOT EXISTS` over somebody
-/// else's tables and then reporting the result as an agent database.
+/// 已含有本 crate 不拥有的表的数据库会在创建任何东西之前被拒绝：
+/// 另一种做法是采纳外部文件，在别人的表上应用 `IF NOT EXISTS`，
+/// 然后把结果当作 agent 数据库上报。
 fn apply_schema(conn: &Connection) -> Result<(), SaveError> {
     let existing = user_tables(conn)?;
     if !existing.is_empty() && !existing.iter().any(|name| name == "schema_migrations") {
@@ -474,7 +474,7 @@ fn apply_schema(conn: &Connection) -> Result<(), SaveError> {
     transaction.commit().map_err(index_error)
 }
 
-/// The names of the non-SQLite tables the file already holds.
+/// 文件中已有的非 SQLite 表的名称。
 fn user_tables(conn: &Connection) -> Result<Vec<String>, SaveError> {
     let mut statement = conn
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
@@ -486,32 +486,32 @@ fn user_tables(conn: &Connection) -> Result<Vec<String>, SaveError> {
         .map_err(index_error)
 }
 
-/// `blake3` of the DDL text, recorded in `schema_migrations`.
+/// DDL 文本的 `blake3`，记录在 `schema_migrations` 中。
 fn schema_checksum() -> String {
     blake3::hash(SCHEMA_DDL.as_bytes()).to_hex().to_string()
 }
 
-/// Stores a counter column as `i64`, saturating above `i64::MAX` (same reasoning as the save
-/// index: `rusqlite` implements `ToSql` for `i64` only, and a tick beyond `i64::MAX` is not a
-/// world this build can represent).
+/// 把计数器列存为 `i64`，超过 `i64::MAX` 时饱和（与存档索引同理：
+/// `rusqlite` 只为 `i64` 实现 `ToSql`，且超过 `i64::MAX` 的 tick 不是本构建能表示的世界）。
+///
 fn sql_u64(value: u64) -> i64 {
     i64::try_from(value).unwrap_or(i64::MAX)
 }
 
-/// Converts a stored integer back to `u64`, refusing a negative value instead of wrapping it.
+/// 把存储的整数转回 `u64`，拒绝负值而非将其回绕。
 fn out_u64(value: i64, field: &str) -> Result<u64, SaveError> {
     u64::try_from(value)
         .map_err(|_| corrupt(format!("agent approval {field} is negative ({value})")))
 }
 
-/// A corrupt-row error.
+/// 损坏行错误。
 fn corrupt(reason: impl Into<String>) -> SaveError {
     SaveError::Corrupt {
         reason: reason.into(),
     }
 }
 
-/// Maps a driver error the same way the save index does.
+/// 以与存档索引相同的方式映射驱动错误。
 fn index_error(error: rusqlite::Error) -> SaveError {
     SaveError::Index {
         reason: error.to_string(),
@@ -522,8 +522,8 @@ fn index_error(error: rusqlite::Error) -> SaveError {
 mod tests {
     use super::*;
 
-    /// Distinguishes scratch directories created within one process; see the same helper in
-    /// [`crate::narrative`] for why a clock is not used.
+    /// 区分同一进程内创建的临时目录；关于为何不用时钟，见
+    /// [`crate::narrative`] 中的相同辅助说明。
     static SCRATCH_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     use std::sync::atomic::Ordering;
 
@@ -533,6 +533,9 @@ mod tests {
             std::process::id(),
             SCRATCH_COUNTER.fetch_add(1, Ordering::Relaxed)
         ));
+        // Windows 会复用进程 id，上一次运行的同名目录可能还存着带 `saves` 表的旧数据库；
+        // 不清掉就会把“外部库被拒绝”的用例变成“建表冲突”。与 `archive` 的 scratch 一致。
+        let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("create the temp dir");
         dir
     }
@@ -642,7 +645,7 @@ mod tests {
         let dir = scratch("foreign");
         let path = dir.join("agent.sqlite");
         {
-            // Something else's database: real SQLite, tables this build does not own.
+            // 别人的数据库：真正的 SQLite，含有本构建不拥有的表。
             let conn = Connection::open(&path).expect("create a foreign database");
             conn.execute_batch("CREATE TABLE saves (world_id BLOB NOT NULL);")
                 .expect("create a foreign table");
@@ -654,7 +657,7 @@ mod tests {
             "the refusal must say why, got {error}"
         );
 
-        // And it must still be the file it was, not something this build replaced.
+        // 而且它必须仍是原来的文件，不是本构建替换出来的东西。
         let conn = Connection::open(&path).expect("the foreign file is still a database");
         let tables: Vec<String> = conn
             .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")

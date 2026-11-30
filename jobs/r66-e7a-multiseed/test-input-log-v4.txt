@@ -1,0 +1,35 @@
+   Compiling world-store v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-store)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.93s
+     Running unittests src\lib.rs (target\debug\deps\world_store-18349c171c6b0e49.exe)
+
+running 15 tests
+test input_log::tests::corrupted_magic_is_rejected ... ok
+test input_log::tests::empty_append_does_not_create_the_file ... ok
+test input_log::tests::inspect_names_the_bad_segment_and_keeps_earlier_records ... ok
+test input_log::tests::inspect_reports_missing_log ... ok
+test input_log::tests::inspect_reports_short_header_and_bad_magic_as_invalid ... ok
+test input_log::tests::inspect_reports_truncated_length_field_and_keeps_valid_prefix ... ok
+test input_log::tests::inspect_reports_truncated_record_body ... ok
+test input_log::tests::inspect_reports_unknown_version_and_bad_record_as_invalid ... ok
+test input_log::tests::inspect_reports_valid_log_and_duplicates ... ok
+test input_log::tests::load_committed_drops_records_at_or_after_the_snapshot ... ok
+test input_log::tests::load_reads_archived_segments_without_an_active_segment ... ok
+test input_log::tests::missing_file_reads_as_empty ... ok
+test input_log::tests::round_trip_preserves_order_and_fields ... ok
+test input_log::tests::segments_rotate_and_load_in_order ... ok
+test input_log::tests::truncated_record_is_rejected ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 106 filtered out; finished in 0.05s
+
+     Running tests\saves_sqlite.rs (target\debug\deps\saves_sqlite-a2e56462d205fab8.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.00s
+
+     Running tests\snapshot_container.rs (target\debug\deps\snapshot_container-000c8a7936af453c.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 17 filtered out; finished in 0.00s
+

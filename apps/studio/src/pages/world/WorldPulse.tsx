@@ -160,8 +160,8 @@ export function WorldPulse({
         </p>
         <p className="world-pulse__honesty" data-testid="world-pulse-honesty">
           {advanceConfigured
-            ? '推进动作由世界条提供（advance_world 是唯一的写命令）。本屏只读。'
-            : '推进（advance_world）在当前外壳未接入：世界条会显示「未接入」占位，本页不提供假按钮。'}
+            ? '推进动作由本分区底部提供（advance_world 是唯一的写命令）。这一屏只读。'
+            : '推进（advance_world）在当前外壳未接入：本分区不提供假按钮。'}
         </p>
       </section>
 

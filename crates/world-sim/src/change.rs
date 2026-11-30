@@ -1,13 +1,13 @@
-//! The change buffer a system fills while it runs.
+//! 系统在运行时填充的变更缓冲区。
 //!
-//! A system never mutates [`crate::state::WorldState`]. It observes an immutable
-//! [`crate::system::SystemContext`] and appends [`Mutation`] values to a [`ChangeSet`];
-//! [`crate::applier::apply`] validates the whole set and then lands it in a fixed order.
+//! 系统从不修改 [`crate::state::WorldState`]。它观察一份不可变的
+//! [`crate::system::SystemContext`]，并把 [`Mutation`] 值追加到 [`ChangeSet`]；
+//! [`crate::applier::apply`] 校验整个集合，然后按固定顺序落地。
 //!
-//! Each mutation is self-describing so a rejected tick can be diagnosed from the error
-//! alone: [`Mutation::kind`] names the variant, [`Mutation::aggregate_kind`] the aggregate
-//! family, [`Mutation::subject`] the entity, [`Mutation::field`] the field, and
-//! [`Mutation::after_text`] the intended value.
+//! 每个 mutation 都是自描述的，因此被拒绝的 tick 可以仅凭错误
+//! 诊断：[`Mutation::kind`] 指明变体，[`Mutation::aggregate_kind`] 指明聚合
+//! 族，[`Mutation::subject`] 指明实体，[`Mutation::field`] 指明字段，
+//! [`Mutation::after_text`] 指明目标值。
 
 use std::collections::BTreeMap;
 
@@ -21,116 +21,120 @@ use crate::cognition::{FateAnchor, Goal, Memory};
 use crate::society::{CivilizationStage, TechNode};
 use crate::state::GoodId;
 
-/// One intended write against the world state.
+/// 一次针对世界状态的预期写入。
 ///
-/// The variants are the complete set of writes this slice allows. Later jobs append
-/// variants; existing ones are never renamed or reordered, because the ordinal of a
-/// variant is part of the commit order.
+/// 这些变体是本切片允许的全部写入。后续 job 会追加
+/// 变体；已有的变体永不重命名或重排，因为变体的序数
+/// 是提交顺序的一部分。
 #[derive(Clone, Debug, PartialEq, Eq)]
+// `SetWaterDay` 带整张 25 块水账（约 464 字节），其余变体都小得多。这些 mutation
+// 由系统逐个构造、由 applier 逐个消费，从不装进容器或被复制到热点路径上，
+// 所以不为压缩变体大小把水账拆成 `Box`（那会引入一次分配，反而更慢）。
+#[allow(clippy::large_enum_variant)]
 pub enum Mutation {
-    /// Set a being's hunger, in basis points.
+    /// 设置 being 的饥饿度，单位为基点。
     SetBeingHunger {
-        /// The being to write.
+        /// 要写入的 being。
         id: EntityId,
-        /// The new hunger value, `0..=10_000`.
+        /// 新的饥饿度值，`0..=10_000`。
         value: BasisPoints,
     },
-    /// Set a being's energy, in basis points.
+    /// 设置 being 的能量，单位为基点。
     SetBeingEnergy {
-        /// The being to write.
+        /// 要写入的 being。
         id: EntityId,
-        /// The new energy value, `0..=10_000`.
+        /// 新的能量值，`0..=10_000`。
         value: BasisPoints,
     },
-    /// Move a being to another location.
+    /// 把 being 移动到另一个地点。
     SetBeingLocation {
-        /// The being to write.
+        /// 要写入的 being。
         id: EntityId,
-        /// The location the being moves to.
+        /// being 要迁往的地点。
         location: EntityId,
     },
-    /// Mark a being alive or dead.
+    /// 标记 being 的存活或死亡。
     SetBeingAlive {
-        /// The being to write.
+        /// 要写入的 being。
         id: EntityId,
-        /// The new alive flag.
+        /// 新的存活标志。
         value: bool,
     },
-    /// Set a location's available food stock.
+    /// 设置某地点可用的食物储备。
     SetFoodStock {
-        /// The location to write.
+        /// 要写入的地点。
         id: EntityId,
-        /// The new stock, `0..=(capacity of the location)`.
+        /// 新的储备量，`0..=(capacity of the location)`。
         value: Grams,
     },
-    /// Record that a system ran at a tick.
+    /// 记录某个系统在某个 tick 运行过。
     SetLastRun {
-        /// The system that ran; must be the system whose change set this is.
+        /// 运行的系统；必须就是这份变更集所属的系统。
         system: SystemId,
-        /// The tick it ran at; must be the tick being applied.
+        /// 运行所在的 tick；必须就是正在应用的 tick。
         tick: Tick,
     },
-    /// Append one committed event to the narrative.
+    /// 向叙事追加一条已提交的 event。
     AppendEvent {
-        /// The event body; the kernel assigns the id and sequence number.
+        /// event 主体；id 与序号由内核分配。
         draft: EventDraft,
     },
-    /// Set what a being is trying to do.
+    /// 设置 being 正试图做什么。
     ///
-    /// This mutation is special: it is the only write a *simulation system* may not produce.
-    /// Intent is an input to the tick, equivalent to a command, so it is authored by the
-    /// proposal intake channel
-    /// ([`crate::proposal::SYSTEM_PROPOSAL_INTAKE`]) during `Stage::ValidateInputs`, before
-    /// any system runs. [`crate::applier::apply`] rejects this variant with
-    /// [`crate::error::ApplyError::UnexpectedSystem`] when any other system emits it, which
-    /// keeps "systems read intent, only the input channel writes it" a checkable property
-    /// instead of a comment.
+    /// 这个 mutation 很特殊：它是 *模拟系统* 唯一不得产生的写入。
+    /// intent 是 tick 的输入，等同于 command，因此由
+    /// proposal 接入通道
+    /// ([`crate::proposal::SYSTEM_PROPOSAL_INTAKE`]) 在 `Stage::ValidateInputs` 阶段撰写，位于
+    /// 任何系统运行之前。[`crate::applier::apply`] 会拒绝该变体并返回
+    /// [`crate::error::ApplyError::UnexpectedSystem`]（当其他任何系统发出它时），从而
+    /// 让“系统读取 intent、只有输入通道写入 intent”成为可检查的性质，
+    /// 而不只是一句注释。
     SetBeingIntent {
-        /// The being to write.
+        /// 要写入的 being。
         id: EntityId,
-        /// The new intent.
+        /// 新的 intent。
         intent: BeingIntent,
     },
-    /// Set one good's ledger entry at one market.
+    /// 设置某个市场上一种 good 的账目条目。
     ///
-    /// The four figures travel together because they are one accounting identity: a
-    /// production run that raises `produced_last` without raising `stock` would be a lie, and
-    /// splitting them across mutations would let a change set land half of one.
+    /// 这四个数字一起传递，因为它们构成一个记账恒等式：一次
+    /// 只提高 `produced_last` 却不提高 `stock` 的生产运行是谎言，而
+    /// 把它们拆到多个 mutation 会让变更集只落地其中一半。
     SetGoodStock {
-        /// The location whose market holds the good.
+        /// 其市场持有该 good 的地点。
         location: EntityId,
-        /// Which good.
+        /// 哪一种 good。
         good: GoodId,
-        /// The new stock, `>= 0`.
+        /// 新的存量，`>= 0`。
         stock: Grams,
-        /// Grams produced since the last accounting, `>= 0`.
+        /// 自上次记账以来生产的克数，`>= 0`。
         produced_last: Grams,
-        /// Grams consumed since the last accounting, `>= 0`.
+        /// 自上次记账以来消耗的克数，`>= 0`。
         consumed_last: Grams,
     },
-    /// Set one good's quoted price at one market.
+    /// 设置某个市场上一种 good 的报价。
     SetGoodPrice {
-        /// The location whose market holds the good.
+        /// 其市场持有该 good 的地点。
         location: EntityId,
-        /// Which good.
+        /// 哪一种 good。
         good: GoodId,
-        /// The new price per gram, `>= 0`.
+        /// 新的每克价格，`>= 0`。
         price: Money,
     },
-    /// Set the tax rate a market levies on traded value.
+    /// 设置市场对交易额征收的税率。
     SetMarketTaxRate {
-        /// The location whose market is being taxed.
+        /// 其市场正被征税的地点。
         location: EntityId,
-        /// The rate, `0..=10_000` basis points.
+        /// 税率，`0..=10_000` 基点。
         tax_bp: BasisPoints,
     },
-    /// Add money to (or, with a negative delta, take it from) a polity's treasury.
+    /// 向某个政体的国库加钱（delta 为负时则从中取钱）。
     ///
-    /// Unlike every other variant this one **accumulates** rather than assigns. Two systems
-    /// collecting two different taxes in one tick must both land, so the applier adds the
-    /// delta instead of overwriting the balance.
+    /// 与所有其他变体不同，这个变体是 **累加** 而非赋值。两个系统
+    /// 在同一 tick 征收两种不同税时必须都落地，因此 applier 把
+    /// delta 累加上去，而不是覆盖余额。
     AddPolityTreasury {
-        /// The amount to add; may be negative.
+        /// 要加上的金额；可以为负。
         delta: Money,
     },
     /// 设定某个人的钱包余额（CAP-044）。
@@ -160,173 +164,218 @@ pub enum Mutation {
         /// 要挂牌的地点；必须是已存在的 location。
         location: EntityId,
     },
-    /// Add one faction to the world.
+    /// 向世界添加一个派系。
     ///
-    /// A faction is *created* here and never removed: [`crate::society::MAX_FACTIONS`] caps how
-    /// many may exist, and membership is not a table — a being's faction is derived from the
-    /// two ids by [`crate::society::partition_members`], so there is no join to write.
+    /// 派系在这里被 *创建*、永不移除：[`crate::society::MAX_FACTIONS`] 限定了
+    /// 最多能存在多少，而成员关系不是一张表——being 所属的派系由这两个
+    /// id 经 [`crate::society::partition_members`] 推导，因此没有连接表要写。
     AddFaction {
-        /// The faction's new id; its kind must be [`EntityKind::Faction`].
+        /// 派系的新 id；其 kind 必须是 [`EntityKind::Faction`]。
         id: EntityId,
-        /// The faction's display name, `1..=64` bytes.
+        /// 派系的显示名，`1..=64` 字节。
         name: String,
-        /// The tick the faction came into being.
+        /// 派系诞生的 tick。
         founded_tick: Tick,
-        /// Strength in basis points, `0..=10_000`; derived from member count.
+        /// 力量值，单位为基点，`0..=10_000`；由成员数量推导。
         strength: BasisPoints,
     },
-    /// Set a faction's strength.
+    /// 设置派系的力量。
     ///
-    /// Strength is a *derived* figure: [`crate::society::strength_for_members`] turns a member
-    /// count into basis points, and [`crate::systems::faction_system`] rewrites this field when
-    /// the membership changed. It is a mutation rather than a read-time computation so that the
-    /// value is part of the state and a save file can be inspected without re-deriving it.
+    /// 力量是一个 *派生* 数字：[`crate::society::strength_for_members`] 把成员
+    /// 数量折算成基点，[`crate::systems::faction_system`] 会在成员关系变化
+    /// 时重写该字段。它用 mutation 而非读取时计算，是为了让这个
+    /// 值成为状态的一部分，存档无需重新推导即可查看。
     SetFactionStrength {
-        /// The faction to write; it must already exist.
+        /// 要写入的派系；它必须已经存在。
         id: EntityId,
-        /// Strength in basis points, `0..=10_000`.
+        /// 力量值，单位为基点，`0..=10_000`。
         strength: BasisPoints,
     },
-    /// Raise the world's civilization stage.
+    /// 提升世界的文明阶段。
     ///
-    /// Monotone: [`crate::applier::apply`] rejects a stage that is equal to or lower than the
-    /// current one. A no-op would be indistinguishable from a successful promotion, and a
-    /// silent regression would let a gate be by-passed by writing the past.
+    /// 单调：[`crate::applier::apply`] 会拒绝等于或低于当前阶段的
+    /// 阶段。空操作会与成功晋升无法区分，而静默
+    /// 回退会让门禁被“写入过去”绕过。
     SetCivilizationStage {
-        /// The stage to move to; must be strictly later than the current one.
+        /// 要迁往的阶段；必须严格晚于当前阶段。
         stage: CivilizationStage,
     },
-    /// Discover one technology.
+    /// 发现一项技术。
     ///
-    /// The ladder is a strict prefix ([`TechNode::prerequisites`]): a rung may only be
-    /// discovered when every earlier rung is already in
-    /// [`crate::state::Civilization::discovered`], and discovering an already-discovered rung is
-    /// refused rather than ignored — neither is idempotent.
+    /// 技术阶梯是一个严格前缀 ([`TechNode::prerequisites`])：某一级只有在
+    /// 所有更早的级别都已在
+    /// [`crate::state::Civilization::discovered`] 中时才能被发现，而发现一个已发现的级别
+    /// 会被拒绝而不是忽略——两者都不是幂等的。
     DiscoverTech {
-        /// The technology to discover.
+        /// 要发现的技术。
         tech: TechNode,
     },
-    /// Add one being to the world — the only way a population ever grows.
+    /// 向世界添加一个 being——这是人口增长的唯一途径。
     ///
-    /// `id` is not free: it must be exactly
-    /// [`crate::society::being_id_after`]`(state, k)` for the k-th `AddBeing` of this change
-    /// set — that is [`crate::society::next_being_id`] for the first one — because the existing
-    /// beings are the only permitted source of a new id. The applier refuses anything else, so
-    /// a system cannot mint an id from a clock, a hash or a runtime allocator even by accident.
+    /// `id` 不是自由的：它必须恰好是
+    /// [`crate::society::being_id_after`]`(state, k)`，对应这份变更集中的第 k 个 `AddBeing`
+    /// ——第一个就是 [`crate::society::next_being_id`]——因为已有的
+    /// being 是新 id 唯一允许的来源。applier 会拒绝其他任何值，因此
+    /// 系统即使意外也无法从时钟、哈希或运行时分配器铸造 id。
     ///
-    /// There is deliberately no deficit-side variant: death stays with
-    /// [`crate::systems::needs_system`], which is the only system allowed to write
+    /// 这里刻意没有“减少侧”的变体：死亡仍然归
+    /// [`crate::systems::needs_system`]，它是唯一被允许写入
     /// [`crate::change::Mutation::SetBeingAlive`].
     AddBeing {
-        /// The new being's id; must be the next unissued being id.
+        /// 新 being 的 id；必须是下一个未发放的 being id。
         id: EntityId,
-        /// The being's display name, `1..=64` bytes.
+        /// being 的显示名，`1..=64` 字节。
         name: String,
-        /// The location the being is born at; must exist.
+        /// being 出生的地点；必须存在。
         location: EntityId,
-        /// Initial hunger in basis points, `0..=10_000`.
+        /// 初始饥饿度，单位为基点，`0..=10_000`。
         hunger: BasisPoints,
-        /// Initial energy in basis points, `0..=10_000`.
+        /// 初始能量，单位为基点，`0..=10_000`。
         energy: BasisPoints,
     },
-    /// Replace one being's goal — what it is trying to achieve over a run of ticks.
+    /// 替换某个 being 的 goal——它在一段 tick 内试图达成的事。
     ///
-    /// A goal is coarser and longer-lived than [`crate::state::Society::intents`]: an intent
-    /// is one tick's action, a goal explains a run of them. The target being must already
-    /// exist; a missing one is [`crate::error::ApplyError::UnknownEntity`] rather than a
-    /// silently created mind, because a mind may never outlive its being.
+    /// goal 比 [`crate::state::Society::intents`] 更粗粒度、更持久：intent
+    /// 是一个 tick 的动作，goal 则解释一连串动作。目标 being 必须已经
+    /// 存在；缺失时返回 [`crate::error::ApplyError::UnknownEntity`]，而不是
+    /// 静默创建一个心智，因为心智绝不能比其 being 活得更久。
     ///
-    /// Writing this variant also refreshes [`crate::cognition::Mind::mood`] from the
-    /// current state: mood is derived, never authored (see [`crate::cognition`]).
+    /// 写入该变体还会从当前状态刷新 [`crate::cognition::Mind::mood`]：
+    /// mood 是派生的，从不被撰写（参见 [`crate::cognition`]）。
     SetMindGoal {
-        /// The being whose goal changes; must exist.
+        /// goal 发生变化的 being；必须存在。
         id: EntityId,
-        /// The new goal.
+        /// 新的 goal。
         goal: Goal,
     },
-    /// Remember one thing on one being's mind.
+    /// 在某个 being 的心智中记住一件事。
     ///
-    /// The being must already exist. `memory.salience` must be within `0..=10_000` basis
-    /// points, and a mind keeps at most [`crate::cognition::MEMORY_CAP`] recollections: past
-    /// that the oldest is dropped, which is what bounds a long-running world.
+    /// being 必须已经存在。`memory.salience` 必须位于 `0..=10_000` 基点
+    /// 范围内，并且一个心智最多保留 [`crate::cognition::MEMORY_CAP`] 条回忆：超出
+    /// 后最旧的会被丢弃，这正是长期运行世界的有界之处。
     ///
-    /// Like [`Mutation::SetMindGoal`], landing this refreshes the being's mood.
+    /// 与 [`Mutation::SetMindGoal`] 一样，落地它会刷新该 being 的 mood。
     PushMemory {
-        /// The being who remembers; must exist.
+        /// 记住此事的 being；必须存在。
         id: EntityId,
-        /// The recollection to append.
+        /// 要追加的回忆。
         memory: Memory,
     },
-    /// Replace one species' biomass in the ecology ledger.
+    /// 在生态账本中替换某个物种的生物量。
     ///
-    /// The ledger is the single source of truth for how much of a species exists: every finer
-    /// view — individuals, herds, cards — is derived from it, and nothing derives back into it.
-    /// The value is an absolute total, never a delta, so a write is idempotent and two systems
-    /// cannot accidentally add the same growth twice.
+    /// 账本是某物种存在多少的唯一事实来源：每一个更细的
+    /// 视图——个体、兽群、卡片——都由它派生，且没有任何东西反向派生回它。
+    /// 该值是绝对总量、绝不是 delta，因此写入是幂等的，两个系统
+    /// 不会意外地把同一份增长加两次。
     ///
-    /// The species must be on the ecology roster and `value` must not be negative; writing zero
-    /// is how a species goes extinct, and extinction is a legal state rather than an error.
+    /// 物种必须在生态名册上，且 `value` 不得为负；写入零
+    /// 就是物种灭绝的方式，而灭绝是合法状态而非错误。
     SetBiomass {
-        /// The species whose biomass changes; must be on the roster.
+        /// 生物量发生变化的物种；必须在名册上。
         species: EntityId,
-        /// The new absolute biomass, `>= 0`.
+        /// 新的绝对生物量，`>= 0`。
         value: Grams,
     },
-    /// Replace a region's food capacity — the ceiling its ecosystem can support.
+    /// 替换某个物种的三龄级细分（R49）。
     ///
-    /// Capacity is the slow variable: it is set once from geography and then eroded by degradation
-    /// or raised by recovery. It is deliberately separate from any location's `food_capacity`,
-    /// which describes storage rather than the land's potential.
+    /// **不是权威**：总量仍由 [`Mutation::SetBiomass`] 决定，这里写的是最近一次生命通路的
+    /// 拆分。没有这条变更也没有旧值时读作「全部是成体」（[`crate::state::Cohorts::all_adult`]）。
+    SetCohorts {
+        /// 发生细分的物种；必须在名册上。
+        species: EntityId,
+        /// 幼体生物量，`>= 0`。
+        juvenile: Grams,
+        /// 成体生物量，`>= 0`。
+        adult: Grams,
+        /// 老体生物量，`>= 0`。
+        elder: Grams,
+    },
+    /// 替换某个区域的演替成熟度（R49）。
+    ///
+    /// 绝对值，`0..=10_000`。成熟度乘在 `producer_capacity` 上，所以它是承载能力的
+    /// 慢变量：退化把它**立刻**压回，恢复按日推进。
+    SetSuccession {
+        /// 成熟度发生变化的区域；必须存在。
+        region: EntityId,
+        /// 新的成熟度，`0..=10_000`。
+        maturity_bp: i32,
+    },
+    /// 一次写齐政权的合法性、税收遵从与动荡度（R51）。
+    ///
+    /// 三者必须来自 `PolitySystem` 的同一次判断：拆成三条独立变更，就给了「只写合法性、
+    /// 忘了改遵从」的机会。没有这条变更时读作中性（合法性 5,000、遵从 7,500、动荡 3,000）。
+    SetPolityStanding {
+        /// 新的合法性，`0..=10_000`。
+        legitimacy_bp: u32,
+        /// 新的税收遵从率，`0..=10_000`。
+        tax_compliance_bp: u32,
+        /// 新的动荡度，`0..=10_000`。
+        unrest_bp: u32,
+    },
+    /// 把「上一个世界日界的国库余额」推进到今天（R51）。
+    ///
+    /// 只由 `PolitySystem` 在每个世界日写；它用「当前 `treasury` − 这条基准」算昨天国库的
+    /// 净变化，再拿净值判断「还能撑几天」。它不是第二个账本：钱的流动仍只经
+    /// [`Mutation::AddPolityTreasury`]，这里只留一个日界快照。
+    SetTreasuryAtLastDay {
+        /// 日界时的国库余额，`>= 0`。
+        amount: Money,
+    },
+    /// 替换某个区域的食物容量——其生态系统能支撑的上限。
+    ///
+    /// 容量是慢变量：它按地理一次性设定，随后被退化侵蚀
+    /// 或被恢复提升。它刻意与任何地点的 `food_capacity` 分开，
+    /// 后者描述的是仓储而非土地的潜力。
     SetRegionCapacity {
-        /// The region whose capacity changes; must exist.
+        /// 容量发生变化的区域；必须存在。
         id: EntityId,
-        /// The new absolute capacity, `>= 0`.
+        /// 新的绝对容量，`>= 0`。
         food_capacity: Grams,
     },
-    /// Replace a location's storage capacity and per-tick regeneration.
+    /// 替换某个地点的仓储容量与每 tick 再生量。
     ///
-    /// Both are absolute values for the same reason biomass is: a sync that wrote a delta would
-    /// double-count on its second run.
+    /// 两者都是绝对值，原因同生物量：写 delta 的同步
+    /// 在第二次运行时会重复计数。
     SetLocationCapacity {
-        /// The location whose capacity changes; must exist.
+        /// 容量发生变化的地点；必须存在。
         id: EntityId,
-        /// The new absolute storage capacity, `>= 0`.
+        /// 新的绝对仓储容量，`>= 0`。
         food_capacity: Grams,
-        /// The new per-tick regeneration, `>= 0`.
+        /// 新的每 tick 再生量，`>= 0`。
         regen_per_tick: Grams,
     },
-    /// Append a new species to the ecology roster.
+    /// 向生态名册追加一个新物种。
     ///
-    /// `id` is not free: it must be exactly [`crate::nature::ecology::species_id_after`]`(state, k)`
-    /// for the k-th `AddSpecies` of this change set. The applier refuses anything else, so a birth
-    /// cannot mint an id from a clock, a hash or a runtime allocator.
+    /// `id` 不是自由的：它必须恰好是 [`crate::nature::ecology::species_id_after`]`(state, k)`
+    /// 对应这份变更集中的第 k 个 `AddSpecies`。applier 会拒绝其他任何值，因此一次出生
+    /// 无法从时钟、哈希或运行时分配器铸造 id。
     ///
-    /// A new species is born with its biomass in the same change set through
-    /// [`Mutation::SetBiomass`]: the roster entry and the ledger entry are two writes, and a
-    /// species with no ledger entry is indistinguishable from an extinct one.
+    /// 新物种在同一份变更集中通过
+    /// [`Mutation::SetBiomass`] 连同其生物量一起诞生：名册条目与账本条目是两次写入，而
+    /// 没有账本条目的物种与已灭绝物种无法区分。
     AddSpecies {
-        /// The new species' id; must be the next unissued species id.
+        /// 新物种的 id；必须是下一个未发放的物种 id。
         id: EntityId,
-        /// The species' display name, `1..=64` bytes.
+        /// 物种的显示名，`1..=64` 字节。
         name: String,
-        /// The trophic level: 0 producer, 1 herbivore, 2 carnivore.
+        /// 营养级：0 生产者，1 食草动物，2 食肉动物。
         trophic_code: u8,
-        /// The initial biomass, `>= 0`.
+        /// 初始生物量，`>= 0`。
         biomass: Grams,
     },
-    /// File a story-level anchor against a future decision tick.
+    /// 针对某个未来裁决 tick 归档一个故事级锚点。
     ///
-    /// Anchors live in [`crate::state::Narrative::anchors`], keyed by the tick a being will
-    /// act on, because [`crate::cognition::anchor_for`] looks one up with a single map
-    /// access. This is the only mutation that writes that map: the fate engine owns the
-    /// write, the cognition layer owns the read, and no other simulation system may invent
-    /// an anchor for itself.
+    /// 锚点存放在 [`crate::state::Narrative::anchors`]，以 being 将行动的 tick 为键，
+    /// 因为 [`crate::cognition::anchor_for`] 只做一次 map
+    /// 访问即可查出。这是唯一写该 map 的 mutation：命运引擎拥有
+    /// 写入权，认知层拥有读取权，其他模拟系统不得为其自身
+    /// 凭空发明锚点。
     TakeAnchor {
-        /// The being whose story turns.
+        /// 故事发生转折的 being。
         being: EntityId,
-        /// The anchor. Its label is a `&'static str` interned at decode time, never prose.
+        /// 锚点。其 label 是解码时驻留的 `&'static str`，绝不是散文。
         anchor: FateAnchor,
-        /// The tick the anchor applies to; never earlier than the tick that files it.
+        /// 锚点适用的 tick；绝不早于归档它的 tick。
         tick: Tick,
     },
     /// 划出一块地（JOB-0096）。
@@ -632,28 +681,110 @@ pub enum Mutation {
         /// 这一天的账：25 块的日账与年账，加上每地点的需求/供给/缺口。
         value: crate::water::WaterNet,
     },
+    /// 写一个人的出生台账（R19）。
+    ///
+    /// 出生日、时、分、四柱、性别、父母与祖德是一件事，整条写；拆开写会出现
+    /// “有八字但没性别”或“有父母但没出生日”的半条记录。写入后不可改：同一个
+    /// being 的第二条出生记录会被 applier 拒绝。
+    SetBeingBirth {
+        /// 新生儿。
+        id: EntityId,
+        /// 出生事实。
+        record: crate::birth::BirthRecord,
+    },
+    /// 形成一段婚姻（R27）。
+    ///
+    /// 只由 [`crate::systems::family_system`] 发出；双方必须在世、异性、无有效配偶，
+    /// 且 `first < second`。开始 tick 由 applier 取当前 tick，不让系统自带时间。
+    AddMarriage {
+        /// 婚姻号；必须是下一个未使用的号。
+        id: u32,
+        /// 较小的一方。
+        first: EntityId,
+        /// 较大的一方。
+        second: EntityId,
+    },
+    /// 结束一段婚姻（R27）。
+    ///
+    /// 只由 [`crate::systems::aging_system`] 在配偶死亡时发出；不动双方的地点、户或钱包。
+    EndMarriage {
+        /// 婚姻号。
+        id: u32,
+    },
+    /// 指定或清除未成年人的监护人（R27）。
+    ///
+    /// `Some` 必须是同户、在世、成年人；`None` 表示清除。只由
+    /// [`crate::systems::family_system`] 发出。
+    SetGuardian {
+        /// 被监护人。
+        ward: EntityId,
+        /// 监护人；`None` 清除。
+        guardian: Option<EntityId>,
+    },
+    /// 写入或清除一个人的免疫到期日（R29）。
+    ///
+    /// 只由 [`crate::systems::seir_system`] 在康复时发出；`Some(day)` 表示本地日
+    /// `day` 起可再次感染，`None` 表示清除。免疫是跨日状态，必须进快照。
+    SetImmunity {
+        /// 要写入的 being。
+        id: EntityId,
+        /// 免疫到期日；`None` 清除。
+        until_day: Option<u32>,
+    },
+    /// 整体替换文明法（R47）。
+    ///
+    /// 只由玩家命令 `set_civil_law` 发出。整条替换而不是逐字段写：一次裁决要么
+    /// 全过要么全拒，不会留下「成年年龄改了、婚龄上限还是旧值」的半套法律。
+    SetCivilLaw {
+        /// 新的文明法；applier 会再跑一次 `validate`。
+        law: crate::rules::CivilLaw,
+    },
+    /// 写一个区域的舆论三个刻度（R52）。
+    ///
+    /// 只由 [`crate::systems::opinion_system`] 发出。三个刻度必须一次写齐：拆开写会
+    /// 出现「传言涨了、信任没跟上」的半条记录。没有这条变更时读作中性
+    /// （信任 5,000、传言 0、失真 0）。
+    SetOpinion {
+        /// 区域。
+        region: EntityId,
+        /// 新的信任，`0..=10_000`。
+        trust_bp: u32,
+        /// 新的传言，`0..=10_000`。
+        rumor_bp: u32,
+        /// 新的失真，`0..=10_000`。
+        distortion_bp: u32,
+    },
+    /// 写一个区域的审查级别（R52）。
+    ///
+    /// 只由玩家命令 `set_censorship` 发出；`0` 表示不审查，`10_000` 表示满格审查。
+    SetCensorship {
+        /// 区域。
+        region: EntityId,
+        /// 新的审查级别，`0..=10_000`。
+        level_bp: u32,
+    },
 }
 
-/// The part of an event a system is allowed to decide.
+/// event 中允许系统决定的部分。
 ///
-/// The kernel fills in [`world_domain::EventId`], [`world_domain::EventSequence`], the
-/// world id and the tick, because those are properties of the commit, not of the intent.
+/// 内核会填入 [`world_domain::EventId`]、[`world_domain::EventSequence`]、
+/// 世界 id 与 tick，因为那些是提交的属性，而非意图的属性。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EventDraft {
-    /// Event kind, for example `being.contact`.
+    /// event 类型，例如 `being.contact`。
     pub kind: KindId,
-    /// Who caused the event.
+    /// 谁导致了该 event。
     pub actor: EventActor,
-    /// The entity the event is about.
+    /// 该 event 所涉及的实体。
     pub subject: EntityId,
-    /// Opaque payload bytes; the producing system owns the encoding.
+    /// 不透明的 payload 字节；编码由产生它的系统负责。
     pub payload: Payload,
-    /// Optional causal link to an earlier fact.
+    /// 指向更早事实的可选因果链接。
     pub caused_by: Option<CausedBy>,
 }
 
 impl EventDraft {
-    /// Creates a draft with an empty payload and no causal link.
+    /// 创建一个 payload 为空、无因果链接的草稿。
     #[must_use]
     pub fn new(kind: KindId, actor: EventActor, subject: EntityId) -> Self {
         Self {
@@ -665,14 +796,14 @@ impl EventDraft {
         }
     }
 
-    /// Replaces the payload.
+    /// 替换 payload。
     #[must_use]
     pub fn with_payload(mut self, payload: Payload) -> Self {
         self.payload = payload;
         self
     }
 
-    /// Adds a causal link to an earlier fact.
+    /// 添加指向更早事实的因果链接。
     #[must_use]
     pub fn with_caused_by(mut self, caused_by: CausedBy) -> Self {
         self.caused_by = Some(caused_by);
@@ -680,17 +811,17 @@ impl EventDraft {
     }
 }
 
-/// The field name of a good's ledger entry, per good.
+/// 按 good 区分的账目条目字段名。
 ///
-/// The applier detects duplicate writes by `(ordinal, aggregate, subject, field)`, and every
-/// good of a market shares the same subject, so the field has to name the good: without this,
-/// a production run that writes grain and bread in one change set would be rejected as a
-/// duplicate write of a field it only wrote once.
+/// applier 通过 `(ordinal, aggregate, subject, field)` 检测重复写入，而某个市场的每个
+/// good 共享同一 subject，因此 field 必须指明 good：否则
+/// 在同一变更集中写谷物和面包的一次生产运行，会被判为对同一字段的
+/// 重复写入，尽管它只写了一次。
 ///
-/// Every builtin good gets its own key. A user-defined good (code at or above
-/// `GoodId::USER_LIMIT`) falls through to one shared name; the applier rejects unknown goods
-/// before a duplicate can be reported, and the custom catalogue is not wired into the economy
-/// yet, so that shared name is unreachable in practice.
+/// 每个内置 good 都有自己的键。用户定义的 good（code 达到或超过
+/// `GoodId::USER_LIMIT`）落到一个共享名称；applier 在报告重复之前
+/// 就会拒绝未知 good，而自定义目录尚未接入经济系统，
+/// 因此该共享名称在实践中不可达。
 const STOCK_FIELDS: [&str; 28] = [
     "good_stock.grain",
     "good_stock.meal",
@@ -722,7 +853,7 @@ const STOCK_FIELDS: [&str; 28] = [
     "good_stock.thatch",
 ];
 
-/// The field name of a good's price, per good. See [`STOCK_FIELDS`].
+/// 按 good 区分的价格字段名。参见 [`STOCK_FIELDS`]。
 const PRICE_FIELDS: [&str; 28] = [
     "good_price.grain",
     "good_price.meal",
@@ -754,7 +885,7 @@ const PRICE_FIELDS: [&str; 28] = [
     "good_price.thatch",
 ];
 
-/// The field name of a good's ledger entry. See [`STOCK_FIELDS`].
+/// 按 good 区分的账目条目字段名。参见 [`STOCK_FIELDS`]。
 fn stock_field(good: GoodId) -> &'static str {
     STOCK_FIELDS
         .get(usize::from(good.code()))
@@ -762,7 +893,7 @@ fn stock_field(good: GoodId) -> &'static str {
         .unwrap_or("good_stock.other")
 }
 
-/// The field name of a good's price. See [`STOCK_FIELDS`].
+/// 按 good 区分的价格字段名。参见 [`STOCK_FIELDS`]。
 fn price_field(good: GoodId) -> &'static str {
     PRICE_FIELDS
         .get(usize::from(good.code()))
@@ -770,22 +901,22 @@ fn price_field(good: GoodId) -> &'static str {
         .unwrap_or("good_price.other")
 }
 
-/// The entity a world-wide section is reported against.
+/// 全世界的区段所据以报告的实体。
 ///
-/// [`Mutation::SetCivilizationStage`] and [`Mutation::DiscoverTech`] write the single
-/// [`crate::state::Civilization`] section, which has no entity id of its own in this slice.
-/// Returning the universe aggregate — [`world_domain::EntityKind`]'s "root aggregate above any
-/// single world" — from [`Mutation::subject`] keeps them inside the applier's duplicate-write
-/// detection instead of silently exempting them: two discoveries in one change set is a bug,
-/// not an idempotent no-op. The applier uses the same id for diagnostics, and
-/// [`Mutation::subject`] documenting this one id keeps both readings identical.
+/// [`Mutation::SetCivilizationStage`] 与 [`Mutation::DiscoverTech`] 写入唯一的
+/// [`crate::state::Civilization`] 区段，该区段在本切片中没有自己的实体 id。
+/// 从 [`Mutation::subject`] 返回 universe 聚合——[`world_domain::EntityKind`] 的“凌驾于任何单个
+/// 世界之上的根聚合”——让它们保留在 applier 的重复写入
+/// 检测内，而不是被静默豁免：同一变更集里两次发现是 bug，
+/// 而不是幂等空操作。applier 在诊断中使用同一个 id，
+/// 而 [`Mutation::subject`] 记录这一个 id 使两种解读保持一致。
 pub(crate) fn world_aggregate() -> EntityId {
     EntityId::from_parts(EntityKind::Universe, 1)
         .expect("(Universe, 1) is always a representable entity id")
 }
 
 impl Mutation {
-    /// The variant name, stable for logs and diagnostics.
+    /// 变体名，对日志与诊断保持稳定。
     #[must_use]
     pub fn kind(&self) -> &'static str {
         match self {
@@ -811,6 +942,10 @@ impl Mutation {
             Self::SetMindGoal { .. } => "SetMindGoal",
             Self::PushMemory { .. } => "PushMemory",
             Self::SetBiomass { .. } => "SetBiomass",
+            Self::SetCohorts { .. } => "SetCohorts",
+            Self::SetSuccession { .. } => "SetSuccession",
+            Self::SetPolityStanding { .. } => "SetPolityStanding",
+            Self::SetTreasuryAtLastDay { .. } => "SetTreasuryAtLastDay",
             Self::SetRegionCapacity { .. } => "SetRegionCapacity",
             Self::SetLocationCapacity { .. } => "SetLocationCapacity",
             Self::AddSpecies { .. } => "AddSpecies",
@@ -840,6 +975,14 @@ impl Mutation {
             Self::SetVehicleArrived { .. } => "SetVehicleArrived",
             Self::SetSoilWater { .. } => "SetSoilWater",
             Self::SetWaterDay { .. } => "SetWaterDay",
+            Self::SetBeingBirth { .. } => "SetBeingBirth",
+            Self::AddMarriage { .. } => "AddMarriage",
+            Self::EndMarriage { .. } => "EndMarriage",
+            Self::SetGuardian { .. } => "SetGuardian",
+            Self::SetImmunity { .. } => "SetImmunity",
+            Self::SetCivilLaw { .. } => "SetCivilLaw",
+            Self::SetOpinion { .. } => "SetOpinion",
+            Self::SetCensorship { .. } => "SetCensorship",
             Self::SetBeingTrade { .. } => "SetBeingTrade",
             Self::SetBeingWorkplace { .. } => "SetBeingWorkplace",
             Self::SetBeingHome { .. } => "SetBeingHome",
@@ -847,7 +990,7 @@ impl Mutation {
         }
     }
 
-    /// The aggregate family the mutation writes, used as the third commit-order key.
+    /// mutation 所写入的聚合族，用作提交顺序的第三个键。
     #[must_use]
     pub fn aggregate_kind(&self) -> &'static str {
         match self {
@@ -879,6 +1022,9 @@ impl Mutation {
             Self::AddFaction { .. } | Self::SetFactionStrength { .. } => "faction",
             Self::SetCivilizationStage { .. } | Self::DiscoverTech { .. } => "civilization",
             Self::SetBiomass { .. } | Self::AddSpecies { .. } => "ecology",
+            Self::SetCohorts { .. } => "ecology",
+            Self::SetSuccession { .. } => "region",
+            Self::SetPolityStanding { .. } | Self::SetTreasuryAtLastDay { .. } => "polity",
             Self::SetRegionCapacity { .. } => "region",
             Self::SetLocationCapacity { .. } => "location",
             Self::FoundParcel { .. }
@@ -893,6 +1039,15 @@ impl Mutation {
             | Self::SetStructureStores { .. } => "structure",
             Self::RepairStructure { .. } => "structure",
             Self::SetBeingLife { .. } => "being",
+            Self::SetBeingBirth { .. } => "being",
+            Self::SetImmunity { .. } => "being",
+            Self::SetCivilLaw { .. } => "society",
+            // 舆论与审查记在 `WorldState.public_opinion`，归的是区域；`Society` 透镜的
+            // 定义本来就含「文化」，不为它新开第六个状态段名。
+            Self::SetOpinion { .. } | Self::SetCensorship { .. } => "region",
+            Self::AddMarriage { .. } | Self::EndMarriage { .. } | Self::SetGuardian { .. } => {
+                "society"
+            }
             Self::FoundField { .. } | Self::SetFieldGrowth { .. } => "field",
             Self::FoundHerd { .. } | Self::SetHerdVitals { .. } | Self::RemoveHerd { .. } => "herd",
             Self::FoundDeposit { .. } | Self::SetDepositMined { .. } => "deposit",
@@ -907,7 +1062,7 @@ impl Mutation {
         }
     }
 
-    /// The entity the mutation is about, when it names one.
+    /// mutation 所涉及的实体（当其指明时）。
     #[must_use]
     pub fn subject(&self) -> Option<EntityId> {
         match self {
@@ -920,24 +1075,24 @@ impl Mutation {
             | Self::AddFaction { id, .. }
             | Self::SetFactionStrength { id, .. }
             | Self::AddBeing { id, .. } => Some(*id),
-            // A mind belongs to a being, so these two are being writes like the rest; the
-            // state they land in is `Narrative.minds` rather than `Society.beings`, which is
-            // a detail of where the record is kept, not of whose it is.
+            // 心智属于 being，因此这两者与其他一样都是 being 写入；它们
+            // 落地的状态是 `Narrative.minds` 而非 `Society.beings`，这只是记录
+            // 存放位置的细节，而不改变其归属。
             Self::SetMindGoal { id, .. } | Self::PushMemory { id, .. } => Some(*id),
-            // An anchor is about a being too, for the same reason the mind writes are: where
-            // the record is kept is not whose it is.
+            // 锚点也关于 being，原因与心智写入相同：记录
+            // 存放的位置并不决定它的归属。
             Self::TakeAnchor { being, .. } => Some(*being),
-            // A purse belongs to a being too, for the same reason the mind writes do: it lands in
-            // `Economy.purses` rather than `Society.beings`, and where the record is kept is not
-            // whose it is.
+            // 钱包也属于 being，原因与心智写入相同：它落在
+            // `Economy.purses` 而非 `Society.beings`，而记录存放的位置并不
+            // 决定其归属。
             Self::SetBeingPurse { id, .. } => Some(*id),
             Self::SetGoodStock { location, .. }
             | Self::SetGoodPrice { location, .. }
             | Self::SetMarketTaxRate { location, .. }
             | Self::OpenMarket { location } => Some(*location),
             Self::AppendEvent { draft } => Some(draft.subject),
-            // The two civilization writes target a singleton section, not an entity. Naming the
-            // universe aggregate keeps them detectable as duplicate writes; see
+            // 这两个文明写入针对的是单例区段，而非某个实体。指明
+            // universe 聚合让它们始终可被检测为重复写入；参见
             // [`world_aggregate`].
             Self::SetCivilizationStage { .. } | Self::DiscoverTech { .. } => {
                 Some(world_aggregate())
@@ -946,6 +1101,9 @@ impl Mutation {
             Self::SetBiomass { species, .. } | Self::AddSpecies { id: species, .. } => {
                 Some(*species)
             }
+            Self::SetCohorts { species, .. } => Some(*species),
+            Self::SetSuccession { region, .. } => Some(*region),
+            Self::SetPolityStanding { .. } | Self::SetTreasuryAtLastDay { .. } => None,
             Self::SetRegionCapacity { id, .. } | Self::SetLocationCapacity { id, .. } => Some(*id),
             Self::FoundParcel { id, .. }
             | Self::TransferParcel { id, .. }
@@ -959,6 +1117,10 @@ impl Mutation {
             | Self::SetStructureStores { id, .. } => Some(*id),
             Self::RepairStructure { id, .. } => Some(*id),
             Self::SetBeingLife { id, .. } => Some(*id),
+            Self::SetBeingBirth { id, .. } => Some(*id),
+            Self::SetImmunity { id, .. } => Some(*id),
+            Self::SetCivilLaw { .. } => None,
+            Self::SetOpinion { region, .. } | Self::SetCensorship { region, .. } => Some(*region),
             Self::FoundField { id, .. } | Self::SetFieldGrowth { id, .. } => Some(*id),
             Self::FoundHerd { id, .. }
             | Self::SetHerdVitals { id, .. }
@@ -977,6 +1139,9 @@ impl Mutation {
             | Self::SetBeingWorkplace { id, .. }
             | Self::SetBeingHome { id, .. }
             | Self::SetBeingSkill { id, .. } => Some(*id),
+            Self::AddMarriage { first, .. } => Some(*first),
+            Self::EndMarriage { .. } => None,
+            Self::SetGuardian { ward, .. } => Some(*ward),
         }
     }
 
@@ -997,7 +1162,7 @@ impl Mutation {
         }
     }
 
-    /// The field the mutation writes.
+    /// mutation 所写入的字段。
     #[must_use]
     pub fn field(&self) -> &'static str {
         match self {
@@ -1023,6 +1188,10 @@ impl Mutation {
             Self::SetMindGoal { .. } => "mind_goal",
             Self::PushMemory { .. } => "memory",
             Self::SetBiomass { .. } => "biomass",
+            Self::SetCohorts { .. } => "cohorts",
+            Self::SetSuccession { .. } => "succession",
+            Self::SetPolityStanding { .. } => "legitimacy_bp",
+            Self::SetTreasuryAtLastDay { .. } => "treasury_at_last_day",
             Self::SetRegionCapacity { .. } => "region_food_capacity",
             Self::SetLocationCapacity { .. } => "location_capacity",
             Self::AddSpecies { .. } => "species",
@@ -1039,6 +1208,11 @@ impl Mutation {
             Self::SetStructureStores { .. } => "stores",
             Self::RepairStructure { .. } => "condition_bp",
             Self::SetBeingLife { .. } => "life",
+            Self::SetBeingBirth { .. } => "birth",
+            Self::SetImmunity { .. } => "immunity_until",
+            Self::SetCivilLaw { .. } => "civil_law",
+            Self::SetOpinion { .. } => "opinion",
+            Self::SetCensorship { .. } => "censorship",
             Self::FoundField { .. } => "field",
             Self::SetFieldGrowth { .. } => "growth_bp",
             Self::FoundHerd { .. } => "field",
@@ -1059,12 +1233,15 @@ impl Mutation {
             Self::SetBeingWorkplace { .. } => "workplace",
             Self::SetBeingHome { .. } => "home",
             Self::SetBeingSkill { .. } => "skill_bp",
+            Self::AddMarriage { .. } => "marriage",
+            Self::EndMarriage { .. } => "marriage_end",
+            Self::SetGuardian { .. } => "guardian",
         }
     }
 
-    /// A stable ordinal that orders mutations of different kinds inside one aggregate.
+    /// 一个稳定序数，用于在单个聚合内为不同种类的 mutation 排序。
     ///
-    /// The numbers are part of the commit order; never renumber an existing variant.
+    /// 这些数字是提交顺序的一部分；绝不重新编号已有变体。
     #[must_use]
     pub fn ordinal(&self) -> u8 {
         match self {
@@ -1091,7 +1268,7 @@ impl Mutation {
             Self::SetRegionCapacity { .. } => 21,
             Self::SetLocationCapacity { .. } => 22,
             Self::AddSpecies { .. } => 23,
-            // 24: appended, never renumbered, because the ordinal is part of the commit order.
+            // 24：追加而来，绝不重编号，因为序数是提交顺序的一部分。
             Self::TakeAnchor { .. } => 24,
             // 25/26: 同样追加在末尾（CAP-044）。
             //
@@ -1141,12 +1318,35 @@ impl Mutation {
             Self::SetSoilWater { .. } => 54,
             // 55：R6 追加。水账排在水文（54）之后，因为它读的就是那天水文算出来的产流。
             Self::SetWaterDay { .. } => 55,
+            // 56：R19 追加。出生台账排在年龄（42）之后：先有人，才有出生事实。
+            Self::SetBeingBirth { .. } => 56,
+            // 57~59：R27 家庭关系追加。先结束旧婚姻，再结新婚姻，最后落监护；
+            // 不重编号：序数是提交顺序的一部分。
+            Self::EndMarriage { .. } => 57,
+            Self::AddMarriage { .. } => 58,
+            Self::SetGuardian { .. } => 59,
+            // 60：R29 追加。免疫到期日排在出生/家庭之后，不重编号。
+            Self::SetImmunity { .. } => 60,
+            // 61：R47 追加。文明法排在免疫之后，不重编号。
+            Self::SetCivilLaw { .. } => 61,
+            // 62/63：R49 追加。三龄级排在生物量（20）之后：细分读的是同一份总量；
+            // 演替排在其后，它只影响承载能力，不依赖任何物种。
+            Self::SetCohorts { .. } => 62,
+            Self::SetSuccession { .. } => 63,
+            // 64/65：R51 追加。政治状态排在生态（62/63）之后：合法性读的是当天的饥饿与
+            // 税收，跟物种没有关系；当日税收排在它后面，政治系统读的是昨天那一笔。
+            Self::SetPolityStanding { .. } => 64,
+            Self::SetTreasuryAtLastDay { .. } => 65,
+            // 66/67：R52 追加。舆论排在政治（64/65）之后：信任读的是当天合法性；
+            // 审查排在它后面，因为它只由命令写，不参与日频结算。
+            Self::SetOpinion { .. } => 66,
+            Self::SetCensorship { .. } => 67,
         }
     }
 
-    /// The intended value, rendered for diagnostics.
+    /// 目标值，为诊断而渲染。
     ///
-    /// This is for humans and logs only; it is never parsed back and never hashed.
+    /// 这仅用于人类与日志；它绝不会被解析回去，也绝不会参与哈希。
     #[must_use]
     pub fn after_text(&self) -> String {
         match self {
@@ -1209,6 +1409,28 @@ impl Mutation {
                 memory.salience.get()
             ),
             Self::SetBiomass { value, .. } => format!("biomass={}", value.get()),
+            Self::SetCohorts {
+                juvenile,
+                adult,
+                elder,
+                ..
+            } => format!(
+                "juvenile={} adult={} elder={}",
+                juvenile.get(),
+                adult.get(),
+                elder.get()
+            ),
+            Self::SetSuccession { maturity_bp, .. } => format!("maturity_bp={maturity_bp}"),
+            Self::SetPolityStanding {
+                legitimacy_bp,
+                tax_compliance_bp,
+                unrest_bp,
+            } => format!(
+                "legitimacy_bp={legitimacy_bp} tax_compliance_bp={tax_compliance_bp} unrest_bp={unrest_bp}"
+            ),
+            Self::SetTreasuryAtLastDay { amount } => {
+                format!("treasury_at_last_day={}", amount.get())
+            }
             Self::SetRegionCapacity { food_capacity, .. } => {
                 format!("region_food_capacity={}", food_capacity.get())
             }
@@ -1282,6 +1504,21 @@ impl Mutation {
                 lifespan_days,
                 ..
             } => format!("age_days={age_days} lifespan_days={lifespan_days}"),
+            Self::SetBeingBirth { record, .. } => format!(
+                "birth_day={} sex={} virtue={} father={:?} mother={:?}",
+                record.birth_day,
+                record.sex.as_str(),
+                record.ancestral_virtue,
+                record.father,
+                record.mother
+            ),
+            Self::AddMarriage { id, first, second } => {
+                format!("marriage={id} first={first} second={second}")
+            }
+            Self::EndMarriage { id } => format!("marriage_end={id}"),
+            Self::SetGuardian { ward, guardian } => {
+                format!("guardian of {ward}={guardian:?}")
+            }
             Self::SetBeingTrade { trade, .. } => format!("trade={}", trade.as_str()),
             Self::SetBeingWorkplace { workplace, .. } => match workplace {
                 Some(id) => format!("workplace={id}"),
@@ -1364,18 +1601,30 @@ impl Mutation {
                     summary.lost_ml
                 )
             }
+            Self::SetImmunity { until_day, .. } => match until_day {
+                Some(day) => format!("immunity_until={day}"),
+                None => "immunity_until=none".to_owned(),
+            },
+            Self::SetCivilLaw { law, .. } => format!("civil_law={law:?}"),
+            Self::SetOpinion {
+                trust_bp,
+                rumor_bp,
+                distortion_bp,
+                ..
+            } => format!("trust_bp={trust_bp} rumor_bp={rumor_bp} distortion_bp={distortion_bp}"),
+            Self::SetCensorship { level_bp, .. } => format!("censorship_bp={level_bp}"),
         }
     }
 }
 
-/// An ordered buffer of mutations produced by one system during one tick.
+/// 一个系统在单个 tick 内产生的有序 mutation 缓冲区。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ChangeSet {
     mutations: Vec<Mutation>,
 }
 
 impl ChangeSet {
-    /// Creates an empty change set.
+    /// 创建一个空变更集。
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -1383,29 +1632,29 @@ impl ChangeSet {
         }
     }
 
-    /// Appends one mutation.
+    /// 追加一个 mutation。
     pub fn push(&mut self, mutation: Mutation) {
         self.mutations.push(mutation);
     }
 
-    /// Number of buffered mutations.
+    /// 已缓冲的 mutation 数量。
     #[must_use]
     pub fn len(&self) -> usize {
         self.mutations.len()
     }
 
-    /// Returns `true` when no mutation is buffered.
+    /// 未缓冲任何 mutation 时返回 `true`。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.mutations.is_empty()
     }
 
-    /// Iterates the buffered mutations in push order.
+    /// 按压入顺序迭代已缓冲的 mutation。
     pub fn iter(&self) -> core::slice::Iter<'_, Mutation> {
         self.mutations.iter()
     }
 
-    /// Borrows the buffered mutations in push order.
+    /// 按压入顺序借用已缓冲的 mutation。
     #[must_use]
     pub fn as_slice(&self) -> &[Mutation] {
         &self.mutations

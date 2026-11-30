@@ -14,6 +14,9 @@ world-store = { path = "../world-store" }
 # R4：水文物理核心。WorldState.hydro 直接持有 world-hydro 的 Basin，
 # 所以快照里的每一格土壤水都由那套整数水账算出来，world-sim 不另写一份。
 world-hydro = { path = "../world-hydro" }
+# R18：命理寿元。AgingSystem 要按四柱、大运、流年推个人寿元；fate-engine 是纯函数、
+# 无 IO/时钟/随机，world-sim 只读取它的结果，不把命理状态写进 WorldState。
+fate-engine = { path = "../fate-engine" }
 serde = { workspace = true }
 thiserror = { workspace = true }
 blake3 = { workspace = true }

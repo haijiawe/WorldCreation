@@ -2,317 +2,395 @@
 // DO NOT EDIT — regenerate with:
 //   cargo run -p contracts-gen -- --out packages/contracts/src/generated
 /**
- * The frozen §4.7.1 status record.
+ * 冻结的 §4.7.1 状态记录。
  *
- * Field names, their case and the four string counters are a contract with the UI;
- * see `docs` §4.7.1 and `packages/contracts`. Adding a field is allowed, renaming or
- * removing one is a breaking change.
+ * 字段名、其大小写以及四个字符串计数器都是与 UI 的契约；
+ * 见 `docs` §4.7.1 和 `packages/contracts`。允许新增字段，重命名或
+ * 删除字段则是破坏性变更。
  */
 export type AiStatusDto = {
 /**
- * Whether the player has switched AI proposals on.
+ * 玩家是否已开启 AI 提案。
  */
 enabled: boolean,
 /**
- * One of `disabled`, `no_model`, `ready`, `degraded`, `failing`.
+ * 取值为 `disabled`、`no_model`、`ready`、`degraded`、`failing` 之一。
  *
- * A `String` rather than an enum because that is what the UI decodes (see
- * `apps/studio/src/ai/modes.ts`); the closed set is enforced by
- * [`world_ai::status::AiMode`], which produces this value.
+ * 用 `String` 而非枚举，因为 UI 就是这样解码的（见
+ * `apps/studio/src/ai/modes.ts`）；这个封闭集合由
+ * [`world_ai::status::AiMode`] 强制，正是它产出该值。
  */
 mode: string,
 /**
- * Requests admitted by the queue but not yet handed to the transport.
+ * 已被队列接纳但尚未交给传输层的请求。
  */
 queued: number,
 /**
- * Requests currently awaiting a model answer.
+ * 当前正在等待模型回答的请求。
  */
 in_flight: number,
 /**
- * Model proposals the simulation applied, as a decimal string.
+ * 模拟已应用的模型提案，以十进制字符串表示。
  */
 proposals_accepted: string,
 /**
- * Model proposals the simulation refused, as a decimal string.
+ * 模拟已拒绝的模型提案，以十进制字符串表示。
  */
 proposals_rejected: string,
 /**
- * Proposals that arrived after their expiry tick, as a decimal string.
+ * 在其过期 tick 之后才到达的提案，以十进制字符串表示。
  */
 proposals_expired: string,
 /**
- * Requests the queue refused to plan (full, over budget, duplicate), as a decimal
- * string.
+ * 队列拒绝规划的请求（满、超预算、重复），以十进制
+ * 字符串表示。
  */
 requests_dropped: string,
 /**
- * The last error code the model side reported, if any.
+ * 模型侧上报的最后一个错误码（若有）。
  */
 last_error: string | null,
 /**
- * The configured model id, if a model is configured.
+ * 所配置的模型 id（若已配置模型）。
  */
 model_id: string | null,
 /**
- * How long the last answered request took, as measured *by the model side*.
+ * 最后一个已应答请求的耗时，按*模型侧*测量。
  *
- * `Option<u64>` per §4.7.1. It is the backend's own latency reading, never a
- * wall-clock measurement taken on the tick path: a timing reading in the tick path
- * would make the simulation non-deterministic.
+ * 按 §4.7.1 为 `Option<u64>`。它是后端自己的延迟读数，绝不是在 tick 路径上取得的
+ * 挂钟测量：在 tick 路径上计时会让模拟变得不确定。
  *
- * The TypeScript override is deliberate: `ts-rs` renders `u64` as `bigint`, but this
- * field crosses the wire as a JSON *number* (serde_json already emits one, and a
- * millisecond latency is far below 2^53). The four lifetime counters stay decimal
- * strings because they can exceed that bound; this one cannot.
+ * 这里的 TypeScript 覆盖是刻意的：`ts-rs` 会把 `u64` 渲染成 `bigint`，但该字段
+ * 以 JSON *数字*跨线传输（serde_json 本就发出数字，而毫秒级延迟远低于 2^53）。
+ * 四个生命周期计数器保持十进制字符串，因为它们可能超过该上限；这个则不会。
  */
 last_latency_ms: number | null, };
 
 /**
- * One ambiance fact, as the UI shows it.
+ * 一条 ambiance 事实，如同 UI 所显示的那样。
  */
 export type AmbianceRow = {
 /**
- * Kind wire name.
+ * kind 的线上名称。
  */
 kind: string,
 /**
- * Kind wire code.
+ * kind 的线上代码。
  */
 kind_code: number,
 /**
- * The lighting this kind implies, for a renderer that wants it.
+ * 该 kind 所蕴含的照明，供需要它的渲染器使用。
  */
 lighting: string,
 /**
- * Weight in basis points.
+ * 以基点表示的权重。
  */
 weight_bp: number,
 /**
- * Intensity in basis points, as the crate scales it.
+ * 以基点表示的强度，按 crate 的换算方式。
  */
 intensity_bp: number,
 /**
- * Reason wire name.
+ * reason 的线上名称。
  */
 reason: string,
 /**
- * Day it was filed.
+ * 登记它的那一天。
  */
 day: number,
 /**
- * Day it stops covering.
+ * 它不再覆盖的那一天。
  */
 expire_day: number,
 /**
- * Whether it still colours the day the view was folded for.
+ * 它是否仍在为视图所折的那一天上色。
  */
 covers_today: boolean, };
 
 /**
- * One fate anchor, as the UI shows it.
+ * 一个命运锚点，如同 UI 所显示的那样。
  */
 export type AnchorRow = {
 /**
- * The being the anchor is about.
+ * 该锚点所指向的 being。
  */
 subject: string,
 /**
- * That being's name, when the world knows it.
+ * 该 being 的名字（当世界知道它时）。
  */
 subject_name: string | null,
 /**
- * Anchor kind wire code; the crate owns the code-to-kind mapping.
+ * anchor kind 的线上代码；代码与 kind 的映射由 crate 持有。
  */
 kind_code: number,
 /**
- * Cause wire name.
+ * cause 的线上名称。
  */
 cause: string,
 /**
- * Cause label, as the crate words it.
+ * cause 的标签，按 crate 的措辞。
  */
 cause_label: string,
 /**
- * Day it was filed.
+ * 登记它的那一天。
  */
 day: number,
 /**
- * Day it is due.
+ * 它到期的那一天。
  */
 due_day: number,
 /**
- * Last day it may still resolve.
+ * 它仍可了结的最后一天。
  */
 grace_day: number,
 /**
- * Whether it resolved.
+ * 它是否已了结。
  */
 resolved: boolean,
 /**
- * Whether it lapsed unresolved.
+ * 它是否未了结而失效。
  */
 missed: boolean,
 /**
- * Years left before it lapses, from the folded day.
+ * 距失效还剩几年，从所折的那一天算起。
  */
 years_left: number, };
 
 /**
- * The single error shape returned across the process boundary.
+ * 跨进程边界返回的唯一错误形状。
  *
- * `correlation_id` lets a user-visible failure be traced back to one log record;
- * it is always present, including in nested causes.
+ * `correlation_id` 让用户可见的故障能追溯回一条日志记录；
+ * 它始终存在，嵌套成因中也一样。
  */
 export type ApiError = { code: ErrorCode, message: string, correlation_id: string, details?: JsonValue | null, };
 
 /**
- * What the UI needs on first paint: versions for the "ready" probe, the resolved
- * data directory for support, and the correlation id of this call.
+ * UI 首帧绘制所需要的东西："ready" 探测用的版本号、解析出的
+ * 供支持使用的 data 目录，以及这次调用的 correlation id。
  */
 export type AppInfoDto = { app_version: string, contract_version: string, schema_version: number, data_dir: string, correlation_id: string, view_mode: ViewMode, };
 
 /**
- * Request envelope for `get_app_info`.
+ * `get_app_info` 的请求信封。
  */
 export type AppInfoRequest = {
 /**
- * Raw mode string; validated in the API layer so the failure is a stable
- * `INVALID_ARGUMENT` instead of a serde parse error.
+ * 原始模式字符串；在 API 层校验，这样失败就是一个稳定的
+ * `INVALID_ARGUMENT`，而不是 serde 解析错误。
  */
 view_mode: string, };
 
 /**
- * One faction's standing army, as the UI shows it.
+ * 一个派系的常备军，按 UI 展示的样子。
  */
 export type ArmyRow = {
 /**
- * The faction.
+ * 该派系。
  */
 faction: string,
 /**
- * That faction's name, when the world knows it.
+ * 该派系的名称，世界知晓时给出。
  */
 faction_name: string | null,
 /**
- * Strength the layer computes for it right now.
+ * 本层此刻为它算出的兵力。
  */
 strength: number, };
 
 /**
- * One dynasty's ascendancy, as the UI shows it.
+ * 一个王朝的登基，按 UI 展示的形式。
  */
 export type AscensionRow = {
 /**
- * The faction that ascended.
+ * 登基的阵营。
  */
 faction: string,
 /**
- * That faction's name, when the world knows it.
+ * 该阵营的名字（当世界知晓时）。
  */
 faction_name: string | null,
 /**
- * Era code, as the layer numbers them.
+ * 纪元代号，按本层的编号方式。
  */
 era: number,
 /**
- * The era's name.
+ * 纪元的名称。
  */
 era_name: string,
 /**
- * Power at ascension, `0..=100`.
+ * 登基时的权力值，`0..=100`。
  */
 power: number,
 /**
- * Day of ascension.
+ * 登基之日。
  */
 day: number, };
 
 /**
- * One battle, as the UI shows it.
+ * 一场战斗，按 UI 展示的样子。
  */
 export type BattleRow = {
 /**
- * First side, in the layer's canonical pair order.
+ * 第一方，按本层的规范配对顺序。
  */
 first: string,
 /**
- * Second side.
+ * 第二方。
  */
 second: string,
 /**
- * Day it was fought.
+ * 交战当日。
  */
 day: number,
 /**
- * Intensity wire name.
+ * 烈度的 wire 名称。
  */
 intensity: string,
 /**
- * Whether the canonical first side won.
+ * 规范顺序中的第一方是否获胜。
  */
 low_won: boolean,
 /**
- * Whether it was fought at a wall.
+ * 是否在城墙下交战。
  */
 siege: boolean,
 /**
- * Attacker strength.
+ * 攻方兵力。
  */
 attacker: number,
 /**
- * Defender strength.
+ * 守方兵力。
  */
 defender: number,
 /**
- * Casualties, `0..=8`.
+ * 伤亡数，`0..=8`。
  */
 casualties: number,
 /**
- * The winner, resolved by the layer.
+ * 胜者，由本层裁决。
  */
 winner: string,
 /**
- * The loser, resolved by the layer.
+ * 败者，由本层裁决。
  */
 loser: string, };
 
 /**
- * One `being_list` row (§5.3).
+ * 一行 `being_list`（§5.3）。
  */
 export type BeingRow = {
 /**
- * The being id, 26-character uppercase base32 text.
+ * being id，26 位大写 base32 文本。
  */
 being_id: string,
 /**
- * Display name.
+ * 显示名。
  */
 name: string,
 /**
- * Current location id, 26-character uppercase base32 text.
+ * 当前位置 id，26 位大写 base32 文本。
  */
 location_id: string,
 /**
- * Display name of that location.
+ * 该地点的显示名。
  *
- * Falls back to [`BeingRow::location_id`] when the state references a location it
- * does not contain: the wire field is a string, and an empty label would make the
- * row unreadable instead of merely ugly.
+ * 当状态引用了一个它并不包含的地点时，退回 [`BeingRow::location_id`]：
+ * 线缆字段是字符串，而空的标签会让该行无法阅读，而不只是难看。
  */
 location_name: string,
 /**
- * Hunger in basis points (`0..=10_000`), a JSON number.
+ * 饥饿度，单位为基点（`0..=10_000`），JSON 数字。
  */
 hunger_bp: number,
 /**
- * Energy in basis points (`0..=10_000`), a JSON number.
+ * 体力，单位为基点（`0..=10_000`），JSON 数字。
  */
 energy_bp: number,
 /**
- * Whether the being is alive.
+ * 该 being 是否存活。
  */
-alive: boolean, };
+alive: boolean,
+/**
+ * 出生台账的只读投影；`census` 等没有台账的路径为 `null`。
+ *
+ * 这是 R21 追加的字段，不改变已有字段的语义；正式开局与新生儿都有台账，
+ * 只有不经过 `materialise` 的诊断状态才可能为空。
+ */
+birth: BirthRow | null, };
+
+/**
+ * 一行 `being_list` 里的出生台账投影（R21；R22 追加出生户号与户内人数）。
+ *
+ * 字段是 `BirthRecord` 的只读展开，不反向写回状态；四柱顺序固定为年、月、日、时，
+ * 每柱是两个汉字的干支文本。`age_days`/`age_years` 是投影时按世界历算出的派生值，
+ * 不是出生记录的一部分。`household_id` 是出生户号，不是当前住址。
+ */
+export type BirthRow = {
+/**
+ * 出生日；世界日可以为负，表示早于世界纪元。
+ *
+ * 线缆上是 JSON 数字：世界日远小于 2^53，前端不需要 `BigInt`。
+ */
+birth_day: number,
+/**
+ * 本地出生小时，`0..=23`。
+ */
+birth_hour: number,
+/**
+ * 本地出生分钟，`0..=59`。
+ */
+birth_minute: number,
+/**
+ * 性别，`female` 或 `male`。
+ */
+sex: string,
+/**
+ * 父亲 id；开局既有居民为 `null`，不表示没有父亲。
+ */
+father_id: string | null,
+/**
+ * 母亲 id；开局既有居民为 `null`，不表示没有母亲。
+ */
+mother_id: string | null,
+/**
+ * 祖德，`-100..=100`；开局既有居民为 0，表示未知中性。
+ */
+ancestral_virtue: number,
+/**
+ * 四柱，顺序年、月、日、时；每柱形如 `甲子`。
+ */
+pillars: [string, string, string, string],
+/**
+ * 五行计数，顺序木、火、土、金、水。
+ */
+element_counts: [number, number, number, number, number],
+/**
+ * 投影时从出生日到当前世界日的天数。
+ */
+age_days: number,
+/**
+ * 投影时按世界历算出的整岁数。
+ */
+age_years: number,
+/**
+ * 出生户号；0 表示未立户。不是当前住址，也不随搬迁/婚姻改变。
+ */
+household_id: number,
+/**
+ * 投影时同一出生户号下仍存活的 being 数；户号 0 为 0。
+ */
+household_size: number,
+/**
+ * R24：出生户的只读摘要；户号 0 或没有台账时为 `null`。
+ *
+ * 这是从 `BirthRecord` 派生的视图，不是 `Household` 实体：没有户主变更、
+ * 婚姻、抚养或继承语义。`head_*` 只是“同户存活成员里最年长者”的推定，
+ * `current_location_*` 只是存活成员当前最常见的地点，不是住址。
+ *
+ * 装箱是为了不让 `BirthRow` 把 `ProjectionRow` 的枚举变体撑得过大；
+ * 线缆形状仍是 `HouseholdSummary | null`。
+ */
+household: HouseholdSummary | null, };
 
 /**
  * 一栋建筑，按界面要的样子。
@@ -348,43 +426,160 @@ level: number,
 day: number, };
 
 /**
- * The calendar coordinate of the world tick, pre-projected for display.
+ * 世界 tick 的日历坐标，为展示预先投影。
  *
- * Only the four fields the UI renders are carried; `second` and `is_epoch_boundary`
- * stay server-side because §5.3's row lists four fields.
+ * 只携带 UI 渲染所需的四个字段；`second` 与 `is_epoch_boundary`
+ * 留在服务端，因为 §5.3 的行只列出四个字段。
  */
 export type CalendarFields = {
 /**
- * Local year, starting at 1.
+ * 本地年份，从 1 开始。
  */
 year: number,
 /**
- * Day within the year, starting at 0.
+ * 年内的第几天，从 0 开始。
  */
 day_of_year: number,
 /**
- * Local hour of day.
+ * 本地小时。
  */
 hour: number,
 /**
- * Local minute of hour.
+ * 本地分钟。
  */
 minute: number, };
 
 /**
- * One civil war, as the UI shows it.
+ * 一个城市在地图/名册上的样子（R28）。
+ *
+ * 城市是 `Physical.cities` 的真实实体，不是把 `Location` 临时分组；`locations`
+ * 是状态里记录的地点集合，投影只回显其计数与活着的人。`reference_*` 是可选现实
+ * 参照城市：它回答「这个气候带的城市像哪座真实城市」，不是世界内经纬度。
+ */
+export type CityRow = {
+/**
+ * 城市的 base32 id。
+ */
+id: string,
+/**
+ * 所属 region 的 base32 id。
+ */
+region: string,
+/**
+ * 所属 region 的名字；状态里查不到该 region 时是空串。
+ */
+region_name: string,
+/**
+ * 城市名，来自状态本身；不是现实地名。
+ */
+name: string,
+/**
+ * 城市成立的 tick，十进制字符串。
+ */
+founded_tick: string,
+/**
+ * 城市覆盖的 location 数量。
+ */
+location_count: number,
+/**
+ * 城市覆盖的 location 上活着的 being 总数。
+ */
+alive_beings: number,
+/**
+ * 现实参照城市名；没有参照时为 `null`。
+ */
+reference_name: string | null,
+/**
+ * 现实参照城市的 ISO 3166-1 alpha-2 国家/地区码；没有参照时为 `null`。
+ */
+reference_country_code: string | null,
+/**
+ * 现实参照城市中心纬度，单位百万分之一度；没有参照时为 `null`。
+ */
+reference_latitude_micro_deg: number | null,
+/**
+ * 现实参照城市中心经度，单位百万分之一度；没有参照时为 `null`。
+ */
+reference_longitude_micro_deg: number | null, };
+
+/**
+ * 一座城市的天空行。
+ *
+ * 坐标与偏移取自城市的现实参照（`CityReference`，SEEDED 作者参照）；没有参照的城市仍然
+ * 出行，只是日照四项为 `null`、`polar` 为 `"unknown"`，`note` 写明原因。
+ */
+export type CitySkyRow = {
+/**
+ * 城市的 base32 id。
+ */
+id: string,
+/**
+ * 城市名，来自状态本身；不是现实地名。
+ */
+name: string,
+/**
+ * 所属 region 的 base32 id。
+ */
+region: string,
+/**
+ * 现实参照城市名；没有参照时为 `null`。
+ */
+reference_city: string | null,
+/**
+ * 参照城市的 ISO 3166-1 alpha-2 国家/地区码；没有参照时为 `null`。
+ */
+country_code: string | null,
+/**
+ * 该城市使用的标准时 UTC 偏移，分钟（东正西负）。没有参照时为 `0`。
+ */
+tz_minutes: number,
+/**
+ * 参照城市中心纬度，十进制度；没有参照时为 `null`。
+ */
+latitude_deg: number | null,
+/**
+ * 参照城市中心经度，十进制度；没有参照时为 `null`。
+ */
+longitude_deg: number | null,
+/**
+ * 当天的极昼/极夜状态：`normal` / `polar_day` / `polar_night` / `unknown`。
+ */
+polar: string,
+/**
+ * 日出当地分钟（可跨日，所以是有符号数）；极昼/极夜或无参照时为 `null`。
+ */
+sunrise_minute: number | null,
+/**
+ * 日落当地分钟；极昼/极夜或无参照时为 `null`。
+ */
+sunset_minute: number | null,
+/**
+ * 太阳正午当地分钟；无参照时为 `null`。
+ */
+solar_noon_minute: number | null,
+/**
+ * 昼长分钟；极昼/极夜或无参照时为 `null`。
+ */
+day_length_minutes: number | null,
+/**
+ * 这一行为何没有日照数据；有数据时为 `null`。
+ */
+note: string | null, };
+
+/**
+ * 一场内战，按 UI 展示的形式。
  */
 export type CivilWarRow = {
 /**
- * The winning faction.
+ * 获胜的阵营。
  */
 winner: string,
 /**
- * The losing faction.
+ * 落败的阵营。
  */
 loser: string,
 /**
- * Day it ended.
+ * 结束之日。
  */
 day: number, };
 
@@ -418,56 +613,89 @@ next_tech: NextTechRow | null,
 population: number, };
 
 /**
- * One colony, as the UI shows it.
+ * 一个地点的医疗容量与当天占用。
+ */
+export type ClinicRow = {
+/**
+ * 地点的 base32 id。
+ */
+location: string,
+/**
+ * 地点名；状态里查不到时是空串。
+ */
+location_name: string,
+/**
+ * 既有医疗档位，`1..=5`。
+ */
+medical_level: number,
+/**
+ * 治疗位数量，等于医疗档位；没有地点时为 0。
+ */
+capacity: number,
+/**
+ * 当天在这个地点的活跃病例数（E+I，仍活着的）。
+ */
+active_cases: number,
+/**
+ * 排在容量内、按 40% CFR 计的病例数。
+ */
+treated: number,
+/**
+ * 超出容量、按基线 CFR 计的病例数。
+ */
+untreated: number, };
+
+/**
+ * 一个殖民地，按 UI 展示的样子。
  */
 export type ColonyRow = {
 /**
- * Decimal colony id assigned by the layer.
+ * 十进制殖民地 id，由该层分配。
  */
 colony_id: string,
 /**
- * The settlement it was founded from.
+ * 它由之建立的定居点。
  */
 mother: string,
 /**
- * That settlement's name, when the world knows it.
+ * 那个定居点的名称，世界已知时给出。
  */
 mother_name: string | null,
 /**
- * The resource it works.
+ * 它开采的资源。
  */
 resource: string,
 /**
- * Population it supports.
+ * 它承载的人口。
  */
 population: number,
 /**
- * Day it was founded.
+ * 被建立的日子。
  */
 day: number, };
 
 /**
- * One first contact, as the UI shows it.
+ * 一次首次接触，按 UI 展示的样子。
  */
 export type ContactRow = {
 /**
- * Decimal alien race id assigned by the layer.
+ * 十进制异族种族 id，由该层分配。
  */
 race_id: string,
 /**
- * Their technology level, `0..=5`.
+ * 他们的技术水平，`0..=5`。
  */
 tech_level: number,
 /**
- * Stance wire name.
+ * 态度网络名。
  */
 stance: string,
 /**
- * Whether that stance is amicable.
+ * 该态度是否友善。
  */
 amicable: boolean,
 /**
- * Day of first contact.
+ * 首次接触的日子。
  */
 day: number, };
 
@@ -668,75 +896,75 @@ actual_total_bytes: string,
 problems: Array<string>, };
 
 /**
- * One corruption case, as the UI shows it.
+ * 一起贪腐案件，按 UI 展示的形式。
  */
 export type CorruptionRow = {
 /**
- * The official involved.
+ * 涉案的官员。
  */
 being: string,
 /**
- * That official's name, when the world knows it.
+ * 该官员的名字（当世界知晓时）。
  */
 being_name: string | null,
 /**
- * Amount embezzled, in the layer's own units.
+ * 侵吞的数额，采用本层自己的单位。
  */
 amount: bigint,
 /**
- * Whether it was caught.
+ * 是否被查获。
  */
 caught: boolean,
 /**
- * Day it happened.
+ * 事发之日。
  */
 day: number, };
 
 /**
- * What a read model saw of the fact log, and what it could not use.
+ * 读模型从事实日志中看到了什么，以及有什么它无法使用。
  */
 export type Coverage = {
 /**
- * Events in the log right now.
+ * 此刻日志中的事件数。
  */
 events_in_log: number,
 /**
- * Events ever committed, from the narrative's next sequence number.
+ * 曾经提交过的事件数，取自叙事的下一序号。
  */
 events_committed: number,
 /**
- * `events_committed - events_in_log`: history the log no longer holds.
+ * `events_committed - events_in_log`：日志已不再持有的历史。
  */
 pruned_events: number,
 /**
- * Places inside the log where the sequence numbers skip a value.
+ * 日志内序号跳过某个值的地方。
  *
- * Pruning removes from the front, so a skip *inside* the log means something other than
- * retention dropped events; it is reported rather than assumed impossible.
+ * 裁剪从前端移除，因此日志*内部*的跳号意味着别的什么，
+ * 而不是 retention 丢弃了事件；它会被报告出来，而不是被假定为不可能。
  */
 interior_gaps: number,
 /**
- * Lowest sequence still in the log.
+ * 日志中仍最低的序号。
  */
 first_sequence: number | null,
 /**
- * Highest sequence still in the log.
+ * 日志中仍最高的序号。
  */
 last_sequence: number | null,
 /**
- * Facts of this layer's kinds found in the log.
+ * 在日志中找到的本层类型的事实数。
  */
 facts_matched: number,
 /**
- * Those of them whose payload decoded.
+ * 其中 payload 解码成功的事实数。
  */
 facts_decoded: number,
 /**
- * Those of them whose payload did not decode.
+ * 其中 payload 未能解码的事实数。
  */
 undecodable_facts: number,
 /**
- * Per-kind detail, in the layer's own kind order.
+ * 按类型明细，依本层自身的类型顺序。
  */
 kinds: Array<KindCoverage>, };
 
@@ -845,31 +1073,31 @@ remaining_g: bigint,
 mined_g: bigint, };
 
 /**
- * One dungeon, as the UI shows it.
+ * 一个地牢，按 UI 展示的样子。
  */
 export type DungeonRow = {
 /**
- * Decimal dungeon id assigned by the layer.
+ * 十进制地牢 id，由该层分配。
  */
 dungeon_id: string,
 /**
- * The region it sits in.
+ * 它所在的区域。
  */
 region: string,
 /**
- * That region's name, when the world knows it.
+ * 那个区域的名称，世界已知时给出。
  */
 region_name: string | null,
 /**
- * Tier wire name.
+ * 层级网络名。
  */
 tier: string,
 /**
- * Tier wire code, `0..=5`.
+ * 层级网络码，`0..=5`。
  */
 tier_code: number,
 /**
- * Day it was discovered.
+ * 被发现的日子。
  */
 day: number, };
 
@@ -892,7 +1120,11 @@ total_biomass_g: bigint,
 /**
  * 按营养级汇总，`trophic_code` 升序。
  */
-biomass_by_trophic: Array<TrophicRow>, };
+biomass_by_trophic: Array<TrophicRow>,
+/**
+ * 已登记演替成熟度的区域（R49），按区域 id 升序；没有登记的区域不在表里。
+ */
+succession: Array<SuccessionRow>, };
 
 /**
  * 经济层的完整视图。
@@ -1022,51 +1254,51 @@ place_name: string | null,
 source: string, };
 
 /**
- * One envoy's result, as the UI shows it.
+ * 一名使节的结果，按 UI 展示的形式。
  */
 export type EnvoyOutcomeRow = {
 /**
- * First side, in the layer's canonical pair order.
+ * 第一方，按本层规范的配对顺序排列。
  */
 first: string,
 /**
- * Second side.
+ * 第二方。
  */
 second: string,
 /**
- * Result wire name.
+ * 结果 wire 名称。
  */
 result: string,
 /**
- * Day the result landed.
+ * 结果落定之日。
  */
 day: number, };
 
 /**
- * One envoy sent, as the UI shows it.
+ * 一名被派出的使节，按 UI 展示的形式。
  */
 export type EnvoyRow = {
 /**
- * Sending side.
+ * 派出方。
  */
 from: string,
 /**
- * Receiving side.
+ * 接收方。
  */
 to: string,
 /**
- * Action wire name.
+ * 动作 wire 名称。
  */
 action: string,
 /**
- * Day it was sent.
+ * 派出之日。
  */
 day: number, };
 
 /**
- * Stable, machine-readable error codes.
+ * 稳定的、机器可读的错误编码。
  *
- * Serialized in SCREAMING_SNAKE_CASE on purpose: they are wire values, not display text.
+ * 刻意以 SCREAMING_SNAKE_CASE 序列化：它们是线上取值，而非显示文本。
  */
 export type ErrorCode = "INVALID_ARGUMENT" | "PERMISSION_DENIED" | "STALE_PROPOSAL" | "MODEL_UNAVAILABLE" | "BACKPRESSURE" | "SNAPSHOT_CORRUPT" | "STALE_REVISION" | "SNAPSHOT_VERSION_UNSUPPORTED" | "PROJECTION_PAYLOAD_TOO_LARGE" | "INTERNAL";
 
@@ -1103,27 +1335,26 @@ export const ERROR_CODES = [
 ] as const;
 
 /**
- * One `event_feed` row (§5.3).
+ * 一行 `event_feed`（§5.3）。
  */
 export type EventRow = {
 /**
- * Event sequence number as a decimal string.
+ * 事件序号，为十进制字符串。
  *
- * The domain type is `u32` in this batch, but §5.3 freezes the wire type as a
- * decimal string together with `tick`/`revision`, so widening the sequence later is
- * not a wire break.
+ * 本批次领域类型是 `u32`，但 §5.3 将线缆类型冻结为
+ * 十进制字符串，与 `tick`/`revision` 一同处理，所以日后加宽序号不构成线缆破坏。
  */
 sequence: string,
 /**
- * Tick the event was committed at, as a decimal string (u64).
+ * 事件提交时的 tick，为十进制字符串（u64）。
  */
 tick: string,
 /**
- * Event kind, for example `being.contact`.
+ * 事件类型，例如 `being.contact`。
  */
 kind: string,
 /**
- * The entity the event is about, 26-character uppercase base32 text.
+ * 事件所涉及的实体，26 位大写 base32 文本。
  */
 subject_id: string,
 /**
@@ -1142,163 +1373,163 @@ place_id: string | null,
  */
 place_name: string | null,
 /**
- * Human-readable one-line description, rendered by the server.
+ * 人类可读的一行描述，由服务器渲染。
  *
- * §5.3 fixes the field, not the text: clients must treat it as opaque display text
- * and must not parse it. This batch renders `<kind> by <actor>` (for example
- * `being.contact by entity:CPT0...`), deterministically from the event envelope.
+ * §5.3 固定的是字段，而非文本：客户端必须把它当作不透明的展示文本，
+ * 不得解析。本批次由事件信封确定性地渲染 `<kind> by <actor>`（例如
+ * `being.contact by entity:CPT0...`）。
  */
 summary: string, };
 
 /**
- * One exam, as the UI shows it.
+ * 一场科举，按 UI 展示的形式。
  */
 export type ExamRow = {
 /**
- * The candidate.
+ * 应试的考生。
  */
 being: string,
 /**
- * That candidate's name, when the world knows it.
+ * 该考生的名字（当世界知晓时）。
  */
 being_name: string | null,
 /**
- * Grade the exam was for.
+ * 这场科举所对应的品级。
  */
 grade: number,
 /**
- * Score achieved.
+ * 取得的成绩。
  */
 score: number,
 /**
- * Day it was sat.
+ * 应考之日。
  */
 day: number, };
 
 /**
- * One expedition, as the UI shows it.
+ * 一次远征，按 UI 展示的样子。
  */
 export type ExpeditionRow = {
 /**
- * Decimal expedition id assigned by the layer.
+ * 十进制远征 id，由该层分配。
  */
 expedition_id: string,
 /**
- * Who leads it.
+ * 谁领导它。
  */
 leader: string,
 /**
- * That leader's name, when the world knows it.
+ * 那位领导者的名称，世界已知时给出。
  */
 leader_name: string | null,
 /**
- * Where it went.
+ * 它去了哪里。
  */
 destination: string,
 /**
- * That destination's name, when the world knows it.
+ * 那个目的地的名称，世界已知时给出。
  */
 destination_name: string | null,
 /**
- * Day it launched.
+ * 它出发的日子。
  */
 day: number, };
 
 /**
- * Everything the exploration layer has found, folded out of the fact log.
+ * 探索层所发现的一切，从事实日志中折叠而出。
  */
 export type ExplorationView = {
 /**
- * What the log held and what could be read of it.
+ * 日志中曾有什么，以及其中能读出什么。
  */
 coverage: Coverage,
 /**
- * Dungeons in discovery order.
+ * 按发现顺序排列的地牢。
  */
 dungeons: Array<DungeonRow>,
 /**
- * Whether the dungeon ceiling is reached.
+ * 是否达到地牢上限。
  */
 dungeons_full: boolean,
 /**
- * How many delves the log records, across all dungeons.
+ * 日志记录了多少次探洞，跨所有地牢。
  */
 delve_count: number,
 /**
- * Charted routes in charting order.
+ * 按测绘顺序排列的已测绘路线。
  */
 routes: Array<RouteRow>,
 /**
- * Whether the route ceiling is reached.
+ * 是否达到路线上限。
  */
 routes_full: boolean,
 /**
- * Colonies in foundation order.
+ * 按建立顺序排列的殖民地。
  */
 colonies: Array<ColonyRow>,
 /**
- * Whether the colony ceiling is reached.
+ * 是否达到殖民地上限。
  */
 colonies_full: boolean,
 /**
- * First contacts in contact order.
+ * 按接触顺序排列的首次接触。
  */
 contacts: Array<ContactRow>,
 /**
- * Whether the alien-race ceiling is reached.
+ * 是否达到异族种族上限。
  */
 contacts_full: boolean,
 /**
- * Expeditions in launch order.
+ * 按出发顺序排列的远征。
  */
 expeditions: Array<ExpeditionRow>,
 /**
- * Whether the expedition ceiling is reached.
+ * 是否达到远征上限。
  */
 expeditions_full: boolean,
 /**
- * Quests in posting order, each carrying its closure when it has one.
+ * 按发布顺序排列的任务，每个任务若有结案则附带其结案。
  */
 quests: Array<QuestRow>,
 /**
- * Whether the quest ceiling is reached.
+ * 是否达到任务上限。
  */
 quests_full: boolean,
 /**
- * Quests still open.
+ * 仍然开放的任务。
  */
 quests_open: number,
 /**
- * Population living in colonies.
+ * 居住在殖民地中的人口。
  */
 colonial_population: number, };
 
 /**
- * What `export_world` produced.
+ * `export_world` 产出了什么。
  *
- * The artifact itself is a directory; `directory` is where it landed and `content_hash` is
- * the manifest's binding digest, so a caller can log something it can later verify without
- * opening the artifact.
+ * 产物本身是一个目录；`directory` 是它落地的位置，`content_hash` 是
+ * 清单的绑定摘要，因此调用方可以记下一些之后无需
+ * 打开产物就能校验的东西。
  */
 export type ExportReport = {
 /**
- * Manifest schema version written (`1` today).
+ * 写入的清单 schema 版本（今天为 `1`）。
  */
 schema_version: number,
 /**
- * Export kind written (`"world"` for this slice).
+ * 写入的导出种类（本切片为 `"world"`）。
  */
 export_kind: string,
 /**
- * World identifier, 32 hex digits.
+ * 世界标识符，32 位十六进制数字。
  */
 world_id: string,
 /**
- * World tick the artifact was exported at, as a decimal string; never a wall clock.
+ * 产物导出时的世界 tick，以十进制字符串表示；绝不是墙钟。
  */
 exported_at_tick: string | null,
 /**
- * Absolute path of the written `.wcexport` directory.
+ * 写出的 `.wcexport` 目录的绝对路径。
  */
 directory: string,
 /**
@@ -1306,57 +1537,57 @@ directory: string,
  */
 content_hash: string,
 /**
- * `blake3` state hash of the exported world, 64 hex digits.
+ * 导出世界的 `blake3` 状态哈希，64 位十六进制数字。
  */
 state_hash: string,
 /**
- * Number of payload files written (`files[]` length).
+ * 写出的 payload 文件数（`files[]` 的长度）。
  */
 file_count: number,
 /**
- * Total payload bytes written, decimal string.
+ * 写出的 payload 总字节数，十进制字符串。
  */
 bytes_written: string,
 /**
- * Correlation id of the command that produced this report.
+ * 产生这份报告的命令的 correlation id。
  */
 correlation_id: string, };
 
 /**
- * One factionalist episode, as the UI shows it.
+ * 一次党争事件，按 UI 展示的形式。
  */
 export type FactionalismRow = {
 /**
- * The faction involved.
+ * 涉事的阵营。
  */
 faction: string,
 /**
- * That faction's name, when the world knows it.
+ * 该阵营的名字（当世界知晓时）。
  */
 faction_name: string | null,
 /**
- * Casualties it cost.
+ * 造成的伤亡人数。
  */
 casualties: number,
 /**
- * Day it happened.
+ * 事发之日。
  */
 day: number, };
 
 /**
- * One dynastic fall, as the UI shows it.
+ * 一次王朝倾覆，按 UI 展示的形式。
  */
 export type FallRow = {
 /**
- * The faction that fell.
+ * 倾覆的阵营。
  */
 faction: string,
 /**
- * Cause wire name.
+ * 原因 wire 名称。
  */
 cause: string,
 /**
- * Day it fell.
+ * 倾覆之日。
  */
 day: number, };
 
@@ -1430,6 +1661,10 @@ regions: Array<RegionRow>,
  * 全部 location，按 id 升序。
  */
 locations: Array<LocationRow>,
+/**
+ * 全部城市，按 id 升序。
+ */
+cities: Array<CityRow>,
 /**
  * 地图列数，等于 `max(region.x) + 1`；没有 region 时为 `0`。
  */
@@ -1548,6 +1783,43 @@ consumed_last_g: bigint,
 price: bigint, };
 
 /**
+ * 健康层投影。
+ */
+export type HealthView = {
+/**
+ * 免疫到期日还没到、且仍活着的人数。
+ */
+immune_count: number,
+/**
+ * 当前活跃病例总数（E+I）。
+ */
+active_cases: number,
+/**
+ * 其中潜伏期（E）人数。
+ */
+exposed: number,
+/**
+ * 其中传染期（I）人数。
+ */
+infectious: number,
+/**
+ * 每个地点的医疗容量与占用，按地点 id 升序。
+ */
+clinics: Array<ClinicRow>,
+/**
+ * 已经收口的疾病死亡数（`Disease(6)`）。
+ */
+disease_deaths: number,
+/**
+ * 已经收口的孕产妇死亡数（`Maternal(8)`）。
+ */
+maternal_deaths: number,
+/**
+ * 已经收口的婴儿死亡数（`Infant(9)`）。
+ */
+infant_deaths: number, };
+
+/**
  * 一个品种的畜群合计。
  */
 export type HerdBreedRow = {
@@ -1596,175 +1868,213 @@ entity_id: string,
 limit: number | null, };
 
 /**
- * What `import_world` installed.
+ * 出生户的只读摘要（R24）。
  *
- * `json_mismatch` is reported, never hidden: the snapshot is authoritative, so a stale or
- * hand-edited `world.json` is a fact the caller must be able to see (§4.1).
+ * 所有字段都由投影现场计算，不写回状态；同户成员优先取 `Society.households`
+ * 的成员表，没有实体的旧测试/诊断状态回退到 `BirthRecord.household_id` 分组，
+ * 户号 0 不参与。`member_count` 包含已死亡成员，`alive_count` 只统计
+ * `Being.alive=true` 的成员；没有存活成员时 `head_*` 与 `current_location_*`
+ * 都是 `None`，不伪造一个已死者当户主。
+ */
+export type HouseholdSummary = {
+/**
+ * 推定户主 id（同户存活成员中出生日最早者，平局取 being id 较小者）。
+ */
+head_id: string | null,
+/**
+ * 推定户主显示名；与 `head_id` 同时为 `None` 或同时有值。
+ */
+head_name: string | null,
+/**
+ * 推定户主整岁；户口成员都有出生台账，缺失时不猜。
+ */
+head_age_years: number | null,
+/**
+ * 同户出生成员总数，包含已死亡成员。
+ */
+member_count: number,
+/**
+ * 同户仍存活成员数。
+ */
+alive_count: number,
+/**
+ * 存活成员当前最常见的地点 id；平局取地点 id 较小者。不是住址。
+ */
+current_location_id: string | null,
+/**
+ * 存活成员当前最常见的地点名；读不到名字时退回 base32 原值。
+ */
+current_location_name: string | null, };
+
+/**
+ * `import_world` 装进去的东西。
+ *
+ * `json_mismatch` 会被报告出来，绝不隐藏：快照才是权威，所以一份过期或被
+ * 手工改过的 `world.json` 是调用方必须能看到的事实（§4.1）。
  */
 export type ImportReport = {
 /**
- * Manifest schema version read (`1` today).
+ * 读到的清单 schema 版本（今天为 `1`）。
  */
 schema_version: number,
 /**
- * Export kind read from the manifest.
+ * 从清单里读到的导出种类。
  */
 export_kind: string,
 /**
- * World identifier, 32 hex digits.
+ * 世界标识符，32 位十六进制数字。
  */
 world_id: string,
 /**
- * Tick of the imported world, decimal string.
+ * 导入的世界的 tick，十进制字符串。
  */
 tick: string,
 /**
- * Revision of the imported world, decimal string.
+ * 导入的世界的修订号，十进制字符串。
  */
 revision: string,
 /**
- * Snapshot schema version of the imported payload.
+ * 导入 payload 的快照 schema 版本。
  */
 snapshot_schema_version: number,
 /**
- * `blake3` state hash of the world as installed and reloaded from disk.
+ * 世界装好并从磁盘重新加载之后的 `blake3` 状态哈希。
  */
 state_hash: string,
 /**
- * True when `world.json` was absent, unparseable, or disagreed with the snapshot.
+ * `world.json` 缺失、无法解析或与快照不一致时为 true。
  */
 json_mismatch: boolean,
 /**
- * Number of payload files verified (`files[]` length).
+ * 校验过的 payload 文件数（`files[]` 的长度）。
  */
 file_count: number,
 /**
- * Total payload bytes verified, decimal string.
+ * 校验过的 payload 总字节数，十进制字符串。
  */
 bytes_imported: string,
 /**
- * Correlation id of the command that produced this report.
+ * 产生这份报告的命令的 correlation id。
  */
 correlation_id: string, };
 
 /**
- * Everything the industry layer has done, folded out of the fact log.
+ * industry 层做过的一切，从事实日志里折叠出来。
  */
 export type IndustryView = {
 /**
- * What the log held and what could be read of it.
+ * 日志持有什么，以及其中多少可读。
  */
 coverage: Coverage,
 /**
- * Workshops in foundation order.
+ * 工坊，按创立顺序。
  */
 workshops: Array<WorkshopRow>,
 /**
- * Whether the workshop ceiling is reached.
+ * 是否已达工坊上限。
  */
 workshops_full: boolean,
 /**
- * Inventions in filing order.
+ * 发明，按申报顺序。
  */
 inventions: Array<InventionRow>,
 /**
- * Whether the invention ceiling is reached.
+ * 是否已达发明上限。
  */
 inventions_full: boolean,
 /**
- * Mean invention efficiency in basis points, when anything was invented.
+ * 发明的平均效率，以 basis points 计，在有发明时给出。
  */
 mean_efficiency_bp: number | null,
 /**
- * Current power level wire name.
+ * 当前权力层级的 wire 名。
  */
 power_level: string,
 /**
- * Current power level wire code.
+ * 当前权力层级的 wire code。
  */
 power_level_code: number,
 /**
- * Whether every rung has been reached.
+ * 是否已达每一级。
  */
 power_complete: boolean,
 /**
- * The next rung's wire name, when one is left.
+ * 下一级的 wire 名，若还有剩余。
  */
 power_next: string | null,
 /**
- * Rungs reached so far, oldest first.
+ * 迄今达到的各层级，最旧的在前。
  */
 power_rungs: Array<PowerRungRow>, };
 
 /**
- * One invention, as the UI shows it.
+ * 一项发明，按 UI 展示的样子。
  */
 export type InventionRow = {
 /**
- * Decimal invention id assigned by the layer.
+ * 由该层分配的十进制发明 id。
  */
 invention_id: string,
 /**
- * Who filed it.
+ * 谁申报了它。
  */
 inventor: string,
 /**
- * That inventor's name, when the world knows it.
+ * 该发明者的名称，当世界知道它时。
  */
 inventor_name: string | null,
 /**
- * Invention kind wire name.
+ * 发明类别 wire 名。
  */
 kind: string,
 /**
- * The power level the invention belongs to.
+ * 该发明所属的权力层级。
  */
 level: string,
 /**
- * Efficiency in basis points, `2_000..=10_000`.
+ * 效率，以 basis points 计，`2_000..=10_000`。
  */
 efficiency_bp: number,
 /**
- * Day it was filed.
+ * 它被申报的那一天。
  */
 day: number, };
 
 export type JsonValue = number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null;
 
 /**
- * One event kind a read model folds, and how much of it survived.
+ * 读模型所折叠的一种事件类型，以及它有多少存活下来。
  */
 export type KindCoverage = {
 /**
- * The stable event kind, e.g. `industry.workshop_founded`.
+ * 稳定的事件类型，例如 `industry.workshop_founded`。
  */
 kind: string,
 /**
- * The retention class the kernel assigns this kind: `durable` or `derived`.
+ * 内核分配给该类型的 retention 类别：`durable` 或 `derived`。
  */
 retention: string,
 /**
- * Facts of this kind present in the log.
+ * 日志中存在的该类型事实数。
  */
 seen: number,
 /**
- * Facts of this kind whose payload the crate's decoder accepted.
+ * 该类型中 payload 被 crate 解码器接受的事实数。
  */
 decoded: number, };
 
 /**
- * The body of one [`WorldLayerViewDto`]: one layer's read model.
+ * 一个 [`WorldLayerViewDto`] 的主体：某一层级的读模型。
  *
- * The wire shape is the bare view object — no tag, no wrapper — exactly like
- * [`crate::projection::ProjectionRow`]: the envelope's `layer` selects the member, so a client
- * decodes the body with the layer it asked for. The Rust enum exists only so the six view
- * types share one field without a `serde_json::Value`.
+ * 线上形状是裸视图对象——无标签、无包装——与
+ * [`crate::projection::ProjectionRow`] 完全一样：信封的 `layer` 选定成员，
+ * 因此客户端用它请求时所用的层级来解码主体。Rust 枚举的存在，
+ * 只是为了让六个视图类型共享同一个字段，而无需 `serde_json::Value`。
  *
- * Every variant is boxed. The six views differ by an order of magnitude in size (politics
- * carries eighteen row vectors, stage three), so holding them inline would make every answer
- * as large as the largest one and every move of it a memcpy of that size. A `Box` is
- * transparent to both `serde` and `ts_rs`: the JSON, and the generated TypeScript, are the
- * same as they would be unboxed.
+ * 每个变体都装箱。六个视图的体量相差一个数量级（politics 携带十八个行向量，
+ * stage 三个），若内联持有，会让每个响应都和大者一样大，且每次移动它都是一次该尺寸的
+ * memcpy。`Box` 对 `serde` 与 `ts_rs` 都是透明的：其 JSON 以及生成的 TypeScript，
+ * 与未装箱时相同。
  */
 export type LayerView = PoliticsView | MilitaryView | ExplorationView | StageView | IndustryView | CultureView;
 
@@ -1907,26 +2217,34 @@ has_market: boolean,
 /**
  * 市场挂牌的 tick，十进制字符串；账本先于挂牌时为 `null`。
  */
-chartered_at: string | null, };
+chartered_at: string | null,
+/**
+ * 所属城市的 base32 id；没有城市时是 `null`（不是空串）。
+ */
+city: string | null,
+/**
+ * 所属城市的名字；没有城市时是 `null`。
+ */
+city_name: string | null, };
 
 /**
- * One mandate, as the UI shows it.
+ * 一次天命，按 UI 展示的形式。
  */
 export type MandateRow = {
 /**
- * The faction mandated.
+ * 获得天命的阵营。
  */
 faction: string,
 /**
- * Points granted.
+ * 授予的点数。
  */
 points: number,
 /**
- * Cause wire name.
+ * 原因 wire 名称。
  */
 cause: string,
 /**
- * Day it was granted.
+ * 授予之日。
  */
 day: number, };
 
@@ -1960,19 +2278,19 @@ chartered_at: string | null,
 goods: Array<GoodRow>, };
 
 /**
- * One marriage, as the UI shows it.
+ * 一桩联姻，按 UI 展示的形式。
  */
 export type MarriageRow = {
 /**
- * First side, in the layer's canonical pair order.
+ * 第一方，按本层规范的配对顺序排列。
  */
 first: string,
 /**
- * Second side.
+ * 第二方。
  */
 second: string,
 /**
- * Day it was made.
+ * 缔结之日。
  */
 day: number, };
 
@@ -2107,66 +2425,66 @@ total_vehicle_count: number,
 total_vehicle_load_g: bigint, };
 
 /**
- * Everything the military layer has done, folded out of the fact log.
+ * 军事层做过的一切，从事实日志中折叠而来。
  */
 export type MilitaryView = {
 /**
- * What the log held and what could be read of it.
+ * 日志里存了什么，以及能从中读出什么。
  */
 coverage: Coverage,
 /**
- * Declared wars, oldest first.
+ * 已宣战的战争，最早的在前。
  */
 wars: Array<WarRow>,
 /**
- * Fought battles, oldest first.
+ * 已发生的战斗，最早的在前。
  */
 battles: Array<BattleRow>,
 /**
- * Made peaces, oldest first.
+ * 已缔结的和约，最早的在前。
  */
 peaces: Array<PeaceRow>,
 /**
- * Promotions, oldest first.
+ * 晋升记录，最早的在前。
  */
 ranks: Array<RankRow>,
 /**
- * Promotion records folded.
+ * 折叠出的晋升记录条数。
  */
 promotions: number,
 /**
- * Distinct beings that currently hold a rank.
+ * 当前持有品级的不同 being 数量。
  *
- * [`RankLedger::count`] answers this, not the number of rows in `ranks`: a being promoted
- * twice is one ranked being and two promotions.
+ * 由 [`RankLedger::count`] 给出，而不是 `ranks` 中的行数：一个 being 被
+ * 晋升两次，算一个带品级的 being、两条晋升记录。
  */
 ranked_beings: number,
 /**
- * Sieges derived from the battles above.
+ * 由上方的战斗派生出的围城。
  */
 sieges: Array<SiegeRow>,
 /**
- * Sieges recorded.
+ * 记录的围城数。
  */
 siege_count: number,
 /**
- * Sieges the attacker took.
+ * 攻方攻下的围城数。
  */
 sieges_taken: number,
 /**
- * Sieges the defender held.
+ * 守方守住的围城数。
  */
 sieges_held: number,
 /**
- * Current equipment level, `0..=5`.
+ * 当前装备等级，`0..=5`。
  */
 equipment_level: number,
 /**
- * Bonus the equipment level grants, in basis points.
+ * 装备等级提供的加成，单位为基点。
  */
 equipment_bonus_bp: number,
 /**
- * Each faction's army strength, in faction id order.
+ * 每个派系的兵力，按派系 id 顺序。
  */
 armies: Array<ArmyRow>, };
 
@@ -2203,27 +2521,27 @@ contact_ok: boolean,
 blocked_by: string, };
 
 /**
- * One office held, as the UI shows it.
+ * 一个在任职位，按 UI 展示的形式。
  */
 export type OfficeRow = {
 /**
- * The office holder.
+ * 该职位的持有者。
  */
 being: string,
 /**
- * That being's name, when the world knows it.
+ * 该 being 的名字（当世界知晓时）。
  */
 being_name: string | null,
 /**
- * Grade, `1..=9`.
+ * 品级，`1..=9`。
  */
 grade: number,
 /**
- * How the office was entered, as a wire name.
+ * 以何种途径入仕，用 wire 名称表示。
  */
 path: string,
 /**
- * Day of appointment.
+ * 任命之日。
  */
 day: number, };
 
@@ -2249,238 +2567,235 @@ parcel_count: number,
 area_bp: bigint, };
 
 /**
- * One peace, as the UI shows it.
+ * 一份和约，按 UI 展示的样子。
  */
 export type PeaceRow = {
 /**
- * First side.
+ * 第一方。
  */
 first: string,
 /**
- * Second side.
+ * 第二方。
  */
 second: string,
 /**
- * Day peace was made.
+ * 议和当日。
  */
 day: number,
 /**
- * How many days it lasted.
+ * 持续了多少天。
  */
 days: number, };
 
 /**
- * Everything the politics layer has done, folded out of the fact log.
+ * 政治层所做的一切，从事实日志中折叠而来。
  */
 export type PoliticsView = {
 /**
- * What the log held and what could be read of it.
+ * 日志持有什么，以及能从中读出什么。
  */
 coverage: Coverage,
 /**
- * First day the flow-fact window covers.
+ * 流量事实窗口覆盖的第一天。
  */
 window_start_day: number,
 /**
- * Width of that window, in days.
+ * 该窗口的宽度，以天计。
  */
 window_days: number,
 /**
- * Offices currently held, in being id order.
+ * 当前在任的职位，按 being id 顺序。
  */
 offices: Array<OfficeRow>,
 /**
- * Removals, oldest first.
+ * 革职记录，最早的在前。
  */
 removals: Array<RemovalRow>,
 /**
- * Exams inside the window, oldest first.
+ * 窗口内的科举，最早的在前。
  */
 exams: Array<ExamRow>,
 /**
- * Reviews inside the window, oldest first.
+ * 窗口内的考课，最早的在前。
  */
 reviews: Array<ReviewRow>,
 /**
- * Corruption cases inside the window, oldest first.
+ * 窗口内的贪腐案件，最早的在前。
  */
 corruption: Array<CorruptionRow>,
 /**
- * Factionalist episodes inside the window, oldest first.
+ * 窗口内的党争事件，最早的在前。
  */
 factionalism: Array<FactionalismRow>,
 /**
- * Envoys sent inside the window, oldest first.
+ * 窗口内派出的使节，最早的在前。
  */
 envoys: Array<EnvoyRow>,
 /**
- * Envoy results inside the window, oldest first.
+ * 窗口内的使节结果，最早的在前。
  */
 envoy_outcomes: Array<EnvoyOutcomeRow>,
 /**
- * Marriages, oldest first.
+ * 联姻记录，最早的在前。
  */
 marriages: Array<MarriageRow>,
 /**
- * Treaties, oldest first.
+ * 条约记录，最早的在前。
  */
 treaties: Array<TreatyRow>,
 /**
- * The faction currently holding the dynasty, if any.
+ * 当前执掌王朝的阵营（若有）。
  */
 current_dynasty: string | null,
 /**
- * Current dynasty faction's name, when known.
+ * 当前王朝阵营的名字（当知晓时）。
  */
 current_dynasty_name: string | null,
 /**
- * Ascensions, oldest first.
+ * 登基记录，最早的在前。
  */
 ascensions: Array<AscensionRow>,
 /**
- * Dynastic turns, oldest first.
+ * 王朝轮替记录，最早的在前。
  */
 turns: Array<TurnRow>,
 /**
- * Mandates inside the window, oldest first.
+ * 窗口内的天命，最早的在前。
  */
 mandates: Array<MandateRow>,
 /**
- * Falls, oldest first.
+ * 倾覆记录，最早的在前。
  */
 falls: Array<FallRow>,
 /**
- * Successions, oldest first.
+ * 继承记录，最早的在前。
  */
 successions: Array<SuccessionRow>,
 /**
- * Civil wars, oldest first.
+ * 内战记录，最早的在前。
  */
 civil_wars: Array<CivilWarRow>,
 /**
- * Every faction's power score, in faction id order.
+ * 每个阵营的权力评分，按阵营 id 顺序。
  */
 standings: Array<StandingRow>,
 /**
- * Every faction pair's relation, in faction id order.
+ * 每一对阵营的关系，按阵营 id 顺序。
  */
 relations: Array<RelationRow>, };
 
 /**
- * One rung of the power ladder, as the UI shows it.
+ * 权力阶梯的一级，按 UI 展示的样子。
  */
 export type PowerRungRow = {
 /**
- * Level wire name, e.g. `early_steam`.
+ * 层级 wire 名，例如 `early_steam`。
  */
 level: string,
 /**
- * Level wire code, `1..=5`.
+ * 层级 wire code，`1..=5`。
  */
 level_code: number,
 /**
- * Day the level was reached.
+ * 达到该层级的那一天。
  */
 day: number, };
 
 /**
- * One page of a projection view at one revision (§5.3 rule 3).
+ * 某一 revision 下投影视图的一页（§5.3 规则 3）。
  *
- * The page is a snapshot: every row was read at [`ProjectionPage::revision`], and a
- * cursor only continues at that same revision.
+ * 该页是一个快照：每一行都在 [`ProjectionPage::revision`] 处读取，游标只在该同一 revision 处续读。
  */
 export type ProjectionPage = {
 /**
- * The world the rows belong to, 32-digit lowercase hex.
+ * 这些行所属的世界，32 位小写十六进制。
  */
 world_id: string,
 /**
- * The view name, exactly as requested (`world_overview` / `being_list` / `event_feed`).
+ * 视图名称，与请求完全一致（`world_overview` / `being_list` / `event_feed`）。
  */
 view: string,
 /**
- * The revision the rows were read at, as a decimal string (u64).
+ * 读取这些行时的 revision，为十进制字符串（u64）。
  *
- * Decimal string, not a JSON number: a JS `number` loses precision above 2^53.
+ * 十进制字符串而非 JSON 数字：JS 的 `number` 在 2^53 以上会丢失精度。
  */
 revision: string,
 /**
- * `true` only when a supplied cursor was invalidated by a newer revision.
+ * 仅当提供的游标被更新的 revision 作废时为 `true`。
  *
- * The caller must then discard the rows it has and use this page as a full first
- * page. A first page (no cursor) always has `reset: false` (rule 6).
+ * 调用方此后必须丢弃手上的行，并把本页当作完整的第一页。
+ * 第一页（无游标）的 `reset` 恒为 `false`（规则 6）。
  */
 reset: boolean,
 /**
- * The rows of this page, in the order §5.3 freezes for the view (rule 4).
+ * 本页的行，按 §5.3 为该视图冻结的顺序排列（规则 4）。
  *
- * `rows` is the only row carrier: a single-row view returns exactly one row here
- * instead of a separate `detail` field.
+ * `rows` 是唯一的行载体：单行视图在此返回恰好一行，
+ * 而非单独的 `detail` 字段。
  */
 rows: Array<ProjectionRow>,
 /**
- * Where to continue, or `null` when the view is exhausted (rule 5).
+ * 续读位置，视图耗尽时为 `null`（规则 5）。
  *
- * Opaque: send it back verbatim as [`ProjectionRequest::cursor`]. The field is a
- * plain `Option` without `skip_serializing_if`, so an absent cursor is `null`.
+ * 不透明：原样回传为 [`ProjectionRequest::cursor`]。该字段是普通
+ * `Option` 且无 `skip_serializing_if`，所以缺省游标即 `null`。
  */
 next_cursor: string | null,
 /**
- * Reserved for a future content fingerprint; always `null` in this batch (rule 10).
+ * 保留给将来的内容指纹；本批次恒为 `null`（规则 10）。
  */
 projection_hash: string | null, };
 
 /**
- * The request of `projection_query` (§5.3 rule 1).
+ * `projection_query` 的请求（§5.3 规则 1）。
  *
- * `cursor` and `limit` may be omitted or `null`: serde maps a missing `Option` field to
- * `None`, and the API layer applies the defaults documented on the fields.
+ * `cursor` 与 `limit` 可省略或为 `null`：serde 会把缺失的 `Option` 字段映射为
+ * `None`，而 API 层会套用字段上记录的默认值。
  */
 export type ProjectionRequest = {
 /**
- * The world to project, as its 32-digit lowercase hex id.
+ * 要投影的世界，32 位小写十六进制 id。
  *
- * Required. Missing or mismatched ids are `INVALID_ARGUMENT` — without it a page
- * could mix two worlds (rule 1).
+ * 必需。缺失或不匹配的 id 即 `INVALID_ARGUMENT`——没有它，一页可能混入两个世界（规则 1）。
  */
 world_id: string,
 /**
- * The view name, one of `world_overview`, `being_list`, `event_feed`.
+ * 视图名称，取 `world_overview`、`being_list`、`event_feed` 之一。
  *
- * Validated in the API layer (see [`ProjectionView::parse`]).
+ * 在 API 层校验（见 [`ProjectionView::parse`]）。
  */
 view: string,
 /**
- * Opaque continuation token from a previous `next_cursor`, verbatim.
+ * 上一次 `next_cursor` 的不透明续读令牌，原样使用。
  *
- * `null` asks for the first page. A cursor from an older revision is
- * `STALE_REVISION`; a malformed one is `INVALID_ARGUMENT`.
+ * `null` 表示请求第一页。来自旧 revision 的游标是 `STALE_REVISION`；
+ * 格式错误的游标是 `INVALID_ARGUMENT`。
  */
 cursor: string | null,
 /**
- * Requested page size; defaults to [`DEFAULT_LIMIT`], maximum [`MAX_LIMIT`].
+ * 请求的页面大小；缺省为 [`DEFAULT_LIMIT`]，上限 [`MAX_LIMIT`]。
  *
- * `0` and values above [`MAX_LIMIT`] are `INVALID_ARGUMENT` (rule 2): a silently
- * truncated page would make the UI believe it had seen everything.
+ * `0` 以及大于 [`MAX_LIMIT`] 的值是 `INVALID_ARGUMENT`（规则 2）：静默截断的一页
+ * 会让 UI 误以为已看到全部。
  */
 limit: number | null, };
 
 /**
- * One row of a [`ProjectionPage`] (§5.3's row table).
+ * [`ProjectionPage`] 的一行（§5.3 的行表）。
  *
- * The wire shape is the bare row object — no tag, no wrapper: the page's
- * [`ProjectionPage::view`] selects the row type, and a client must decode rows with the
- * view it asked for. The Rust enum exists so the three row types share one `rows`
- * vector without a `serde_json::Value`.
+ * 线缆形状就是裸行对象——无标签、无包装：页面的
+ * [`ProjectionPage::view`] 决定行类型，客户端必须用它请求的视图来解码行。
+ * 该 Rust 枚举的存在，是为了让三种行类型共用一个 `rows`
+ * 向量而不必借助 `serde_json::Value`。
  */
 export type ProjectionRow = WorldOverviewRow | BeingRow | EventRow;
 
 /**
- * The three views the world page can page through (§5.3's closed table).
+ * 世界页面可以翻页的三种视图（§5.3 的封闭表）。
  *
- * The request carries `view` as a [`String`] so an unknown name is a stable
- * `INVALID_ARGUMENT` naming the legal set, not a serde parse failure. This enum is the
- * parsed form and the single place the wire names are defined.
+ * 请求以 [`String`] 携带 `view`，这样未知名称会得到稳定命名的合法集合的
+ * `INVALID_ARGUMENT`，而非 serde 解析失败。本枚举是解析后的形式，也是线缆名称的唯一定义处。
  */
 export type ProjectionView = "world_overview" | "being_list" | "event_feed";
 
@@ -2524,93 +2839,93 @@ money: bigint,
 alive: boolean, };
 
 /**
- * A quest's closure, when it closed.
+ * 一个任务的结案，在其结案时。
  */
 export type QuestCloseRow = {
 /**
- * Who closed it.
+ * 谁将其结案。
  */
 closer: string,
 /**
- * That closer's name, when the world knows it.
+ * 那位结案者的名称，世界已知时给出。
  */
 closer_name: string | null,
 /**
- * Outcome wire name.
+ * 结果网络名。
  */
 outcome: string,
 /**
- * Whether that outcome pays out.
+ * 该结果是否有回报。
  */
 pays: boolean,
 /**
- * Day it closed.
+ * 结案的日子。
  */
 day: number, };
 
 /**
- * One quest, as the UI shows it, with its closure if it has one.
+ * 一个任务，按 UI 展示的样子，若有结案则附带其结案。
  */
 export type QuestRow = {
 /**
- * Decimal quest id assigned by the layer.
+ * 十进制任务 id，由该层分配。
  */
 quest_id: string,
 /**
- * Who posted it.
+ * 谁发布了它。
  */
 poster: string,
 /**
- * That poster's name, when the world knows it.
+ * 那位发布者的名称，世界已知时给出。
  */
 poster_name: string | null,
 /**
- * Who it is aimed at, when it names someone.
+ * 它针对的对象，指名某人时给出。
  */
 target: string | null,
 /**
- * Reward in the layer's own units.
+ * 以该层自身单位计的报酬。
  */
 reward: number,
 /**
- * Quest kind wire name.
+ * 任务类型网络名。
  */
 kind: string,
 /**
- * Day it was posted.
+ * 被发布的日子。
  */
 day: number,
 /**
- * Its closure, when it closed.
+ * 它的结案，在其结案时。
  */
 closed: QuestCloseRow | null, };
 
 /**
- * One promotion, as the UI shows it.
+ * 一次晋升，按 UI 展示的样子。
  */
 export type RankRow = {
 /**
- * The promoted being.
+ * 被晋升的 being。
  */
 being: string,
 /**
- * That being's name, when the world knows it.
+ * 该 being 的名称，世界知晓时给出。
  */
 being_name: string | null,
 /**
- * Rung reached, `1..=6`.
+ * 达到的品级，`1..=6`。
  */
 rung: number,
 /**
- * That rung's name, e.g. `百夫长`.
+ * 该品级的名称，例如 `百夫长`。
  */
 rung_name: string,
 /**
- * Day of promotion.
+ * 晋升当日。
  */
 day: number,
 /**
- * Cause wire name.
+ * 起因的 wire 名称。
  */
 cause: string, };
 
@@ -2741,149 +3056,247 @@ location_count: number,
 alive_beings: number, };
 
 /**
- * One pair's diplomatic relation.
+ * 一对阵营的外交关系。
  */
 export type RelationRow = {
 /**
- * First side, in the layer's canonical pair order.
+ * 第一方，按本层规范的配对顺序排列。
  */
 first: string,
 /**
- * Second side.
+ * 第二方。
  */
 second: string,
 /**
- * Relation points, negative for hostility.
+ * 关系点数，为负表示敌对。
  */
 points: number,
 /**
- * A label derived from the crate's own predicates: `alliance_ready`, `friendly`,
- * `hostile` or `neutral`.
+ * 由本 crate 自身谓词导出的标签：`alliance_ready`、`friendly`、
+ * `hostile` 或 `neutral`。
  */
 standing: string, };
 
 /**
- * One removal, as the UI shows it.
+ * 一次革职，按 UI 展示的形式。
  */
 export type RemovalRow = {
 /**
- * The official removed.
+ * 被革职的官员。
  */
 being: string,
 /**
- * That being's name, when the world knows it.
+ * 该 being 的名字（当世界知晓时）。
  */
 being_name: string | null,
 /**
- * Cause wire name.
+ * 原因 wire 名称。
  */
 cause: string,
 /**
- * Day of removal.
+ * 革职之日。
  */
 day: number, };
 
 /**
- * One review, as the UI shows it.
+ * 一次考课，按 UI 展示的形式。
  */
 export type ReviewRow = {
 /**
- * The official reviewed.
+ * 被考课的官员。
  */
 being: string,
 /**
- * That official's name, when the world knows it.
+ * 该官员的名字（当世界知晓时）。
  */
 being_name: string | null,
 /**
- * Grade before the review.
+ * 考课前的品级。
  */
 before: number,
 /**
- * Grade after the review.
+ * 考课后的品级。
  */
 after: number,
 /**
- * Whether the grade did not move.
+ * 品级是否未发生变动。
  */
 unchanged: boolean,
 /**
- * Day of review.
+ * 考课之日。
  */
 day: number, };
 
 /**
- * One charted route, as the UI shows it.
+ * 一条已测绘的路线，按 UI 展示的样子。
  */
 export type RouteRow = {
 /**
- * Decimal route id assigned by the layer.
+ * 十进制路线 id，由该层分配。
  */
 route_id: string,
 /**
- * One end.
+ * 一端。
  */
 from: string,
 /**
- * That end's name, when the world knows it.
+ * 那一端的名称，世界已知时给出。
  */
 from_name: string | null,
 /**
- * The other end.
+ * 另一端。
  */
 to: string,
 /**
- * That end's name, when the world knows it.
+ * 那一端的名称，世界已知时给出。
  */
 to_name: string | null,
 /**
- * Safety rung, `0..=5`.
+ * 安全等级，`0..=5`。
  */
 safety: number,
 /**
- * Route kind wire name.
+ * 路线类型网络名。
  */
 kind: string,
 /**
- * Day it was charted.
+ * 被测绘的日子。
  */
 day: number, };
 
 /**
- * One siege, as the UI shows it.
+ * 一场围城，按 UI 展示的样子。
  */
 export type SiegeRow = {
 /**
- * First side, in the layer's canonical pair order.
+ * 第一方，按本层的规范配对顺序。
  */
 first: string,
 /**
- * Second side.
+ * 第二方。
  */
 second: string,
 /**
- * Day it was fought.
+ * 交战当日。
  */
 day: number,
 /**
- * Outcome wire name.
+ * 结果的 wire 名称。
  */
 outcome: string,
 /**
- * Attacker strength.
+ * 攻方兵力。
  */
 attacker: number,
 /**
- * Defender strength.
+ * 守方兵力。
  */
 defender: number,
 /**
- * Casualties, `0..=8`.
+ * 伤亡数，`0..=8`。
  */
 casualties: number, };
 
 /**
- * 一个物种：id、名字、营养级、当前生物量。
+ * 此刻的月相。
+ */
+export type SkyMoonRow = {
+/**
+ * 月龄，千分之一日（`0..=29531`）。
+ */
+age_days_milli: number,
+/**
+ * 相位，千分比：`0` 朔、`500` 望、`1000` 回到朔。
+ */
+fraction_permille: number,
+/**
+ * 照亮比例，千分比。
+ */
+illumination_permille: number,
+/**
+ * 八分法月相名。
+ */
+name: string, };
+
+/**
+ * 此刻所处节气，以及两侧交节的距离。
+ */
+export type SkyTermRow = {
+/**
+ * 节气序号，`0..24`，`0` = 春分。
+ */
+index: number,
+/**
+ * 节气名。
+ */
+name: string,
+/**
+ * 该节气对应太阳黄经，度（`0`、`15`、…、`345`）。
+ */
+lambda_deg: number,
+/**
+ * 距上次交节过去了多少分钟（向下取整）。
+ */
+entered_minutes_ago: number,
+/**
+ * 距下次交节还有多少分钟（向上取整到分钟边界）。
+ */
+minutes_to_next: number,
+/**
+ * 下次交节对应的太阳黄经，度。
+ */
+next_lambda_deg: number, };
+
+/**
+ * 一屏天空的读模型。
+ *
+ * 信封与其他单对象读模型一样带 `world_id` / `tick` / `revision` 三件套，让面板能判断
+ * 手上这份数据是不是同一 tick、同一次提交。
+ */
+export type SkyViewDto = {
+/**
+ * 世界 id 的 base32。
+ */
+world_id: string,
+/**
+ * 当前 tick，十进制字符串（u64 会越过 2^53，不解析成 number）。
+ */
+tick: string,
+/**
+ * 当前的 `meta.revision`，十进制字符串。
+ */
+revision: string,
+/**
+ * 当地公历时刻 `YYYY-MM-DD HH:MM:SS`。
+ */
+civil_time: string,
+/**
+ * 当地公历日期 `YYYY-MM-DD`。
+ */
+civil_date: string,
+/**
+ * ISO 星期（`1` = 周一 … `7` = 周日）；日期非法时为 `null`。
+ */
+civil_weekday: number | null,
+/**
+ * 当地时区偏移，分钟（东正西负）。
+ */
+tz_minutes: number,
+/**
+ * 此刻所处的节气。
+ */
+solar_term: SkyTermRow,
+/**
+ * 此刻的月相。
+ */
+moon: SkyMoonRow | null,
+/**
+ * 全部城市的日照行，按 id 升序。
+ */
+cities: Array<CitySkyRow>, };
+
+/**
+ * 一个物种：id、名字、营养级、当前生物量，以及三龄级细分。
  */
 export type SpeciesRow = {
 /**
@@ -2901,67 +3314,79 @@ trophic_code: number,
 /**
  * 该物种当前生物量，单位克；生物量表里没有它时是 `0`。
  */
-biomass_g: bigint, };
+biomass_g: bigint,
+/**
+ * 幼体生物量，单位克（R49）；没有登记细分时是 `0`。
+ */
+juvenile_g: bigint,
+/**
+ * 成体生物量，单位克（R49）；没有登记细分时等于 [`SpeciesRow::biomass_g`]。
+ */
+adult_g: bigint,
+/**
+ * 老体生物量，单位克（R49）；没有登记细分时是 `0`。
+ */
+elder_g: bigint, };
 
 /**
- * Everything the stage layer has staged, folded out of the fact log.
+ * stage 层所上演的全部内容，从事实日志中折出。
  */
 export type StageView = {
 /**
- * What the log held and what could be read of it.
+ * 日志持有什么，以及其中可读到什么。
  */
 coverage: Coverage,
 /**
- * The day this view was folded for.
+ * 本视图所折的日期。
  */
 day: number,
 /**
- * Ambiance facts inside the window, oldest first.
+ * 窗口之内的 ambiance 事实，最旧的在前。
  */
 ambiance: Array<AmbianceRow>,
 /**
- * Ambiance facts still covering the folded day.
+ * 仍覆盖所折日期的 ambiance 事实。
  */
 ambiance_active: number,
 /**
- * Fate anchors inside the window, oldest first.
+ * 窗口之内的命运锚点，最旧的在前。
  */
 anchors: Array<AnchorRow>,
 /**
- * Anchors due on the folded day and still open.
+ * 在所折日期到期且仍开放的那些 anchor。
  */
 anchors_fireable: number,
 /**
- * Anchors whose grace ran out on the folded day.
+ * 在所折日期上宽限期用完的那些 anchor。
  */
 anchors_lapsed: number,
 /**
- * How many days of ambiance facts this view keeps.
+ * 本视图保留多少天的 ambiance 事实。
  *
- * The ledger drops anything older before it is shown, so `coverage.facts_matched` can
- * legitimately exceed the number of rows below. This field says by how much, instead of
- * leaving the caller to guess why the log and the view disagree.
+ * 这本账在展示之前会丢掉更旧的内容，所以 `coverage.facts_matched` 完全
+ * 可能超过下面行数。本字段说明超出多少，而不是
+ * 让调用方去猜日志与视图为何不一致。
  */
 ambiance_window_days: number,
 /**
- * How many days of fate anchors this view keeps, with the same caveat.
+ * 本视图保留多少天的命运锚点，同样有上述注意事项。
  */
 anchor_window_days: number, };
 
 /**
- * One faction's political standing.
+ * 一个阵营的政治地位。
  */
 export type StandingRow = {
 /**
- * The faction.
+ * 该阵营。
  */
 faction: string,
 /**
- * That faction's name, when the world knows it.
+ * 该阵营的名字（当世界知晓时）。
  */
 faction_name: string | null,
 /**
- * Power score, `0..=100`.
+ * 权力评分，`0..=100`。
  */
 power_score: number, };
 
@@ -3008,19 +3433,19 @@ built_count: number,
 building_count: number, };
 
 /**
- * One succession, as the UI shows it.
+ * 一次继承，按 UI 展示的形式。
  */
 export type SuccessionRow = {
 /**
- * The faction handing over.
+ * 移交的阵营。
  */
 from: string,
 /**
- * The faction taking over.
+ * 接掌的阵营。
  */
 to: string,
 /**
- * Day of succession.
+ * 继承之日。
  */
 day: number, };
 
@@ -3038,23 +3463,23 @@ tech: string,
 ordinal: number, };
 
 /**
- * One treaty act, as the UI shows it.
+ * 一起条约行为，按 UI 展示的形式。
  */
 export type TreatyRow = {
 /**
- * First side, in the layer's canonical pair order.
+ * 第一方，按本层规范的配对顺序排列。
  */
 first: string,
 /**
- * Second side.
+ * 第二方。
  */
 second: string,
 /**
- * Action wire name.
+ * 动作 wire 名称。
  */
 action: string,
 /**
- * Day it was signed.
+ * 签署之日。
  */
 day: number, };
 
@@ -3076,31 +3501,31 @@ species: number,
 biomass_g: bigint, };
 
 /**
- * One dynastic turn, as the UI shows it.
+ * 一次王朝轮替，按 UI 展示的形式。
  */
 export type TurnRow = {
 /**
- * The faction turning.
+ * 发生轮替的阵营。
  */
 faction: string,
 /**
- * That faction's name, when the world knows it.
+ * 该阵营的名字（当世界知晓时）。
  */
 faction_name: string | null,
 /**
- * Phase before, as a wire name.
+ * 之前的阶段，用 wire 名称表示。
  */
 from: string,
 /**
- * Phase after, as a wire name.
+ * 之后的阶段，用 wire 名称表示。
  */
 to: string,
 /**
- * Power at the turn.
+ * 轮替时的权力值。
  */
 power: number,
 /**
- * Day of the turn.
+ * 轮替之日。
  */
 day: number, };
 
@@ -3134,10 +3559,10 @@ load_g: bigint,
 average_condition_bp: number, };
 
 /**
- * Which execution mode the caller asked for.
+ * 调用方要求的是哪种执行模式。
  *
- * Kept as a Rust enum (not a bool) because the UI and the headless runner need
- * different capability sets, and adding a third mode must not break the wire type.
+ * 保留为 Rust 枚举（而不是 bool），因为 UI 与无头 runner 需要
+ * 不同的能力集合，而加第三种模式又不得破坏线上类型。
  */
 export type ViewMode = "studio" | "headless";
 
@@ -3158,31 +3583,31 @@ export const VIEW_MODES = [
 ] as const;
 
 /**
- * One declared war, as the UI shows it.
+ * 一场宣战，按 UI 展示的样子。
  */
 export type WarRow = {
 /**
- * First side, in the layer's canonical pair order.
+ * 第一方，按本层的规范配对顺序。
  */
 first: string,
 /**
- * That side's name, when the world knows it.
+ * 该方的名称，世界知晓时给出。
  */
 first_name: string | null,
 /**
- * Second side.
+ * 第二方。
  */
 second: string,
 /**
- * That side's name, when the world knows it.
+ * 该方的名称，世界知晓时给出。
  */
 second_name: string | null,
 /**
- * Cause wire name.
+ * 起因的 wire 名称。
  */
 cause: string,
 /**
- * Day war was declared.
+ * 宣战当日。
  */
 day: number, };
 
@@ -3228,120 +3653,120 @@ day: number,
 live: boolean, };
 
 /**
- * One workshop, as the UI shows it.
+ * 一个工坊，按 UI 展示的样子。
  */
 export type WorkshopRow = {
 /**
- * Decimal workshop id assigned by the layer.
+ * 由该层分配的十进制工坊 id。
  */
 workshop_id: string,
 /**
- * Where it stands.
+ * 它所在之处。
  */
 location: string,
 /**
- * That location's name, when the world knows it.
+ * 该地点的名称，当世界知道它时。
  */
 location_name: string | null,
 /**
- * Who founded it.
+ * 谁创立了它。
  */
 founder: string,
 /**
- * That founder's name, when the world knows it.
+ * 该创立者的名称，当世界知道它时。
  */
 founder_name: string | null,
 /**
- * Scale wire name, e.g. `artisan`.
+ * 尺度 wire 名，例如 `artisan`。
  */
 scale: string,
 /**
- * Scale wire code, `1..=5`.
+ * 尺度 wire code，`1..=5`。
  */
 scale_code: number,
 /**
- * How many hands the workshop employs at this scale.
+ * 该尺度下工坊雇多少人手。
  */
 workforce: number,
 /**
- * Speciality wire name.
+ * 专长 wire 名。
  */
 specialty: string,
 /**
- * Day it was founded.
+ * 它被创立的那一天。
  */
 day: number, };
 
 /**
- * One layer's read model at one tick: the answer of `world_layer_view`.
+ * 某一层级在某一 tick 的读模型：即 `world_layer_view` 的答案。
  *
- * The envelope is identical for all six layers; only [`WorldLayerViewDto::view`] differs.
- * Nothing here is a snapshot of the world's own types: `WorldState`, the ledgers and the event
- * log stay on the world thread, and this DTO is what crosses to a caller.
+ * 六个层级的信封完全相同；只有 [`WorldLayerViewDto::view`] 不同。
+ * 这里没有任何内容是针对世界自身类型的快照：`WorldState`、账本与事件日志
+ * 都留在世界线程上，真正跨到调用方的是这个 DTO。
  */
 export type WorldLayerViewDto = {
 /**
- * The layer this body belongs to, exactly as requested: `politics`, `military`,
- * `exploration`, `stage`, `industry` or `culture`.
+ * 该主体所属的层级，与请求完全一致：`politics`、`military`、
+ * `exploration`、`stage`、`industry` 或 `culture`。
  */
 layer: string,
 /**
- * The world the read model was folded from, 32-digit lowercase hex.
+ * 读模型折叠自的世界，32 位小写十六进制。
  */
 world_id: string,
 /**
- * The tick the fold ran at, as a decimal string (u64).
+ * 折叠所运行的 tick，以十进制字符串（u64）表示。
  *
- * Decimal string, not a JSON number: a JS `number` loses precision above 2^53.
+ * 用十进制字符串而非 JSON 数字：JS 的 `number` 在超过 2^53 时会丢失精度。
  */
 tick: string,
 /**
- * What the fact log held for this layer's kinds when the fold ran.
+ * 折叠运行时事实日志为这层级各类别所持有的内容。
  *
- * The same value as the body's own `coverage` field, hoisted so a client can ask "is this
- * view complete?" without knowing which member of [`LayerView`] it received. See
- * [`Coverage::verdict`] for the five states and what each one means.
+ * 与主体自身的 `coverage` 字段是同一个值，被提升到此处，使客户端无需知道
+ * 收到的是 [`LayerView`] 的哪个成员就能问“此视图完整吗？”。五种状态及各自含义
+ * 参见 [`Coverage::verdict`]。
  */
 coverage: Coverage,
 /**
- * The layer's own read model.
+ * 该层级自身的读模型。
  */
 view: LayerView, };
 
 /**
- * The single `world_overview` row (§5.3).
+ * 唯一的 `world_overview` 行（§5.3）。
  */
 export type WorldOverviewRow = {
 /**
- * The world id, 32-digit lowercase hex.
+ * 世界 id，32 位小写十六进制。
  */
 world_id: string,
 /**
- * Display name of the world.
+ * 世界的显示名。
  */
 name: string,
 /**
- * Current tick as a decimal string (u64).
+ * 当前 tick，为十进制字符串（u64）。
  */
 tick: string,
 /**
- * Current revision as a decimal string (u64).
+ * 当前 revision，为十进制字符串（u64）。
  */
 revision: string,
 /**
- * Number of beings in the world, alive or dead.
+ * 世界中 being 的数量，含已故。
  */
 being_count: number,
 /**
- * Number of beings still alive.
+ * 仍存活的 being 数量。
  */
 alive_count: number,
 /**
- * Number of locations known to the world.
+ * 世界已知地点的数量。
  */
 location_count: number,
 /**
- * The current tick projected onto the world clock.
+ * 当前 tick 投影到世界时钟上的结果。
  */
 calendar: CalendarFields, };
 
@@ -3382,22 +3807,22 @@ revision: string,
 view: StateView, };
 
 /**
- * One world listed by [`list_worlds`] (§5.3 rule 11).
+ * [`list_worlds`] 列出的一个世界（§5.3 规则 11）。
  */
 export type WorldSummary = {
 /**
- * The world id, 32-digit lowercase hex.
+ * 世界 id，32 位小写十六进制。
  */
 world_id: string,
 /**
- * Display name of the world.
+ * 世界的显示名。
  */
 name: string,
 /**
- * Current tick as a decimal string (u64).
+ * 当前 tick，为十进制字符串（u64）。
  */
 tick: string,
 /**
- * Current revision as a decimal string (u64).
+ * 当前 revision，为十进制字符串（u64）。
  */
 revision: string, };

@@ -1,340 +1,345 @@
-//! The content data pack, as typed Rust.
+//! 内容数据包，以 Rust 强类型表示。
 //!
-//! Every struct here mirrors one JSON document under `assets/content/` and is
-//! parsed with `deny_unknown_fields`: a typo in content is a hard error at load
-//! time rather than a silently ignored key. Fields keep the JSON's own units
-//! (`_bp` basis points, `_centi_c` hundredths of a degree Celsius); conversion to
-//! the generator's fixed-point quantum happens in `world-gen`, not here, so this
-//! crate stays a pure data layer with no arithmetic of its own.
+//! 这里的每个结构体都对应 `assets/content/` 下的一份 JSON 文档，并以 `deny_unknown_fields` 解析：
+//! 内容里写错一个键，载入时就是硬错误，而不是被悄悄忽略。字段沿用 JSON 自己的单位
+//!（`_bp` 是基点、`_centi_c` 是百分之一摄氏度）；换算到生成器的定点量化发生在 `world-gen`，
+//! 不在本 crate，因此这里保持为纯数据层，自身不做任何算术。
 //!
-//! Nothing in this module decides a rule. If a threshold looks like a magic number,
-//! it belongs in `assets/content/rules/*.json` and this file only carries it.
+//! 本模块不决定任何规则。某个阈值如果看起来像魔数，它就该待在 `assets/content/rules/*.json`，
+//! 本文件只负责承载。
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-/// `assets/content/manifest.json`: the single entry point of the pack.
+/// `assets/content/manifest.json`：整个内容包的唯一入口。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
-    /// Version of the pack as a whole; every document carries the same value.
+    /// 整个内容包的版本号；每份文档都携带同一个值。
     pub dataset_version: u32,
-    /// Hash over the listed files, using [`Manifest::hash_scope`].
+    /// 内容包的格式版本（R50）。
+    ///
+    /// 缺省读作 1：R50 之前的包没有这一项，它们就是格式 1。格式 2 起包里显式写
+    /// `"format_version": 2` 并带 [`Manifest::capabilities`]。
+    ///
+    /// 这一项与 `dataset_version` 是两件事：前者是「manifest 与目录结构的格式」，
+    /// 后者是「这些文档的字段集合」。前者由 `app-api` 的迁移链升级，后者由内核拒绝。
+    #[serde(default)]
+    pub format_version: Option<u32>,
+    /// 这个包被允许声明哪几类数据（R50）。
+    ///
+    /// 缺省读作「两项都授予」：旧包没有能力清单，按 v1 的语义它们本来就能改规则。
+    /// 能力是**声明**不是授权——它不授予代码执行、文件或网络访问，本仓没有 mod 代码执行。
+    #[serde(default)]
+    pub capabilities: Option<Vec<String>>,
+    /// 对清单所列文件取的哈希，口径见 [`Manifest::hash_scope`]。
     pub content_hash: String,
-    /// What `content_hash` covers (`"listed_files"`).
+    /// `content_hash` 覆盖的范围（`"listed_files"`）。
     pub hash_scope: String,
-    /// Sum of [`ManifestFile::bytes`].
+    /// 全部 [`ManifestFile::bytes`] 之和。
     pub total_bytes: u64,
-    /// Path of the JSON Schema document, relative to the pack root.
+    /// JSON Schema 文档的路径，相对于内容包根目录。
     pub schema_path: String,
-    /// Every data file in the pack, with the hash a loader must verify.
+    /// 内容包里的每个数据文件，以及载入方必须校验的哈希。
     pub files: Vec<ManifestFile>,
-    /// How the documents are written, so a regeneration reproduces the bytes.
+    /// 文档的书写约定，使重新生成能复现出同样的字节。
     pub format: ManifestFormat,
-    /// What to do when a document fails to load.
+    /// 某份文档载入失败时怎么办。
     pub fallback: ManifestFallback,
 }
 
-/// `Manifest::format`: the on-disk conventions content is authored with.
+/// `Manifest::format`：内容作者书写内容时遵循的落盘约定。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ManifestFormat {
-    /// Whether files may start with a byte-order mark (they may not).
+    /// 文件是否允许以字节序标记开头（不允许）。
     pub bom: bool,
-    /// Text encoding (`"utf-8"`).
+    /// 文本编码（`"utf-8"`）。
     pub encoding: String,
-    /// Spaces per indent level.
+    /// 每级缩进的空格数。
     pub indent: u8,
-    /// Key ordering (`"sorted"`).
+    /// 键的排序方式（`"sorted"`）。
     pub key_order: String,
-    /// Line endings (`"lf"`).
+    /// 换行符（`"lf"`）。
     pub line_endings: String,
 }
 
-/// `Manifest::fallback`: what a missing or broken document means.
+/// `Manifest::fallback`：文档缺失或损坏意味着什么。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ManifestFallback {
-    /// Version of the built-in minimal dataset a fallback would use.
+    /// 兜底所用内置最小数据集的版本。
     pub builtin_minimal_dataset_version: u32,
-    /// Name of the flag a world records when it was generated from a fallback.
+    /// 世界由兜底数据生成时记录的标志位名称。
     pub flag_key: String,
-    /// Behaviour on a missing file (`"warn_and_fallback"` or `"reject"`).
+    /// 文件缺失时的行为（`"warn_and_fallback"` 或 `"reject"`）。
     pub on_missing_file: String,
 }
 
-/// One entry of [`Manifest::files`].
+/// [`Manifest::files`] 的一项。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ManifestFile {
-    /// Path relative to the pack root, `/`-separated.
+    /// 相对于内容包根目录的路径，用 `/` 分隔。
     pub path: String,
-    /// Lowercase hex SHA-256 of the file's bytes.
+    /// 文件字节的小写十六进制 SHA-256。
     pub sha256: String,
-    /// Byte length of the file.
+    /// 文件的字节长度。
     pub bytes: u64,
 }
 
-/// `assets/content/templates/world.json`: the archetype presets.
+/// `assets/content/templates/world.json`：原型预设。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorldTemplates {
-    /// Version of the pack as a whole.
+    /// 整个内容包的版本号。
     pub dataset_version: u32,
-    /// The eleven archetypes, in file order.
+    /// 十一个原型，按文件顺序。
     pub archetypes: Vec<ArchetypeTemplate>,
 }
 
-/// One archetype: what the generator should bias towards when it is chosen.
+/// 一个原型：它被选中时，生成器应当偏向什么。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ArchetypeTemplate {
-    /// Stable machine id, equal to the generator's `Archetype::as_str()`.
+    /// 稳定的机器标识，等于生成器的 `Archetype::as_str()`。
     pub archetype: String,
-    /// Display name in Chinese, as authored in content.
+    /// 中文显示名，按内容中的写法。
     pub name_zh: String,
-    /// Resource abundance in basis points (`10000` = the default of `2.0`).
+    /// 资源丰度，单位基点（`10000` 即默认的 `2.0`）。
     pub resource_abundance_bp: i32,
-    /// Climate bias handed to L3.
+    /// 交给 L3 的气候偏好。
     pub climate_bias: ClimateBias,
-    /// Meta-physics bias handed to L0.
+    /// 交给 L0 的元物理偏好。
     pub meta_physics: MetaPhysicsTemplate,
-    /// Integer closed ranges the generator jitters the base values in
-    /// `meta_physics` by, keyed by the snake_case field name.
+    /// 生成器对 `meta_physics` 中的基准值做抖动所用的整数闭区间，
+    /// 以字段名的 snake_case 写法为键。
     ///
-    /// Absent means the archetype's `meta_physics` values are used verbatim: a
-    /// world of this archetype has no per-world physical variance. That is a
-    /// deliberate distinction from an empty map, so this is `Option`, not `default`.
+    /// 缺省表示原样使用原型自身的 `meta_physics` 取值：该原型的世界没有逐世界的物理差异。
+    /// 这与空映射是刻意区分的两种情形，所以这里用 `Option`，而不是 `default`。
     pub meta_physics_ranges: Option<BTreeMap<String, NumericRange>>,
-    /// Recipe defaults handed to the recipe resolver.
+    /// 交给配方解析器的配方默认值。
     pub preset: PresetTemplate,
 }
 
-/// `ArchetypeTemplate::climate_bias`: the knobs L3 starts from.
+/// `ArchetypeTemplate::climate_bias`：L3 起步时的那几个旋钮。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ClimateBias {
-    /// Aridity in basis points; `3000` = `0.30`.
+    /// 干旱度，单位基点；`3000` 即 `0.30`。
     pub aridity_bp: i32,
-    /// Baseline surface temperature in hundredths of a degree Celsius.
+    /// 地表基准温度，单位百分之一摄氏度。
     pub base_temp_centi_c: i32,
-    /// Target forest cover in basis points.
+    /// 目标森林覆盖率，单位基点。
     pub forest_cover_bp: i32,
-    /// How the hydrosphere is skewed.
+    /// 水圈的偏斜方式。
     pub hydrosphere: Hydrosphere,
-    /// Target ice cover in basis points.
+    /// 目标冰盖覆盖率，单位基点。
     pub ice_cover_bp: i32,
-    /// How strong the seasons are, in basis points.
+    /// 季节强度，单位基点。
     pub seasonality_bp: i32,
 }
 
-/// How a world's water is distributed.
+/// 一个世界的水如何分布。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Hydrosphere {
-    /// Land and ocean roughly balanced.
+    /// 陆地与海洋大致均衡。
     Balanced,
-    /// Mostly land.
+    /// 以陆地为主。
     LandDominated,
-    /// Mostly ocean.
+    /// 以海洋为主。
     OceanDominated,
 }
 
-/// `ArchetypeTemplate::meta_physics`: the knobs L0 starts from.
+/// `ArchetypeTemplate::meta_physics`：L0 起步时的那几个旋钮。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MetaPhysicsTemplate {
-    /// How causality works in this world.
+    /// 这个世界的因果如何运作。
     pub determinism: DeterminismTemplate,
-    /// Number of chemical elements.
+    /// 化学元素的数量。
     pub element_count: u16,
-    /// Whether fate anchors exist.
+    /// 是否存在命运锚点。
     pub fate_anchors: bool,
-    /// Surface gravity in basis points (`10000` = Earth).
+    /// 地表重力，单位基点（`10000` 即地球）。
     pub gravity_bp: i32,
-    /// Light speed in basis points (`10000` = our universe).
+    /// 光速，单位基点（`10000` 即我们所在的宇宙）。
     pub light_speed_bp: i32,
-    /// Whether magic essence exists at all.
+    /// 是否根本存在魔力精粹。
     pub magic_essence_exists: bool,
-    /// Probability that a place carries magic essence, in basis points.
+    /// 一处地方携带魔力精粹的概率，单位基点。
     pub magic_essence_probability_bp: i32,
-    /// How strongly matter conducts mana, in basis points.
+    /// 物质导引法力的强度，单位基点。
     pub mana_conductivity_bp: i32,
-    /// How fast mana decays, in basis points.
+    /// 法力衰减的快慢，单位基点。
     pub mana_decay_bp: i32,
-    /// Deepest paradox the physics tolerates.
+    /// 这套物理能容忍的最深悖论。
     pub max_paradox_depth: u8,
 }
 
-/// How causality works, as authored in content.
+/// 因果如何运作，按内容中的写法。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DeterminismTemplate {
-    /// Every event follows from prior state.
+    /// 每个事件都由先前状态推导而来。
     Statistical,
-    /// Fate anchors can override the statistics.
+    /// 命运锚点可以覆盖统计结果。
     FateAnchored,
 }
 
-/// An inclusive numeric range, `min`/`max` in the field's own unit.
+/// 一个闭区间数值范围，`min`/`max` 用字段自身的单位。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NumericRange {
-    /// Lower bound, inclusive.
+    /// 下界，闭区间。
     pub min: i64,
-    /// Upper bound, inclusive.
+    /// 上界，闭区间。
     pub max: i64,
 }
 
-/// `ArchetypeTemplate::preset`: the fictional intent of an archetype.
+/// `ArchetypeTemplate::preset`：一个原型在虚构设定上的意图。
 ///
-/// # Why this is only two fields
+/// # 为什么这里只有两个字段
 ///
-/// Structural rules — `allow_sapient`, `sapient_species_count`,
-/// `narrative_zoom`, `fate_anchors_count`, `requires_habitable_planet` — live in
-/// `crates/world-gen/src/config.rs::Archetype::preset()`, where they are compiled
-/// next to the enum and unit-tested with it. They used to be duplicated here as
-/// well, with no check that the two tables agreed: `WorldRecipe::merge` silently
-/// took the code table, so the content copies were dead data, and `custom` had
-/// already drifted (`narrative_zoom: "regional"`, `sapient_species_count: 0`
-/// against the code's `Global`/`1`).
+/// 结构性规则 —— `allow_sapient`、`sapient_species_count`、`narrative_zoom`、
+/// `fate_anchors_count`、`requires_habitable_planet` —— 住在
+/// `crates/world-gen/src/config.rs::Archetype::preset()`，与枚举编译在一起并随枚举做单测。
+/// 它们过去在这里也抄了一份，且没有任何检查保证两张表一致：`WorldRecipe::merge` 悄悄取代码
+/// 里那张，于是内容里的副本成了死数据，而 `custom` 早已漂移
+///（`narrative_zoom: "regional"`、`sapient_species_count: 0`，与代码的 `Global`/`1` 不一致）。
 ///
-/// What stays here is what code genuinely has no opinion on: whether this
-/// archetype's fiction expects a civilisation, and how to read the sapient count
-/// (an authored hint, not a rule). One fact, one home.
+/// 留在这里的是代码确实没有意见的东西：这个原型的虚构设定是否预期出现文明，以及如何解读
+/// 智慧物种数量（作者给的提示，不是规则）。一个事实只有一个归属地。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PresetTemplate {
-    /// Whether this archetype's fiction expects a civilisation.
+    /// 这个原型的虚构设定是否预期出现文明。
     ///
-    /// A hint for L5, not a guarantee: a world can expect one and fail to get one
-    /// (no sapient ever qualifies). Never neutralises `allow_sapient`.
+    /// 这是给 L5 的提示，不是保证：一个世界可以预期出现文明，却最终没有（没有任何智慧
+    /// 物种达标）。它永远不会把 `allow_sapient` 中和掉。
     pub civilization_expected: bool,
-    /// Whether the code table's `sapient_species_count` is exact or ignored in
-    /// favour of a uniform draw.
+    /// 代码表里的 `sapient_species_count` 是精确值，还是被忽略并改用均匀抽取。
     ///
-    /// [`CountMode::Fixed`] takes the recipe's count verbatim.
-    /// [`CountMode::Random`] **ignores that count** and draws uniformly in
-    /// `1..=sapience_rules.max_sapient_species` (see
-    /// `world_gen::layers::biosphere`). Every shipped archetype is `Fixed`:
-    /// letting `Random` win would mean an explicitly set
-    /// `sapient_species_count` on the recipe is silently overridden, which breaks
-    /// the merge rule that an explicitly set field always wins. `Random` is kept
-    /// for a future author and is unit-tested directly rather than through the
-    /// shipped data.
+    /// [`CountMode::Fixed`] 原样采用配方里的数量。
+    /// [`CountMode::Random`] **忽略那个数量**，改在
+    /// `1..=sapience_rules.max_sapient_species` 上均匀抽取（见
+    /// `world_gen::layers::biosphere`）。所有随仓发布的原型都是 `Fixed`：
+    /// 让 `Random` 生效就意味着配方上显式设置的 `sapient_species_count` 被悄悄覆盖，
+    /// 这破坏「显式设置的字段永远胜出」这条合并规则。`Random` 留给未来的作者，
+    /// 并且是对它直接做单测，而不是通过随仓数据。
     pub sapient_species_count_mode: CountMode,
 }
 
-/// Narrative zoom, as authored in content.
+/// 叙事缩放，按内容中的写法。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ZoomTemplate {
-    /// One world, seen as a whole.
+    /// 一个世界，整体视之。
     Global,
-    /// One region.
+    /// 一个区域。
     Regional,
-    /// One settlement or household.
+    /// 一个聚落或一户人家。
     Local,
 }
 
-/// How a species count is interpreted.
+/// 物种数量如何解读。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CountMode {
-    /// Exactly the authored number.
+    /// 严格等于作者给出的数量。
     Fixed,
-    /// At most the authored number, drawn at random.
+    /// 至多作者给出的数量，随机抽取。
     Random,
 }
 
-/// `assets/content/templates/species.json`: the species archetypes L4 samples from.
+/// `assets/content/templates/species.json`：L4 从中采样的物种原型。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpeciesCatalog {
-    /// Version of the pack as a whole.
+    /// 整个内容包的版本号。
     pub dataset_version: u32,
-    /// The templates, in file order.
+    /// 模板列表，按文件顺序。
     pub species_templates: Vec<SpeciesTemplate>,
 }
 
-/// One species archetype.
+/// 一个物种原型。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpeciesTemplate {
-    /// Stable machine id (`abyssal_hunter`).
+    /// 稳定的机器标识（`abyssal_hunter`）。
     pub id: String,
-    /// Display name in Chinese.
+    /// 中文显示名。
     pub name_zh: String,
-    /// Sampling weight; a larger number means the template is drawn more often.
+    /// 采样权重；数值越大，该模板被抽到的次数越多。
     pub weight: i32,
-    /// Habitats the species can occupy.
+    /// 该物种能占据的生境。
     pub habitat_tags: Vec<HabitatCode>,
-    /// Position in the food web.
+    /// 在食物网中的位置。
     pub trophic_level: TrophicCode,
-    /// What it eats.
+    /// 它吃什么。
     pub diet: DietCode,
-    /// Compatible biochemistries.
+    /// 兼容的生化体系。
     pub biochemistries: Vec<BiochemistryCode>,
-    /// Compatible body plans.
+    /// 兼容的身体构型。
     pub body_plans: Vec<BodyPlanCode>,
-    /// Whether this template may be promoted to a sapient species.
+    /// 该模板是否可以被提升为智慧物种。
     pub can_be_sapient: bool,
-    /// Typical lifespan in years.
+    /// 典型寿命，单位年。
     pub life_span_years: u32,
-    /// Offspring per year.
+    /// 每年产仔数。
     pub offspring_per_year: u32,
-    /// Adult body mass range in grams.
+    /// 成体体重范围，单位克。
     pub size_grams: SizeRange,
 }
 
-/// An inclusive body-mass range in grams.
+/// 一个闭区间体重范围，单位克。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SizeRange {
-    /// Lightest adult, in grams.
+    /// 最轻的成体，单位克。
     pub min: u64,
-    /// Heaviest adult, in grams.
+    /// 最重的成体，单位克。
     pub max: u64,
 }
 
-/// Where a species lives.
+/// 一个物种住在哪里。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HabitatCode {
-    /// In water.
+    /// 水中。
     Aquatic,
-    /// In the air.
+    /// 空中。
     Aerial,
-    /// On land.
+    /// 陆上。
     Terrestrial,
-    /// Underground.
+    /// 地下。
     Subterranean,
 }
 
-/// A species' position in the food web.
+/// 一个物种在食物网中的位置。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TrophicCode {
-    /// Primary producer.
+    /// 初级生产者。
     Producer,
-    /// Eats producers.
+    /// 以生产者为食。
     PrimaryConsumer,
-    /// Eats primary consumers.
+    /// 以初级消费者为食。
     SecondaryConsumer,
-    /// Breaks down dead matter.
+    /// 分解死亡物质。
     Decomposer,
-    /// Top predator.
+    /// 顶级掠食者。
     Apex,
 }
 
 impl TrophicCode {
-    /// The trophic level this role occupies in a food chain, as the simulation records it.
+    /// 该角色在食物链中所处的营养级，按模拟记录的口径。
     ///
-    /// `0` producers, `1` herbivores, `2` carnivores, `3` apex predators. A decomposer is recorded
-    /// as `0`: it feeds on dead matter rather than on a living level, so putting it above the
-    /// producers would claim a food chain that does not exist. The whole ladder is deliberately
-    /// short — it is a level, not a species ranking, and readers treat it as an ordinal.
+    /// `0` 生产者、`1` 草食、`2` 肉食、`3` 顶级掠食者。分解者记为 `0`：它取食死亡物质，
+    /// 而不是取食某个活着的层级，把它摆在生产者之上等于宣称一条并不存在的食物链。
+    /// 整条阶梯刻意很短 —— 它是一个层级，不是物种排名，读者按序数对待它。
     #[must_use]
     pub const fn level(self) -> u8 {
         match self {
@@ -346,188 +351,187 @@ impl TrophicCode {
     }
 }
 
-/// What a species eats.
+/// 一个物种吃什么。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DietCode {
-    /// Plants only.
+    /// 只吃植物。
     Herbivore,
-    /// Meat only.
+    /// 只吃肉。
     Carnivore,
-    /// Both.
+    /// 两者都吃。
     Omnivore,
 }
 
-/// A prey category used by the diet/prey matrix columns.
+/// 食性/猎物矩阵的列所使用的猎物类别。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PreyCode {
-    /// A producer.
+    /// 生产者。
     Producer,
-    /// An herbivore.
+    /// 草食动物。
     Herbivore,
-    /// A carnivore.
+    /// 肉食动物。
     Carnivore,
-    /// An omnivore.
+    /// 杂食动物。
     Omnivore,
-    /// Dead matter.
+    /// 死亡物质。
     Detritus,
 }
 
-/// The base biochemistry a species runs on.
+/// 一个物种所依赖的基础生化体系。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BiochemistryCode {
-    /// Carbon chemistry in water.
+    /// 水中的碳化学。
     CarbonWater,
-    /// Silicon chemistry in ammonia.
+    /// 氨中的硅化学。
     SiliconAmmonia,
-    /// Arsenic/sulfur chemistry.
+    /// 砷/硫化学。
     ArsenicSulfur,
-    /// Something stranger; content decides the details.
+    /// 更古怪的东西；细节由内容决定。
     Exotic,
 }
 
-/// A body plan.
+/// 身体构型。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BodyPlanCode {
-    /// Left/right symmetry.
+    /// 左右对称。
     Bilateral,
-    /// Rotational symmetry.
+    /// 旋转对称。
     Radial,
-    /// No fixed shape.
+    /// 没有固定形状。
     Amorphous,
-    /// No symmetry.
+    /// 没有对称性。
     Asymmetric,
-    /// Many small bodies acting as one.
+    /// 许多小个体作为一个整体行动。
     Colonial,
 }
 
-/// `assets/content/rules/biosphere.json`: how L4 assembles a food web.
+/// `assets/content/rules/biosphere.json`：L4 如何组装一张食物网。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BiosphereRules {
-    /// Version of the pack as a whole.
+    /// 整个内容包的版本号。
     pub dataset_version: u32,
-    /// Climate codes, in the column order used by the matrices below.
+    /// 气候代码，按下面各矩阵所用的列顺序排列。
     pub climate_codes: Vec<ClimateCode>,
-    /// Diet codes, in the row order used by [`Self::diet_prey_matrix`].
+    /// 食性代码，按 [`Self::diet_prey_matrix`] 所用的行顺序排列。
     pub diet_codes: Vec<DietCode>,
-    /// `1` when the diet in that row may prey on the category in that column.
+    /// 该行的食性可以捕食该列的类别时取 `1`。
     pub diet_prey_matrix: Vec<Vec<i8>>,
-    /// What the matrix rows describe (`"consumer_only"`: producers are never rows).
+    /// 矩阵各行描述的是什么（`"consumer_only"`：生产者永远不作为行）。
     pub diet_prey_matrix_scope: String,
-    /// Habitat codes, in the row order used by [`Self::habitat_climate_compat`].
+    /// 生境代码，按 [`Self::habitat_climate_compat`] 所用的行顺序排列。
     pub habitat_codes: Vec<HabitatCode>,
-    /// Per habitat (row) and climate (column): `0` incompatible, larger is better.
+    /// 每个生境（行）× 气候（列）：`0` 表示不兼容，越大越好。
     pub habitat_climate_compat: Vec<Vec<i8>>,
-    /// Per diet (row) and habitat (column): `1` when that diet is plausible there.
+    /// 每个食性（行）× 生境（列）：该食性在那里说得通时取 `1`。
     pub habitat_feeding_compat: Vec<Vec<i8>>,
-    /// Per trophic level and habitat: an adjustment to the drawn biomass, in basis points.
+    /// 每个营养级 × 生境：对抽到的生物量的调整量，单位基点。
     pub habitat_trophic_delta_bp: BTreeMap<TrophicCode, BTreeMap<HabitatCode, i32>>,
-    /// Prey categories, in the column order of [`Self::diet_prey_matrix`].
+    /// 猎物类别，按 [`Self::diet_prey_matrix`] 的列顺序排列。
     pub prey_codes: Vec<PreyCode>,
-    /// How a producer's biomass is adjusted from its habitat.
+    /// 生产者的生物量如何按其生境调整。
     pub producer_grounded_rule: ProducerGroundedRule,
-    /// What may become sapient.
+    /// 什么可以成为智慧物种。
     pub sapience_rules: SapienceRules,
-    /// Species count range per climate code, in [`Self::climate_codes`] order.
+    /// 每个气候代码的物种数量范围，按 [`Self::climate_codes`] 的顺序排列。
     pub species_count_by_climate: Vec<SpeciesCountRange>,
-    /// Biomass share per trophic level, in basis points (sums to `10000`).
+    /// 每个营养级的生物量占比，单位基点（合计为 `10000`）。
     pub trophic_biomass_share_bp: BTreeMap<TrophicCode, i32>,
-    /// Trophic codes, in the order the generator should emit them.
+    /// 营养级代码，按生成器应当输出的顺序排列。
     pub trophic_codes: Vec<TrophicCode>,
 }
 
-/// A half-open count range (`min` inclusive, `max` inclusive).
+/// 一个数量范围（`min` 含、`max` 也含）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpeciesCountRange {
-    /// Fewest species the climate supports.
+    /// 该气候能支撑的最少物种数。
     pub min: u32,
-    /// Most species the climate supports.
+    /// 该气候能支撑的最多物种数。
     pub max: u32,
 }
 
-/// How a producer's biomass follows its habitat.
+/// 一个生产者的生物量如何随其生境变化。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProducerGroundedRule {
-    /// Share of aerial production that flows to aquatic habitats, in basis points.
+    /// 空中产出流向水生生境的份额，单位基点。
     pub aerial_to_aquatic_bp: i32,
-    /// Share that flows to terrestrial habitats, in basis points.
+    /// 流向陆生生境的份额，单位基点。
     pub aerial_to_terrestrial_bp: i32,
-    /// Flat bonus for aquatic habitats, in basis points.
+    /// 对水生生境的固定加成，单位基点。
     pub aquatic_flat_bonus_bp: i32,
-    /// Ceiling for aerial production, in basis points (`0` = none).
+    /// 空中产出的上限，单位基点（`0` 表示没有上限）。
     pub max_aerial_bp: i32,
-    /// Adjustment for subterranean habitats, in basis points.
+    /// 对地下生境的调整量，单位基点。
     pub subterranean_delta_bp: i32,
-    /// Flat bonus for terrestrial habitats, in basis points.
+    /// 对陆生生境的固定加成，单位基点。
     pub terrestrial_flat_bonus_bp: i32,
 }
 
-/// What may become sapient.
+/// 什么可以成为智慧物种。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SapienceRules {
-    /// Diets a sapient species may have.
+    /// 智慧物种可以有的食性。
     pub allowed_diets: Vec<DietCode>,
-    /// Trophic levels a sapient species may occupy.
+    /// 智慧物种可以占据的营养级。
     pub allowed_trophic: Vec<TrophicCode>,
-    /// Hard ceiling on sapient species per world.
+    /// 每个世界的智慧物种数硬上限。
     pub max_sapient_species: u16,
-    /// Minimum adult body mass, in grams.
+    /// 成体最小体重，单位克。
     pub min_body_mass_g: u64,
-    /// Minimum intelligence, in basis points.
+    /// 最低智力，单位基点。
     pub min_intelligence_bp: i32,
 }
 
-/// A climate code, mirroring `assets/content`'s vocabulary.
+/// 一个气候代码，与 `assets/content` 的词汇表保持一致。
 ///
-/// The generator maps this onto its own `ClimateKind`; the two lists must stay in
-/// the same order, which `world-gen`'s content parity test enforces.
+/// 生成器把它映射到自己的 `ClimateKind`；两张表的顺序必须一致，由 `world-gen` 的
+/// 内容一致性测试把关。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ClimateCode {
-    /// Hot and wet all year.
+    /// 全年湿热。
     TropicalRainforest,
-    /// Hot with a strong wet season.
+    /// 炎热且雨季明显。
     TropicalMonsoon,
-    /// Hot with a dry season.
+    /// 炎热且有旱季。
     TropicalSavanna,
-    /// Hot desert.
+    /// 炎热沙漠。
     DesertHot,
-    /// Cold desert.
+    /// 寒冷沙漠。
     DesertCold,
-    /// Semi-arid grassland.
+    /// 半干旱草原。
     Steppe,
-    /// Dry summer, mild winter.
+    /// 夏季干燥、冬季温和。
     Mediterranean,
-    /// Warm and wet.
+    /// 温暖湿润。
     HumidSubtropical,
-    /// Mild, wet, narrow temperature range.
+    /// 温和湿润，温差小。
     Oceanic,
-    /// Continental, humid.
+    /// 大陆性湿润。
     ContinentalHumid,
-    /// Continental, dry.
+    /// 大陆性干燥。
     ContinentalDry,
-    /// Cold and short summers.
+    /// 寒冷且夏季短暂。
     Subarctic,
-    /// Cold treeless plain.
+    /// 寒冷无树的平原。
     Tundra,
-    /// Permanent ice.
+    /// 永久冰盖。
     IceCap,
-    /// Altitude-driven.
+    /// 由海拔决定。
     Highland,
 }
 
 impl ClimateCode {
-    /// The snake_case spelling this code carries in the content documents.
+    /// 该代码在内容文档里携带的 snake_case 拼写。
     ///
-    /// Hand-written rather than derived so that a rename in [serde] cannot silently
-    /// change how a crop names its climates.
+    /// 手写而不派生：这样 [serde] 层面的改名不会悄悄改变作物怎么称呼自己的气候。
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
@@ -550,66 +554,66 @@ impl ClimateCode {
     }
 }
 
-/// `assets/content/rules/naming.json`: which patterns each channel may draw from.
+/// `assets/content/rules/naming.json`：各命名通道可以取用哪些模式。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NamingRules {
-    /// Version of the pack as a whole.
+    /// 整个内容包的版本号。
     pub dataset_version: u32,
-    /// Allowed pattern ids per archetype id.
+    /// 每个原型 id 允许使用的模式 id。
     pub archetype_patterns: BTreeMap<String, Vec<String>>,
-    /// Per naming channel: syllable bounds and allowed patterns.
+    /// 每个命名通道：音节数上下界与允许的模式。
     pub channels: BTreeMap<ChannelId, ChannelRule>,
-    /// Bounds no name may leave, whatever the channel says.
+    /// 任何名字都不得越出的边界，无论通道怎么说。
     pub global_bounds: GlobalBounds,
-    /// Path of the syllable document, relative to the pack root.
+    /// 音节文档的路径，相对于内容包根目录。
     pub syllable_source: String,
 }
 
-/// One naming channel.
+/// 一个命名通道。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ChannelRule {
-    /// Most syllables a name in this channel may have.
+    /// 本通道的名字最多几个音节。
     pub max_syllables: u8,
-    /// Fewest syllables a name in this channel may have.
+    /// 本通道的名字最少几个音节。
     pub min_syllables: u8,
-    /// Pattern ids this channel may use.
+    /// 本通道可以使用的模式 id。
     pub pattern_ids: Vec<String>,
 }
 
-/// Bounds no name may leave.
+/// 任何名字都不得越出的边界。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GlobalBounds {
-    /// Longest name in characters.
+    /// 名字最长多少个字符。
     pub max_chars: u32,
-    /// Most syllables.
+    /// 最多几个音节。
     pub max_syllables: u8,
-    /// Shortest name in characters.
+    /// 名字最短多少个字符。
     pub min_chars: u32,
-    /// Fewest syllables.
+    /// 最少几个音节。
     pub min_syllables: u8,
 }
 
-/// What a name is for.
+/// 一个名字是给谁用的。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChannelId {
-    /// A faction's name.
+    /// 阵营的名字。
     FactionName,
-    /// A person's name.
+    /// 人物的名字。
     PersonalName,
-    /// A place's name.
+    /// 地点的名字。
     PlaceName,
-    /// A species' name.
+    /// 物种的名字。
     SpeciesName,
-    /// A star's name.
+    /// 恒星的名字。
     StarName,
 }
 
 impl ChannelId {
-    /// Stable machine-readable id, matching the JSON key (`faction_name`, ...).
+    /// 稳定的机器可读标识，与 JSON 键一致（`faction_name` 等）。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -622,138 +626,137 @@ impl ChannelId {
     }
 }
 
-/// `assets/content/names/patterns.json`: the syllable patterns names are built from.
+/// `assets/content/names/patterns.json`：名字由哪些音节模式拼成。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NamePatterns {
-    /// Version of the pack as a whole.
+    /// 整个内容包的版本号。
     pub dataset_version: u32,
-    /// The patterns, in file order.
+    /// 模式列表，按文件顺序。
     pub patterns: Vec<NamePattern>,
 }
 
-/// One naming pattern.
+/// 一个命名模式。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NamePattern {
-    /// Stable machine id (`archaic_court`).
+    /// 稳定的机器标识（`archaic_court`）。
     pub id: String,
-    /// How the result is capitalised.
+    /// 结果如何大写化。
     pub capitalization: Capitalization,
-    /// Most syllables.
+    /// 最多几个音节。
     pub max_syllables: u8,
-    /// Fewest syllables.
+    /// 最少几个音节。
     pub min_syllables: u8,
-    /// Separator inserted between syllables; `"-"` means a hyphen.
+    /// 音节之间的分隔符；`"-"` 表示连字符。
     pub separator: String,
-    /// Syllable shapes this pattern may use (`cv`, `cvc`, `vc`).
+    /// 本模式可用的音节形状（`cv`、`cvc`、`vc`）。
     pub syllable_shapes: Vec<String>,
-    /// Stylistic register.
+    /// 文体语域。
     pub tone: Tone,
-    /// Channels this pattern serves.
+    /// 本模式服务的通道。
     pub used_for: Vec<ChannelId>,
-    /// Sampling weight.
+    /// 采样权重。
     pub weight: i32,
 }
 
-/// How a generated name is capitalised.
+/// 生成的名字如何大写化。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Capitalization {
-    /// Each word capitalised.
+    /// 每个词首字母大写。
     TitleCase,
-    /// All characters upper case.
+    /// 全部字符大写。
     UpperCase,
 }
 
-/// A stylistic register.
+/// 一种文体语域。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Tone {
-    /// Old and formal.
+    /// 古老而正式。
     Archaic,
-    /// Foreign-sounding.
+    /// 带异域感。
     Exotic,
-    /// Contemporary.
+    /// 当代口吻。
     Modern,
 }
 
-/// `assets/content/names/syllables.json`: the syllable inventory.
+/// `assets/content/names/syllables.json`：音节清单。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Syllables {
-    /// Version of the pack as a whole.
+    /// 整个内容包的版本号。
     pub dataset_version: u32,
-    /// Character set the syllables are written in (`ascii_lowercase`).
+    /// 音节书写所用的字符集（`ascii_lowercase`）。
     pub charset: String,
-    /// Word onsets.
+    /// 词首辅音。
     pub onsets: Vec<String>,
-    /// Vowel nuclei.
+    /// 元音核心。
     pub nuclei: Vec<String>,
-    /// Word codas.
+    /// 词尾辅音。
     pub codas: Vec<String>,
-    /// How syllables may combine.
+    /// 音节如何组合。
     pub phonotactics: Phonotactics,
 }
 
-/// How syllables may combine.
+/// 音节如何组合。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Phonotactics {
-    /// Onset/coda pairs that may not meet.
+    /// 不得相遇的声母/韵尾配对。
     pub forbidden_onset_coda: Vec<[String; 2]>,
-    /// Longest onset in characters.
+    /// 最长的声母，按字符数。
     pub max_onset_length: u8,
-    /// Marker that means "no coda" (`"-"`).
+    /// 表示「没有韵尾」的标记（`"-"`）。
     pub open_syllable_marker: String,
-    /// Allowed syllable shapes.
+    /// 允许的音节形状。
     pub syllable_shapes: Vec<String>,
 }
 
 // ---- 物质层定义（JOB-0095）：商品、配方、建筑与载具、家畜、作物、规则 ----
 
-/// `assets/content/templates/goods.json`: every tradeable good a world may hold.
+/// `assets/content/templates/goods.json`：一个世界可能持有的全部可交易货物。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GoodsCatalog {
-    /// Version of the pack as a whole.
+    /// 整个内容包的版本号。
     pub dataset_version: u32,
-    /// The goods, in ascending `id` order.
+    /// 货物列表，按 `id` 升序。
     pub goods: Vec<GoodTemplate>,
 }
 
-/// One good definition. `id` is the number the simulator persists; `code` is the stable
-/// name a user sees in a content pack and never a parsed key.
+/// 一条货物定义。`id` 是模拟器持久化的数字；`code` 是用户能在内容包里看到的稳定名字，
+/// 永不作为解析用的键。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GoodTemplate {
-    /// Persisted identity, unique inside the pack.
+    /// 持久化身份，包内唯一。
     pub id: u16,
-    /// Stable machine code (`grain`), unique inside the pack.
+    /// 稳定的机器代码（`grain`），包内唯一。
     pub code: String,
-    /// Display name in Chinese.
+    /// 中文显示名。
     pub name_zh: String,
-    /// `raw` / `food` / `material` / `good`, for grouping in the UI.
+    /// `raw` / `food` / `material` / `good`，用于界面分组。
     pub category: String,
-    /// Price of one gram at `target_stock`.
+    /// `target_stock` 下一克的价格。
     pub base: i64,
-    /// Stock at which the good is normally supplied, in grams.
+    /// 该货物正常供给所对应的库存量，单位克。
     pub target_stock: i64,
-    /// Hunger relieved by one gram, in basis points; `0` means inedible.
+    /// 一克缓解的饥饿，单位基点；`0` 表示不可食用。
     pub nutrition_bp: i32,
-    /// Days before it spoils; `0` means it keeps forever.
+    /// 多久变质，单位天；`0` 表示永久保存。
     pub perish_ticks: u32,
-    /// Real mass of one stock unit, in kilograms; `0` means the good is counted
-    /// in portions rather than by weight (food, tools by the piece).
+    /// 一个库存单位的真实质量，单位千克；`0` 表示该货物按份计而不是按重量计
+    ///（食物、按件计的工具）。
     ///
-    /// JOB-0098: this is what makes a building cost checkable. A hut needs 2.5 tonnes
-    /// of timber, which is 50 lots at 50 kg per lot; a woodcutter brings in 350 kg a
-    /// day, which is 7 lots. Both sides use the same ruler.
+    /// JOB-0098：正因如此，建筑成本才可核账。一间小屋要 2.5 吨木材，即每料 50 kg 的 50 料；
+    /// 一个伐木工一天带回 350 kg，即 7 料。两边用的是同一把尺子。
     #[serde(default)]
     pub mass_kg_per_unit: u32,
 }
 
-/// A good and a quantity of it.
+/// 一种货物及其数量。
 ///
 /// 两份文档用同一对字段，但单位不同：配方里的 `grams` 是真的克（10 克谷磨 7 克口粮），
 /// 作品里的 `grams` 是「料」——一个库存单位，折多少公斤看 `GoodTemplate::mass_kg_per_unit`
@@ -761,101 +764,101 @@ pub struct GoodTemplate {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GoodAmount {
-    /// The good, by `GoodTemplate::id`.
+    /// 货物，按 `GoodTemplate::id` 指认。
     pub good: u16,
-    /// Grams.
+    /// 克数。
     pub grams: i64,
 }
 
-/// `assets/content/templates/recipes.json`: the production chains.
+/// `assets/content/templates/recipes.json`：各条产线。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RecipeCatalog {
-    /// Version of the pack as a whole.
+    /// 整个内容包的版本号。
     pub dataset_version: u32,
-    /// The recipes, in ascending `id` order.
+    /// 配方列表，按 `id` 升序。
     pub recipes: Vec<RecipeTemplate>,
 }
 
-/// One recipe: turn `inputs` into `output` once every `per_ticks`.
+/// 一条配方：每隔 `per_ticks` 把 `inputs` 变成一次 `output`。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RecipeTemplate {
-    /// Persisted identity, unique inside the pack.
+    /// 持久化身份，包内唯一。
     pub id: u16,
-    /// Stable machine code (`milling`).
+    /// 稳定的机器代码（`milling`）。
     pub code: String,
-    /// Display name in Chinese.
+    /// 中文显示名。
     pub name_zh: String,
-    /// What goes in.
+    /// 投入什么。
     pub inputs: Vec<GoodAmount>,
-    /// What comes out; a recipe has exactly one output.
+    /// 产出什么；一条配方恰好一个产出。
     pub output: GoodAmount,
-    /// Labour units the run costs.
+    /// 一次运行耗费的劳力单位。
     pub labour: u32,
-    /// Ticks one run takes.
+    /// 一次运行占用的 tick 数。
     pub per_ticks: u32,
 }
 
-/// `assets/content/templates/works.json`: buildings and vehicles.
+/// `assets/content/templates/works.json`：建筑与载具。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorksCatalog {
-    /// Version of the pack as a whole.
+    /// 整个内容包的版本号。
     pub dataset_version: u32,
-    /// The works, in ascending `id` order.
+    /// 作品列表，按 `id` 升序。
     pub works: Vec<WorkTemplate>,
 }
 
-/// One building or vehicle a world can raise.
+/// 一个世界可以建造的建筑或载具。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorkTemplate {
-    /// Persisted identity, unique inside the pack.
+    /// 持久化身份，包内唯一。
     pub id: u16,
-    /// Stable machine code (`granary`, `cart`).
+    /// 稳定的机器代码（`granary`、`cart`）。
     pub code: String,
-    /// Display name in Chinese.
+    /// 中文显示名。
     pub name_zh: String,
-    /// `building` or `vehicle`.
+    /// `building` 或 `vehicle`。
     pub kind: String,
-    /// What raising it consumes.
+    /// 建造它要消耗什么。
     pub materials: Vec<GoodAmount>,
-    /// Labour units to build.
+    /// 建造所需劳力单位。
     pub labour: u32,
-    /// Ticks to build.
+    /// 建造所需 tick 数。
     pub build_ticks: u32,
-    /// Storage a building adds, or cargo a vehicle carries, in grams; `0` means neither.
+    /// 建筑增加的仓储或载具承载的货物量，单位克；`0` 表示两者皆无。
     pub capacity: u32,
 }
 
-/// `assets/content/templates/breeds.json`: the domestic animals.
+/// `assets/content/templates/breeds.json`：家畜。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BreedsCatalog {
-    /// Version of the pack as a whole.
+    /// 整个内容包的版本号。
     pub dataset_version: u32,
-    /// The breeds, in ascending `id` order.
+    /// 畜种列表，按 `id` 升序。
     pub breeds: Vec<BreedTemplate>,
 }
 
-/// One domestic breed. `species` names the wild template it descends from when the pack
-/// has one; a breed without it is a stock animal the biosphere does not otherwise model.
+/// 一个家畜品种。当内容包里存在对应的野生模板时，`species` 指明它由哪个模板驯化而来；
+/// 没有该字段的品种，就是生物圈并不另行建模的存栏动物。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BreedTemplate {
-    /// Persisted identity, unique inside the pack.
+    /// 持久化身份，包内唯一。
     pub id: u16,
-    /// Stable machine code (`cattle`).
+    /// 稳定的机器代码（`cattle`）。
     pub code: String,
-    /// Display name in Chinese.
+    /// 中文显示名。
     pub name_zh: String,
-    /// The `SpeciesTemplate::id` it descends from, when the pack lists one.
+    /// 它源自哪个 `SpeciesTemplate::id`，前提是内容包列出了。
     #[serde(default)]
     pub species: Option<String>,
-    /// Feed one animal eats per day.
+    /// 一头每天要吃的饲料。
     pub feed: Vec<GoodAmount>,
-    /// What one animal yields when slaughtered, in grams; empty means it is not slaughtered.
+    /// 一头被宰杀时的产出，单位克；为空表示不宰杀。
     pub yields: Vec<GoodAmount>,
     /// 一头一天能挤出来、剪下来、捡起来的东西，克；空表示这一天什么也不出。
     ///
@@ -863,69 +866,69 @@ pub struct BreedTemplate {
     /// 母畜与仔畜的差别这一层不建模，offspring_bp 只决定增头概率。
     #[serde(default)]
     pub daily_yields: Vec<GoodAmount>,
-    /// Days to maturity.
+    /// 长成需要多少天。
     pub mature_ticks: u32,
-    /// Days it lives.
+    /// 能活多少天。
     pub lifespan_ticks: u32,
-    /// Offspring chance per day, in basis points.
+    /// 每天产仔的概率，单位基点。
     pub offspring_bp: i32,
 }
 
-/// `assets/content/templates/crops.json`: what a field can grow.
+/// `assets/content/templates/crops.json`：一块地能种什么。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CropsCatalog {
-    /// Version of the pack as a whole.
+    /// 整个内容包的版本号。
     pub dataset_version: u32,
-    /// The crops, in ascending `id` order.
+    /// 作物列表，按 `id` 升序。
     pub crops: Vec<CropTemplate>,
 }
 
-/// One crop: sown from `seed`, harvests `harvest` after `grow_ticks`.
+/// 一种作物：由 `seed` 播种，经 `grow_ticks` 后收获 `harvest`。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CropTemplate {
-    /// Persisted identity, unique inside the pack.
+    /// 持久化身份，包内唯一。
     pub id: u16,
-    /// Stable machine code (`wheat`).
+    /// 稳定的机器代码（`wheat`）。
     pub code: String,
-    /// Display name in Chinese.
+    /// 中文显示名。
     pub name_zh: String,
-    /// Climate codes (from `rules/biosphere.json`) where it grows.
+    /// 它能生长的气候代码（来自 `rules/biosphere.json`）。
     pub climate_tags: Vec<String>,
-    /// Ticks from sowing to harvest.
+    /// 从播种到收获的 tick 数。
     pub grow_ticks: u32,
-    /// What one harvest yields.
+    /// 一次收获的产出。
     pub harvest: GoodAmount,
-    /// What sowing costs.
+    /// 播种要花费什么。
     pub seed: Vec<GoodAmount>,
-    /// Water the crop needs, in basis points of the field water budget.
+    /// 该作物需水，单位是地块水量预算的基点。
     pub water_bp: i32,
 }
 
-/// `assets/content/rules/material.json`: the numbers the material layer reads.
+/// `assets/content/rules/material.json`：物质层所读的那些数字。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MaterialRules {
-    /// Version of the pack as a whole.
+    /// 整个内容包的版本号。
     pub dataset_version: u32,
-    /// Area one location may be parcelled up into, in basis points of a full cell.
+    /// 一个地点最多可划分出的面积，单位是整格面积的基点。
     pub parcel_area_cap_bp: u32,
-    /// Rent as basis points of the parcel price per day.
+    /// 地租，按地价基点/天计。
     pub rent_bp: i32,
-    /// Storage capacity one warehouse grade adds, in grams.
+    /// 每提升一级仓库增加的仓储容量，单位克。
     pub store_capacity_g: i64,
-    /// Share of stored goods lost per day to damp and rats, in basis points.
+    /// 存放的货物因受潮与鼠害每天折损的份额，单位基点。
     pub store_loss_bp: i32,
-    /// Ore one mine yields per day, in grams.
+    /// 每座矿每天出矿，单位克。
     pub mine_yield_g: i64,
-    /// Ore a deposit holds before it is worked out, in grams.
+    /// 一处矿床在被采空之前的总储量，单位克。
     pub mine_reserve_g: i64,
-    /// Labour units one harvest costs.
+    /// 一次收获耗费的劳力单位。
     pub harvest_labour: u32,
-    /// Labour units one herd costs per day.
+    /// 一群牲畜每天耗费的劳力单位。
     pub herd_labour: u32,
-    /// Season multipliers on field yield, in basis points; one entry per season.
+    /// 地块产量的季节系数，单位基点；每个季节一项。
     pub field_yield_bp_by_season: Vec<i32>,
     /// 世界规则覆盖（JOB-0114）。
     ///

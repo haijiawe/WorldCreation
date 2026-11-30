@@ -260,9 +260,10 @@
         "world-rng",
         "world-math",
         "world-store",
-        "world-hydro"
+        "world-hydro",
+        "fate-engine"
       ],
-      "allowed_dependencies_rationale": "内核读写的每一个量都来自 world-domain；world-rng 提供按 system id 派生的确定性随机流；world-math 是唯一允许的超越函数来源；world-store 提供冻结的 postcard 编解码与快照容器。R4 起多了 world-hydro：WorldState.hydro 直接持有那个 crate 的 Basin（逐格土壤水），水账只在那里算一份，内核不另写第二套。",
+      "allowed_dependencies_rationale": "内核读写的每一个量都来自 world-domain；world-rng 提供按 system id 派生的确定性随机流；world-math 是唯一允许的超越函数来源；world-store 提供冻结的 postcard 编解码与快照容器。R4 起多了 world-hydro：WorldState.hydro 直接持有那个 crate 的 Basin（逐格土壤水），水账只在那里算一份，内核不另写第二套。R18 起多了 fate-engine：四柱排盘、大运与流年是纯函数，放在独立 crate 里，world-sim 只消费它的 `FateChart`/`LuckTimeline` 并折算成 `lifespan_days`；fate-engine 只依赖 world-domain，不反向依赖 world-sim，因此这条边不构成循环。",
       "forbidden_technologies": [
         "tauri",
         "tokio",

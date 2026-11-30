@@ -46,6 +46,7 @@ function geographyBody(): GeographyView {
   return {
     regions: [],
     locations: [],
+    cities: [],
     grid_columns: 4,
     grid_rows: 3,
     total_food_capacity_g: 1000,

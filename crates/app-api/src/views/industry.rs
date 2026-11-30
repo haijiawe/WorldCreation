@@ -1,9 +1,9 @@
-//! Read model for the industry layer — system 37.
+//! industry 层的读模型——系统 37。
 //!
-//! Three ledgers make up this layer, and each one already folds its own fact kinds:
-//! [`WorkshopLedger`] (workshops founded and expanded), [`InventionLedger`] (inventions filed)
-//! and [`PowerLedger`] (the rungs of the power ladder). [`IndustryView`] runs all three over
-//! the same log and adds names and coverage; it does not re-derive anything the crates expose.
+//! 本层由三本账本组成，每一本都已经折叠自己的事实类型：
+//! [`WorkshopLedger`]（工坊的创立与扩建）、[`InventionLedger`]（发明的申报）
+//! 与 [`PowerLedger`]（权力阶梯的各级）。[`IndustryView`] 在同一份
+//! 日志上跑完三者并补上名称与覆盖度；它不重新推导 crate 已暴露的任何东西。
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -20,89 +20,89 @@ use world_sim::state::WorldState;
 use super::coverage::{Coverage, FactDecoder, coverage_of};
 use super::display_name;
 
-/// One workshop, as the UI shows it.
+/// 一个工坊，按 UI 展示的样子。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WorkshopRow {
-    /// Decimal workshop id assigned by the layer.
+    /// 由该层分配的十进制工坊 id。
     pub workshop_id: String,
-    /// Where it stands.
+    /// 它所在之处。
     pub location: String,
-    /// That location's name, when the world knows it.
+    /// 该地点的名称，当世界知道它时。
     pub location_name: Option<String>,
-    /// Who founded it.
+    /// 谁创立了它。
     pub founder: String,
-    /// That founder's name, when the world knows it.
+    /// 该创立者的名称，当世界知道它时。
     pub founder_name: Option<String>,
-    /// Scale wire name, e.g. `artisan`.
+    /// 尺度 wire 名，例如 `artisan`。
     pub scale: String,
-    /// Scale wire code, `1..=5`.
+    /// 尺度 wire code，`1..=5`。
     pub scale_code: u8,
-    /// How many hands the workshop employs at this scale.
+    /// 该尺度下工坊雇多少人手。
     pub workforce: u32,
-    /// Speciality wire name.
+    /// 专长 wire 名。
     pub specialty: String,
-    /// Day it was founded.
+    /// 它被创立的那一天。
     pub day: u32,
 }
 
-/// One invention, as the UI shows it.
+/// 一项发明，按 UI 展示的样子。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct InventionRow {
-    /// Decimal invention id assigned by the layer.
+    /// 由该层分配的十进制发明 id。
     pub invention_id: String,
-    /// Who filed it.
+    /// 谁申报了它。
     pub inventor: String,
-    /// That inventor's name, when the world knows it.
+    /// 该发明者的名称，当世界知道它时。
     pub inventor_name: Option<String>,
-    /// Invention kind wire name.
+    /// 发明类别 wire 名。
     pub kind: String,
-    /// The power level the invention belongs to.
+    /// 该发明所属的权力层级。
     pub level: String,
-    /// Efficiency in basis points, `2_000..=10_000`.
+    /// 效率，以 basis points 计，`2_000..=10_000`。
     pub efficiency_bp: i32,
-    /// Day it was filed.
+    /// 它被申报的那一天。
     pub day: u32,
 }
 
-/// One rung of the power ladder, as the UI shows it.
+/// 权力阶梯的一级，按 UI 展示的样子。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PowerRungRow {
-    /// Level wire name, e.g. `early_steam`.
+    /// 层级 wire 名，例如 `early_steam`。
     pub level: String,
-    /// Level wire code, `1..=5`.
+    /// 层级 wire code，`1..=5`。
     pub level_code: u8,
-    /// Day the level was reached.
+    /// 达到该层级的那一天。
     pub day: u32,
 }
 
-/// Everything the industry layer has done, folded out of the fact log.
+/// industry 层做过的一切，从事实日志里折叠出来。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct IndustryView {
-    /// What the log held and what could be read of it.
+    /// 日志持有什么，以及其中多少可读。
     pub coverage: Coverage,
-    /// Workshops in foundation order.
+    /// 工坊，按创立顺序。
     pub workshops: Vec<WorkshopRow>,
-    /// Whether the workshop ceiling is reached.
+    /// 是否已达工坊上限。
     pub workshops_full: bool,
-    /// Inventions in filing order.
+    /// 发明，按申报顺序。
     pub inventions: Vec<InventionRow>,
-    /// Whether the invention ceiling is reached.
+    /// 是否已达发明上限。
     pub inventions_full: bool,
-    /// Mean invention efficiency in basis points, when anything was invented.
+    /// 发明的平均效率，以 basis points 计，在有发明时给出。
     pub mean_efficiency_bp: Option<i32>,
-    /// Current power level wire name.
+    /// 当前权力层级的 wire 名。
     pub power_level: String,
-    /// Current power level wire code.
+    /// 当前权力层级的 wire code。
     pub power_level_code: u8,
-    /// Whether every rung has been reached.
+    /// 是否已达每一级。
     pub power_complete: bool,
-    /// The next rung's wire name, when one is left.
+    /// 下一级的 wire 名，若还有剩余。
     pub power_next: Option<String>,
-    /// Rungs reached so far, oldest first.
+    /// 迄今达到的各层级，最旧的在前。
     pub power_rungs: Vec<PowerRungRow>,
 }
 
-/// The kinds this view folds, each with the crate's own decoder.
+/// 该视图所折叠的类型，各自配 crate 自己的解码器。
 const INDUSTRY_KINDS: &[(&str, FactDecoder)] = &[
     (EVENT_KIND_WORKSHOP_FOUNDED, decodes_workshop),
     (EVENT_KIND_WORKSHOP_EXPANDED, decodes_expansion),
@@ -126,11 +126,11 @@ fn decodes_power_rung(event: &EventEnvelope) -> bool {
     PowerRung::from_event(event).is_some()
 }
 
-/// Folds the industry layer out of `state`'s fact log.
+/// 从 `state` 的事实日志里折叠出 industry 层。
 ///
-/// The three ledgers are rebuilt with their own `from_events` entry points, so this function
-/// inherits every rule they already implement — id derivation, ceilings, expansion handling —
-/// and adds only the wire shapes and the coverage signal.
+/// 三本账本各自用自己的 `from_events` 入口重建，因此本函数
+/// 继承它们已实现的每一条规则——id 派生、上限、扩建处理——
+/// 只额外补上 wire 形状与覆盖度信号。
 #[must_use]
 pub fn industry_view(state: &WorldState) -> IndustryView {
     let events = &state.narrative.events;
@@ -196,7 +196,7 @@ fn invention_row(state: &WorldState, invention: &Invention) -> InventionRow {
     }
 }
 
-/// Resolves a [`PowerLevel`] back from its code, for callers that round-trip the wire shape.
+/// 从编码解析回 [`PowerLevel`]，供需要往返 wire 形状的调用方使用。
 #[must_use]
 pub fn power_level_of(code: u8) -> Option<PowerLevel> {
     PowerLevel::from_code(code)

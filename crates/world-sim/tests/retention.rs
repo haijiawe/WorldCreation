@@ -1,16 +1,16 @@
 //! Retention: what the log drops, what it must never drop, and what that is worth (JOB-0048).
 //!
-//! [`world_sim::retention`] is a pure policy module. Its unit tests pin the kind table. This file
-//! pins the four claims that make a retention policy worth having rather than a data-loss bug:
+//! [`world_sim::retention`] 是纯策略模块，其单元测试锁定了 kind 表。本文件
+//! 锁定四条主张，它们让 retention 策略值得存在，而不是一个数据丢失缺陷：
 //!
 //! * **a durable fact survives any budget** — `keep = 0` still keeps every war, dynasty, disaster
-//!   and anchor, because those have no other home in the state;
+//!   以及锚点事件，因为它们在状态中没有别的去处；
 //! * **the budget bounds the derived kinds and nothing else** — the newest `keep` contacts and
-//!   tick digests stay, the rest go;
+//!   tick 摘要留下，其余丢弃；
 //! * **order is preserved and the sequence numbers are untouched** — pruning is a filter, not a
-//!   renumbering, so every surviving event keeps the `EventSequence` it was committed with;
+//!   重新编号，因此每个存活事件都保留它提交时所用的 `EventSequence`；
 //! * **it is worth doing** — a real world driven by the shipped registry loses most of its log to
-//!   this policy without losing a single durable fact.
+//!   该策略之下，不丢失任何一条 durable 事实。
 
 mod common;
 
@@ -31,7 +31,7 @@ fn shape(state: &WorldState) -> Vec<(String, u32)> {
         .collect()
 }
 
-/// Append one fact to the log as if a system had written it, advancing the sequence.
+/// 向日志追加一条事实，如同某个系统写入的那样，并推进序列号。
 fn plant(state: &mut WorldState, kind: &str) {
     let sequence = state.narrative.next_sequence;
     let event = EventEnvelope::new(
@@ -52,7 +52,7 @@ fn plant(state: &mut WorldState, kind: &str) {
     state.narrative.next_sequence = sequence.checked_next().expect("sequence room");
 }
 
-/// A subject that exists in `state`, for the planted events.
+/// 一个在 `state` 中存在的 subject，供预置事件使用。
 fn primary(state: &WorldState) -> world_domain::EntityId {
     state
         .physical
@@ -62,7 +62,7 @@ fn primary(state: &WorldState) -> world_domain::EntityId {
         .expect("the arm builds at least one entity")
 }
 
-/// A world with one region and one location, so planted facts have a legal subject.
+/// 一个只含一个 region 和一个 location 的世界，使预置事实有合法的 subject。
 fn seeded() -> WorldState {
     use world_domain::{EntityKind, Grams};
     let mut state = WorldState::default();
@@ -94,7 +94,7 @@ fn seeded() -> WorldState {
     state
 }
 
-/// A log with `contacts` contacts interleaved with one durable fact every ten events.
+/// 一个日志，含 `contacts` 条 contact 事件，每十个事件插入一条 durable 事实。
 fn interleaved(contacts: usize, durable_every: usize) -> WorldState {
     let mut state = seeded();
     for index in 0..contacts {
@@ -110,9 +110,66 @@ fn interleaved(contacts: usize, durable_every: usize) -> WorldState {
 }
 
 #[test]
+fn archive_moves_history_into_a_fold_mirror_instead_of_losing_it() {
+    use world_sim::retention::{DURABLE_KEEP, commit_archive, plan_archive};
+
+    let mut state = seeded();
+    for kind in [
+        "exploration.dungeon_discovered",
+        "exploration.dungeon_delved",
+        "exploration.quest_posted",
+        "exploration.quest_closed",
+        "exploration.route_charted",
+        "exploration.colony_founded",
+        "exploration.first_contact",
+        "exploration.expedition_launched",
+    ] {
+        plant(&mut state, kind);
+    }
+    for _ in 0..=DURABLE_KEEP {
+        plant(&mut state, "being.durable_fact");
+    }
+    let planted = state.narrative.events.len();
+    assert_eq!(planted, DURABLE_KEEP + 9);
+
+    let plan = plan_archive(&state, DURABLE_KEEP, DERIVED_KEEP)
+        .expect("nine durable events overflow the budget");
+    assert_eq!(plan.archived.len(), 9);
+    assert_eq!(plan.dropped_derived, 0);
+    commit_archive(&mut state, &plan);
+
+    assert_eq!(
+        state.narrative.events.len(),
+        DURABLE_KEEP,
+        "the live log should hold exactly the durable budget"
+    );
+    assert_eq!(
+        state.narrative.history.as_slice(),
+        plan.archived.as_slice(),
+        "the memory mirror must hold exactly what left the live log"
+    );
+    let folded: Vec<u32> = state
+        .narrative
+        .folded_events()
+        .map(|event| event.sequence().get())
+        .collect();
+    assert_eq!(
+        folded.len(),
+        planted,
+        "a fold reader lost an archived event"
+    );
+    assert!(
+        folded.windows(2).all(|pair| pair[0] < pair[1]),
+        "the archived mirror and live log are not in sequence order"
+    );
+    assert_eq!(state.narrative.archived_through, plan.through);
+    assert_eq!(state.narrative.archive_digest, plan.digest);
+}
+
+#[test]
 fn a_durable_fact_survives_any_budget() {
     // The property the module exists to guarantee. `keep = 0` is the adversarial input: it asks
-    // the policy to drop everything it is allowed to drop.
+    // 让策略丢弃一切它被允许丢弃的东西。
     let mut state = interleaved(50, 5);
     let durable_before: Vec<(String, u32)> = shape(&state)
         .into_iter()
@@ -134,7 +191,7 @@ fn a_durable_fact_survives_any_budget() {
         durable_after, durable_before,
         "a durable fact was dropped, or its sequence was changed"
     );
-    // And every derived event is gone, because the budget was zero.
+    // 并且每个 derived 事件都已消失，因为预算为零。
     let derived_left = state
         .narrative
         .events
@@ -178,7 +235,7 @@ fn the_budget_keeps_the_newest_of_each_derived_kind() {
         .filter(|(kind, _)| kind == "narrative.tick_digest")
         .map(|(_, sequence)| *sequence)
         .collect();
-    // The newest ten of each, in the order they were committed.
+    // 每种最新的十条，按提交顺序排列。
     assert_eq!(contacts_after, contacts_before[30..].to_vec());
     assert_eq!(digests_after, digests_before[30..].to_vec());
 }
@@ -201,7 +258,7 @@ fn pruning_filters_and_never_renumbers() {
         .map(|event| event.sequence().get())
         .collect();
 
-    // Surviving sequences are a subsequence of the originals: order preserved, nothing invented.
+    // 存活的序列号是原序列的子序列：顺序保留，无一虚构。
     let mut cursor = 0usize;
     for sequence in &after {
         while cursor < before.len() && before[cursor] != *sequence {
@@ -217,9 +274,9 @@ fn pruning_filters_and_never_renumbers() {
         after.len() < before.len(),
         "the arm must actually drop something"
     );
-    // The next sequence number is untouched: pruning removes history, it does not roll time back.
+    // 下一个序列号未被改动：prune 删除历史，而不回拨时间。
     assert_eq!(state.narrative.next_sequence, next_before);
-    // And the survivors are strictly increasing, which is the log's own invariant.
+    // 并且存活序列严格递增，这是日志自身的不变量。
     for pair in after.windows(2) {
         assert!(pair[0] < pair[1]);
     }
@@ -232,7 +289,7 @@ fn a_log_under_budget_is_untouched() {
     let executed = prune(&mut state, DERIVED_KEEP);
     assert!(executed.is_noop());
     assert_eq!(shape(&state), before);
-    // And the plan agrees with the execution.
+    // 并且 plan 与执行结果一致。
     let computed = plan(&state.narrative.events, DERIVED_KEEP);
     assert_eq!(computed.drop, 0);
     assert_eq!(computed.keep(), state.narrative.events.len());
@@ -240,12 +297,12 @@ fn a_log_under_budget_is_untouched() {
 
 #[test]
 fn a_real_world_loses_most_of_its_log_and_no_history() {
-    // The measurement that justifies the policy: drive the shipped registry for a few hundred
-    // ticks and see what a single prune costs.
+    // 为策略提供依据的测量：驱动出货的 registry 跑几百个
+    // tick，看看单次 prune 要付出多少代价。
     use world_sim::{SystemRegistry, advance_once};
 
     let mut state = seeded();
-    // A crowd, so contacts actually fire.
+    // 一个人群，让 contact 事件真正触发。
     for counter in 1..=40u128 {
         let id = world_domain::EntityId::from_parts(world_domain::EntityKind::Being, counter)
             .expect("being");
@@ -267,7 +324,7 @@ fn a_real_world_loses_most_of_its_log_and_no_history() {
             },
         );
     }
-    // Point the crowd at the arm's own location.
+    // 把人群指向该分支自己的 location。
     let home = primary(&state);
     for being in state.society.beings.values_mut() {
         being.location = home;
@@ -290,11 +347,11 @@ fn a_real_world_loses_most_of_its_log_and_no_history() {
         "the arm must exceed the budget"
     );
 
-    // Two hundred ticks with forty beings produce fewer contact events than a four-hundred-tick
-    // arm would, so the budget has to be set at what the arm actually produces — not at
-    // `DERIVED_KEEP`, which is sized for a world of thousands of beings. The property under test
-    // is "durable facts survive", and it only means something when the prune really removes
-    // something, so the budget here is one eighth of the derived volume.
+    // 四十个 being 跑两百个 tick 产生的 contact 事件，比跑四百个 tick 的
+    // 分支更少，因此预算必须按该分支实际产生的量来设，而不是设在
+    // `DERIVED_KEEP`，那是按数千个 being 的世界定量的。被测的性质
+    // 是「durable 事实存活」，而只有当 prune 真的删掉了
+    // 东西时它才有意义，因此这里的预算取 derived 总量的八分之一。
     let derived_before = state
         .narrative
         .events
@@ -323,7 +380,7 @@ fn a_real_world_loses_most_of_its_log_and_no_history() {
         durable_after, durable_before,
         "pruning a driven world lost history"
     );
-    // Most of what went was derived, and the log is now bounded by the budget per derived kind.
+    // 被删掉的大多是 derived，日志现在按每个 derived kind 的预算受限。
     let derived_after = state
         .narrative
         .events
@@ -345,7 +402,7 @@ fn a_real_world_loses_most_of_its_log_and_no_history() {
 
 #[test]
 fn a_second_prune_is_a_noop() {
-    // Idempotence: a caller that prunes every tick must not pay for it after the first time.
+    // 幂等性：每个 tick 都调用 prune 的调用方，在第一次之后不应再付出代价。
     let mut state = interleaved(60, 10);
     let first = prune(&mut state, 5);
     assert!(first.drop > 0);
@@ -357,10 +414,10 @@ fn a_second_prune_is_a_noop() {
 
 #[test]
 fn the_plan_predicts_what_prune_does_not_just_how_much() {
-    // `plan` is a dry run, so its `drop` count must equal what `prune` then removes — and the
+    // `plan` 是试运行，所以它的 `drop` 计数必须等于 `prune` 随后删除的数量，而
     // prediction must be the *newest* events, not merely the right number of them. Counting
-    // forward instead of backward gives the same total while keeping the oldest, which is why the
-    // count alone is not the assertion.
+    // 正向而非反向遍历会给出相同总数却保留最旧的，这正是
+    // 只看计数不足以作为断言的缘故。
     let mut state = interleaved(40, 8);
     let before = shape(&state);
     let predicted = plan(&state.narrative.events, 6);
@@ -373,7 +430,7 @@ fn the_plan_predicts_what_prune_does_not_just_how_much() {
     );
     assert_eq!(state.narrative.events.len(), predicted.keep());
 
-    // The survivors are exactly the tail of each derived kind plus every durable event, in order.
+    // 存活项恰好是每个 derived kind 的尾部加上所有 durable 事件，按顺序排列。
     let mut kept_contacts = 0usize;
     let mut kept_digests = 0usize;
     let mut tail: Vec<(String, u32)> = Vec::new();
@@ -404,13 +461,13 @@ fn the_plan_predicts_what_prune_does_not_just_how_much() {
 
 #[test]
 fn the_session_prunes_and_a_driven_session_stays_bounded() {
-    // The wiring arm: `prune` being correct is worthless if nothing calls it. This drives a real
-    // `WorldSession` far enough that its log would exceed the budget and checks it does not.
+    // 接线分支：`prune` 的正确性若无人调用便一文不值。这里驱动一个真实的
+    // `WorldSession` 跑得足够远，使其日志本会超出预算，然后检查它并未超出。
     //
     // It uses the shared fixture in `tests/common/` rather than a hand-built world: that world is
-    // known to tick, which matters here — an arm that runs zero ticks would satisfy every
-    // "bounded" assertion below while proving nothing. The arm therefore asserts, first, that it
-    // really did advance.
+    // 已知会 tick 的，这在这里很重要——一个跑零个 tick 的分支会满足下面每一条
+    // 「有界」断言，却什么也没有证明。因此该分支首先断言它
+    // 确实推进了。
     use crate::common::in_memory_sink::InMemorySink;
     use crate::common::sample_state;
     use world_sim::session::WorldSession;
@@ -420,10 +477,10 @@ fn the_session_prunes_and_a_driven_session_stays_bounded() {
         world_sim::systems::default_registry().expect("the shipped registry"),
         InMemorySink::new(),
     );
-    // A session starts in `Ready` and refuses to advance until it is started; the proposals
-    // fixture does the same.
+    // 会话以 `Ready` 开始，在启动前拒绝推进；proposals 的
+    // 夹具也这样做。
     session.start().expect("a fresh session starts");
-    // More ticks than the budget can hold, so an unpruned log is impossible to miss.
+    // 运行超过预算所能容纳的 tick 数，使未 prune 的日志不可能被忽略。
     let ticks = u64::try_from(DERIVED_KEEP).unwrap_or(1) * 2;
     let mut advanced = 0u64;
     for _ in 0..ticks {
@@ -431,6 +488,18 @@ fn the_session_prunes_and_a_driven_session_stays_bounded() {
             break;
         }
         advanced += 1;
+    }
+    // R66 之后会话只在日边界裁剪，调用结束不再兜底裁一次；把世界推到
+    // 下一个日边界，才能让「预算」这条断言看到裁剪后的稳定上界，而不是
+    // 半天内多出来的最多 `ticks_per_day - 1` 条。
+    let period = u64::from(session.world().rules.ticks_per_day.max(1));
+    let mut guard = 0u64;
+    while !session.world().meta.tick.get().is_multiple_of(period) && guard < period {
+        if session.advance(1).is_err() {
+            break;
+        }
+        advanced += 1;
+        guard += 1;
     }
     assert!(
         advanced > 0,
@@ -448,10 +517,10 @@ fn the_session_prunes_and_a_driven_session_stays_bounded() {
          at a per-kind budget of {DERIVED_KEEP} over {} kind(s)",
         derived_kinds().len()
     );
-    // The crisp discriminator: `narrative_system` files exactly one `narrative.tick_digest` per
+    // 清晰的判别器：`narrative_system` 每个 tick 恰好写一条 `narrative.tick_digest`，
     // tick, so an unpruned session log holds *exactly* `advanced` of them. Anything fewer means
-    // the retention pass ran. Comparing the whole log length instead would prove nothing — most
-    // of it is durable history that must stay.
+    // 前提是 retention 过程真的跑过。改为比较整个日志长度什么也证明不了——其中大
+    // 部分都是必须保留的 durable 历史。
     let digests = log
         .iter()
         .filter(|event| event.kind().as_str() == "narrative.tick_digest")
@@ -470,8 +539,8 @@ fn the_session_prunes_and_a_driven_session_stays_bounded() {
 
 #[test]
 fn the_default_kind_survives_a_world_that_never_classified_it() {
-    // The negative arm: a kind nobody has ever heard of must behave like a durable one. If the
-    // table's default ever flips, this is the arm that fails.
+    // 反向分支：一个从未有人听说的 kind 必须表现得像 durable 一样。如果
+    // 表的默认值有朝一日翻转，失败的就是这个分支。
     let mut state = seeded();
     let subject = primary(&state);
     for kind in [
@@ -496,12 +565,12 @@ fn the_default_kind_survives_a_world_that_never_classified_it() {
 
 // ------------------------------------------------------------- the archive (OPEN-25)
 
-/// The session archiving arm: a world whose durable log exceeds `DURABLE_KEEP` must move its
-/// oldest durable facts into the archive before the snapshot is written.
+/// 会话归档分支：durable 日志超过 `DURABLE_KEEP` 的世界，必须在写出快照之前把
+/// 最旧的 durable 事实移入归档。
 ///
-/// This is the reconciliation criterion measured rather than asserted: the number of records the
-/// sink received equals the number of durable events that left the live log, and the digest the
-/// state ends up claiming is the digest those records produce.
+/// 这是以测量而非断言形式给出的对账标准：
+/// sink 收到的记录数等于离开活跃日志的 durable 事件数，而
+/// 状态最终声称的摘要，正是那些记录产生的摘要。
 #[test]
 fn the_session_archives_the_oldest_durable_events_before_saving() {
     use crate::common::in_memory_sink::InMemorySink;
@@ -552,27 +621,27 @@ fn the_session_archives_the_oldest_durable_events_before_saving() {
         "the watermark is not the last archived sequence"
     );
 
-    // The claim is verifiable from the records alone, which is what replay will do.
+    // 该主张仅凭记录即可验证，回放所做的正是这件事。
     let mut digest = world_store::archive::EMPTY_DIGEST;
     for record in &archived {
         digest = world_store::archive::chain_step(&digest, &record.encode());
     }
     assert_eq!(digest, world.narrative.archive_digest);
 
-    // A second save with nothing to archive must not move the boundary.
+    // 第二次保存若没有可归档的内容，不得移动边界。
     let after_first = world.narrative.archive_digest;
     session.save().expect("a second save succeeds");
     assert_eq!(session.world().narrative.archive_digest, after_first);
     assert_eq!(handle.archived().len(), archived.len());
 
     // And the plan/commit pair is still a pure function: planning the archived world again
-    // returns nothing, because nothing is above the cap.
+    // 返回空，因为没有内容超过上限。
     assert!(plan_archive(session.world(), DURABLE_KEEP, DERIVED_KEEP).is_none());
     let _ = commit_archive;
 }
 
-/// The failure arm: if the archive cannot be written, the save aborts with `SinkStep::Archive`
-/// and the world is left exactly as it was — no digest claimed, no events lost.
+/// 失败分支：如果归档无法写入，保存会以 `SinkStep::Archive` 中止，
+/// 世界保持原样——不声称摘要，也不丢事件。
 #[test]
 fn a_failed_archive_write_leaves_the_world_untouched() {
     use crate::common::in_memory_sink::InMemorySink;
@@ -621,12 +690,12 @@ fn a_failed_archive_write_leaves_the_world_untouched() {
     );
 }
 
-/// The replay arm: a world whose archive lost one record must not load.
+/// 回放分支：归档丢失了一条记录的世界必须拒绝加载。
 ///
-/// This is the "never degrade to skip the check" half of OPEN-25. The live log is intact and the
-/// snapshot still decodes; the only thing wrong is that the removed prefix is shorter than the
-/// state claims, and that alone has to stop replay — otherwise a silently truncated archive would
-/// look exactly like an archive that had never held the record.
+/// 这是 OPEN-25 中「绝不降级以跳过检查」的那一半。活跃日志完好，
+/// 快照仍可解码；唯一不对的是被移除的前缀比
+/// 状态所声称的更短，仅这一点就必须阻止回放——否则被静默截断的归档会
+/// 看起来与一个从未持有该记录的归档一模一样。
 #[test]
 fn a_lost_archived_record_stops_replay() {
     use crate::common::in_memory_sink::InMemorySink;
@@ -656,7 +725,7 @@ fn a_lost_archived_record_stops_replay() {
         "the test needs at least two archived records to drop one"
     );
 
-    // One archived record disappears, as a truncated or partially copied file would.
+    // 一条归档记录消失，如同文件被截断或只复制了一部分。
     handle.drop_archived(archived[0].sequence);
     let error = WorldSession::open(
         world_id,
@@ -678,8 +747,8 @@ fn a_lost_archived_record_stops_replay() {
         other => panic!("expected an archive mismatch, got {other}"),
     }
 
-    // And with the whole archive gone the message names the missing file, not a mismatch: a world
-    // that claims an archive must never load as if it had none.
+    // 而当整个归档都不见了，消息指向缺失的文件，而不是不匹配：一个世界
+    // 声称自己拥有归档的世界绝不能像没有归档那样加载。
     handle.clear_archive();
     let error = WorldSession::open(
         world_id,
@@ -702,14 +771,14 @@ fn a_lost_archived_record_stops_replay() {
     }
 }
 
-/// The replay arm's reconstruction: the archived state a save persisted is reproducible from the
-/// unarchived log alone.
+/// 回放分支的重建：一次保存所持久化的归档状态，可以仅从
+/// 未归档的日志重建出来。
 ///
-/// `worldctl replay` re-simulates from the oldest save, so it reaches the tick of a later save
-/// with the durable prefix still in the live log, while the recorded snapshot had already moved
-/// that prefix into the file. [`WorldSession::settle_archive`] replays the transaction in memory;
+/// `worldctl replay` 从最旧的保存重新模拟，因此它到达较晚一次保存的 tick 时，
+/// durable 前缀仍在活跃日志中，而已记录的快照早已把
+/// 该前缀移入了文件。[`WorldSession::settle_archive`] 在内存中重放该事务；
 /// this test pins that the reconstruction is exact  same live log, same watermark, same digest,
-/// same state hash  because anything less would make an honest replay look like a divergence.
+/// 得到相同的 state hash，因为任何不足都会让一次诚实的回放看起来像分叉。
 #[test]
 fn settle_archive_reconstructs_the_state_a_save_persisted() {
     use crate::common::in_memory_sink::InMemorySink;
@@ -720,7 +789,7 @@ fn settle_archive_reconstructs_the_state_a_save_persisted() {
     let mut state = seeded();
     for _ in 0..(DURABLE_KEEP + 400) {
         plant(&mut state, "being.durable_fact");
-        // Interleaved derived events must not change the reconstructed boundary.
+        // 交错出现的 derived 事件不得改变重建出的边界。
         plant(&mut state, "being.contact");
     }
     let pristine = state.clone();
@@ -739,7 +808,7 @@ fn settle_archive_reconstructs_the_state_a_save_persisted() {
         "the save was supposed to archive"
     );
 
-    // What a replay does: start from the pre-archive log and reconstruct the transaction.
+    // 回放所做的事：从归档前的日志出发，重建该事务。
     let mut replayed = WorldSession::new(
         pristine,
         world_sim::systems::default_registry().unwrap(),

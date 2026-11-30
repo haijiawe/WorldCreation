@@ -1,79 +1,79 @@
-//! The registered `purpose_id` space for the frozen RNG key.
+//! 冻结 RNG 键所用的已注册 `purpose_id` 空间。
 //!
-//! `docs/05-domain-runtime-contracts.md` §5.1 requires `purpose_id` to be a
-//! registered enum rather than an ad-hoc integer, so that two unrelated systems
-//! cannot silently share a random stream and so that renumbering is a visible,
-//! reviewable event instead of an accidental stream change.
+//! `docs/05-domain-runtime-contracts.md` §5.1 要求 `purpose_id` 是一个
+//! 已注册枚举，而不是随手写的整数，这样两个互不相干的系统
+//! 才不会悄悄共享同一条随机流，重新编号也才是一次可见的、
+//! 可评审的事件，而不是一次意外的流变更。
 //!
-//! # Registration rules
+//! # 注册规则
 //!
-//! 1. The numeric id of a purpose is its enum discriminant, declared exactly
-//!    once, here. There is no second table to keep in sync.
-//! 2. Ids are `1..=N`, contiguous and ascending in [`Purpose::ALL`]. The
-//!    compile-time assertion at the bottom of this file enforces that, and
-//!    [`Purpose::from_id`] is an exhaustive `match`, so adding a variant without
-//!    registering it fails the build.
-//! 3. **Published ids are frozen.** Once a purpose ships, its number must never
-//!    change and must never be reused: a changed number silently changes every
-//!    world generated with the old build. Add new purposes at the end.
-//! 4. Never renumber to fill a gap; ids are not required to be dense forever,
-//!    but while the project is pre-1.0 they are kept dense (`1..=N`) so the
-//!    compile-time contiguity check has teeth.
+//! 1. 一个用途的数值 id 就是它的枚举判别值，且只在这里声明
+//!    一次。没有第二张需要同步的表。
+//! 2. id 是 `1..=N`，在 [`Purpose::ALL`] 中连续升序。本文件末尾的
+//!    编译期断言强制执行这一点，而
+//!    [`Purpose::from_id`] 是一个穷尽的 `match`，因此新增变体却不
+//!    注册会让构建失败。
+//! 3. **已发布的 id 冻结。** 一个用途一旦出货，它的编号就绝不能
+//!    改变，也绝不能被复用：编号一变，用旧构建生成的每个
+//!    世界都会悄悄改变。新用途一律追加在末尾。
+//! 4. 绝不为填补空档而重新编号；id 并不要求永远稠密，
+//!    但在项目 1.0 之前它们保持稠密（`1..=N`），这样
+//!    编译期连续性检查才有牙齿。
 
-/// A registered purpose of a random draw.
+/// 一次随机抽取的已注册用途。
 ///
-/// The discriminant is the `purpose_id` component of the frozen key tuple
-/// `(world_seed, system_id, entity_id, tick, purpose_id, draw_index)`.
+/// 其判别值就是冻结键元组
+/// `(world_seed, system_id, entity_id, tick, purpose_id, draw_index)` 中的 `purpose_id` 分量。
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[repr(u16)]
 pub enum Purpose {
-    /// Terrain height, slope and erosion sampling.
+    /// 地形高度、坡度与侵蚀采样。
     Terrain = 1,
-    /// Climate fields: temperature, precipitation, seasonality.
+    /// 气候场：温度、降水、季节性。
     Climate = 2,
-    /// Rivers, lakes, drainage networks and flood plains.
+    /// 河流、湖泊、排水网络与洪泛平原。
     Hydrology = 3,
-    /// Biome classification and transition jitter.
+    /// 生物群系分类与过渡抖动。
     Biome = 4,
-    /// Species traits, ranges and speciation.
+    /// 物种性状、分布范围与物种形成。
     Species = 5,
-    /// Population counts, carrying capacity and demography.
+    /// 种群数量、环境容纳量与人口统计。
     Population = 6,
-    /// Being trait rolls (not cognition).
+    /// Being 的性状骰（不含认知）。
     BeingTraits = 7,
-    /// Being cognition, memory and personality sampling.
+    /// Being 的认知、记忆与人格采样。
     BeingCognition = 8,
-    /// Settlement placement and layout.
+    /// 聚落选址与布局。
     Settlement = 9,
-    /// Economy: production, inventory and prices.
+    /// 经济：生产、库存与价格。
     Economy = 10,
-    /// Market counterparty selection and haggling.
+    /// 市场对手方选择与讨价还价。
     Market = 11,
-    /// Factions, membership and internal politics.
+    /// 派系、成员资格与内部政治。
     Faction = 12,
-    /// Conflict resolution and battle outcomes.
+    /// 冲突裁决与战斗结果。
     Conflict = 13,
-    /// Culture, customs and language drift.
+    /// 文化、习俗与语言变迁。
     Culture = 14,
-    /// Religion, myth and ritual variance.
+    /// 宗教、神话与仪式差异。
     Religion = 15,
-    /// Technology discovery and diffusion.
+    /// 技术的发现与扩散。
     Technology = 16,
-    /// Discrete world events and their selection.
+    /// 离散世界事件及其挑选。
     Event = 17,
-    /// Name generation for beings, places and things.
+    /// 为 being、地点与事物生成名字。
     Name = 18,
-    /// Narrative beats and prose sampling.
+    /// 叙事节拍与散文采样。
     Narrative = 19,
-    /// Long-horizon fate and life-path rolls.
+    /// 长时段命运与人生轨迹骰。
     Fate = 20,
 }
 
 impl Purpose {
-    /// Every registered purpose, in ascending id order.
+    /// 每个已注册用途，按 id 升序排列。
     ///
-    /// Must stay in sync with the `match` in [`Purpose::from_id`]; the
-    /// compile-time assertion below rejects duplicates, gaps and descents.
+    /// 必须与 [`Purpose::from_id`] 中的 `match` 保持同步；下面的
+    /// 编译期断言会拒绝重复、空档与降序。
     pub const ALL: [Purpose; 20] = [
         Purpose::Terrain,
         Purpose::Climate,
@@ -97,19 +97,19 @@ impl Purpose {
         Purpose::Fate,
     ];
 
-    /// The registered numeric id of this purpose.
+    /// 该用途已注册的数值 id。
     ///
-    /// This is the `purpose_id` that enters the key tuple; changing it changes
-    /// every stream that uses the purpose.
+    /// 这就是进入键元组的 `purpose_id`；改动它会改变
+    /// 使用该用途的每一条流。
     #[inline]
     pub const fn id(self) -> u16 {
         self as u16
     }
 
-    /// The registered purpose with numeric id `id`, if any.
+    /// 数值 id 为 `id` 的已注册用途（若存在）。
     ///
-    /// The `match` is exhaustive on purpose: adding a `Purpose` variant is a
-    /// compile error here until it is registered with an id.
+    /// 这个 `match` 是刻意穷尽的：新增一个 `Purpose` 变体在这里就是
+    /// 编译错误，直到它连同 id 一起被注册。
     #[inline]
     pub const fn from_id(id: u16) -> Option<Self> {
         match id {
@@ -137,7 +137,7 @@ impl Purpose {
         }
     }
 
-    /// A stable, human-readable name for diagnostics and snapshots.
+    /// 供诊断与快照使用的稳定、可读名称。
     #[inline]
     pub const fn name(self) -> &'static str {
         match self {
@@ -165,14 +165,14 @@ impl Purpose {
     }
 }
 
-/// Returns `true` when [`Purpose::ALL`] lists each id exactly once, ascending,
-/// as `1, 2, 3, ...` — which simultaneously proves that no two purposes share an
-/// id and that no id is skipped.
+/// 当 [`Purpose::ALL`] 按 `1, 2, 3, ...` 升序且每个 id 恰好出现一次时
+/// 返回 `true` —— 这同时证明了没有两个用途共享同一个
+/// id，也没有任何 id 被跳过。
 const fn ids_are_unique_and_dense() -> bool {
     let all = Purpose::ALL;
     let mut i = 0;
     while i < all.len() {
-        // `as u16` in a const context avoids calling the derived `PartialEq`.
+        // 在 const 上下文中用 `as u16` 可避免调用派生的 `PartialEq`。
         if (all[i] as u16) != (i as u16) + 1 {
             return false;
         }
@@ -181,8 +181,8 @@ const fn ids_are_unique_and_dense() -> bool {
     true
 }
 
-/// Compile-time registration gate: duplicate, out-of-order or missing ids stop
-/// the build, before any test has to run.
+/// 编译期注册门禁：重复、乱序或缺失的 id 会在任何测试运行之前
+/// 就让构建失败。
 const _: () = assert!(
     ids_are_unique_and_dense(),
     "Purpose ids must be unique, ascending and contiguous from 1 (see src/purpose.rs)"

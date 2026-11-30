@@ -1,0 +1,33 @@
+# R31 玩家命令闭环 门禁记录
+
+- 日期：2026-11-29
+- 环境：Windows / PowerShell 7.6.4，仓库 `E:\GitHub\我的项目\WorldCreation-main`；Rust 门禁前设 `TMP=TEMP=%LOCALAPPDATA%\wc-test-temp`；本机无 `pnpm`，前端用 `npx`。
+- 结论：下表命令全部 exit 0；全量 Rust **201 段 / 3,953 passed / 0 failed / 9 ignored / 0 filtered**（R30 为 3,934 passed，本批 +19）；144 格审计 PASS 15 / FAIL 0（D1 75 / D2 25 / N/A 44）；无命令 28 人一年 `state_hash=e15625d4…` 与 R30 基线**逐位相同**，证明本批不改变既有历史。
+
+| 命令 / 入口 | 退出码 | 关键输出 | 证据文件 |
+|---|---:|---|---|
+| `cargo fmt --all -- --check`（最终） | 0 | 无 diff（0 行输出） | `fmt-check-final.txt` |
+| `cargo clippy --workspace --all-targets --jobs 2 -- -D warnings` | 0 | 无 warning | `clippy.txt` |
+| `cargo test --workspace --all-targets --jobs 2 -- --skip the_child_receives_only_the_variables_the_spec_names --test-threads=2` | 0 | 201 段 / 3,953 passed / 0 failed / 9 ignored / 0 filtered | `test-all.txt`、`test-all.exit.txt` |
+| `just check-generated` | 0 | `check-generated: OK` | `check-generated.txt` |
+| `just check-boundaries` | 0 | 862 文件 / 0 violation（28 modules / 25 packages / 56 edges） | `check-boundaries.txt` |
+| `just check-assets` | 0 | 15 JSON / 117,280 字节 / 0 violation | `check-assets.txt` |
+| `cargo run --quiet -p kernel-vectors -- --check` | 0 | 50 vectors / 4,086 字节 | `kernel-check.txt` |
+| `cargo run --quiet -p world-golden -- --check` | 0 | 234 vectors / 33 archetype-seed 世界 | `world-golden.txt` |
+| `cargo run --quiet -p repo-map -- --check docs/agent-map.md` | 0 | `159 行, 与生成器字节一致` | `check-repo-map.txt` |
+| `node .tmp/verify-grid-audit.mjs` | 0 | PASS 15 / FAIL 0；D1 75 / D2 25 / N/A 44 | `grid-audit.txt` |
+| `npx tsc --noEmit`（`apps/studio`） | 0 | 无类型错误 | 终端输出（见 §7） |
+| `npx vitest run`（`apps/studio`） | 0 | 85 文件 / 1,285 passed | 终端输出（见 §7） |
+| 无命令 28 人一年（`worldctl new` + `tick 8760` + `info`） | 0 | `state_hash=e15625d4…`、events 54,839 / mutations 1,856,564、28 alive / 28 being | `no-command-year.txt` |
+| `just test-population`（六臂） | 未运行 | R31 不改任何裁决路径（只加命令旁路与入口）；不改变历史的证据用上面的无命令一年逐位相同 | 无（见说明 4） |
+| `just verify` | 未运行 | 本机 ruff/pnpm 环境长期阻塞；用上表逐条门禁替代 | 无 |
+
+## 说明
+
+1. `SYSTEM_PLAYER_COMMAND` 先写成 `1001`，与 `world-ai` 的 `SYSTEM_WORLD_AI = 1001` 撞号（`docs/05` 的通道编号约定），发现后改为 **1002** 并同步 `docs/05`。改号只影响 `ApplyContext` 的作者过滤，不进世界状态；改号后重跑了全量与本表全部门禁，无命令一年仍 `e15625d4…`，早前用 1001 跑的三份证据世界只需要注明、不需要重跑（状态里不含系统号）。
+2. clippy 修了两处本批引入的问题：`Command` 枚举新增的 `PlayerCommand` 变体触发 `enum_variant_names`（改名 `PlayerInput`）；`worldctl::player_command` 的 7 个可选参数触发 `too_many_arguments`（加 `allow` 并注明“与 CLI 参数一一对应”）。两条都是新代码自身问题，没有改弱断言或放宽 lint 级别。
+3. 全量只跑了一次最终版（`test-all.txt`）；之前那次在改号前启动，已作废并重跑，没有把旧日志当证据。
+4. R31 在 `session::advance` 的 proposal 落地之后插入命令落地段：队列为空时该段不产生任何 change；`applier` 的 `SetBeingIntent` 白名单只是多放行一个作者。这两点的“不改既有历史”由无命令 28 人一年与 R30 基线逐位相同直接证明，比复跑六臂更直接，因此六臂未跑。
+5. Studio 前端本机没有 `pnpm`（根 `packageManager: pnpm@9.15.0`），按 R28–R30 的替代口径用 `npx tsc --noEmit` 与 `npx vitest run`；`package.json` 未改。
+6. 网格审计：`S6-E12`、`S7-E12` 两行从 D1 升 D2 并补 code/test/data/replay/gap 五列；审计仍按 16 列与“D2 必须有 code_evidence”判定，PASS 15 / FAIL 0。
+7. 真实世界与 replay 不是 `just` 门禁，是手工跑的：命令、哈希与读数在 `verification.md` §3–§5，原始输出在同目录 `determinism.txt`、`plain-and-grant.txt`、`one-year.txt`、`info-one-year.json`、`replay-plain-world.jsonl`、`replay-command-world.jsonl`、`event-feed.jsonl`。

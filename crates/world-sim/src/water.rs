@@ -134,8 +134,8 @@ pub const PPM_DENOMINATOR: i64 = 1_000_000;
 /// 与 `AREA_BP_PER_ML_DAY` 同一档，进不了「实测」。
 ///
 /// 取 90 天（落在那条经验区间的正中）的理由是**让蓄水能跨过一个旱季**：本仓的降雨是每天
-/// 独立的 35% 抓阄（`hydrology_system::RAIN_CHANCE_PER_MILLE`），平均连旱约 3 天、尾部能到
-/// 二三十天。容量小于十天时水库在旱季开头就见底，蓄水这一层等于没加；容量给到一年以上，
+/// 独立的 572‰ 抓阄（`hydrology_system::RAIN_CHANCE_PER_MILLE`，Alptal 湿润日频率），
+/// 平均连旱约 2–3 天、尾部能到二三十天。容量小于十天时水库在旱季开头就见底，蓄水这一层等于没加；容量给到一年以上，
 /// 水库又永远装不满，`ΔS` 常年为正、账上看不出「放水」这条分支。90 天两头都不落空。
 ///
 /// 它**不是**一个可以被引用为「本流域水库容量」的数：换流域要换这一项，且必须重新登记。
@@ -262,6 +262,8 @@ pub struct WaterSite {
     pub supplied_ml_year: i64,
     /// 年度累计缺口，毫升。
     pub shortfall_ml_year: i64,
+    /// 当日生活用水需求，毫升（R46：调水只补这一笔的上限）。
+    pub domestic_demand_ml_day: i64,
 }
 
 /// 这一世界的供水账（R6）。
@@ -323,6 +325,27 @@ pub struct WaterNet {
     /// **设计默认（SEEDED）**：按每块的取水许可份额乘 [`STORAGE_DAYS`] 天算出来，见
     /// [`WaterNet::default`]。换流域换一套容量，所以要能随快照读回来。
     pub storage_capacity_ml: Vec<i64>,
+    /// 当日从别块调入本块的净水量，毫升，长度 [`SUBCATCHMENTS`]（R46）。
+    ///
+    /// **不进蓄水**：调来的水当天就分给站点，`supplied_ml_day` 增加、`stored_ml` 不变。
+    /// 供水侧的 C 断言因此是 `abstracted + transferred_in == supplied + lost`。
+    pub transferred_in_ml_day: Vec<i64>,
+    /// 当日从本块调出的原水量，毫升，长度 [`SUBCATCHMENTS`]（R46）。
+    ///
+    /// **从蓄水取**：调出与 [`Self::transfer_lost_ml_day`] 一起扣减 `stored_ml`，不经过取水
+    /// 许可。D 断言因此多两项 `−transferred_out −transfer_lost`。
+    pub transferred_out_ml_day: Vec<i64>,
+    /// 当日调出路上损失的水量，毫升，长度 [`SUBCATCHMENTS`]（R46）。
+    ///
+    /// 与 `lost_ml_day`（水厂 + 管网损失）分开记：后者是「取水到供给」的账，前者是「跨块
+    /// 输水」的账，混在一起会让 C 断言说不出是哪一段丢的水。
+    pub transfer_lost_ml_day: Vec<i64>,
+    /// 累计调入，毫升，长度 [`SUBCATCHMENTS`]（R46）。
+    pub transferred_in_ml_year: Vec<i64>,
+    /// 累计调出，毫升，长度 [`SUBCATCHMENTS`]（R46）。
+    pub transferred_out_ml_year: Vec<i64>,
+    /// 累计调水路上损失，毫升，长度 [`SUBCATCHMENTS`]（R46）。
+    pub transfer_lost_ml_year: Vec<i64>,
 }
 
 impl Default for WaterNet {
@@ -351,6 +374,12 @@ impl Default for WaterNet {
             // 而这笔水会立刻进 `ΔS`，让第一天的账对不上任何输入。
             stored_ml: vec![0; SUBCATCHMENTS],
             storage_capacity_ml: default_storage_capacity(),
+            transferred_in_ml_day: vec![0; SUBCATCHMENTS],
+            transferred_out_ml_day: vec![0; SUBCATCHMENTS],
+            transfer_lost_ml_day: vec![0; SUBCATCHMENTS],
+            transferred_in_ml_year: vec![0; SUBCATCHMENTS],
+            transferred_out_ml_year: vec![0; SUBCATCHMENTS],
+            transfer_lost_ml_year: vec![0; SUBCATCHMENTS],
         }
     }
 }
@@ -430,6 +459,11 @@ pub struct SiteDemand {
     pub subcatchment: u8,
     /// 当日需求，毫升。
     pub demand_ml: i64,
+    /// 当日**生活用水**需求，毫升（R46：调水的上限只认这一笔）。
+    ///
+    /// 跨区调水是文明层保居民喝水的机制，不补贴农业灌溉：农业缺口只能靠本地水，否则
+    /// 一个连通的水网会把所有站点都补到满水，水账就失去了「哪里缺水」的意义。
+    pub domestic_demand_ml: i64,
 }
 
 /// 一天的水账结果，连同「约束前」的反事实。
@@ -515,6 +549,10 @@ pub fn advance_day(
     water.abstracted_ml_day = vec![0; SUBCATCHMENTS];
     water.to_channel_ml_day = vec![0; SUBCATCHMENTS];
     water.lost_ml_day = vec![0; SUBCATCHMENTS];
+    // R46：调水的三个日账每天清零；年度累计（`*_ml_year`）保留。
+    water.transferred_in_ml_day = vec![0; SUBCATCHMENTS];
+    water.transferred_out_ml_day = vec![0; SUBCATCHMENTS];
+    water.transfer_lost_ml_day = vec![0; SUBCATCHMENTS];
 
     // 许可按份额切到 25 块；除不尽的零头记给编号最小的块（余数规则写死在这里）。
     let caps = split_cap(previous.cap_ml_day, &previous.share_ppm);
@@ -629,6 +667,7 @@ pub fn advance_day(
             demand_ml_year: before.demand_ml_year + demand.demand_ml,
             supplied_ml_year: before.supplied_ml_year + delivered,
             shortfall_ml_year: before.shortfall_ml_year + shortfall,
+            domestic_demand_ml_day: demand.domestic_demand_ml,
         };
         water.sites.insert(*id, site);
     }
@@ -809,6 +848,15 @@ pub struct WaterYearSummary {
     /// 年度 D 断言 `runoff − abstracted − to_channel == 年末存量 − 年初存量` 要用它；年初存量
     /// 不进状态（账只记今天），由调用方自己记住——报表因此把「存量」与「净增量」分开给。
     pub stored_ml: i64,
+    /// 年度调入合计，毫升（R46）。
+    pub transferred_in_ml: i64,
+    /// 年度调出合计，毫升（R46）。
+    pub transferred_out_ml: i64,
+    /// 年度调水路上损失合计，毫升（R46）。
+    ///
+    /// 年度 D 断言因此是
+    /// `runoff − abstracted − to_channel − transferred_out − transfer_lost == ΔS`。
+    pub transfer_lost_ml: i64,
 }
 
 impl WaterNet {
@@ -828,6 +876,9 @@ impl WaterNet {
             demand_ml: self.sites.values().map(|site| site.demand_ml_year).sum(),
             shortfall_ml: self.sites.values().map(|site| site.shortfall_ml_year).sum(),
             stored_ml: self.stored_ml.iter().copied().sum(),
+            transferred_in_ml: self.transferred_in_ml_year.iter().copied().sum(),
+            transferred_out_ml: self.transferred_out_ml_year.iter().copied().sum(),
+            transfer_lost_ml: self.transfer_lost_ml_year.iter().copied().sum(),
         }
     }
 
@@ -850,21 +901,31 @@ impl WaterNet {
             || self.lost_ml_day.len() != SUBCATCHMENTS
             || self.stored_ml.len() != SUBCATCHMENTS
             || self.storage_capacity_ml.len() != SUBCATCHMENTS
+            || self.transferred_in_ml_day.len() != SUBCATCHMENTS
+            || self.transferred_out_ml_day.len() != SUBCATCHMENTS
+            || self.transfer_lost_ml_day.len() != SUBCATCHMENTS
+            || self.transferred_in_ml_year.len() != SUBCATCHMENTS
+            || self.transferred_out_ml_year.len() != SUBCATCHMENTS
+            || self.transfer_lost_ml_year.len() != SUBCATCHMENTS
         {
             return Some("日账数组的块数与子流域数不一致".to_string());
         }
         for block in 0..SUBCATCHMENTS {
-            // C：取水 = 各站点供给 + 损失
+            // C：取水 + 调入 = 各站点供给 + 损失（R46 起调入是供水侧的第二个来源）
             let supplied: i64 = self
                 .sites
                 .values()
                 .filter(|site| usize::from(site.subcatchment) == block)
                 .map(|site| site.supplied_ml_day)
                 .sum();
-            if self.abstracted_ml_day[block] != supplied + self.lost_ml_day[block] {
+            if self.abstracted_ml_day[block] + self.transferred_in_ml_day[block]
+                != supplied + self.lost_ml_day[block]
+            {
                 return Some(format!(
-                    "第 {block} 块取水 {} ≠ 供给 {supplied} + 损失 {}",
-                    self.abstracted_ml_day[block], self.lost_ml_day[block]
+                    "第 {block} 块取水 {} + 调入 {} ≠ 供给 {supplied} + 损失 {}",
+                    self.abstracted_ml_day[block],
+                    self.transferred_in_ml_day[block],
+                    self.lost_ml_day[block]
                 ));
             }
             // 存量必须落在 0 … 容量：越界的存量会让下一天的 available 变成负的或凭空多出。
@@ -875,6 +936,22 @@ impl WaterNet {
                     self.stored_ml[block], self.storage_capacity_ml[block]
                 ));
             }
+            // 调水的三个数组都不许为负：负的调入/调出等于反过来记一笔账。
+            if self.transferred_in_ml_day[block] < 0
+                || self.transferred_out_ml_day[block] < 0
+                || self.transfer_lost_ml_day[block] < 0
+            {
+                return Some(format!("第 {block} 块的调水量为负"));
+            }
+        }
+        // T：调出 = 调入 + 路上损失（容差 0；调水不是取水，不该在 C 里出现净增）
+        let out_total: i64 = self.transferred_out_ml_day.iter().copied().sum();
+        let in_total: i64 = self.transferred_in_ml_day.iter().copied().sum();
+        let lost_total: i64 = self.transfer_lost_ml_day.iter().copied().sum();
+        if out_total != in_total + lost_total {
+            return Some(format!(
+                "调出 {out_total} ≠ 调入 {in_total} + 路上损失 {lost_total}"
+            ));
         }
         // E：缺口不抹平
         for (id, site) in &self.sites {
@@ -923,13 +1000,17 @@ impl WaterNet {
         {
             let left = self.runoff_ml_day[block]
                 - self.abstracted_ml_day[block]
-                - self.to_channel_ml_day[block];
+                - self.to_channel_ml_day[block]
+                - self.transferred_out_ml_day[block]
+                - self.transfer_lost_ml_day[block];
             if left != delta {
                 return Some(format!(
-                    "第 {block} 块产流 {} − 取水 {} − 进河道 {} = {left} ≠ 蓄水变化 {delta}",
+                    "第 {block} 块产流 {} − 取水 {} − 进河道 {} − 调出 {} − 调水损失 {} = {left} ≠ 蓄水变化 {delta}",
                     self.runoff_ml_day[block],
                     self.abstracted_ml_day[block],
-                    self.to_channel_ml_day[block]
+                    self.to_channel_ml_day[block],
+                    self.transferred_out_ml_day[block],
+                    self.transfer_lost_ml_day[block]
                 ));
             }
         }
@@ -1024,6 +1105,7 @@ mod tests {
             SiteDemand {
                 subcatchment: 7,
                 demand_ml: 1_000_000,
+                domestic_demand_ml: 1_000_000,
             },
         );
         let ledger = advance_day(&water, &runoff, &sites).expect("水账不该失败");
@@ -1083,6 +1165,7 @@ mod tests {
                 SiteDemand {
                     subcatchment: 3,
                     demand_ml: 400_000,
+                    domestic_demand_ml: 400_000,
                 },
             );
         }
@@ -1123,6 +1206,7 @@ mod tests {
             SiteDemand {
                 subcatchment: 0,
                 demand_ml: 10_000_000,
+                domestic_demand_ml: 10_000_000,
             },
         );
         let ledger = advance_day(&water, &runoff, &sites).expect("水账不该失败");
@@ -1163,6 +1247,7 @@ mod tests {
             SiteDemand {
                 subcatchment: 0,
                 demand_ml: 300_000,
+                domestic_demand_ml: 300_000,
             },
         );
         sites.insert(
@@ -1170,6 +1255,7 @@ mod tests {
             SiteDemand {
                 subcatchment: 12,
                 demand_ml: 120_000,
+                domestic_demand_ml: 120_000,
             },
         );
         let mut total_runoff = 0_i64;
@@ -1232,6 +1318,7 @@ mod tests {
             SiteDemand {
                 subcatchment: 0,
                 demand_ml: 2_000_000,
+                domestic_demand_ml: 2_000_000,
             },
         );
         // 一天一滴雨都不下：所有供给只能来自库存。
@@ -1359,6 +1446,7 @@ mod tests {
             SiteDemand {
                 subcatchment: 4,
                 demand_ml: 250_000,
+                domestic_demand_ml: 250_000,
             },
         );
         sites.insert(
@@ -1366,6 +1454,7 @@ mod tests {
             SiteDemand {
                 subcatchment: 4,
                 demand_ml: 250_000,
+                domestic_demand_ml: 250_000,
             },
         );
         let first = advance_day(&water, &runoff, &sites).expect("第一次");
@@ -1406,10 +1495,18 @@ mod tests {
         // 三档许可：设计默认（不约束）、中等（仍不约束，因为真正的约束是需求）、以及一档
         // 真正会咬住需求的极端值。第三档必须存在，否则「约束前 / 约束后」两行永远相同，
         // 也就无法证明这条约束**能**起作用。
+        // 标签里的许可数字直接读常量，避免常量改了标签还写旧值（R42 修：这里曾写死
+        // `默认许可 8000 m³/日`，而常量自 R9 起是 13,699）。
         for (label, cap_ml_day) in [
-            ("默认许可 8000 m³/日", DEFAULT_WATERSHED_CAP_ML_PER_DAY),
-            ("收紧许可 300 m³/日", 300 * Millilitres::PER_CUBIC_METRE),
-            ("极端许可 1 m³/日", Millilitres::PER_CUBIC_METRE),
+            (
+                format!("默认许可 {} m³/日", DEFAULT_WATERSHED_CAP_M3_PER_DAY),
+                DEFAULT_WATERSHED_CAP_ML_PER_DAY,
+            ),
+            (
+                "收紧许可 300 m³/日".to_string(),
+                300 * Millilitres::PER_CUBIC_METRE,
+            ),
+            ("极端许可 1 m³/日".to_string(), Millilitres::PER_CUBIC_METRE),
         ] {
             let water = WaterNet {
                 cap_ml_day,
@@ -1422,6 +1519,7 @@ mod tests {
                     SiteDemand {
                         subcatchment: u8::try_from(counter % 25).expect("块号"),
                         demand_ml: 20 * PER_CAPITA_ML_PER_DAY,
+                        domestic_demand_ml: 20 * PER_CAPITA_ML_PER_DAY,
                     },
                 );
             }

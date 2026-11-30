@@ -69,6 +69,30 @@ const BEINGS: BeingRow[] = [
     hunger_bp: 1200,
     energy_bp: 8800,
     alive: true,
+    birth: {
+      birth_day: -11896,
+      birth_hour: 3,
+      birth_minute: 51,
+      sex: 'male',
+      father_id: null,
+      mother_id: null,
+      ancestral_virtue: 0,
+      pillars: ['甲子', '乙丑', '丙寅', '丁卯'],
+      element_counts: [2, 2, 2, 1, 1],
+      age_days: 12000,
+      age_years: 32,
+      household_id: 7,
+      household_size: 2,
+      household: {
+        head_id: BEING_A,
+        head_name: '阿灰',
+        head_age_years: 32,
+        member_count: 2,
+        alive_count: 2,
+        current_location_id: LOCATION_A,
+        current_location_name: '河湾',
+      },
+    },
   },
   {
     being_id: BEING_B,
@@ -78,6 +102,7 @@ const BEINGS: BeingRow[] = [
     hunger_bp: 4400,
     energy_bp: 6100,
     alive: true,
+    birth: null,
   },
   {
     being_id: BEING_C,
@@ -87,6 +112,7 @@ const BEINGS: BeingRow[] = [
     hunger_bp: 9900,
     energy_bp: 200,
     alive: false,
+    birth: null,
   },
 ];
 
@@ -214,10 +240,12 @@ describe('WorldPage / 世界条与概览指标卡', () => {
     expect(screen.queryByTestId('panel-world-overview')).toBeNull();
   });
 
-  it('推进槽位为空时给出明确的未接入说明，传入时原样渲染', async () => {
+  it('推进单元不再挂世界条：未接入时「此刻」说实话，传入时在「此刻」分区顶部渲染', async () => {
     const { unmount } = renderWorld(makeClient().client);
     await waitForFrame();
-    expect(screen.getByTestId('world-bar-advance-placeholder').textContent).toContain('未接入');
+    // 世界条只留只读事实，不再有推进槽位
+    expect(screen.queryByTestId('world-bar-advance')).toBeNull();
+    expect(screen.getByTestId('world-pulse-honesty').textContent).toContain('未接入');
     unmount();
 
     renderWorld(makeClient().client, {
@@ -229,7 +257,7 @@ describe('WorldPage / 世界条与概览指标卡', () => {
     });
     await waitForFrame();
     expect(screen.getByTestId('advance-button')).toBeTruthy();
-    expect(screen.queryByTestId('world-bar-advance-placeholder')).toBeNull();
+    expect(screen.queryByTestId('world-bar-advance')).toBeNull();
   });
 });
 
@@ -423,12 +451,23 @@ describe('WorldPage / 生灵表', () => {
     const table = screen.getByTestId('being-table');
     expect(table.tagName).toBe('TABLE');
     const headers = Array.from(table.querySelectorAll('th[scope="col"]')).map((th) => th.textContent);
-    expect(headers).toEqual(['姓名', '位置', '饥饿', '能量', '状态']);
+    expect(headers).toEqual(['姓名', '位置', '出生', '饥饿', '能量', '状态']);
 
     expect(screen.getByTestId('being-list-rows').children.length).toBe(3);
     expect(screen.getByTestId(`being-name-${BEING_A}`).textContent).toBe('阿灰');
     expect(screen.getByTestId(`being-location-${BEING_A}`).textContent).toBe('河湾');
     expect(screen.getByTestId(`being-location-id-${BEING_A}`).textContent).toBe(LOCATION_A);
+    expect(screen.getByTestId(`being-birth-${BEING_A}`).textContent).toBe(
+      '男 · 32 岁 · 户 7（2 存活 / 2 出生）',
+    );
+    expect(screen.getByTestId(`being-household-${BEING_A}`).textContent).toBe(
+      '推定户主 阿灰 · 当前多住 河湾',
+    );
+    expect(screen.getByTestId(`being-pillars-${BEING_A}`).textContent).toBe(
+      '甲子 乙丑 丙寅 丁卯',
+    );
+    expect(screen.getByTestId(`being-birth-${BEING_B}`).textContent).toBe('未登记');
+    expect(screen.queryByTestId(`being-pillars-${BEING_B}`)).toBeNull();
     expect(screen.getByTestId(`being-alive-${BEING_A}`).textContent).toBe('存活');
     expect(screen.getByTestId(`being-alive-${BEING_C}`).textContent).toBe('已死亡');
     // 每条细条都有可读的角色与数值

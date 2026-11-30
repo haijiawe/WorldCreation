@@ -1,9 +1,9 @@
-//! The audit trail: gapless numbering, a canonical encoding, and a digest that always moves.
+//! 审计轨迹：无缺口的编号、规范编码，以及总会变化的摘要。
 //!
 //! Rule 6 says every refusal produces a trace event *and* that `trace_hash` changes with it. The
-//! tests here are what turn that sentence into something a reviewer can re-run: they assert the
-//! numbering has no holes, that the encoding is byte-for-byte deterministic, and that each
-//! refusal in a run leaves a new digest rather than a repeated one.
+//! 这里的测试把那句话变成审查者可以重跑的东西：它们断言
+//! 编号没有空洞、编码逐字节确定，并且每次
+//! 拒绝都会留下新的摘要，而不是重复的摘要。
 
 mod common;
 
@@ -53,7 +53,7 @@ fn the_trace_sequence_is_monotonic_and_gapless_across_a_whole_session() {
     assert_eq!(runtime.trace_hash(), trace_hash(events));
 }
 
-/// Whether every step is exactly one forward, which also proves there are no repeats.
+/// 每一步是否恰好向前一步，这同时也证明没有重复。
 fn windows_are_monotonic(sequences: &[u64]) -> bool {
     sequences.windows(2).all(|pair| pair[1] == pair[0] + 1)
 }
@@ -71,9 +71,9 @@ fn every_refusal_changes_the_digest() {
         .grant_approval(&id, expired, tick(0))
         .expect("approval is granted");
 
-    // Each entry is one attempted call that must be refused, chosen so that five different
-    // refusal codes are exercised in a single running trace. The calls below happen at ticks
-    // 20..24, well past the approval window `0..10`, so the approval stays expired.
+    // 每条记录都是一次必须被拒绝的尝试调用，其选择使得五种不同的
+    // 拒绝码在一条运行中的轨迹里都被走到。下面的调用发生在 tick
+    // 20..24，远超过批准窗口 `0..10`，因此批准保持过期。
     let deep = format!("{}{}", "[".repeat(20), "]".repeat(20));
     let attempts = [
         ("missing_tool", "{}", None, DenyCode::UnknownTool),
@@ -176,7 +176,7 @@ fn the_encoding_is_canonical() {
 #[test]
 fn the_digest_depends_on_the_kind_of_an_event() {
     // This is the property mutation (c) breaks: if `trace_hash` stops encoding `kind`, two
-    // traces that differ only in what happened hash the same and the audit trail is forgeable.
+    // 仅在实际发生之事上不同的轨迹会哈希相同，审计轨迹就可被伪造。
     let base = TraceEvent {
         sequence: 0,
         tick: tick(1),
@@ -266,7 +266,7 @@ fn a_forged_detail_cannot_inject_a_newline_into_the_trail() {
         .open_session(id.clone(), tick(0))
         .expect("session opens");
 
-    // A tool name is agent-controlled text; it must not be able to break the one-line record.
+    // 工具名是 agent 控制的文本；它绝不能破坏单行记录。
     let hostile = format!(
         "bad\nname\rwith\tcontrols{}",
         "x".repeat(MAX_TRACE_DETAIL_BYTES)

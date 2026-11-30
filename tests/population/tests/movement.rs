@@ -65,6 +65,33 @@ fn materialise(archetype: &str, seed: u64) -> WorldState {
     world::materialise(&generated).expect("世界能物化")
 }
 
+
+/// 给 movement fixture 制造一点稀缺压力（R10 之后必须），让跨区迁徙真的发生。
+///
+/// 与 migration.rs 的同名 helper 不同：这里**不加人**，只把一半区域的食物压到 1/1000，
+/// 制造区域间人均食物差。本测试只需「跨区移动与迁徙事件非零」（各一两次即可），不需要
+/// 大量迁徙；加人反而会把总移动顶破 MOVES_CEILING。防绕圈的两条天花板一字未动。
+fn pressurize_for_movement(state: &mut WorldState) {
+    let reg_ids: Vec<world_domain::EntityId> = state.physical.regions.keys().copied().collect();
+    let poor: std::collections::BTreeSet<world_domain::EntityId> = reg_ids
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| i % 2 == 0)
+        .map(|(_, r)| *r)
+        .collect();
+    for loc in state.physical.locations.values_mut() {
+        if poor.contains(&loc.region) {
+            loc.food_capacity = world_domain::Grams::new(loc.food_capacity.get() / 1000);
+            loc.food_stock = world_domain::Grams::new(loc.food_stock.get() / 1000);
+        }
+    }
+    for (rid, reg) in state.physical.regions.iter_mut() {
+        if poor.contains(rid) {
+            reg.food_capacity = world_domain::Grams::new(reg.food_capacity.get() / 1000);
+        }
+    }
+}
+
 /// 走 600 个 tick，逐人记账。
 fn walk_the_world(state: &mut WorldState, ticks: u64) -> Walk {
     let registry = world_sim::default_registry().expect("注册表能建起来");
@@ -121,6 +148,7 @@ fn walk_the_world(state: &mut WorldState, ticks: u64) -> Walk {
 #[test]
 fn the_world_stops_walking_in_circles() {
     let mut state = materialise("realistic_earth", 3);
+    pressurize_for_movement(&mut state);
     let walk = walk_the_world(&mut state, 600);
     println!("{walk:?}");
 

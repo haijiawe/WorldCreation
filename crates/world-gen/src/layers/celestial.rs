@@ -1,45 +1,45 @@
-//! L1 — the celestial system: one star, its planets, their moons, and the
-//! habitable zone the rest of the pipeline cares about.
+//! L1 — 天体系统：一颗恒星、它的行星与卫星，
+//! 以及流水线其余部分关心的宜居带。
 //!
-//! # Provenance
+//! # 来源
 //!
-//! Ported from `packages/fate-core/src/world/virtual/CelestialLayer.ts` (`D:\NPC`,
-//! read-only): `STAR_TABLE`, the three power laws
-//! (`luminosity = mass^3.5`, `radius = mass^0.8`, `temperature = 5800·√mass`), the
-//! habitable-zone bounds, the per-archetype star selection, `generatePlanet`'s
-//! type/mass/temperature chain, and `generateCelestialSystem`'s planet layout,
-//! primary-planet scoring and forced-habitable fallback.
+//! 移植自 `packages/fate-core/src/world/virtual/CelestialLayer.ts`（`D:\NPC`，
+//! 只读）：`STAR_TABLE`、三条幂律
+//! （`luminosity = mass^3.5`、`radius = mass^0.8`、`temperature = 5800·√mass`）、
+//! 宜居带边界、按原型选择恒星、`generatePlanet` 的
+//! 类型/质量/温度链，以及 `generateCelestialSystem` 的行星布局、
+//! 主行星评分与强制宜居回退。
 //!
-//! # Deliberate deviations from the source
+//! # 与源实现的有意偏离
 //!
-//! 1. **Randomness is keyed, not sequential.** The source ran one LCG for the whole
-//!    system. Here system-level draws use the `Star#1` stream and *each planet*
-//!    uses its own `Planet#(i+1)` stream, so regenerating one planet does not
-//!    renumber the others' draws. Same seed still gives the same system, byte for
-//!    byte; the numbers simply differ from the old LCG's.
-//! 2. **The draw count per branch is constant.** Where the source drew once or
-//!    twice depending on a coin flip (`rng() < 0.4 ? a : (rng() < 0.7 ? b : c)`),
-//!    this port always draws the same number of values and uses the second one only
-//!    on branches that need it. Stream position therefore never depends on a value:
-//!    a changed threshold moves one planet, not the whole system.
-//! 3. **`water + land + ice <= 1`** by construction (land is the remainder), where
-//!    the source could let ice and land both eat into water.
-//! 4. **`life_exists` is always `false` here.** Its source of truth is L4; the
-//!    pipeline back-fills it after L4 (see [`crate::pipeline::generate`]).
+//! 1. **随机数按 key 划分，而非顺序流。** 源实现对整个系统只跑一条 LCG，
+//!    而这里系统级抽取使用 `Star#1` 流，*每颗行星* 使用自己的 `Planet#(i+1)` 流，
+//!    因此重新生成某颗行星不会打乱其它行星的抽取编号。相同种子仍得到相同系统，
+//!    逐字节一致；
+//!    这些数值只是与旧 LCG 的不同。
+//! 2. **每个分支的抽取次数恒定。** 源实现会视抛硬币结果抽取一次或
+//!    两次（`rng() < 0.4 ? a : (rng() < 0.7 ? b : c)`），
+//!    本移植总是抽取相同数量的值，只在需要的分支上使用第二个值。
+//!    因此流位置永不取决于某个取值：
+//!    改动一个阈值只移动一颗行星，而非整个系统。
+//! 3. **`water + land + ice <= 1`** 由构造保证（陆地是余量），
+//!    而源实现可能让冰和陆地同时侵占水。
+//! 4. **这里的 `life_exists` 始终为 `false`。** 其真值来源是 L4；
+//!    流水线在 L4 之后回填（见 [`crate::pipeline::generate`]）。
 //!
-//! # Two source quirks kept on purpose
+//! # 有意保留的两处源实现怪癖
 //!
-//! - `luminosity` is multiplied by L0's `dark_matter_density` (default `0.27`), as
-//!   in the source. That dims every star and shrinks the habitable zone; the
-//!   archetypes that require a habitable planet compensate by placing their first
-//!   planets inside the zone.
-//! - Blackbody temperature uses the `16π` form (albedo folded in), as in the source.
+//! - `luminosity` 会乘以 L0 的 `dark_matter_density`（默认 `0.27`），
+//!   与源实现一致。这会压暗每颗恒星并缩小宜居带；
+//!   需要宜居行星的原型通过把首批
+//!   行星放进宜居带来补偿。
+//! - 黑体温度采用 `16π` 形式（把反照率折入其中），与源实现一致。
 //!
-//! # Names
+//! # 命名
 //!
-//! The star name is drawn from a small two-syllable table (`Purpose::Name`); planet
-//! and moon names are derived from the star name and the orbital index, so naming
-//! consumes no further draws.
+//! 恒星名从一张小的双音节表抽取（`Purpose::Name`）；行星
+//! 与卫星名由恒星名和轨道序号推导而来，因此命名
+//! 不再消耗额外抽取。
 
 use serde::{Deserialize, Serialize};
 use world_math::{ln, powf, sqrt};
@@ -51,101 +51,101 @@ use crate::layers::meta::MetaPhysics;
 use crate::layers::{Draws, Layer, planet_entity, star_entity};
 use crate::types::Fixed;
 
-/// Factor inside the blackbody formula, as in the source (`16π`).
+/// 黑体公式中的因子，与源实现一致（`16π`）。
 const STEFAN_BOLTZMANN: f64 = 5.67e-8;
 
-/// Solar luminosity in watts, as in the source.
+/// 太阳光度，单位为瓦特，与源实现一致。
 const SOLAR_LUMINOSITY_W: f64 = 3.828e26;
 
-/// Astronomical unit in metres, as in the source.
+/// 天文单位，单位为米，与源实现一致。
 const AU_IN_METRES: f64 = 1.496e11;
 
-/// Earth surface gravity in m/s², as in the source.
+/// 地球表面重力，单位为 m/s²，与源实现一致。
 const EARTH_GRAVITY_MS2: f64 = 9.8;
 
-/// Earth mean radius in metres, as in the source.
+/// 地球平均半径，单位为米，与源实现一致。
 const EARTH_RADIUS_M: f64 = 6371e3;
 
-/// Moon mean radius in km, as in the source.
+/// 月球平均半径，单位为千米，与源实现一致。
 const MOON_RADIUS_KM: f64 = 1737.0;
 
-/// Surface temperature of a one-solar-mass star, in kelvin, as in the source.
+/// 一个太阳质量恒星的表面温度，单位为开尔文，与源实现一致。
 const STAR_TEMPERATURE_SCALE_K: f64 = 5800.0;
 
-/// Minimum number of planets in a system.
+/// 一个星系中最少的行星数。
 pub const PLANET_COUNT_MIN: u32 = 3;
 
-/// Number of additional planets drawn on top of [`PLANET_COUNT_MIN`] (so `3..=9`).
+/// 在 [`PLANET_COUNT_MIN`] 之上额外抽取的行星数（因此为 `3..=9`）。
 pub const PLANET_COUNT_SPREAD: u32 = 7;
 
-/// How many of the first planets are placed inside the habitable zone when the
-/// archetype requires a habitable planet.
+/// 当原型要求存在宜居行星时，
+/// 前若干颗行星会被放入宜居带。
 pub const HABITABLE_FIRST_PLANETS: usize = 3;
 
-/// The star and its planets.
+/// 恒星及其行星。
 ///
-/// Field order is the encoding order: append, never reorder.
+/// 字段顺序即编码顺序：只能追加，绝不重排。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CelestialSystem {
-    /// The system's single star.
+    /// 该星系唯一的恒星。
     pub star: Star,
-    /// Planets in orbital order, at least [`PLANET_COUNT_MIN`].
+    /// 按轨道顺序排列的行星，至少 [`PLANET_COUNT_MIN`] 颗。
     pub planets: Vec<Planet>,
-    /// Index into [`Self::planets`] of the world the lower layers run on.
+    /// 下层运行所在世界在 [`Self::planets`] 中的索引。
     pub primary_planet_index: u8,
-    /// The system's habitable zone.
+    /// 该星系的宜居带。
     pub habitable_zone: HabitableZone,
-    /// The asteroid belt, when the system has one.
+    /// 小行星带，若该星系存在。
     pub asteroid_belt: Option<AsteroidBelt>,
 }
 
-/// A star and its derived physical properties.
+/// 一颗恒星及其推导出的物理属性。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Star {
-    /// Generated name.
+    /// 生成的名称。
     pub name: String,
-    /// Spectral class.
+    /// 光谱型。
     pub class: StarClass,
-    /// Mass in solar masses.
+    /// 质量，单位为太阳质量。
     pub mass: Fixed,
-    /// Radius in solar radii.
+    /// 半径，单位为太阳半径。
     pub radius: Fixed,
-    /// Surface temperature in kelvin.
+    /// 表面温度，单位为开尔文。
     pub temperature_k: Fixed,
-    /// Bolometric luminosity in solar luminosities, after L0's dark-matter factor.
+    /// 辐射光度，单位为太阳光度，已计入 L0 的暗物质因子。
     pub luminosity: Fixed,
-    /// Main-sequence lifespan in gigayears, from the class table.
+    /// 主序寿命，单位为十亿年，取自光谱型表。
     pub lifespan_gyr: Fixed,
-    /// Current age in gigayears.
+    /// 当前年龄，单位为十亿年。
     pub age_gyr: Fixed,
-    /// Whether the star produces strong flares.
+    /// 该恒星是否会产生强烈耀斑。
     pub flares: bool,
-    /// Spectral type string (`G5V`).
+    /// 光谱型字符串（`G5V`）。
     pub spectral_type: String,
 }
 
-/// Spectral class, with the source's `STAR_TABLE` values.
+/// 光谱型，取值来自源实现的 `STAR_TABLE`。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StarClass {
-    /// Blue, extremely hot, short-lived.
+    /// 蓝色，极高温，寿命短。
     O,
-    /// Blue-white.
+    /// 蓝白色。
     B,
-    /// White.
+    /// 白色。
     A,
-    /// Yellow-white.
+    /// 黄白色。
     F,
-    /// Yellow (the Sun).
+    /// 黄色（太阳）。
     G,
-    /// Orange.
+    /// 橙色。
     K,
-    /// Red dwarf.
+    /// 红矮星。
     M,
 }
 
 impl StarClass {
-    /// The class letter (`"G"`).
+    /// 光谱型字母（`"G"`）。
     #[must_use]
     pub const fn letter(self) -> &'static str {
         match self {
@@ -159,7 +159,7 @@ impl StarClass {
         }
     }
 
-    /// Main-sequence lifespan in gigayears (`STAR_TABLE.lifespan`).
+    /// 主序寿命，单位为十亿年（`STAR_TABLE.lifespan`）。
     #[must_use]
     pub const fn lifespan_gyr(self) -> f64 {
         match self {
@@ -173,15 +173,15 @@ impl StarClass {
         }
     }
 
-    /// Whether the class flares (`STAR_TABLE.flares`).
+    /// 该光谱型是否产生耀斑（`STAR_TABLE.flares`）。
     #[must_use]
     pub const fn flares(self) -> bool {
         matches!(self, Self::O | Self::K | Self::M)
     }
 
-    /// The classes this archetype may draw, in the source's order.
+    /// 该原型可抽取的光谱型，按源实现的顺序排列。
     ///
-    /// `realistic_earth` is pinned to `G` because the archetype means "Earth-like".
+    /// `realistic_earth` 固定为 `G`，因为该原型意为“类地”。
     #[must_use]
     pub const fn candidates(archetype: Archetype) -> &'static [Self] {
         match archetype {
@@ -198,10 +198,10 @@ impl StarClass {
         }
     }
 
-    /// The mass range in solar masses for this `(archetype, class)` pair.
+    /// 该 `(archetype, class)` 对的质量范围，单位为太阳质量。
     ///
-    /// `None` when the pair cannot occur, i.e. when `class` is not one of
-    /// [`Self::candidates`] for `archetype`.
+    /// 当该组合不可能出现时返回 `None`，即 `class` 不在 `archetype` 的
+    /// [`Self::candidates`] 之中。
     #[must_use]
     pub const fn mass_range(archetype: Archetype, class: Self) -> Option<(f64, f64)> {
         match (archetype, class) {
@@ -223,116 +223,116 @@ impl StarClass {
     }
 }
 
-/// The habitable zone of a star, in astronomical units.
+/// 恒星的宜居带，单位为天文单位。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HabitableZone {
-    /// Inner edge in AU.
+    /// 内部边界，单位为 AU。
     pub inner_au: Fixed,
-    /// Outer edge in AU.
+    /// 外部边界，单位为 AU。
     pub outer_au: Fixed,
 }
 
-/// The system's asteroid belt.
+/// 该星系的小行星带。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AsteroidBelt {
-    /// Inner edge in AU.
+    /// 内部边界，单位为 AU。
     pub inner_au: Fixed,
-    /// Outer edge in AU.
+    /// 外部边界，单位为 AU。
     pub outer_au: Fixed,
-    /// Relative density in `0..=1`.
+    /// 相对密度，取值 `0..=1`。
     pub density: Fixed,
 }
 
-/// A planet.
+/// 一颗行星。
 ///
-/// Field order is the encoding order: append, never reorder.
+/// 字段顺序即编码顺序：只能追加，绝不重排。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Planet {
-    /// Generated name (`星名-III`).
+    /// 生成的名称（`星名-III`）。
     pub name: String,
-    /// Zero-based orbital position.
+    /// 从零开始的轨道位置。
     pub orbit_index: u16,
-    /// Semi-major axis in AU.
+    /// 半长轴，单位为 AU。
     pub semi_major_axis_au: Fixed,
-    /// Planet class.
+    /// 行星类别。
     pub kind: PlanetKind,
-    /// Mass in Earth masses.
+    /// 质量，单位为地球质量。
     pub mass_earth: Fixed,
-    /// Mean density in g/cm³.
+    /// 平均密度，单位为 g/cm³。
     pub density: Fixed,
-    /// Radius in Earth radii.
+    /// 半径，单位为地球半径。
     pub radius_earth: Fixed,
-    /// Surface gravity in g.
+    /// 表面重力，单位为 g。
     pub gravity_g: Fixed,
-    /// Escape velocity in km/s.
+    /// 逃逸速度，单位为 km/s。
     pub escape_velocity_kms: Fixed,
-    /// Atmosphere by volume fraction.
+    /// 大气成分（按体积分数）。
     pub atmosphere: Atmosphere,
-    /// Surface pressure in atmospheres; `0` when the planet cannot hold one.
+    /// 表面气压，单位为大气压；行星无法维持大气时为 `0`。
     pub surface_pressure_atm: Fixed,
-    /// Fraction of the surface covered by liquid water.
+    /// 表面被液态水覆盖的比例。
     pub water_coverage: Fixed,
-    /// Fraction of the surface that is land.
+    /// 表面为陆地的比例。
     pub land_coverage: Fixed,
-    /// Fraction of the surface covered by ice.
+    /// 表面被冰覆盖的比例。
     pub ice_coverage: Fixed,
-    /// Mean surface temperature in degrees Celsius.
+    /// 平均表面温度，单位为摄氏度。
     pub mean_temperature_c: Fixed,
-    /// Half-width of the seasonal temperature swing, in kelvin.
+    /// 季节温度波动的半幅值，单位为开尔文。
     pub temperature_range_c: Fixed,
-    /// Greenhouse multiplier applied to the blackbody temperature.
+    /// 施加于黑体温度的温室倍率。
     pub greenhouse_factor: Fixed,
-    /// Whether the planet is tidally locked to its star.
+    /// 行星是否被潮汐锁定于其恒星。
     pub tidal_locked: bool,
-    /// Rotation period in hours.
+    /// 自转周期，单位为小时。
     pub rotation_period_hours: Fixed,
-    /// Orbital period in days.
+    /// 轨道周期，单位为天。
     pub orbital_period_days: Fixed,
-    /// Orbital eccentricity in `0..=1`.
+    /// 轨道偏心率，取值 `0..=1`。
     pub eccentricity: Fixed,
-    /// Orbital inclination in degrees.
+    /// 轨道倾角，单位为度。
     pub inclination_deg: Fixed,
-    /// Axial tilt in degrees.
+    /// 自转轴倾角，单位为度。
     pub axial_tilt_deg: Fixed,
-    /// Magnetic field strength in arbitrary units, `0` when there is none.
+    /// 磁场强度，单位为任意单位；没有磁场时为 `0`。
     pub magnetic_field: Fixed,
-    /// Highest elevation in km.
+    /// 最高海拔，单位为千米。
     pub max_elevation_km: Fixed,
-    /// Whether the planet has a ring system.
+    /// 行星是否有行星环系统。
     pub ring_system: bool,
-    /// Whether the planet is inside the habitable zone with a survivable
-    /// atmosphere and temperature.
+    /// 行星是否位于宜居带内，
+    /// 且拥有可维持生存的大气与温度。
     pub habitable: bool,
-    /// Whether life exists. **Written by the pipeline after L4**, never by L1.
+    /// 是否存在生命。**由流水线在 L4 之后写入**，绝不由 L1 写入。
     pub life_exists: bool,
-    /// Moons in orbital order.
+    /// 按轨道顺序排列的卫星。
     pub moons: Vec<Moon>,
 }
 
-/// Planet class (`PlanetType` in the old types, minus `binary`).
+/// 行星类别（旧类型中的 `PlanetType`，去掉 `binary`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PlanetKind {
-    /// Rocky with an atmosphere and oceans.
+    /// 岩石质，拥有大气与海洋。
     Terrestrial,
-    /// Hydrogen/helium giant.
+    /// 氢/氦巨行星。
     GasGiant,
-    /// Icy giant.
+    /// 冰巨行星。
     IceGiant,
-    /// Mostly ocean.
+    /// 以海洋为主。
     Ocean,
-    /// Dry.
+    /// 干燥。
     Desert,
-    /// Molten.
+    /// 熔融。
     Lava,
-    /// Frozen.
+    /// 冰冻。
     Ice,
-    /// Ideal: temperate, wet, breathable.
+    /// 理想型：温和、湿润、可呼吸。
     Gaia,
 }
 
 impl PlanetKind {
-    /// Stable machine-readable id.
+    /// 稳定的机器可读 id。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -347,46 +347,46 @@ impl PlanetKind {
         }
     }
 
-    /// Whether the class is a giant (no solid surface, no moons in this model).
+    /// 该类别是否为巨行星（无固体表面，本模型中没有卫星）。
     #[must_use]
     pub const fn is_giant(self) -> bool {
         matches!(self, Self::GasGiant | Self::IceGiant)
     }
 }
 
-/// A moon.
+/// 一颗卫星。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Moon {
-    /// Generated name (`行星名a`).
+    /// 生成的名称（`行星名a`）。
     pub name: String,
-    /// Radius in km.
+    /// 半径，单位为千米。
     pub radius_km: Fixed,
-    /// Mass in lunar masses.
+    /// 质量，单位为月球质量。
     pub mass_lunar: Fixed,
-    /// Orbital radius in planetary radii.
+    /// 轨道半径，单位为行星半径。
     pub orbital_radius_planetary: Fixed,
-    /// Orbital period in days.
+    /// 轨道周期，单位为天。
     pub orbital_period_days: Fixed,
-    /// Whether the moon is tidally locked to its planet.
+    /// 卫星是否被潮汐锁定于其行星。
     pub tidal_locked: bool,
-    /// Moon class.
+    /// 卫星类别。
     pub kind: MoonKind,
 }
 
-/// Moon class.
+/// 卫星类别。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MoonKind {
-    /// Water ice.
+    /// 水冰。
     Icy,
-    /// Silicate rock.
+    /// 硅酸盐岩石。
     Rocky,
-    /// A captured asteroid.
+    /// 被捕获的小行星。
     CapturedAsteroid,
 }
 
 impl MoonKind {
-    /// Stable machine-readable id.
+    /// 稳定的机器可读 id。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -397,48 +397,48 @@ impl MoonKind {
     }
 }
 
-/// An atmosphere: gas shares by volume, in a fixed order.
+/// 大气：按体积计的气体占比，顺序固定。
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Atmosphere {
-    /// Gas shares. Empty for an airless body; otherwise normalised to sum to 1 in
-    /// `f64` before each share is quantised, so the quantised sum can be a few Q20
-    /// steps off 1.
+    /// 气体占比。无大气天体为空；否则先在 `f64` 中归一化到总和为 1，
+    /// 再对每个占比做量化，因此量化后的总和可能偏离 1 几个
+    /// Q20 步长。
     pub composition: Vec<GasShare>,
 }
 
-/// One gas in an atmosphere.
+/// 大气中的一种气体。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GasShare {
-    /// Which gas.
+    /// 哪一种气体。
     pub gas: Gas,
-    /// Volume fraction.
+    /// 体积分数。
     pub fraction: Fixed,
 }
 
-/// An atmospheric gas.
+/// 一种大气气体。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Gas {
-    /// Molecular hydrogen.
+    /// 分子氢。
     H2,
-    /// Helium.
+    /// 氦。
     He,
-    /// Methane.
+    /// 甲烷。
     Ch4,
-    /// Nitrogen.
+    /// 氮。
     N2,
-    /// Oxygen.
+    /// 氧。
     O2,
-    /// Argon.
+    /// 氩。
     Ar,
-    /// Carbon dioxide.
+    /// 二氧化碳。
     Co2,
-    /// Water vapour.
+    /// 水蒸气。
     H2o,
 }
 
 impl Gas {
-    /// Stable machine-readable id (`h2`, `ch4`, ...).
+    /// 稳定的机器可读 id（`h2`、`ch4` 等）。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -455,41 +455,41 @@ impl Gas {
 }
 
 impl CelestialSystem {
-    /// Builds L1 for `recipe` under the ground rules `meta`.
+    /// 为 `recipe` 在基本规则 `meta` 下构建 L1。
     ///
-    /// # Draw order
+    /// # 抽取顺序
     ///
-    /// System stream (`Star#1`, `Purpose::Terrain`), always in this order:
-    /// 1. one `below(candidates.len())` for the spectral class, even when the
-    ///    archetype has a single candidate;
-    /// 2. one `unit` for the star's mass;
-    /// 3. one `unit` for the star's age;
-    /// 4. one `below(PLANET_COUNT_SPREAD)` for the planet count;
-    /// 5. one `chance(0.7)` for an asteroid belt, plus three `unit` when it exists;
-    /// 6. one `unit` per planet for its orbital radius;
-    /// 7. three `unit` when a habitable planet had to be forced for this archetype.
+    /// 系统流（`Star#1`、`Purpose::Terrain`），始终按此顺序：
+    /// 1. 一次 `below(candidates.len())` 决定光谱型，
+    ///    即使该原型只有一个候选；
+    /// 2. 一次 `unit` 决定恒星质量；
+    /// 3. 一次 `unit` 决定恒星年龄；
+    /// 4. 一次 `below(PLANET_COUNT_SPREAD)` 决定行星数量；
+    /// 5. 一次 `chance(0.7)` 决定是否有人小行星带，若存在则再加三次 `unit`；
+    /// 6. 每颗行星一次 `unit` 决定其轨道半径；
+    /// 7. 当该原型必须强制生成宜居行星时，再加三次 `unit`。
     ///
-    /// Name stream (`Star#1`, `Purpose::Name`): two `below(12)` for the star name.
+    /// 名称流（`Star#1`、`Purpose::Name`）：恒星名使用两次 `below(12)`。
     ///
-    /// Planet stream (`Planet#(i+1)`, `Purpose::Terrain`), per planet, always
-    /// exactly this order: two for the class, then mass, density, pressure, water,
-    /// ice, temperature range, tidal-lock coin, rotation, eccentricity, inclination,
-    /// axial tilt, magnetic field, maximum elevation, ring coin, one
-    /// `below(3)`-style moon count, then five per moon (radius, orbital radius,
-    /// period, tidal coin, class coin), then four gas fractions for a rocky planet
-    /// or three for a giant.
+    /// 行星流（`Planet#(i+1)`、`Purpose::Terrain`），每颗行星始终
+    /// 严格按此顺序：先两次用于类别，然后依次为质量、密度、气压、水、
+    /// 冰、温度范围、潮汐锁定抛硬币、自转、偏心率、倾角、
+    /// 自转轴倾角、磁场、最大海拔、行星环抛硬币、一次
+    /// `below(3)` 式的卫星数，然后每颗卫星五次（半径、轨道半径、
+    /// 周期、潮汐抛硬币、类别抛硬币），最后岩石质行星四种气体分数、
+    /// 巨行星三种。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`GenError::Rng`] when a stream cannot supply a draw; [`GenError::Invariant`]
-    /// if a derived count exceeds its field; [`GenError::Quantise`] if a computed
-    /// value is outside the Q20 range.
+    /// [`GenError::Rng`] 当某个流无法提供抽取时；[`GenError::Invariant`]
+    /// 当推导出的数量超出其字段范围时；[`GenError::Quantise`] 当计算
+    /// 值超出 Q20 范围。
     pub fn build(recipe: &ResolvedRecipe, meta: &MetaPhysics) -> Result<Self, GenError> {
         // 系统级流用 S3 恒星种子。
         let seed = recipe.layer_seeds.star;
         let mut system = Draws::open(seed, star_entity(), Purpose::Terrain, Layer::Celestial);
 
-        // 1. Spectral class.
+        // 1. 光谱型。
         let candidates = StarClass::candidates(recipe.archetype);
         let candidate_count = u32::try_from(candidates.len()).map_err(|_| GenError::Invariant {
             layer: Layer::Celestial,
@@ -497,7 +497,7 @@ impl CelestialSystem {
         })?;
         let class = candidates[system.below(candidate_count)? as usize];
 
-        // 2. Mass.
+        // 2. 质量。
         let (mass_lo, mass_hi) =
             StarClass::mass_range(recipe.archetype, class).ok_or(GenError::Invariant {
                 layer: Layer::Celestial,
@@ -505,11 +505,11 @@ impl CelestialSystem {
             })?;
         let mass = mass_lo + system.unit()? * (mass_hi - mass_lo);
 
-        // 3. Age.
+        // 3. 年龄。
         let lifespan_gyr = class.lifespan_gyr();
         let age_gyr = system.unit()? * lifespan_gyr * 0.8;
 
-        // Derived stellar properties (no draws).
+        // 推导恒星属性（不消耗抽取）。
         let dark_matter = meta.matter.dark_matter_density.to_f64();
         let luminosity = powf(mass, 3.5) * dark_matter;
         let radius = powf(mass, 0.8);
@@ -517,7 +517,7 @@ impl CelestialSystem {
         let hz_inner_au = sqrt(luminosity / 1.1);
         let hz_outer_au = sqrt(luminosity / 0.53);
 
-        // Star name (separate stream, two draws).
+        // 恒星名（独立流，两次抽取）。
         let mut names = Draws::open(seed, star_entity(), Purpose::Name, Layer::Celestial);
         let star_name = star_name(&mut names)?;
 
@@ -536,10 +536,10 @@ impl CelestialSystem {
             spectral_type,
         };
 
-        // 4. Planet count.
+        // 4. 行星数量。
         let planet_count = PLANET_COUNT_MIN + system.below(PLANET_COUNT_SPREAD)?;
 
-        // 5. Asteroid belt.
+        // 5. 小行星带。
         let asteroid_belt = if system.chance(0.7)? {
             let inner = 1.8 + system.unit()? * 0.5;
             let outer = 2.5 + system.unit()? * 0.8;
@@ -553,7 +553,7 @@ impl CelestialSystem {
             None
         };
 
-        // 6. Orbital radii and planets.
+        // 6. 轨道半径与行星。
         let habitable_zone = HabitableZone {
             inner_au: Fixed::from_f64(hz_inner_au)?,
             outer_au: Fixed::from_f64(hz_outer_au)?,
@@ -583,7 +583,7 @@ impl CelestialSystem {
 
         let mut primary_index = choose_primary(&planets);
 
-        // 7. Force a habitable primary planet where the archetype requires one.
+        // 7. 原型要求时，强制主行星宜居。
         if recipe.requires_habitable_planet && !planets[primary_index].habitable {
             let water = 0.45 + system.unit()? * 0.25;
             let mean_temperature_c = 12.0 + system.unit()? * 8.0;
@@ -591,8 +591,8 @@ impl CelestialSystem {
             let planet = &mut planets[primary_index];
             force_habitable(planet, water, mean_temperature_c, pressure)?;
         }
-        // Re-score after the forced-habitable edit, so the reported primary is the
-        // one the pipeline will actually build on.
+        // 强制宜居修改后重新评分，使上报的主行星正是
+        // 流水线实际构建所用的那颗。
         primary_index = choose_primary(&planets);
 
         let primary_planet_index =
@@ -610,32 +610,32 @@ impl CelestialSystem {
         })
     }
 
-    /// The planet the lower layers build on.
+    /// 下层构建所依据的行星。
     #[must_use]
     pub fn primary_planet(&self) -> Option<&Planet> {
         self.planets.get(usize::from(self.primary_planet_index))
     }
 
-    /// Mutable access for the L4 back-fill of [`Planet::life_exists`].
+    /// 供 L4 回填 [`Planet::life_exists`] 的可变访问。
     #[must_use]
     pub fn primary_planet_mut(&mut self) -> Option<&mut Planet> {
         self.planets.get_mut(usize::from(self.primary_planet_index))
     }
 
-    /// Number of planets.
+    /// 行星数量。
     #[must_use]
     pub fn planet_count(&self) -> usize {
         self.planets.len()
     }
 
-    /// Whether any planet is habitable.
+    /// 是否有任意一颗行星宜居。
     #[must_use]
     pub fn has_habitable_planet(&self) -> bool {
         self.planets.iter().any(|planet| planet.habitable)
     }
 }
 
-/// One orbital radius draw. See [`CelestialSystem::build`] for the draw order.
+/// 一次轨道半径抽取。抽取顺序见 [`CelestialSystem::build`]。
 fn next_orbit_au(
     system: &mut Draws,
     archetype: Archetype,
@@ -657,12 +657,12 @@ fn next_orbit_au(
     Ok(au)
 }
 
-/// Whether this archetype must end up with a habitable primary planet.
+/// 该原型是否必须以一颗宜居行星作为主行星。
 ///
-/// Mirrors the source's `needsHabitable` list; the canonical copy lives on
-/// [`crate::config::ArchetypePreset::requires_habitable_planet`] and is passed
-/// through [`ResolvedRecipe`], so this helper exists only for the draw-order
-/// function, which does not receive the recipe.
+/// 对应源实现的 `needsHabitable` 列表；权威副本位于
+/// [`crate::config::ArchetypePreset::requires_habitable_planet`]，并经
+/// [`ResolvedRecipe`] 传入，因此本辅助函数只为抽取顺序函数而存在，
+/// 后者拿不到 recipe。
 const fn archetype_requires_habitable(archetype: Archetype) -> bool {
     matches!(
         archetype,
@@ -675,7 +675,7 @@ const fn archetype_requires_habitable(archetype: Archetype) -> bool {
     )
 }
 
-/// Builds one planet from its own stream.
+/// 从行星自己的流构建一颗行星。
 #[allow(clippy::too_many_arguments)]
 fn build_planet(
     recipe: &ResolvedRecipe,
@@ -696,12 +696,12 @@ fn build_planet(
         Layer::Celestial,
     );
 
-    // Class: always two draws, the second used only inside the habitable zone.
+    // 类别：始终两次抽取，第二次只在宜居带内使用。
     let class_coin = draws.unit()?;
     let subtype_coin = draws.unit()?;
     let kind = classify(au, in_hz, hz_inner_au, class_coin, subtype_coin);
 
-    // Mass and density.
+    // 质量与密度。
     let mass = match kind {
         PlanetKind::GasGiant => 50.0 + draws.unit()? * 300.0,
         PlanetKind::IceGiant => 10.0 + draws.unit()? * 40.0,
@@ -714,14 +714,14 @@ fn build_planet(
         _ => 4.5 + draws.unit()? * 2.0,
     };
 
-    // Derived geometry (no draws).
+    // 推导几何量（不消耗抽取）。
     let radius = powf(mass / density * 5.5, 1.0 / 3.0);
     let gravity = mass / (radius * radius);
     let escape_velocity_kms =
         sqrt(2.0 * EARTH_GRAVITY_MS2 * gravity * radius * EARTH_RADIUS_M) / 1000.0;
     let can_hold_atmosphere = gravity >= 0.3 && mass >= 0.3;
 
-    // Pressure: always drawn, zeroed when there is no atmosphere.
+    // 气压：始终抽取，无大气时置零。
     let pressure_draw = draws.unit()?;
     let surface_pressure_atm = if can_hold_atmosphere {
         (0.1 + pressure_draw * 4.0 * (mass / 1.5)).clamp(0.0, 10.0)
@@ -729,7 +729,7 @@ fn build_planet(
         0.0
     };
 
-    // Water and ice.
+    // 水与冰。
     let water_draw = draws.unit()?;
     let water_coverage = match kind {
         PlanetKind::Ocean => 0.85 + water_draw * 0.14,
@@ -739,7 +739,7 @@ fn build_planet(
     };
     let ice_draw = draws.unit()?;
 
-    // Temperature.
+    // 温度。
     let temperature_range_c = 30.0 + draws.unit()? * 40.0;
     let blackbody_k = blackbody_temperature(star_luminosity, au)?;
     let greenhouse_factor = if surface_pressure_atm > 0.0 {
@@ -749,9 +749,9 @@ fn build_planet(
     };
     let mean_temperature_c = blackbody_k * greenhouse_factor - 273.15;
 
-    // Ice caps are carved out of the *unfrozen* part of the surface, so water + ice can
-    // never exceed the whole surface. The old code rolled both independently and could
-    // report a planet that was 110% ocean and ice.
+    // 冰盖从表面 *未冻结* 的部分中划分，因此水 + 冰永远不会
+    // 超过整个表面。旧代码把两者独立掷出，可能
+    // 报出一颗 110% 被海洋和冰覆盖的行星。
     let ice_coverage = if kind == PlanetKind::Ice {
         (0.5 + ice_draw * 0.5).min(1.0 - water_coverage)
     } else if mean_temperature_c < 0.0 {
@@ -761,7 +761,7 @@ fn build_planet(
     };
     let land_coverage = (1.0 - water_coverage - ice_coverage).max(0.0);
 
-    // Rotation, orbit shape, magnetic field, relief, rings.
+    // 自转、轨道形状、磁场、地形起伏、行星环。
     let tidal_locked = au < 0.1 || (draws.chance(0.3)? && in_hz);
     let rotation_draw = draws.unit()?;
     let rotation_period_hours = if kind.is_giant() {
@@ -793,7 +793,7 @@ fn build_planet(
     };
     let ring_system = draws.chance(0.1)? && kind == PlanetKind::GasGiant;
 
-    // Moons.
+    // 卫星。
     let planet_name = format!("{star_name}-{}", roman(index + 1));
     let moon_count = if kind.is_giant() { 0 } else { draws.below(3)? };
     let mut moons = Vec::with_capacity(moon_count as usize);
@@ -801,7 +801,7 @@ fn build_planet(
         moons.push(build_moon(&mut draws, &planet_name, moon_index)?);
     }
 
-    // Atmosphere: four fractions for a rocky body, three for a giant.
+    // 大气：岩石质天体四种分数，巨行星三种。
     let atmosphere = build_atmosphere(&mut draws, kind, surface_pressure_atm)?;
 
     let habitable = in_hz
@@ -847,7 +847,7 @@ fn build_planet(
     })
 }
 
-/// Planetary class from orbital radius, as in the source's threshold chain.
+/// 依据轨道半径判定行星类别，与源实现的阈值链一致。
 fn classify(au: f64, in_hz: bool, hz_inner_au: f64, coin: f64, subtype: f64) -> PlanetKind {
     if au < 0.3 {
         if coin < 0.7 {
@@ -888,7 +888,7 @@ fn classify(au: f64, in_hz: bool, hz_inner_au: f64, coin: f64, subtype: f64) -> 
     }
 }
 
-/// Equilibrium temperature in kelvin, as in the source.
+/// 平衡温度，单位为开尔文，与源实现一致。
 fn blackbody_temperature(star_luminosity: f64, au: f64) -> Result<f64, GenError> {
     let au_metres = au * AU_IN_METRES;
     let flux = star_luminosity * SOLAR_LUMINOSITY_W
@@ -896,7 +896,7 @@ fn blackbody_temperature(star_luminosity: f64, au: f64) -> Result<f64, GenError>
     Ok(powf(flux, 0.25))
 }
 
-/// Builds one moon from the planet's stream.
+/// 从行星的流构建一颗卫星。
 fn build_moon(draws: &mut Draws, planet_name: &str, moon_index: u32) -> Result<Moon, GenError> {
     let radius_km = 500.0 + draws.unit()? * 2000.0;
     let mass_lunar = powf(radius_km / MOON_RADIUS_KM, 3.0);
@@ -924,22 +924,22 @@ fn build_moon(draws: &mut Draws, planet_name: &str, moon_index: u32) -> Result<M
     })
 }
 
-/// Builds the atmosphere from the planet's stream (see the draw order docs).
+/// 从行星的流构建大气（抽取顺序见文档）。
 ///
-/// # The two early returns are empty atmospheres on purpose
+/// # 两处提前返回是有意给出空大气
 ///
-/// A world with `surface_pressure_atm <= 0` is an airless body, so an empty
-/// composition is the *correct* answer, not a degraded one — there is nothing to
-/// draw. It does mean the number of draws depends on the planet: an airless
-/// planet consumes zero atmosphere draws while a pressurised one consumes three
-/// to five. That is still deterministic (same input, same stream position), and
-/// the goldens in `tests/celestial.rs` pin it, but anyone inserting a draw here
-/// must not move it above this branch.
+/// `surface_pressure_atm <= 0` 的世界是无大气天体，因此空
+/// 成分是 *正确* 的答案，而非降级结果——没有东西可
+/// 抽取。但它确实意味着抽取次数取决于行星：无大气
+/// 行星消耗零次大气抽取，而有压行星消耗三到
+/// 五次。这仍然是确定的（相同输入、相同流位置），
+/// `tests/celestial.rs` 中的黄金测试已将其固定，但任何在此处插入抽取的人
+/// 都不得把它移到该分支之上。
 ///
-/// The `total <= 0.0` guard below cannot be reached with the current fractions
-/// (`N2` alone is `0.6 + unit * 0.2`), and it stays because a future gas mix is
-/// allowed to add a table entry whose base share is zero: dividing by a zero
-/// total would produce `NaN` quantisation instead of an empty atmosphere.
+/// 下方的 `total <= 0.0` 守卫在当前各分数下无法触达
+/// （仅 `N2` 就是 `0.6 + unit * 0.2`），保留它是因为未来的气体组合
+/// 可能加入一条基础占比为零的表项：除以零
+/// 总和会得到 `NaN` 量化，而不是空大气。
 fn build_atmosphere(
     draws: &mut Draws,
     kind: PlanetKind,
@@ -977,10 +977,10 @@ fn build_atmosphere(
     Ok(Atmosphere { composition })
 }
 
-/// The index of the planet the lower layers should build on.
+/// 下层应构建所在的行星索引。
 ///
-/// Scores habitable, non-giant planets the way the source does and falls back to
-/// the second planet (or the last one) when nothing is habitable.
+/// 按源实现的方式对宜居、非巨行星评分，若没有
+/// 宜居行星则回退到第二颗（或最后一颗）行星。
 fn choose_primary(planets: &[Planet]) -> usize {
     let mut best: Option<(usize, f64)> = None;
     for (index, planet) in planets.iter().enumerate() {
@@ -1011,7 +1011,7 @@ fn choose_primary(planets: &[Planet]) -> usize {
     )
 }
 
-/// Forces a planet to be habitable, for archetypes that require it.
+/// 强制某颗行星宜居，用于有此要求的原型。
 fn force_habitable(
     planet: &mut Planet,
     water: f64,
@@ -1023,13 +1023,13 @@ fn force_habitable(
     planet.water_coverage = Fixed::from_f64(water)?;
     planet.mean_temperature_c = Fixed::from_f64(mean_temperature_c)?;
     planet.surface_pressure_atm = Fixed::from_f64(pressure)?;
-    // A thawed planet loses its ice cap, and whatever is left over is land.
+    // 融化的行星会失去冰盖，剩余部分即为陆地。
     planet.ice_coverage = Fixed::ZERO;
     planet.land_coverage = Fixed::from_f64((1.0 - water).max(0.0))?;
     Ok(())
 }
 
-/// Draws a two-syllable star name from the name stream.
+/// 从名称流中抽取一个双音节恒星名。
 fn star_name(draws: &mut Draws) -> Result<String, GenError> {
     const FIRST: [&str; 12] = [
         "天", "辰", "曦", "曜", "苍", "玄", "赤", "白", "青", "紫", "琉", "景",
@@ -1042,7 +1042,7 @@ fn star_name(draws: &mut Draws) -> Result<String, GenError> {
     Ok(format!("{first}{second}"))
 }
 
-/// Roman numerals for `1..=3999`, used for planet names.
+/// `1..=3999` 的罗马数字表示，用于行星命名。
 fn roman(mut value: u32) -> String {
     const TABLE: [(u32, &str); 13] = [
         (1000, "M"),

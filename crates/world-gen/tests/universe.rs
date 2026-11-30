@@ -1,15 +1,15 @@
-//! CAP-014: one universe seed → many star systems, deterministically.
+//! CAP-014：一个 universe 种子 → 多个恒星系统，且是确定性的。
 //!
-//! This file pins the properties the contract cares about, not the individual
+//! 本文件钉住契约关心的性质，而不是各个
 //! numbers:
 //!
 //! 1. **Same seed, same universe** — including the encoded bytes.
 //! 2. **The seed chain reuses the frozen prefix rule** —
 //!    `system[i].world_seed == seeds::derive_star_seed(universe, i)`, and growing the
-//!    system count never rewrites a system you already had.
+//!    系统数量永不重写你已经拥有的系统。
 //! 3. **System 0 is the single-star path.** `world_gen::generate` on
-//!    [`world_seed_of_single_star`] equals the universe's focused planet, so a
-//!    universe cannot quietly disagree with JOB-0003 about what a seed means.
+//!    [`world_seed_of_single_star`] 等于该 universe 的聚焦行星，因此 universe
+//!    无法在“种子意味着什么”这一点上与 JOB-0003 悄悄分歧。
 //! 4. **Ids are flat and unique** across the whole universe, not per system.
 //!
 //! The LOD tiers get their own file (`planet_lod.rs`).
@@ -30,7 +30,7 @@ use world_gen::universe::{
 };
 use world_gen::{PlanetLod, derive_star_seed};
 
-/// A small universe for the cheap assertions: 4 systems × 4 planets.
+/// 用于廉价断言的小型 universe：4 个系统 × 4 颗行星。
 fn small_universe(seed_raw: u64) -> Universe {
     Universe::generate(
         UniverseSeed::new(seed_raw).expect("test seeds are non-zero"),
@@ -40,7 +40,7 @@ fn small_universe(seed_raw: u64) -> Universe {
     .expect("a legal shape generates")
 }
 
-/// The same seed generates the same universe, field for field and byte for byte.
+/// 同一种子生成同一个 universe，逐字段、逐字节相同。
 #[test]
 fn same_seed_builds_the_same_universe() {
     let first = small_universe(7);
@@ -55,7 +55,7 @@ fn same_seed_builds_the_same_universe() {
     assert_eq!(fnv1a64(&encode(&first)), fnv1a64(&encode(&second)));
 }
 
-/// A different universe seed gives a different universe.
+/// 不同的 universe 种子给出不同的 universe。
 #[test]
 fn different_seeds_build_different_universes() {
     let first = small_universe(7);
@@ -73,8 +73,8 @@ fn different_seeds_build_different_universes() {
     );
 }
 
-/// Every system's world seed is the frozen prefix-rule derivation of the universe
-/// seed and its own index — nothing ad hoc, nothing seed-local.
+/// 每个系统的世界种子都是对 universe 种子与其自身索引的冻结前缀规则推导
+/// ——没有临时发明，也没有种子局部性。
 #[test]
 fn system_world_seeds_follow_the_seed_prefix() {
     let universe = small_universe(7);
@@ -93,7 +93,7 @@ fn system_world_seeds_follow_the_seed_prefix() {
         );
     }
 
-    // The explicit single-star helper is the same derivation, not a parallel one.
+    // 显式的单星辅助函数是同一种推导，不是并行的一套。
     assert_eq!(
         world_seed_of_single_star(universe.seed),
         universe.systems[0].world_seed
@@ -102,7 +102,7 @@ fn system_world_seeds_follow_the_seed_prefix() {
 
 /// Growing the universe leaves the systems it already had untouched (prefix
 /// stability). If this fails, every stored universe is invalidated by a config
-/// change, which is the property the prefix rule exists to prevent.
+/// 改变，这正是前缀规则旨在防止的性质。
 #[test]
 fn growing_the_shape_keeps_the_existing_systems() {
     let shape = UniverseShape::new(4, 4).expect("legal");
@@ -133,9 +133,9 @@ fn growing_the_shape_keeps_the_existing_systems() {
     }
 }
 
-/// The universe's focused planet and the JOB-0003 single-star path produce the same
-/// world from the same seed. This is the observable meaning of "same seed, same
-/// result" between the two slices.
+/// universe 的聚焦行星与 JOB-0003 的单星路径从同一种子产生同一个
+/// 世界。这就是两个切片之间“同种子、同
+/// 结果”的可观察含义。
 #[test]
 fn system_zero_matches_the_single_star_path() {
     let universe = small_universe(7);
@@ -159,9 +159,9 @@ fn system_zero_matches_the_single_star_path() {
     );
 }
 
-/// Adding planets to a system does not perturb the planets already in it: a
+/// 向系统添加行星不会扰动其中已有的行星：
 /// planet's record depends on its **coordinates**, never on how many siblings it
-/// was generated with.
+/// 当初生成它时所依据的那个。
 #[test]
 fn adding_planets_does_not_disturb_existing_ones() {
     let seed_raw = 13;
@@ -190,7 +190,7 @@ fn adding_planets_does_not_disturb_existing_ones() {
     }
 }
 
-/// Planet ids are unique across the universe and all belong to the `Planet` kind.
+/// 行星 id 在整个 universe 内唯一，且全部属于 `Planet` kind。
 #[test]
 fn planet_ids_are_unique_and_flat() {
     let universe = small_universe(7);
@@ -216,7 +216,7 @@ fn planet_ids_are_unique_and_flat() {
     assert_eq!(universe.planet_count(), 4 * 4);
 }
 
-/// Star ids are unique, are `Star` ids, and never collide with planet ids.
+/// 恒星 id 唯一、都是 `Star` id，且从不与行星 id 碰撞。
 #[test]
 fn star_ids_are_unique_and_distinct_from_planet_ids() {
     let universe = small_universe(7);
@@ -238,7 +238,7 @@ fn star_ids_are_unique_and_distinct_from_planet_ids() {
     );
 }
 
-/// Shape bounds are enforced at the contract's edges, in both directions.
+/// 形状边界在契约边缘两侧都被强制。
 #[test]
 fn shape_limits_are_enforced() {
     assert!(
@@ -256,7 +256,7 @@ fn shape_limits_are_enforced() {
         "13 planets is out of range"
     );
 
-    // The error names the recipe field a future `WorldRecipe` field would use.
+    // 错误点名的是未来 `WorldRecipe` 字段会使用的 recipe 字段。
     match UniverseShape::new(0, 4) {
         Err(ConfigError::OutOfRange { field, .. }) => assert_eq!(field, "universe_systems"),
         other => panic!("expected OutOfRange for universe_systems, got {other:?}"),
@@ -268,7 +268,7 @@ fn shape_limits_are_enforced() {
 }
 
 /// A generated universe survives an encode/decode round trip unchanged, so the
-/// index is storable without a second representation.
+/// 索引可被存储，而无需第二种表示。
 #[test]
 fn a_universe_round_trips_through_postcard() {
     let universe = small_universe(7);
@@ -283,7 +283,7 @@ fn a_universe_round_trips_through_postcard() {
     );
 }
 
-/// A zero universe seed is refused — `0` is "unset", not a world.
+/// 零 universe 种子被拒绝——`0` 是“未设置”，不是世界。
 #[test]
 fn zero_universe_seed_is_refused() {
     assert!(matches!(UniverseSeed::new(0), Err(ConfigError::ZeroSeed)));
@@ -292,7 +292,7 @@ fn zero_universe_seed_is_refused() {
     assert_eq!(one.as_world_seed(), seed(1));
 }
 
-/// The contract's maximum universe generates, validates, and stays inside its
+/// 契约的最大 universe 能生成、通过校验，并保持在其
 /// bounds. (One world pipeline run: only the focus is `Full`.)
 #[test]
 fn the_maximum_shape_is_inside_the_contract() {
@@ -316,8 +316,8 @@ fn the_maximum_shape_is_inside_the_contract() {
         .expect("the generated universe is valid");
 }
 
-/// The world seed of a single-star generation is stable across universes, so a
-/// caller can store one seed and reach the same world from either entry point.
+/// 单星生成的世界种子在不同 universe 间保持稳定，因此
+/// 调用者可以存一个种子，并从任一入口抵达同一个世界。
 #[test]
 fn the_single_star_seed_is_a_pure_function() {
     let first = world_seed_of_single_star(UniverseSeed::new(42).expect("non-zero"));
@@ -326,8 +326,8 @@ fn the_single_star_seed_is_a_pure_function() {
 
     assert_eq!(first, second);
     assert_ne!(first, other);
-    // Two systems of the same universe never share a world seed, so the focus of a
-    // universe is unambiguous.
+    // 同一 universe 的两个系统从不共享世界种子，因此一个
+    // universe 的焦点是明确的。
     let universe = small_universe(42);
     assert_ne!(
         universe.systems[0].world_seed,

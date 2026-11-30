@@ -1,0 +1,105 @@
+# R18 门禁记录（2026-11-29）
+
+环境：Windows，PowerShell 7.6.4，Rust 1.96.0，Node v22.23.2。
+门禁前设置：
+
+```powershell
+$env:TMP  = Join-Path $env:LOCALAPPDATA 'wc-test-temp'
+$env:TEMP = $env:TMP
+New-Item -ItemType Directory -Path $env:TMP -Force | Out-Null
+```
+
+| # | 命令 | 退出码 | 结果 | 日志 |
+|---|---|---|---:|---|
+| 1 | `cargo test --all-targets` | 0 | **201 段 / 3,877 passed / 0 failed / 9 ignored / 0 filtered** | `all-targets.txt`、`all-targets-exit.txt` |
+| 2 | `cargo clippy --workspace --all-targets -- -D warnings` | 0 | 无 warning / error | `clippy.txt` |
+| 3 | `cargo fmt --all -- --check` | 0 | 无 diff | `fmt.txt` |
+| 4 | `cargo test -p fate-engine --all-targets` | 0 | 全部通过（新增 6 个大运/流年用例） | `fate.txt` |
+| 5 | `cargo test -p world-sim --lib --no-fail-fast` | 0 | 875 passed / 0 failed | `world-sim-tests.txt` |
+| 6 | `cargo test -p world-sim --tests --no-fail-fast` | 0 | 所有集成测试段通过 | `world-sim-tests.txt` |
+| 7 | `cargo test --manifest-path tests/population/Cargo.toml -- --nocapture` | 0 | 8+3+4+2+1+1+2 = 21 passed / 0 failed | `population-tests.txt` |
+| 8 | `cargo test -p app-api --lib` | 0 | 307 passed / 0 failed | `app-api-lib.txt` |
+| 9 | `cargo run -p boundary-check -- --rules docs/dependency-rules.json` | 0 | modules=28、edges=56、files_scanned=850、violations=0、red-line token=0 | `boundary-check.txt` |
+| 10 | `cargo run -p world-golden -- --check` | 0 | 234 vectors、33 archetype/seed worlds，matches | `golden-check.txt` |
+| 11 | `node jobs/grid-audit-v2/verify-grid-audit.mjs` | 0 | PASS 15 / FAIL 0；D3=0、144 行、412 处 file:line | `grid-audit.txt` |
+
+## 1. 全量测试计数
+
+```text
+segments = 201
+passed   = 3877
+failed   = 0
+ignored  = 9
+filtered = 0
+```
+
+上一批 R17 是 201 段 / 3,859 passed / 9 ignored / 0 filtered。R18 净增 18 条通过用例，主要来自 `fate-engine::luck`（6）与 `world-sim::fate_lifespan`（11），其余来自 `aging_system`/历法相关断言更新；没有新增 ignored，没有跳过失败用例。
+
+## 2. 日志摘录
+
+### 2.1 all-targets 结尾
+
+```text
+     Running tests\cli.rs (target\debug\deps\cli-af7818f0ce6b9ddc.exe)
+
+running 14 tests
+...
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.67s
+
+     Running tests\golden.rs (target\debug\deps\golden-c3f5224311c6c3f6.exe)
+
+running 4 tests
+test the_golden_file_is_where_the_task_says_it_is ... ok
+...
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+exit=0
+```
+
+### 2.2 clippy
+
+```text
+Checking world-sim v0.1.0
+Checking app-api v0.1.0
+Checking perf-baseline v0.1.0
+Checking repo-map v0.1.0
+Checking fault-harness v0.1.0
+Checking worldctl v0.1.0
+Checking contracts-gen v0.1.0
+Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.26s
+clippy_exit=0
+```
+
+### 2.3 boundary-check
+
+```text
+boundary-check: OK modules=28 modules_present=28 packages=25 dependency_edges=56 npm_edges=0 files_scanned=850 violations=0
+note: deterministic-code scan matched 0 red-line token(s)
+note: io-free scan world-sim: 154 .rs file(s) ... 0 io hit(s)
+note: io-free scan fate-engine: 36 .rs file(s) ... 0 io hit(s)
+boundary_exit=0
+```
+
+### 2.4 world-golden
+
+```text
+ok: E:\GitHub\我的项目\WorldCreation-main\tests\world-golden\golden/world-golden.txt matches the generator (234 vectors, 33 archetype/seed worlds)
+golden_exit=0
+```
+
+### 2.5 grid audit
+
+```text
+[PASS] 2-row-count 数据行 144
+[PASS] 6-evidence-paths 412 处 文件:行 全部存在且行号在范围内
+[PASS] 7-d3-zero D3 格数 = 0
+[PASS] 10-no-overclaim 无「没有 code_evidence 却判 D2/D3」的格
+project_level 分布：{"D1":79,"N/A":44,"D2":21}
+合计：PASS 15 / FAIL 0
+```
+
+## 3. 未跑或不存在
+
+- `cargo test -p world-sim --test fate_lifespan`：**该测试文件不存在**。契约初稿误写了这条命令；实际命理测试在 `crates/world-sim/src/fate_lifespan.rs` 的 `#[cfg(test)]` 模块里，`cargo test -p world-sim --lib fate_lifespan` 通过 11/11。verification 已如实记录。
+- `just verify`：本机仍在 Python `ruff` 模块缺失 / `.ruff_cache` 拒绝访问处受环境阻塞；本轮没有把它当作 R18 门禁，仅跑 Rust/Node/边界检查。
+- Python 侧 `pytest`：R18 未改 Python；沿用 R17 记录的 704 passed / 1 skipped，不重复声称本轮全量 Python 已跑。

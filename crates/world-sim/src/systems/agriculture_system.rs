@@ -1,39 +1,52 @@
-//! Agriculture: each location grows grain into its market.
+//! 农业：每个地点把谷物种进它的市场。
 //!
-//! Every twelfth tick, every location produces
-//! [`economy::harvest_grams`] grams of
-//! [`GoodId::GRAIN`](crate::state::GoodId::GRAIN) and adds them to the grain ledger of the
-//! market standing there. The yield is
+//! 每十二个 tick，每个地点产出
+//! [`economy::harvest_grams`] 克
+//! [`GoodId::GRAIN`](crate::state::GoodId::GRAIN) 并加入该处市场的谷物账目。
+//! 产量是
 //!
 //! ```text
-//! location.food_capacity / 4  ×  climate  ×  season  ×  ecology
+//! location.food_capacity / 730  ×  climate  ×  season  ×  ecology
 //! ```
 //!
-//! with the three multipliers taken from [`crate::economy`]:
+//! # 一个字段，一个含义（R10）
 //!
-//! | term | source | read from |
+//! [`crate::state::Location::food_capacity`] 只有一个含义：**这块土地一年的谷物产量**，
+//! 单位公斤。12 tick 是半天，一年 730 个半天，所以每个周期收年产的 `1 / 730`——一年下来
+//! 正好把 [`crate::state::Location::food_capacity`] 收干净，1:1 的产量锚点由此成立
+//! （[::`crate::state::Location::food_capacity`] 的值由
+//! `app_api::materialise::food_capacity_of` 按面积乘降水乘水分利用效率算出）。
+//!
+//! [`economy::harvest_grams`] 自己还要再除以一个 [`economy::HARVEST_CAPACITY_DIVISOR`]，
+//! 那是这个系统管不着的另一个模块的常数。所以这里先把年产量折成「一个周期要按几天算」的
+//! 等效容量 [`cycle_capacity`] 再交给它：两个常数合起来正是每年 730 个收成周期，收成节奏因而与 R9 逐位
+//! 相同，而字段语义只剩一个。
+//!
+//! 三个乘数取自 [`crate::economy`]：
+//!
+//! | 项 | 来源 | 读取自 |
 //! |------|--------|-----------|
-//! | climate | [`economy::climate_factor_bp`] | `Region::climate_code` of the location's region |
-//! | season | [`economy::season_factor_bp`] | `day_of_year` of [`crate::state::WorldMeta::clock`] at this tick |
-//! | ecology | [`economy::ecology_factor_bp`] | summed biomass of the producer species |
+//! | climate | [`economy::climate_factor_bp`] | 地点所属区域的 `Region::climate_code` |
+//! | season | [`economy::season_factor_bp`] | 本 tick 的 [`crate::state::WorldMeta::clock`] 的 `day_of_year` |
+//! | ecology | [`economy::ecology_factor_bp`] | 生产者物种的生物量之和 |
 //!
-//! # Why the season comes from the clock
+//! # 为什么季节来自时钟
 //!
-//! The only notion of time this crate is allowed to have is the tick, so the season is
-//! *derived*: the tick is projected onto the world clock
+//! 本 crate 允许拥有的唯一时间概念是 tick，所以季节是
+//! 是*派生*的：tick 被投影到世界时钟上
 //! ([`WorldClock::tick_to_local_datetime`](world_domain::WorldClock::tick_to_local_datetime)),
-//! the day of the year is taken from that projection, and
-//! [`economy::season_of`] quarters it. If the clock cannot represent
-//! the tick the system fails the tick rather than guessing a season — the same choice
-//! [`crate::systems::calendar_system`] makes.
+//! 年份中的日取自那个投影，
+//! 再由 [`economy::season_of`] 分成四季。若时钟无法表示
+//! 该 tick，system 就让该 tick 失败而不是猜一个季节 —— 与
+//! [`crate::systems::calendar_system`] 所做的选择相同。
 //!
-//! # What it writes
+//! # 它写什么
 //!
-//! One [`Mutation::SetGoodStock`] per location whose grain ledger actually changes. The
-//! `produced_last` flow is *accumulated* rather than replaced: flows are settled (zeroed) by
-//! [`crate::systems::market_system`] after it prices them, so a twelve-tick cadence can report
-//! everything it grew since the last settlement. `consumed_last` and `price` are passed through
-//! untouched, because this system produces neither.
+//! 每个谷物账目确实变化的地点一个 [`Mutation::SetGoodStock`]。
+//! `produced_last` 流量是*累加*而不是替换：流量由
+//! [`crate::systems::market_system`] 定价之后结算（清零），所以十二 tick 的节奏可以上报
+//! 自上次结算以来它长出的一切。`consumed_last` 和 `price` 原样传过，
+//! 因为本 system 不产出这两者。
 
 use std::collections::BTreeMap;
 
@@ -47,28 +60,71 @@ use crate::error::SystemError;
 use crate::state::{GoodId, GoodLedger, WorldState};
 use crate::system::{System, SystemContext};
 
-/// Identifier of the agriculture system.
+/// agriculture system 的标识符。
 pub const SYSTEM_ID: SystemId = SystemId::new(7);
 
-/// How often the harvest runs, in ticks: twice a day at the default clock.
+/// 收获运行的频率，以 tick 计：默认时钟下每天两次。
 pub const RUN_EVERY_TICKS: u32 = 12;
 
-/// Cadence of the agriculture system.
+/// agriculture system 的节奏。
 pub const CADENCE: Cadence = match Cadence::every(RUN_EVERY_TICKS) {
     Ok(cadence) => cadence,
     Err(_) => Cadence::EVERY_TICK,
 };
 
-/// The good this system produces.
+/// 本 system 产出的商品。
 pub const GOOD: GoodId = GoodId::GRAIN;
 
-/// Trophic code of a primary producer (a plant, not a plant-eater).
+/// 一个模拟日有多少 tick：24（默认时钟）。
+pub const TICKS_PER_DAY: i64 = 24;
+
+/// 一个模拟日有多少个收成周期：`24 / RUN_EVERY_TICKS = 2`。
+///
+/// 收成每 12 tick 一次，一天 24 tick，所以一个模拟日收两回。
+pub const RUNS_PER_DAY: i64 = TICKS_PER_DAY / RUN_EVERY_TICKS as i64;
+
+/// 一年有多少个模拟日：365。
+pub const DAYS_PER_YEAR: i64 = 365;
+
+/// 一年有多少个收成周期：`2 × 365 = 730`。
+///
+/// 这是把「年产量」折成「一个周期的产量」时用的分母，也是 R10 之前
+/// [`crate::state::Location::food_capacity`] 所代表的「两天产量」与「一年产量」之间的倍数。
+pub const RUNS_PER_YEAR: i64 = RUNS_PER_DAY * DAYS_PER_YEAR;
+
+/// 把「一年的产量」折成 [`economy::harvest_grams`] 愿意读的等效容量。
+///
+/// # 这个折算是恒等变换，不是调参
+///
+/// [`economy::harvest_grams`] 收成时还要再除以 [`economy::HARVEST_CAPACITY_DIVISOR`]（4）。
+/// 若把年产量直接交给它，一块地每半个模拟日就收 `年产量 / 4`——一天 268 吨，是 1:1 锚点
+/// 的 730 倍。所以这里先把 [`RUNS_PER_YEAR`] 折进去，让「年产量 ÷ 730」等于
+/// 「等效容量 ÷ 4」：
+///
+/// ```text
+/// 等效容量 = 年产量 × HARVEST_CAPACITY_DIVISOR / RUNS_PER_YEAR
+///          = 年产量 × 4 / 730
+/// 收成     = 等效容量 / 4 = 年产量 / 730        ← 正好是一个半天的产量
+/// ```
+///
+/// 换句话说，[`crate::state::Location::food_capacity`] 从 R10 起只有「年产量」一个含义，
+/// 而收成的节奏与 R9（那时字段是「两天产量」，除数是 4）**逐位相同**，1:1 的产量锚点
+/// 一分不动。
+#[must_use]
+pub fn cycle_capacity(food_capacity: Grams) -> Grams {
+    let scaled = i128::from(food_capacity.get().max(0))
+        * i128::from(economy::HARVEST_CAPACITY_DIVISOR)
+        / i128::from(RUNS_PER_YEAR);
+    Grams::new(i64::try_from(scaled).unwrap_or(i64::MAX))
+}
+
+/// 初级生产者（植物，不是食草动物）的营养码。
 pub const PRODUCER_TROPHIC_CODE: u8 = 0;
 
-/// Static description of the agriculture system.
+/// agriculture system 的静态描述。
 ///
-/// It reads the physical world (capacities and climates) and the ecology (standing biomass),
-/// takes the calendar from [`StateLens::Meta`], and writes only markets.
+/// 它读物理世界（承载能力和气候）和生态（现存生物量），
+/// 从 [`StateLens::Meta`] 取历法，并只写市场。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -79,12 +135,12 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// Grows grain at every location.
+/// 在每个地点种谷物。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct AgricultureSystem;
 
 impl AgricultureSystem {
-    /// Creates the system.
+    /// 创建该 system。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -100,7 +156,7 @@ impl System for AgricultureSystem {
         let season_bp = season_bp(cx)?;
         let ecology_bp = producer_ecology_bp(cx.state);
 
-        // Plan phase: one intended ledger per location whose grain changed.
+        // Plan 阶段：每个谷物变化的地点一份预期账目。
         let mut planned: BTreeMap<EntityId, GoodLedger> = BTreeMap::new();
         for (location_id, location) in &cx.state.physical.locations {
             let climate_bp = cx
@@ -111,8 +167,12 @@ impl System for AgricultureSystem {
                 .map_or(economy::UNKNOWN_CLIMATE_YIELD_BP, |region| {
                     economy::climate_factor_bp(region.climate_code)
                 });
-            let gain =
-                economy::harvest_grams(location.food_capacity, climate_bp, season_bp, ecology_bp);
+            let gain = economy::harvest_grams(
+                cycle_capacity(location.food_capacity),
+                climate_bp,
+                season_bp,
+                ecology_bp,
+            );
             let existing = existing_ledger(cx.state, *location_id);
             let stock = Grams::new(existing.stock.get().saturating_add(gain.get()));
             let produced = Grams::new(existing.produced_last.get().saturating_add(gain.get()));
@@ -130,7 +190,7 @@ impl System for AgricultureSystem {
             );
         }
 
-        // Emit phase.
+        // Emit 阶段。
         for (location, ledger) in planned {
             out.push(Mutation::SetGoodStock {
                 location,
@@ -144,7 +204,7 @@ impl System for AgricultureSystem {
     }
 }
 
-/// The grain ledger `location` currently has, or an empty one.
+/// `location` 当前持有的谷物账目，或一个空的。
 fn existing_ledger(state: &WorldState, location: EntityId) -> GoodLedger {
     state
         .economy
@@ -155,7 +215,7 @@ fn existing_ledger(state: &WorldState, location: EntityId) -> GoodLedger {
         .unwrap_or_default()
 }
 
-/// The harvest multiplier of this tick's season, in basis points.
+/// 本 tick 季节的收获乘数，以基点计。
 fn season_bp(cx: &SystemContext<'_>) -> Result<i32, SystemError> {
     let local = cx
         .state
@@ -175,10 +235,10 @@ fn season_bp(cx: &SystemContext<'_>) -> Result<i32, SystemError> {
     ))
 }
 
-/// The fertility multiplier from the standing producer biomass, in basis points.
+/// 来自现存生产者生物量的肥力乘数，以基点计。
 ///
-/// Species are not attributed to locations in this slice, so this is one world-wide number: it
-/// can say "this world is fertile", not "this valley is".
+/// 本切片中物种不归属地点，所以这是全世界一个数：它
+/// 能说"这个世界肥沃"，不能说"这条山谷肥沃"。
 fn producer_ecology_bp(state: &WorldState) -> i32 {
     let mut biomass = 0i64;
     let mut species = 0u32;
@@ -224,11 +284,19 @@ mod tests {
         )
     }
 
+    /// 一块「600 公斤/两天」的地，换算成 R10 的年产量口径：`600 × 365 / 2`。
+    ///
+    /// 场景本身没变（还是同一块地、同一个气候、同一种生态），变的只是
+    /// [`crate::state::Location::food_capacity`] 的单位。收成断言因此逐条保持原值，
+    /// 这正是「R10 只换语义、不动产量锚点」在单测里的样子。
+    const ANNUAL_CAPACITY: i64 = 109_500;
+
     fn state(climate: u8, capacity: i64, producers: u32) -> WorldState {
         let (region_id, region) = region(climate);
         let location = id(EntityKind::Location, 1);
         let mut state = WorldState {
             physical: Physical {
+                celestial: Default::default(),
                 primary_planet: None,
                 regions: [(region_id, region)].into_iter().collect(),
                 locations: [(
@@ -244,6 +312,7 @@ mod tests {
                 )]
                 .into_iter()
                 .collect(),
+                cities: std::collections::BTreeMap::new(),
             },
             ..WorldState::default()
         };
@@ -272,7 +341,7 @@ mod tests {
         }
     }
 
-    /// Runs one harvest at `tick` and returns the grain stock it produced.
+    /// 在 `tick` 运行一次收获，返回它产出的谷物库存。
     fn harvest_at(state: &mut WorldState, tick: u64) -> i64 {
         let mut changes = ChangeSet::new();
         AgricultureSystem::new()
@@ -300,10 +369,10 @@ mod tests {
 
     #[test]
     fn spring_and_winter_yield_different_harvests() {
-        // Day 0 is spring (900 bp), day 270 is winter (250 bp); 24 ticks per day.
-        let state = state(8, 600, 1);
+        // 第 0 天是春（900 bp），第 274 天是冬（250 bp）；每天 24 tick。
+        let state = state(8, ANNUAL_CAPACITY, 1);
         let spring = harvest_at(&mut state.clone(), 0);
-        let winter = harvest_at(&mut state.clone(), 270 * 24);
+        let winter = harvest_at(&mut state.clone(), 274 * 24);
         let summer = harvest_at(&mut state.clone(), 120 * 24);
         assert_eq!(spring, 135, "150 g at 900 bp of spring");
         assert_eq!(summer, 180, "150 g at 1200 bp of summer");
@@ -313,9 +382,9 @@ mod tests {
 
     #[test]
     fn a_harsher_climate_yields_less() {
-        // Oceanic (code 8) is 1000 bp, desert_hot (code 3) is 200 bp.
-        let temperate = harvest_at(&mut state(8, 600, 1), 0);
-        let desert = harvest_at(&mut state(3, 600, 1), 0);
+        // 海洋（代码 8）是 1000 bp，desert_hot（代码 3）是 200 bp。
+        let temperate = harvest_at(&mut state(8, ANNUAL_CAPACITY, 1), 0);
+        let desert = harvest_at(&mut state(3, ANNUAL_CAPACITY, 1), 0);
         assert_eq!(temperate, 135);
         assert_eq!(desert, 27);
         assert!(desert < temperate);
@@ -323,8 +392,8 @@ mod tests {
 
     #[test]
     fn no_producers_means_the_ecology_floor() {
-        let with = harvest_at(&mut state(8, 600, 2), 0);
-        let without = harvest_at(&mut state(8, 600, 0), 0);
+        let with = harvest_at(&mut state(8, ANNUAL_CAPACITY, 2), 0);
+        let without = harvest_at(&mut state(8, ANNUAL_CAPACITY, 0), 0);
         assert_eq!(with, 135, "reference biomass is neutral");
         assert_eq!(without, 67, "the 500 bp floor halves the harvest");
         assert!(without < with);
@@ -343,7 +412,7 @@ mod tests {
 
     #[test]
     fn a_harvest_adds_to_the_stock_that_is_already_there() {
-        let mut state = state(8, 600, 1);
+        let mut state = state(8, ANNUAL_CAPACITY, 1);
         let location = id(EntityKind::Location, 1);
         let mut market = crate::state::Market::new(location);
         market.goods.insert(
@@ -382,8 +451,8 @@ mod tests {
 
     #[test]
     fn a_zero_harvest_still_reports_nothing_when_there_is_nothing_to_say() {
-        // Ice cap: climate 0 means no harvest at all, and an empty ledger stays untouched.
-        let state = state(13, 600, 1);
+        // 冰盖：气候 0 表示完全没有收获，空账目保持不动。
+        let state = state(13, ANNUAL_CAPACITY, 1);
         let mut changes = ChangeSet::new();
         AgricultureSystem::new()
             .run(&context(&state, 0), &mut changes)
@@ -426,7 +495,7 @@ mod tests {
 
     #[test]
     fn the_harvest_never_needs_a_basis_point_conversion() {
-        // Guard rail for the report: season and climate stay integers, no float anywhere.
+        // 报告的护栏：季节与气候保持整数，任何地方都没有浮点。
         assert_eq!(
             economy::season_factor_bp(0, 360),
             economy::SEASON_YIELD_BP[0]

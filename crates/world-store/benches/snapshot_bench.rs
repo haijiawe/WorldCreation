@@ -1,46 +1,43 @@
-//! Codec measurement: postcard (frozen default) vs bincode (debug/measurement only).
+//! 编解码器测量：postcard（冻结的默认方案）对比 bincode（仅调试/测量用）。
 //!
-//! **DEV-ONLY MEASUREMENT TARGET.** This is the only place in `world-store` that reads a wall clock
-//! (`Instant::now()`), and it is allowed to because it lives in `benches/`: nothing here is linked
-//! into the library, and it must never be called from the deterministic commit path. World time is
-//! integer logical time; a monotonic clock read inside `src/` or `tests/` would break replay, which
-//! is why the deterministic-code boundary check forbids it there.
+//! **仅供开发的测量目标。** 这是 `world-store` 中唯一读取墙钟（`Instant::now()`）的地方，
+//! 之所以允许，是因为它位于 `benches/`：这里的代码都不会链接进库，
+//! 也绝不能从确定性提交路径调用。世界时间是整数逻辑时间；在 `src/` 或 `tests/` 中读取单调时钟
+//! 会破坏重放，这就是确定性代码边界检查在那里禁止它的原因。
 //!
-//! Run with `cargo bench -p world-store` (the `bench` profile optimizes like release; a debug build
-//! would measure `rustc`'s lack of inlining, not the codecs).
+//! 用 `cargo bench -p world-store` 运行（`bench` 配置像 release 一样优化；
+//! debug 构建测出来的是 `rustc` 没做内联的影响，而不是编解码器本身）。
 //!
-//! The payload is the synthetic world-state aggregate from `world_store::synthetic`, sized to the
-//! requested total bytes. Every reported number is measured in this process, on this machine; the
-//! README quotes the raw output, not a rounded-up summary.
+//! 载荷是来自 `world_store::synthetic` 的合成世界状态聚合体，大小按请求的总字节数调整。
+//! 每个上报的数字都是在本进程、本机实测得到的；README 引用原始输出，而不是四舍五入后的摘要。
 //!
-//! Protocol per (scenario, codec):
+//! 每个（场景，编解码器）的协议：
 //!
-//! 1. encode + decode once and assert the value round-trips (so a fast-but-wrong codec cannot win);
-//! 2. `WARMUP` untimed iterations;
-//! 3. `runs` timed encodes, then `runs` timed decodes;
-//! 4. report the median (p50) wall-clock time and the derived throughput.
+//! 1. 编码 + 解码一次并断言值能往返（这样快速但错误的编解码器无法胜出）；
+//! 2. `WARMUP` 次不计时的迭代；
+//! 3. `runs` 次计时编码，然后 `runs` 次计时解码；
+//! 4. 报告墙钟时间中位数（p50）及由此算出的吞吐量。
 //!
-//! Decode timing reuses one encoded buffer per codec, so it measures parsing, not allocation of a
-//! new byte vector.
+//! 解码计时对每个编解码器复用同一个编码缓冲区，因此测的是解析，而不是新字节向量的分配。
 
 use std::time::{Duration, Instant};
 
 use world_store::{AggregateBatch, BincodeCodec, Codec, PayloadCodec, PostcardCodec, Scale};
 
-/// Warm-up iterations before timing.
+/// 计时前的预热迭代次数。
 const WARMUP: usize = 3;
 
-/// A measured configuration.
+/// 一个被测量的配置。
 struct Scenario {
-    /// Instance shape used to reach the total size.
+    /// 用于达到目标总大小的实例形状。
     scale: Scale,
-    /// Requested total payload bytes.
+    /// 请求的总载荷字节数。
     target_bytes: usize,
-    /// Timed repetitions (smaller for the large payload to keep the run short).
+    /// 计时重复次数（大载荷时较小，以缩短运行时间）。
     runs: usize,
 }
 
-/// Measured result for one (scenario, codec) pair.
+/// 一个（场景，编解码器）组合的测量结果。
 struct Measurement {
     codec: Codec,
     payload_bytes: usize,
@@ -101,7 +98,7 @@ fn main() {
         let mut measurements: Vec<Measurement> = Codec::ALL
             .iter()
             .copied()
-            // postcard first: it is the frozen default.
+            // postcard 优先：它是冻结的默认方案。
             .rev()
             .map(|codec| measure(&batch, codec, scenario.runs))
             .collect();
@@ -125,7 +122,7 @@ fn main() {
             );
         }
 
-        // Cross-codec size comparison for this scenario.
+        // 本场景下的跨编解码器大小对比。
         if let (Some(smallest), Some(largest)) = (measurements.first(), measurements.last())
             && smallest.payload_bytes > 0
         {
@@ -141,7 +138,7 @@ fn main() {
 }
 
 fn measure(batch: &AggregateBatch, codec: Codec, runs: usize) -> Measurement {
-    // 1. Correctness gate: a codec that does not round-trip is not fast, it is broken.
+    // 1. 正确性关口：不能往返的编解码器不是快，而是坏了。
     let probe = if codec == Codec::Postcard {
         PostcardCodec.serialize(batch).expect("postcard encode")
     } else {
@@ -155,13 +152,13 @@ fn measure(batch: &AggregateBatch, codec: Codec, runs: usize) -> Measurement {
     assert_eq!(&decoded, batch, "codec {codec} failed the round-trip gate");
     let payload_bytes = probe.len();
 
-    // 2. Warm-up (kept out of the timed samples).
+    // 2. 预热（不计入计时样本）。
     for _ in 0..WARMUP {
         let bytes = codec.serialize(batch).expect("encode");
         let _: AggregateBatch = codec.deserialize(&bytes).expect("decode");
     }
 
-    // 3. Timed encode.
+    // 3. 计时编码。
     let mut ser_samples = Vec::with_capacity(runs);
     let mut encoded = Vec::new();
     for _ in 0..runs {
@@ -171,13 +168,13 @@ fn measure(batch: &AggregateBatch, codec: Codec, runs: usize) -> Measurement {
     }
     assert_eq!(encoded.len(), payload_bytes);
 
-    // 4. Timed decode of the same buffer.
+    // 4. 对同一缓冲区的计时解码。
     let mut de_samples = Vec::with_capacity(runs);
     for _ in 0..runs {
         let start = Instant::now();
         let value: AggregateBatch = codec.deserialize(&encoded).expect("decode");
         de_samples.push(start.elapsed());
-        // Keep the optimizer honest: the decoded value must be used.
+        // 让优化器诚实：必须使用解码出的值。
         assert_eq!(value.instance_count, batch.instance_count);
     }
 

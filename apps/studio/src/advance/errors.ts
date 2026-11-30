@@ -1,32 +1,32 @@
 /**
- * Turning an `advance_world` rejection into one honest line.
+ * 把一次 `advance_world` 拒绝转成一句诚实的话。
  *
- * # What is *not* an error here
+ * # 这里 *不* 算错误的东西
  *
- * A short advance is not a failure. `advance_world` stops at its deadline and still answers with
- * a report whose `to_tick` is below the requested target; that is a fact about how long the ticks
- * took, and the panel says "ran N of M" rather than routing it into this file. Treating it as an
- * error would invite a retry that advances the world again, which is the opposite of what a user
- * who just waited 20 seconds wants.
+ * 短推进不是失败。`advance_world` 在其截止时间停下，仍会以
+ * 一份 `to_tick` 低于所请求目标的报告作答；那是关于这些 tick 花了多久的
+ * 事实，面板会说“跑了 M 中的 N 个”，而不是把它路由进本文件。把它当作
+ * 错误会招来一次重试，让世界再次推进，而这恰恰是刚等了 20 秒的
+ * 用户最不想要的。
  *
- * # The failures that do reach it
+ * # 确实会到达这里的失败
  *
- * `crates/app-api/src/advance.rs` produces these shapes:
+ * `crates/app-api/src/advance.rs` 产生这些形状：
  *
  *   * `ticks == 0` — `ErrorCode::InvalidArgument`, `details.reason = advance_zero_ticks`;
  *   * `ticks > ADVANCE_MAX_TICKS` — `ErrorCode::InvalidArgument`,
- *     `details.reason = advance_too_many_ticks`, plus `details.max_ticks` and
+ *     `details.reason = advance_too_many_ticks`，加上 `details.max_ticks` 与
  *     `details.requested_ticks`;
- *   * no world named and none open — `ErrorCode::InvalidArgument` with no reason, which falls
- *     through to the shared catalog;
- *   * a tick failed to apply — `ErrorCode::Internal` with no reason;
- *   * the ticks ran but the save that would keep them failed — `ErrorCode::Internal` with no
- *     reason. This is the one the panel must not soften: the world in memory moved and the disk
- *     did not.
- *   * the session thread did not answer — `ErrorCode::Internal` from the workspace's bounded wait.
+ *   * 未指明世界且没有打开的世界——`ErrorCode::InvalidArgument`，无理由，会落入
+ *     共享目录；
+ *   * 某个 tick 应用失败——`ErrorCode::Internal`，无理由；
+ *   * tick 已运行但保存它们的存档失败——`ErrorCode::Internal`，无
+ *     理由。这是面板绝不能软化的那一个：内存中的世界前进了，而磁盘
+ *     没有。
+ *   * 会话线程没有作答——来自工作区有界等待的 `ErrorCode::Internal`。
  *
- * The two reasoned refusals are the only ones this panel can explain better than the catalog,
- * because the catalog has no entry for "you asked for too many ticks at once".
+ * 两条带理由的拒绝是面板能比目录解释得更好的仅有的两个，
+ * 因为目录里没有“你一次请求了太多 tick”这一条。
  */
 import { ErrorCode } from '@worldcreation/contracts';
 
@@ -41,13 +41,13 @@ import {
   REASON_ADVANCE_TOO_MANY_TICKS,
 } from './client';
 
-/** A rejection explained for this panel, carrying the raw reason word when there was one. */
+/** 为面板解释过的拒绝，在有原始理由词时一并携带。 */
 export interface AdvanceFailure extends ProjectionFailure {
-  /** `details.reason` exactly as the host spelled it, or null when it sent none. */
+  /** `details.reason`，与宿主的拼写完全一致；宿主未发送时为 null。 */
   readonly reason: string | null;
 }
 
-/** Parse a JSON string without throwing; `null` when it is not an object. */
+/** 解析 JSON 字符串而不抛出；不是对象时返回 `null`。 */
 function fromJson(text: string): Record<string, unknown> | null {
   const trimmed = text.trim();
   if (!trimmed.startsWith('{')) {
@@ -64,7 +64,7 @@ function fromJson(text: string): Record<string, unknown> | null {
   }
 }
 
-/** The `details` object of a rejection, when it carried one. */
+/** 拒绝所携带的 `details` 对象（当它有时）。 */
 function detailsOf(value: unknown): Record<string, unknown> | null {
   if (typeof value === 'string') {
     const parsed = fromJson(value);
@@ -85,7 +85,7 @@ function detailsOf(value: unknown): Record<string, unknown> | null {
   return null;
 }
 
-/** `record.details.reason` when it is a non-blank string. */
+/** `record.details.reason`，当其是非空字符串时。 */
 function reasonOfRecord(record: Record<string, unknown>): string | null {
   const details = detailsOf(record);
   const reason = details?.['reason'];
@@ -96,8 +96,8 @@ function reasonOfRecord(record: Record<string, unknown>): string | null {
 }
 
 /**
- * The reason word from any shape a `tauri::command` rejection arrives in: a bare string, a
- * JSON-encoded string, an `Error` whose message is one of those, or an already-decoded object.
+ * 从 `tauri::command` 拒绝可能到达的任何形状中取出理由词：裸字符串、
+ * JSON 编码的字符串、消息为其中之一的 `Error`，或已解码的对象。
  */
 export function readAdvanceReason(value: unknown): string | null {
   if (typeof value === 'string') {
@@ -114,10 +114,10 @@ export function readAdvanceReason(value: unknown): string | null {
 }
 
 /**
- * `details.max_ticks` from a too-many-ticks refusal, or null.
+ * 来自“tick 过多”拒绝的 `details.max_ticks`，或 null。
  *
- * Read from the rejection rather than hard-coded so the sentence below quotes the budget the host
- * actually enforced, even if `ADVANCE_MAX_TICKS` ever changes on one side before the other.
+ * 从拒绝中读取而非硬编码，使下面的句子引述宿主
+ * 实际执行的预算，即使 `ADVANCE_MAX_TICKS` 将来在一侧先于另一侧改变。
  */
 export function readAdvanceLimit(value: unknown): number | null {
   const max = detailsOf(value)?.['max_ticks'];
@@ -127,7 +127,7 @@ export function readAdvanceLimit(value: unknown): number | null {
   return max;
 }
 
-/** `details.requested_ticks` from a too-many-ticks refusal, or null. */
+/** 来自“tick 过多”拒绝的 `details.requested_ticks`，或 null。 */
 function requestedTicksOf(value: unknown): number | null {
   const requested = detailsOf(value)?.['requested_ticks'];
   if (typeof requested !== 'number' || !Number.isSafeInteger(requested) || requested < 0) {
@@ -136,7 +136,7 @@ function requestedTicksOf(value: unknown): number | null {
   return requested;
 }
 
-/** The host's message, when the rejection carried one. */
+/** 宿主自己的消息（当拒绝携带时）。 */
 function advanceMessageOf(value: unknown): string {
   if (typeof value === 'string') {
     const parsed = fromJson(value);
@@ -153,7 +153,7 @@ function advanceMessageOf(value: unknown): string {
   return '';
 }
 
-/** The correlation id, or '' when the rejection carried none. */
+/** 关联 id；拒绝未携带时为 ''。 */
 function advanceCorrelationOf(value: unknown): string {
   if (typeof value === 'string') {
     const parsed = fromJson(value);
@@ -171,10 +171,10 @@ function advanceCorrelationOf(value: unknown): string {
 }
 
 /**
- * Explain a rejection.
+ * 解释一次拒绝。
  *
- * The client's own two errors come first: they never reached the host, so nothing has been
- * advanced and no code from the catalog describes what happened.
+ * 客户端自己的两个错误排在最前：它们从未到达宿主，因此什么都没被
+ * 推进，目录中也没有任何 code 能描述发生了什么。
  */
 export function explainAdvanceError(value: unknown): AdvanceFailure {
   const correlationId = advanceCorrelationOf(value);
@@ -255,8 +255,8 @@ export function explainAdvanceError(value: unknown): AdvanceFailure {
   const fallback = explainProjectionError(value);
   return {
     ...fallback,
-    // The host's own message is the only clue for the unreasoned failures — a tick that failed to
-    // apply, or a save that could not keep ticks which are already in memory. Keep it.
+    // 宿主自己的消息是那些无理由失败的唯一线索——一个应用失败的
+    // tick，或一次无法保住已在内存中的 tick 的保存。保留它。
     detail: message.trim() === '' ? fallback.detail : message,
     correlationId: correlationId.trim() === '' ? fallback.correlationId : correlationId,
     reason,

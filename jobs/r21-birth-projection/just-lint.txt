@@ -1,0 +1,7 @@
+cargo fmt --all --check
+cargo clippy --all-targets --all-features -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.17s
+pnpm -r lint
+[31;1mpnpm: [31;1mThe term 'pnpm' is not recognized as a name of a cmdlet, function, script file, or executable program.[0m
+[31;1m[31;1mCheck the spelling of the name, or if a path was included, verify that the path is correct and try again.[0m
+error: recipe `lint` failed on line 88 with exit code 1

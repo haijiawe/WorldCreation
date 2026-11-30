@@ -1,16 +1,16 @@
 /**
- * The forge form: "edit" a content-addressed card, which means writing a second one.
+ * 铸卡表单：对一张内容寻址的卡“编辑”，意思就是再写一张。
  *
- * These tests are about the two sentences that make this honest rather than about the write path:
+ * 这些测试关心的是让它诚实的两个句子，而不是写入路径：
  *
- *   * before the submit, the form says the result is a **new** card and that the old one stays;
- *   * after the submit, it shows the old id next to the new id, so "why are there two cards now?"
- *     is answered on the page. And when the content did not change, the ids are equal and the form
- *     says no card was added — the one case where "success" would be a lie.
+ *   * 提交前，表单说明结果是**新**卡，旧卡保留；
+ *   * 提交后，它把旧 id 显示在新 id 旁边，于是“为什么现在有两张卡？”
+ *     在页面上就有答案。当内容没有变化时，两个 id 相等，表单
+ *     说明没有新增卡片——那是“成功”会成为谎言的唯一情形。
  *
- * The client is injected and nothing touches a Tauri bridge. The fake host records every draft
- * *before* it answers and never spreads over a real client, which is the safe side of the trap
- * recorded in this repo (a double that spreads after installing its override stops recording).
+ * client 是注入的，不碰任何 Tauri 桥。假宿主记录每一份草稿，
+ * *在应答之前*记录，且从不铺在真实 client 之上，这站的是那个陷阱的安全一侧；
+ * 本仓记录过它（先装覆盖再铺开的替身会停止记录）。
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -63,11 +63,11 @@ function report(cardId: string, overrides: Partial<CharacterCardReport> = {}): C
 
 interface Host {
   readonly client: CardsClient;
-  /** Every draft handed to `createCard`, in call order. */
+  /** 交给 `createCard` 的每个草稿，按调用顺序排列。 */
   readonly drafts: CharacterCardDraft[];
 }
 
-/** A CardsClient whose four other commands refuse loudly and whose create is scripted. */
+/** * 一个 CardsClient：其余四条 command 大声拒绝，create 则按脚本应答。 */
 function host(create: (options: CreateCardOptions) => Promise<CharacterCardReport>): Host {
   const drafts: CharacterCardDraft[] = [];
   const refuse = (name: string) => async () => {
@@ -77,8 +77,8 @@ function host(create: (options: CreateCardOptions) => Promise<CharacterCardRepor
     listCards: refuse('listCards'),
     getCard: refuse('getCard'),
     async createCard(options) {
-      // Record before delegating: this is the fake host, so "the host saw this draft" is the fact
-      // under test even when the host then refuses it.
+      // 先记录再委托：这是假宿主，所以“宿主看到了这份草稿”才是被测
+      // 的事实，即使宿主随后拒绝了它。
       drafts.push(options.draft);
       return await create(options);
     },
@@ -138,7 +138,7 @@ describe('CardEditForm / it is a forge, and it says so', () => {
     expect(note).toContain('不是就地编辑');
     expect(note).toContain('是另一张卡');
     expect(note).toContain('旧卡原样留在原处');
-    // The card being forged from is named up front, not only after the write.
+    // 被用来铸卡的源卡在开头就点名，而不是只在写入之后。
     expect(screen.getByTestId('card-edit-source-id').textContent).toBe(CARD_OLD);
   });
 
@@ -152,8 +152,8 @@ describe('CardEditForm / it is a forge, and it says so', () => {
     renderForm({ client: host(async () => report(CARD_OLD, { created: false })).client });
 
     const hint = screen.getByTestId('card-edit-unchanged');
-    // The point of the sentence: a content-addressed id means "save" on an untouched card cannot
-    // produce a second one, so the user is told before the round trip rather than after it.
+    // 这句话的要点：内容寻址 id 意味着对未改动的卡点“保存”不能
+    // 产出第二张，所以要在往返之前而不是之后告诉用户。
     expect(hint.textContent).toContain('同一张卡');
     expect(hint.textContent).toContain('不会多出一条');
     expect(hint.textContent).toContain('改一个字段才会出现第二张卡');
@@ -162,8 +162,8 @@ describe('CardEditForm / it is a forge, and it says so', () => {
   it('drops that warning once a field really changes, but not for respaced tags', () => {
     renderForm({ client: host(async () => report(CARD_NEW)).client });
 
-    // Tag punctuation and spacing are normalised into the same list, so the draft is still the
-    // old card and the warning still applies.
+    // 标签的标点与空白被规范化成同一列表，所以草稿仍是
+    // 旧卡，警告依然成立。
     type('card-edit-tags', 'cartographer,coast');
     expect(screen.queryByTestId('card-edit-unchanged')).toBeTruthy();
 
@@ -191,7 +191,7 @@ describe('CardEditForm / the write', () => {
     expect(scripted.drafts[0].tags).toEqual(['cartographer', 'coast']);
     expect(scripted.drafts[0].created_by).toBe('manual');
 
-    // The requirement: the two ids are side by side, so the reader can see why two cards exist.
+    // 要求：两个 id 并排显示，让读者能看出为什么会有两张卡。
     expect(screen.getByTestId('card-edit-old-id').textContent).toBe(CARD_OLD);
     expect(screen.getByTestId('card-edit-new-id').textContent).toBe(CARD_NEW);
     expect(screen.getByTestId('card-edit-verdict').textContent).toContain('两条');
@@ -204,8 +204,8 @@ describe('CardEditForm / the write', () => {
   });
 
   it('says no card was added when the content did not change', async () => {
-    // A content-addressed id means an unchanged draft finds the same artifact: the host reports
-    // `created: false` and the same id. Claiming a write there would be a lie.
+    // 内容寻址 id 意味着未变的草稿会找到同一产物：宿主报告
+    // `created: false` 和同一个 id。在那里声称有写入就是撒谎。
     const onForged = vi.fn();
     const scripted = host(async () => report(CARD_OLD, { created: false }));
     renderForm({ client: scripted.client, onForged });
@@ -290,7 +290,7 @@ describe('CardEditForm / provenance and limits come from the shared sources', ()
     const note = screen.getByTestId('card-edit-provenance-note').textContent ?? '';
     expect(note).toContain('由世界派生');
     expect(note).toContain('新卡的来源');
-    // `values` is not a draft word, so the chooser starts at a word the host accepts.
+    // `values` 不是草稿词，所以选择器从一个宿主接受的词开始。
     expect(value('card-edit-created-by')).toBe('manual');
   });
 

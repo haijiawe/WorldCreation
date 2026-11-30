@@ -1,23 +1,23 @@
 //! The social slice: education, psychology, death cascade, medicine, the underworld and culture.
 //!
 //! The three fact modules (`world_sim::life`, `world_sim::underworld`, `world_sim::culture`)
-//! hold the rules and their unit tests pin one decision at a time. This file pins the promises
-//! the capability matrix makes, at the scale of a log built by real runs:
+//! 守住规则，它们的单元测试每次钉住一个决策。本文件钉住
+//! 能力矩阵所做的承诺，尺度是一份由真实运行构建的日志：
 //!
 //! * **CAP-053, 生命周期单调** — a being's education ladder never goes down, and a medical visit
-//!   names the visit before it, so the record is a chain an auditor can walk backwards;
+//!   指明先于它的那次访问，所以记录是一条审计者可以倒着走的链；
 //! * **CAP-053, 死亡级联** — a death leaves a cascade fact naming the mourners;
 //! * **CAP-055, 身份/自由状态转换合法** — every freedom fact and every identity fact in the log
 //!   is *reachable through the transition table* from the being's previous state. This is the
-//!   whole of the acceptance criterion: replay the log through the tables and every step must
-//!   type-check, which a log of arbitrary states would not.
+//!   整条验收标准：把日志回放穿过各张表，每一步都必须
+//!   通过类型检查，而任意状态的日志做不到这一点。
 //! * **CAP-060, 作品/建筑生命周期与引用** — a citation only ever points at a strictly older work
-//!   that was still live, a work is retired only once its spread has decayed to nothing, and a
-//!   building only ever moves along `Planned → Building → Done → Derelict`.
+//!   当时仍然流传的，作品只有在它的传播衰减到零之后才退休，而一栋
+//!   建筑永远只沿 `Planned → Building → Done → Derelict` 移动。
 //!
-//! The tests drive the systems directly rather than through [`world_sim::advance_once`] so each
+//! 测试直接驱动系统，而不是走 [`world_sim::advance_once`]，这样每个
 //! one can plant the exact fact it needs (a death, a hungry being) and then assert on the log the
-//! system grows. Every assertion is on facts, because facts are the interface these capabilities
+//! 系统都长起来。每条断言都落在事实上，因为事实就是这些能力
 //! expose.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -36,16 +36,16 @@ use world_sim::systems::{CultureSystem, LifeCycleSystem, UnderworldSystem};
 use world_sim::underworld::{self, FreedomMove, FreedomState, IdentityMove, IdentityState};
 use world_sim::{System, SystemContext};
 
-/// The system id of the life-cycle system, repeated here so the file reads on its own.
+/// 生命周期系统的系统 id，这里重复一遍，让本文件能单独看懂。
 const LIFE: u16 = 22;
-/// The system id of the underworld system.
+/// 地下世界系统的系统 id。
 const UNDERWORLD: u16 = 23;
-/// The system id of the culture system.
+/// 文化系统的系统 id。
 const CULTURE: u16 = 24;
 
-/// The clock of every test world: one day is 24 ticks, one year is 360 days, one season 90.
+/// 每个测试世界的时钟：一天 24 个 tick，一年 365 天（R18 的默认世界历）。
 const TICKS_PER_DAY: usize = 24;
-const TICKS_PER_YEAR: usize = 360 * TICKS_PER_DAY;
+const TICKS_PER_YEAR: usize = 365 * TICKS_PER_DAY;
 
 fn entity(kind: EntityKind, counter: u128) -> EntityId {
     EntityId::from_parts(kind, counter).expect("test entity id")
@@ -63,12 +63,13 @@ fn being_id(counter: u128) -> EntityId {
     entity(EntityKind::Being, counter)
 }
 
-/// A settlement with `capacity` grams of food capacity, `stock` grams in the granary and one
+/// 一个定居点，食物容量 `capacity` 克，粮仓里有 `stock` 克，外加一个
 /// being per entry of `beings`, where each entry is (counter, hunger, energy, alive).
 fn world(capacity: i64, stock: i64, beings: &[(u128, i32, i32, bool)]) -> WorldState {
     let mut state = WorldState::default();
     state.meta.world_seed = 32;
     state.physical = Physical {
+        celestial: Default::default(),
         primary_planet: None,
         regions: BTreeMap::from([(
             region(),
@@ -92,6 +93,7 @@ fn world(capacity: i64, stock: i64, beings: &[(u128, i32, i32, bool)]) -> WorldS
                 regen_per_tick: Grams::ZERO,
             },
         )]),
+        cities: std::collections::BTreeMap::new(),
     };
     for (counter, hunger, energy, alive) in beings {
         let id = being_id(*counter);
@@ -110,7 +112,7 @@ fn world(capacity: i64, stock: i64, beings: &[(u128, i32, i32, bool)]) -> WorldS
     state
 }
 
-/// Run `system` once at the current tick and commit what it wrote.
+/// 在当前 tick 运行一次 `system`，并提交它写下的内容。
 fn run_once<S: System>(state: &mut WorldState, system: &S, events: &[EventEnvelope]) {
     let tick = state.meta.tick;
     let mut out = ChangeSet::new();
@@ -134,17 +136,17 @@ fn run_once<S: System>(state: &mut WorldState, system: &S, events: &[EventEnvelo
     state.meta.tick = tick.next();
 }
 
-/// Run `system` for `ticks` ticks, one at a time.
+/// 让 `system` 运行 `ticks` 个 tick，一次一个。
 fn run_for<S: System>(state: &mut WorldState, system: &S, ticks: usize) {
     for _ in 0..ticks {
         run_once(state, system, &[]);
     }
 }
 
-/// Append a fact to the log as if a system had written it, and advance the sequence counter.
+/// 像某个系统写过一样往日志里追加一条事实，并推进序列计数器。
 ///
-/// The culture rules are annual, so a work only decays out of fashion after nine local years.
-/// Planting one old work lets a test reach the retirement arm without simulating a decade of art
+/// 文化规则是年度的，所以一件作品要过九个本地年才会衰减过时。
+/// 种下一件古老作品，测试就能抵达退休分支，而不必模拟十年的艺术
 /// first — the same trick `tests/law.rs` uses to plant the crime a verdict is about.
 fn plant(state: &mut WorldState, kind: &str, subject: EntityId, payload: Vec<u8>) {
     let sequence = state.narrative.next_sequence;
@@ -163,7 +165,7 @@ fn plant(state: &mut WorldState, kind: &str, subject: EntityId, payload: Vec<u8>
     state.narrative.next_sequence = sequence.checked_next().expect("a next sequence");
 }
 
-/// Every fact of `kind` in the log, oldest first.
+/// 日志里 `kind` 的每一条事实，最旧的在前。
 fn facts<'a>(state: &'a WorldState, kind: &str) -> Vec<&'a EventEnvelope> {
     state
         .narrative
@@ -173,7 +175,7 @@ fn facts<'a>(state: &'a WorldState, kind: &str) -> Vec<&'a EventEnvelope> {
         .collect()
 }
 
-/// A `being.died` envelope for `subject`, at `tick`.
+/// 为 `subject` 在 `tick` 造一个 `being.died` 信封。
 fn death_event(subject: EntityId, tick: u64) -> EventEnvelope {
     EventEnvelope::new(
         EventId::new(format!("evt_died_{}", subject.raw())).expect("test event id"),
@@ -192,7 +194,7 @@ fn death_event(subject: EntityId, tick: u64) -> EventEnvelope {
 // CAP-053: education, psychology, death cascade, medicine
 // ---------------------------------------------------------------------------------------------
 
-/// A death leaves a cascade fact, and the cascade names the beings who were standing there.
+/// 一次死亡留下一条级联事实，级联点名当时站在那里的那些 being。
 #[test]
 fn a_death_leaves_a_cascade_naming_the_mourners() {
     let mut state = world(
@@ -223,7 +225,7 @@ fn a_death_leaves_a_cascade_naming_the_mourners() {
     );
 }
 
-/// A death is cascaded exactly once, however many ticks pass over the same fact.
+/// 一次死亡只级联一次，无论同一个事实跨过多少个 tick。
 #[test]
 fn a_tick_that_cascades_the_same_death_twice_writes_it_once() {
     let mut state = world(
@@ -233,7 +235,7 @@ fn a_tick_that_cascades_the_same_death_twice_writes_it_once() {
     );
     let events = vec![death_event(being_id(2), 0)];
     run_once(&mut state, &LifeCycleSystem::new(), &events);
-    // The same death fact is still in the tick window: a second run must not duplicate it.
+    // 同一个死亡事实仍在 tick 窗口内：第二次运行不得重复它。
     run_once(&mut state, &LifeCycleSystem::new(), &events);
     assert_eq!(
         facts(&state, life::EVENT_KIND_CASCADE).len(),
@@ -242,7 +244,7 @@ fn a_tick_that_cascades_the_same_death_twice_writes_it_once() {
     );
 }
 
-/// The education ladder a being reaches never goes down, across every window the log covers.
+/// 在日志覆盖的每一个窗口里，being 达到的教育阶梯从不下降。
 #[test]
 fn the_education_ladder_never_goes_down() {
     let mut state = world(
@@ -255,7 +257,7 @@ fn the_education_ladder_never_goes_down() {
             (4, 100, 9_500, true),
         ],
     );
-    // Three school windows: one window is one local year, which is 360 days of 24 ticks.
+    // 三个学窗：一个窗口是一个本地年，即 365 个每 24 tick 的日子。
     run_for(&mut state, &LifeCycleSystem::new(), 3 * TICKS_PER_YEAR);
 
     let mut per_being: BTreeMap<EntityId, Vec<u8>> = BTreeMap::new();
@@ -287,11 +289,11 @@ fn the_education_ladder_never_goes_down() {
     }
 }
 
-/// A medical record is a chain: the first visit of a patient points at nothing, and every later
-/// visit points at the visit before it, so the history can be walked backwards.
+/// 医疗记录是一条链：病人的第一次就诊不指向任何东西，之后的每次
+/// 就诊都指向它之前那次就诊，所以病史可以倒着走。
 #[test]
 fn a_medical_record_is_traceable_backwards() {
-    // Low energy is the port's low-mood signal, so these beings fall ill and are treated.
+    // 低能量是这个 port 的低心情信号，所以这些 being 会生病并接受治疗。
     let mut state = world(
         200_000,
         150_000,
@@ -331,14 +333,17 @@ fn a_medical_record_is_traceable_backwards() {
     }
 }
 
-/// A being is never treated at a place with no clinic, which in this port means a place whose
-/// capacity puts the medical level at the bottom of its range.
+/// being 从不在没有诊所的地方被治疗，在这个 port 里，那指的是一个
+/// 容量把医疗等级压在其范围底部的地方。
+///
+/// R10：`food_capacity` 改成一年产量之后，医疗档位的台阶也跟着乘 365，所以「大到顶格」的
+/// 容量同样是旧值乘 365（1,000,000 → 365,000,000）。档位本身一格未动。
 #[test]
 fn the_medical_level_follows_the_place_not_the_patient() {
     let level = life::medical_level(Grams::new(0));
     assert_eq!(level, life::MEDICAL_LEVEL_MIN);
     assert_eq!(
-        life::medical_level(Grams::new(1_000_000)),
+        life::medical_level(Grams::new(365_000_000)),
         life::MEDICAL_LEVEL_MAX
     );
     assert!(
@@ -348,14 +353,14 @@ fn the_medical_level_follows_the_place_not_the_patient() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// CAP-055: the underworld, secret societies, bonded labour
+// CAP-055：地下世界、秘密会社、债役劳工
 // ---------------------------------------------------------------------------------------------
 
-/// Every freedom fact in the log is reachable through the transition table.
+/// 日志里每一条自由状态事实都能通过迁移表抵达。
 ///
-/// This is the acceptance criterion itself: replay the log for each being from `Free`, applying
-/// each recorded move, and every step must have a target state. A log the system invented rather
-/// than derived would fail here.
+/// 这就是验收标准本身：对每个 being 从 `Free` 开始回放日志，依次应用
+/// 每一步记录下来的迁移，每一步都必须有目标状态。一个系统凭空编出来而不是
+/// 推导出来的日志，会在这里失败。
 #[test]
 fn every_freedom_fact_is_reachable_through_the_table() {
     let mut state = world(
@@ -413,7 +418,7 @@ fn every_freedom_fact_is_reachable_through_the_table() {
     }
 }
 
-/// A bond is only ever written for a being that is actually hungry, and the patron is not.
+/// 只有当 being 真的饿了才会写下债契，而庇护者并不饿。
 #[test]
 fn a_bond_joins_a_hungry_being_to_a_fed_one() {
     let mut state = world(
@@ -486,7 +491,7 @@ fn every_identity_fact_is_reachable_through_the_table() {
     }
 }
 
-/// The single move that reaches `target` from `from`, if there is exactly one.
+/// 从 `from` 抵达 `target` 的唯一迁移，前提是恰好只有一个。
 fn identity_move_towards(from: IdentityState, target: IdentityState) -> Option<IdentityMove> {
     const ALL: [IdentityMove; 5] = [
         IdentityMove::Recruit,
@@ -499,7 +504,7 @@ fn identity_move_towards(from: IdentityState, target: IdentityState) -> Option<I
         .find(|movement| underworld::identity_transition(from, *movement) == Some(target))
 }
 
-/// A gang, a society and a turf war are all facts about a being or a place that exists.
+/// 帮派、会社和地盘之争都是关于某个存在着的 being 或地点的事实。
 #[test]
 fn every_underworld_fact_hangs_from_an_entity_that_exists() {
     let mut state = world(
@@ -543,18 +548,19 @@ fn every_underworld_fact_hangs_from_an_entity_that_exists() {
 // CAP-060: culture, art, entertainment, building, festival
 // ---------------------------------------------------------------------------------------------
 
-/// Every citation in the log points at a work that is strictly older and was still live when the
-/// citation was made. This is what keeps the citation graph acyclic.
+/// 日志里每一次引用都指向一件严格更古老、且在引用发生时尚在
+/// 流传的作品。这正是让引用图保持无环的原因。
 #[test]
 fn a_citation_only_points_at_a_strictly_older_live_work() {
-    // A maker rolls once per local year, so the fixture needs enough makers and enough years for
-    // the log to hold two works at once. Twelve makers over six years is about eight works.
+    // 创造者每个本地年掷一次，而系统每个 tick 只取前两个候选，所以十二个
+    // 创造者在六年里只掷出约一件作品；R18 的 365 天历法又挪动了每个作者的
+    // 掷骰日。跑十二年，日志才有足够的两件作品来形成引用。
     let mut beings = Vec::new();
     for counter in 1..=12u128 {
         beings.push((counter, 100, 9_000, true));
     }
     let mut state = world(200_000, 150_000, &beings);
-    run_for(&mut state, &CultureSystem::new(), 6 * TICKS_PER_YEAR);
+    run_for(&mut state, &CultureSystem::new(), 12 * TICKS_PER_YEAR);
 
     let works: BTreeMap<u64, Work> = facts(&state, culture::EVENT_KIND_WORK)
         .into_iter()
@@ -595,11 +601,11 @@ fn a_citation_only_points_at_a_strictly_older_live_work() {
     }
     assert!(
         citations > 0,
-        "six years with twelve makers must produce a citation"
+        "twelve years with twelve makers must produce a citation"
     );
 }
 
-/// A building only ever moves along the four legal edges of the table.
+/// 建筑永远只沿表里那四条合法边移动。
 #[test]
 fn a_building_moves_only_along_the_table() {
     let mut state = world(
@@ -607,8 +613,8 @@ fn a_building_moves_only_along_the_table() {
         150_000,
         &[(1, 100, 9_000, true), (2, 100, 9_000, true)],
     );
-    // Construction runs on the season boundary, so three years is twelve boundaries: enough for
-    // a shell to be planned, built and finished.
+    // 建造在季节边界上运行，所以三年是十二个边界：足以让
+    // 一个空壳被规划、建造并完工。
     run_for(&mut state, &CultureSystem::new(), 3 * TICKS_PER_YEAR);
 
     let mut phases: BTreeMap<u64, Vec<(u32, BuildingPhase)>> = BTreeMap::new();
@@ -644,11 +650,11 @@ fn a_building_moves_only_along_the_table() {
     }
 }
 
-/// A work is retired only once its derived spread has decayed to nothing.
+/// 作品只有在它推导出的传播衰减到零之后才退休。
 ///
 /// The test plants one poor work (quality one, spread seventeen) on day zero and runs ten local
-/// years: its spread is gone after nine, so the retirement arm is genuinely exercised rather than
-/// merely guarded.
+/// 年：它的传播在九年后消失，所以退休分支是被真正走到的，而不是
+/// 仅仅被守卫的。
 #[test]
 fn a_work_is_retired_only_when_its_spread_is_gone() {
     let mut state = world(200_000, 150_000, &[(1, 100, 9_000, true)]);
@@ -705,7 +711,7 @@ fn a_work_is_retired_only_when_its_spread_is_gone() {
     assert_eq!(times_retired, 1, "a work is retired once, not once a day");
 }
 
-/// A celebration only happens once per festival per year, and attendance is the crowd present.
+/// 庆典每年每个节日只举办一次，出席人数就是到场的群众。
 #[test]
 fn a_festival_happens_once_per_year_and_counts_the_crowd() {
     let mut state = world(
@@ -717,7 +723,7 @@ fn a_festival_happens_once_per_year_and_counts_the_crowd() {
             (3, 100, 9_000, false),
         ],
     );
-    // A full local year: four quarter days.
+    // 一个完整的本地年：四个四分日。
     run_for(&mut state, &CultureSystem::new(), TICKS_PER_YEAR);
 
     let mut per_year: BTreeMap<u32, Vec<u8>> = BTreeMap::new();
@@ -747,8 +753,8 @@ fn a_festival_happens_once_per_year_and_counts_the_crowd() {
     }
 }
 
-/// The three social systems never write anything outside the narrative lens, which is what keeps
-/// the schema at version 5.
+/// 三个社会系统从不写叙事 lens 之外的东西，这正是让
+/// schema 停在版本 5 的原因。
 #[test]
 fn the_social_systems_write_only_facts() {
     let registry = world_sim::default_registry().expect("the shipped registry builds");
@@ -779,7 +785,7 @@ fn the_social_systems_write_only_facts() {
     );
 }
 
-/// The default registry runs the whole social slice without a model and without a float.
+/// 默认注册表跑完整个社会切片，不用模型，也不用浮点。
 #[test]
 fn a_small_world_runs_the_whole_slice() {
     let mut state = world(
@@ -795,7 +801,7 @@ fn a_small_world_runs_the_whole_slice() {
     for _ in 0..200 {
         world_sim::advance_once(&mut state, &registry).expect("a tick of the whole registry");
     }
-    // The tick advanced, the log grew, and every subject of every fact is a real entity.
+    // tick 推进了，日志增长了，每条事实的每个 subject 都是真实实体。
     assert_eq!(state.meta.tick, Tick::new(200));
     assert!(!state.narrative.events.is_empty());
     for event in &state.narrative.events {

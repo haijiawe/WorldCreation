@@ -1,0 +1,16 @@
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\population_system.rs:867:
+         assert!(!record.is_external_migrant(), "a native child has parents");
+         assert_eq!(
+             record.bazi,
+[31m-            crate::birth::bazi_for_day(&state, record.birth_day, record.birth_hour, record.birth_minute)
+[0m[31m-                .expect("the newborn chart recomputes")
+[0m[32m+            crate::birth::bazi_for_day(
+[0m[32m+                &state,
+[0m[32m+                record.birth_day,
+[0m[32m+                record.birth_hour,
+[0m[32m+                record.birth_minute
+[0m[32m+            )
+[0m[32m+            .expect("the newborn chart recomputes")
+[0m         );
+     }
+ 

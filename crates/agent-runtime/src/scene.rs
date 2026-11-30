@@ -1,60 +1,56 @@
-//! Scripted scenes: the data model, the closed validation gate and the deterministic executor for
-//! CAP-091 (`剧本/场景编辑`, agent side).
+//! 剧本化场景：数据模型、封闭的校验门与确定性执行器，服务于
+//! CAP-091（`剧本/场景编辑`，agent 侧）。
 //!
-//! # What this module is
+//! # 这个模块是什么
 //!
-//! A scene is authored data: who is in it, where it happens, what must already be true, the steps
-//! in order, and how it ends. A [`SceneScript`] is several scenes plus the one the script starts
-//! in, with jumps between them. [`SceneRuntime`] walks a script one step at a time under
-//! [`SceneEvent`]s and never does anything by itself: it returns [`SceneEffect`]s that its caller
-//! performs.
+//! 场景是作者撰写的数据：有谁在场、在哪里发生、事先必须成立什么、按顺序排列的步骤，
+//! 以及如何结束。一个 [`SceneScript`] 是若干场景加上脚本起始所在的场景，场景之间可以
+//! 跳转。[`SceneRuntime`] 在 [`SceneEvent`] 驱动下一步一步地走完一个脚本，它自己从不做
+//! 任何事：它返回 [`SceneEffect`]，由调用方去执行。
 //!
-//! # The one rule: this module decides, its caller acts
+//! # 唯一的规则：本模块做决定，调用方去执行
 //!
-//! `agent-runtime` is `io_free` (see `docs/dependency-rules.json`), so nothing here reads a file,
-//! opens a socket, spawns a process, calls a model or renders text. That is not a gap to be filled
-//! in later by smuggling a tiny write into this module — it is the boundary. The caller
-//! (`app-api`) owns every act:
+//! `agent-runtime` 是 `io_free` 的（见 `docs/dependency-rules.json`），所以这里不读文件、
+//! 不开套接字、不起进程、不调用模型、也不渲染文本。这不是一个日后靠往本模块塞一小段写入
+//! 来补齐的缺口——它就是边界。调用方（`app-api`）拥有每一个动作：
 //!
-//! * a [`SceneEffect::Speak`] is text to render, not a render;
-//! * a [`SceneEffect::Act`] / [`SceneEffect::Move`] is a world change to *request*; the request
-//!   still goes through [`crate::runtime::AgentRuntime`]'s ACL, approval and budget gates;
-//! * a [`SceneEffect::Invoke`] is an external tool call, and [`SceneRuntime::step`] refuses to
-//!   produce one unless [`SceneGate::admit`] adjudicated it first;
-//! * a [`SceneEffect::Finish`] is an outcome to record, not a record.
+//! * [`SceneEffect::Speak`] 是要渲染的文本，而不是渲染本身；
+//! * [`SceneEffect::Act`] / [`SceneEffect::Move`] 是*请求*对世界做一次改动；该请求仍要经过
+//!   [`crate::runtime::AgentRuntime`] 的 ACL、审批与预算门；
+//! * [`SceneEffect::Invoke`] 是一次外部工具调用，且除非 [`SceneGate::admit`] 先裁决过，
+//!   [`SceneRuntime::step`] 拒绝产生它；
+//! * [`SceneEffect::Finish`] 是要记录的结果，而不是记录本身。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! [`advance`] is a pure function of `(script, state, event)`: no clock, no randomness, no
-//! iteration over a hash map, and it never mutates its arguments. Two calls with the same inputs
-//! return values that compare equal — including the tick, which is a count of *scene* steps and
-//! not wall time. The two set-valued fields of [`SceneState`] are [`BTreeSet`]s precisely so that
-//! serde writes them in one order forever.
+//! [`advance`] 是 `(script, state, event)` 的纯函数：没有时钟、没有随机性、不遍历哈希表，
+//! 也从不改动它的参数。相同输入两次调用返回的值彼此相等——包括 tick，它是*场景*步数的
+//! 计数，而不是墙钟时间。[`SceneState`] 的两个集合字段正是 [`BTreeSet`]，好让 serde 永远
+//! 以同一顺序写出它们。
 //!
-//! # Refusal before capability
+//! # 先拒绝，再谈能力
 //!
-//! Like the rest of this crate, the module is complete about refusal first. Validation is a closed
-//! gate with a closed error-code set ([`SceneErrorCode`], 32 codes, each with a stable spelling),
-//! and it runs before anything can be executed: [`SceneRuntime::new`] validates the whole script,
-//! [`advance`] re-checks the state it is handed, and a shape that is not a scene never reaches a
-//! single effect. Text is checked with the detector this crate already has —
-//! [`crate::importer::scan`], whose [`crate::importer::ImportFinding::is_hard`] findings (control
-//! characters, bidi overrides, script injection, active `data:` URIs, made-up schemes) are refused
-//! here too — so a scene cannot carry a payload the importer would already reject.
+//! 与本 crate 其余部分一样，本模块先做到"能拒绝"才是完整的。校验是一道封闭的门，错误码集
+//! 也是封闭的（[`SceneErrorCode`]，32 个码，每个都有稳定拼写），并且在任何东西被执行之前
+//! 就运行：[`SceneRuntime::new`] 校验整个脚本，[`advance`] 重新检查交给它的状态，凡不是
+//! 场景的形状都到不了任何一个 effect。文本用本 crate 已有的检测器检查——
+//! [`crate::importer::scan`]，其中 [`crate::importer::ImportFinding::is_hard`] 的发现
+//! （控制字符、双向覆盖、脚本注入、活动的 `data:` URI、杜撰的 scheme）在这里同样被拒绝——
+//! 因此场景无法携带导入器本就会拒绝的载荷。
 //!
-//! # Deliberate gaps (recorded, not hidden)
+//! # 有意留下的缺口（记录在案，不藏起来）
 //!
-//! * **No persistence.** Reading and writing a script as a file or a row belongs to `app-api`.
-//!   This module only freezes the serde shape ([`Scene`], [`SceneStep`], [`SceneScript`],
-//!   [`SceneState`]) so that whoever persists it gets the same bytes twice.
-//! * **No rendering.** A [`SceneEffect::Speak`] carries the line; deciding how a line looks is the
-//!   UI's job.
-//! * **No approval gate.** Approval is [`crate::approval::Approval`], enforced by
-//!   [`crate::runtime::AgentRuntime`] when an `Act` becomes a real tool call. Duplicating it here
-//!   would create a second, weaker copy of the same rule.
-//! * **A `Choice` step is a pause, not an effect.** When [`advance`] lands on it the state points
-//!   at the step; the caller renders `prompt` from the state and answers with
-//!   [`SceneEvent::Choose`]. Effects are for acts, and asking is not an act.
+//! * **不做持久化。** 把脚本读写为文件或行属于 `app-api`。
+//!   本模块只冻结 serde 形状（[`Scene`]、[`SceneStep`]、[`SceneScript`]、
+//!   [`SceneState`]），好让持久化它的人两次拿到同样的字节。
+//! * **不做渲染。** [`SceneEffect::Speak`] 只携带台词；决定一句台词长什么样是
+//!   UI 的事。
+//! * **没有审批门。** 审批是 [`crate::approval::Approval`]，由
+//!   [`crate::runtime::AgentRuntime`] 在 `Act` 变成真实工具调用时强制执行。在这里复制一份
+//!   只会造出同一条规则的第二个、更弱的副本。
+//! * **`Choice` 步骤是暂停，不是 effect。** 当 [`advance`] 落在它上面时，状态指向
+//!   该步骤；调用方从状态渲染 `prompt`，用 [`SceneEvent::Choose`] 作答。effect 用于行动，
+//!   而询问不是行动。
 //!
 //! [`BTreeSet`]: std::collections::BTreeSet
 
@@ -68,54 +64,54 @@ use crate::capability::{CapabilityAuditLog, CapabilityGrant, CapabilityRegistry,
 use crate::importer::{ImportFinding, scan};
 use crate::plugin::ManifestErrorCode;
 
-/// Most scenes one script may hold.
+/// 一个脚本最多可容纳的场景数。
 pub const MAX_SCENES: usize = 32;
 
-/// Most steps one scene may hold.
+/// 一个场景最多可容纳的步骤数。
 pub const MAX_SCENE_STEPS: usize = 64;
 
-/// Most participants one scene may name.
+/// 一个场景最多可指名的参与人数。
 pub const MAX_SCENE_PARTICIPANTS: usize = 16;
 
-/// Most options one `Choice` step may offer.
+/// 一个 `Choice` 步骤最多可提供的选项数。
 pub const MAX_SCENE_CHOICES: usize = 8;
 
-/// Most preconditions one scene may declare.
+/// 一个场景最多可声明的前置条件数。
 pub const MAX_SCENE_PRECONDITIONS: usize = 8;
 
-/// Longest scene or flag identifier, in bytes.
+/// 场景或标志标识符的最大长度，以字节计。
 pub const MAX_SCENE_ID_BYTES: usize = 64;
 
-/// Longest scene title or choice label, in bytes.
+/// 场景标题或选项标签的最大长度，以字节计。
 pub const MAX_SCENE_TITLE_BYTES: usize = 200;
 
-/// Longest line, action, prompt or purpose, in bytes.
+/// 台词、动作、提示或用途的最大长度，以字节计。
 pub const MAX_SCENE_TEXT_BYTES: usize = 2_048;
 
-/// Longest a single `Wait` step may pause for, in ticks.
+/// 单个 `Wait` 步骤最多可暂停的时长，以 tick 计。
 pub const MAX_SCENE_WAIT_TICKS: u64 = 10_000;
 
-/// A validated scene identifier.
+/// 一个已校验的场景标识符。
 ///
-/// Alphabet: `[a-z0-9][a-z0-9_-]*`, 1 to [`MAX_SCENE_ID_BYTES`] bytes. There is no unchecked
-/// constructor, and deserialisation runs the same check (`try_from`), so *every* `SceneId` value
-/// that exists is valid — the validation gate never has to re-check an id.
+/// 字符表：`[a-z0-9][a-z0-9_-]*`，长度 1 到 [`MAX_SCENE_ID_BYTES`] 字节。没有未校验的
+/// 构造函数，反序列化也走同一项检查（`try_from`），因此*每一个*存在的 `SceneId` 值
+/// 都是合法的——校验门永远不必重新检查一个 id。
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct SceneId(String);
 
 impl SceneId {
-    /// Validate and wrap a scene id.
+    /// 校验并包装一个场景 id。
     ///
     /// # Errors
     ///
-    /// [`SceneErrorCode::InvalidId`] when the text is empty, longer than [`MAX_SCENE_ID_BYTES`],
-    /// or carries a byte outside the alphabet.
+    /// 当文本为空、长度超过 [`MAX_SCENE_ID_BYTES`]，或含有字符表之外的字节时，返回
+    /// [`SceneErrorCode::InvalidId`]。
     pub fn new(raw: impl Into<String>) -> Result<Self, SceneError> {
         check_identifier("scene id", raw.into()).map(Self)
     }
 
-    /// The id as text.
+    /// 以文本形式返回该 id。
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -142,25 +138,25 @@ impl From<SceneId> for String {
     }
 }
 
-/// A validated flag identifier, used by [`SceneCondition`] and [`SceneChoice`].
+/// 一个已校验的标志标识符，供 [`SceneCondition`] 与 [`SceneChoice`] 使用。
 ///
-/// Same alphabet and limits as [`SceneId`]; the two are distinct types so a flag can never be
-/// passed where a scene is expected.
+/// 与 [`SceneId`] 相同的字符表与限制；两者是不同的类型，因此标志永远不会被
+/// 传到处期望场景的位置。
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct FlagId(String);
 
 impl FlagId {
-    /// Validate and wrap a flag id.
+    /// 校验并包装一个标志 id。
     ///
     /// # Errors
     ///
-    /// [`SceneErrorCode::InvalidId`] under the same conditions as [`SceneId::new`].
+    /// 在与 [`SceneId::new`] 相同的条件下返回 [`SceneErrorCode::InvalidId`]。
     pub fn new(raw: impl Into<String>) -> Result<Self, SceneError> {
         check_identifier("flag id", raw.into()).map(Self)
     }
 
-    /// The flag as text.
+    /// 以文本形式返回该标志。
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -187,7 +183,7 @@ impl From<FlagId> for String {
     }
 }
 
-/// Validate one identifier's alphabet and length.
+/// 校验单个标识符的字符表与长度。
 fn check_identifier(kind: &str, raw: String) -> Result<String, SceneError> {
     if raw.is_empty() {
         return Err(SceneError::new(
@@ -217,23 +213,23 @@ fn check_identifier(kind: &str, raw: String) -> Result<String, SceneError> {
     Ok(raw)
 }
 
-/// How a scene ended.
+/// 场景如何结束。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SceneOutcome {
-    /// The scripted ending was reached.
+    /// 到达了脚本设定的结局。
     Success,
-    /// The scripted ending was reached and it is a failure ending.
+    /// 到达了脚本设定的结局，且它是一个失败结局。
     Failure,
-    /// The scene was cut short by an [`SceneEvent::Interrupt`].
+    /// 场景被一个 [`SceneEvent::Interrupt`] 中止。
     Interrupted,
 }
 
 impl SceneOutcome {
-    /// Every variant, in declaration order.
+    /// 每一个变体，按声明顺序。
     pub const ALL: [Self; 3] = [Self::Success, Self::Failure, Self::Interrupted];
 
-    /// The stable lowercase name stored in state and shown in the UI.
+    /// 存入状态并显示在 UI 中的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -250,23 +246,23 @@ impl fmt::Display for SceneOutcome {
     }
 }
 
-/// Why a running scene was cut short.
+/// 运行中的场景为何被中止。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SceneInterrupt {
-    /// The player, owner or host cancelled the scene.
+    /// 玩家、所有者或宿主取消了场景。
     Cancelled,
-    /// The scene ran out of the time its caller allowed.
+    /// 场景耗尽了调用方所允许的时间。
     TimedOut,
-    /// The external tool the scene needed was refused, so the scene could not continue.
+    /// 场景所需的外部工具被拒绝，因此场景无法继续。
     ToolDenied,
 }
 
 impl SceneInterrupt {
-    /// Every variant, in declaration order.
+    /// 每一个变体，按声明顺序。
     pub const ALL: [Self; 3] = [Self::Cancelled, Self::TimedOut, Self::ToolDenied];
 
-    /// The stable lowercase name recorded with the interruption.
+    /// 随中断一起记录的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -283,18 +279,18 @@ impl fmt::Display for SceneInterrupt {
     }
 }
 
-/// Why a scene reached a finished state.
+/// 场景为何进入结束状态。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SceneFinishReason {
-    /// The script's own ending was reached.
+    /// 到达了脚本自身的结局。
     Authored,
-    /// An interrupt ended the scene early.
+    /// 一次中断提前结束了场景。
     Interrupted(SceneInterrupt),
 }
 
 impl SceneFinishReason {
-    /// The stable lowercase name recorded with the finish.
+    /// 随结束一起记录的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -310,35 +306,35 @@ impl fmt::Display for SceneFinishReason {
     }
 }
 
-/// Where a scene state stands.
+/// 场景状态所处的位置。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SceneStatus {
-    /// The scene has more steps to run.
+    /// 场景还有步骤要运行。
     Running,
-    /// The scene is over; the state will refuse every further event.
+    /// 场景已结束；状态将拒绝之后的每一个事件。
     Finished {
-        /// How it ended.
+        /// 它如何结束。
         outcome: SceneOutcome,
-        /// What ended it.
+        /// 是什么结束了它。
         reason: SceneFinishReason,
     },
 }
 
 impl SceneStatus {
-    /// Whether the scene has more steps to run.
+    /// 场景是否还有步骤要运行。
     #[must_use]
     pub fn is_running(&self) -> bool {
         matches!(self, Self::Running)
     }
 
-    /// Whether the scene is over.
+    /// 场景是否已结束。
     #[must_use]
     pub fn is_finished(&self) -> bool {
         !self.is_running()
     }
 
-    /// The outcome, once the scene is over.
+    /// 场景结束后的结果。
     #[must_use]
     pub fn outcome(&self) -> Option<SceneOutcome> {
         match self {
@@ -348,39 +344,39 @@ impl SceneStatus {
     }
 }
 
-/// A condition a branch or a precondition tests.
+/// 一个分支或前置条件所测试的条件。
 ///
-/// Every variant reads only [`SceneState`] — no clock, no world lookup, no randomness — so
-/// [`Self::holds`] is a pure function of the state and two runs agree.
+/// 每个变体只读取 [`SceneState`]——没有时钟、没有世界查询、没有随机性——因此
+/// [`Self::holds`] 是状态的纯函数，两次运行结果一致。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SceneCondition {
-    /// Always true. A branch on it is a jump.
+    /// 恒为真。以它为条件的分支即是一次跳转。
     Always,
-    /// True once `flag` was set by a choice.
+    /// 一旦某个选择设置了 `flag` 则为真。
     FlagSet {
-        /// The flag to test.
+        /// 要测试的标志。
         flag: FlagId,
     },
-    /// True until `flag` was set by a choice.
+    /// 直到某个选择设置了 `flag` 之前为真。
     FlagClear {
-        /// The flag to test.
+        /// 要测试的标志。
         flag: FlagId,
     },
-    /// True once the state has been inside `scene`.
+    /// 一旦状态曾进入过 `scene` 则为真。
     Visited {
-        /// The scene to test.
+        /// 要测试的场景。
         scene: SceneId,
     },
-    /// True until the state has been inside `scene`.
+    /// 直到状态进入过 `scene` 之前为真。
     NotVisited {
-        /// The scene to test.
+        /// 要测试的场景。
         scene: SceneId,
     },
 }
 
 impl SceneCondition {
-    /// Whether the condition holds for `state`.
+    /// 该条件对 `state` 是否成立。
     #[must_use]
     pub fn holds(&self, state: &SceneState) -> bool {
         match self {
@@ -392,7 +388,7 @@ impl SceneCondition {
         }
     }
 
-    /// Every scene id the condition names, if any.
+    /// 该条件所指名的所有场景 id（若有）。
     fn scene_reference(&self) -> Option<&SceneId> {
         match self {
             Self::Visited { scene } | Self::NotVisited { scene } => Some(scene),
@@ -401,30 +397,30 @@ impl SceneCondition {
     }
 }
 
-/// An external tool a scene step may ask for.
+/// 场景步骤可以请求的一个外部工具。
 ///
-/// The names are the registry keys a host declares capabilities under, so a declaration made with
-/// [`SceneGate::declare`] and an adjudication in [`SceneGate::admit`] cannot drift apart.
+/// 这些名称是宿主声明能力时所用的注册表键，因此用 [`SceneGate::declare`] 作出的声明
+/// 与 [`SceneGate::admit`] 中的裁决不会彼此漂移。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SceneTool {
-    /// Generate a scene illustration.
+    /// 生成一张场景插图。
     GenerateImage,
-    /// Send a message about the scene.
+    /// 发送一条关于场景的消息。
     SendMessage,
-    /// Synthesize a spoken line.
+    /// 合成一句台词语音。
     SynthesizeSpeech,
 }
 
 impl SceneTool {
-    /// Every variant, in declaration order.
+    /// 每一个变体，按声明顺序。
     pub const ALL: [Self; 3] = [
         Self::GenerateImage,
         Self::SendMessage,
         Self::SynthesizeSpeech,
     ];
 
-    /// The registry key this tool declares and is adjudicated under.
+    /// 该工具据以声明并受裁决的注册表键。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -441,182 +437,181 @@ impl fmt::Display for SceneTool {
     }
 }
 
-/// One option a `Choice` step offers.
+/// `Choice` 步骤提供的一个选项。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SceneChoice {
-    /// What the chooser sees.
+    /// 选择者看到的内容。
     pub label: String,
-    /// The scene the script jumps to.
+    /// 脚本跳转到的场景。
     pub target: SceneId,
-    /// Flags this choice sets before the jump.
+    /// 该选项在跳转前设置的标志。
     pub sets: Vec<FlagId>,
 }
 
-/// One step of a scene.
+/// 场景的一个步骤。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SceneStep {
-    /// Someone says a line.
+    /// 某人说一句台词。
     Speak {
-        /// The being who speaks; must be a participant of the scene.
+        /// 说话的 being；必须是该场景的参与者。
         speaker: EntityId,
-        /// The line to render.
+        /// 要渲染的台词。
         line: String,
     },
-    /// Someone performs a visible action.
+    /// 某人做一个可见动作。
     Act {
-        /// The being who acts; must be a participant of the scene.
+        /// 做动作的 being；必须是该场景的参与者。
         actor: EntityId,
-        /// The action to perform.
+        /// 要执行的动作。
         action: String,
     },
-    /// Someone moves to another place.
+    /// 某人移动到另一个地点。
     Move {
-        /// The being who moves; must be a participant of the scene.
+        /// 移动的 being；必须是该场景的参与者。
         actor: EntityId,
-        /// The place to move to; must be a settlement, region or location.
+        /// 要移动到的地点；必须是聚落、区域或地点。
         to: EntityId,
     },
-    /// The scene pauses for a number of ticks.
+    /// 场景暂停若干 tick。
     Wait {
-        /// How long to pause, in ticks.
+        /// 要暂停多久，以 tick 计。
         ticks: u64,
     },
-    /// Jump when a condition holds; fall through to the next step otherwise.
+    /// 条件成立时跳转；否则落到下一步。
     Branch {
-        /// The condition to test.
+        /// 要测试的条件。
         when: SceneCondition,
-        /// The scene to jump to when it holds.
+        /// 条件成立时要跳转到的场景。
         target: SceneId,
     },
-    /// Pause and offer options.
+    /// 暂停并提供选项。
     Choice {
-        /// The question to render.
+        /// 要渲染的问题。
         prompt: String,
-        /// The options, in display order.
+        /// 选项，按显示顺序。
         options: Vec<SceneChoice>,
     },
-    /// Ask for an external tool; the caller must clear it through the capability gate first.
+    /// 请求一个外部工具；调用方必须先让它通过能力门。
     Invoke {
-        /// The tool to invoke.
+        /// 要调用的工具。
         tool: SceneTool,
-        /// Why the scene needs it.
+        /// 场景为何需要它。
         purpose: String,
     },
-    /// End the scene with an outcome.
+    /// 以一个结果结束场景。
     End {
-        /// How the scene ends.
+        /// 场景如何结束。
         outcome: SceneOutcome,
     },
 }
 
-/// One scene: who, where, what must already be true, and what happens.
+/// 一个场景：谁、在哪里、事先必须成立什么，以及发生了什么。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Scene {
-    /// The scene's stable id.
+    /// 场景的稳定 id。
     pub id: SceneId,
-    /// A human-readable title.
+    /// 一个人类可读的标题。
     pub title: String,
-    /// The beings present. Every speaker and actor must appear here.
+    /// 在场的 beings。每个说话者和行动者都必须出现在这里。
     pub participants: Vec<EntityId>,
-    /// Where the scene happens, when it is somewhere fixed.
+    /// 场景发生的地点，当它位于某个固定场所时。
     pub location: Option<EntityId>,
-    /// What must hold before the scene may be entered.
+    /// 场景可以进入之前必须成立的条件。
     pub preconditions: Vec<SceneCondition>,
-    /// The steps, in order. The last one is always [`SceneStep::End`].
+    /// 步骤，按顺序。最后一步总是 [`SceneStep::End`]。
     pub steps: Vec<SceneStep>,
 }
 
-/// Several scenes plus the one to start in.
+/// 若干场景，加上起始所在的场景。
 ///
-/// The jump graph is a DAG: [`accept_script`] refuses any cycle, including a scene that jumps to
-/// itself. That is what makes "one event, one step, bounded" true without a runtime step counter.
+/// 跳转图是一个 DAG：[`accept_script`] 拒绝任何环，包括跳回自身的场景。这正是"一个事件、
+/// 一步、有界"在没有运行时步数计数器的情况下也成立的原因。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SceneScript {
-    /// The scenes, in authoring order.
+    /// 场景，按撰写顺序。
     pub scenes: Vec<Scene>,
-    /// The scene the script starts in.
+    /// 脚本起始所在的场景。
     pub start: SceneId,
 }
 
 impl SceneScript {
-    /// Build a script and validate it.
+    /// 构建一个脚本并校验它。
     ///
     /// # Errors
     ///
-    /// Whatever [`accept_script`] reports.
+    /// [`accept_script`] 所报告的任何错误。
     pub fn new(scenes: Vec<Scene>, start: SceneId) -> Result<Self, SceneError> {
         let script = Self { scenes, start };
         accept_script(&script)?;
         Ok(script)
     }
 
-    /// The scene with `id`, if the script holds it.
+    /// 持有 `id` 的场景，若脚本包含它。
     #[must_use]
     pub fn scene(&self, id: &SceneId) -> Option<&Scene> {
         self.scenes.iter().find(|scene| scene.id == *id)
     }
 
-    /// How many scenes the script holds.
+    /// 脚本持有的场景数。
     #[must_use]
     pub fn len(&self) -> usize {
         self.scenes.len()
     }
 
-    /// Whether the script holds no scenes.
+    /// 脚本是否不含任何场景。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.scenes.is_empty()
     }
 }
 
-/// What happened to the scene, as seen by its caller.
+/// 场景发生了什么，从调用方的视角看。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SceneEvent {
-    /// Run the next step.
+    /// 运行下一步。
     Advance,
-    /// Answer a `Choice` step with option `option` (0-based, in display order).
+    /// 用选项 `option`（从 0 起，按显示顺序）回答一个 `Choice` 步骤。
     Choose {
-        /// The index of the chosen option.
+        /// 被选中选项的索引。
         option: usize,
     },
-    /// Cut the scene short.
+    /// 提前中止场景。
     Interrupt {
-        /// Why it was cut short.
+        /// 为何被中止。
         reason: SceneInterrupt,
     },
 }
 
-/// Everything the executor needs to continue, and everything a caller needs to save.
+/// 执行器继续所需的一切，也是调用方保存所需的一切。
 ///
-/// Fields are public because this *is* the save file shape: a host may keep it in memory, in a
-/// row or in a JSON document, and a restored value keeps working. `flags` and `visited` are
-/// [`BTreeSet`]s so their serialised order is fixed.
+/// 字段是公开的，因为这*就是*存档的形状：宿主可以把它放在内存、一行记录或一个 JSON
+/// 文档里，恢复后的值仍然可用。`flags` 与 `visited` 是 [`BTreeSet`]，好让它们的
+/// 序列化顺序固定不变。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SceneState {
-    /// The scene the state is in.
+    /// 状态所处的场景。
     pub scene: SceneId,
-    /// The index of the next step to run.
+    /// 下一步要运行的索引。
     pub step: usize,
-    /// Scene time: the number of steps taken so far, never wall time.
+    /// 场景时间：目前为止所走的步数，绝不是墙钟时间。
     pub tick: Tick,
-    /// Whether the scene is still running.
+    /// 场景是否仍在运行。
     pub status: SceneStatus,
-    /// Flags set by choices so far, in sorted order.
+    /// 目前为止由选择设置的标志，按排序顺序。
     pub flags: BTreeSet<FlagId>,
-    /// Scenes entered so far, in sorted order.
+    /// 目前为止进入过的场景，按排序顺序。
     pub visited: BTreeSet<SceneId>,
 }
 
 impl SceneState {
-    /// The state a script starts in.
+    /// 脚本起始所处的状态。
     ///
     /// # Errors
     ///
-    /// [`SceneErrorCode::UnknownStartScene`] when the start scene is missing, and
-    /// [`SceneErrorCode::PreconditionUnsatisfied`] when the start scene's own preconditions do not
-    /// hold against an empty state.
+    /// 当起始场景缺失时返回 [`SceneErrorCode::UnknownStartScene`]；当起始场景自身的前置条件
+    /// 对空状态不成立时返回 [`SceneErrorCode::PreconditionUnsatisfied`]。
     pub fn start(script: &SceneScript) -> Result<Self, SceneError> {
         let Some(scene) = script.scene(&script.start) else {
             return Err(SceneError::new(
@@ -647,158 +642,158 @@ impl SceneState {
         Ok(state)
     }
 
-    /// Whether the scene is over.
+    /// 场景是否已结束。
     #[must_use]
     pub fn is_finished(&self) -> bool {
         self.status.is_finished()
     }
 
-    /// The outcome, once the scene is over.
+    /// 场景结束后的结果。
     #[must_use]
     pub fn outcome(&self) -> Option<SceneOutcome> {
         self.status.outcome()
     }
 }
 
-/// Something the scene asks its caller to do.
+/// 场景请其调用方去做的一件事。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SceneEffect {
-    /// Render this line.
+    /// 渲染这句台词。
     Speak {
-        /// Who says it.
+        /// 谁说它。
         speaker: EntityId,
-        /// What is said.
+        /// 说了什么。
         line: String,
     },
-    /// Request this action.
+    /// 请求这个动作。
     Act {
-        /// Who acts.
+        /// 谁做动作。
         actor: EntityId,
-        /// What to do.
+        /// 做什么。
         action: String,
     },
-    /// Request this move.
+    /// 请求这次移动。
     Move {
-        /// Who moves.
+        /// 谁移动。
         actor: EntityId,
-        /// Where to.
+        /// 移到哪里。
         to: EntityId,
     },
-    /// Wait this long.
+    /// 等待这么久。
     Wait {
-        /// How long, in ticks.
+        /// 多久，以 tick 计。
         ticks: u64,
     },
-    /// Ask for this external tool; the capability gate must clear it first.
+    /// 请求这个外部工具；能力门必须先行放行。
     Invoke {
-        /// The tool wanted.
+        /// 想要的工具。
         tool: SceneTool,
-        /// Why it is wanted.
+        /// 为何想要它。
         purpose: String,
     },
-    /// The script moved to another scene.
+    /// 脚本已移动到另一个场景。
     Jump {
-        /// The scene left.
+        /// 离开的场景。
         from: SceneId,
-        /// The scene entered.
+        /// 进入的场景。
         to: SceneId,
     },
-    /// The scene ended.
+    /// 场景已结束。
     Finish {
-        /// How it ended.
+        /// 它如何结束。
         outcome: SceneOutcome,
-        /// What ended it.
+        /// 是什么结束了它。
         reason: SceneFinishReason,
     },
 }
 
-/// One step's worth of progress: the state to keep and the effects to perform.
+/// 一步的进度：要保留的状态与要执行的 effect。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SceneAdvance {
-    /// The state after the step. Replace the old one with it.
+    /// 这一步之后的状态。用它替换旧的那个。
     pub state: SceneState,
-    /// What the caller must now do, in order. Empty for a plain fall-through and for a `Choice`
-    /// step that was reached (a choice is a pause, not an act).
+    /// 调用方现在必须做的事，按顺序。对于普通落空（fall-through）以及到达的 `Choice`
+    /// 步骤为空（选择是暂停，不是行动）。
     pub effects: Vec<SceneEffect>,
 }
 
-/// The closed set of scene failures.
+/// 场景失败的封闭集合。
 ///
-/// Every variant has a stable spelling ([`Self::as_str`]) and the same discipline as
-/// [`crate::content::ContentErrorCode`]: a UI toggle, an audit filter and a test assertion can all
-/// name the same failure, and nothing here is a free-text message.
+/// 每个变体都有稳定的拼写（[`Self::as_str`]），并遵循与
+/// [`crate::content::ContentErrorCode`] 相同的纪律：UI 开关、审计过滤与测试断言都能
+/// 指称同一个失败，且这里没有一处是自由文本消息。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SceneErrorCode {
-    /// A scene or flag id is empty, too long, or outside `[a-z0-9][a-z0-9_-]*`.
+    /// 场景或标志 id 为空、过长，或落在 `[a-z0-9][a-z0-9_-]*` 之外。
     InvalidId,
-    /// A script holds no scenes.
+    /// 脚本不含任何场景。
     EmptyScript,
-    /// A script holds more than [`MAX_SCENES`] scenes.
+    /// 脚本持有的场景超过 [`MAX_SCENES`] 个。
     TooManyScenes,
-    /// Two scenes share an id.
+    /// 两个场景共用一个 id。
     DuplicateScene,
-    /// A script's start scene is not one of its scenes.
+    /// 脚本的起始场景不是它的某个场景。
     UnknownStartScene,
-    /// A scene holds no steps.
+    /// 场景不含任何步骤。
     EmptyScene,
-    /// A scene holds more than [`MAX_SCENE_STEPS`] steps.
+    /// 场景持有的步骤超过 [`MAX_SCENE_STEPS`] 个。
     TooManySteps,
-    /// A scene's last step is not an ending.
+    /// 场景的最后一步不是结局。
     MissingEnding,
-    /// A scene has an ending somewhere other than its last step.
+    /// 场景的结局出现在其最后一步之外的位置。
     MisplacedEnding,
-    /// A script tries to author the `Interrupted` outcome, which only an event may produce.
+    /// 脚本试图撰写 `Interrupted` 结果，而它只能由事件产生。
     AuthoredInterruption,
-    /// A text field is empty or whitespace.
+    /// 文本字段为空或仅含空白。
     EmptyText,
-    /// A text field is longer than its limit.
+    /// 文本字段超过其长度限制。
     FieldTooLong,
-    /// A text field carries a control character or a bidi override.
+    /// 文本字段含有控制字符或双向覆盖符。
     ControlCharacter,
-    /// A text field carries active markup or a suspicious URI shape.
+    /// 文本字段含有活动标记或可疑的 URI 形状。
     ForbiddenMarkup,
-    /// A scene names more than [`MAX_SCENE_PARTICIPANTS`] participants.
+    /// 场景指名的参与者超过 [`MAX_SCENE_PARTICIPANTS`] 个。
     TooManyParticipants,
-    /// A scene names the same participant twice.
+    /// 场景两次指名同一个参与者。
     DuplicateParticipant,
-    /// A participant is not a `being`.
+    /// 某个参与者不是 `being`。
     ParticipantNotBeing,
-    /// A step names a being that is not one of the scene's participants.
+    /// 某步骤指名的 being 不是该场景的参与者之一。
     UnknownParticipant,
-    /// A scene's location is not a settlement, region or location.
+    /// 场景的地点不是聚落、区域或地点。
     InvalidLocation,
-    /// A `Move` step's destination is not a settlement, region or location.
+    /// `Move` 步骤的目的地不是聚落、区域或地点。
     MoveTargetNotLocation,
-    /// A scene declares more than [`MAX_SCENE_PRECONDITIONS`] preconditions.
+    /// 场景声明的前置条件超过 [`MAX_SCENE_PRECONDITIONS`] 个。
     TooManyConditions,
-    /// A `Choice` step offers more than [`MAX_SCENE_CHOICES`] options.
+    /// `Choice` 步骤提供的选项超过 [`MAX_SCENE_CHOICES`] 个。
     TooManyChoices,
-    /// A `Choice` step offers no options.
+    /// `Choice` 步骤未提供任何选项。
     EmptyChoice,
-    /// A `Wait` step pauses for zero ticks or more than [`MAX_SCENE_WAIT_TICKS`].
+    /// `Wait` 步骤暂停零 tick，或超过 [`MAX_SCENE_WAIT_TICKS`]。
     InvalidWait,
-    /// A conditional jump names a scene the script does not hold.
+    /// 条件跳转指名了脚本不持有的场景。
     UnknownJumpTarget,
-    /// The script's jump graph has a cycle, including a scene that jumps to itself.
+    /// 脚本的跳转图存在环，包括跳回自身的场景。
     CyclicScript,
-    /// A state names a scene the script does not hold.
+    /// 状态指名了脚本不持有的场景。
     UnknownScene,
-    /// The scene is over, or its step index is past the last step.
+    /// 场景已结束，或其步骤索引越过了最后一步。
     Exhausted,
-    /// An event does not fit the step it was sent to.
+    /// 某个事件不适合它所送达的步骤。
     IllegalEvent,
-    /// Scene time would overflow a [`Tick`].
+    /// 场景时间会使 [`Tick`] 溢出。
     StepLimitReached,
-    /// A scene was entered with one of its preconditions false.
+    /// 场景在其某个前置条件为假时被进入。
     PreconditionUnsatisfied,
-    /// An external tool the scene needs was refused, or was never declared.
+    /// 场景所需的外部工具被拒绝，或从未被声明。
     PermissionNotGranted,
 }
 
 impl SceneErrorCode {
-    /// Every variant, in declaration order.
+    /// 每一个变体，按声明顺序。
     pub const ALL: [Self; 32] = [
         Self::InvalidId,
         Self::EmptyScript,
@@ -834,7 +829,7 @@ impl SceneErrorCode {
         Self::PermissionNotGranted,
     ];
 
-    /// The stable lowercase name stored in reports and shown in the UI.
+    /// 存入报告并显示在 UI 中的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -880,10 +875,10 @@ impl fmt::Display for SceneErrorCode {
     }
 }
 
-/// One scene failure: a closed code and a bounded detail.
+/// 一次场景失败：一个封闭的码与一段有界的细节。
 ///
-/// The detail names the field, the token or the count — never the offending payload. Echoing a
-/// payload into an error is how a bad-output check becomes a bad-output channel.
+/// 细节指名字段、词元或计数——绝不含出错的载荷本身。把载荷回显进错误，正是把
+/// 坏输出检查变成坏输出通道的做法。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SceneError {
     code: SceneErrorCode,
@@ -891,10 +886,10 @@ pub struct SceneError {
 }
 
 impl SceneError {
-    /// Longest detail kept, in bytes.
+    /// 保留的细节最大长度，以字节计。
     pub const MAX_DETAIL_BYTES: usize = 160;
 
-    /// Build an error, truncating the detail on a character boundary.
+    /// 构建一个错误，按字符边界截断细节。
     #[must_use]
     pub fn new(code: SceneErrorCode, detail: impl Into<String>) -> Self {
         let detail = detail.into();
@@ -913,29 +908,29 @@ impl SceneError {
         Self { code, detail }
     }
 
-    /// A permission refusal, which always maps to [`ManifestErrorCode::PermissionNotGranted`].
+    /// 一次权限拒绝，总是映射到 [`ManifestErrorCode::PermissionNotGranted`]。
     #[must_use]
     pub fn permission(detail: impl Into<String>) -> Self {
         Self::new(SceneErrorCode::PermissionNotGranted, detail)
     }
 
-    /// The code.
+    /// 错误码。
     #[must_use]
     pub const fn code(&self) -> SceneErrorCode {
         self.code
     }
 
-    /// The detail.
+    /// 细节。
     #[must_use]
     pub fn detail(&self) -> &str {
         &self.detail
     }
 
-    /// The manifest code this failure reuses, when it is a permission refusal.
+    /// 该失败所复用的 manifest 码，当它是一次权限拒绝时。
     ///
-    /// Same reason as [`crate::content::ContentError::manifest_code`]: a capability that is
-    /// refused is one event, whether it arrived through a plugin manifest, a content skill or a
-    /// scene, so both gates must speak the same language.
+    /// 与 [`crate::content::ContentError::manifest_code`] 出于同样的理由：一次被拒绝的能力
+    /// 就是一个事件，无论它是通过插件 manifest、内容技能还是场景抵达的，因此两道门
+    /// 必须说同一种语言。
     #[must_use]
     pub const fn manifest_code(&self) -> Option<ManifestErrorCode> {
         match self.code {
@@ -953,7 +948,7 @@ impl fmt::Display for SceneError {
 
 impl std::error::Error for SceneError {}
 
-/// Whether `kind` is a place a scene may be set in or moved to.
+/// `kind` 是否是场景可以设置于其中或移动到的地方。
 fn is_place_kind(kind: EntityKind) -> bool {
     matches!(
         kind,
@@ -961,7 +956,7 @@ fn is_place_kind(kind: EntityKind) -> bool {
     )
 }
 
-/// Validate one text field: non-blank, bounded, and free of the crate's hard import findings.
+/// 校验一个文本字段：非空白、有界，且不含本 crate 的硬性导入发现。
 fn check_text(place: &str, text: &str, limit: usize) -> Result<(), SceneError> {
     if text.trim().is_empty() {
         return Err(SceneError::new(
@@ -994,7 +989,7 @@ fn check_text(place: &str, text: &str, limit: usize) -> Result<(), SceneError> {
     Ok(())
 }
 
-/// Require `being` to be one of `scene`'s participants.
+/// 要求 `being` 是 `scene` 的参与者之一。
 fn require_participant(
     scene: &Scene,
     being: EntityId,
@@ -1013,16 +1008,14 @@ fn require_participant(
     ))
 }
 
-/// Validate one scene in isolation.
+/// 孤立地校验一个场景。
 ///
-/// This is the per-scene half of [`accept_script`]: it checks the scene's own shape, its text and
-/// its participant references, but not the script-level facts (jump targets, cycles), which a
-/// scene on its own cannot know.
+/// 这是 [`accept_script`] 的按场景那一半：它检查场景自身的形状、文本与参与者引用，
+/// 但不检查脚本层面的事实（跳转目标、环），那些是一个场景自身无从知晓的。
 ///
 /// # Errors
 ///
-/// The first [`SceneErrorCode`] the scene violates, in the order documented on
-/// [`accept_script`].
+/// 该场景违反的第一个 [`SceneErrorCode`]，顺序按 [`accept_script`] 上记录的那样。
 pub fn accept_scene(scene: &Scene) -> Result<(), SceneError> {
     let id = scene.id.as_str();
     check_text(
@@ -1204,23 +1197,22 @@ pub fn accept_scene(scene: &Scene) -> Result<(), SceneError> {
     Ok(())
 }
 
-/// Validate a whole script.
+/// 校验整个脚本。
 ///
-/// The check order is fixed and the first failure wins, so the same broken script always reports
-/// the same code:
+/// 检查顺序固定，且第一个失败胜出，因此同一个坏脚本总是报告同一个码：
 ///
-/// 1. no scenes → [`SceneErrorCode::EmptyScript`]
-/// 2. over [`MAX_SCENES`] → [`SceneErrorCode::TooManyScenes`]
-/// 3. duplicate scene id → [`SceneErrorCode::DuplicateScene`]
-/// 4. start scene missing → [`SceneErrorCode::UnknownStartScene`]
-/// 5. each scene, in order → whatever [`accept_scene`] reports
-/// 6. each jump target, in scene and step order → [`SceneErrorCode::UnknownJumpTarget`]
-/// 7. each condition's scene reference → [`SceneErrorCode::UnknownJumpTarget`]
-/// 8. a cycle in the jump graph → [`SceneErrorCode::CyclicScript`]
+/// 1. 无场景 → [`SceneErrorCode::EmptyScript`]
+/// 2. 超过 [`MAX_SCENES`] → [`SceneErrorCode::TooManyScenes`]
+/// 3. 场景 id 重复 → [`SceneErrorCode::DuplicateScene`]
+/// 4. 起始场景缺失 → [`SceneErrorCode::UnknownStartScene`]
+/// 5. 按顺序校验每个场景 → [`accept_scene`] 所报告的任何错误
+/// 6. 按场景与步骤顺序校验每个跳转目标 → [`SceneErrorCode::UnknownJumpTarget`]
+/// 7. 每个条件所引用的场景 → [`SceneErrorCode::UnknownJumpTarget`]
+/// 8. 跳转图中存在环 → [`SceneErrorCode::CyclicScript`]
 ///
 /// # Errors
 ///
-/// The [`SceneErrorCode`] of the first failing check.
+/// 第一个失败检查所对应的 [`SceneErrorCode`]。
 pub fn accept_script(script: &SceneScript) -> Result<(), SceneError> {
     if script.scenes.is_empty() {
         return Err(SceneError::new(
@@ -1299,7 +1291,7 @@ pub fn accept_script(script: &SceneScript) -> Result<(), SceneError> {
     check_acyclic(script)
 }
 
-/// Require `target` to be a scene of `script`.
+/// 要求 `target` 是 `script` 的一个场景。
 fn require_target(
     script: &SceneScript,
     target: &SceneId,
@@ -1318,7 +1310,7 @@ fn require_target(
     ))
 }
 
-/// Require every scene a condition names to be a scene of `script`.
+/// 要求某个条件指名的每个场景都是 `script` 的一个场景。
 fn require_condition(
     script: &SceneScript,
     condition: &SceneCondition,
@@ -1339,7 +1331,7 @@ fn require_condition(
     ))
 }
 
-/// The scenes `scene` may jump to, in step order.
+/// `scene` 可以跳转到的场景，按步骤顺序。
 fn outgoing_edges(scene: &Scene) -> Vec<&SceneId> {
     let mut edges = Vec::new();
     for step in &scene.steps {
@@ -1356,7 +1348,7 @@ fn outgoing_edges(scene: &Scene) -> Vec<&SceneId> {
     edges
 }
 
-/// Refuse any cycle in the jump graph, including a self-loop.
+/// 拒绝跳转图中的任何环，包括自环。
 fn check_acyclic(script: &SceneScript) -> Result<(), SceneError> {
     let mut colour = vec![Colour::White; script.scenes.len()];
     for (index, _) in script.scenes.iter().enumerate() {
@@ -1367,18 +1359,18 @@ fn check_acyclic(script: &SceneScript) -> Result<(), SceneError> {
     Ok(())
 }
 
-/// Three-colour mark used by [`check_acyclic`].
+/// [`check_acyclic`] 所使用的三色标记。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Colour {
-    /// Not reached yet.
+    /// 尚未到达。
     White,
-    /// On the current path.
+    /// 在当前路径上。
     Grey,
-    /// Finished.
+    /// 已完成。
     Black,
 }
 
-/// Depth-first walk from scene `index`, refusing a back edge.
+/// 从场景 `index` 出发的深度优先遍历，拒绝回边。
 fn visit(script: &SceneScript, index: usize, colour: &mut [Colour]) -> Result<(), SceneError> {
     colour[index] = Colour::Grey;
     let scene = &script.scenes[index];
@@ -1388,8 +1380,8 @@ fn visit(script: &SceneScript, index: usize, colour: &mut [Colour]) -> Result<()
             .iter()
             .position(|candidate| candidate.id == *target)
         else {
-            // An unknown target is reported by `require_target` before this runs; skipping keeps
-            // the walk total when a hand-built script never went through the gate.
+            // 未知目标会在本函数运行之前由 `require_target` 报告；当手工构建的脚本
+            // 从未经过校验门时，跳过它可以让遍历保持完整。
             continue;
         };
         match colour[next] {
@@ -1411,7 +1403,7 @@ fn visit(script: &SceneScript, index: usize, colour: &mut [Colour]) -> Result<()
     Ok(())
 }
 
-/// Return the same state advanced by one step, keeping its scene.
+/// 返回同一个状态前进了一步后的结果，保持在原场景内。
 fn continue_with(state: &SceneState, tick: Tick, effects: Vec<SceneEffect>) -> SceneAdvance {
     let mut next = state.clone();
     next.step = state.step.saturating_add(1);
@@ -1422,7 +1414,7 @@ fn continue_with(state: &SceneState, tick: Tick, effects: Vec<SceneEffect>) -> S
     }
 }
 
-/// Scene time plus `delta`, or a refusal instead of a panic.
+/// 场景时间加上 `delta`，或以一次拒绝代替 panic。
 fn advance_tick(state: &SceneState, delta: u64) -> Result<Tick, SceneError> {
     state.tick.checked_add(delta).ok_or_else(|| {
         SceneError::new(
@@ -1432,10 +1424,10 @@ fn advance_tick(state: &SceneState, delta: u64) -> Result<Tick, SceneError> {
     })
 }
 
-/// Enter `target` from `state`, refusing when its preconditions do not hold.
+/// 从 `state` 进入 `target`，当前置条件不成立时拒绝。
 ///
-/// The preconditions are tested against the state as it stands *before* the arrival, so
-/// `Visited { scene: target }` is false on first entry and `NotVisited { scene: target }` is true.
+/// 前置条件针对抵达*之前*的状态进行测试，因此首次进入时 `Visited { scene: target }` 为假，
+/// 而 `NotVisited { scene: target }` 为真。
 fn jump(
     script: &SceneScript,
     state: &SceneState,
@@ -1481,7 +1473,7 @@ fn jump(
     })
 }
 
-/// An event that does not fit the step it was sent to.
+/// 一个不适合它所送达的步骤的事件。
 fn illegal_event(scene: &SceneId, index: usize, what: &str) -> SceneError {
     SceneError::new(
         SceneErrorCode::IllegalEvent,
@@ -1489,25 +1481,25 @@ fn illegal_event(scene: &SceneId, index: usize, what: &str) -> SceneError {
     )
 }
 
-/// Run one step.
+/// 运行一步。
 ///
-/// The function is pure: it borrows `script` and `state`, never mutates either, reads no clock,
-/// uses no randomness and iterates nothing unordered. The returned [`SceneAdvance`] is a new
-/// state the caller keeps or discards.
+/// 该函数是纯的：它借用 `script` 与 `state`，从不改动二者，不读时钟、
+/// 不用随机性、也不遍历任何无序结构。返回的 [`SceneAdvance`] 是一个新
+/// 状态，由调用方保留或丢弃。
 ///
-/// One call runs exactly one step. A jump is itself a step: [`SceneEffect::Jump`] reports the
-/// move, and the target scene's first step runs on the next call.
+/// 一次调用恰好运行一步。跳转本身也是一步：[`SceneEffect::Jump`] 报告这次
+/// 移动，而目标场景的第一步在下一次调用时运行。
 ///
 /// # Errors
 ///
-/// * [`SceneErrorCode::Exhausted`] once the scene is over, or when a hand-built state points past
-///   the last step — refusal, not panic;
-/// * [`SceneErrorCode::UnknownScene`] when the state names a scene the script does not hold;
-/// * [`SceneErrorCode::IllegalEvent`] when a `Choose` lands on a step that takes no choice, or an
-///   `Advance` lands on a `Choice` step;
-/// * [`SceneErrorCode::UnknownJumpTarget`] when a jump target is missing;
-/// * [`SceneErrorCode::PreconditionUnsatisfied`] when the target's preconditions do not hold;
-/// * [`SceneErrorCode::StepLimitReached`] when scene time would overflow.
+/// * [`SceneErrorCode::Exhausted`] 当场景已结束时，或当手工构建的状态指向最后一步之后
+///   时——是拒绝，不是 panic；
+/// * [`SceneErrorCode::UnknownScene`] 当状态指名了脚本不持有的场景时；
+/// * [`SceneErrorCode::IllegalEvent`] 当一个 `Choose` 落到不接受选择的步骤上，或一个
+///   `Advance` 落到 `Choice` 步骤上时；
+/// * [`SceneErrorCode::UnknownJumpTarget`] 当跳转目标缺失时；
+/// * [`SceneErrorCode::PreconditionUnsatisfied`] 当目标的前置条件不成立时；
+/// * [`SceneErrorCode::StepLimitReached`] 当场景时间会溢出时。
 pub fn advance(
     script: &SceneScript,
     state: &SceneState,
@@ -1661,18 +1653,17 @@ pub fn advance(
     }
 }
 
-/// The capability gate for scene tools.
+/// 场景工具的能力门。
 ///
-/// It is deliberately thin: a [`CapabilityRegistry`] and a [`CapabilityAuditLog`], wired the same
-/// way [`crate::content::ContentRuntime`] wires them. There is no second permission model here — a
-/// scene tool is adjudicated by the registry the runtime already uses, refused with
-/// [`crate::capability::CapabilityDenyCode`] and recorded in the same audit log.
+/// 它刻意保持轻薄：一个 [`CapabilityRegistry`] 与一个 [`CapabilityAuditLog`]，接线方式与
+/// [`crate::content::ContentRuntime`] 相同。这里没有第二套权限模型——一个场景工具由运行时
+/// 已经在用的注册表裁决，以 [`crate::capability::CapabilityDenyCode`] 拒绝，并记录进同一个
+/// 审计日志。
 ///
-/// One rule is stricter than [`crate::capability::CapabilityRegistry::adjudicate`] alone: a tool
-/// that was never declared is refused rather than silently allowed (an undeclared tool has no
-/// requests, so adjudicating it would audit nothing and grant everything). The refusal keeps the
-/// closed code set — it is [`SceneErrorCode::PermissionNotGranted`], the same code a real denial
-/// uses — and the detail says `undeclared` so the host can fix its declaration.
+/// 有一条规则比单靠 [`crate::capability::CapabilityRegistry::adjudicate`] 更严：从未声明过的
+/// 工具会被拒绝，而不是被默默放行（未声明的工具没有任何请求，裁决它就既不会审计任何东西、
+/// 又会放行一切）。该拒绝保持封闭的码集——它就是 [`SceneErrorCode::PermissionNotGranted`]，
+/// 与真实拒绝所用的同一个码——细节里写着 `undeclared`，好让宿主修正它的声明。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SceneGate {
     registry: CapabilityRegistry,
@@ -1680,7 +1671,7 @@ pub struct SceneGate {
 }
 
 impl SceneGate {
-    /// A gate measuring every declaration against `grant`.
+    /// 一个以 `grant` 衡量每一条声明的门。
     #[must_use]
     pub fn new(grant: CapabilityGrant) -> Self {
         Self {
@@ -1689,38 +1680,37 @@ impl SceneGate {
         }
     }
 
-    /// Record what `tool` needs. Without a declaration the tool is refused.
+    /// 记录 `tool` 需要什么。没有声明，该工具就被拒绝。
     pub fn declare(&mut self, tool: SceneTool, capabilities: CapabilitySet) {
         self.registry.declare(tool.as_str(), capabilities);
     }
 
-    /// Replace the grant. Declarations are kept, so the next adjudication reports what the new
-    /// grant refuses.
+    /// 替换授权。声明会被保留，因此下一次裁决报告的就是新授权所拒绝的东西。
     pub fn set_grant(&mut self, grant: CapabilityGrant) {
         self.registry.set_grant(grant);
     }
 
-    /// The registry this gate adjudicates with.
+    /// 本门据以裁决的注册表。
     #[must_use]
     pub fn capabilities(&self) -> &CapabilityRegistry {
         &self.registry
     }
 
-    /// The audit log: one event per adjudicated request, denials included.
+    /// 审计日志：每个被裁决的请求一条事件，拒绝也包括在内。
     #[must_use]
     pub fn audit(&self) -> &CapabilityAuditLog {
         &self.audit
     }
 
-    /// Adjudicate `tool` and record every verdict.
+    /// 裁决 `tool` 并记录每一个判定。
     ///
-    /// Every outcome is appended to the audit log *before* the refusal is returned, so "refused
-    /// and not audited" is not a reachable state.
+    /// 每一个结果都在拒绝被返回*之前*追加进审计日志，因此"被拒绝却未审计"不是一个
+    /// 可达的状态。
     ///
     /// # Errors
     ///
-    /// [`SceneErrorCode::PermissionNotGranted`] when the tool is undeclared or any of its requests
-    /// is refused; the detail names the capability and the deny code.
+    /// 当工具未声明或其任一请求被拒绝时返回 [`SceneErrorCode::PermissionNotGranted`]；
+    /// 细节会指名该能力与拒绝码。
     pub fn admit(&mut self, tool: SceneTool, session: &str, tick: Tick) -> Result<(), SceneError> {
         let name = tool.as_str();
         if self.registry.declared(name).is_none() {
@@ -1746,13 +1736,12 @@ impl SceneGate {
     }
 }
 
-/// A script plus the state it is in, walking forward one event at a time.
+/// 一个脚本加上它所处的状态，一次一个事件地向前推进。
 ///
-/// This is the only thing in the module that mutates: it holds the [`SceneState`] and owns the
-/// [`SceneGate`], so a step that needs an external tool cannot skip the adjudication — the effect
-/// and the permission are produced together or not at all. A refused step leaves the state
-/// untouched (a denial is free, the same discipline as [`crate::budget::Budget::would_exceed`])
-/// but is still in the audit log.
+/// 这是模块里唯一会改动的对象：它持有 [`SceneState`] 并拥有 [`SceneGate`]，因此需要外部
+/// 工具的步骤无法跳过裁决——effect 与权限要么一起产生，要么都不产生。被拒绝的步骤会让状态
+/// 保持不变（拒绝是免费的，与 [`crate::budget::Budget::would_exceed`] 遵循同样的纪律），
+/// 但仍会留在审计日志里。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SceneRuntime {
     script: SceneScript,
@@ -1762,11 +1751,11 @@ pub struct SceneRuntime {
 }
 
 impl SceneRuntime {
-    /// Validate `script`, build its starting state and take ownership of `gate`.
+    /// 校验 `script`，构建它的起始状态并接管 `gate`。
     ///
     /// # Errors
     ///
-    /// Whatever [`accept_script`] or [`SceneState::start`] reports.
+    /// [`accept_script`] 或 [`SceneState::start`] 所报告的任何错误。
     pub fn new(
         script: SceneScript,
         session: impl Into<String>,
@@ -1782,33 +1771,33 @@ impl SceneRuntime {
         })
     }
 
-    /// The script being run.
+    /// 正在运行的脚本。
     #[must_use]
     pub fn script(&self) -> &SceneScript {
         &self.script
     }
 
-    /// The current state.
+    /// 当前状态。
     #[must_use]
     pub fn state(&self) -> &SceneState {
         &self.state
     }
 
-    /// The capability gate.
+    /// 能力门。
     #[must_use]
     pub fn gate(&self) -> &SceneGate {
         &self.gate
     }
 
-    /// Run one step and return the effects to perform.
+    /// 运行一步并返回要执行的 effect。
     ///
-    /// The step is computed first, then every [`SceneEffect::Invoke`] in it is adjudicated at the
-    /// tick the attempt was made at. Only when all of them are granted is the new state kept.
+    /// 先算出这一步，然后其中的每一个 [`SceneEffect::Invoke`] 都在尝试发生的那个 tick
+    /// 接受裁决。只有当它们全部被授予时，新状态才会被保留。
     ///
     /// # Errors
     ///
-    /// Whatever [`advance`] reports, plus [`SceneErrorCode::PermissionNotGranted`] when an
-    /// invoked tool is refused — in which case the state is **not** advanced.
+    /// [`advance`] 所报告的任何错误，加上当某个被调用的工具被拒绝时的
+    /// [`SceneErrorCode::PermissionNotGranted`]——此时状态**不会**推进。
     pub fn step(&mut self, event: SceneEvent) -> Result<Vec<SceneEffect>, SceneError> {
         let next = advance(&self.script, &self.state, event)?;
         let tick = self.state.tick;

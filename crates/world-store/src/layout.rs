@@ -1,4 +1,4 @@
-//! Canonical on-disk layout of one world's save data (`docs/05` §9.1).
+//! 一个世界存档数据的规范磁盘布局（`docs/05` §9.1）。
 //!
 //! ```text
 //! <app_data>/worlds/<world_id>/
@@ -13,69 +13,69 @@
 //! └─ artifacts/
 //! ```
 //!
-//! Deviation: neither `narrative.sqlite` nor `narrative-archive.bin` appears in the tree
-//! above, because both landed after `docs/05` 9.1 was written. The first is the prose side
-//! channel (JOB-0009); the second is the archived prefix of the narrative log (JOB-0073,
-//! OPEN-25). The contract test below asserts only the names `docs/05` guarantees, so it pins
-//! neither literal; each file has its own test instead.
+//! 偏差：`narrative.sqlite` 与 `narrative-archive.bin` 都没有出现在上面的目录树中，
+//! 因为两者都是在 `docs/05` 9.1 写成之后才引入的。前者是散文旁路
+//! （JOB-0009）；后者是叙事日志的归档前缀（JOB-0073，
+//! OPEN-25）。下面的契约测试只断言 `docs/05` 保证的名字，因此既不固定
+//! 哪个字面量；每个文件各有自己的测试。
 //!
-//! # Why this module exists
+//! # 本模块为何存在
 //!
-//! The names in that tree belong to exactly one crate: this one. `docs/dependency-rules.json`
-//! gives `world-store` `database_scope: world_only`, which means no other module may open the
-//! world database — and `just check-boundaries` enforces the stronger form of that: no other
-//! module may even *name* the database file.
+//! 那棵目录树里的名字只属于一个 crate：本 crate。`docs/dependency-rules.json`
+//! 给 `world-store` 指定了 `database_scope: world_only`，这意味着没有其它模块可以打开
+//! 世界数据库——而 `just check-boundaries` 强制了更强的形式：没有其它
+//! 模块甚至可以*命名*那个数据库文件。
 //!
-//! That rule is right, but it used to leave callers with no legal way to construct the paths they
-//! must pass to [`crate::SqliteSaveSink::open`]. The result was predictable: `studio-host` and
-//! `worldctl` each declared their own `const INDEX_FILE: &str = "world.sqlite"`, duplicating
-//! knowledge the owning crate already had, and the boundary checker flagged both. Repeating the
-//! literal is the actual defect; the checker only discovered it.
+//! 这条规则是对的，但过去让调用方没有合法方式来构造他们必须传给
+//! [`crate::SqliteSaveSink::open`] 的路径。结果可以预料：`studio-host` 和
+//! `worldctl` 各自声明了 `const INDEX_FILE: &str = "world.sqlite"`，重复了
+//! 所有者 crate 已有的知识，边界检查器把两者都标了出来。重复
+//! 字面量才是真正的缺陷；检查器只是发现了它。
 //!
-//! So the layout lives here, once, and callers take [`WorldPaths`]. If the layout ever changes,
-//! it changes in one place and every caller follows.
+//! 因此布局只在这里定义一次，调用方使用 [`WorldPaths`]。如果布局将来改变，
+//! 只改一处，所有调用方随之更新。
 
 use std::path::{Path, PathBuf};
 
-/// Directory under the app data root that holds one directory per world.
+/// 应用数据根下为每个世界存放一个目录的目录。
 pub const WORLDS_DIR: &str = "worlds";
 
-/// The per-world SQLite save index, relative to the world directory.
+/// 每个世界的 SQLite 存档索引，相对于世界目录。
 ///
-/// This is the only place in the workspace where this name is written down. See the module
-/// documentation for why that matters.
+/// 这是整个工作区中唯一写下这个名称的地方。为何如此重要，见模块文档。
+///
 pub const WORLD_INDEX_FILE: &str = "world.sqlite";
 
-/// The per-world side channel for model-authored prose, relative to the world directory.
+/// 每个世界用于存放模型生成散文的旁路，相对于世界目录。
 ///
-/// Unlike [`WORLD_INDEX_FILE`], this file is **additive**: it holds nothing the simulation reads,
-/// so a world directory without it is a complete world, and deleting it loses prose but no save.
-/// See [`crate::narrative`] for why prose cannot live inside `WorldState`.
+/// 与 [`WORLD_INDEX_FILE`] 不同，这个文件是**增量的**：它不包含模拟读取的任何内容，
+/// 因此没有它的世界目录仍是完整的世界，删除它只丢散文而不丢存档。
+/// 散文为何不能放进 `WorldState`，见 [`crate::narrative`]。
 ///
-/// Deviation: `docs/05` §9.1 draws the tree above without this file, because the side channel
-/// landed after that document; the note is recorded in
-/// `jobs/JOB-0009-being-and-narrative/verification.md` §11. The contract test below asserts only
-/// the names `docs/05` guarantees, which is why this one is not in it.
+/// 偏差：`docs/05` §9.1 画上面的目录树时没有这个文件，因为旁路是在该文档之后
+/// 才引入的；该说明记录在
+/// `jobs/JOB-0009-being-and-narrative/verification.md` §11。下面的契约测试只断言
+/// `docs/05` 保证的名字，因此这里没有它。
 pub const NARRATIVE_FILE: &str = "narrative.sqlite";
 
-/// Directory under the app data root that holds the agent runtime's own files.
+/// 应用数据根下存放 agent 运行时自身文件的目录。
 ///
-/// Deliberately not below `worlds/`: the agent database belongs to the application, not to one
-/// world, and `docs/05` §9.3 gives it its own file so that losing the agent side channel can
-/// never take a world save down with it.
+/// 刻意不放在 `worlds/` 之下：agent 数据库属于应用，而不属于某一个
+/// 世界；`docs/05` §9.3 给它单独的文件，这样丢失 agent 旁路永远不会
+/// 连带毁掉世界存档。
 pub const AGENT_DIR: &str = "agent";
 
-/// The agent runtime's own SQLite database, relative to [`AGENT_DIR`].
+/// agent 运行时自身的 SQLite 数据库，相对于 [`AGENT_DIR`]。
 ///
-/// This is the only place in the workspace where this name is written down, for the same reason
-/// [`WORLD_INDEX_FILE`] is: a second literal in a caller is the defect the boundary checker
-/// exists to find. Callers take [`AgentPaths::database`].
+/// 这是整个工作区中唯一写下这个名称的地方，原因与 [`WORLD_INDEX_FILE`] 相同：
+/// 调用方中的第二份字面量正是边界检查器要发现的缺陷。
+/// 调用方使用 [`AgentPaths::database`]。
 ///
-/// Deviation: `docs/05` §9.3 only promises that the agent owns *a* database outside the world
-/// directory, and `docs/09` OPEN-22 leaves this slice to declare the owner. The owner recorded
-/// here is `world-store` — the only module allowed to open SQLite at all
-/// (`docs/dependency-rules.json`: `world-store` is the sole `world_only` scope, and
-/// `agent-runtime` is `io_free`). See [`crate::agent`] for what that means for the runtime.
+/// 偏差：`docs/05` §9.3 只承诺 agent 在世界目录之外拥有*一个*数据库，
+/// 而 `docs/09` OPEN-22 让本批次声明所有者。这里记录的所有者是 `world-store`——
+/// 唯一被允许打开 SQLite 的模块
+/// （`docs/dependency-rules.json`：`world-store` 是唯一的 `world_only` 作用域，而
+/// `agent-runtime` 是 `io_free`）。这对运行时的意义见 [`crate::agent`]。
 pub const AGENT_DB_FILE: &str = "agent.sqlite";
 
 /// 应用数据根下存放用户自定义内容包的目录名（JOB-0105）。
@@ -88,64 +88,64 @@ pub const AGENT_DB_FILE: &str = "agent.sqlite";
 /// `manifest.json` 说了算，本 crate 不解析它，也不碰它。
 pub const CONTENT_PACKS_DIR: &str = "content-packs";
 
-/// Subdirectory holding content-addressed snapshot files, relative to the world directory.
+/// 存放按内容寻址的快照文件的子目录，相对于世界目录。
 pub const SNAPSHOT_DIR: &str = "snapshots";
 
-/// Subdirectory holding replay input segments, relative to the world directory.
+/// 存放重放输入段的子目录，相对于世界目录。
 pub const INPUT_DIR: &str = "inputs";
 
-/// Subdirectory for user-facing exports, relative to the world directory.
+/// 存放面向用户的导出文件的子目录，相对于世界目录。
 pub const EXPORT_DIR: &str = "exports";
 
-/// Subdirectory for per-world logs, relative to the world directory.
+/// 存放每个世界日志的子目录，相对于世界目录。
 pub const LOG_DIR: &str = "logs";
 
-/// Subdirectory for derived artifacts, relative to the world directory.
+/// 存放派生制品的子目录，相对于世界目录。
 pub const ARTIFACT_DIR: &str = "artifacts";
 
-/// Subdirectory holding the growth journal export, relative to the world directory.
+/// 存放成长日志导出的子目录，相对于世界目录。
 ///
-/// Like [`EXPORT_DIR`], this directory holds nothing the simulation reads: it is written for a
-/// reader outside the app (the training pipeline's `growth.py`), so a world directory without it
-/// is a complete world and deleting it loses no save. It is a directory rather than a bare file
-/// because the journal never travels alone — it is meaningless without its name index, and the
-/// consumer reads the two as one archive (`read_growth_archive`).
+/// 与 [`EXPORT_DIR`] 一样，这个目录不包含模拟读取的任何内容：它是为应用之外的
+/// 读取者（训练流水线的 `growth.py`）写的，因此没有它的世界目录仍是完整的世界，
+/// 删除它也不会丢存档。它是目录而不是单个文件，因为日志从不单独出现——
+/// 没有名称索引它就没有意义，消费者把两者作为一个归档一起读取
+/// （`read_growth_archive`）。
 pub const GROWTH_DIR: &str = "growth";
 
-/// The growth journal, one JSON record per line, relative to [`GROWTH_DIR`].
+/// 成长日志，每行一条 JSON 记录，相对于 [`GROWTH_DIR`]。
 ///
-/// The name is not free: the consumer globs `*.jsonl` recursively under the archive directory it
-/// is handed, and `names.json` is read from the same directory by that exact name.
+/// 名称不是随意的：消费者会在传给它的归档目录下递归匹配 `*.jsonl`，
+/// 而 `names.json` 会以该精确名称从同一目录读取。
 pub const GROWTH_JOURNAL_FILE: &str = "journal.jsonl";
 
-/// The identifier index beside the growth journal, relative to [`GROWTH_DIR`].
+/// 成长日志旁边的标识符索引，相对于 [`GROWTH_DIR`]。
 ///
-/// It carries the real names the journal's records must not spell twice: the consumer builds one
-/// redaction dictionary from the whole archive, and a per-record copy would be both larger and a
-/// second source of truth.
+/// 它承载日志记录不得重复拼写的真实名称：消费者从整个归档构建一份
+/// 脱敏字典，逐记录拷贝既更大，又会成为
+/// 第二个真相来源。
 pub const GROWTH_NAMES_FILE: &str = "names.json";
 
-/// Extension of a snapshot file (the container described in `docs/10` §2.3).
+/// 快照文件的扩展名（`docs/10` §2.3 描述的容器）。
 pub const SNAPSHOT_SUFFIX: &str = ".wcsnap";
 
-/// Extension of a replay input segment.
+/// 重放输入段的扩展名。
 pub const INPUT_SUFFIX: &str = ".wcin";
 
-/// The resolved paths of one world's save data.
+/// 一个世界存档数据的已解析路径。
 ///
-/// Construct it once from the world directory ([`WorldPaths::new`]) or from the app data root plus
-/// a world id ([`WorldPaths::under_data_dir`]), then hand `index()` / `snapshots()` to
-/// [`crate::SqliteSaveSink::open`]. Nothing here touches the filesystem: creating directories is the
-/// caller's job, because a caller that only wants to *read* an existing world should not create one.
+/// 从世界目录（[`WorldPaths::new`]）或应用数据根加世界 id（[`WorldPaths::under_data_dir`]）
+/// 构造一次，然后把 `index()` / `snapshots()` 传给 [`crate::SqliteSaveSink::open`]。
+/// 这里不触碰文件系统：创建目录是调用方的职责，
+/// 因为只想*读取*已有世界的调用方不该创建一个世界。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldPaths {
     root: PathBuf,
 }
 
 impl WorldPaths {
-    /// Point at an existing world directory.
+    /// 指向一个已有的世界目录。
     ///
-    /// The directory is not created and is not required to exist yet.
+    /// 该目录不会被创建，也不要求它已经存在。
     #[must_use]
     pub fn new(world_dir: impl Into<PathBuf>) -> Self {
         Self {
@@ -153,108 +153,108 @@ impl WorldPaths {
         }
     }
 
-    /// Point at `<data_dir>/worlds/<world_id>`.
+    /// 指向 `<data_dir>/worlds/<world_id>`。
     ///
-    /// `world_id` is the hex form used on disk (`world_domain::WorldId::to_hex`), not the raw
-    /// bytes: the directory name is the stable, human-diffable form.
+    /// `world_id` 是磁盘上使用的十六进制形式（`world_domain::WorldId::to_hex`），不是原始
+    /// 字节：目录名是稳定的、便于人工 diff 的形式。
     #[must_use]
     pub fn under_data_dir(data_dir: impl AsRef<Path>, world_id: &str) -> Self {
         Self::new(data_dir.as_ref().join(WORLDS_DIR).join(world_id))
     }
 
-    /// The world's own directory.
+    /// 世界自身的目录。
     #[must_use]
     pub fn root(&self) -> &Path {
         &self.root
     }
 
-    /// `<root>/world.sqlite` — the save index. Pass to [`crate::SqliteSaveSink::open`].
+    /// `<root>/world.sqlite`——存档索引。传给 [`crate::SqliteSaveSink::open`]。
     #[must_use]
     pub fn index(&self) -> PathBuf {
         self.root.join(WORLD_INDEX_FILE)
     }
 
-    /// `<root>/snapshots` — the snapshot directory. Pass to [`crate::SqliteSaveSink::open`].
+    /// `<root>/snapshots`——快照目录。传给 [`crate::SqliteSaveSink::open`]。
     #[must_use]
     pub fn snapshots(&self) -> PathBuf {
         self.root.join(SNAPSHOT_DIR)
     }
 
-    /// `<root>/narrative.sqlite` — the side channel for model-authored prose.
+    /// `<root>/narrative.sqlite`——模型生成散文的旁路。
     ///
-    /// Pass to [`crate::NarrativeStore::open`]. Kept out of [`Self::index`] on purpose: the save
-    /// index is a durability protocol with its own schema history, and prose must never be able to
-    /// take a save down with it.
+    /// 传给 [`crate::NarrativeStore::open`]。刻意不放进 [`Self::index`]：存档
+    /// 索引是有自身 schema 历史的持久化协议，散文绝不能
+    /// 连带毁掉存档。
     #[must_use]
     pub fn narratives(&self) -> PathBuf {
         self.root.join(NARRATIVE_FILE)
     }
 
-    /// `<root>/narrative-archive.bin` — the archived prefix of the narrative log.
+    /// `<root>/narrative-archive.bin`——叙事日志的归档前缀。
     ///
-    /// Pass to [`crate::ArchiveFile::open_or_create`]. The name lives in
-    /// [`crate::archive::ARCHIVE_FILE`], so this method and the reader that opens it cannot drift
-    /// apart; no other module spells it, exactly like [`Self::index`].
+    /// 传给 [`crate::ArchiveFile::open_or_create`]。该名字放在
+    /// [`crate::archive::ARCHIVE_FILE`]，好让本方法与打开它的读取方不会
+    /// 分歧；没有其它模块拼出它，正如 [`Self::index`]。
     ///
-    /// The archive is not a snapshot and not a side channel: it holds events the world still owns
-    /// but no longer keeps in memory. Losing it loses replayable history, so it lives beside the
-    /// save index rather than in `artifacts/` or `exports/`.
+    /// 归档既不是快照也不是旁路：它保存世界仍拥有但不再保存在内存中的事件。
+    /// 丢失它会丢失可重放的历史，因此它放在存档索引旁边，
+    /// 而不是 `artifacts/` 或 `exports/` 中。
     #[must_use]
     pub fn archive(&self) -> PathBuf {
         self.root.join(crate::archive::ARCHIVE_FILE)
     }
 
-    /// `<root>/narrative-archive.idx` — the block index beside the archive.
+    /// `<root>/narrative-archive.idx`——归档旁边的块索引。
     ///
-    /// Derived data: it can be deleted at any time and the next reader rebuilds it from the
-    /// archive itself with one scan. It exists so a page of history does not have to be.
+    /// 派生数据：可随时删除，下一个读取器会通过对归档的一次扫描从归档本身重建它。
+    /// 它存在是为了让历史分页不必存在。
     #[must_use]
     pub fn archive_index(&self) -> PathBuf {
         self.root.join(crate::archive::INDEX_FILE)
     }
 
-    /// `<root>/inputs` — replay input segments.
+    /// `<root>/inputs`——重放输入段。
     #[must_use]
     pub fn inputs(&self) -> PathBuf {
         self.root.join(INPUT_DIR)
     }
 
-    /// `<root>/exports` — user-facing exports.
+    /// `<root>/exports`——面向用户的导出。
     #[must_use]
     pub fn exports(&self) -> PathBuf {
         self.root.join(EXPORT_DIR)
     }
 
-    /// `<root>/logs` — per-world logs.
+    /// `<root>/logs`——每个世界的日志。
     #[must_use]
     pub fn logs(&self) -> PathBuf {
         self.root.join(LOG_DIR)
     }
 
-    /// `<root>/artifacts` — derived artifacts.
+    /// `<root>/artifacts`——派生制品。
     #[must_use]
     pub fn artifacts(&self) -> PathBuf {
         self.root.join(ARTIFACT_DIR)
     }
 
-    /// `<root>/growth` — the growth journal export and its name index.
+    /// `<root>/growth`——成长日志导出及其名称索引。
     ///
-    /// The directory is where the journal and its names file sit, so the two names are joined by
-    /// the crate that owns the layout rather than by the exporter. Nothing is created here: a
-    /// world that was never exported has no such directory, exactly like `exports/`.
+    /// 该目录是日志及其名称文件所在之处，因此两个名字由拥有布局的 crate 拼接，
+    /// 而不是由导出器拼接。这里不创建任何东西：从未导出过的世界没有这样的目录，
+    /// 正如 `exports/`。
     #[must_use]
     pub fn growth_dir(&self) -> PathBuf {
         self.root.join(GROWTH_DIR)
     }
 
-    /// Create every directory in the layout that this crate writes to (root, `snapshots`).
+    /// 创建本 crate 会写入的布局中的每个目录（root、`snapshots`）。
     ///
-    /// `inputs/`, `exports/`, `logs/` and `artifacts/` belong to other writers, so they are not
-    /// created here; a crate that never runs must not leave directories that suggest it did.
+    /// `inputs/`、`exports/`、`logs/` 和 `artifacts/` 属于其它写入方，因此这里不创建它们；
+    /// 一个从未运行的 crate 不应留下暗示它运行过的目录。
     ///
     /// # Errors
     ///
-    /// Returns the underlying [`std::io::Error`] if a directory cannot be created.
+    /// 目录无法创建时返回底层的 [`std::io::Error`]。
     pub fn create_save_dirs(&self) -> std::io::Result<()> {
         std::fs::create_dir_all(&self.root)?;
         std::fs::create_dir_all(self.snapshots())?;
@@ -262,20 +262,20 @@ impl WorldPaths {
     }
 }
 
-/// The resolved paths of the agent runtime's own data (`<app_data>/agent/`).
+/// agent 运行时自身数据的已解析路径（`<app_data>/agent/`）。
 ///
-/// The counterpart of [`WorldPaths`] for the one database that is not a world: the approval
-/// queue's file. Nothing here touches the filesystem, for the same reason [`WorldPaths`] does not:
-/// a caller that only wants to report where the file *would* be must not create it.
+/// 与 [`WorldPaths`] 对应，用于那个不属于世界的数据库：审批队列的文件。
+/// 这里同样不触碰文件系统，原因与 [`WorldPaths`] 相同：
+/// 只想报告文件*将*在哪里的调用方不应创建它。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AgentPaths {
     root: PathBuf,
 }
 
 impl AgentPaths {
-    /// Point at `<data_dir>/agent`.
+    /// 指向 `<data_dir>/agent`。
     ///
-    /// # Examples
+    /// # 示例
     ///
     /// ```
     /// use std::path::{Path, PathBuf};
@@ -292,23 +292,23 @@ impl AgentPaths {
         }
     }
 
-    /// The directory itself.
+    /// 目录本身。
     #[must_use]
     pub fn root(&self) -> &Path {
         &self.root
     }
 
-    /// `<root>/agent.sqlite` — pass to [`crate::AgentStore::open`].
+    /// `<root>/agent.sqlite`——传给 [`crate::AgentStore::open`]。
     #[must_use]
     pub fn database(&self) -> PathBuf {
         self.root.join(AGENT_DB_FILE)
     }
 
-    /// Create the directory the database lives in.
+    /// 创建数据库所在的目录。
     ///
     /// # Errors
     ///
-    /// Returns the underlying [`std::io::Error`] if a directory cannot be created.
+    /// 目录无法创建时返回底层的 [`std::io::Error`]。
     pub fn create_dir(&self) -> std::io::Result<()> {
         std::fs::create_dir_all(&self.root)
     }
@@ -320,8 +320,8 @@ mod tests {
 
     #[test]
     fn the_layout_matches_the_documented_tree() {
-        // `docs/05` §9.1. These literals are the contract; if the document changes, this test is
-        // the thing that notices, because nothing else in the workspace may spell them.
+        // `docs/05` §9.1。这些字面量就是契约；如果文档改变，这个测试就是
+        // 发现它的地方，因为工作区里没有别处可以拼出它们。
         assert_eq!(WORLDS_DIR, "worlds");
         assert_eq!(WORLD_INDEX_FILE, "world.sqlite");
         assert_eq!(SNAPSHOT_DIR, "snapshots");
@@ -401,7 +401,7 @@ mod tests {
         paths.create_save_dirs().expect("create layout dirs");
         assert!(paths.root().is_dir());
         assert!(paths.snapshots().is_dir());
-        // Owned by other writers: this crate must not create them.
+        // 属于其它写入方：本 crate 不得创建它们。
         assert!(!paths.inputs().exists());
         assert!(!paths.exports().exists());
         assert!(!paths.logs().exists());
@@ -425,8 +425,8 @@ mod tests {
             "an export must never be able to take the save down with it"
         );
 
-        // The exporter creates this directory; the crate's own save layout must not, for the
-        // same reason it does not create `exports/`.
+        // 导出器创建这个目录；本 crate 自己的存档布局不得创建，原因与不创建 `exports/`
+        // 相同。
         let root = std::env::temp_dir().join(format!(
             "world-store-growth-{}-{:?}",
             std::process::id(),

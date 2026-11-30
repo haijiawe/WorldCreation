@@ -1,18 +1,18 @@
-//! Errors raised by the runtime's own API, and the error type tools return.
+//! 运行期自身 API 引发的错误，以及工具返回的错误类型。
 //!
-//! Two different things are modelled here on purpose:
+//! 这里刻意建模两件不同的事：
 //!
-//! * [`AgentError`] is a *caller* error: the host passed a bad session id, registered a tool
-//!   twice, or tried to append to a closed session. It is not a policy denial and must not be
-//!   reported as one — mixing the two would let a bug in the host look like a security event.
-//! * [`ToolError`] is what a [`AgentTool`](crate::AgentTool) implementation returns when it ran
-//!   but failed. The call was permitted and the budget was therefore consumed; the failure is
-//!   recorded, not silently dropped.
+//! * [`AgentError`] 是*调用方*错误：宿主传入了坏的 session id、重复注册了某个工具，
+//!   或试图向已关闭的会话追加内容。它不是策略拒绝，也不得
+//!   被报告成策略拒绝——混淆两者会让宿主的 bug 看起来像安全事件。
+//! * [`ToolError`] 是 [`AgentTool`](crate::AgentTool) 实现运行了
+//!   但失败时返回的东西。该调用已被允许，因此预算已被消耗；失败会被
+//!   记录，而不是被悄悄丢弃。
 //!
-//! Policy denials are *not* errors: they are [`Decision::Deny`](crate::Decision) values carried
-//! by [`ToolOutcome`](crate::ToolOutcome) and always paired with a
-//! [`TraceKind::ToolDenied`](crate::TraceKind) event. Making them errors would invite `?`-based
-//! error swallowing, which is exactly how an audit trail loses entries.
+//! 策略拒绝*不是*错误：它们是由 [`ToolOutcome`](crate::ToolOutcome) 携带的
+//! [`Decision::Deny`](crate::Decision) 值，并且总是与一条
+//! [`TraceKind::ToolDenied`](crate::TraceKind) 事件配对。把它们变成错误会招来基于 `?` 的
+//! 错误吞没，而那正是审计轨迹丢失条目的方式。
 
 use core::fmt;
 
@@ -20,83 +20,83 @@ use world_domain::Tick;
 
 use crate::session::AgentSessionId;
 
-/// A caller-side failure of the runtime API.
+/// 运行期 API 的调用方侧失败。
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum AgentError {
-    /// A session id was empty, too long, or used a character outside `[A-Za-z0-9_-]`.
+    /// session id 为空、过长，或使用了 `[A-Za-z0-9_-]` 之外的字符。
     #[error("invalid session id {id:?}: {reason}")]
     InvalidSessionId {
-        /// The rejected id text.
+        /// 被拒绝的 id 文本。
         id: String,
-        /// Why it was rejected, phrased for a log line.
+        /// 它被拒绝的原因，按日志行口吻措辞。
         reason: &'static str,
     },
 
-    /// [`AgentRuntime::open_session`](crate::AgentRuntime::open_session) was called twice for
-    /// one id. Ids are not reusable: reusing one would make two distinct audit trails collide.
+    /// 同一 id 调用了两次
+    /// [`AgentRuntime::open_session`](crate::AgentRuntime::open_session)。id 不可复用：复用会让两条不同的审计轨迹相撞。
     #[error("session {0} is already open")]
     SessionAlreadyOpen(AgentSessionId),
 
-    /// The id was never opened.
+    /// 该 id 从未被打开过。
     #[error("unknown session: {0}")]
     UnknownSession(AgentSessionId),
 
-    /// The session was closed; it accepts no further messages or tool calls.
+    /// 会话已关闭；它不再接受任何消息或工具调用。
     #[error("session {0} is closed")]
     SessionClosed(AgentSessionId),
 
-    /// Two tools were registered under the same `ToolSpec::name`.
+    /// 两个工具以同一个 `ToolSpec::name` 注册。
     #[error("duplicate tool name: {0}")]
     DuplicateTool(&'static str),
 
-    /// A [`ToolSpec`](crate::ToolSpec) failed startup validation: bad schema text, a
-    /// non-snake_case name, or `writes_world` without `requires_approval`.
+    /// 某个 [`ToolSpec`](crate::ToolSpec) 未通过启动校验：schema 文本有误、
+    /// 名称不是 snake_case，或有 `writes_world` 却没有 `requires_approval`。
     #[error("invalid tool spec {tool:?}: {reason}")]
     InvalidToolSpec {
-        /// The offending tool name, echoed for the startup log.
+        /// 违规的工具名，为启动日志回显。
         tool: &'static str,
-        /// Why the spec was rejected.
+        /// 该 spec 被拒绝的原因。
         reason: String,
     },
 
-    /// A message exceeded the 64 KiB limit that keeps one session from pinning memory.
+    /// 一条消息超过了 64 KiB 的限制，该限制防止单个会话占住内存。
     #[error("message text is {len} bytes, over the {max}-byte limit")]
     MessageTooLong {
-        /// Actual length in bytes.
+        /// 实际字节长度。
         len: usize,
-        /// The enforced limit.
+        /// 强制执行的限制。
         max: usize,
     },
 
-    /// An approval was presented to
-    /// [`call_tool`](crate::AgentRuntime::call_tool) that was never granted through
+    /// 一个 approval 被提交给了
+    /// [`call_tool`](crate::AgentRuntime::call_tool)，而它从未经
     /// [`grant_approval`](crate::AgentRuntime::grant_approval).
     ///
-    /// This is the failure mode `docs/08-security-capabilities.md` §5 calls out: text in a
-    /// model output that claims approval is not approval. Only the runtime's own grant path
-    /// creates one.
+    /// 这正是 `docs/08-security-capabilities.md` §5 指出的失败模式：模型输出中
+    /// 声称已批准的文字并不是批准。只有运行期自身的授予路径
+    /// 才会创建一个。
     #[error("approval for {tool:?} was not granted through this runtime")]
     UnregisteredApproval {
-        /// The tool named by the unregistered approval.
+        /// 该未注册 approval 所点名的工具。
         tool: &'static str,
     },
 
-    /// An approval was created with `granted_at_tick >= expires_at_tick`, i.e. it was already
-    /// expired when granted.
+    /// 创建 approval 时 `granted_at_tick >= expires_at_tick`，即授予时它
+    /// 就已经过期。
     #[error("approval window is empty: granted at tick {granted}, expires at tick {expires}")]
     EmptyApprovalWindow {
-        /// The grant tick.
+        /// 授予 tick。
         granted: Tick,
-        /// The expiry tick that does not lie after it.
+        /// 并不在其之后到期的那个截止 tick。
         expires: Tick,
     },
 }
 
-/// A tool ran but failed.
+/// 工具运行了但失败了。
 ///
-/// The code is a stable, low-cardinality string so logs and dashboards can group failures
-/// without parsing prose (`"invalid_input"`, `"world_rejected"`, `"unavailable"`).
+/// 该码是稳定、低基数的字符串，因此日志与看板可以按失败分组
+/// 而无需解析散文（`"invalid_input"`、`"world_rejected"`、`"unavailable"`）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolError {
     code: &'static str,
@@ -104,7 +104,7 @@ pub struct ToolError {
 }
 
 impl ToolError {
-    /// Build a tool error from a stable code and a human-readable message.
+    /// 由稳定码与人类可读消息构建工具错误。
     #[must_use]
     pub fn new(code: &'static str, message: impl Into<String>) -> Self {
         Self {
@@ -113,13 +113,13 @@ impl ToolError {
         }
     }
 
-    /// The stable error code.
+    /// 稳定的错误码。
     #[must_use]
     pub const fn code(&self) -> &'static str {
         self.code
     }
 
-    /// The human-readable message.
+    /// 人类可读的消息。
     #[must_use]
     pub fn message(&self) -> &str {
         &self.message

@@ -1,19 +1,19 @@
 /**
- * The narrative read path's transport (JOB-0025 §3.1/§3.2).
+ * 叙事读取路径的传输层（JOB-0025 §3.1/§3.2）。
  *
- * `narrative_query` is the only command this module speaks. These tests pin the
- * three things a transport can silently get wrong:
+ * `narrative_query` 是本模块唯一说到的 command。这些测试钉住
+ * 传输层可能悄悄弄错的三件事：
  *
- *   1. THE REQUEST SHAPE — three optional snake_case fields, and an omitted
- *      `world_id`/`tick` must be *absent* rather than `null`, because the host
- *      deserializes `Option<T>` and "absent" is how §3.1 spells "current world".
- *   2. STRICT DECODING — the batch arrives from a separate process, so every
- *      field is re-checked: JSON `tick`/`sequence`/`total` are numbers (§3.2 does
- *      not use the projection's decimal strings), `text_hash` is 64 lowercase hex,
- *      `truncated`/`total` must agree with the rows actually returned.
- *   3. NO GUESSING — a malformed payload raises `NarrativeDecodeError`; it never
- *      becomes an empty list, because "the store is empty" is a claim about the
- *      world and a decode bug is not.
+ *   1. 请求形状——三个可选的 snake_case 字段，且被省略的
+ *      `world_id`/`tick` 必须是*缺席*而不是 `null`，因为宿主
+ *      反序列化 `Option<T>`，而“缺席”正是 §3.1 表达“当前世界”的方式。
+ *   2. 严格解码——批次来自另一个进程，所以每个
+ *      字段都要重查：JSON 的 `tick`/`sequence`/`total` 是数字（§3.2 不用
+ *      投影的小数字符串），`text_hash` 是 64 位小写十六进制，
+ *      `truncated`/`total` 必须与实际返回的行一致。
+ *   3. 不猜——畸形 payload 会抛 `NarrativeDecodeError`；它绝不会
+ *      变成空列表，因为“store 是空的”是关于
+ *      世界的断言，而解码 bug 不是。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -79,10 +79,10 @@ describe('narrative client / request shape', () => {
     await createTauriNarrativeClient().queryNarrative();
 
     const [, payload] = invokeMock.mock.calls[0];
-    // Absent, not null: `omit` is what lets the host resolve "the currently open
-    // world" and "the whole world" (§3.1). Sending `null` would also deserialize
-    // to None, but an explicit-null payload would make the shape ambiguous for
-    // any other consumer, so the client never builds one.
+    // 缺省，而非 null：`omit` 才能让宿主解析"当前打开的
+    // 世界"和"整个世界"（§3.1）。发 `null` 同样会反序列化
+    // 成 None，但显式 null 的 payload 会让形状对其他
+    // 消费者含糊，所以客户端从不构造它。
     expect(payload).toStrictEqual({});
     expect(Object.prototype.hasOwnProperty.call(payload, 'world_id')).toBe(false);
     expect(Object.prototype.hasOwnProperty.call(payload, 'tick')).toBe(false);
@@ -148,8 +148,8 @@ describe('narrative client / strict decoding', () => {
   });
 
   it('rejects decimal-string ticks: §3.2 sends numbers', async () => {
-    // The projection commands send u64 as decimal strings; narrative does not.
-    // Accepting both would hide which contract a payload came from.
+    // 投影类 command 用十进制字符串发 u64；narrative 不这样。
+    // 两者都接受就会掩盖 payload 来自哪份契约。
     expect(() => parseNarrativeBatch(wireBatch({ rows: [wireRow({ tick: '4200' })] }))).toThrow(
       NarrativeDecodeError,
     );
@@ -201,7 +201,7 @@ describe('narrative client / strict decoding', () => {
   });
 
   it('exposes the frozen limit bounds for the host clamp', () => {
-    // §3.1: default 200, hard cap 1000. The UI passes a hint; the host clamps.
+    // §3.1：默认 200，硬上限 1000。UI 只传提示值，由宿主截断。
     expect(MAX_NARRATIVE_LIMIT).toBe(1_000);
   });
 });

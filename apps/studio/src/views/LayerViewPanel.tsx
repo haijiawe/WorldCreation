@@ -1,24 +1,24 @@
 /**
- * Container for the six world layer views.
+ * 六个世界图层视图的容器。
  *
- * ## One layer at a time, on demand
+ * ## 一次一层，按需读取
  *
- * The host accepts a `layer` argument and answers with one read model. The
- * panel therefore fetches **only the layer of the active tab**, and refetches
- * when the tab changes. Two reasons:
+ * host 接受 `layer` 参数，并只回一份读模型。因此
+ * 面板**只抓取活动标签页的那一层**，并在标签切换时重新抓取。
+ * 原因有两条：
  *
- * 1. Cost is lopsided. `politics` alone carries eighteen row vectors; reading
- *    all six on mount would pull that whole answer (and re-pull it on every
- *    reload) to fill a screen that can only show one layer at a time.
- * 2. Freshness is per answer. Each call returns its own `tick` and its own
- *    coverage verdict; caching four tabs while a fifth refreshes would leave
- *    the player comparing numbers folded at two different ticks. Fetching on
- *    demand means everything on screen belongs to the same answer.
+ * 1. 代价并不对称。仅 `politics` 一项就带着十八个行向量；
+ *    在挂载时读全部六层，会把整个答案拉下来（而且每次重载都要再拉一次），
+ *    只为填满一个同一时刻只能显示一层的屏幕。
+ * 2. 新鲜度是按答案计的。每次调用返回自己的 `tick` 和自己的覆盖裁定；
+ *    缓存四个标签页而第五个在刷新，会让玩家比较
+ *    在两个不同 tick 下折算出的数字。按需抓取
+ *    意味着屏幕上的一切都属于同一个答案。
  *
- * The tab switch also drops the previous layer instead of showing it while the
- * next one loads: a stale table under a fresh tab label would be the same lie
- * the coverage verdict exists to prevent. Loading, error and re-fetch states go
- * through the shared `PanelStatus` so this panel behaves like the others.
+ * 标签切换还会丢弃上一层，而不是在下一层加载时继续显示它：
+ * 在新鲜标签下摆一张过期表格，正是覆盖裁定存在的意义所要防止的那种谎言。
+ * Loading、error 与 re-fetch 状态都走共享的 `PanelStatus`，
+ * 所以这个面板的行为与其他面板一致。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -46,7 +46,7 @@ import { PoliticsLayer } from './PoliticsLayer';
 import { IdChip } from './rows';
 import { StageLayer } from './StageLayer';
 
-/** Chinese tab labels; the wire names stay the identifiers. */
+/** 中文标签页标签；线上名保持为标识符。 */
 const LAYER_LABELS: Readonly<Record<LayerName, string>> = {
   politics: '政治',
   military: '军事',
@@ -70,7 +70,7 @@ function failureState(failure: ProjectionFailure): LayerViewState {
 
 export interface LayerViewPanelProps {
   readonly client: LayerViewClient;
-  /** The selected world, or null before the world list has a selection. */
+  /** * 选中的世界；在世界列表做出选择之前为 null。 */
   readonly worldId: string | null;
   /**
    * 空层时“去看诊断页”的去处。
@@ -85,8 +85,8 @@ export function LayerViewPanel({ client, worldId, onOpenDiagnostics }: LayerView
   const [layer, setLayer] = useState<LayerName>('politics');
   const [nonce, setNonce] = useState(0);
   const [state, setState] = useState<LayerViewState>({ status: 'loading' });
-  // Monotonic guard: a late answer from a previous world/layer/reload must not
-  // overwrite the current one (and makes the effect safe to unmount).
+  // 单调守卫：来自先前世界/layer/重载的迟到答复不得
+  // 覆盖当前的（这也让该 effect 可以安全卸载）。
   const tokenRef = useRef(0);
 
   useEffect(() => {
@@ -123,12 +123,12 @@ export function LayerViewPanel({ client, worldId, onOpenDiagnostics }: LayerView
     setLayer(next);
   }, []);
 
-  // A ready answer belongs to the tab it was fetched for. Between the click that
-  // changes the tab and the effect that starts the next fetch, React still holds
-  // the previous dto; drawing it under the new tab label would show another
-  // layer's rows (and cast the body to the wrong member type). So the answer is
-  // only honoured when its own `layer` matches the selected tab, and the panel
-  // reads as loading until the matching answer lands.
+  // 就绪的答复属于它被取取的那个标签页。在点击
+  // 切换标签页与启动下一次取取的 effect 之间，React 仍持有
+  // 先前的 dto；在新标签页标签下绘制它会显示另一个
+  // 层的行（并会把 body 强制转换成错误的成员类型）。因此答复
+  // 只有在其自身的 `layer` 与选中标签页匹配时才被采信，
+  // 而面板在匹配的答复落地前读作加载中。
   const answer =
     state.status === 'ready' && state.dto.layer === layer ? state.dto : null;
   const statusState: LayerViewState =
@@ -215,9 +215,9 @@ interface LayerBodyProps {
 }
 
 /**
- * The envelope's `layer` is the tag: the body itself is untagged on the wire
- * (`#[serde(untagged)]`), so the cast is what maps the declared layer to the
- * member type the host actually sent.
+ * 信封里的 `layer` 是标签：body 本身在 wire 上是不带标签的
+ * （`#[serde(untagged)]`），所以这次的 cast 就是把声明的 layer 映射到
+ * host 实际发送的成员类型。
  */
 function LayerBody({ layer, view, onOpenDiagnostics }: LayerBodyProps) {
   switch (layer) {

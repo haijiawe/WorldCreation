@@ -1,0 +1,95 @@
+# r24-household-summary 门禁记录（2026-11-29）
+
+环境：Windows / PowerShell 7.6.4 / 仓库 `E:\GitHub\我的项目\WorldCreation-main`。
+Rust 门禁前设置：
+
+```powershell
+$env:TMP  = Join-Path $env:LOCALAPPDATA 'wc-test-temp'
+$env:TEMP = $env:TMP
+New-Item -ItemType Directory -Path $env:TMP -Force | Out-Null
+```
+
+## 定向与全量
+
+```text
+[1] cargo test -p app-api --test projection --jobs 2
+    exit 0；26 passed / 0 failed
+    含 birth_household_summary_uses_the_oldest_living_member_as_head
+[2] cargo test --workspace --all-targets --jobs 2 -- --skip the_child_receives_only_the_variables_the_spec_names --test-threads=2
+    exit 0；201 段 / 3,900 passed / 9 ignored / 1 filtered
+[3] cargo clippy --all-targets --all-features --jobs 2 -- -D warnings
+    exit 0；Finished dev profile；0 warning
+[4] cargo fmt --all --check
+    exit 0
+```
+
+## 生成、边界、资产、金样、UI
+
+```text
+[5] just generate
+    exit 0；contracts-gen wrote bindings.ts and index.ts
+[6] just check-generated
+    exit 0；check-generated: OK
+[7] just check-boundaries
+    exit 0；modules=28 modules_present=28 packages=25 dependency_edges=56 files_scanned=851 violations=0
+    io-free red line: 9 modules / 339 .rs files / 0 IO sites
+[8] just check-assets
+    exit 0；15 json_files / 117,280 bytes / 0 violations
+[9] just kernel-vectors
+    exit 0；50 vectors / 4,086 bytes
+[10] just world-golden
+    exit 0；234 vectors / 33 archetype-seed worlds
+[11] just check-ui-classes
+    exit 0；924 CSS classes / 803 JSX tokens / 0 orphans / 0 dead blocks
+[12] just repo-map
+    exit 0；docs/agent-map.md 158 行
+[13] just check-repo-map
+    exit 0；158 行，与生成器字节一致
+[14] node jobs/grid-audit-v2/verify-grid-audit.mjs
+    exit 0；PASS 15 / FAIL 0；project_level D1=79 / D2=21 / N/A=44
+[15] just test-population
+    exit 0；8 条基线 + budget/coverage/migration/money/movement/stages
+    test-population: 227.3 s wall, exit 0
+    六臂 state_hash 与基线逐位一致；计数/逐地点死亡/粮食/运输未动
+```
+
+## 前端与契约
+
+```text
+[16] corepack pnpm --filter studio test
+    exit 0；84 test files / 1,279 passed
+[17] corepack pnpm --filter studio typecheck
+    exit 0；tsc --noEmit
+[18] corepack pnpm --filter @worldcreation/contracts test
+    exit 0；1 file / 30 passed
+[19] corepack pnpm --filter @worldcreation/contracts typecheck
+    exit 0；tsc --noEmit
+```
+
+## 真实世界与回放
+
+```text
+[20] cargo run --quiet -p worldctl --bin worldctl -- new --world-dir jobs/r24-household-summary/world-28 --seed 20261129 --archetype realistic_earth
+    exit 0；world_id=421177beb0fec07906f9ee0d66527956
+    state_hash=d1f309c97bf072d2bbad2a215e30d4d4e9b473f9357a99c63b00ed9fbe0171f9
+[21] cargo run --quiet -p worldctl --bin worldctl -- tick --world-dir jobs/r24-household-summary/world-28 --ticks 8760
+    exit 0；state_hash=8e8aa361d7fc3a0b68b7b7722e5b7a908c2239999e5d25bdbd1dde349344125c
+    tick_summary events=51764 mutations=1866402
+[22] worldctl query --view world_overview
+    exit 0；alive_count=28 being_count=28 location_count=14 year=2
+[23] worldctl query --view being_list --limit 100
+    exit 0；28 行 / next_cursor=null / 28 行都有 birth.household / 响应 19,826 字节
+[24] node jobs/r24-household-summary/summarize-beings.mjs
+    exit 0；28 rows / 28 withHousehold / 0 missing / 14 household ids / memberCounts [2] / headMatches=14
+[25] worldctl replay --world-dir jobs/r24-household-summary/world-28 --to 8760
+    exit 0；ticks_compared=8760；first_divergence=null
+    saves_verified[0].state_hash=8e8aa361d7fc3a0b68b7b7722e5b7a908c2239999e5d25bdbd1dde349344125c
+```
+
+## 环境偏差
+
+- `just setup-check` 在本机仍因 `pnpm` 不在 PATH 而失败（R22/R23 已记录）；`just verify` 未整链运行，本批用上面的分项门禁替代。
+- 全量 `cargo test` 仍跳过 `the_child_receives_only_the_variables_the_spec_names`（宿主 `SBOX_SHARED_DATA_NAME` 白名单用例），属已知宿主环境差异。
+- 本机 `just test-population` 227.3 秒，不是 R23 的 200.5 秒；运行时长变化，六条基线哈希/计数未变。
+- 真实 28 人世界没有死亡，`member_count > alive_count` 只由三人户单测覆盖；真实世界 14 户全部 2 人且全部存活。
+- `new-28.err` 是 `worldctl new` 的进度提示（重定向到 stderr），不是失败；退出码与日志 JSON 均为成功。

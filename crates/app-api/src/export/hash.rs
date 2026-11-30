@@ -1,32 +1,32 @@
-//! SHA-256 and lowercase hex for the export manifest.
+//! 导出清单所用的 SHA-256 与小写十六进制。
 //!
-//! # Why this lives here instead of coming from a crate
+//! # 为何放在这里，而非来自某个 crate
 //!
-//! JOB-0013 §4.1 freezes `files[].sha256` as a SHA-256 digest in the manifest, and the
-//! `a-export-import` unit owns `crates/app-api/src/export/**` and `crates/app-api/src/lib.rs`
-//! but *not* `crates/app-api/Cargo.toml`. No existing dependency of `app-api` computes
-//! SHA-256 (`world-store` uses BLAKE3 and does not re-export it), so the digest is
-//! implemented here: a self-contained, dependency-free SHA-256 (FIPS 180-4) with the NIST
-//! test vectors pinned below.
+//! JOB-0013 §4.1 把 `files[].sha256` 冻结为清单中的 SHA-256 摘要，而
+//! `a-export-import` 单元拥有 `crates/app-api/src/export/**` 与 `crates/app-api/src/lib.rs`，
+//! 但*不*拥有 `crates/app-api/Cargo.toml`。`app-api` 现有的依赖都不计算
+//! SHA-256（`world-store` 使用 BLAKE3 且未重新导出），因此摘要
+//! 在此实现：一个自足、无依赖的 SHA-256（FIPS 180-4），
+//! 并在下方钉住 NIST 测试向量。
 //!
-//! This is an integrity digest over bytes this process already wrote or is about to write —
-//! not a secret, not a signature, and not used to authenticate a peer. The unit tests below
-//! pin the published vectors, so a broken implementation fails `cargo test` rather than
-//! silently blessing a tampered file.
+//! 这是对本进程已经写出或即将写出的字节做完整性摘要——
+//! 不是机密、不是签名，也不用于认证对端。下面的单元测试
+//! 钉住公开发表的向量，因此实现一坏就会让 `cargo test` 失败，而不是
+//! 悄悄为被篡改的文件背书。
 //!
-//! # Why the state is streaming
+//! # 为何状态是流式的
 //!
-//! §4.2 allows a single artifact file up to 512 MiB and 2 GiB in total. Import hashes every
-//! listed file before it trusts any of them, so hashing must not require holding a whole
-//! file in memory: [`sha256_file_hex`] reads in 64 KiB chunks and returns the digest with the
-//! byte count it consumed.
+//! §4.2 允许单个产物文件最大 512 MiB、总量 2 GiB。导入会在信任任何
+//! 列出文件之前对其逐一求哈希，因此求哈希不能要求把整个
+//! 文件放进内存：[`sha256_file_hex`] 以 64 KiB 分块读取，并返回摘要与
+//! 它消耗的字节数。
 
 use std::fs::File;
 use std::io::{self, Read};
 use std::path::Path;
 
-/// First 32 bits of the fractional parts of the cube roots of the first 64 primes
-/// (FIPS 180-4 §4.2.2).
+/// 前 64 个质数的立方根小数部分的前 32 位
+/// （FIPS 180-4 §4.2.2）。
 const K: [u32; 64] = [
     0x428a_2f98,
     0x7137_4491,
@@ -94,8 +94,8 @@ const K: [u32; 64] = [
     0xc671_78f2,
 ];
 
-/// First 32 bits of the fractional parts of the square roots of the first 8 primes
-/// (FIPS 180-4 §5.3.3).
+/// 前 8 个质数的平方根小数部分的前 32 位
+/// （FIPS 180-4 §5.3.3）。
 const H0: [u32; 8] = [
     0x6a09_e667,
     0xbb67_ae85,
@@ -107,24 +107,24 @@ const H0: [u32; 8] = [
     0x5be0_cd19,
 ];
 
-/// Size of the read buffer [`sha256_file_hex`] uses, in bytes.
+/// [`sha256_file_hex`] 所用读取缓冲区的大小，以字节计。
 const READ_CHUNK: usize = 64 * 1024;
 
-/// A streaming SHA-256 state.
+/// 一个流式的 SHA-256 状态。
 #[derive(Clone)]
 pub(crate) struct Sha256 {
-    /// Chaining value after the blocks absorbed so far.
+    /// 吸收迄今所有块之后的链接值。
     state: [u32; 8],
-    /// Partial block: bytes not yet compressed.
+    /// 未完整的块：尚未压缩的字节。
     buffer: [u8; 64],
-    /// How much of [`Sha256::buffer`] holds data.
+    /// [`Sha256::buffer`] 中有多少被数据占据。
     buffered: usize,
-    /// Total bytes absorbed, used for the length field of the final block.
+    /// 已吸收的总字节数，用于末尾块的长度字段。
     length: u64,
 }
 
 impl Sha256 {
-    /// A fresh hasher.
+    /// 一个新的哈希器。
     pub(crate) fn new() -> Self {
         Self {
             state: H0,
@@ -134,16 +134,16 @@ impl Sha256 {
         }
     }
 
-    /// Absorbs `data` and updates the running byte count.
+    /// 吸收 `data` 并更新累计字节数。
     pub(crate) fn update(&mut self, data: &[u8]) {
         self.length = self.length.wrapping_add(data.len() as u64);
         self.absorb(data);
     }
 
-    /// Applies padding and returns the 32-byte digest.
+    /// 施加填充并返回 32 字节摘要。
     pub(crate) fn finish(mut self) -> [u8; 32] {
-        // FIPS 180-4 §5.1.1: a single 1 bit, then zeros, then the 64-bit big-endian
-        // message length in bits, so that the result is a whole number of blocks.
+        // FIPS 180-4 §5.1.1：先一个 1 位，再补零，最后是 64 位大端
+        // 消息长度（以位计），使结果恰为整数个块。
         let bits = self.length.wrapping_mul(8);
         self.absorb(&[0x80]);
         let zeros = [0u8; 128];
@@ -162,7 +162,7 @@ impl Sha256 {
         digest
     }
 
-    /// Compresses whole blocks out of `data`, keeping the remainder buffered.
+    /// 从 `data` 中压缩完整的块，把余数留在缓冲区。
     fn absorb(&mut self, mut data: &[u8]) {
         if self.buffered > 0 {
             let needed = 64 - self.buffered;
@@ -192,7 +192,7 @@ impl Sha256 {
     }
 }
 
-/// One SHA-256 compression round over a single 64-byte block (FIPS 180-4 §6.2.2).
+/// 对单个 64 字节块做一轮 SHA-256 压缩（FIPS 180-4 §6.2.2）。
 fn compress(state: &mut [u32; 8], block: &[u8; 64]) {
     let mut schedule = [0u32; 64];
     for (index, word) in block.chunks_exact(4).enumerate() {
@@ -252,22 +252,22 @@ fn compress(state: &mut [u32; 8], block: &[u8; 64]) {
     state[7] = state[7].wrapping_add(h);
 }
 
-/// SHA-256 of `bytes`, as 64 lowercase hex digits.
+/// `bytes` 的 SHA-256，以 64 个小写十六进制数字表示。
 ///
-/// Public because the manifest's `files[].sha256` and `content_hash` are only checkable by
-/// someone who can re-derive the same digest: the round-trip harness and any external
-/// auditor must be able to recompute `files[]` without trusting this crate's import path.
+/// 公开，是因为清单的 `files[].sha256` 与 `content_hash` 只能由
+/// 能重新推导同一摘要的人校验：往返夹具与任何外部
+/// 审计者都必须能在不信任本 crate 导入路径的情况下重算 `files[]`。
 pub fn sha256_hex(bytes: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(bytes);
     to_hex(&hasher.finish())
 }
 
-/// SHA-256 of one file, read in [`READ_CHUNK`] chunks, with the exact byte count hashed.
+/// 单个文件的 SHA-256，以 [`READ_CHUNK`] 分块读取，并给出确切的哈希字节数。
 ///
 /// # Errors
 ///
-/// The IO error from opening or reading `path`.
+/// 打开或读取 `path` 时的 IO 错误。
 pub(crate) fn sha256_file_hex(path: &Path) -> io::Result<(String, u64)> {
     let mut file = File::open(path)?;
     let mut hasher = Sha256::new();
@@ -284,7 +284,7 @@ pub(crate) fn sha256_file_hex(path: &Path) -> io::Result<(String, u64)> {
     Ok((to_hex(&hasher.finish()), total))
 }
 
-/// Lowercase hex for a byte slice.
+/// 字节切片的小写十六进制。
 pub(crate) fn to_hex(bytes: &[u8]) -> String {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
     let mut text = String::with_capacity(bytes.len() * 2);
@@ -299,8 +299,8 @@ pub(crate) fn to_hex(bytes: &[u8]) -> String {
 mod tests {
     use super::*;
 
-    /// NIST FIPS 180-4 / RFC 6234 vectors. Every one of these is a published digest, so a
-    /// regression here is a real byte-level defect, not a snapshot of our own output.
+    /// NIST FIPS 180-4 / RFC 6234 向量。其中每一条都是已发表的摘要，因此
+    /// 此处的回归是真实的字节级缺陷，而不是我们自己输出的快照。
     #[test]
     fn sha256_matches_the_published_vectors() {
         let cases: [(&[u8], &str); 5] = [
@@ -336,7 +336,7 @@ mod tests {
         }
     }
 
-    /// A million `a` bytes crosses many block boundaries and the 512-bit length field.
+    /// 一百万个 `a` 字节跨越许多块边界与 512 位长度字段。
     #[test]
     fn sha256_handles_multi_block_input() {
         let payload = vec![b'a'; 1_000_000];
@@ -346,8 +346,8 @@ mod tests {
         );
     }
 
-    /// The streaming file digest must equal the one-shot digest on the same bytes, including
-    /// a size that is not a multiple of the 64 KiB read chunk.
+    /// 流式文件摘要必须等于同一批字节上的一次性摘要，包括
+    /// 长度不是 64 KiB 读取块整数倍的情形。
     #[test]
     fn file_digest_equals_the_in_memory_digest() {
         let mut payload = Vec::new();
@@ -368,7 +368,7 @@ mod tests {
         assert_eq!(bytes, payload.len() as u64);
     }
 
-    /// The streaming split must not matter: the same bytes fed in different chunk sizes hash
+    /// 流式切分必须无关紧要：同样的字节以不同块大小送入，哈希
     /// identically.
     #[test]
     fn streaming_in_arbitrary_chunks_matches_one_shot() {

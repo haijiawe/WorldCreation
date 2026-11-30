@@ -98,14 +98,14 @@
   color: var(--color-muted);
 }
 
-.world-bar__advance {
+/* 天空条（R37）：与事实行同宽，是世界条的最后一行。 */
+.world-bar__sky {
   grid-column: 1 / -1;
+  min-width: 0;
 }
 
-.world-bar__placeholder {
-  margin: 0;
-  font-size: var(--text-xs);
-  color: var(--color-muted);
+.world-bar__sky .sky-strip {
+  margin-bottom: 0;
 }
 
 .world-bar__note {
@@ -391,9 +391,19 @@
   white-space: nowrap;
 }
 
+/* 出生列：第一行性别与整岁，第二行四柱；四柱用等宽字体，便于逐柱对照。 */
+.world-table__birth {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
 /* 饥饿 / 能量是数值列（细条 + 数字）：单元格右对齐后，细条的右端与数字共用同一条
  * 竖线，一列扫下来不用左右横跳。表头同列一起右对齐，列名贴着数字的右边线。 */
-.world-table :is(td, th[scope='col']):is(:nth-child(3), :nth-child(4)) {
+.world-table :is(td, th[scope='col']):is(:nth-child(4), :nth-child(5)) {
   text-align: right;
 }
 

@@ -1,0 +1,1 @@
+worldctl: elapsed 25.43s, exit 0

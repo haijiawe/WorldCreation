@@ -3,15 +3,15 @@
 //!
 //! The old evidence for this capability was two React components (`ChatSetup`, `GroupChatRoom`) that
 //! *rendered* a conversation. What they encoded — at least two beings to start, one speaker per
-//! turn, a bounded number of turns — is the state machine tested here. What is pinned:
+//! 轮次、有界轮数——就是这里被测的状态机。被钉住的是：
 //!
 //! * the room moves `Lobby -> Talking -> Finished` and never back; every transition can be refused;
 //! * turns rotate over the still-active members in join order, so the next speaker is a function of
-//!   the roster and not of a clock or a hash map;
+//!   花名册，而不是时钟或哈希表；
 //! * the message log is a bounded ring: past [`MAX_GROUP_MESSAGES`] the oldest message is evicted and
-//!   the eviction is counted;
+//!   被驱逐会被计数；
 //! * posting checks the room state, then the member, then the member's state, then the turn, and only
-//!   then the text — so a muted member learns they are muted, not that their text was long.
+//!   再检查文本——这样被禁言的成员得知的是自己被禁言，而不是自己的文本太长。
 
 use std::collections::BTreeSet;
 
@@ -22,27 +22,27 @@ use agent_runtime::{
 };
 use world_domain::Tick;
 
-/// A tick from a plain number.
+/// 由一个普通数字构造的 tick。
 fn tick(value: u64) -> Tick {
     Tick::new(value)
 }
 
-/// A validated group id.
+/// 一个已验证的群组 id。
 fn gid(raw: &str) -> GroupId {
     GroupId::new(raw).expect("a valid group id")
 }
 
-/// A validated member.
+/// 一个已验证的成员。
 fn member(raw: &str) -> GroupMember {
     GroupMember::new(gid(raw), format!("{raw} the being")).expect("a valid member name")
 }
 
-/// A two-member room with two rounds.
+/// 一个两人房间，两轮。
 fn room() -> GroupChat {
     GroupChat::new(gid("market"), vec![member("ann"), member("bob")], 2).expect("a valid room")
 }
 
-/// A two-member room with two rounds, already talking, with `ann` to speak.
+/// 一个两人房间、两轮、已在交谈，轮到 `ann` 发言。
 fn talking() -> GroupChat {
     let mut chat = room();
     chat.start().expect("two active members may start");
@@ -114,7 +114,7 @@ fn start_requires_two_active_members_and_only_from_the_lobby() {
     let again = chat.start().expect_err("starting twice is refused");
     assert_eq!(again.code(), GroupErrorCode::NotLobby);
 
-    // With one member muted there is nobody to answer: the room cannot start.
+    // 一名成员被禁言后无人应答：房间无法开始。
     let mut lonely = room();
     lonely
         .mute(&gid("ann"))
@@ -196,8 +196,8 @@ fn a_muted_or_departed_member_cannot_speak_and_the_turn_moves_on() {
         .expect_err("a finished room refuses posts");
     assert_eq!(left.code(), GroupErrorCode::NotTalking);
 
-    // Leaving while the room is talking but with somebody else left: the turn moves on, the room
-    // keeps going.
+    // 在房间交谈中离开、但还有别人留下：轮次继续推进，房间
+    // 照常进行。
     let mut chat = GroupChat::new(
         gid("tavern"),
         vec![member("ann"), member("bob"), member("cara")],
@@ -234,7 +234,7 @@ fn posting_validates_the_room_the_member_the_state_then_the_turn() {
     assert_eq!(not_your_turn.code(), GroupErrorCode::NotYourTurn);
     assert!(chat.is_empty(), "a refused post adds nothing");
 
-    // The text is checked last: a muted member with an oversized text hears about the mute.
+    // 文本最后检查：文本超长的被禁言成员听到的是禁言提示。
     chat.mute(&gid("ann")).expect("the speaker can be muted");
     let muted_before_text = chat
         .post(&gid("ann"), tick(2), "x".repeat(MAX_GROUP_TEXT_BYTES + 1))
@@ -265,7 +265,7 @@ fn post_text_is_validated() {
         assert!(chat.is_empty(), "case {index} stored nothing");
     }
 
-    // Exactly at the limit is accepted.
+    // 恰好在上限处会被接受。
     let mut chat = talking();
     chat.post(&gid("ann"), tick(1), "t".repeat(MAX_GROUP_TEXT_BYTES))
         .expect("a message exactly at the limit is accepted");
@@ -277,7 +277,7 @@ fn post_text_is_validated() {
 
 #[test]
 fn the_message_log_is_bounded() {
-    // Five members and the maximum number of rounds is more turns than the log can hold.
+    // 五名成员加最大轮数，会产生日志容纳不下的轮次。
     let mut chat = GroupChat::new(
         gid("fair"),
         (0..5).map(|index| member(&format!("m{index}"))).collect(),

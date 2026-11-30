@@ -1,49 +1,45 @@
-//! L5 — civilisation: society, technology, and the demography L3/L2 feel.
+//! L5 —— 文明：社会、技术，以及 L3/L2 能感知到的人口。
 //!
-//! ### Interface contract (do not rename)
+//! ### 接口契约（勿改名）
 //!
-//! - [`Civilization::population`] — the L5→L3/L2 feedback fires above
-//!   `1_000_000` people.
-//! - [`Civilization::has_technology`] — the same feedback also requires
-//!   [`TechId::SteamPower`]; both conditions come from
-//!   `VirtualWorldEngine.ts:98-141`.
-//! - [`Civilization::society`] is `Option` because a world may have sapient life
-//!   but no organised society yet.
+//! - [`Civilization::population`] —— L5→L3/L2 的反馈在人口超过
+//!   `1_000_000` 时触发。
+//! - [`Civilization::has_technology`] —— 同一反馈还要求
+//!   [`TechId::SteamPower`]；两个条件都来自
+//!   `VirtualWorldEngine.ts:98-141`。
+//! - [`Civilization::society`] 是 `Option`，因为一个世界可能有智慧生命，
+//!   但尚未形成有组织的社会。
 //!
-//! New fields may be added freely (append them at the end, keep the derives).
+//! 新增字段可自由追加（放在末尾，保留 derives）。
 //!
-//! # What this layer decides, and how
+//! # 这一层决定什么，以及如何决定
 //!
-//! L5 adds no randomness of its own to the *demography*: every number below is a
-//! pure function of L0..L4 and of the recipe. The only draw is the society's name,
-//! and it comes from the frozen [`crate::naming`] resolver on the L5
-//! `Settlement #1` / [`world_rng::Purpose::Settlement`] stream (`draw_index` 0) —
-//! unless the recipe overrides it, as section 5 describes. A world regenerated
-//! from the same recipe and seed therefore produces the same bytes.
+//! L5 对*人口*不加任何自己的随机性：下面的每个数都是 L0..L4 与 recipe 的纯函数。
+//! 唯一的抽取是社会名称，它来自冻结的 [`crate::naming`] 解析器，在 L5 的
+//! `Settlement #1` / [`world_rng::Purpose::Settlement`] 流上（`draw_index` 0）——
+//! 除非 recipe 覆盖了它，如第 5 节所述。因此由同一 recipe 与种子重新生成的世界
+//! 会产生相同的字节。
 //!
-//! ## 1. Does a society exist?
+//! ## 1. 社会是否存在？
 //!
 //! ```text
-//! society = Some(..)  iff  biosphere.first_sapient().is_some()      // L4 found a mind
-//!                     &&   recipe.allow_sapient                     // the recipe permits minds
-//!                     &&   recipe.sapient_species_count > 0          // and asked for at least one
+//! society = Some(..)  iff  biosphere.first_sapient().is_some()      // L4 发现了智慧生命
+//!                     &&   recipe.allow_sapient                     // recipe 允许智慧生命
+//!                     &&   recipe.sapient_species_count > 0          // 且要求至少一个
 //!                     &&   content.archetype.preset.civilization_expected
 //! ```
 //!
-//! The last conjunct is the important one: `civilization_expected` lives in the
-//! content pack's [`PresetTemplate`], never in [`ResolvedRecipe`], because it is a
-//! statement about the *archetype* ("this is a story about people") rather than
-//! about a particular world. `binary_star`, `desert_world`, `ice_world`,
-//! `ocean_world` and `dying_earth` ship `civilization_expected: false` — the
-//! pre-civilisational state, a world that has sapients but has not organised a
-//! society yet. That is exactly what makes [`Civilization::population`] `0` for
-//! them even though [`Biosphere::first_sapient`] answers `Some`.
+//! 最后一个合取项最重要：`civilization_expected` 位于内容包的 [`PresetTemplate`]，
+//! 从不在 [`ResolvedRecipe`] 中，因为它是关于*原型*（“这是一个关于人的故事”）的陈述，
+//! 而不是关于某个特定世界。`binary_star`、`desert_world`、`ice_world`、
+//! `ocean_world` 与 `dying_earth` 都带 `civilization_expected: false`——即前文明状态，
+//! 一个有智慧生命但尚未组织起社会的世界。正因如此，尽管 [`Biosphere::first_sapient`]
+//! 回答 `Some`，它们的 [`Civilization::population`] 仍为 `0`。
 //!
-//! Nothing is *assumed*: a world with sapients and `civilization_expected: true`
-//! but `allow_sapient: false` gets no society, and neither does a world whose L4
-//! produced no sapient at all.
+//! 没有任何东西是*假定*的：一个有智慧生命且 `civilization_expected: true`
+//! 但 `allow_sapient: false` 的世界得不到社会；L4 根本没产出智慧生命的世界也同样没有。
 //!
-//! ## 2. Population = integer carrying capacity
+//! ## 2. 人口 = 整数承载容量
 //!
 //! ```text
 //! capacity = BASE_CARRYING_CAPACITY            // 3_500_000_000（R9 起）
@@ -52,93 +48,80 @@
 //!          * sapient_bp       / 1_000          // 1_000 .. 4_000
 //! ```
 //!
-//! * `habitability_bp` is a weighted mean of four terms, weights summing to 100:
-//!   * 40 % climate: the mean over [`Climate::zones`] of
-//!     [`climate_habitability_bp`], the per-[`ClimateKind`] weight of "this
-//!     climate feeds people" (tropical rainforest 950, ice cap 30);
-//!   * 30 % forest cover: `content.archetype.climate_bias.forest_cover_bp`
-//!     rescaled to `0..=1_000`;
-//!   * 20 % hydrosphere: the primary planet's
-//!     [`water_coverage`](crate::layers::celestial::Planet::water_coverage),
-//!     `300 + min(water_bp, 7_000) * 7 / 100` — people need fresh water and
-//!     arable land, so both a bone-dry and a completely drowned world score
-//!     below a balanced one;
-//!   * 10 % ice cover: `1_000 - content.archetype.climate_bias.ice_cover_bp / 10`,
-//!     because kilometres of ice are not farmland.
-//! * `richness_bp = 5_000 + 1_000 * min(biosphere.species_count, 20)` — a richer
-//!   food web carries more people; the cap keeps one very diverse world from
-//!   swamping the climate term.
-//! * `sapient_bp = 1_000 + 500 * min(sapient_species, 6) - 500`, i.e. each
-//!   additional sapient species adds half the capacity of the first.
+//! * `habitability_bp` 是四项的加权平均，权重之和为 100：
+//!   * 40% 气候：[`Climate::zones`] 上 [`climate_habitability_bp`] 的均值，即
+//!     每个 [`ClimateKind`]“这种气候能养活人”的权重（热带雨林 950，冰盖 30）；
+//!   * 30% 森林覆盖：`content.archetype.climate_bias.forest_cover_bp`
+//!     重新缩放到 `0..=1_000`；
+//!   * 20% 水圈：主行星的
+//!     [`water_coverage`](crate::layers::celestial::Planet::water_coverage)，
+//!     `300 + min(water_bp, 7_000) * 7 / 100` —— 人既需要淡水也需要耕地，
+//!     所以极旱与全淹没的世界得分都低于均衡的世界；
+//!   * 10% 冰盖：`1_000 - content.archetype.climate_bias.ice_cover_bp / 10`，
+//!     因为几公里厚的冰不是农田。
+//! * `richness_bp = 5_000 + 1_000 * min(biosphere.species_count, 20)` —— 食物网越丰富
+//!   能养活的人越多；上限避免某个极度多样的世界压过气候项。
+//! * `sapient_bp = 1_000 + 500 * min(sapient_species, 6) - 500`，即每多一个
+//!   智慧种，就增加第一个智慧种一半的容量。
 //!
-//! `habitability_bp` is then reduced by a small volcanism penalty
-//! (`geology.volcanism_index() / 20`, at most 50 bp) since lava fields and ash
-//! falls erode arable land.
+//! 随后 `habitability_bp` 会被一个小的火山惩罚削减
+//! （`geology.volcanism_index() / 20`，最多 50 bp），因为熔岩原与火山灰
+//! 会侵蚀耕地。
 //!
-//! All arithmetic is integer. Intermediate products are widened to `u128`, so the
-//! bounded factors cannot wrap; the result is then saturated to `u64::MAX`. A
-//! society that exists always has at least
-//! [`MIN_SOCIETY_POPULATION`] member, because a polity of nobody is not a polity.
+//! 所有算术都用整数。中间乘积加宽到 `u128`，所以有界因子不会回绕；
+//! 结果随后饱和到 `u64::MAX`。存在的
+//! 社会至少有
+//! [`MIN_SOCIETY_POPULATION`] 个成员，因为无人的政体不是政体。
 //!
-//! The qualitative direction is what matters and is pinned by tests: a steamy,
-//! life-rich world lands far above `1_000_000`, a harsh one far below.
+//! 关键在于定性方向，并由测试固定：湿润、生机勃勃的世界远高于 `1_000_000`，
+//! 严酷的世界则远低于此。
 //!
-//! ## 3. Technology is a prefix of a fixed ladder
+//! ## 3. 技术是一条固定阶梯的前缀
 //!
-//! `recipe.tech_level` (default [`crate::config::DEFAULT_TECH_LEVEL`] `= 5.0`) is
-//! quantised once into a [`Fixed`] and compared against whole-level thresholds:
-//! technology *k* (0-based) unlocks iff `tech_level >= k + 1`. The ladder is
-//! [`TECH_TABLE`], so `discovered` is always a prefix of it and `max_level` is
-//! `discovered.len()`. The default level `5.0` therefore yields the first five
-//! entries — up to and including [`TechId::SteamPower`], and *not*
-//! [`TechId::Electricity`], which is the boundary the cross-layer feedback
-//! depends on.
+//! `recipe.tech_level`（默认 [`crate::config::DEFAULT_TECH_LEVEL`] `= 5.0`）只量化一次
+//! 成 [`Fixed`]，再与整级阈值比较：技术 *k*（从 0 起）当且仅当 `tech_level >= k + 1`
+//! 时解锁。阶梯就是 [`TECH_TABLE`]，所以 `discovered` 始终是它的前缀，`max_level`
+//! 为 `discovered.len()`。因此默认等级 `5.0` 恰好产出前五项——直到并包括
+//! [`TechId::SteamPower`]，而*不是* [`TechId::Electricity`]，后者正是跨层反馈所依赖的边界。
 //!
-//! ## 4. Errors
+//! ## 4. 错误
 //!
-//! L5 has exactly four error paths, all of them "the data is inconsistent", never
-//! "this world turned out harsh":
+//! L5 恰有四条错误路径，全都属于“数据不一致”，从不是“这个世界恰好很严酷”：
 //!
-//! 1. [`GenError::Quantise`] when `recipe.tech_level` is `NaN` or `±∞` — it cannot
-//!    be represented as Q20.
-//! 2. [`GenError::Invariant`] when the quantised `tech_level` lies outside
-//!    [`crate::config::TECH_LEVEL_RANGE`]. Recipe validation already refuses
-//!    that, but [`ResolvedRecipe`]'s fields are public, so a hand-built recipe can
-//!    reach this layer.
-//! 3. [`GenError::Invariant`] when L1 produced no primary planet — L2..L6 are all
-//!    defined on one planet, so continuing would silently invent one.
-//! 4. [`GenError::Rng`] / naming failures when the naming stream is exhausted or
-//!    the content pack cannot satisfy the naming bounds; both are attributed to
-//!    [`Layer::Civilization`].
-//! 5. [`GenError::Invariant`] when `recipe.civilization_name` is longer than
-//!    [`crate::config::MAX_NAME_BYTES`] after trimming. The override is user data
-//!    with the same limit as `WorldRecipe::name`, so an oversized one is a
-//!    configuration mistake rather than a harsh world.
+//! 1. [`GenError::Quantise`]：当 `recipe.tech_level` 为 `NaN` 或 `±∞` 时——它无法
+//!    表示为 Q20。
+//! 2. [`GenError::Invariant`]：量化后的 `tech_level` 落在
+//!    [`crate::config::TECH_LEVEL_RANGE`] 之外时。recipe 校验已经会拒绝这种情形，
+//!    但 [`ResolvedRecipe`] 的字段是公开的，所以手工构造的 recipe 仍可能抵达这一层。
+//! 3. [`GenError::Invariant`]：L1 没有产出主行星时——L2..L6 都定义在一颗行星上，
+//!    若继续就会悄悄凭空造出一颗。
+//! 4. [`GenError::Rng`] / 命名失败：命名流耗尽或内容包无法满足命名边界时；两者都归到
+//!    [`Layer::Civilization`]。
+//! 5. [`GenError::Invariant`]：`recipe.civilization_name` 去除空白后长于
+//!    [`crate::config::MAX_NAME_BYTES`] 时。该覆盖值是与 `WorldRecipe::name` 同限的用户
+//!    数据，所以超长属于配置错误，而不是世界严酷。
 //!
-//! ## 5. The society's name
+//! ## 5. 社会的名称
 //!
-//! Name precedence, highest first:
+//! 名称优先级由高到低：
 //!
-//! 1. `recipe.civilization_name`, when it is `Some(name)` and `name.trim()` is not
-//!    empty. The *trimmed* text is used verbatim, and **no** random number is
-//!    drawn, so adding an override cannot shift any other stream.
-//! 2. Otherwise the [`crate::naming`] resolver on the L5 `Settlement #1` /
-//!    [`world_rng::Purpose::Settlement`] stream, channel [`ChannelId::FactionName`],
-//!    `draw_index` 0.
+//! 1. `recipe.civilization_name`，当其是 `Some(name)` 且 `name.trim()` 非空时。
+//!    使用*去除空白后*的文本原文，且**不**抽取任何随机数，所以添加覆盖不会移动任何其它流。
+//! 2. 否则用 [`crate::naming`] 解析器，在 L5 的 `Settlement #1` /
+//!    [`world_rng::Purpose::Settlement`] 流、通道 [`ChannelId::FactionName`]、
+//!    `draw_index` 0 上生成。
 //!
-//! An override that is empty or whitespace-only counts as absent and falls back to
-//! the generated name. [`crate::config::WorldRecipe::merge`] already rejects that
-//! case as a configuration error, so reaching L5 with one means a hand-built
-//! [`ResolvedRecipe`]; treating "left blank" as "use the generator" is friendlier
-//! than turning it into a failure here. An override longer than
-//! [`crate::config::MAX_NAME_BYTES`] (64 bytes) after trimming is
-//! [`GenError::Invariant`], mirroring the recipe's own limit.
+//! 空串或纯空白的覆盖视为缺席，回退到生成的名称。[`crate::config::WorldRecipe::merge`]
+//! 已把这种情况当作配置错误拒绝，所以带着它抵达 L5 意味着手工构造的
+//! [`ResolvedRecipe`]；把“留空”当作“使用生成器”比在此判失败更友好。
+//! 去除空白后长于 [`crate::config::MAX_NAME_BYTES`]（64 字节）的覆盖会返回
+//! [`GenError::Invariant`]，与 recipe 自身的限制一致。
 //!
-//! ## 6. No floating point
+//! ## 6. 不使用浮点
 //!
-//! Nothing in this module computes in `f64`/`f32`. `recipe.tech_level` is `f64`
-//! by contract and is converted exactly once at the boundary, like every other
-//! quantisation in this crate; every other quantity is an integer or a [`Fixed`].
+//! 本模块中没有任何计算用 `f64`/`f32`。`recipe.tech_level` 按契约是 `f64`，
+//! 只在此模块边界处精确转换一次，和本 crate 中其它所有量化一样；
+//! 其它每个量都是整数或 [`Fixed`]。
 //!
 //! [`PresetTemplate`]: world_content::PresetTemplate
 
@@ -158,19 +141,19 @@ use crate::layers::meta::MetaPhysics;
 use crate::naming::NameResolver;
 use crate::types::{Fixed, Layer};
 
-/// L5 output: the world's civilisation, if it has one.
+/// L5 输出：世界的文明（如果它有一个）。
 ///
-/// Field order is the encoding order: append, never reorder.
+/// 字段顺序即编码顺序：只追加，绝不重排。
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Civilization {
-    /// The organised society, when one exists.
+    /// 有组织的社会（若存在）。
     pub society: Option<Society>,
-    /// The technology state, discovered empty by default.
+    /// 技术状态，默认为空（未发现任何技术）。
     pub technology: Technology,
 }
 
 impl Civilization {
-    /// Total population, `0` when there is no society.
+    /// 总人口，无社会时为 `0`。
     #[must_use]
     pub fn population(&self) -> u64 {
         self.society
@@ -178,56 +161,56 @@ impl Civilization {
             .map_or(0, |society| society.population)
     }
 
-    /// Whether `tech` has been discovered.
+    /// `tech` 是否已被发现。
     #[must_use]
     pub fn has_technology(&self, tech: TechId) -> bool {
         self.technology.discovered.contains(&tech)
     }
 }
 
-/// An organised society.
+/// 一个有组织的社会。
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Society {
-    /// Total population.
+    /// 总人口。
     pub population: u64,
-    /// Display name.
+    /// 显示名称。
     pub name: String,
 }
 
-/// The technology state.
+/// 技术状态。
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Technology {
-    /// Discovered technologies, in discovery order.
+    /// 已发现的技术，按发现顺序。
     pub discovered: Vec<TechId>,
-    /// Highest technology level reached.
+    /// 达到的最高技术等级。
     pub max_level: u16,
 }
 
-/// A technology marker: one rung of the shared ladder.
+/// 一个技术标记：共享阶梯上的一级。
 ///
-/// This is a re-export, not a declaration. The ladder is defined once, in `world-domain`,
-/// because `world-sim` needs the same vocabulary and neither crate may depend on the other
-/// (`docs/dependency-rules.json`). `world_gen::layers::civilization::TechId` and
-/// `world_sim::society::TechNode` are therefore the same type: one text name, one numeric
-/// code, and a private copy in either crate fails to compile against this one.
+/// 这是再导出，而非声明。阶梯只在 `world-domain` 定义一次，
+/// 因为 `world-sim` 需要同一套词汇，且两个 crate 都不能依赖对方
+/// （`docs/dependency-rules.json`）。因此 `world_gen::layers::civilization::TechId` 与
+/// `world_sim::society::TechNode` 是同一个类型：一个文本名、一个数字代码，
+/// 任一 crate 私有的副本都无法与此编译兼容。
 ///
-/// Codes and text names are the ones this generator has always written: `"fire"` ..
-/// `"spaceflight"` for human-readable formats, the `u8` code `0` .. `7` for binary formats.
+/// 代码与文本名沿用本生成器一贯写入的值：可读格式用 `"fire"` ..
+/// `"spaceflight"`，二进制格式用 `u8` 代码 `0` .. `7`。
 pub use world_domain::tech::TechNode as TechId;
 
-/// The technology ladder, in discovery order; `discovered` is always a prefix.
+/// 技术阶梯，按发现顺序；`discovered` 始终是它的前缀。
 ///
-/// This is the shared declaration itself ([`TechId::ALL`]) rather than a second hand-written
-/// list, so a rung can never be missing here or present here alone.
+/// 这就是共享声明本身（[`TechId::ALL`]），而非另一份手写清单，
+/// 所以某一级不可能在此缺失、或只在此出现。
 pub const TECH_TABLE: &[TechId] = TechId::ALL;
 
-/// The `tech_level` at which each [`TECH_TABLE`] entry unlocks, in whole levels.
+/// 每个 [`TECH_TABLE`] 条目解锁所需的 `tech_level`，以整级表示。
 ///
-/// Entry `k` unlocks iff `tech_level >= k + 1`, so the default level `5.0`
-/// discovers exactly the first five entries.
+/// 条目 `k` 当且仅当 `tech_level >= k + 1` 时解锁，所以默认等级 `5.0`
+/// 恰好发现前五个条目。
 ///
-/// The length is tied to [`TechId::COUNT`]: adding a rung without deciding its threshold is a
-/// compile error, not a silently truncated ladder.
+/// 长度绑定到 [`TechId::COUNT`]：新增一级却不决定其阈值会编译报错，
+/// 而不是悄悄截断阶梯。
 pub const TECH_THRESHOLDS: [i64; TechId::COUNT] = [1, 2, 3, 4, 5, 6, 7, 8];
 
 /// 一个「biodiversity 最丰富、气候最宜人」的 1:1 地球尺度世界能承载多少人（R9 重标）。
@@ -256,23 +239,21 @@ pub const TECH_THRESHOLDS: [i64; TechId::COUNT] = [1, 2, 3, 4, 5, 6, 7, 8];
 /// 仍然远低于新尺度下的任何一个有人类文明的世界，所以阈值的判定方向没有变。
 pub const BASE_CARRYING_CAPACITY: u64 = 3_500_000_000;
 
-/// The smallest population a society can have. A polity of nobody is not a polity,
-/// so the formula never rounds down to `0` when [`Civilization::society`] is
-/// `Some`.
+/// 一个社会能有的最小人口。无人的政体不是政体，
+/// 所以当 [`Civilization::society`] 为 `Some` 时，公式绝不向下取整到 `0`。
 pub const MIN_SOCIETY_POPULATION: u64 = 1;
 
-/// The default `tech_level` (the recipe default) discovers this many technologies.
+/// 默认 `tech_level`（recipe 默认值）发现的技术数量。
 ///
-/// `discovered.len()` for a default recipe: [`TechId::Fire`] through
-/// [`TechId::SteamPower`], never [`TechId::Electricity`].
+/// 默认 recipe 的 `discovered.len()`：[`TechId::Fire`] 到
+/// [`TechId::SteamPower`]，绝不含 [`TechId::Electricity`]。
 pub const DEFAULT_DISCOVERED_COUNT: usize = 5;
 
-/// Per-[`ClimateKind`] habitability weight, in basis points of a fully habitable
-/// climate (`0..=1_000`).
+/// 每个 [`ClimateKind`] 的宜居权重，以“完全宜居气候”为基准的万分点（`0..=1_000`）。
 ///
-/// The ranking follows how many people a biome can feed: wet tropical and
-/// temperate zones first, dry and frozen ones last. It is an *ordering*, not a
-/// measurement; the tests only pin the direction.
+/// 排序依据是生物群系能养活多少人：湿润的热带与
+/// 温带在前，干旱与冰封的在后。它只是一个*排序*，不是
+/// 测量值；测试只固定方向。
 #[must_use]
 pub const fn climate_habitability_bp(kind: ClimateKind) -> i64 {
     match kind {
@@ -294,13 +275,12 @@ pub const fn climate_habitability_bp(kind: ClimateKind) -> i64 {
     }
 }
 
-/// Builds L5.
+/// 构建 L5。
 ///
 /// # Errors
 ///
-/// See the module documentation: an unrepresentable or out-of-range
-/// `recipe.tech_level`, a missing primary planet, or a naming/RNG failure. A harsh
-/// world is never an error — it simply has no society, or a small one.
+/// 见模块文档：无法表示或越界的 `recipe.tech_level`、缺失主行星，
+/// 或命名/RNG 失败。严酷的世界从不是错误——它只是没有社会，或社会很小。
 pub fn build(
     recipe: &ResolvedRecipe,
     _meta: &MetaPhysics,
@@ -327,12 +307,11 @@ pub fn build(
     })
 }
 
-/// The society-existence predicate from the module docs.
+/// 模块文档中的“社会是否存在”判据。
 ///
-/// Four independent signals must agree: L4 found a sapient, the recipe permits
-/// sapients, the recipe asked for at least one, and the archetype's preset expects
-/// an organised civilisation. Any one of them missing means no society — this is
-/// a derivation, not a default.
+/// 四个独立信号必须一致：L4 找到了智慧生命、recipe 允许智慧生命、
+/// recipe 要求至少一个，且原型的预设期望一个
+/// 有组织的文明。缺任何一个都意味着没有社会——这是一次推导，而不是默认值。
 fn expects_society(
     recipe: &ResolvedRecipe,
     biosphere: &Biosphere,
@@ -344,11 +323,10 @@ fn expects_society(
         && content.archetype.preset.civilization_expected
 }
 
-/// Builds the technology state from `tech_level`.
+/// 依据 `tech_level` 构建技术状态。
 ///
-/// The level is quantised exactly once, then compared against
-/// [`TECH_THRESHOLDS`]; because the comparison is a `>=` on an increasing ladder,
-/// `discovered` is a prefix by construction and `max_level` is its length.
+/// 等级只量化一次，随后与 [`TECH_THRESHOLDS`] 比较；因为比较是在递增阶梯上做 `>=`，
+/// 所以 `discovered` 按构造就是前缀，`max_level` 即其长度。
 fn technology_from_level(tech_level: f64) -> Result<Technology, GenError> {
     let level = Fixed::from_f64(tech_level).map_err(|error| error.in_layer(Layer::Civilization))?;
 
@@ -367,7 +345,7 @@ fn technology_from_level(tech_level: f64) -> Result<Technology, GenError> {
         if level.raw() >= Fixed::from_whole(threshold).raw() {
             discovered.push(*tech);
         } else {
-            // The ladder is monotonic, so the first miss ends the prefix.
+            // 阶梯是单调的，所以第一次未命中就终结了前缀。
             break;
         }
     }
@@ -379,10 +357,10 @@ fn technology_from_level(tech_level: f64) -> Result<Technology, GenError> {
     })
 }
 
-/// The integer carrying capacity described in the module docs.
+/// 模块文档描述的整数承载容量。
 ///
-/// Widened to `u128` for the intermediate products and saturated to `u64::MAX`;
-/// never panics and never wraps.
+/// 中间乘积加宽到 `u128`，并饱和到 `u64::MAX`；
+/// 绝不 panic，也绝不回绕。
 fn carrying_capacity(
     celestial: &CelestialSystem,
     geology: &Geology,
@@ -394,8 +372,8 @@ fn carrying_capacity(
     let richness = richness_bp(biosphere.species_count);
     let sapient = sapient_bp(biosphere.sapient_species.len());
 
-    // Every factor is a non-negative bounded integer, so `as u128` cannot lose a
-    // sign and the products below cannot overflow 128 bits.
+    // 每个因子都是非负有界整数，所以 `as u128` 不会丢失符号，
+    // 下面的乘积也不会溢出 128 位。
     let mut capacity = u128::from(BASE_CARRYING_CAPACITY);
     capacity = capacity * (habitability as u128) / 1_000;
     capacity = capacity * (richness as u128) / 10_000;
@@ -405,8 +383,8 @@ fn carrying_capacity(
     Ok(capacity.max(MIN_SOCIETY_POPULATION))
 }
 
-/// Habitability in basis points (`0..=1_000`): the weighted mean of climate,
-/// forest, water and ice, minus the volcanism penalty.
+/// 以万分点表示的宜居度（`0..=1_000`）：气候、森林、水与冰的加权平均值，
+/// 减去火山惩罚。
 fn habitability_bp(
     celestial: &CelestialSystem,
     geology: &Geology,
@@ -426,16 +404,16 @@ fn habitability_bp(
     let ice_bp =
         1_000 - i64::from(content.archetype.climate_bias.ice_cover_bp.clamp(0, 10_000) / 10);
 
-    // Weights sum to 100, so the result stays inside 0..=1_000.
+    // 权重之和为 100，所以结果保持在 0..=1_000 之内。
     let weighted = climate_bp * 40 + forest_bp * 30 + water_bp * 20 + ice_bp * 10;
     let penalty = volcanism_penalty_bp(geology);
     Ok((weighted / 100 - penalty).max(0))
 }
 
-/// Mean habitability weight over the climate zones.
+/// 气候区上的平均宜居权重。
 ///
-/// An empty zone list is not reachable from L3, but yields `0` rather than a
-/// division by zero: a planet with no climate cannot feed anyone.
+/// 空的区列表从 L3 不可达，但会返回 `0` 而不是
+/// 除零：没有气候的行星养不活任何人。
 fn climate_term_bp(climate: &Climate) -> i64 {
     let Some(zone_count) = i64::try_from(climate.zones.len()).ok().filter(|n| *n > 0) else {
         return 0;
@@ -448,11 +426,11 @@ fn climate_term_bp(climate: &Climate) -> i64 {
     total / zone_count
 }
 
-/// The hydrosphere term: `300 + min(water_bp, 7_000) * 7 / 100`, i.e. `300..=790`.
+/// 水圈项：`300 + min(water_bp, 7_000) * 7 / 100`，即 `300..=790`。
 ///
-/// `water_coverage` is a Q20 fraction in `[0, 1]`; it is converted to basis points
-/// with integer arithmetic only. The cap at 70 % is deliberate: beyond that a
-/// world is mostly ocean, and ocean is not farmland.
+/// `water_coverage` 是 `[0, 1]` 内的 Q20 小数；只用整数运算
+/// 换算成万分点。70% 的上限是刻意的：超过它，
+/// 世界就主要是海洋，而海洋不是农田。
 fn water_term_bp(celestial: &CelestialSystem) -> Result<i64, GenError> {
     let planet = celestial.primary_planet().ok_or(GenError::Invariant {
         layer: Layer::Civilization,
@@ -464,21 +442,21 @@ fn water_term_bp(celestial: &CelestialSystem) -> Result<i64, GenError> {
     Ok(300 + water_bp.min(7_000) * 7 / 100)
 }
 
-/// A small habitability penalty for volcanism: `volcanism_index / 20`, i.e. at
-/// most 50 bp. Lava fields and ash falls are real, but not decisive.
+/// 火山活动带来的小宜居惩罚：`volcanism_index / 20`，即
+/// 最多 50 bp。熔岩原与火山灰确实存在，但并非决定性。
 fn volcanism_penalty_bp(geology: &Geology) -> i64 {
     let raw = geology.volcanism_index().raw().max(0);
     let volcanism_bp = i128::from(raw) * 1_000 / i128::from(Fixed::ONE.raw());
     i64::try_from((volcanism_bp / 20).max(0)).unwrap_or(i64::MAX)
 }
 
-/// Food-web richness in basis points: `5_000 + 1_000 * min(species_count, 20)`.
+/// 以万分点表示的食物网丰富度：`5_000 + 1_000 * min(species_count, 20)`。
 fn richness_bp(species_count: u32) -> i64 {
     5_000 + 1_000 * i64::from(species_count.min(20))
 }
 
-/// Sapient-species multiplier in thousandths: the first species is `1_000`, and
-/// each additional one adds `500`, capped at six extra species.
+/// 智慧种乘数，以千分点表示：第一个种为 `1_000`，
+/// 每多一个加 `500`，最多额外六个种。
 fn sapient_bp(sapient_species_count: usize) -> i64 {
     let extra = u32::try_from(sapient_species_count.saturating_sub(1))
         .unwrap_or(u32::MAX)
@@ -486,13 +464,12 @@ fn sapient_bp(sapient_species_count: usize) -> i64 {
     1_000 + 500 * i64::from(extra)
 }
 
-/// Resolves the society's name, honouring the recipe override first.
+/// 解析社会名称，优先遵从 recipe 覆盖。
 ///
-/// Precedence and normalisation are documented in section 5 of the module docs: a
-/// non-blank `recipe.civilization_name` wins and is trimmed; anything else falls
-/// back to the naming resolver on the frozen `Settlement #1` /
-/// [`Purpose::Settlement`] / `draw_index 0` allocation from [`crate::layers`]'s
-/// table. The override path draws nothing, so it cannot shift another stream.
+/// 优先级与规范化见模块文档第 5 节：非空的 `recipe.civilization_name` 优先
+/// 且会被去空白；否则回退到命名解析器，使用 [`crate::layers`] 的分配表中冻结的
+/// `Settlement #1` / [`Purpose::Settlement`] / `draw_index 0` 分配。
+/// 覆盖路径不抽取任何随机数，所以不会移动其它流。
 fn society_name(
     recipe: &ResolvedRecipe,
     content: &ResolvedContent<'_>,
@@ -527,8 +504,7 @@ fn society_name(
         .map_err(|error| GenError::from(error).in_layer(Layer::Civilization))
 }
 
-/// The single `Settlement` entity L5 owns, per [`crate::layers`]'s allocation
-/// table.
+/// L5 拥有的唯一 `Settlement` 实体，依 [`crate::layers`] 的分配表。
 fn settlement_entity() -> EntityId {
     EntityId::from_parts(EntityKind::Settlement, 1).expect("counter 1 is a valid EntityId counter")
 }

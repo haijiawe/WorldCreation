@@ -1,21 +1,21 @@
-//! Trade: whether a route is the difference between a hungry frontier and a dead one.
+//! 贸易：一条路线是否就是饥饿边疆与死亡边疆之间的差别。
 //!
-//! [`crate::systems::trade_system`] moves grain between markets, one route at a time, and burns
-//! part of every cargo in transit. Its unit tests pin the arithmetic of a single run. This file
+//! [`crate::systems::trade_system`] 一次一条路线地在市场之间搬运谷物，并烧掉
+//! 每批货物在途中的一部分。它的单元测试钉住单次运行的算术。本文件
 //! pins the thing the slice is *for*, at the scale of a small world and a few hundred ticks:
-//! a crowd standing on ground that cannot feed it dies without trade and lives with it.
+//! 一群站在无法养活自己的土地上的人，没有贸易就会死，有贸易就活。
 //!
-//! The two arms differ by exactly one system. Everything else — the needs that raise hunger, the
-//! resource system that grows standing crop, agriculture that fills the farm's granary, the
-//! consumption system that spends it, and the market that settles the flows — is identical, so a
-//! difference in survivors can only come from the route.
+//! 两个分支恰好相差一个系统。其余一切——抬高饥饿的需求、
+//! 长出立作物的资源系统、填满农场粮仓的农业、
+//! 花掉它的消费系统，以及结算这些流的市场——都相同，所以
+//! 生还者的差异只可能来自路线。
 //!
 //! ```text
 //! arm A: Needs, Resource, Agriculture, Consumption, Market
 //! arm B: the same five, plus Trade
 //! ```
 //!
-//! Migration is deliberately absent from both arms: a being that can walk to the farm never needs
+//! 两个分支都故意没有迁移：一个能走到农场的 being 从不需要
 //! a trade route, and `tests/cognition.rs` already pins that escape hatch. The point here is the
 //! location that has *no* way out.
 
@@ -30,10 +30,12 @@ use world_sim::systems::{
     trade_system::EVENT_KIND_TRADE_CLEARING,
 };
 
-/// How many ticks the two arms run.
-const TICKS: u64 = 240;
+/// 两个分支运行多少个 tick。
+// R9 第二阶段：饥饿从 50 基点/tick 收到 5，所以要把同样的 12,000 基点饿死过程跑完，
+// 时长跟着放大十倍。测的仍然是同一件事——荒地上的人会饿死、有商路的人不会。
+const TICKS: u64 = 4_800;
 
-/// How many beings stand on the barren site.
+/// 多少个 being 站在贫瘠站点上。
 const CROWD: u32 = 40;
 
 fn entity(kind: EntityKind, counter: u128) -> EntityId {
@@ -44,22 +46,23 @@ fn region() -> EntityId {
     entity(EntityKind::Region, 1)
 }
 
-/// The granary: fertile ground.
+/// 粮仓：肥沃的土地。
 fn farm() -> EntityId {
     entity(EntityKind::Location, 1)
 }
 
-/// The frontier: ground that grows a little and not nearly enough.
+/// 边疆：只长一点点、远远不够的土地。
 fn frontier() -> EntityId {
     entity(EntityKind::Location, 2)
 }
 
-/// A two-location world. The farm has a stocked market; the frontier has a market of its own
+/// 一个两地点世界。农场有一个有存货的市场；边疆有它自己的市场
 /// (a thin harvest creates it) and nothing else.
 fn world() -> WorldState {
     let mut state = WorldState::default();
     state.meta.world_seed = 1;
     state.physical = Physical {
+        celestial: Default::default(),
         primary_planet: None,
         regions: BTreeMap::from([(
             region(),
@@ -90,17 +93,20 @@ fn world() -> WorldState {
                     id: frontier(),
                     region: region(),
                     name: "frontier".to_owned(),
-                    // Enough ground to bring a market into being, far too little to live on.
+                    // 真正的不毛之地：没有存量、没有容量、没有再生。R9 第二阶段把饥饿
+                    // 收到 5 基点/tick 之后，旧值 16 公斤容量（每 12 tick 收 4 公斤）本身
+                    // 就够养活五个人的涓流，于是「荒地上活不下来」这条前提不再成立。
                     food_stock: Grams::ZERO,
-                    food_capacity: Grams::new(16),
+                    food_capacity: Grams::ZERO,
                     regen_per_tick: Grams::ZERO,
                 },
             ),
         ]),
+        cities: std::collections::BTreeMap::new(),
     };
-    // A granary the farm can draw on from the first tick. The frontier deliberately has no
-    // market yet: agriculture opens one on its first harvest, which is exactly the situation
-    // the census measured on the ice caps and the tundra.
+    // 农场从第一个 tick 起就能支取的粮仓。边疆故意没有
+    // 市场：农业在第一次收获时开一个，而这正是
+    // 普查在冰盖和苔原上测到的那种情形。
     let mut market = Market::new(farm());
     market.goods.insert(
         GoodId::GRAIN,
@@ -113,7 +119,7 @@ fn world() -> WorldState {
     state
 }
 
-/// Adds `count` hungry beings standing on `location`.
+/// 在 `location` 上添加 `count` 个饥饿的 being。
 fn with_crowd(mut state: WorldState, count: u32, location: EntityId) -> WorldState {
     for counter in 1..=u128::from(count) {
         let id = entity(EntityKind::Being, counter);
@@ -132,7 +138,7 @@ fn with_crowd(mut state: WorldState, count: u32, location: EntityId) -> WorldSta
     state
 }
 
-/// The five systems that make up the control arm.
+/// 组成对照组的那五个系统。
 fn control_registry() -> SystemRegistry {
     SystemRegistry::new(vec![
         Box::new(NeedsSystem::new()),
@@ -144,7 +150,7 @@ fn control_registry() -> SystemRegistry {
     .expect("the control set is a valid registry")
 }
 
-/// The same five systems plus the trade slice, which is the only difference between the arms.
+/// 同样的五个系统加上贸易切片，这是两个分支之间唯一的差别。
 fn trading_registry() -> SystemRegistry {
     SystemRegistry::new(vec![
         Box::new(NeedsSystem::new()),
@@ -157,7 +163,7 @@ fn trading_registry() -> SystemRegistry {
     .expect("the trading set is a valid registry")
 }
 
-/// What one arm measured.
+/// 一个分支测到了什么。
 struct Arm {
     alive: u32,
     deaths_by_location: BTreeMap<String, u32>,
@@ -165,7 +171,7 @@ struct Arm {
     shipped: i64,
 }
 
-/// Runs one arm for [`TICKS`] ticks.
+/// 把一个分支运行 [`TICKS`] 个 tick。
 fn run(registry: &SystemRegistry) -> Arm {
     let mut state = with_crowd(world(), CROWD, frontier());
     let mut shipped = 0_i64;
@@ -219,8 +225,8 @@ fn a_trade_route_keeps_a_crowd_on_barren_ground_alive() {
 
     // Measured on this fixture: control `alive=1 deaths={"frontier": 39} shipped=0 grain=0`,
     // trading `alive=40 deaths={} shipped=1772 grain=599`. The assertions below pin the shape of
-    // that result rather than its exact integers, so that a change to a tuning constant shows up
-    // as a message rather than as a mystery.
+    // 那个结果而不是它的确切整数，这样调参常数的改变会显现
+    // 为一条消息，而不是一个谜团。
     assert_eq!(
         control.shipped, 0,
         "the control arm has no route and must not move a gram"
@@ -237,8 +243,10 @@ fn a_trade_route_keeps_a_crowd_on_barren_ground_alive() {
     );
     assert!(
         control.alive * 10 <= CROWD,
-        "without a route nearly the whole crowd must die, {} of {CROWD} survived",
-        control.alive
+        "without a route nearly the whole crowd must die, {} of {CROWD} survived (deaths {:?}, grain at frontier {})",
+        control.alive,
+        control.deaths_by_location,
+        control.grain_at_frontier
     );
     assert!(
         trading.alive > control.alive,
@@ -265,8 +273,8 @@ fn a_trade_route_keeps_a_crowd_on_barren_ground_alive() {
 
 #[test]
 fn trade_is_the_only_difference_between_the_arms() {
-    // Same world, same seed, same tick count: the arms differ by one system. Running the same
-    // arm twice must therefore give the same numbers, or the comparison above would be noise.
+    // 同样的世界、同样的种子、同样的 tick 数：两个分支只差一个系统。因此把同一个
+    // 分支跑两次必须给出同样的数字，否则上面的比较就是噪声。
     let first = run(&trading_registry());
     let second = run(&trading_registry());
     assert_eq!(first.alive, second.alive, "the trading arm must repeat");
@@ -291,8 +299,8 @@ fn the_frontier_is_stocked_by_the_route() {
         "grain must actually arrive at the frontier, got {}",
         trading.grain_at_frontier
     );
-    // The clock of the run is a plain tick count, so this also pins that the arm consumed the
-    // ticks it says it did.
+    // 这次运行的时钟是纯 tick 计数，所以这也钉住了该分支消耗了
+    // 它声称消耗的那些 tick。
     let mut state = with_crowd(world(), CROWD, frontier());
     let registry = trading_registry();
     for _ in 0..TICKS {

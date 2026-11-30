@@ -1,53 +1,53 @@
-//! Trade: carries grain from markets that have too much to markets that have too little.
+//! 贸易：把谷物从粮食过多的市场运往粮食过少的市场。
 //!
-//! # What this system is, and what it is not
+//! # 本系统是什么，以及不是什么
 //!
-//! This is a **deterministic cost model of inter-region trade, not a road network**. The
-//! world state has no coordinates, no adjacency edges and no route entities (the same gap
-//! [`crate::systems::movement_system`] documents for local movement), so "how far is A from
-//! B" cannot be read off a graph. What this system does instead:
+//! 这是**跨区域贸易的确定性成本模型，而不是道路网络**。
+//! 世界状态没有坐标、没有邻接边、也没有路线实体（
+//! [`crate::systems::movement_system`] 为本地移动所记录的正是同一缺口），因此「A 离 B 多远」
+//! 无法从图里读出。本系统改为这样做：
 //!
-//! * every market has a target stock ([`economy::GoodSpec::target_stock`] for the good);
-//!   a market above it has a **surplus**, one below it has a **demand**;
-//! * every ordered pair `(surplus, demand)` is a candidate route; its **hop count** is one
-//!   within a region and grows with the Manhattan distance between the two regions' grid
-//!   points across regions, capped at [`MAX_HOPS`]. The hop count is a *pseudo-metric*: it
-//!   orders trades by
-//!   cheapness, it does not claim two same-hop routes are the same road;
-//! * shipping costs are **real**: a fraction of the cargo is burned in transit
-//!   ([`LOSS_PER_HOP_BP`] per hop) and the commerce guild takes a **levy** on the shipped
+//! * 每个市场都有一个目标库存（该商品的 [`economy::GoodSpec::target_stock`]）；
+//!   高于它的市场有**盈余**，低于它的市场有**需求**；
+//! * 每个有序对 `(surplus, demand)` 都是候选路线；其**跳数**在区域内部为一，
+//!   跨区域时则随两个区域的网格
+//!   点之间的曼哈顿距离增长，并以上限 [`MAX_HOPS`] 封顶。跳数是*伪度量*：它
+//!   按便宜程度给贸易排序，
+//!   并不声称两条同跳数的路线是同一条路；
+//! * 运输成本是**真实的**：一部分货物在途中烧掉
+//!   （每跳 [`LOSS_PER_HOP_BP`]），而商会对接运的
 //!   value ([`LEVY_PER_HOP_BP`] per hop) which lands in `Polity.treasury`;
-//! * each route moves at most [`MAX_SHIPMENT_PER_ROUTE`] grams per run. Transport takes time
-//!   in the sense that throughput is bounded; goods are not held "in transit" between two
-//!   ticks because no such state exists. That cap is measured rather than assumed — it
-//!   truncates about one shipment in five, yet the supply side, not the cap, is what limits a
-//!   run (see its calibration note).
+//! * 每条路线每次运行至多移动 [`MAX_SHIPMENT_PER_ROUTE`] 克。运输在
+//!   吞吐量有界这个意义上花费时间；货物不会在两个
+//!   tick 之间「在途中」停留，因为不存在这样的状态。该上限是实测而非假定 —— 它
+//!   截断了约五分之一的装运，但限制一次运行的还是供给侧，
+//!   而不是上限（见其校准说明）。
 //!
-//! The gap this closes is the one JOB-0007/0008 measured: rich regions pile up grain while
-//! cold regions with no yield starve, because nothing ever moved food between markets.
+//! 本系统弥合的缺口正是 JOB-0007/0008 所测到的：富庶区域堆积谷物，而
+//! 没有产出的寒冷区域挨饿，因为从未有任何东西在市场之间调动食物。
 //!
-//! # Demand exists before a market does (JOB-0047)
+//! # 需求先于市场存在（JOB-0047）
 //!
-//! The first version of this system only knew about **markets**, and a market is created by
-//! agriculture on a location's first harvest ([`crate::systems::agriculture_system`]). A place
-//! whose climate yields nothing therefore never gets a market, so it could never be a
-//! destination — which is precisely the ice cap and the tundra the census measured: the two
-//! locations of `ice_cap` died identically in both arms because trade could not see them.
+//! 本系统的第一版只知道**市场**，而市场由
+//! 农业在某个地点首次收获时创建（[`crate::systems::agriculture_system`]）。一个
+//! 气候毫无产出的地方因此永远不会得到市场，也就永远不能成为
+//! 目的地 —— 这正是人口普查测到的冰盖与苔原：
+//! `ice_cap` 的两个地点在两组里以相同方式死亡，因为贸易看不到它们。
 //!
-//! Hunger does not depend on a granary existing. So demand is now read from **people**:
-//! every location holding at least one living being is a demand site whether or not it has a
-//! ledger, and the ledger it lacks is the empty one. Supply still comes only from markets,
-//! because grain that was never harvested cannot be shipped. The asymmetry is the point: a
-//! living being is a claim on food, and a claim does not need a warehouse behind it.
+//! 饥饿并不取决于是否存在粮仓。因此需求现在读取**人**：
+//! 任何至少有一个存活 being 的地点都是需求点，无论它是否有
+//! 账本，而它缺少的账本就是空账。供给仍然只来自市场，
+//! 因为从未收获的谷物无法装运。这种不对称正是要点：一个
+//! 存活的 being 就是对食物的索取，而索取不需要背后有仓库。
 //!
-//! The write that fills such a site creates the market and the ledger
-//! ([`crate::applier::apply`] does it through `ledger_mut`), so a barren place that trade feeds
-//! starts keeping books from that tick on.
+//! 填补这样一个地点的写入会创建市场和账本
+//! （[`crate::applier::apply`] 通过 `ledger_mut` 完成），因此被贸易喂养的荒地
+//! 从那个 tick 起开始记账。
 //!
-//! # Ledger discipline
+//! # 账本纪律
 //!
-//! A shipment leaves the origin's books as **consumed** and lands on the destination's books
-//! as **produced**:
+//! 一次装运以**已消费**名义离开原产地的账，并以
+//! 以**已生产**名义落到目的地的账上：
 //!
 //! ```text
 //! origin.stock      -= shipped
@@ -57,23 +57,23 @@
 //! burned            == shipped - delivered > 0
 //! ```
 //!
-//! which keeps `Σ stock + burned` constant for the trade step alone and lets the market
-//! system tax the traded volume on the next tick like any other consumption. Trade never
-//! touches `Location.food_stock` (the physical forage pool): only the market ledger moves.
+//! 这使仅就贸易这一步而言 `Σ stock + burned` 保持恒定，并让市场
+//! 系统在下一 tick 像对待任何其他消费一样对交易量征税。贸易从不
+//! 触碰 `Location.food_stock`（物理觅食池）：只有市场账本移动。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! Every collection is a [`BTreeMap`] or a `Vec` sorted on a total order, every quantity is
-//! an integer ([`Grams`], [`Money`], `i128` for the intermediate value product), and no
-//! random stream is drawn. Two runs of the same seed ship the same grams to the same
+//! 每个集合都是 [`BTreeMap`] 或按全序排序的 `Vec`，每个数量都是
+//! 整数（[`Grams`]、[`Money`]、中间值乘积用 `i128`），且不抽取任何
+//! 随机流。同一种子的两次运行把相同的克数运到相同的
 //! places.
 //!
-//! # One event per run, not one per route
+//! # 每次运行一条事件，而不是每条路线一条
 //!
-//! A per-route event would append hundreds of events per tick and grow the narrative log
-//! without bound. A run that shipped anything appends exactly one
-//! [`EVENT_KIND_TRADE_CLEARING`] event carrying the run's totals (shipped, delivered,
-//! burned, levy), which is what a projection or a census harness reads back.
+//! 按路线记录事件会在每 tick 追加数百条事件，让叙事日志
+//! 无界增长。一次运出了东西的运行只追加一条
+//! [`EVENT_KIND_TRADE_CLEARING`] 事件，携带该次运行的总计（shipped、delivered、
+//! burned、levy），这正是投影或人口普查工具读回的内容。
 
 use std::collections::BTreeMap;
 
@@ -88,93 +88,93 @@ use crate::rules::WorldRules;
 use crate::state::{GoodId, GoodLedger, WorldState};
 use crate::system::{System, SystemContext};
 
-/// Identifier of the trade system: `17`, the first id after the sixteen-system registry.
+/// 贸易系统的标识符：`17`，十六系统注册表之后的第一个 id。
 pub const SYSTEM_ID: SystemId = SystemId::new(17);
 
-/// The only good this slice trades.
+/// 本切片唯一交易的商品。
 ///
-/// Grain is the survival good: it is what the cold regions cannot grow and what the birth
-/// and consumption systems spend. Meals are milled locally by
-/// [`crate::systems::production_system`], so moving grain moves the whole food chain.
+/// 谷物是生存商品：它是寒冷区域无法种植、而出生
+/// 与消费系统所消耗的东西。膳食由本地研磨，
+/// 经 [`crate::systems::production_system`]，因此调动谷物就调动了整条食物链。
 pub const GOOD: GoodId = GoodId::GRAIN;
 
-/// Trade clears every tick, like the market it works on.
+/// 贸易每个 tick 结算一次，与它所服务的市场一样。
 pub const CADENCE: Cadence = Cadence::EVERY_TICK;
 
-/// The most one route may move in one run.
+/// 一条路线在一次运行中至多可移动的量。
 ///
-/// This is the throughput of the transport layer: without it a single tick could strip a
-/// region bare and hand every gram to its neighbour, which would make the cost model
-/// meaningless (and the market prices it sees meaningless too).
+/// 这是运输层的吞吐量：没有它，单个 tick 就能剥光一个
+/// 区域并把每一克交给邻居，这会让成本模型
+/// 失去意义（也会让它看到的市场价格失去意义）。
 ///
-/// # Calibration: it binds, but it is not the bottleneck
+/// # 校准：它确实生效，但不是瓶颈
 ///
-/// The number is measured, not chosen for its roundness. On the JOB-0047 census entry point
-/// (seed 1, 1 000 beings, 1 000 ticks, `realistic_earth`, `--spawn even --trade on
-/// --movement on --forage on`), one instrumented run of `allocate` shows trade shipping at all
-/// on only **81 of 1 000 ticks**, and those 81 runs making **1 042 shipments, of which 197
-/// (18.9 %) left at exactly 120 g** — truncation on 80 of the 81 shipping ticks. So the cap is
-/// not decorative: it cuts nearly one shipment in five. The census cannot see this on its own,
-/// because a [`EVENT_KIND_TRADE_CLEARING`] payload carries the run's totals
-/// (`shipped, delivered, burned, levy`) and never a per-route size; the instrumented run summed
-/// to 52 036 g shipped, byte-for-byte the `transport.shipped` those events report.
+/// 这个数字是实测的，不是挑了个整数。在 JOB-0047 的人口普查入口
+/// （seed 1、1 000 个 being、1 000 tick、`realistic_earth`、`--spawn even --trade on
+/// --movement on --forage on`）上，一次带探针的 `allocate` 运行显示贸易只在
+/// 仅在**1 000 个 tick 中的 81 个**上有任何装运，而这 81 次运行共**1 042 次装运，其中 197
+/// 次（18.9 %）恰好以 120 g 出发** —— 81 个有装运的 tick 中有 80 个发生截断。所以该上限
+/// 并非装饰：它砍掉了近五分之一的装运。人口普查自身看不到这一点，
+/// 因为 [`EVENT_KIND_TRADE_CLEARING`] 的 payload 携带的是该次运行的总计
+/// （`shipped, delivered, burned, levy`），从不含单条路线的规模；带探针的运行合计
+/// 运出 52 036 g，与那些事件报告的 `transport.shipped` 逐字节相同。
 ///
-/// What the cap is *not* is the binding constraint on the food economy. On **all 81** shipping
-/// ticks the grams that left their origins equalled the total surplus above target *exactly*:
-/// zero grams were left behind, in every tick. The split always found a taker, because
-/// **10–13** demand sites wanted 1 719–6 896 g between them (median 1 734 g) against **1–4**
-/// surplus markets holding 107–660 g in total (median 660 g, and never more than 260 g in one
-/// market) — demand outran supply by a median **2.6×**. A surplus therefore always leaves in
-/// full, as `120 + 120 + 20` over three routes rather than as one 260 g shipment: the cap picks
-/// the split, never the amount. Sweeping it confirms that. 962 alive / 9 births / 47 deaths come
-/// back at 120 g, at 240 g and at 480 g alike, and 480 g reproduces the uncapped (`100 000` g)
-/// state hash exactly, while total shipped *falls* slightly as the cap rises
-/// (52 036 → 51 878 g) and delivered falls with it (46 079 → 45 919 g). A route runs out of
-/// *origin* long before it runs out of cap, which is why widening the cap feeds nobody. The real
-/// ceiling is agriculture: trade ships on 8 % of ticks at all, because on the other 92 % no
-/// market in the world is above its 600 g target stock.
+/// 该上限*不是*什么：它不是食物经济上的刚性约束。在**全部 81** 个有装运的
+/// tick 上，离开原产地的克数*恰好*等于高出目标的总盈余：
+/// 每个 tick 都没有留下任何克。分割总能找到接手方，因为
+/// 有 **10–13** 个需求点合计想要 1 719–6 896 g（中位数 1 734 g），而只有 **1–4**
+/// 个盈余市场合计持有 107–660 g（中位数 660 g，且单个市场从不超过 260 g）
+/// —— 需求以中位 **2.6 倍**超出供给。因此盈余总是整车离开，
+/// 表现为三条路线上的 `120 + 120 + 20`，而不是一次 260 g 的装运：上限决定
+/// 怎么分，从不决定分多少。扫描该上限即可确认。962 存活 / 9 出生 / 47 死亡
+/// 在 120 g、240 g 和 480 g 下都一样地返回，而 480 g 复现出未封顶（`100 000` g）的
+/// 状态哈希，同时总运出量随上限升高反而*略微下降*
+/// （52 036 → 51 878 g），送达量也随之下降（46 079 → 45 919 g）。一条路线在
+/// 在*原产地*耗尽之前很久就已耗尽上限，这就是为何放宽上限喂不饱任何人。真正的
+/// 天花板是农业：贸易总共只在 8 % 的 tick 上有装运，因为其余 92 % 的 tick 里
+/// 世界上没有任何市场高于其 600 g 目标库存。
 ///
-/// So the value stays 120 g. The criterion is the census: a different cap would be better only
-/// if it fed one more being, delivered more grams, or burned fewer. Over
-/// `{120, 240, 480, 100 000}` g it does none of the three, and the smallest of those already
-/// wastes the least. Both halves of that argument are pinned by
+/// 因此该值保留 120 g。判据是人口普查：只有
+/// 在能多喂饱一个 being、多送达一些克数、或烧掉更少的条件下，其他上限才更好。在
+/// `{120, 240, 480, 100 000}` g 上它三者皆未做到，而其中最小的那个已经
+/// 浪费最少。该论证的两半都由测试钉住。
 /// `the_cap_truncates_a_shipment_and_supply_binds_below_it`.
 pub const MAX_SHIPMENT_PER_ROUTE: Grams = Grams::new(120);
 
-/// Cargo lost per hop, in basis points of the shipped weight.
+/// 每跳损失的货物，以装运重量的基点表示。
 ///
-/// Four percent per hop: cheap enough that moving food across two regions still pays, dear
-/// enough that a surplus region cannot feed the whole world from one side of it.
+/// 每跳 4%：便宜到跨两个区域运粮仍划算，又贵到
+/// 让一个盈余区域无法从它的一侧喂养整个世界。
 pub const LOSS_PER_HOP_BP: i64 = 400;
 
-/// Commerce-guild levy per hop, in basis points of the shipped value.
+/// 商会的每跳征税，以装运价值的基点表示。
 ///
-/// Two percent per hop, charged on `shipped × origin price` and paid into
-/// `Polity.treasury`. This is the **only** money-creation channel in this slice, so it is
-/// bounded by construction: see [`levy_for`] and the inflation-boundary test.
+/// 每跳 2%，按 `shipped × origin price` 收取并缴入
+/// `Polity.treasury`。这是本切片中**唯一**的货币创造渠道，因此它
+/// 在构造上有界：参见 [`levy_for`] 与通胀边界测试。
 pub const LEVY_PER_HOP_BP: i64 = 200;
 
-/// The largest hop count a route can have.
+/// 一条路线所能拥有的最大跳数。
 ///
-/// One for a route inside one region, plus up to [`MAX_EXTRA_HOPS`] for the distance between
-/// two region ids.
+/// 区域内部路线为一跳，另加 [`MAX_EXTRA_HOPS`]，用于两者之间
+/// 两个区域 id 的距离。
 pub const MAX_HOPS: u32 = 4;
 
-/// Extra hops a cross-region route may accrue from the distance between the two region ids.
+/// 跨区域路线可因两个区域 id 之间的距离而增加的额外跳数。
 pub const MAX_EXTRA_HOPS: u32 = 3;
 
-/// The event kind a run that shipped anything is recorded under.
+/// 一次运出了东西的运行所记录的事件 kind。
 pub const EVENT_KIND_TRADE_CLEARING: &str = "trade.clearing";
 
-/// The size of the clearing event payload in bytes:
+/// 结算事件 payload 的字节大小：
 /// `shipped(8) delivered(8) burned(8) levy(8)`.
 pub const CLEARING_PAYLOAD_LEN: usize = 32;
 
-/// Static description of the trade system.
+/// 贸易系统的静态描述。
 ///
-/// It reads the physical world for the region of each market (the route pseudo-metric) and
-/// the economy for the ledgers and prices it moves; it writes the economy (the moved grain)
-/// and the polity (the guild levy).
+/// 它从物理世界读取每个市场所属的区域（路线伪度量），
+/// 从经济读取它所移动的账本与价格；它写入经济（移动的谷物）
+/// 与政体（商会征税）。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -185,30 +185,30 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// Moves grain from surplus markets to deficit markets.
+/// 把谷物从盈余市场移往赤字市场。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TradeSystem;
 
 impl TradeSystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
     }
 }
 
-/// One shipment this run intends to make.
+/// 本次运行打算进行的一次装运。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Shipment {
-    /// The market the cargo leaves.
+    /// 货物离开的市场。
     origin: EntityId,
-    /// The market the cargo arrives at.
+    /// 货物抵达的市场。
     destination: EntityId,
-    /// Hops the route costs.
+    /// 路线花费的跳数。
     hops: u32,
-    /// Grams that leave the origin.
+    /// 离开原产地的克数。
     shipped: Grams,
-    /// Grams that arrive at the destination (`shipped` minus the burned fraction).
+    /// 抵达目的地的克数（`shipped` 减去烧掉的比例）。
     delivered: Grams,
 }
 
@@ -226,9 +226,9 @@ impl System for TradeSystem {
             return Ok(());
         }
         let ledgers = market_ledgers(state);
-        // Supply is what markets hold; demand is whatever has people on it. The two maps differ
-        // by exactly the places that never harvested anything, which is the gap this system used
-        // to fall into.
+        // 供给是市场所持有的；需求则是一切有人的地方。两张映射的差异
+        // 恰好是那些从未收获过任何东西的地点，这正是本系统过去
+        // 落入的缺口。
         let demand_sites = demand_sites(state);
         let target = target_stock(state);
 
@@ -252,8 +252,8 @@ impl System for TradeSystem {
             return Ok(());
         }
 
-        // Candidate routes, ordered by (hops, origin id, destination id): the cheapest road
-        // first, ties broken on entity id so the order is a total order and not a hash order.
+        // 候选路线，按 (hops, origin id, destination id) 排序：最便宜的路
+        // 在前，同序时按实体 id 打破，使排序成为全序而非哈希序。
         let mut routes: Vec<(u32, EntityId, EntityId)> = Vec::new();
         for origin in surplus.keys() {
             for destination in demand.keys() {
@@ -289,8 +289,8 @@ impl System for TradeSystem {
         }
 
         for (location, movement) in delta {
-            // A destination that had no ledger — a barren place with people on it — starts from
-            // the empty ledger. Its stock cannot go negative either way: an arrival only adds.
+            // 一个原本没有账本的目的地 —— 有人的荒地 —— 从
+            // 空账本起步。它的库存无论怎样都不会为负：到货只会增加。
             let ledger = ledgers.get(&location).copied().unwrap_or_default();
             let stock = Grams::new(ledger.stock.get() + movement.stock);
             if stock.get() < 0 {
@@ -417,39 +417,39 @@ impl System for TradeSystem {
     }
 }
 
-/// The cumulative effect of all shipments on one market, in grams.
+/// 所有装运对一个市场的累计效果，以克表示。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct StockDelta {
-    /// Change applied to the ledger's `stock` field.
+    /// 施加到账本 `stock` 字段的变化。
     stock: i64,
-    /// Change applied to `produced_last` (arrivals).
+    /// 施加到 `produced_last`（到货）的变化。
     produced: i64,
-    /// Change applied to `consumed_last` (departures).
+    /// 施加到 `consumed_last`（离货）的变化。
     consumed: i64,
 }
 
 impl StockDelta {
-    /// Cargo left this market: stock falls, consumption rises.
+    /// 货物离开本市场：库存下降、消费上升。
     fn ship_out(&mut self, grams: i64) {
         self.stock -= grams;
         self.consumed += grams;
     }
 
-    /// Cargo arrived at this market: stock rises, production rises.
+    /// 货物抵达本市场：库存上升、生产上升。
     fn receive(&mut self, grams: i64) {
         self.stock += grams;
         self.produced += grams;
     }
 }
 
-/// Totals of one run, both for the clearing event and for the tests.
+/// 一次运行的总计，既供结算事件使用，也供测试使用。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Clearing {
-    /// Grams that left their origin.
+    /// 离开原产地的克数。
     shipped: i64,
-    /// Grams that arrived at a destination.
+    /// 抵达目的地的克数。
     delivered: i64,
-    /// Money the guild levied.
+    /// 商会征收的金钱。
     levy: Money,
 }
 
@@ -464,12 +464,12 @@ impl Default for Clearing {
 }
 
 impl Clearing {
-    /// Grams burned in transit: what left minus what arrived.
+    /// 途中烧掉的克数：离开的减去抵达的。
     fn burned(&self) -> i64 {
         self.shipped - self.delivered
     }
 
-    /// Folds one shipment in, pricing the cargo at its origin's price.
+    /// 折入一次装运，按货物在原产地的价格计价。
     fn add(&mut self, shipment: &Shipment, price: Money, rules: &WorldRules) {
         let shipped = shipment.shipped.get();
         self.shipped += shipped;
@@ -482,7 +482,7 @@ impl Clearing {
     }
 }
 
-/// Every market's grain ledger, in market-id order.
+/// 每个市场的谷物账本，按市场 id 顺序。
 fn market_ledgers(state: &WorldState) -> BTreeMap<EntityId, GoodLedger> {
     state
         .economy
@@ -497,13 +497,13 @@ fn market_ledgers(state: &WorldState) -> BTreeMap<EntityId, GoodLedger> {
         .collect()
 }
 
-/// Every place that has a claim on grain, in location-id order.
+/// 每个对谷物有索取权的地方，按地点 id 顺序。
 ///
-/// A place with people is a demand site even when it has no market: the census's ice caps have
-/// population and no agriculture, so no ledger ever existed there and the market-only version of
-/// this system could not route to them. Locations with a ledger but nobody are included too —
-/// they are still places grain can sit, and excluding them would make the surplus map disagree
-/// with the ledger map.
+/// 有人的地方即使没有市场也是需求点：人口普查的冰盖
+/// 有人口而无农业，因此那里从未存在账本，本系统的市场专版
+/// 无法路由到它们。有账本但无人的地点也被包含 ——
+/// 它们仍是谷物可以存放的地方，排除它们会让盈余映射
+/// 与账本映射不一致。
 fn demand_sites(state: &WorldState) -> BTreeMap<EntityId, GoodLedger> {
     let mut sites = market_ledgers(state);
     for location in state.physical.locations.keys() {
@@ -514,7 +514,7 @@ fn demand_sites(state: &WorldState) -> BTreeMap<EntityId, GoodLedger> {
     sites
 }
 
-/// The stock a market wants to hold: the good's target stock, or zero if the good is unknown.
+/// 市场想要持有的库存：该商品的目标库存，商品未知时为零。
 fn target_stock(state: &WorldState) -> Grams {
     state
         .material
@@ -523,17 +523,17 @@ fn target_stock(state: &WorldState) -> Grams {
         .map_or(Grams::ZERO, |def| def.target_stock)
 }
 
-/// The hop count of the route from `origin` to `destination`, if both have a region.
+/// 从 `origin` 到 `destination` 的路线跳数（若两者都有区域）。
 ///
-/// A route inside one region costs one hop. A route between two regions costs one hop
-/// plus their Manhattan distance on the world grid, capped at [`MAX_EXTRA_HOPS`] so the
-/// levy and transit-loss bounds below keep their proofs.
+/// 区域内部路线花一跳。两个区域之间的路线花一跳，
+/// 再加上它们在世界网格上的曼哈顿距离，并以 [`MAX_EXTRA_HOPS`] 封顶，使
+/// 下面的征税与途中损失界限保住其证明。
 ///
-/// The grid is real: [`Region::x`]/[`Region::y`] are the latitude band and the inland
-/// column of the climate cell the region was generated from (JOB-0064), and no two
-/// regions share a point. What it is *not* is a road network: there is still no
-/// adjacency, no capacity and no route entity, and this function does not pretend
-/// otherwise. It measures distance as the crow flies over a coarse grid.
+/// 网格是真实的：[`Region::x`]/[`Region::y`] 是该区域所由生成的
+/// 气候单元的纬度带与内陆列（JOB-0064），且没有两个
+/// 区域共享同一点。它*不是*的东西是道路网络：仍然没有
+/// 邻接、没有容量、也没有路线实体，本函数不假装
+/// 相反。它把距离测作粗网格上的直线距离。
 fn hops_between(state: &WorldState, origin: EntityId, destination: EntityId) -> Option<u32> {
     let from = state.physical.locations.get(&origin)?.region;
     let to = state.physical.locations.get(&destination)?.region;
@@ -544,16 +544,16 @@ fn hops_between(state: &WorldState, origin: EntityId, destination: EntityId) -> 
     let destination = state.physical.regions.get(&to)?;
     let distance =
         u32::from(origin.x.abs_diff(destination.x)) + u32::from(origin.y.abs_diff(destination.y));
-    // Two regions never share a point, so the distance is at least one and a
-    // cross-region route always costs more than a local one.
+    // 两个区域从不共享同一点，因此距离至少为一，
+    // 跨区域路线总是比本地路线贵。
     // 额外跳数上限是规则（JOB-0120）。内容包可能把它配成零，clamp 的上下界反过来会 panic，
     // 所以下限自己兜一次。
     let extra = distance.clamp(1, state.rules.trade_max_extra_hops.max(1));
     Some(1 + extra)
 }
 
-/// Picks the shipments a run makes: cheapest routes first, each bounded by what the origin
-/// has left, what the destination still needs, and the per-route throughput cap.
+/// 挑选一次运行所做的装运：最便宜的路线优先，每条受原产地
+/// 剩余、目的地仍有需求以及单路线上限三者约束。
 fn allocate(
     routes: &[(u32, EntityId, EntityId)],
     surplus: &BTreeMap<EntityId, Grams>,
@@ -582,8 +582,8 @@ fn allocate(
         let shipped = Grams::new(shipped);
         let delivered = delivered_after_loss(shipped, *hops, rules);
         if delivered.get() <= 0 {
-            // Burning the whole cargo is not a trade; a route that cannot deliver anything
-            // is not worth taking, and charging for it would be a cost with no good.
+            // 烧掉全部货物不算贸易；一条什么都送达不了的路线
+            // 不值得走，为它收费会是无货之费。
             continue;
         }
         left.insert(*origin, available - shipped.get());
@@ -599,7 +599,7 @@ fn allocate(
     shipments
 }
 
-/// The cargo left after the transit loss of `hops` hops, in whole grams, rounded down.
+/// 经过 `hops` 跳的途中损失后剩下的货物，以整克向下取整。
 #[must_use]
 pub fn delivered_after_loss(shipped: Grams, hops: u32, rules: &WorldRules) -> Grams {
     let grams = shipped.get().max(0);
@@ -607,11 +607,11 @@ pub fn delivered_after_loss(shipped: Grams, hops: u32, rules: &WorldRules) -> Gr
     Grams::new((grams - loss).max(0))
 }
 
-/// Grams lost moving `shipped` grams over `hops` hops, rounded down.
+/// 把 `shipped` 克运过 `hops` 跳所损失的克数，向下取整。
 ///
-/// A non-empty shipment loses at least one gram: a route that costs nothing would make the
-/// cost model unobservable, and "free transport everywhere" is exactly the bug the
-/// mutation test for this module looks for.
+/// 非空装运至少损失一克：一条零成本的路线会让
+/// 成本模型不可观测，而「处处免费运输」正是本模块
+/// 变异测试所寻找的 bug。
 #[must_use]
 pub fn transport_loss(shipped: i64, hops: u32, rules: &WorldRules) -> i64 {
     if shipped <= 0 {
@@ -623,13 +623,13 @@ pub fn transport_loss(shipped: i64, hops: u32, rules: &WorldRules) -> i64 {
     loss.max(1).min(shipped)
 }
 
-/// The commerce guild's levy on a shipment of `shipped` grams at `price` per gram, over
-/// `hops` hops, in whole money units, rounded down.
+/// 商会就 `shipped` 克、每克 `price` 的装运所征的税，跨越
+/// `hops` 跳，以整数货币单位向下取整。
 ///
-/// This is the whole inflation story of the slice: money is created here and nowhere else,
-/// the rate is fixed in basis points, and the amount is a floor of the traded value — so the
-/// treasury can never grow faster than [`LEVY_PER_HOP_BP`] × [`MAX_HOPS`] of the value that
-/// actually moved through the market.
+/// 这就是本切片的全部通胀故事：钱只在这里创造，别处没有，
+/// 税率以基点固定，金额是交易价值的下取整 —— 因此
+/// 国库的增长速度永远不会快过 [`LEVY_PER_HOP_BP`] × [`MAX_HOPS`]，相对于
+/// 真正经市场流动的价值。
 #[must_use]
 pub fn levy_for(shipped: i64, price: Money, hops: u32, rules: &WorldRules) -> Money {
     let shipped = i128::from(shipped.max(0));
@@ -640,17 +640,17 @@ pub fn levy_for(shipped: i64, price: Money, hops: u32, rules: &WorldRules) -> Mo
     Money::new(i64::try_from(levy).unwrap_or(i64::MAX).max(0))
 }
 
-/// `value × bp / 10_000`, rounded down, in `i128` precision.
+/// `value × bp / 10_000`，向下取整，以 `i128` 精度计算。
 fn scale_bp(value: i64, bp: i64) -> i64 {
     let scaled = i128::from(value.max(0)).saturating_mul(i128::from(bp.max(0))) / 10_000;
     i64::try_from(scaled).unwrap_or(i64::MAX)
 }
 
-/// The entity the clearing event is filed against: the planet, else the first market.
+/// 结算事件所登记到的实体：行星，否则第一个市场。
 ///
-/// A clearing event is about the trade network as a whole, and an event needs *some*
-/// subject that already exists in the pre-tick state (the applier refuses dangling ones), so
-/// the planet is used when there is one and the first market otherwise.
+/// 结算事件关乎整个贸易网络，而事件需要*某个*
+/// 已存在于 tick 前状态的主体（applier 会拒绝悬空主体），因此
+/// 有行星时用行星，否则用第一个市场。
 fn clearing_subject(state: &WorldState) -> Option<EntityId> {
     state
         .physical
@@ -676,7 +676,7 @@ mod tests {
         EntityId::from_parts(kind, counter).expect("test entity id")
     }
 
-    /// One region with one location, holding `grain` grams in its market.
+    /// 一个区域带一个地点，其市场持有 `grain` 克。
     fn world(locations: &[(u128, u128, i64)]) -> WorldState {
         let mut state = WorldState::default();
         state.meta.tick = Tick::new(5);
@@ -735,7 +735,7 @@ mod tests {
         changes
     }
 
-    /// Applies the trade change set and returns the resulting state.
+    /// 应用贸易变更集并返回结果状态。
     fn applied(state: &WorldState) -> WorldState {
         let mut next = state.clone();
         let changes = run(state);
@@ -754,13 +754,13 @@ mod tests {
 
     #[test]
     fn a_place_with_people_is_a_demand_site_even_with_no_market() {
-        // The census failure in miniature: a location whose climate yields nothing never gets a
-        // ledger, because agriculture only writes one when the harvest is non-zero. Before
-        // JOB-0047 such a place could not be a destination at all.
+        // 微缩版的人口普查失败：气候毫无产出的地点永远不会得到
+        // 账本，因为农业只在收获非零时才写入。在
+        // JOB-0047 之前，这样的地方根本不能成为目的地。
         let barren = id(EntityKind::Location, 1);
         let granary = id(EntityKind::Location, 2);
         let mut state = world(&[(2, 1, 2_000)]);
-        // A second location, no market, one living being standing on it.
+        // 第二个地点，没有市场，其上站着一个存活的 being。
         let region = id(EntityKind::Region, 1);
         state.physical.locations.insert(
             barren,
@@ -786,9 +786,9 @@ mod tests {
             },
         );
 
-        // The market map does not know the barren place...
+        // 市场映射不知道那个荒地...
         assert!(!market_ledgers(&state).contains_key(&barren));
-        // ...but the demand map does, and the route reaches it.
+        // ...但需求映射知道，路线能抵达它。
         assert!(demand_sites(&state).contains_key(&barren));
         let next = applied(&state);
         let ledger = next
@@ -802,7 +802,7 @@ mod tests {
             ledger.stock.get() > 0,
             "cargo never reached a place with people and no market"
         );
-        // The granary paid for it, and the ledger identity still holds.
+        // 粮仓为此付了钱，而账本恒等式仍然成立。
         assert_eq!(stock(&next, granary), 2_000 - MAX_SHIPMENT_PER_ROUTE.get());
         assert_eq!(
             stock(&next, granary)
@@ -814,8 +814,8 @@ mod tests {
 
     #[test]
     fn a_location_with_nobody_on_it_gets_no_delivery() {
-        // The other half of the rule: an empty place is not a claim. A barren location with no
-        // living being must not attract a shipment, or trade would fill puddles nobody drinks.
+        // 规则的另一半：空地方不是索取。一个没有
+        // 存活 being 的荒芜地点绝不能吸引装运，否则贸易会填满没人喝的水洼。
         let barren = id(EntityKind::Location, 1);
         let mut state = world(&[(2, 1, 2_000)]);
         let region = id(EntityKind::Region, 1);
@@ -846,14 +846,14 @@ mod tests {
 
     #[test]
     fn the_cap_truncates_a_shipment_and_supply_binds_below_it() {
-        // The two halves of the calibration note on MAX_SHIPMENT_PER_ROUTE, and neither half is
-        // visible from the other: above the cap the cap is what decides, below it the origin's
-        // own surplus decides. The magnitudes are the ones the census run measured.
+        // 关于 MAX_SHIPMENT_PER_ROUTE 的校准说明的两个半面，任一半都无法
+        // 从另一半看出：高于上限时由上限决定，低于上限时由原产地的
+        // 自身盈余决定。量级就是人口普查运行所测到的那些。
         let origin = id(EntityKind::Location, 1);
         let dest = id(EntityKind::Location, 2);
 
-        // A: 1 400 g of surplus against a 600 g want. Both ends are above the cap, so the cap is
-        // the deciding term and the route moves 120 g, not the 600 g the destination wants.
+        // A：1 400 g 盈余面对 600 g 需求。两端都高于上限，因此上限是
+        // 决定性项，路线移动 120 g，而不是目的地想要的 600 g。
         let mut surplus = BTreeMap::new();
         surplus.insert(origin, Grams::new(1_400));
         let mut demand = BTreeMap::new();
@@ -865,8 +865,8 @@ mod tests {
             "a surplus deeper than the cap must be truncated to the cap"
         );
 
-        // B: the same destination, an origin only 100 g above target. The cap is not the limiting
-        // term here — supply is — so the whole surplus moves.
+        // B：同一个目的地，原产地只高出目标 100 g。上限在此不是限制
+        // 项 —— 供给才是 —— 因此全部盈余都被移动。
         let mut thin = BTreeMap::new();
         thin.insert(origin, Grams::new(100));
         let shipments = allocate(&[(1, origin, dest)], &thin, &demand, &rules());
@@ -876,10 +876,10 @@ mod tests {
             "a surplus below the cap must move whole"
         );
 
-        // C: the shape the census actually has — 260 g of surplus (that run's measured maximum)
-        // facing three destinations that each want 600 g. What leaves the origin is its 260 g
-        // either way; the cap only splits it into 120 + 120 + 20. This is why raising the cap
-        // moved no population number: it changes the split, never the amount.
+        // C：人口普查实际具有的形态 —— 260 g 盈余（那次运行实测的最大值）
+        // 面对三个各要 600 g 的目的地。无论如何离开原产地的都是它的 260 g；
+        // 上限只把它分成 120 + 120 + 20。这就是为何提高上限
+        // 没有改变任何人口数字：它改变拆分，从不改变总量。
         let mut routes = Vec::new();
         let mut wanting = BTreeMap::new();
         for counter in 2..=4 {
@@ -910,7 +910,7 @@ mod tests {
     #[test]
     fn trade_without_a_deficit_does_nothing() {
         let state = world(&[(1, 1, 2_000), (2, 1, 900)]);
-        // Both are above the target stock, so there is no deficit to fill.
+        // 两者都高于目标库存，因此没有赤字要填。
         let changes = run(&state);
         assert_eq!(changes.len(), 0);
     }
@@ -992,10 +992,10 @@ mod tests {
 
     #[test]
     fn a_run_that_ships_pays_the_levy_into_the_treasury() {
-        // The bound above is a bound on one shipment. This arm checks that the money actually
-        // arrives: a system that silently stopped charging would satisfy every `levy <= cap`
-        // assertion above, because zero is under every cap. The treasury starts at zero and must
-        // end at exactly the sum of the shipments' levies.
+        // 上面的界限是单次装运的界。这一支检查钱确实
+        // 到账：一个悄悄停止收费的系统会满足上面每一条 `levy <= cap`
+        // 断言，因为零在任何上限之下。国库从零开始，必须
+        // 恰好以各次装运征税之和结束。
         let mut state = world(&[(1, 1, 0), (2, 1, 2_000)]);
         // 抽成要有人出（JOB-0108）：出发地站一个带钱的居民，否则这一份根本收不上来，
         // 而「收不上来」和「收了但没人被扣」在国库读数上没法区分。
@@ -1047,10 +1047,10 @@ mod tests {
 
     #[test]
     fn only_markets_supply_grain() {
-        // JOB-0047 made demand read people rather than ledgers. Supply must NOT follow: a
-        // location with no ledger has harvested nothing, so it has nothing to ship. This arm
-        // pins the asymmetry by giving a barren, market-less location a *crowd* and checking the
-        // route still runs from the market to it, never the other way.
+        // JOB-0047 让需求读取人而非账本。供给绝不能跟进：一个
+        // 没有账本的地点什么都没收获，因此也没有东西可运。这一支
+        // 通过给一个荒芜、无市场的地点一群*人群*并检查路线
+        // 仍从市场通向它、绝不反向，来钉住这种不对称。
         let barren = id(EntityKind::Location, 1);
         let granary = id(EntityKind::Location, 2);
         let mut state = world(&[(2, 1, 2_000)]);
@@ -1078,7 +1078,7 @@ mod tests {
                 alive: true,
             },
         );
-        // The barren site has a market-less ledger of zero: it can never be a surplus.
+        // 荒芜地点有一个为零的无市场账本：它永远不可能成为盈余。
         let sites = demand_sites(&state);
         assert_eq!(
             sites.get(&barren).copied().unwrap_or_default().stock,
@@ -1102,9 +1102,9 @@ mod tests {
         let next = applied(&state);
         let shipped = 120;
         let delivered = stock(&next, poor);
-        // Pin the burn independently of the state, so a recipient that books the *shipped* grams
-        // (grain conjured out of the transport cost) cannot satisfy the identity below by
-        // reading its own mistake back out of the ledger.
+        // 独立于状态钉住烧损，使一个把*shipped* 克记账的接收方
+        // （凭空从运输成本里变出谷物）无法通过
+        // 从账本读回自己的错误来满足下面的恒等式。
         assert_eq!(
             shipped - delivered,
             transport_loss(shipped, 1, &rules()),
@@ -1171,7 +1171,7 @@ mod tests {
 
     #[test]
     fn hunger_free_world_is_untouched() {
-        // No markets at all: the system has nothing to read and must not panic.
+        // 完全没有市场：系统无物可读，且绝不能 panic。
         let mut state = WorldState::default();
         state.meta.tick = Tick::new(1);
         let mut changes = ChangeSet::new();

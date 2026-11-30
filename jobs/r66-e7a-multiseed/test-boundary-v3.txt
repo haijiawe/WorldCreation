@@ -1,0 +1,46 @@
+   Compiling boundary-check v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\boundary-check)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.69s
+     Running tests\cli.rs (target\debug\deps\cli-c3f3e175c89f946a.exe)
+
+running 38 tests
+test a_build_script_clock_is_excused_only_by_a_justified_allowance ... ok
+test a_clock_in_a_build_script_exits_one ... ok
+test a_clock_in_a_declared_bench_is_excused_and_printed ... ok
+test a_clock_in_an_example_exits_one ... ok
+test a_clock_in_an_unlisted_bench_exits_one ... ok
+test a_filesystem_read_in_an_io_free_module_exits_one ... ok
+test a_justified_io_allowance_excuses_the_site_and_prints_it ... ok
+test a_justified_src_allowance_is_honoured ... ok
+test a_module_that_does_not_claim_io_free_is_not_scanned ... ok
+test a_stale_allowance_exits_one ... ok
+test an_allowance_never_excuses_rng_or_async_red_lines ... ok
+test an_allowance_over_its_declared_bound_exits_one ... ok
+test an_allowance_that_names_no_existing_file_exits_one ... ok
+test an_allowance_without_a_bound_exits_two ... ok
+test an_allowance_without_a_reason_exits_one ... ok
+test an_io_allowance_without_a_bound_exits_two ... ok
+test an_unknown_key_inside_deterministic_scan_exits_two ... ok
+test assets_check_passes_on_the_real_content_package ... ok
+test assets_root_without_check_assets_is_a_usage_error ... ok
+test chrono_utc_now_in_world_src_exits_one ... ok
+test deterministic_scan_control_clean_tree_exits_zero ... ok
+test explain_lists_coverage_for_every_json_rule ... ok
+test help_exits_zero_and_documents_exit_codes ... ok
+test include_str_and_a_string_denylist_are_not_io ... ok
+test include_str_outside_the_crate_is_not_a_relative_import ... ok
+test instant_now_in_world_src_exits_one ... ok
+test malformed_rules_file_exits_two ... ok
+test minimal_assets_package_passes_then_one_tampered_byte_fails ... ok
+test minimal_fixture_rules_file_parses ... ok
+test missing_rules_file_is_a_tool_error_not_a_pass ... ok
+test missing_rules_flag_is_a_tool_error ... ok
+test nonexistent_assets_root_is_a_tool_error ... ok
+test nonexistent_workspace_root_is_a_tool_error ... ok
+test rules_and_assets_checks_run_together ... ok
+test self_test_passes_both_directions ... ok
+test the_rules_file_controls_the_scan_scope ... ok
+test tokio_sleep_in_world_src_exits_one ... ok
+test unknown_argument_is_a_tool_error ... ok
+
+test result: ok. 38 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.89s
+

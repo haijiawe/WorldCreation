@@ -1,38 +1,38 @@
-//! Underworld facts: gangs, secret societies and unfree labour (CAP-055).
+//! 地下世界事实：帮派、秘密结社与不自由劳动（CAP-055）。
 //!
-//! # What this module is, and what it is not
+//! # 本模块是什么，不是什么
 //!
-//! The fact layer behind [`crate::systems::underworld_system`]. A gang, a secret society and a
-//! bond of servitude are all *records*, not [`crate::state::WorldState`] fields: `WorldState`
-//! stays at schema version 5, and the facts are the only place a status lives.
+//! [`crate::systems::underworld_system`] 背后的事实层。帮派、秘密结社与
+//! 人身依附关系都是*记录*，不是 [`crate::state::WorldState`] 的字段：`WorldState`
+//! 仍停在 schema 版本 5，状态只存在于事实里。
 //!
-//! # Why a status machine at all
+//! # 为什么需要状态机
 //!
-//! CAP-055's acceptance criterion is "identity and freedom transitions are legal". The old
-//! TypeScript engines kept only a group aggregate (`slaveCount`, `revoltRisk`) and never had a
-//! per-being status, so nothing in them could be illegal in the first place. This port states
-//! the machine explicitly and refuses the illegal edges:
+//! CAP-055 的验收标准是「身份与自由状态的迁移是合法的」。旧的
+//! TypeScript 引擎只保留群体聚合量（`slaveCount`、`revoltRisk`），从没有
+//! 单个 being 的状态，所以那里本来就不存在非法可言。这次移植把
+//! 状态机显式写出，并拒绝非法边：
 //!
 //! ```
 //! use world_sim::underworld::{FreedomMove, FreedomState, transition};
 //!
-//! // A free person can be bound; a bound person can be freed or can revolt.
+//! // 自由者可以被束缚；被束缚的人可以被释放，也可以起事。
 //! assert_eq!(transition(FreedomState::Free, FreedomMove::Bond, 0), Some(FreedomState::Bonded));
 //! assert_eq!(transition(FreedomState::Bonded, FreedomMove::Manumit, 0), Some(FreedomState::Manumitted));
-//! // A freed person cannot be quietly re-bound the next day, and a free person cannot be freed.
+//! // 被释放的人第二天不能又被悄悄束缚，自由者也不能被「释放」。
 //! assert_eq!(transition(FreedomState::Manumitted, FreedomMove::Bond, 0), None);
 //! assert_eq!(transition(FreedomState::Free, FreedomMove::Manumit, 0), None);
 //! ```
 //!
-//! The identity machine is the same idea one level up: an outsider becomes an initiate, an
-//! initiate a member, a member a leader, and any of those can defect — but a defector never
-//! comes back, and a leader is never "promoted" twice.
+//! 身份状态机是同一思路抬升一层：外人成为候补，候补成为成员，成员
+//! 成为首领，上述任何一种身份都可以叛出——但叛出者永不回头，
+//! 首领也不会被「晋升」两次。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no [`std::collections::HashMap`]. Beings, gangs and societies are visited
-//! in [`std::collections::BTreeMap`] order, and every draw comes from a
-//! [`crate::system::RngScope`] stream keyed by a being.
+//! 不用时钟、不用浮点、不用 [`std::collections::HashMap`]。being、帮派与结社按
+//! [`std::collections::BTreeMap`] 顺序遍历，每一次掷点都来自以 being 为键的
+//! [`crate::system::RngScope`] 流。
 
 use std::collections::BTreeMap;
 
@@ -40,132 +40,132 @@ use world_domain::{EntityId, KindId, Tick};
 
 use crate::state::WorldState;
 
-/// Fact kind: a being was bound to a holder.
+/// 事实种类：一个 being 被束缚到某个持有者。
 pub const EVENT_KIND_BONDED: &str = "underworld.bonded";
-/// Fact kind: a being was released from a bond.
+/// 事实种类：一个 being 从束缚中被释放。
 pub const EVENT_KIND_FREED: &str = "underworld.freed";
-/// Fact kind: a bound being revolted.
+/// 事实种类：被束缚的 being 起事。
 pub const EVENT_KIND_REVOLT: &str = "underworld.revolt";
-/// Fact kind: a gang was founded.
+/// 事实种类：一个帮派创立。
 pub const EVENT_KIND_GANG: &str = "underworld.gang";
-/// Fact kind: a gang's influence moved.
+/// 事实种类：帮派的影响力发生变动。
 pub const EVENT_KIND_GANG_HIT: &str = "underworld.gang_hit";
-/// Fact kind: a secret society was founded.
+/// 事实种类：一个秘密结社创立。
 pub const EVENT_KIND_SOCIETY: &str = "underworld.society";
-/// Fact kind: a secret society was exposed.
+/// 事实种类：一个秘密结社被揭发。
 pub const EVENT_KIND_EXPOSED: &str = "underworld.exposed";
-/// Fact kind: a being's identity inside a society moved.
+/// 事实种类：一个 being 在结社内的身份发生变动。
 pub const EVENT_KIND_IDENTITY: &str = "underworld.identity";
 
-/// How far back the ledger reads, in local years.
+/// 账簿回看多远，单位本地年。
 pub const LEDGER_WINDOW_YEARS: u64 = 12;
 
-/// Hunger (basis points) at which a being will accept a bond to survive.
+/// 一个 being 为活下去而接受束缚的饥饿阈值（基点）。
 pub const BONDAGE_HUNGER_BP: i32 = 9_000;
-/// Hunger (basis points) a being must be under to take a bondservant on.
+/// 一个 being 接受束缚仆役时自身必须低于的饥饿阈值（基点）。
 pub const PATRON_HUNGER_BP: i32 = 3_000;
-/// Local days a bond runs before the holder must release it.
-pub const TERM_DAYS: u32 = 360;
-/// Local days a released being is protected from being bound again.
+/// 一条束缚关系持续多少本地天后持有者必须释放它。
+pub const TERM_DAYS: u32 = 365;
+/// 被释放的 being 在多少本地天内受保护、不会被再次束缚。
 pub const PROTECTION_DAYS: u32 = 1_080;
-/// Chance (basis points) that a bound being revolts in a season.
+/// 被束缚的 being 在一个季节内起事的概率（基点）。
 pub const REVOLT_BP: i64 = 800;
-/// How many bound beings at one place it takes before a revolt is possible at all.
+/// 同一地点至少有多少被束缚者，起事才有可能。
 pub const REVOLT_MIN_GROUP: usize = 2;
 
-/// Chance (basis points) that a gang is founded in a local year.
+/// 一个本地年内创立一个帮派的概率（基点）。
 pub const GANG_FOUND_BP: i64 = 500;
-/// How many gangs the world will hold.
+/// 世界能容纳多少帮派。
 pub const MAX_GANGS: usize = 30;
-/// Influence a new gang starts with.
+/// 新帮派起步时的影响力。
 pub const GANG_BASE_INFLUENCE: u16 = 40;
-/// Chance (basis points) that two gangs at one place fight over it, in a local year.
+/// 一个本地年内同地点两个帮派为其火并的概率（基点）。
 pub const TURF_WAR_BP: i64 = 1_000;
-/// How many gangs must share a place before a turf war is possible.
+/// 至少多少个帮派共用一处，地盘战才有可能。
 pub const TURF_MIN_GANGS: usize = 2;
-/// Influence both sides of a turf war lose.
+/// 地盘战双方各损失的影响力。
 pub const TURF_INFLUENCE_LOSS: i64 = 8;
-/// Influence a gang loses when its leader dies.
+/// 帮派首领死亡时该帮派损失的影响力。
 pub const LEADER_DEATH_LOSS: i64 = 20;
 
-/// Chance (basis points) that a secret society is founded in a local year.
+/// 一个本地年内创立一个秘密结社的概率（基点）。
 pub const SOCIETY_FOUND_BP: i64 = 300;
-/// How many secret societies the world will hold.
+/// 世界能容纳多少秘密结社。
 pub const MAX_SOCIETIES: usize = 20;
-/// Influence a new society starts with.
+/// 新结社起步时的影响力。
 pub const SOCIETY_BASE_INFLUENCE: u16 = 30;
-/// Secrecy a new society starts with.
+/// 新结社起步时的隐蔽度。
 pub const SOCIETY_BASE_SECRECY: u16 = 70;
-/// Chance (basis points) that a society is exposed in a local year.
+/// 一个本地年内一个结社被揭发的概率（基点）。
 pub const EXPOSED_BP: i64 = 1_000;
-/// Secrecy a society loses when it is exposed.
+/// 一个结社被揭发时损失的隐蔽度。
 pub const EXPOSED_SECRECY_LOSS: i64 = 20;
-/// Influence a society loses when it is exposed.
+/// 一个结社被揭发时损失的影响力。
 pub const EXPOSED_INFLUENCE_LOSS: i64 = 10;
-/// The highest doctrine code a society may carry.
+/// 一个结社可携带的最高教义编码。
 pub const DOCTRINE_CODE_MAX: u8 = 4;
 
-/// The most facts of one family one tick may append.
+/// 一个 tick 最多追加的同一族事实条数。
 pub const MAX_BONDED_PER_TICK: usize = 2;
-/// The most releases one tick may append.
+/// 一个 tick 最多追加的释放条数。
 pub const MAX_FREED_PER_TICK: usize = 2;
-/// The most revolts one tick may append.
+/// 一个 tick 最多追加的起事条数。
 pub const MAX_REVOLT_PER_TICK: usize = 2;
-/// The most gang hits one tick may append.
+/// 一个 tick 最多追加的帮派事件条数。
 pub const MAX_GANG_HITS_PER_TICK: usize = 2;
-/// The most exposures one tick may append.
+/// 一个 tick 最多追加的揭发条数。
 pub const MAX_EXPOSED_PER_TICK: usize = 1;
-/// The most foundings one tick may append.
+/// 一个 tick 最多追加的创立条数。
 pub const MAX_FOUNDINGS_PER_TICK: usize = 2;
 
-/// Header length of a [`Bond`] payload.
+/// [`Bond`] 载荷的头长度。
 pub const BONDED_LEN: usize = 16 + 16 + 4;
-/// Largest [`Bond`] payload.
+/// 最大的 [`Bond`] 载荷。
 pub const MAX_BONDED_PAYLOAD_LEN: usize = BONDED_LEN;
-/// Header length of a [`Release`] payload.
+/// [`Release`] 载荷的头长度。
 pub const FREED_LEN: usize = 16 + 4 + 1;
-/// Largest [`Release`] payload.
+/// 最大的 [`Release`] 载荷。
 pub const MAX_FREED_PAYLOAD_LEN: usize = FREED_LEN;
-/// Header length of a [`Revolt`] payload.
+/// [`Revolt`] 载荷的头长度。
 pub const REVOLT_LEN: usize = 16 + 4;
-/// Largest [`Revolt`] payload.
+/// 最大的 [`Revolt`] 载荷。
 pub const MAX_REVOLT_PAYLOAD_LEN: usize = REVOLT_LEN;
-/// Header length of a [`Gang`] payload.
+/// [`Gang`] 载荷的头长度。
 pub const GANG_LEN: usize = 8 + 16 + 16 + 2 + 4;
-/// Largest [`Gang`] payload.
+/// 最大的 [`Gang`] 载荷。
 pub const MAX_GANG_PAYLOAD_LEN: usize = GANG_LEN;
-/// Header length of a [`GangHit`] payload.
+/// [`GangHit`] 载荷的头长度。
 pub const GANG_HIT_LEN: usize = 8 + 2 + 1;
-/// Largest [`GangHit`] payload.
+/// 最大的 [`GangHit`] 载荷。
 pub const MAX_GANG_HIT_PAYLOAD_LEN: usize = GANG_HIT_LEN;
-/// Header length of a [`Society`] payload.
+/// [`Society`] 载荷的头长度。
 pub const SOCIETY_LEN: usize = 8 + 16 + 1 + 2 + 2 + 4;
-/// Largest [`Society`] payload.
+/// 最大的 [`Society`] 载荷。
 pub const MAX_SOCIETY_PAYLOAD_LEN: usize = SOCIETY_LEN;
-/// Header length of a [`SocietyExposed`] payload.
+/// [`SocietyExposed`] 载荷的头长度。
 pub const EXPOSED_LEN: usize = 8 + 2 + 2 + 4;
-/// Largest [`SocietyExposed`] payload.
+/// 最大的 [`SocietyExposed`] 载荷。
 pub const MAX_EXPOSED_PAYLOAD_LEN: usize = EXPOSED_LEN;
-/// Header length of an [`IdentityFact`] payload.
+/// [`IdentityFact`] 载荷的头长度。
 pub const IDENTITY_LEN: usize = 16 + 8 + 1 + 4;
-/// Largest [`IdentityFact`] payload.
+/// 最大的 [`IdentityFact`] 载荷。
 pub const MAX_IDENTITY_PAYLOAD_LEN: usize = IDENTITY_LEN;
 
-/// Whether a being owes service, owes nothing, is in open revolt, or was released.
+/// 一个 being 是负有劳役、不负劳役、公开起事，还是已被释放。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum FreedomState {
-    /// Owes no service.
+    /// 不负任何劳役。
     Free,
-    /// Owes service to a holder.
+    /// 对持有者负有劳役。
     Bonded,
-    /// In open revolt against the bond.
+    /// 公开起事，反抗这条束缚。
     Rebel,
-    /// Released by the holder, and protected from being bound again for a while.
+    /// 由持有者释放，并在一段时间内受保护、不会被再次束缚。
     Manumitted,
 }
 
 impl FreedomState {
-    /// The stable byte code of the state.
+    /// 该状态的稳定字节编码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Free => 0,
@@ -175,7 +175,7 @@ impl FreedomState {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码字节编码；不在闭集内时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Free),
@@ -186,7 +186,7 @@ impl FreedomState {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Free => "free",
@@ -197,21 +197,21 @@ impl FreedomState {
     }
 }
 
-/// A movement out of a freedom state.
+/// 一次离开某个自由状态的变动。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum FreedomMove {
-    /// Bind somebody into service.
+    /// 把某人束缚为仆役。
     Bond,
-    /// Rise against a bond.
+    /// 起身反抗一条束缚。
     Revolt,
-    /// Release a bonded being.
+    /// 释放一个被束缚的 being。
     Manumit,
-    /// Bind a released being again.
+    /// 把已被释放的 being 再次束缚。
     Rebind,
 }
 
 impl FreedomMove {
-    /// The stable byte code of the move.
+    /// 该变动的稳定字节编码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Bond => 0,
@@ -221,7 +221,7 @@ impl FreedomMove {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码字节编码；不在闭集内时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Bond),
@@ -232,7 +232,7 @@ impl FreedomMove {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Bond => "bond",
@@ -243,11 +243,11 @@ impl FreedomMove {
     }
 }
 
-/// Apply a movement to a freedom state, or `None` when the edge is illegal.
+/// 把一个变动施加到自由状态上；该边非法时返回 `None`。
 ///
-/// `days_since_manumission` is only consulted for a re-bind, which is legal again after
-/// [`PROTECTION_DAYS`]. Every other edge ignores it, so a caller that does not track release
-/// dates still gets a total table for the rest of the machine.
+/// `days_since_manumission` 只在再次束缚时被查询，而它在 [`PROTECTION_DAYS`]
+/// 之后才重新合法。其余各边都忽略它，所以不记录释放日期的调用方
+/// 仍能得到状态机其余部分的完整迁移表。
 pub const fn transition(
     from: FreedomState,
     movement: FreedomMove,
@@ -269,23 +269,23 @@ pub const fn transition(
     }
 }
 
-/// Where a being stands inside a society.
+/// 一个 being 在结社中的位置。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum IdentityState {
-    /// Not in the society.
+    /// 不在该结社中。
     Outsider,
-    /// Being tested for membership.
+    /// 正在接受入社考察。
     Initiate,
-    /// A full member.
+    /// 正式成员。
     Member,
-    /// The leader.
+    /// 首领。
     Leader,
-    /// Left it; a defector never returns.
+    /// 已离开；叛出者永不回头。
     Defected,
 }
 
 impl IdentityState {
-    /// The stable byte code of the state.
+    /// 该状态的稳定字节编码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Outsider => 0,
@@ -296,7 +296,7 @@ impl IdentityState {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码字节编码；不在闭集内时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Outsider),
@@ -308,7 +308,7 @@ impl IdentityState {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Outsider => "outsider",
@@ -320,23 +320,23 @@ impl IdentityState {
     }
 }
 
-/// A movement out of an identity state.
+/// 一次离开某个身份状态的变动。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum IdentityMove {
-    /// Take an outsider on as an initiate.
+    /// 收一个外人作候补。
     Recruit,
-    /// Raise an initiate to member.
+    /// 把候补提升为成员。
     Promote,
-    /// Take or keep the leadership.
+    /// 取得或继续保有领导地位。
     Lead,
-    /// Leave the society.
+    /// 离开该结社。
     Defect,
-    /// Drop an initiate back to outsider.
+    /// 把候补退回外人。
     Expel,
 }
 
 impl IdentityMove {
-    /// The stable byte code of the move.
+    /// 该变动的稳定字节编码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Recruit => 0,
@@ -347,7 +347,7 @@ impl IdentityMove {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码字节编码；不在闭集内时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Recruit),
@@ -359,7 +359,7 @@ impl IdentityMove {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Recruit => "recruit",
@@ -371,7 +371,7 @@ impl IdentityMove {
     }
 }
 
-/// Apply a movement to an identity state, or `None` when the edge is illegal.
+/// 把一个变动施加到身份状态上；该边非法时返回 `None`。
 pub const fn identity_transition(
     from: IdentityState,
     movement: IdentityMove,
@@ -389,17 +389,17 @@ pub const fn identity_transition(
     }
 }
 
-/// Why a being was released.
+/// 一个 being 被释放的原因。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ReleaseReason {
-    /// The term ran out.
+    /// 期限已到。
     TermServed,
-    /// The being revolted and won its freedom.
+    /// 该 being 起事并赢得了自由。
     Revolt,
 }
 
 impl ReleaseReason {
-    /// The stable byte code of the reason.
+    /// 该原因的稳定字节编码。
     pub const fn code(self) -> u8 {
         match self {
             Self::TermServed => 0,
@@ -407,7 +407,7 @@ impl ReleaseReason {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码字节编码；不在闭集内时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::TermServed),
@@ -416,7 +416,7 @@ impl ReleaseReason {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::TermServed => "term_served",
@@ -425,17 +425,17 @@ impl ReleaseReason {
     }
 }
 
-/// Why a gang's influence moved.
+/// 一个帮派影响力变动的原因。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum GangCause {
-    /// A turf war.
+    /// 一场地盘战。
     TurfWar,
-    /// The leader died.
+    /// 首领死亡。
     LeaderDeath,
 }
 
 impl GangCause {
-    /// The stable byte code of the cause.
+    /// 该原因的稳定字节编码。
     pub const fn code(self) -> u8 {
         match self {
             Self::TurfWar => 0,
@@ -443,7 +443,7 @@ impl GangCause {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码字节编码；不在闭集内时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::TurfWar),
@@ -452,7 +452,7 @@ impl GangCause {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::TurfWar => "turf_war",
@@ -461,23 +461,23 @@ impl GangCause {
     }
 }
 
-/// One fact that fixes a being's freedom.
+/// 一条确定某个 being 自由状态的事实。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Servitude {
-    /// The being whose status moved.
+    /// 状态发生变动的 being。
     pub being: EntityId,
-    /// The holder, for a bond; the being itself otherwise.
+    /// 束缚时为持有者；其余情况为该 being 自身。
     pub holder: EntityId,
-    /// The state after the move.
+    /// 变动后的状态。
     pub state: FreedomState,
-    /// The local day the fact was committed.
+    /// 该事实提交时的本地日。
     pub day: u32,
-    /// The reason, for a release.
+    /// 释放时的原因。
     pub reason: ReleaseReason,
 }
 
 impl Servitude {
-    /// Encode a bond as fact payload bytes.
+    /// 把束缚编码为事实载荷字节。
     pub fn bond_payload(being: EntityId, holder: EntityId, day: u32) -> Vec<u8> {
         let mut payload = Vec::with_capacity(BONDED_LEN);
         payload.extend_from_slice(&being.raw().to_le_bytes());
@@ -486,7 +486,7 @@ impl Servitude {
         payload
     }
 
-    /// Decode a bond fact.
+    /// 解码一条束缚事实。
     pub fn from_bond(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_BONDED {
             return None;
@@ -504,7 +504,7 @@ impl Servitude {
         })
     }
 
-    /// Encode a release as fact payload bytes.
+    /// 把释放编码为事实载荷字节。
     pub fn release_payload(being: EntityId, day: u32, reason: ReleaseReason) -> Vec<u8> {
         let mut payload = Vec::with_capacity(FREED_LEN);
         payload.extend_from_slice(&being.raw().to_le_bytes());
@@ -513,7 +513,7 @@ impl Servitude {
         payload
     }
 
-    /// Decode a release fact.
+    /// 解码一条释放事实。
     pub fn from_release(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_FREED {
             return None;
@@ -532,7 +532,7 @@ impl Servitude {
         })
     }
 
-    /// Encode a revolt as fact payload bytes.
+    /// 把起事编码为事实载荷字节。
     pub fn revolt_payload(being: EntityId, day: u32) -> Vec<u8> {
         let mut payload = Vec::with_capacity(REVOLT_LEN);
         payload.extend_from_slice(&being.raw().to_le_bytes());
@@ -540,7 +540,7 @@ impl Servitude {
         payload
     }
 
-    /// Decode a revolt fact.
+    /// 解码一条起事事实。
     pub fn from_revolt(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_REVOLT {
             return None;
@@ -559,23 +559,23 @@ impl Servitude {
     }
 }
 
-/// One gang founding.
+/// 一次帮派创立。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Gang {
-    /// The gang's identifier.
+    /// 该帮派的标识。
     pub gang_id: u64,
-    /// The being that leads it.
+    /// 领导它的 being。
     pub leader: EntityId,
-    /// The place it works out of.
+    /// 它活动的据点。
     pub location: EntityId,
-    /// Its influence, `0..=100`.
+    /// 它的影响力，`0..=100`。
     pub influence: u16,
-    /// The local day it was founded.
+    /// 它创立时的本地日。
     pub day: u32,
 }
 
 impl Gang {
-    /// Encode this fact as payload bytes.
+    /// 把该事实编码为载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(GANG_LEN);
         payload.extend_from_slice(&self.gang_id.to_le_bytes());
@@ -586,7 +586,7 @@ impl Gang {
         payload
     }
 
-    /// Decode a gang fact.
+    /// 解码一条帮派事实。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_GANG {
             return None;
@@ -609,19 +609,19 @@ impl Gang {
     }
 }
 
-/// One move in a gang's influence.
+/// 帮派影响力的一次变动。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct GangHit {
-    /// The gang whose influence moved.
+    /// 影响力发生变动的帮派。
     pub gang_id: u64,
-    /// Its influence after the move, `0..=100`.
+    /// 变动后的影响力，`0..=100`。
     pub influence: u16,
-    /// Why it moved.
+    /// 变动的原因。
     pub cause: GangCause,
 }
 
 impl GangHit {
-    /// Encode this fact as payload bytes.
+    /// 把该事实编码为载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(GANG_HIT_LEN);
         payload.extend_from_slice(&self.gang_id.to_le_bytes());
@@ -630,7 +630,7 @@ impl GangHit {
         payload
     }
 
-    /// Decode a gang hit fact.
+    /// 解码一条帮派事件事实。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_GANG_HIT {
             return None;
@@ -651,25 +651,25 @@ impl GangHit {
     }
 }
 
-/// One secret society founding.
+/// 一次秘密结社创立。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Society {
-    /// The society's identifier.
+    /// 该结社的标识。
     pub society_id: u64,
-    /// The being that leads it.
+    /// 领导它的 being。
     pub leader: EntityId,
-    /// Its doctrine, as a small code.
+    /// 它的教义，以一个小编码表示。
     pub doctrine: u8,
-    /// Its influence, `0..=100`.
+    /// 它的影响力，`0..=100`。
     pub influence: u16,
-    /// Its secrecy, `0..=100`.
+    /// 它的隐蔽度，`0..=100`。
     pub secrecy: u16,
-    /// The local day it was founded.
+    /// 它创立时的本地日。
     pub day: u32,
 }
 
 impl Society {
-    /// Encode this fact as payload bytes.
+    /// 把该事实编码为载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(SOCIETY_LEN);
         payload.extend_from_slice(&self.society_id.to_le_bytes());
@@ -681,7 +681,7 @@ impl Society {
         payload
     }
 
-    /// Decode a society fact.
+    /// 解码一条结社事实。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_SOCIETY {
             return None;
@@ -709,21 +709,21 @@ impl Society {
     }
 }
 
-/// One exposure of a secret society.
+/// 一次秘密结社的揭发。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SocietyExposed {
-    /// The society that was exposed.
+    /// 被揭发的结社。
     pub society_id: u64,
-    /// Its secrecy after the exposure.
+    /// 揭发后它的隐蔽度。
     pub secrecy: u16,
-    /// Its influence after the exposure.
+    /// 揭发后它的影响力。
     pub influence: u16,
-    /// The local day of the exposure.
+    /// 揭发发生时的本地日。
     pub day: u32,
 }
 
 impl SocietyExposed {
-    /// Encode this fact as payload bytes.
+    /// 把该事实编码为载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(EXPOSED_LEN);
         payload.extend_from_slice(&self.society_id.to_le_bytes());
@@ -733,7 +733,7 @@ impl SocietyExposed {
         payload
     }
 
-    /// Decode an exposure fact.
+    /// 解码一条揭发事实。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_EXPOSED {
             return None;
@@ -756,21 +756,21 @@ impl SocietyExposed {
     }
 }
 
-/// One identity move inside a society.
+/// 结社内的一次身份变动。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct IdentityFact {
-    /// The being whose identity moved.
+    /// 身份发生变动的 being。
     pub being: EntityId,
-    /// The society it moved inside.
+    /// 它在其内部变动的那个结社。
     pub society_id: u64,
-    /// The state after the move.
+    /// 变动后的状态。
     pub state: IdentityState,
-    /// The local day of the move.
+    /// 变动发生时的本地日。
     pub day: u32,
 }
 
 impl IdentityFact {
-    /// Encode this fact as payload bytes.
+    /// 把该事实编码为载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(IDENTITY_LEN);
         payload.extend_from_slice(&self.being.raw().to_le_bytes());
@@ -780,7 +780,7 @@ impl IdentityFact {
         payload
     }
 
-    /// Decode an identity fact.
+    /// 解码一条身份事实。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_IDENTITY {
             return None;
@@ -798,82 +798,82 @@ impl IdentityFact {
     }
 }
 
-/// The fact kind of a bond.
+/// 束缚关系的事实种类。
 ///
-/// # Errors
+/// # 错误
 ///
-/// Returns a [`world_domain::DomainError`] when the kind string is not a valid [`KindId`].
+/// 当种类字符串不是合法的 [`KindId`] 时，返回 [`world_domain::DomainError`]。
 pub fn bonded_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_BONDED)
 }
 
-/// The fact kind of a release.
+/// 释放事实的事实种类。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`bonded_kind`].
+/// 见 [`bonded_kind`]。
 pub fn freed_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_FREED)
 }
 
-/// The fact kind of a revolt.
+/// 起事事实的事实种类。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`bonded_kind`].
+/// 见 [`bonded_kind`]。
 pub fn revolt_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_REVOLT)
 }
 
-/// The fact kind of a gang founding.
+/// 帮派创立事实的事实种类。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`bonded_kind`].
+/// 见 [`bonded_kind`]。
 pub fn gang_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_GANG)
 }
 
-/// The fact kind of a gang's influence move.
+/// 帮派影响力变动事实的事实种类。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`bonded_kind`].
+/// 见 [`bonded_kind`]。
 pub fn gang_hit_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_GANG_HIT)
 }
 
-/// The fact kind of a society founding.
+/// 结社创立事实的事实种类。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`bonded_kind`].
+/// 见 [`bonded_kind`]。
 pub fn society_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_SOCIETY)
 }
 
-/// The fact kind of an exposure.
+/// 揭发事实的事实种类。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`bonded_kind`].
+/// 见 [`bonded_kind`]。
 pub fn exposed_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_EXPOSED)
 }
 
-/// The fact kind of an identity move.
+/// 身份变动事实的事实种类。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`bonded_kind`].
+/// 见 [`bonded_kind`]。
 pub fn identity_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_IDENTITY)
 }
 
-/// How many ticks one local day lasts.
+/// 一个本地日持续多少个 tick。
 ///
-/// A zero day length is a corrupt clock; the world's rule day length is substituted so a system
-/// never divides by zero (JOB-0114).
+/// 日长为零意味着时钟已损坏；此时替换为世界规则中的日长，使系统
+/// 永远不会除以零（JOB-0114）。
 pub fn ticks_per_day(state: &WorldState) -> u64 {
     let day = u64::from(state.meta.clock.day_length_ticks);
     if day == 0 {
@@ -882,7 +882,7 @@ pub fn ticks_per_day(state: &WorldState) -> u64 {
     day
 }
 
-/// How many ticks one local year lasts.
+/// 一个本地年持续多少个 tick。
 pub fn ticks_per_year(state: &WorldState) -> u64 {
     let days = u64::from(state.meta.clock.days_per_year);
     let days = if days == 0 {
@@ -893,17 +893,17 @@ pub fn ticks_per_year(state: &WorldState) -> u64 {
     ticks_per_day(state).saturating_mul(days)
 }
 
-/// The local day a tick falls on.
+/// 某个 tick 落在哪个本地日。
 pub fn day_of(state: &WorldState, tick: Tick) -> u32 {
     u32::try_from(tick.get() / ticks_per_day(state)).unwrap_or(u32::MAX)
 }
 
-/// The local year a tick falls in.
+/// 某个 tick 落在哪个本地年。
 pub fn year_of(state: &WorldState, tick: Tick) -> u32 {
     u32::try_from(tick.get() / ticks_per_year(state)).unwrap_or(u32::MAX)
 }
 
-/// The season index a tick falls in, counted in local seasons since the epoch.
+/// 某个 tick 落在哪个季节序号，按自纪元起的本地季计数。
 pub fn season_of(state: &WorldState, tick: Tick) -> u32 {
     let year = year_of(state, tick);
     let days = u64::from(day_of(state, tick));
@@ -918,7 +918,7 @@ pub fn season_of(state: &WorldState, tick: Tick) -> u32 {
     year.saturating_mul(4).saturating_add(season)
 }
 
-/// The stable identifier of a gang founded by `leader` in `year`.
+/// 由 `leader` 在 `year` 创立的帮派的稳定标识。
 pub const fn gang_id_for(year: u32, leader: EntityId) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
     hash ^= year as u64;
@@ -929,7 +929,7 @@ pub const fn gang_id_for(year: u32, leader: EntityId) -> u64 {
     hash.wrapping_mul(0x0000_0100_0000_01b3)
 }
 
-/// The stable identifier of a society founded by `leader` in `year`.
+/// 由 `leader` 在 `year` 创立的结社的稳定标识。
 pub const fn society_id_for(year: u32, leader: EntityId) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
     hash ^= year as u64;
@@ -940,28 +940,28 @@ pub const fn society_id_for(year: u32, leader: EntityId) -> u64 {
     hash.wrapping_mul(0x0000_0100_0000_01b3)
 }
 
-/// Clamp an influence or secrecy value into `0..=100` after a signed move.
+/// 在有符号变动之后，把影响力或隐蔽度夹取到 `0..=100`。
 pub fn clamp_score(score: i64) -> u16 {
     u16::try_from(score.clamp(0, 100)).unwrap_or(0)
 }
 
-/// The underworld facts visible at `now`.
+/// 在 `now` 时刻可见的地下世界事实。
 #[derive(Debug, Clone, Default)]
 pub struct UnderworldLedger {
-    /// Every servitude fact per being, in committed order.
+    /// 每个 being 的每条劳役事实，按提交顺序。
     pub servitude: BTreeMap<EntityId, Vec<Servitude>>,
-    /// Every gang by identifier.
+    /// 按标识索引的每个帮派。
     pub gangs: BTreeMap<u64, Gang>,
-    /// Every society by identifier.
+    /// 按标识索引的每个结社。
     pub societies: BTreeMap<u64, Society>,
-    /// Every exposure by society.
+    /// 按结社索引的每次揭发。
     pub exposed: BTreeMap<u64, SocietyExposed>,
-    /// Every identity fact per being, in committed order.
+    /// 每个 being 的每条身份事实，按提交顺序。
     pub identity: BTreeMap<EntityId, Vec<IdentityFact>>,
 }
 
 impl UnderworldLedger {
-    /// The being's current freedom fact, or `None` when it never had one.
+    /// 该 being 当前的自由事实；从未有过时为 `None`。
     pub fn freedom(&self, being: EntityId) -> Option<Servitude> {
         self.servitude
             .get(&being)
@@ -969,13 +969,13 @@ impl UnderworldLedger {
             .copied()
     }
 
-    /// The being's freedom state, defaulting to [`FreedomState::Free`].
+    /// 该 being 的自由状态，默认为 [`FreedomState::Free`]。
     pub fn freedom_state(&self, being: EntityId) -> FreedomState {
         self.freedom(being)
             .map_or(FreedomState::Free, |step| step.state)
     }
 
-    /// How many local days have passed since the being was released, or `None` if it was not.
+    /// 自该 being 被释放起过了多少本地日；未被释放过时为 `None`。
     pub fn days_since_manumission(&self, being: EntityId, day: u32) -> Option<u32> {
         let step = self.freedom(being)?;
         if step.state != FreedomState::Manumitted {
@@ -984,7 +984,7 @@ impl UnderworldLedger {
         Some(day.saturating_sub(step.day))
     }
 
-    /// The holder the being serves, when it owes service.
+    /// 该 being 负有劳役时的持有者。
     pub fn holder(&self, being: EntityId) -> Option<EntityId> {
         let step = self.freedom(being)?;
         if step.state == FreedomState::Bonded {
@@ -994,7 +994,7 @@ impl UnderworldLedger {
         }
     }
 
-    /// Whether the being is bound at `day` and its term has run out.
+    /// 该 being 在 `day` 时是否仍被束缚且期限已到。
     pub fn term_served(&self, being: EntityId, day: u32) -> bool {
         let Some(step) = self.freedom(being) else {
             return false;
@@ -1002,7 +1002,7 @@ impl UnderworldLedger {
         step.state == FreedomState::Bonded && day.saturating_sub(step.day) >= TERM_DAYS
     }
 
-    /// The gangs whose leader is `leader`.
+    /// 以 `leader` 为首的帮派。
     pub fn gang_of_leader(&self, leader: EntityId) -> Option<Gang> {
         self.gangs
             .values()
@@ -1010,24 +1010,24 @@ impl UnderworldLedger {
             .find(|gang| gang.leader == leader)
     }
 
-    /// Whether the being leads a gang.
+    /// 该 being 是否领导一个帮派。
     pub fn leads_a_gang(&self, leader: EntityId) -> bool {
         self.gang_of_leader(leader).is_some()
     }
 
-    /// Whether the being leads a secret society.
+    /// 该 being 是否领导一个秘密结社。
     pub fn leads_a_society(&self, leader: EntityId) -> bool {
         self.societies
             .values()
             .any(|society| society.leader == leader)
     }
 
-    /// The identity facts of a being inside one society, in committed order.
+    /// 一个 being 在某一个结社内的身份事实，按提交顺序。
     pub fn identity_of(&self, being: EntityId) -> &[IdentityFact] {
         self.identity.get(&being).map_or(&[], Vec::as_slice)
     }
 
-    /// The being's identity state inside `society_id`, defaulting to outsider.
+    /// 该 being 在 `society_id` 内的身份状态，默认为外人。
     pub fn identity_state(&self, being: EntityId, society_id: u64) -> IdentityState {
         self.identity_of(being)
             .iter()
@@ -1036,7 +1036,7 @@ impl UnderworldLedger {
             .map_or(IdentityState::Outsider, |fact| fact.state)
     }
 
-    /// How many gangs work out of `location`.
+    /// 有多少帮派以 `location` 为据点。
     pub fn gangs_at(&self, location: EntityId) -> Vec<Gang> {
         self.gangs
             .values()
@@ -1045,7 +1045,7 @@ impl UnderworldLedger {
             .collect()
     }
 
-    /// How many bound beings are held at `location`, given the world state.
+    /// 在世界状态给定的情况下，`location` 处关押着多少被束缚者。
     pub fn bonded_at(&self, state: &WorldState, location: EntityId) -> Vec<EntityId> {
         self.servitude
             .iter()
@@ -1064,17 +1064,17 @@ impl UnderworldLedger {
     }
 }
 
-/// Rebuild the ledger from the facts in the narrative log.
+/// 从叙事日志中的事实重建账簿。
 pub fn ledger(state: &WorldState, now: Tick) -> UnderworldLedger {
     let mut ledger = UnderworldLedger::default();
     let window_start = now
         .get()
         .saturating_sub(LEDGER_WINDOW_YEARS.saturating_mul(ticks_per_year(state)));
-    let start = state
+    for event in state
         .narrative
-        .events
-        .partition_point(|event| event.tick().get() < window_start);
-    for event in &state.narrative.events[start..] {
+        .folded_events()
+        .filter(|event| event.tick().get() >= window_start)
+    {
         if let Some(step) = Servitude::from_bond(event) {
             ledger.servitude.entry(step.being).or_default().push(step);
         } else if let Some(step) = Servitude::from_release(event) {
@@ -1102,10 +1102,10 @@ pub fn ledger(state: &WorldState, now: Tick) -> UnderworldLedger {
     ledger
 }
 
-/// The living beings that may take a bond, ascending, with the patron that would hold them.
+/// 可能接受束缚的在世 being，升序，以及会持有他们的东家。
 ///
-/// A being that would starve accepts service from a being at the same place that is not itself
-/// starving. The patron is chosen deterministically: the lowest [`EntityId`] that qualifies.
+/// 会饿死的 being 接受同地点另一个不会饿死的 being 的役使。
+/// 东家按确定性方式挑选：最靠前且合格的 [`EntityId`]。
 pub fn bonding_candidates(
     state: &WorldState,
     ledger: &UnderworldLedger,
@@ -1144,7 +1144,7 @@ pub fn bonding_candidates(
     candidates
 }
 
-/// The bound beings whose term has run out, ascending.
+/// 期限已到的被束缚 being，升序。
 pub fn manumission_candidates(
     state: &WorldState,
     ledger: &UnderworldLedger,
@@ -1168,10 +1168,10 @@ pub fn manumission_candidates(
     candidates
 }
 
-/// The bound beings that may revolt in `season`, ascending.
+/// 可能在 `season` 起事的被束缚 being，升序。
 ///
-/// A revolt needs company: one bound being alone at a place has nobody to rise with, which is
-/// [`REVOLT_MIN_GROUP`] and comes straight from the old engine's per-group revolt rule.
+/// 起事需要同伴：一个地点只有一个被束缚者时无人可与之共同起事，这个下限就是
+/// [`REVOLT_MIN_GROUP`]，直接来自旧引擎按群体处理的起事规则。
 pub fn revolt_candidates(
     state: &WorldState,
     ledger: &UnderworldLedger,
@@ -1193,8 +1193,8 @@ pub fn revolt_candidates(
         if !group.contains(&being.id) {
             continue;
         }
-        // Dedupe per season on the being's own identifier, so a being cannot revolt twice in
-        // one season no matter how many ticks the season holds.
+        // 按 being 自身标识在每个季节内去重，这样一个 being 无论
+        // 该季节容纳多少个 tick，都不会起事两次。
         let mixed = (being.id.raw() as u32) ^ season.wrapping_mul(0x9e37_79b9);
         if mixed % 10_000 >= u32::try_from(REVOLT_BP).unwrap_or(800) {
             continue;
@@ -1205,7 +1205,7 @@ pub fn revolt_candidates(
     candidates
 }
 
-/// The gangs that may fight over a place where more than one works, ascending by gang id.
+/// 可能在不止一个帮派活动的地点火并的帮派，按帮派 id 升序。
 pub fn turf_war_candidates(ledger: &UnderworldLedger) -> Vec<(u64, u64)> {
     let mut locations: Vec<EntityId> = ledger.gangs.values().map(|gang| gang.location).collect();
     locations.sort_unstable();
@@ -1223,7 +1223,7 @@ pub fn turf_war_candidates(ledger: &UnderworldLedger) -> Vec<(u64, u64)> {
     pairs
 }
 
-/// The living beings that may lead a new gang, ascending, and how many gangs already exist.
+/// 可能领导新帮派的在世 being，升序，以及当前已有的帮派数。
 pub fn gang_founders(state: &WorldState, ledger: &UnderworldLedger) -> Vec<EntityId> {
     if ledger.gangs.len() >= MAX_GANGS {
         return Vec::new();
@@ -1239,7 +1239,7 @@ pub fn gang_founders(state: &WorldState, ledger: &UnderworldLedger) -> Vec<Entit
         .collect()
 }
 
-/// The living beings that may lead a new secret society, ascending.
+/// 可能领导新秘密结社的在世 being，升序。
 pub fn society_founders(state: &WorldState, ledger: &UnderworldLedger) -> Vec<EntityId> {
     if ledger.societies.len() >= MAX_SOCIETIES {
         return Vec::new();
@@ -1255,7 +1255,7 @@ pub fn society_founders(state: &WorldState, ledger: &UnderworldLedger) -> Vec<En
         .collect()
 }
 
-/// The societies that may be exposed this tick, ascending by identifier.
+/// 本 tick 可能被揭发的结社，按标识升序。
 pub fn exposure_candidates(ledger: &UnderworldLedger) -> Vec<u64> {
     let mut candidates: Vec<u64> = ledger
         .societies
@@ -1268,28 +1268,28 @@ pub fn exposure_candidates(ledger: &UnderworldLedger) -> Vec<u64> {
     candidates
 }
 
-/// Read a 8-byte little-endian word out of a payload.
+/// 从载荷中读取一个 8 字节小端字。
 fn word(payload: &[u8], offset: usize) -> [u8; 8] {
     let mut out = [0u8; 8];
     out.copy_from_slice(&payload[offset..offset + 8]);
     out
 }
 
-/// Read a 4-byte little-endian word out of a payload.
+/// 从载荷中读取一个 4 字节小端字。
 fn word4(payload: &[u8], offset: usize) -> [u8; 4] {
     let mut out = [0u8; 4];
     out.copy_from_slice(&payload[offset..offset + 4]);
     out
 }
 
-/// Read a 2-byte little-endian word out of a payload.
+/// 从载荷中读取一个 2 字节小端字。
 fn word2(payload: &[u8], offset: usize) -> [u8; 2] {
     let mut out = [0u8; 2];
     out.copy_from_slice(&payload[offset..offset + 2]);
     out
 }
 
-/// Read a 16-byte identifier out of a payload.
+/// 从载荷中读取一个 16 字节的标识。
 fn block(payload: &[u8], offset: usize) -> [u8; 16] {
     let mut out = [0u8; 16];
     out.copy_from_slice(&payload[offset..offset + 16]);

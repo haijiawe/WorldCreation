@@ -1,11 +1,11 @@
-//! Host-facing contract tests for [`agent_runtime::approval_queue`].
+//! [`agent_runtime::approval_queue`] 面向宿主的契约测试。
 //!
-//! Every test drives the public API only — nothing reaches into private state. The point is that
+//! 每个测试只走公开 API——没有任何东西伸进私有状态。要点是
 //! a host (an IPC layer, a future `app-api` command, the approval panel) can submit requests, see
-//! refusals, decide, and read back an audit that never rewrites itself.
+//! 拒绝、裁决，并读回一份从不重写自己的审计。
 //!
-//! Times are [`Tick`]s the caller supplies: `agent-runtime` is `io_free`, so the queue has no
-//! clock and these tests never sleep or read one.
+//! 时间是由调用方提供的 [`Tick`]：`agent-runtime` 是 `io_free`，所以队列没有
+//! 时钟，而这些测试从不睡眠，也不读时钟。
 
 use agent_runtime::Approval;
 use agent_runtime::approval::ApprovalScope;
@@ -393,7 +393,7 @@ fn the_audit_is_append_only_and_ordered() {
         vec![Tick::new(10), Tick::new(11), Tick::new(12), Tick::new(13)]
     );
 
-    // The prefix is untouched by later activity: a copy taken now still matches after more work.
+    // 前缀不受后续活动影响：现在取的副本在更多工作之后仍然匹配。
     let snapshot: Vec<_> = audit.to_vec();
     queue
         .submit(approval(0, 3_000_000), Tick::new(14), "")
@@ -489,7 +489,7 @@ fn every_error_variant_is_reachable_and_has_a_unique_code() {
         assert_ne!(pair[0], pair[1]);
     }
 
-    // Each variant is actually produced by some call, so none is decorative.
+    // 每个变体都由某次调用实际产生，所以没有一个是装饰。
     let mut reached: Vec<ApprovalQueueError> = Vec::new();
     let mut queue = ApprovalQueue::new();
     reached.push(
@@ -506,8 +506,8 @@ fn every_error_variant_is_reachable_and_has_a_unique_code() {
             .approve(id, Tick::new(2))
             .expect_err("already decided"),
     );
-    // Lifecycle is checked before the shape of the call: a terminal request reports
-    // `AlreadyDecided` even when the call is also malformed.
+    // 先检查生命周期再检查调用的形状：一个终态请求会报告
+    // `AlreadyDecided`，即使这次调用同时也是畸形的。
     assert_eq!(
         queue.decide(id, Decision::Deny, Tick::new(2), None),
         Err(ApprovalQueueError::AlreadyDecided)
@@ -597,7 +597,7 @@ fn the_denial_reason_set_is_closed_complete_and_unique() {
         assert_ne!(pair[0].code(), pair[1].code());
         assert_ne!(pair[0], pair[1]);
     }
-    // Every reason reaches a decision without panic and is stored verbatim.
+    // 每个原因都能走到裁决而不 panic，并被原样存储。
     for reason in DenialReason::ALL {
         let mut queue = ApprovalQueue::new();
         let id = queue
@@ -648,7 +648,7 @@ fn ids_are_unique_and_strictly_increasing() {
     for pair in ids.windows(2) {
         assert!(pair[0] < pair[1], "ids must strictly increase");
     }
-    // A decided request's id is never handed out again.
+    // 已裁决请求的 id 绝不会再次发出。
     let first = ids[0];
     queue.approve(first, Tick::new(1)).expect("approve");
     let next = queue
@@ -664,7 +664,7 @@ fn the_queue_is_deterministic_for_the_same_call_sequence() {
         let a = queue
             .submit(approval(0, 100), Tick::new(7), "")
             .expect("room");
-        // A distinct window, so this is a new request rather than an idempotent repeat.
+        // 一个不同的窗口，所以这是一个新请求，而不是幂等重复。
         let b = queue
             .submit(approval(101, 150), Tick::new(8), "")
             .expect("room");

@@ -1,0 +1,1 @@
+worldctl: could not append the command log: 命令日志 IO 失败：拒绝访问。 (os error 5)

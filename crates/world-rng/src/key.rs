@@ -1,31 +1,29 @@
-//! The frozen RNG key and its derivation into a Philox base block.
+//! 冻结的 RNG 键，以及它到 Philox 基础块的派生。
 //!
-//! # The frozen key tuple
+//! # 冻结的键元组
 //!
-//! `docs/05-domain-runtime-contracts.md` §5.1 and `docs/01-architecture.md` §3
-//! freeze the identity of a random draw as
+//! `docs/05-domain-runtime-contracts.md` §5.1 与 `docs/01-architecture.md` §3
+//! 把一次随机抽取的身份冻结为
 //!
 //! ```text
 //! key = (world_seed, system_id, entity_id, tick, purpose_id, draw_index)
 //! ```
 //!
-//! There is deliberately **no** API in this crate that takes a bare seed and
-//! derives values from the order in which calls happen. A draw is always a pure
-//! function of the whole tuple, so:
+//! 本 crate 中刻意**没有**任何接受裸种子、并按调用发生顺序
+//! 派生值的 API。一次抽取永远是整个元组的纯函数，因此：
 //!
-//! * replaying a command log replays the same values regardless of how systems
-//!   were scheduled, split across threads or reordered;
-//! * two systems cannot accidentally share a stream, because `system_id` is part
-//!   of the key and `purpose_id` is a registered [`Purpose`];
-//! * inserting a new draw in the middle of an existing system does not shift the
-//!   values seen by any other draw, because positions are explicit
-//!   `draw_index` values rather than a cursor shared by everything.
+//! * 重放一份 command 日志会重放出相同的值，无论系统如何
+//!   被调度、如何跨线程拆分或重排；
+//! * 两个系统不会意外共享同一条流，因为 `system_id` 是
+//!   键的一部分，而 `purpose_id` 是已注册的 [`Purpose`]；
+//! * 在既有系统的中间插入一次新的抽取不会移动任何其它抽取
+//!   看到的值，因为位置是显式的
+//!   `draw_index` 值，而不是一个被所有东西共享的游标。
 //!
-//! # Derivation
+//! # 派生
 //!
-//! The six components are folded into a 128-bit *base block* with two
-//! [`philox::philox4x32_10`] calls, then each draw expands the base block with
-//! one more call (see [`crate::draws`]):
+//! 六个分量经两次 [`philox::philox4x32_10`] 调用折叠成一个 128 位*基础块*，
+//! 之后每次抽取再用一次调用扩展该基础块（见 [`crate::draws`]）：
 //!
 //! ```text
 //! entity_hash = Philox4x32-10( entity_id[0..4],  key = world_seed[0..2] )
@@ -35,54 +33,52 @@
 //!                              entity_hash[3],   key = tick[0..2] )
 //! ```
 //!
-//! **Why this is safe to freeze:**
+//! **为什么这样冻结是安全的：**
 //!
-//! * For a fixed key, `Philox4x32-10` is a permutation of the 128-bit block
-//!   space (its round function is invertible). Therefore distinct `entity_id`
-//!   values always produce distinct `entity_hash` values for the same seed, and
-//!   distinct `(entity_id, system_id, purpose_id)` triples always produce
-//!   distinct counters for the second call — that part is a theorem, not a
-//!   statistical claim.
-//! * `system_id` and `purpose_id` are xor-ed into *different* lanes of the
-//!   second counter, so two different systems in the same world, and two
-//!   different purposes for the same entity, can never alias by cancelling each
-//!   other out.
-//! * Separating `tick` into the second call's key means each tick is a different
-//!   permutation of the same base space. Distinctness across ticks rests on
-//!   Philox behaving as a family of independent random permutations — the same
-//!   standard assumption under which the block function itself is trusted.
+//! * 对固定的键，`Philox4x32-10` 是 128 位块空间上的一个置换
+//!   （其轮函数可逆）。因此对同一个种子，不同的 `entity_id`
+//!   总是产生不同的 `entity_hash`；而不同的
+//!   `(entity_id, system_id, purpose_id)` 三元组对第二次调用总是产生
+//!   不同的计数器 —— 那部分是定理，不是
+//!   统计主张。
+//! * `system_id` 与 `purpose_id` 被异或进第二个计数器的*不同*通道，
+//!   因此同一世界中的两个不同系统、以及同一实体的两个
+//!   不同用途，绝不会因为相互抵消而产生别名。
+//! * 把 `tick` 放进第二次调用的键，意味着每个 tick 都是同一基础空间上的
+//!   不同置换。跨 tick 的互异性依赖于
+//!   Philox 表现得像一族独立的随机置换 —— 这正是
+//!   信任块函数本身时所依赖的同一个标准假设。
 //!
-//! Every one of these components is required. There is no `RngKey::from_seed`.
+//! 上述每个分量都是必需的。不存在 `RngKey::from_seed`。
 
 use crate::error::RngError;
 use crate::philox;
 use crate::purpose::Purpose;
 
-/// Fixed 64-bit domain tag passed as the block key for per-draw expansion.
+/// 作为每次抽取扩展所用的块密钥的固定 64 位域标签。
 ///
-/// It is not derived from any key component; it merely separates "expansion of
-/// a base block" from the two derivation calls above, which use the world seed
-/// and the tick as keys. Changing this constant changes every value this crate
-/// ever produces, so it is frozen together with the algorithm choice.
+/// 它不由任何键分量派生；它只是把「基础块的扩展」
+/// 与上面的两次派生调用（那两个以世界种子和 tick 为密钥）分开。
+/// 改动这个常量会改变本 crate 产出过的每一个值，因此它与算法
+/// 选择一起被冻结。
 ///
-/// The values are the Random123 `Philox4x32` key-increment constants, reused
-/// here purely as a recognisable, documented domain separator. The round-key
-/// schedule inside the block function is internal and does not read this
-/// constant.
+/// 取值是 Random123 的 `Philox4x32` 密钥增量常量，在这里
+/// 纯粹用作一个可辨识、有文档的域分隔符。块函数内部的轮密钥
+/// 编排是内部细节，不读取该常量。
 pub const DRAW_DOMAIN_KEY: [u32; 2] = [philox::W0, philox::W1];
 
-/// Marker type-state: this component of the key has not been supplied yet.
+/// 标记类型状态：该键分量尚未提供。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Unset;
 
-/// Marker type-state: this component of the key has been supplied.
+/// 标记类型状态：该键分量已提供。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Set<T>(T);
 
-/// Builds an [`RngKey`] one component at a time.
+/// 一次一个分量地构造 [`RngKey`]。
 ///
-/// `build` only exists once every component has been supplied, so "forgot to
-/// pass the tick" is a compile error rather than a silently defaulted value.
+/// 只有当每个分量都已提供时 `build` 才存在，因此「忘了传
+/// tick」是编译错误，而不是一个被悄悄填了默认值的值。
 ///
 /// ```
 /// use world_rng::{Purpose, RngKey};
@@ -99,7 +95,7 @@ pub struct Set<T>(T);
 /// assert_eq!(key.world_seed(), 0x5EED);
 /// ```
 ///
-/// There is intentionally no way to construct a key from a seed alone.
+/// 有意不提供仅凭种子构造键的途径。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RngKeyBuilder<Seed, Sys, Ent, Tk, Purp, Idx> {
     world_seed: Seed,
@@ -111,7 +107,7 @@ pub struct RngKeyBuilder<Seed, Sys, Ent, Tk, Purp, Idx> {
 }
 
 impl<Seed, Sys, Ent, Tk, Purp, Idx> RngKeyBuilder<Seed, Sys, Ent, Tk, Purp, Idx> {
-    /// Sets the `world_seed` component.
+    /// 设置 `world_seed` 分量。
     pub fn world_seed(self, world_seed: u64) -> RngKeyBuilder<Set<u64>, Sys, Ent, Tk, Purp, Idx> {
         RngKeyBuilder {
             world_seed: Set(world_seed),
@@ -123,7 +119,7 @@ impl<Seed, Sys, Ent, Tk, Purp, Idx> RngKeyBuilder<Seed, Sys, Ent, Tk, Purp, Idx>
         }
     }
 
-    /// Sets the `system_id` component (which simulation system owns the draw).
+    /// 设置 `system_id` 分量（这次抽取归属哪个模拟系统）。
     pub fn system_id(self, system_id: u16) -> RngKeyBuilder<Seed, Set<u16>, Ent, Tk, Purp, Idx> {
         RngKeyBuilder {
             world_seed: self.world_seed,
@@ -135,7 +131,7 @@ impl<Seed, Sys, Ent, Tk, Purp, Idx> RngKeyBuilder<Seed, Sys, Ent, Tk, Purp, Idx>
         }
     }
 
-    /// Sets the `entity_id` component (the being, creature, place or record).
+    /// 设置 `entity_id` 分量（being、creature、地点或记录）。
     pub fn entity_id(self, entity_id: u128) -> RngKeyBuilder<Seed, Sys, Set<u128>, Tk, Purp, Idx> {
         RngKeyBuilder {
             world_seed: self.world_seed,
@@ -147,7 +143,7 @@ impl<Seed, Sys, Ent, Tk, Purp, Idx> RngKeyBuilder<Seed, Sys, Ent, Tk, Purp, Idx>
         }
     }
 
-    /// Sets the `tick` component (the integer logical time of the draw).
+    /// 设置 `tick` 分量（这次抽取的整数逻辑时间）。
     pub fn tick(self, tick: u64) -> RngKeyBuilder<Seed, Sys, Ent, Set<u64>, Purp, Idx> {
         RngKeyBuilder {
             world_seed: self.world_seed,
@@ -159,7 +155,7 @@ impl<Seed, Sys, Ent, Tk, Purp, Idx> RngKeyBuilder<Seed, Sys, Ent, Tk, Purp, Idx>
         }
     }
 
-    /// Sets the `purpose_id` component via the registered [`Purpose`] enum.
+    /// 通过已注册的 [`Purpose`] 枚举设置 `purpose_id` 分量。
     pub fn purpose(self, purpose: Purpose) -> RngKeyBuilder<Seed, Sys, Ent, Tk, Set<Purpose>, Idx> {
         RngKeyBuilder {
             world_seed: self.world_seed,
@@ -171,8 +167,8 @@ impl<Seed, Sys, Ent, Tk, Purp, Idx> RngKeyBuilder<Seed, Sys, Ent, Tk, Purp, Idx>
         }
     }
 
-    /// Sets the `draw_index` component (position within one `(tick, purpose)`
-    /// stream, starting at 0).
+    /// 设置 `draw_index` 分量（一条 `(tick, purpose)` 流内的位置，
+    /// 从 0 开始）。
     pub fn draw_index(self, draw_index: u32) -> RngKeyBuilder<Seed, Sys, Ent, Tk, Purp, Set<u32>> {
         RngKeyBuilder {
             world_seed: self.world_seed,
@@ -186,7 +182,7 @@ impl<Seed, Sys, Ent, Tk, Purp, Idx> RngKeyBuilder<Seed, Sys, Ent, Tk, Purp, Idx>
 }
 
 impl RngKeyBuilder<Unset, Unset, Unset, Unset, Unset, Unset> {
-    /// The empty builder; reachable through [`RngKey::builder`].
+    /// 空构造器；经 [`RngKey::builder`] 抵达。
     const fn empty() -> Self {
         RngKeyBuilder {
             world_seed: Unset,
@@ -200,7 +196,7 @@ impl RngKeyBuilder<Unset, Unset, Unset, Unset, Unset, Unset> {
 }
 
 impl RngKeyBuilder<Set<u64>, Set<u16>, Set<u128>, Set<u64>, Set<Purpose>, Set<u32>> {
-    /// Finishes the key. Available only when all six components are present.
+    /// 完成该键。仅当六个分量齐备时可用。
     pub fn build(self) -> RngKey {
         RngKey::from_parts(
             self.world_seed.0,
@@ -213,20 +209,20 @@ impl RngKeyBuilder<Set<u64>, Set<u16>, Set<u128>, Set<u64>, Set<Purpose>, Set<u3
     }
 }
 
-/// A fully specified, frozen random-draw key.
+/// 一个完全指定、已冻结的随机抽取键。
 ///
-/// Construction requires all six components (via [`RngKey::builder`] or
-/// [`RngKey::from_parts`]); the precomputed Philox base block is cached so a
-/// draw costs one block-function call rather than three.
+/// 构造需要全部六个分量（经由 [`RngKey::builder`] 或
+/// [`RngKey::from_parts`]）；预计算的 Philox 基础块被缓存，因此一次
+/// 抽取只花一次块函数调用，而不是三次。
 ///
-/// The type is `Copy`, 64 bytes, and cheap to pass by value. Two keys are equal
-/// exactly when all six components are equal.
+/// 该类型是 `Copy`、64 字节，按值传递很便宜。两个键当且仅当六个
+/// 分量全相等时相等。
 ///
-/// 64 bytes is the compiler layout of the seven fields, not a guess:
-/// the `u128` field forces 16-byte alignment, so `world_seed` (8) +
-/// `system_id` (2) + 6 bytes of padding + `entity_id` (16) + `tick` (8) +
-/// `purpose` (2, `#[repr(u16)]`) + 2 bytes of padding + `draw_index` (4) +
-/// `base` (4 × u32 = 16) = 64. The pinned test below keeps it from drifting.
+/// 64 字节是这七个字段的编译器布局，不是猜的：
+/// `u128` 字段强制 16 字节对齐，因此 `world_seed`（8）+
+/// `system_id`（2）+ 6 字节填充 + `entity_id`（16）+ `tick`（8）+
+/// `purpose`（2，`#[repr(u16)]`）+ 2 字节填充 + `draw_index`（4）+
+/// `base`（4 × u32 = 16）= 64。下面的固定测试防止它漂移。
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct RngKey {
     world_seed: u64,
@@ -239,17 +235,17 @@ pub struct RngKey {
 }
 
 impl RngKey {
-    /// Starts building a key. Every component must be supplied before
-    /// [`RngKeyBuilder::build`] type-checks.
+    /// 开始构造一个键。`build` 之前每个分量都必须提供，
+    /// 否则 [`RngKeyBuilder::build`] 通不过类型检查。
     #[allow(clippy::new_without_default)]
     pub const fn builder() -> RngKeyBuilder<Unset, Unset, Unset, Unset, Unset, Unset> {
         RngKeyBuilder::empty()
     }
 
-    /// Builds a key from all six frozen components.
+    /// 从全部六个冻结分量构造一个键。
     ///
-    /// This is the only infallible constructor, and it takes the complete
-    /// tuple: there is no seed-only shortcut, and no component is defaulted.
+    /// 这是唯一不会失败的构造器，且它要求完整的
+    /// 元组：没有只给种子的捷径，也没有任何分量被填默认值。
     pub fn from_parts(
         world_seed: u64,
         system_id: u16,
@@ -270,72 +266,72 @@ impl RngKey {
         }
     }
 
-    /// The world seed this key belongs to.
+    /// 该键所属的世界种子。
     #[inline]
     pub const fn world_seed(self) -> u64 {
         self.world_seed
     }
 
-    /// The owning simulation system id.
+    /// 拥有该抽取的模拟系统 id。
     #[inline]
     pub const fn system_id(self) -> u16 {
         self.system_id
     }
 
-    /// The entity (being, creature, place or record) id.
+    /// 实体（being、creature、地点或记录）id。
     #[inline]
     pub const fn entity_id(self) -> u128 {
         self.entity_id
     }
 
-    /// The integer logical tick of this draw.
+    /// 这次抽取的整数逻辑 tick。
     #[inline]
     pub const fn tick(self) -> u64 {
         self.tick
     }
 
-    /// The registered purpose of this draw.
+    /// 这次抽取的已注册用途。
     #[inline]
     pub const fn purpose(self) -> Purpose {
         self.purpose
     }
 
-    /// The registered numeric purpose id (the raw `purpose_id` key component).
+    /// 已注册的数值用途 id（键中原始的 `purpose_id` 分量）。
     #[inline]
     pub const fn purpose_id(self) -> u16 {
         self.purpose.id()
     }
 
-    /// The position of this draw within its `(tick, purpose)` stream.
+    /// 这次抽取在其 `(tick, purpose)` 流内的位置。
     #[inline]
     pub const fn draw_index(self) -> u32 {
         self.draw_index
     }
 
-    /// The cached 128-bit Philox base block for this key's identity.
+    /// 该键身份对应的、已缓存的 128 位 Philox 基础块。
     ///
-    /// Exposed for auditing and golden tests. The base block depends on every
-    /// key component *except* `draw_index`; changing `draw_index` alone never
-    /// changes it.
+    /// 暴露出来供审计与 golden 测试使用。基础块取决于除
+    /// `draw_index` 之外的每个键分量；只改 `draw_index` 绝不会
+    /// 改变它。
     #[inline]
     pub const fn base_block(self) -> [u32; 4] {
         self.base
     }
 
-    /// The same key at a different `draw_index`.
+    /// 同一个键、不同的 `draw_index`。
     ///
-    /// Cheap: the base block is shared, so this does not redo the derivation.
-    /// Use this to jump within a stream without replaying earlier draws.
+    /// 开销很小：基础块是共享的，因此这里不会重做派生。
+    /// 用它可以在一条流内跳转，而无需重放此前的抽取。
     #[inline]
     pub const fn with_draw_index(mut self, draw_index: u32) -> RngKey {
         self.draw_index = draw_index;
         self
     }
 
-    /// The same key in a different world.
+    /// 同一个键、不同的世界。
     ///
-    /// Not cheap relative to [`RngKey::with_draw_index`]: the base block is
-    /// re-derived, because `world_seed` keys the first derivation call.
+    /// 相对 [`RngKey::with_draw_index`] 并不便宜：基础块会被
+    /// 重新派生，因为 `world_seed` 是第一次派生调用的密钥。
     pub fn with_world_seed(self, world_seed: u64) -> RngKey {
         RngKey::from_parts(
             world_seed,
@@ -347,7 +343,7 @@ impl RngKey {
         )
     }
 
-    /// The same key owned by a different simulation system.
+    /// 同一个键、由另一个模拟系统拥有。
     pub fn with_system_id(self, system_id: u16) -> RngKey {
         RngKey::from_parts(
             self.world_seed,
@@ -359,7 +355,7 @@ impl RngKey {
         )
     }
 
-    /// The same key for a different entity.
+    /// 同一个键、不同的实体。
     pub fn with_entity_id(self, entity_id: u128) -> RngKey {
         RngKey::from_parts(
             self.world_seed,
@@ -371,7 +367,7 @@ impl RngKey {
         )
     }
 
-    /// The same key at a different tick.
+    /// 同一个键、不同的 tick。
     pub fn with_tick(self, tick: u64) -> RngKey {
         RngKey::from_parts(
             self.world_seed,
@@ -383,7 +379,7 @@ impl RngKey {
         )
     }
 
-    /// The same key for a different purpose.
+    /// 同一个键、不同的用途。
     pub fn with_purpose(self, purpose: Purpose) -> RngKey {
         RngKey::from_parts(
             self.world_seed,
@@ -395,10 +391,10 @@ impl RngKey {
         )
     }
 
-    /// The key for the immediately following draw in the same stream.
+    /// 同一条流中紧随其后那次抽取的键。
     ///
-    /// Returns [`RngError::StreamExhausted`] when `draw_index` is already
-    /// `u32::MAX`; it never wraps (wrapping would replay a value).
+    /// 当 `draw_index` 已是 `u32::MAX` 时返回 [`RngError::StreamExhausted`]；
+    /// 它绝不回绕（回绕会重放旧值）。
     pub const fn next_draw_index(self) -> Result<RngKey, RngError> {
         match self.draw_index.checked_add(1) {
             Some(next) => Ok(self.with_draw_index(next)),
@@ -407,10 +403,9 @@ impl RngKey {
     }
 }
 
-/// Folds the five identity components of the key into a 128-bit base block.
+/// 把该键的五个身份分量折叠成一个 128 位基础块。
 ///
-/// See the module documentation for the exact schedule and its injectivity
-/// argument.
+/// 确切的编排与单射性论证见模块文档。
 fn derive_base(
     world_seed: u64,
     system_id: u16,
@@ -427,8 +422,8 @@ fn derive_base(
     ];
     let entity_hash = philox::philox4x32_10(entity_counter, seed_key);
 
-    // `system_id` and `purpose_id` go into different lanes so that they cannot
-    // cancel: `(sys, purpose)` is encoded injectively.
+    // `system_id` 与 `purpose_id` 进入不同通道，因此它们不会
+    // 相互抵消：`(sys, purpose)` 是单射编码。
     let context_counter = [
         entity_hash[0],
         entity_hash[1] ^ u32::from(system_id),
@@ -443,15 +438,15 @@ fn derive_base(
 mod tests {
     use super::RngKey;
 
-    /// The key is copied on every draw, so its layout is part of the hot path's cost.
-    /// Pinning the size makes a new field (or a widened component) a visible, tested
-    /// change rather than a silent per-draw regression.
+    /// 每次抽取都会复制该键，因此它的布局是热路径成本的一部分。
+    /// 把大小钉住，能让新增字段（或加宽某分量）成为一次可见的、受测试的
+    /// 变更，而不是悄悄发生的逐次抽取性能回退。
     #[test]
     fn the_key_stays_64_bytes_and_16_byte_aligned() {
-        // 8 (u64) + 2 (u16) + 6 pad + 16 (u128) + 8 (u64) + 2 (u16) + 2 pad + 4 (u32) + 16 ([u32; 4]).
+        // 8 (u64) + 2 (u16) + 6 填充 + 16 (u128) + 8 (u64) + 2 (u16) + 2 填充 + 4 (u32) + 16 ([u32; 4])。
         assert_eq!(core::mem::size_of::<RngKey>(), 64);
-        // The 16-byte alignment comes from `entity_id: u128`; it is what forces the 6-byte
-        // pad after `system_id` and the 2-byte pad after `purpose`.
+        // 16 字节对齐来自 `entity_id: u128`；正是它逼出了 `system_id` 之后的
+        // 6 字节填充，以及 `purpose` 之后的 2 字节填充。
         assert_eq!(core::mem::align_of::<RngKey>(), 16);
     }
 }

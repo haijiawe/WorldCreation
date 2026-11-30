@@ -1,7 +1,7 @@
 //! The approval queue survives a restart, and a restart cannot invent a grant (JOB-0039 +).
 //!
 //! `crates/app-api/src/approval.rs` proved the queue's logic; nothing wrote it down. This file
-//! covers the half that makes it a product surface: `agent.sqlite` under the data directory,
+//! 覆盖了让它成为产品表面的那一半：数据目录下的 `agent.sqlite`，
 //! owned by [`world_store::AgentStore`] and driven by [`app_api::ApprovalHost`] / [`app_api::Workspace`].
 //!
 //! | property | test |
@@ -15,9 +15,9 @@
 //! | an unknown id stays `INVALID_ARGUMENT` — no eleventh `ErrorCode` | [`an_unknown_id_stays_inside_the_frozen_error_surface`] |
 //! | the file lives at `<data_dir>/agent/agent.sqlite`, never inside a world | [`the_queue_lives_beside_the_worlds_and_never_inside_one`] |
 //!
-//! Every test builds its own data directory under the system temp dir and writes nothing into the
-//! repository. There is no global state and no log sink, so these tests may run in parallel with
-//! each other and with the rest of the suite.
+//! 每个测试在系统临时目录下建自己的数据目录，不向仓库里写
+//! 任何东西。没有全局状态，也没有日志 sink，所以这些测试可以彼此
+//! 并行运行，也可以与套件的其余部分并行。
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -31,7 +31,7 @@ use app_api::{
     approval::{ApprovalDecideRequest, ApprovalRequestDto},
 };
 
-/// A data directory of its own, so tests cannot see each other's `agent.sqlite`.
+/// 一个属于它自己的数据目录，所以测试看不到彼此的 `agent.sqlite`。
 struct Fixture {
     data_dir: PathBuf,
 }
@@ -53,13 +53,13 @@ impl Fixture {
         &self.data_dir
     }
 
-    /// The documented location, taken from the layout rather than spelled again: `app-api` must
-    /// not name a database file, and the store's own path type is the single source of truth.
+    /// 文档化的位置，取自布局而不是再拼一遍：`app-api` 不得
+    /// 指名数据库文件，而 store 自己的路径类型是唯一事实来源。
     fn database(&self) -> PathBuf {
         AgentPaths::under_data_dir(&self.data_dir).database()
     }
 
-    /// A workspace with the approval queue opened against this data directory.
+    /// 一个 workspace，其审批队列对着这个数据目录打开。
     fn workspace(&self) -> Workspace {
         let mut workspace = Workspace::new();
         workspace
@@ -69,7 +69,7 @@ impl Fixture {
     }
 }
 
-/// A submission the queue accepts: `spawn_entity` is one of the seven frozen tool names.
+/// 一次队列会接受的提交：`spawn_entity` 是七个冻结工具名之一。
 fn submission(note: &str, granted_at: u64, expires_at: u64) -> ApprovalSubmitRequest {
     ApprovalSubmitRequest {
         tool: "spawn_entity".to_string(),
@@ -80,12 +80,12 @@ fn submission(note: &str, granted_at: u64, expires_at: u64) -> ApprovalSubmitReq
     }
 }
 
-/// The error as the wire sees it, so assertions pin the frozen surface rather than Rust fields.
+/// 错误在线路上看到的样子，所以断言钉住的是冻结表面而不是 Rust 字段。
 fn wire(error: &app_api::ApiError) -> Value {
     serde_json::to_value(error).expect("ApiError must serialise")
 }
 
-/// `details.reason`, the only place new semantics may appear.
+/// `details.reason`，新语义唯一可以出现的地方。
 fn reason(error: &app_api::ApiError) -> String {
     wire(error)["details"]["reason"]
         .as_str()
@@ -93,7 +93,7 @@ fn reason(error: &app_api::ApiError) -> String {
         .to_string()
 }
 
-/// The rows of a batch whose id is `id`.
+/// 一个 id 为 `id` 的批次的各行。
 fn row_of(rows: &[ApprovalRequestDto], id: u64) -> Option<ApprovalRequestDto> {
     rows.iter().find(|row| row.id == id).cloned()
 }
@@ -140,8 +140,8 @@ fn a_decision_is_what_the_next_list_sees() {
         "the decision moved it out of the pending set"
     );
 
-    // The assertion the whole slice exists for: the next list call agrees with the decision,
-    // including the tick it was made at.
+    // 整个切片存在的那个断言：下一次列表调用与裁决一致，
+    // 包括做出裁决时的那个 tick。
     let after = workspace
         .approval_list(fixture.path(), None, "test-list-after")
         .expect("list");
@@ -166,8 +166,8 @@ fn a_queued_approval_is_not_a_grant() {
         .expect("submit");
     let id = queued.id;
 
-    // Queueing it wrote a row and changed the queue — and still granted nothing. The only way to
-    // read a grant is the service, and the service has none for a pending request.
+    // 把它入队写了一行并改变了队列——却仍然什么都没授予。要
+    // 读一个授予只能通过服务，而服务对一个待处理请求没有任何授予。
     let host = ApprovalHost::open(fixture.path(), "test-open").expect("open the database");
     assert!(
         host.service().granted_approval(id).is_none(),
@@ -175,7 +175,7 @@ fn a_queued_approval_is_not_a_grant() {
     );
     assert_eq!(host.service().queue().pending_count(), 1);
 
-    // Approving it is what creates the capability, and only afterwards.
+    // 批准它才是创建能力的那一步，而且只在之后。
     let mut host = host;
     host.decide(
         ApprovalDecideRequest {
@@ -192,7 +192,7 @@ fn a_queued_approval_is_not_a_grant() {
         "an approved request is the only thing that becomes a grant"
     );
 
-    // And a denial never becomes one, however it is read.
+    // 而一次拒绝无论怎么读，都永远变不成能力。
     let denied = host
         .submit(submission("no thanks", 10, 20), "test-submit-denied")
         .expect("submit a second request");
@@ -230,7 +230,7 @@ fn a_pending_approval_survives_reopening() {
 
     assert!(fixture.database().is_file(), "the row must be on disk");
 
-    // A brand new host, as if the application had been restarted.
+    // 一个全新的宿主，仿佛应用被重启过。
     let reopened = ApprovalHost::open(fixture.path(), "test-reopen").expect("reopen");
     let batch = reopened.batch(None);
     assert_eq!(batch.pending, 1, "the pending request came back");
@@ -308,8 +308,8 @@ fn a_decision_survives_reopening() {
         "a denial replayed from disk must not come back as a grant"
     );
 
-    // Deciding one a second time is still refused: the replay restored the state, not a blank
-    // request that could be decided again.
+    // 第二次裁决同一个请求仍会被拒绝：回放恢复的是状态，而不是一个
+    // 可以再次裁决的空白请求。
     let mut reopened = reopened;
     let error = reopened
         .decide(
@@ -336,9 +336,9 @@ fn a_foreign_database_is_refused_rather_than_replaced() {
     std::fs::create_dir_all(database.parent().expect("the agent directory"))
         .expect("create the agent directory");
 
-    // A perfectly valid SQLite file this build did not write: the narrative side channel's own
-    // schema. It has a `schema_migrations` row at the same version as the agent schema with a
-    // different checksum, which is exactly the "someone else's file" case.
+    // 一个本构建没有写过、完全合法的 SQLite 文件：叙事侧信道自己的
+    // schema。它在与 agent schema 相同的版本上有一行 `schema_migrations`，
+    // 但校验和不同，而这正是“别人的文件”那种情况。
     {
         let _foreign = NarrativeStore::open(&database).expect("write a foreign database");
     }
@@ -352,13 +352,13 @@ fn a_foreign_database_is_refused_rather_than_replaced() {
     assert_eq!(wire(&error)["code"], Value::String("INTERNAL".to_string()));
     assert_eq!(reason(&error), REASON_AGENT_STORE_UNAVAILABLE);
 
-    // Refused, not replaced: the file is still the foreign database it was.
+    // 被拒绝，而不是被替换：文件仍是它原本那个外来数据库。
     let after = std::fs::metadata(&database)
         .expect("the file is still there")
         .len();
     assert!(after >= before, "the refused file must not be truncated");
-    // `NarrativeStore::open` re-checks the schema checksum, so a successful reopen proves the
-    // file is still the narrative database it was rather than an adopted or rewritten one.
+    // `NarrativeStore::open` 会重新检查 schema 校验和，所以一次成功的重开证明
+    // 文件仍是它原本那个叙事数据库，而不是被采纳或重写过的。
     let _reopened = NarrativeStore::open(&database)
         .expect("the foreign database must still be a narrative store after the refusal");
 }
@@ -402,7 +402,7 @@ fn an_unknown_id_stays_inside_the_frozen_error_surface() {
         )
         .expect_err("an id that names no request is refused");
 
-    // The frozen surface: no new variant, a reason inside details.
+    // 冻结的表面：没有新变体，原因放在 details 里。
     assert_eq!(
         wire(&error)["code"],
         Value::String("INVALID_ARGUMENT".to_string())
@@ -435,7 +435,7 @@ fn the_queue_lives_beside_the_worlds_and_never_inside_one() {
     );
 
     // The path is `<data_dir>/agent/agent.sqlite` — beside `worlds/`, not under it. An approval
-    // is an installation-level grant; putting it inside a save would make it vanish with a world.
+    // 是安装级授予；把它放进存档会让它随世界一起消失。
     let worlds = fixture.path().join("worlds");
     assert!(
         !database.starts_with(&worlds),

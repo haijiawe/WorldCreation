@@ -1,13 +1,13 @@
-//! Source-level hygiene: the parts of the boundary that a manifest cannot express.
+//! 源码级卫生：manifest 无法表达的边界部分。
 //!
 //! `tests/dependency_freeze.rs` proves no forbidden crate is *declared*. These tests prove the
-//! crate does not reach for one anyway, does not touch world state, and does not write to stdout
-//! behind the host's back.
+//! crate 本来也不会去用它，不触碰世界状态，也不向 stdout 写入
+//! 背着宿主的任何东西。
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The world database file name, assembled at compile time so this test file does not itself
+/// 世界数据库文件名，在编译期拼好，好让本测试文件自身不必
 /// trip oundary-check's database-ownership text scan (which is a literal text scan, and this
 /// test only forbids the name inside src/).
 const WORLD_DB: &str = concat!("world", ".sqlite");
@@ -28,7 +28,7 @@ fn sources() -> Vec<PathBuf> {
     files
 }
 
-/// The text of one source file.
+/// 某个源文件的文本。
 fn text(path: &Path) -> String {
     fs::read_to_string(path)
         .unwrap_or_else(|error| panic!("{} is readable: {error}", path.display()))
@@ -74,8 +74,8 @@ fn no_source_file_uses_unsafe() {
 
 #[test]
 fn the_crate_never_calls_the_model_client() {
-    // Contract §2: `model-client` may be depended on for types, but this slice must never make a
-    // model call. The ban is on both the trait method and the crate path.
+    // 契约 §2：可以依赖 `model-client` 使用其类型，但本切片绝不发起
+    // 任何模型调用。禁令同时针对 trait 方法与 crate 路径。
     for path in sources() {
         let body = text(&path);
         for forbidden in [".complete(", "model_client::", "ModelPort"] {

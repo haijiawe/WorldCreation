@@ -1,20 +1,20 @@
 /**
- * The world list that makes the world page reachable at all.
+ * 让世界页面至少可达的那个世界列表。
  *
- * `list_worlds()` is the projection page's real entry point (contract §5.3 item
- * 11). Without it the page had no way to learn a `world_id`, and `world_id` is
- * now mandatory on every projection query (§5.3 item 1), so the list must be
- * settled BEFORE any panel mounts: the page selects one world from this list and
- * keys its projection queries by that id (`docs/07` §3).
+ * `list_worlds()` 是 projection 页面的真正入口（contract §5.3 第
+ * 11 项）。没有它，页面就无法得知 `world_id`，而 `world_id` 现在
+ * 在每条 projection 查询上都是必填的（§5.3 第 1 项），所以这个列表必须
+ * 在任何面板挂载**之前**确定：页面从该列表选出一个世界，并用
+ * 该 id 给它的 projection 查询做键（`docs/07` §3）。
  *
- * The state is the same five-state shape the panels use (`loading` / `empty` /
- * `ready` / `error` / `backpressure`, `docs/07` §3) rather than a page-specific
- * sixth one; an empty list is a real empty state ("no world exists yet"), not an
- * error and not a silent "nothing selected".
+ * 状态沿用面板所用的同一种五态结构（`loading` / `empty` /
+ * `ready` / `error` / `backpressure`，`docs/07` §3），而不是页面专有的
+ * 第六态；空列表是真正的空状态（“尚不存在世界”），不是
+ * 错误，也不是无声的“什么都没选中”。
  *
- * Like `useProjectionPanel`, this hook holds display state only: the list is
- * re-read on demand and never cached globally, and the selection is UI state,
- * not world state.
+ * 与 `useProjectionPanel` 一样，这个 hook 只持有显示状态：列表
+ * 按需重读，从不全局缓存，而选中是 UI 状态，
+ * 不是世界状态。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -23,23 +23,23 @@ import { explainProjectionError } from '../projection/errors';
 import type { WorldSummary } from '@worldcreation/contracts';
 import type { StatusView } from './panelStates';
 
-/** The world list's five states; identical shape to a panel's. */
+/** 世界列表的五种状态；与面板的形状相同。 */
 export type WorldListState = StatusView;
 
 export interface UseWorldListOptions {
   readonly client: WorldProjectionClient;
   /**
-   * World the page would like selected (e.g. from a route or a previous
-   * session). Used only if it is still present; otherwise the first world wins.
+   * 页面希望选中的世界（例如来自路由或上一次
+   * 会话）。仅在它仍然存在时使用；否则第一个世界胜出。
    */
   readonly preferredId?: string | null;
 }
 
 export interface WorldList {
   readonly state: WorldListState;
-  /** Worlds from the last successful listing; empty until one succeeds. */
+  /** 最近一次成功列出得到的世界；在成功之前为空。 */
   readonly worlds: readonly WorldSummary[];
-  /** World every projection query is scoped to; `null` when none is selected. */
+  /** * 每条 projection 查询所属的世界；未选中时为 `null`。 */
   readonly selectedId: string | null;
   readonly select: (worldId: string) => void;
   readonly reload: () => void;
@@ -49,9 +49,9 @@ export function useWorldList({ client, preferredId = null }: UseWorldListOptions
   const [state, setState] = useState<WorldListState>({ status: 'loading' });
   const [worlds, setWorlds] = useState<readonly WorldSummary[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  /** Latest selection for the async resolver, without re-creating `run`. */
+  /** * 供异步解析器使用的最新选择，不必重建 `run`。 */
   const selectedRef = useRef<string | null>(null);
-  /** Monotonic request token: only the newest listing may commit. */
+  /** * 单调递增的请求 token：只有最新的列表才能提交。 */
   const tokenRef = useRef(0);
 
   const commitSelection = useCallback((worldId: string | null) => {
@@ -87,15 +87,15 @@ export function useWorldList({ client, preferredId = null }: UseWorldListOptions
 
       setWorlds(listed);
       if (listed.length === 0) {
-        // A real empty state: nothing to select, so no projection query is sent.
+        // 真正的空状态：没有可选项，所以不发任何 projection 查询。
         commitSelection(null);
         setState({ status: 'empty' });
         return;
       }
 
-      // On the first listing the caller's preference wins; on a reload the
-      // user's current choice wins so a refresh does not yank the page to
-      // another world. Either way the id must still exist in the new list.
+      // 首次列表时调用方的偏好胜出；重载时
+      // 用户当前的选择胜出，好让刷新不把页面拽到
+      // 另一个世界。无论哪种情况，该 id 都必须仍存在于新列表中。
       const candidates =
         mode === 'initial' ? [preferredId, selectedRef.current] : [selectedRef.current, preferredId];
       commitSelection(pickSelection(listed, candidates));
@@ -107,7 +107,7 @@ export function useWorldList({ client, preferredId = null }: UseWorldListOptions
   useEffect(() => {
     void run('initial');
     return () => {
-      // Invalidate any in-flight listing so an unmounted page never commits.
+      // 作废任何在途列表，好让已卸载的页面永不提交。
       tokenRef.current += 1;
     };
   }, [run]);
@@ -118,8 +118,8 @@ export function useWorldList({ client, preferredId = null }: UseWorldListOptions
 
   const select = useCallback(
     (worldId: string) => {
-      // Selecting a world that is no longer listed would produce queries for a
-      // world the backend just told us does not exist.
+      // 选中一个已不再列出的世界，会产生指向
+      // 后端刚刚告知不存在的世界的查询。
       if (!worlds.some((world) => world.world_id === worldId)) {
         return;
       }
@@ -131,7 +131,7 @@ export function useWorldList({ client, preferredId = null }: UseWorldListOptions
   return { state, worlds, selectedId, select, reload };
 }
 
-/** First candidate that is still listed, else the first world, else null. */
+/** * 第一个仍在列表中的候选，否则第一个世界，否则 null。 */
 function pickSelection(
   worlds: readonly WorldSummary[],
   candidates: readonly (string | null | undefined)[],

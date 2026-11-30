@@ -9,8 +9,8 @@ import {
 } from '@worldcreation/contracts';
 
 /**
- * UI-side shape of a rejected probe: the generated `ApiError` with the wire
- * snake_case key folded into a camelCase field the components consume.
+ * 被拒绝的探针在 UI 侧的形状：生成的 `ApiError` 中 wire 的
+ * snake_case 键被折叠进组件消费的 camelCase 字段。
  */
 export interface TypedApiError {
   code: ErrorCode;
@@ -18,7 +18,7 @@ export interface TypedApiError {
   correlationId: string;
 }
 
-/** The single Tauri command the Studio front end invokes. */
+/** Studio 前端调用的唯一一条 Tauri command。 */
 export const APP_INFO_COMMAND = 'get_app_info';
 
 const APP_INFO_REQUEST = {
@@ -33,22 +33,22 @@ export function isErrorCode(value: unknown): value is ErrorCode {
 }
 
 /**
- * The only Tauri call in the UI. Everything else consumes its typed result.
+ * UI 里唯一的 Tauri 调用。其余一切都消费它的定型结果。
  */
 export async function loadAppInfo(): Promise<AppInfoDto> {
   return invoke<AppInfoDto>(APP_INFO_COMMAND, APP_INFO_REQUEST);
 }
 
 /**
- * Pure, defensive mapper from whatever the platform rejected with to a typed error.
+ * 纯函数、防御性的映射器：把平台拒绝时给出的任何东西映射为定型错误。
  *
- * Tauri normally rejects with the serialized `ApiError` object, but a stringified
- * JSON payload (or a plain `Error` carrying that JSON) also reaches the UI on some
- * transports, so all three shapes are normalized here. Anything unrecognizable
- * degrades to `INTERNAL` instead of throwing and hiding the failure.
+ * Tauri 通常以序列化的 `ApiError` 对象拒绝，但在某些传输身上，
+ * 字符串化的 JSON payload（或一个携带该 JSON 的普通 `Error`）也会
+ * 到达 UI，所以这三种形状都在这里归一。任何认不出来的东西
+ * 都降级为 `INTERNAL`，而不是抛出错误并把失败藏起来。
  *
- * `details` from the wire type is deliberately not surfaced: it is opaque JSON and
- * the five-state UI needs only code, message and correlation id.
+ * wire 类型里的 `details` 是刻意不暴露的：它是不透明的 JSON，
+ * 而五态 UI 只需要 code、message 与 correlation id。
  */
 export function toTypedApiError(value: unknown): TypedApiError {
   if (typeof value === 'string') {
@@ -89,7 +89,7 @@ function fromString(raw: string): TypedApiError | null {
       return fromRecord(parsed as Record<string, unknown>);
     }
   } catch {
-    // Not JSON after all; fall through to the caller's plain-text handling.
+    // 终究不是 JSON；落到调用方的纯文本处理。
   }
   return null;
 }

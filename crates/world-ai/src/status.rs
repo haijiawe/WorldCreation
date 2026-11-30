@@ -1,52 +1,52 @@
-//! What the AI sidecar is currently doing, as one small struct.
+//! AI sidecar 当前在做什么，用一个小组件表示。
 //!
-//! # Why this module exists
+//! # 本模块为何存在
 //!
-//! A host has to answer one question on a dashboard and in a health check: *is the
-//! sidecar usable right now, and if not, why not?* The answer is a fold over a few
-//! facts the queue already tracks plus the model id `app-api` selected. Computing it
-//! here — instead of at each dashboard — means the "degraded" threshold is defined
-//! once and cannot drift between the CLI, the TUI and any future web view.
+//! 宿主必须在仪表盘和健康检查里回答一个问题：*sidecar 现在可用吗，
+//! 若不可用，为什么？*这个答案是对队列已经跟踪的少数几个
+//! 事实、以及 `app-api` 所选模型 id 的一次折叠。在这里计算它 ——
+//! 而不是在每个仪表盘各算一遍 —— 意味着「降级」阈值只定义
+//! 一次，不会在 CLI、TUI 与将来的 web 视图之间漂移。
 //!
-//! # Boundary
+//! # 边界
 //!
-//! * Read-only: [`AiStatusSnapshot`] is a value, never live state. Nothing here can
-//!   start, stop or retune a request.
-//! * It contains no clock reading and no timing: the latency it reports is the one
-//!   the backend measured, copied through from [`crate::queue::AiCounters`].
-//! * It names a *mode*, not a promise. `Ready` with a failing streak is
-//!   contradictory by construction, which is exactly why the classification order
-//!   below is fixed and tested.
+//! * 只读：[`AiStatusSnapshot`] 是一个值，永远不是活状态。这里没有什么能
+//!   启动、停止或调整一条请求。
+//! * 它不含时钟读数、也不含计时：它上报的延迟是后端测得的那个，
+//!   从 [`crate::queue::AiCounters`] 原样转发过来。
+//! * 它命名的是一个*模式*，不是承诺。带着失败连击的 `Ready`
+//!   按构造就是矛盾的，这正是下面这套分类顺序固定不变
+//!   且受测试的原因。
 
 use std::fmt;
 
 use crate::queue::{AiCounters, AiQueueSettings};
 
-/// How many consecutive failures move the sidecar from `Degraded` to `Failing`.
+/// 多少次连续失败会让 sidecar 从 `Degraded` 转为 `Failing`。
 ///
-/// Three: one failure is noise, two is a bad patch of ticks, three is a sidecar that
-/// is not coming back on its own.
+/// 三次：一次失败是噪声，两次是一段糟糕的 tick，三次则是 sidecar
+/// 不会自行恢复。
 pub const FAILING_AFTER_CONSECUTIVE_FAILURES: u32 = 3;
 
-/// What the sidecar is doing, as one of five named states.
+/// sidecar 在做什么，用五个具名状态之一表示。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum AiMode {
-    /// AI planning is switched off by configuration.
+    /// AI 规划被配置关闭。
     Disabled,
-    /// AI is switched on but no model is configured, so nothing can be sent.
+    /// AI 已开启但没有配置模型，因此什么都发不出去。
     NoModel,
-    /// A model is configured and the most recent attempt succeeded.
+    /// 模型已配置，且最近一次尝试成功。
     Ready,
-    /// A model is configured; the most recent attempt failed, but the streak is
-    /// short enough that a retry is still reasonable.
+    /// 模型已配置；最近一次尝试失败，但连击
+    /// 足够短，重试仍然合理。
     Degraded,
-    /// A model is configured and failures have repeated: retries are no longer
-    /// expected to help without intervention.
+    /// 模型已配置且失败已反复出现：若不加干预，不再
+    /// 期待重试会有帮助。
     Failing,
 }
 
 impl AiMode {
-    /// Every mode, from least to most available.
+    /// 每个模式，从最不可用到最可用。
     pub const ALL: [Self; 5] = [
         Self::Disabled,
         Self::NoModel,
@@ -55,7 +55,7 @@ impl AiMode {
         Self::Ready,
     ];
 
-    /// Stable snake_case name for logs, metrics and the status line.
+    /// 供日志、指标与状态行使用的稳定 snake_case 名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -67,10 +67,10 @@ impl AiMode {
         }
     }
 
-    /// Whether the sidecar can serve a request in this mode.
+    /// 该模式下 sidecar 是否能服务请求。
     ///
-    /// `Degraded` counts as serving: a failed attempt does not make the next one
-    /// impossible.
+    /// `Degraded` 也算能服务：一次失败并不会让下一次
+    /// 变得不可能。
     #[must_use]
     pub const fn is_serving(self) -> bool {
         matches!(self, Self::Ready | Self::Degraded)
@@ -83,41 +83,41 @@ impl fmt::Display for AiMode {
     }
 }
 
-/// One immutable status reading.
+/// 一次不可变的状态读数。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AiStatusSnapshot {
-    /// Whether AI planning is switched on.
+    /// AI 规划是否开启。
     pub enabled: bool,
-    /// The classified mode; derived from the fields below by [`Self::classify`].
+    /// 分类后的模式；由下面的字段经 [`Self::classify`] 派生。
     pub mode: AiMode,
-    /// Requests admitted but not yet handed to the transport.
+    /// 已准入但尚未交给传输层的请求。
     pub queued: u32,
-    /// Requests handed to the transport and not yet finished.
+    /// 已交给传输层但尚未完成的请求。
     pub in_flight: u32,
-    /// Model proposals the simulation accepted.
+    /// 模拟已接受的模型 proposal。
     pub accepted: u64,
-    /// Model proposals the simulation rejected.
+    /// 模拟已拒绝的模型 proposal。
     pub rejected: u64,
-    /// Model proposals that arrived stale.
+    /// 到达时已经过期的模型 proposal。
     pub expired: u64,
-    /// Requests the queue refused to admit.
+    /// 队列拒绝准入的请求数。
     pub dropped: u64,
-    /// The most recent failure code, if any.
+    /// 最近的失败代码（若有）。
     pub last_error: Option<String>,
-    /// The model identifier in use, if one was selected.
+    /// 正在使用的模型标识符（若选定了的话）。
     pub model_id: Option<String>,
-    /// The backend-reported total latency of the most recent response.
+    /// 最近一次响应由后端上报的总延迟。
     pub last_latency_ms: Option<u32>,
 }
 
 impl AiStatusSnapshot {
-    /// Classify the mode from the facts a host actually has.
+    /// 依据宿主真正持有的事实来分类模式。
     ///
-    /// The order is the specification: a disabled sidecar is `Disabled` even if its
-    /// history is full of failures; a missing model is `NoModel` rather than
-    /// `Failing`, because no amount of retrying will find a model. Only then does
-    /// the failure streak decide between `Failing` and `Degraded`, and `Ready`
-    /// requires no failure at all since the last success.
+    /// 顺序就是规范：被禁用的 sidecar 即使历史满是失败也是
+    /// `Disabled`；缺少模型是 `NoModel` 而不是
+    /// `Failing`，因为再怎么重试也找不到模型。只有在此之后，
+    /// 失败连击才决定 `Failing` 与 `Degraded`，而 `Ready`
+    /// 要求自上次成功以来完全没有失败。
     #[must_use]
     pub fn classify(
         enabled: bool,
@@ -142,7 +142,7 @@ impl AiStatusSnapshot {
         AiMode::Ready
     }
 
-    /// Build a snapshot from a queue's counters and settings.
+    /// 从队列计数器与设置构造一个快照。
     #[must_use]
     pub fn from_queue(
         counters: &AiCounters,
@@ -166,7 +166,7 @@ impl AiStatusSnapshot {
         }
     }
 
-    /// Whether the sidecar can serve a request now.
+    /// sidecar 现在是否能服务请求。
     #[must_use]
     pub fn is_serving(&self) -> bool {
         self.mode.is_serving()

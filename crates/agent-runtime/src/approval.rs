@@ -1,33 +1,33 @@
-//! Approvals: time-bounded, scope-limited grants that a world-writing call is allowed through,
-//! and the ledger the runtime keeps of them.
+//! 审批：有时限、有范围限制的授予，让一次会写世界的调用得以通过，
+//! 以及运行时对它们保留的账本。
 //!
-//! # Why an approval is a value the host hands in, not a string
+//! # 为什么审批是宿主交进来的值，而不是字符串
 //!
 //! `docs/08-security-capabilities.md` §5: "tool call 的 schema、目标、权限和预算在本地验证；模型说
 //! '已获批准'无效" — model text claiming approval is worthless. So:
 //!
-//! * an [`Approval`] is a struct with ticks and a scope, not a token parsed out of a message;
-//! * [`AgentRuntime::grant_approval`](crate::AgentRuntime::grant_approval) is the only way one
-//!   becomes usable, and it records [`TraceKind::ApprovalGranted`](crate::TraceKind::ApprovalGranted);
-//! * presenting an approval the runtime never granted is
-//!   [`AgentError::UnregisteredApproval`], not a
-//!   denial — it means the caller is confused or hostile, not that the tool lacked a grant.
+//! * 一个 [`Approval`] 是带 tick 和 scope 的结构体，而不是从消息里解析出的令牌；
+//! * [`AgentRuntime::grant_approval`](crate::AgentRuntime::grant_approval) 是它变得可用的唯一途径，
+//!   并且它会记录 [`TraceKind::ApprovalGranted`](crate::TraceKind::ApprovalGranted)；
+//! * 出示一个运行时从未授予的审批得到的是
+//!   [`AgentError::UnregisteredApproval`]，而不是一次拒绝——它意味着调用方困惑或敌意，
+//!   而不是工具缺少授予。
 //!
-//! # Expiry is half-open
+//! # 过期是半开区间
 //!
-//! `granted_at_tick <= tick < expires_at_tick` is valid. A call at exactly `expires_at_tick`
-//! is expired (contract rule 2), which is why [`Approval::is_expired_at`] uses `>=` and not
-//! `>`. An approval with `granted_at_tick >= expires_at_tick` is refused at construction: it
-//! could never authorise anything, and letting it exist would produce a denial whose reason
-//! reads like a bug.
+//! `granted_at_tick <= tick < expires_at_tick` 有效。恰好在 `expires_at_tick` 的调用
+//! 已过期（契约规则 2），这就是 [`Approval::is_expired_at`] 用 `>=` 而不是
+//! `>` 的原因。`granted_at_tick >= expires_at_tick` 的审批在构造时被拒绝：它
+//! 永远无法授权任何东西，让它存在会产生一条读起来像
+//! bug 的拒绝原因。
 //!
-//! # Scope is deliberately tiny
+//! # Scope 有意极小
 //!
-//! The contract freezes the `Approval` fields but not the variants of
+//! 契约冻结了 `Approval` 的字段，但未冻结它的变体。
 //! [`ApprovalScope`]. Two are defined here, matching "一次性/范围限制" in
-//! `docs/08-security-capabilities.md` §6: [`ApprovalScope::OneShot`] (consumed by the first
-//! permitted call) and [`ApprovalScope::Repeating`] (every permitted call until expiry). No
-//! variant grants rights beyond the tool named in `Approval::tool`.
+//! `docs/08-security-capabilities.md` §6：[`ApprovalScope::OneShot`]（由第一次
+//! 获准调用消耗）与 [`ApprovalScope::Repeating`]（直到过期前的每次获准调用）。没有
+//! 任何变体能授予超出 `Approval::tool` 所指工具的权利。
 
 use core::fmt;
 
@@ -36,22 +36,22 @@ use world_domain::Tick;
 
 use crate::error::AgentError;
 
-/// How many calls one approval covers.
+/// 一个审批覆盖多少次调用。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ApprovalScope {
-    /// Exactly one permitted call. The runtime marks the approval consumed when a call passes
-    /// the approval gate, so a second call is denied with `NotApproved` even before expiry.
+    /// 恰好一次获准调用。运行时在调用通过审批门时把审批标记为已消耗，
+    /// 所以第二次调用即使尚未过期也会以 `NotApproved` 被拒。
     ///
-    /// Consumed by the *attempt*, not by success: if the tool then returns an error, the
-    /// approval is still spent. An approval buys one invocation, not one success.
+    /// 由*尝试*消耗，而不是由成功消耗：如果工具随后返回错误，
+    /// 审批依然被用掉。审批买到一次调用，不是一次成功。
     OneShot,
-    /// Every permitted call to this tool until the approval expires.
+    /// 直到审批过期为止，对该工具的每一次获准调用。
     Repeating,
 }
 
 impl ApprovalScope {
-    /// The stable lowercase name used in trace details.
+    /// 用于追踪详情的稳定小写名。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -67,25 +67,25 @@ impl fmt::Display for ApprovalScope {
     }
 }
 
-/// A host-granted permission for one tool, bounded in time and scope.
+/// 宿主授予的、面向一个工具的权限，在时间与范围上受限。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Approval {
-    /// The tool this approval covers. Approval for one tool never covers another.
+    /// 该审批覆盖的工具。对一个工具的审批永不覆盖另一个。
     pub tool: &'static str,
-    /// The tick the approval was granted at. Not valid before it.
+    /// 审批被授予的 tick。在此之前无效。
     pub granted_at_tick: Tick,
-    /// The tick the approval stops being valid at (`tick >= this` is expired).
+    /// 审批失效的 tick（`tick >= this` 即已过期）。
     pub expires_at_tick: Tick,
-    /// How many calls it covers.
+    /// 它覆盖多少次调用。
     pub scope: ApprovalScope,
 }
 
 impl Approval {
-    /// Build an approval, refusing windows that are already empty.
+    /// 构造一个审批，拒绝已经为空的窗口。
     ///
     /// # Errors
     ///
-    /// [`AgentError::EmptyApprovalWindow`] when `granted_at_tick >= expires_at_tick`.
+    /// 当 `granted_at_tick >= expires_at_tick` 时返回 [`AgentError::EmptyApprovalWindow`]。
     pub fn new(
         tool: &'static str,
         granted_at_tick: Tick,
@@ -106,25 +106,25 @@ impl Approval {
         })
     }
 
-    /// Whether the approval has expired at `tick`.
+    /// 该审批在 `tick` 是否已过期。
     ///
-    /// Half-open: the expiry tick itself is expired, per contract rule 2.
+    /// 半开：过期 tick 本身即已过期，按契约规则 2。
     #[must_use]
     pub fn is_expired_at(&self, tick: Tick) -> bool {
         tick >= self.expires_at_tick
     }
 
-    /// Whether the approval is in effect at `tick` (ignoring consumption).
+    /// 该审批在 `tick` 是否生效（忽略消耗）。
     #[must_use]
     pub fn covers(&self, tick: Tick) -> bool {
         self.granted_at_tick <= tick && tick < self.expires_at_tick
     }
 
-    /// A stable, log-safe identity for this approval.
+    /// 该审批的一个稳定、可安全写入日志的身份。
     ///
-    /// `Approval` has no id field (the frozen seam does not add one), so the identity is its
-    /// content: `tool@granted..expires/scope`. Two structurally identical grants are the same
-    /// approval, which is why the ledger can look one up by value without an id.
+    /// `Approval` 没有 id 字段（冻结接缝不新增一个），所以身份就是它的
+    /// 内容：`tool@granted..expires/scope`。两个结构相同的授予是同一个
+    /// 审批，这就是账本能按值查找而不需要 id 的原因。
     #[must_use]
     pub fn fingerprint(&self) -> String {
         format!(
@@ -137,26 +137,26 @@ impl Approval {
     }
 }
 
-/// The outcome of checking one presented approval against the ledger.
+/// 用一个出示的审批对照账本检查的结果。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ApprovalVerdict {
-    /// In effect, and (for a one-shot) just consumed.
+    /// 生效，并且（对一次性审批而言）刚刚被消耗。
     Valid,
-    /// Past its expiry tick.
+    /// 已过其过期 tick。
     Expired,
-    /// Not yet in effect: the clock is before `granted_at_tick`.
+    /// 尚未生效：时钟早于 `granted_at_tick`。
     NotYetValid,
-    /// This exact approval was never granted through this runtime.
+    /// 这个确切的审批从未通过本运行时授予。
     NotGranted,
-    /// A one-shot approval that a previous call already spent.
+    /// 一个已被先前调用花掉的一次性审批。
     AlreadyConsumed,
 }
 
-/// The approvals granted for one session, and whether their one-shot quota is spent.
+/// 为一个会话授予的审批，以及它们的一次性额度是否已花掉。
 ///
-/// The ledger is `pub(crate)` and reachable only through the runtime: it is written by
-/// `grant_approval` alone and read by the dispatch path alone. Nothing in [`crate::AgentTool`]
-/// can reach it.
+/// 账本是 `pub(crate)`，只能经运行时抵达：它只由
+/// `grant_approval` 写入，只由 dispatch 路径读取。[`crate::AgentTool`] 中的任何东西
+/// 都无法抵达它。
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ApprovalLedger {
     entries: Vec<LedgerEntry>,
@@ -169,13 +169,13 @@ struct LedgerEntry {
 }
 
 impl ApprovalLedger {
-    /// An empty ledger. Nothing is approved until something is granted.
+    /// 一个空账本。在授予之前没有任何东西被批准。
     pub(crate) fn new() -> Self {
         Self::default()
     }
 
-    /// Record a grant. Granting the same approval twice is idempotent: the second grant does
-    /// not resurrect a consumed quota, which would turn a replay into a new permission.
+    /// 记录一次授予。重复授予同一审批是幂等的：第二次授予
+    /// 不会复活已消耗的额度，那会把一次回放变成新的许可。
     pub(crate) fn grant(&mut self, approval: Approval) {
         if self.entries.iter().any(|entry| entry.approval == approval) {
             return;
@@ -186,15 +186,15 @@ impl ApprovalLedger {
         });
     }
 
-    /// Whether this exact approval is in the ledger (used or not).
+    /// 这个确切的审批是否在账本中（无论是否已用）。
     pub(crate) fn is_granted(&self, approval: &Approval) -> bool {
         self.entries.iter().any(|entry| entry.approval == *approval)
     }
 
-    /// Check a presented approval and, when it authorises this call, spend its quota.
+    /// 检查一个出示的审批，并在它授权本次调用时花掉其额度。
     ///
-    /// Consumption happens here rather than after the tool runs, so that a tool error cannot
-    /// leave a one-shot approval usable a second time.
+    /// 消耗发生在这里而不是工具运行之后，这样工具错误就不能
+    /// 让一次性审批第二次仍可用。
     pub(crate) fn verify(&mut self, approval: &Approval, tick: Tick) -> ApprovalVerdict {
         let Some(entry) = self
             .entries
@@ -218,7 +218,7 @@ impl ApprovalLedger {
         ApprovalVerdict::Valid
     }
 
-    /// How many approvals have been granted in this session. Read-only, for diagnostics.
+    /// 本会话中已授予多少个审批。只读，用于诊断。
     #[cfg(test)]
     pub(crate) fn len(&self) -> usize {
         self.entries.len()

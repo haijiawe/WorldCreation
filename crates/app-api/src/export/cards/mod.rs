@@ -1,14 +1,14 @@
-//! Character and world cards (CAP-079): portable, self-describing side artifacts.
+//! 角色卡与世界卡（CAP-079）：可移植、自描述的旁挂产物。
 //!
-//! A card is **not** world state. It lives beside the world in
-//! `<data_dir>/worlds/<world_id>/cards/`, never enters [`world_sim::WorldState`], and therefore
-//! cannot move `state_hash` or [`crate::SCHEMA_VERSION`]. What a card shares with the world
-//! export ([`crate::export`]) is the *artifact shape*: a directory holding one pretty-JSON
-//! document plus a `manifest.json` that binds that document by digest, with no wall clock and
-//! no tick anywhere in the manifest. Creating or exporting the same card twice therefore
-//! writes identical bytes, which is the property the round-trip tests pin.
+//! 卡片**不是**世界状态。它位于世界旁边的
+//! `<data_dir>/worlds/<world_id>/cards/` 目录下，从不进入 [`world_sim::WorldState`]，因此
+//! 无法改变 `state_hash` 或 [`crate::SCHEMA_VERSION`]。卡片与世界导出
+//! （[`crate::export`]）共享的是*产物形态*：一个目录内含一份 pretty-JSON
+//! 文档，外加一个按摘要绑定该文档的 `manifest.json`，清单里没有墙钟时间，
+//! 也没有任何 tick。因此创建或导出同一张卡片两次
+//! 会写出完全相同的字节，这正是往返测试所锁定的性质。
 //!
-//! # Layout
+//! # 布局
 //!
 //! ```text
 //! worlds/<world_id>/cards/
@@ -20,28 +20,28 @@
 //!     manifest.json
 //! ```
 //!
-//! `create_character_card` and `import_character_card` write the canonical directory above;
-//! `export_character_card` copies the same two files to a caller-chosen directory (or
-//! re-verifies the canonical one when no destination is given), so the layout travels
-//! unchanged. `export_world_card` and `import_world_card` do the same for the world card.
+//! `create_character_card` 与 `import_character_card` 写出上面的规范目录；
+//! `export_character_card` 把同样的两个文件复制到调用方选定的目录（或
+//! 在未给目标时重新校验规范目录），因此布局原样传递。
+//! `export_world_card` 与 `import_world_card` 对世界卡做同样的事。
 //!
-//! # Identity is content
+//! # 身份即内容
 //!
-//! A character card's `card_id` is `base32(sha256("wccard/1", framed fields)[..20])` — 32
-//! base32 characters, a valid directory name, derived from the card's own content and nothing
-//! else. There is no counter, no clock and no randomness in it: two identical drafts are one
-//! card, and an import can prove a `card.json` was not hand-edited by recomputing the digest.
+//! 角色卡的 `card_id` 是 `base32(sha256("wccard/1", framed fields)[..20])`——32 个
+//! base32 字符，是合法的目录名，只由卡片自身的内容推导而来，别无其他。
+//! 其中没有计数器、没有时钟、也没有随机性：两份相同的草稿就是同一张卡，
+//! 导入方可通过重算摘要来证明 `card.json` 未被手工编辑。
 //!
-//! # Refusals
+//! # 拒绝情形
 //!
-//! Every refusal is `INVALID_ARGUMENT` with a frozen [`CARD_REASONS`] word in
-//! `details.reason`. Five of those words (`too-large`, `path-escape`, `symlink`, `case-collision`,
-//! `not-a-directory`) are literally [`paths::RejectReason::as_str`] values — the CAP-093
-//! path-safety vocabulary is reused, never re-spelled. Two more (`world-not-found`,
-//! `being-not-found`) are the words the fate-chart export already uses, and two
-//! ([`WARNING_FROM_ANOTHER_WORLD`], [`WARNING_BEING_NOT_IN_WORLD`]) are *warnings*: they ride in
-//! a report's `warnings[]` and never fail an import, because a card is portable data and refusing
-//! it over a stale reference would make imports useless.
+//! 每次拒绝都是 `INVALID_ARGUMENT`，并在 `details.reason` 中携带一个冻结的 [`CARD_REASONS`] 词：
+//! 其中五个词（`too-large`、`path-escape`、`symlink`、`case-collision`、
+//! `not-a-directory`）字面上就是 [`paths::RejectReason::as_str`] 的取值——直接复用
+//! CAP-093 的路径安全词汇，绝不另造拼写。另有两个（`world-not-found`、
+//! `being-not-found`）是命途表导出已在用的词，还有两个
+//! （[`WARNING_FROM_ANOTHER_WORLD`]、[`WARNING_BEING_NOT_IN_WORLD`]）是*警告*：它们
+//! 出现在报告的 `warnings[]` 中，从不让导入失败，因为卡片是可移植数据，
+//! 若因一个过时的引用就拒绝它，导入便毫无用处。
 
 mod artifact;
 mod ops;
@@ -66,130 +66,130 @@ use crate::ApiError;
 
 use super::paths;
 
-/// Schema version of the card document (`card.json` / `world-card.json`).
+/// 卡片文档的 schema 版本（`card.json` / `world-card.json`）。
 pub const CARD_SCHEMA_VERSION: u32 = 1;
 
-/// Schema version of a card `manifest.json`, tracked separately from the document.
+/// 卡片 `manifest.json` 的 schema 版本，与文档版本分别跟踪。
 pub const CARD_MANIFEST_SCHEMA_VERSION: u32 = 1;
 
-/// `export_kind` written into a character-card manifest.
+/// 写入角色卡清单的 `export_kind`。
 pub const CHARACTER_CARD_KIND: &str = "character-card";
 
-/// `export_kind` written into a world-card manifest.
+/// 写入世界卡清单的 `export_kind`。
 pub const WORLD_CARD_KIND: &str = "world-card";
 
-/// Payload file of a character card.
+/// 角色卡的有效载荷文件。
 pub const CARD_FILE: &str = "card.json";
 
-/// Payload file of a world card.
+/// 世界卡的有效载荷文件。
 pub const WORLD_CARD_FILE: &str = "world-card.json";
 
-/// The directory under a world root that holds every card.
+/// 世界根目录下存放所有卡片的目录。
 pub const CARDS_DIR: &str = "cards";
 
-/// Directory-name prefix of a character card: `character-<card_id>`.
+/// 角色卡的目录名前缀：`character-<card_id>`。
 pub const CHARACTER_CARD_DIR_PREFIX: &str = "character-";
 
-/// Directory name of the one world card a world can have.
+/// 一个世界所能拥有的那一张世界卡的目录名。
 pub const WORLD_CARD_DIR: &str = "world-card";
 
-/// Bytes of a derived card id (160 bits, exactly 32 base32 characters).
+/// 派生 card id 的字节数（160 位，恰好 32 个 base32 字符）。
 pub const CARD_ID_BYTES: usize = 20;
 
-/// Text length of a card id in its canonical spelling.
+/// card id 规范拼写的文本长度。
 pub const CARD_ID_LEN: usize = 32;
 
-/// Maximum length of a card name, in UTF-8 bytes.
+/// 卡片名称的最大长度，以 UTF-8 字节计。
 pub const MAX_NAME_BYTES: usize = 128;
 
-/// Maximum length of a card epithet, in UTF-8 bytes.
+/// 卡片称号的最大长度，以 UTF-8 字节计。
 pub const MAX_EPITHET_BYTES: usize = 128;
 
-/// Maximum length of a character-card description, in UTF-8 bytes.
+/// 角色卡描述的最大长度，以 UTF-8 字节计。
 pub const MAX_DESCRIPTION_BYTES: usize = 4096;
 
-/// Maximum length of a world-card summary, in UTF-8 bytes.
+/// 世界卡摘要的最大长度，以 UTF-8 字节计。
 pub const MAX_SUMMARY_BYTES: usize = 4096;
 
-/// Maximum number of tags on a character card.
+/// 角色卡标签的最大数量。
 pub const MAX_TAGS: usize = 16;
 
-/// Maximum length of one tag, in UTF-8 bytes.
+/// 单个标签的最大长度，以 UTF-8 字节计。
 pub const MAX_TAG_BYTES: usize = 32;
 
-/// The card's name is empty (or only whitespace).
+/// 卡片名称为空（或只有空白字符）。
 pub const REASON_CARD_NAME_EMPTY: &str = "card-name-empty";
-/// The card's name is longer than [`MAX_NAME_BYTES`].
+/// 卡片名称长度超过 [`MAX_NAME_BYTES`]。
 pub const REASON_CARD_NAME_TOO_LONG: &str = "card-name-too-long";
-/// The card's epithet is longer than [`MAX_EPITHET_BYTES`].
+/// 卡片称号长度超过 [`MAX_EPITHET_BYTES`]。
 pub const REASON_CARD_EPITHET_TOO_LONG: &str = "card-epithet-too-long";
-/// The character card's description is longer than [`MAX_DESCRIPTION_BYTES`].
+/// 角色卡描述长度超过 [`MAX_DESCRIPTION_BYTES`]。
 pub const REASON_CARD_DESCRIPTION_TOO_LONG: &str = "card-description-too-long";
-/// The world card's summary is longer than [`MAX_SUMMARY_BYTES`].
+/// 世界卡摘要长度超过 [`MAX_SUMMARY_BYTES`]。
 pub const REASON_CARD_SUMMARY_TOO_LONG: &str = "card-summary-too-long";
-/// The character card carries more than [`MAX_TAGS`] tags.
+/// 角色卡携带的标签数量超过 [`MAX_TAGS`]。
 pub const REASON_CARD_TOO_MANY_TAGS: &str = "card-too-many-tags";
-/// A tag is empty.
+/// 某个标签为空。
 pub const REASON_CARD_TAG_EMPTY: &str = "card-tag-empty";
-/// A tag is longer than [`MAX_TAG_BYTES`].
+/// 某个标签长度超过 [`MAX_TAG_BYTES`]。
 pub const REASON_CARD_TAG_TOO_LONG: &str = "card-tag-too-long";
-/// The same tag appears twice on one card.
+/// 同一张卡片上出现重复标签。
 pub const REASON_CARD_DUPLICATE_TAG: &str = "card-duplicate-tag";
-/// A field contains a control character (a layout character where prose is allowed).
+/// 某字段包含控制字符（在允许散文的字段里出现的版式字符）。
 pub const REASON_CARD_CONTROL_CHARACTER: &str = "card-control-character";
-/// `created_by` is not one of `manual`/`ai`.
+/// `created_by` 不是 `manual`/`ai` 之一。
 pub const REASON_CARD_CREATED_BY_INVALID: &str = "card-created-by-invalid";
-/// `being_id` is not a canonical 26-character being identifier.
+/// `being_id` 不是规范的 26 字符 being 标识符。
 pub const REASON_CARD_BEING_ID_INVALID: &str = "card-being-id-invalid";
-/// `card_id` is not the canonical 32-character base32 spelling.
+/// `card_id` 不是规范的 32 字符 base32 拼写。
 pub const REASON_CARD_ID_INVALID: &str = "card-id-invalid";
-/// `card_id` is not the digest of the card's own content.
+/// `card_id` 不是卡片自身内容的摘要。
 pub const REASON_CARD_ID_MISMATCH: &str = "card-id-mismatch";
-/// The document's `schema_version` is newer than this build implements.
+/// 文档的 `schema_version` 比本构建实现的版本更新。
 pub const REASON_CARD_SCHEMA_VERSION_UNSUPPORTED: &str = "card-schema-version-unsupported";
-/// The document is not parseable JSON of the shape it claims.
+/// 文档不是其自称形态的可解析 JSON。
 pub const REASON_CARD_DOCUMENT_INVALID: &str = "card-document-invalid";
-/// `manifest.json` is missing a field, carries an unknown one, or holds a non-canonical value.
+/// `manifest.json` 缺少某字段、含未知字段，或持有非规范值。
 pub const REASON_CARD_MANIFEST_INVALID: &str = "card-manifest-invalid";
-/// The manifest's `content_hash` does not bind its own `files[]`.
+/// 清单的 `content_hash` 未绑定其自身的 `files[]`。
 pub const REASON_CARD_CONTENT_HASH_MISMATCH: &str = "card-content-hash-mismatch";
-/// A payload file's bytes or digest disagree with the manifest.
+/// 某个有效载荷文件的字节或摘要与清单不符。
 pub const REASON_CARD_FILE_DIGEST_MISMATCH: &str = "card-file-digest-mismatch";
-/// The artifact holds files the manifest does not describe, or not exactly the ones it must.
+/// 产物持有的文件与清单描述不一致，或并非其必须包含的那些。
 pub const REASON_CARD_FILE_SET_MISMATCH: &str = "card-file-set-mismatch";
-/// A world-identity field (`world_id`, `seed`, `generator_version`) is not canonical.
+/// 某个世界身份字段（`world_id`、`seed`、`generator_version`）不规范。
 pub const REASON_CARD_WORLD_IDENTITY_INVALID: &str = "card-world-identity-invalid";
-/// The card describes a different world than the one it is being compared with.
+/// 卡片描述的世界与其被比对的世界不同。
 pub const REASON_CARD_WORLD_MISMATCH: &str = "card-world-mismatch";
-/// The card destination cannot be written, or holds a different card already.
+/// 卡片目标无法写入，或已持有另一张不同的卡片。
 pub const REASON_CARD_DESTINATION_NOT_WRITABLE: &str = "card-destination-not-writable";
-/// The card directory does not exist.
+/// 卡片目录不存在。
 pub const REASON_CARD_NOT_FOUND: &str = "card-not-found";
-/// The world id names no world directory (shared word with the world/fate exports).
+/// 该 world id 未指向任何世界目录（与世界/命途导出共用的词）。
 pub const REASON_WORLD_NOT_FOUND: &str = "world-not-found";
-/// The referenced being does not exist in the world (shared word with the fate export).
+/// 引用的 being 在世界中不存在（与命途导出共用的词）。
 pub const REASON_BEING_NOT_FOUND: &str = "being-not-found";
-/// A path in the artifact is outside the artifact root (CAP-093 word).
+/// 产物中的某个路径位于产物根之外（CAP-093 词）。
 ///
-/// The five path words below are spelled out rather than taken from
-/// [`paths::RejectReason::as_str`] because that function is not `const`; a test in `tests.rs`
-/// asserts each literal still equals the CAP-093 spelling, so the two vocabularies cannot drift.
+/// 下面五个路径词是逐字写出，而非取自
+/// [`paths::RejectReason::as_str`]，因为该函数不是 `const`；`tests.rs` 中的一个测试
+/// 断言每个字面量仍等于 CAP-093 的拼写，从而两套词汇不会漂移。
 pub const REASON_PATH_ESCAPE: &str = "path-escape";
-/// A path in the artifact routes through a link (CAP-093 word).
+/// 产物中的某个路径经过链接（CAP-093 词）。
 pub const REASON_SYMLINK: &str = "symlink";
-/// Two paths in the artifact differ only by case (CAP-093 word).
+/// 产物中的两个路径仅大小写不同（CAP-093 词）。
 pub const REASON_CASE_COLLISION: &str = "case-collision";
-/// A file in the artifact exceeds the byte budget (CAP-093 word).
+/// 产物中的某个文件超出字节预算（CAP-093 词）。
 pub const REASON_TOO_LARGE: &str = "too-large";
-/// A path in the artifact exists but is not a directory (CAP-093 word).
+/// 产物中的某个路径存在但不是目录（CAP-093 词）。
 pub const REASON_NOT_A_DIRECTORY: &str = "not-a-directory";
 
-/// Why a card operation was refused: the closed set.
+/// 卡片操作被拒绝的原因：封闭集合。
 ///
-/// Every string is carried in `ApiError.details.reason`, and every one of them is reachable —
-/// `tests::every_card_reason_is_reachable` drives one refusal per word and compares the observed
-/// set with this array, so a word that stops being produced (or a new branch that invents one)
-/// fails the suite.
+/// 每个字符串都出现在 `ApiError.details.reason` 中，而且每一个都可达——
+/// `tests::every_card_reason_is_reachable` 为每个词驱动一次拒绝，并将观测到的
+/// 集合与本数组比对，因此某个不再被产出的词（或新分支新造的词）
+/// 都会让测试套件失败。
 pub const CARD_REASONS: [&str; 31] = [
     REASON_WORLD_NOT_FOUND,
     REASON_BEING_NOT_FOUND,
@@ -224,21 +224,21 @@ pub const CARD_REASONS: [&str; 31] = [
     REASON_NOT_A_DIRECTORY,
 ];
 
-/// The card's manifest records a different world than the one it was imported into.
+/// 卡片清单记录的世界与其被导入的世界不同。
 pub const WARNING_FROM_ANOTHER_WORLD: &str = "card-from-another-world";
 
-/// The card names a being the target world does not have.
+/// 卡片指明的 being 在目标世界中不存在。
 pub const WARNING_BEING_NOT_IN_WORLD: &str = "being-not-in-world";
 
-/// Every warning a card report can carry.
+/// 卡片报告可能携带的所有警告。
 pub const CARD_WARNINGS: [&str; 2] = [WARNING_FROM_ANOTHER_WORLD, WARNING_BEING_NOT_IN_WORLD];
 
 const BASE32_ALPHABET: &[u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
-/// Builds a refusal with a frozen reason code in `details.reason`.
+/// 构造一个在 `details.reason` 中带冻结原因码的拒绝。
 ///
-/// The `debug_assert` keeps the closed set honest during development: a new refusal path that
-/// forgets to add its word to [`CARD_REASONS`] trips every debug test run.
+/// `debug_assert` 在开发期维持封闭集的诚实：若新的拒绝路径
+/// 忘记把它的词加入 [`CARD_REASONS`]，每次 debug 测试运行都会触发断言。
 pub(crate) fn reason_error(
     reason: &'static str,
     message: impl Into<String>,
@@ -251,7 +251,7 @@ pub(crate) fn reason_error(
     ApiError::invalid_argument(message, correlation_id).with_details(json!({ "reason": reason }))
 }
 
-/// Builds a refusal with a frozen reason code plus extra machine-readable details.
+/// 构造一个带冻结原因码以及额外机器可读详情的拒绝。
 pub(crate) fn reason_error_with(
     reason: &'static str,
     message: impl Into<String>,
@@ -269,17 +269,17 @@ pub(crate) fn reason_error_with(
     ApiError::invalid_argument(message, correlation_id).with_details(details)
 }
 
-/// Maps a path-safety audit failure onto the card error shape.
+/// 将路径安全检查失败映射到卡片的错误形态上。
 pub(crate) fn audit_error(audit: paths::Audit, correlation_id: &str) -> ApiError {
     super::audit_error(audit, "card artifact", correlation_id)
 }
 
-/// Derives a card id from a domain tag and the framed content of the card.
+/// 从域标签和卡片的框架化内容推导出 card id。
 ///
-/// Framing is `"<byte length>:<bytes>\n"` per part, so no two different field lists can frame to
-/// the same text (a `["a", "bc"]` list and `["a, bc"]` list stay distinct even though `String`
-/// concatenation would not keep them apart). The domain tag is framed first, so a character card
-/// and a world card with identical content never collide.
+/// 每个部分按 `"<byte length>:<bytes>\n"` 进行框架化，因此不会有两条不同的字段序列框架化为
+/// 同一段文本（`["a", "bc"]` 与 `["a, bc"]` 两个序列仍然不同，尽管 `String`
+/// 的拼接无法区分它们）。域标签最先被框架化，因此一张角色卡
+/// 与一张内容相同的世界卡绝不会碰撞。
 pub(crate) fn derive_card_id(domain: &str, fields: &[String]) -> String {
     let mut framed = String::new();
     frame(&mut framed, domain);
@@ -300,8 +300,8 @@ fn frame(out: &mut String, part: &str) {
     out.push('\n');
 }
 
-/// Encodes bytes as uppercase, unpadded RFC 4648 base32 — the same alphabet the domain uses for
-/// entity ids, so a card id and an entity id look like the same kind of name.
+/// 把字节编码为大写、无填充的 RFC 4648 base32——与域中用于
+/// 实体 id 的字母表相同，因此 card id 与实体 id 看起来是同一类名字。
 fn base32_upper(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len().div_ceil(5) * 8);
     let mut buffer: u64 = 0;
@@ -320,16 +320,16 @@ fn base32_upper(bytes: &[u8]) -> String {
     out
 }
 
-/// Whether `text` is the canonical spelling of a card id.
+/// 判断 `text` 是否为 card id 的规范拼写。
 ///
-/// Lowercase is refused even though base32 parsing would accept it: a card id is a directory name,
-/// and two spellings of one id must not be able to address two directories on a case-insensitive
-/// filesystem.
+/// 即使 base32 解析会接受小写，也一律拒绝：card id 是目录名，
+/// 同一个 id 的两种拼写绝不能在大小写不敏感的
+/// 文件系统上指向两个目录。
 pub(crate) fn is_card_id(text: &str) -> bool {
     text.len() == CARD_ID_LEN && text.bytes().all(|byte| BASE32_ALPHABET.contains(&byte))
 }
 
-/// Whether `text` is exactly `width` lowercase hex digits.
+/// 判断 `text` 是否恰好是 `width` 个小写十六进制数字。
 pub(crate) fn is_lower_hex(text: &str, width: usize) -> bool {
     text.len() == width
         && text
@@ -337,13 +337,13 @@ pub(crate) fn is_lower_hex(text: &str, width: usize) -> bool {
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
-/// Whether `text` is a canonical decimal rendering of a `u64` (no sign, no leading zeros).
+/// 判断 `text` 是否为 `u64` 的规范十进制表示（无符号、无前导零）。
 pub(crate) fn is_canonical_u64(text: &str) -> bool {
     text.parse::<u64>()
         .is_ok_and(|value| value.to_string() == text)
 }
 
-/// Whether `text` is a canonical decimal rendering of a `u32`.
+/// 判断 `text` 是否为 `u32` 的规范十进制表示。
 pub(crate) fn is_canonical_u32(text: &str) -> bool {
     text.parse::<u32>()
         .is_ok_and(|value| value.to_string() == text)

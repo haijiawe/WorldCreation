@@ -1,0 +1,2 @@
+{"actual_state_hash":"8eea77231fb043cae84de435e3548884b565ae1e86b322858e632211ffca9f87","baseline_generation":"1","baseline_tick":"0","expected_state_hash":"6d18cf34300f6546db95db6fc32cc499258a9941c2d63e16794c1c7d2528c2e8","hint":null,"kind":"replay_divergence","target_tick":"1","tick":"1"}
+worldctl: replay diverged at tick 1: recorded 6d18cf34300f6546db95db6fc32cc499258a9941c2d63e16794c1c7d2528c2e8 recomputed 8eea77231fb043cae84de435e3548884b565ae1e86b322858e632211ffca9f87

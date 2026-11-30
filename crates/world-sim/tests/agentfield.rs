@@ -1,19 +1,19 @@
 //! The agent field's promises, checked against the old engine's own table (CAP-058).
 //!
-//! [`world_sim::agentfield`] is a pure layer: it takes an actor's drives and capabilities and
-//! answers which of the kernel's five actions that actor would choose. Its unit tests pin the
-//! tables entry by entry. This file pins the four claims that make it worth a whole CAP:
+//! [`world_sim::agentfield`] 是一层纯函数层：它接收行动者的驱力与能力，并
+//! 回答该行动者会选内核五个动作中的哪一个。它的单元测试钉住
+//! 表中的每一条目。本文件钉住使它值得单列一个 CAP 的四项主张：
 //!
 //! * **the projection is total and landed in the kernel's vocabulary** — no (object, operation)
-//!   pair can produce something `Mutation::SetBeingIntent` would refuse;
+//!   组合可能产出 `Mutation::SetBeingIntent` 会拒绝的东西；
 //! * **the capability gate is real** — an actor who lacks the primitive's capabilities considers
-//!   nothing, and gets `None` rather than a fabricated fallback;
+//!   什么也没有，并得到 `None`，而不是编造的回退值；
 //! * **the drive table is load-bearing** — different drives, same capabilities, different choices;
 //! * **the loss is bounded and named** — fifteen old intents become five, and every absorbed
-//!   distinction is recoverable through `lost_intent`.
+//!   区分可通过 `lost_intent` 恢复。
 //!
-//! It also checks the one thing a pure layer can be wrong about in a way unit tests cannot see:
-//! whether the same inputs really do reach the same choice twice, which is the replay guarantee.
+//! 它还检查纯层可能出错、而单元测试看不见的那一件事：
+//! 相同的输入是否真的两次都到达相同选择，这正是回放的保证。
 
 use std::collections::BTreeSet;
 
@@ -30,14 +30,14 @@ fn entity(kind: EntityKind, counter: u128) -> EntityId {
     EntityId::from_parts(kind, counter).expect("test entity id")
 }
 
-/// An actor with every capability maxed out.
+/// 一个所有能力都拉满的行动者。
 fn all_round() -> Caps {
     Caps {
         values: [BP_SCALE; Capability::COUNT],
     }
 }
 
-/// The old engine's `viewOfClan`, at rest: a house with power, some wealth and some authority.
+/// 旧引擎的 `viewOfClan` 静止态：一个拥有权力、一些财富和一些权威的家族。
 fn clan_like() -> (Drives, Caps) {
     let drives = Drives {
         weights: [6_000, 4_000, 3_000, 2_000, 1_000, 3_000],
@@ -50,7 +50,7 @@ fn clan_like() -> (Drives, Caps) {
 
 #[test]
 fn no_pair_of_object_and_operation_can_escape_the_kernel_vocabulary() {
-    // Forty-two pairs; every one lands on a kernel intent, and no intent is unreachable.
+    // 四十二对组合；每一对都落在一个内核 intent 上，且没有 intent 不可达。
     let mut reached: BTreeSet<BeingIntent> = BTreeSet::new();
     for object in ObjKey::ALL {
         for op in OpKey::ALL {
@@ -86,7 +86,7 @@ fn an_actor_without_the_primitive_cannot_consider_the_deed() {
     }
     assert!(generate_actions(&Drives::none(), &nobody).is_empty());
     // The fallback the old engine had (`{obj: self, op: hold, afford: 0.5}`) is deliberately
-    // absent: an actor with no options answers `None`, and the caller decides what that means.
+    // 缺省：没有可选项的行动者回答 `None`，其含义由调用方决定。
     assert!(best_action(&Drives::none(), &nobody).is_none());
     assert!(best_intent(&Drives::none(), &nobody).is_none());
 }
@@ -105,8 +105,8 @@ fn the_drive_table_decides_the_choice_while_the_capabilities_stay_fixed() {
         "six drives produced only {} distinct choices: the drive table is nearly decorative",
         distinct.len()
     );
-    // Security wants to hold or avoid; a security-only actor must never pick a seizure, which is
-    // the risky deed the table prices at 45%.
+    // 安全驱力想要守住或避开；只有安全驱力的行动者绝不能选择夺取，那是
+    // 表中定价为 45% 的高风险行为。
     let (_, security) = by_drive
         .iter()
         .find(|(drive, _)| *drive == Drive::Security)
@@ -122,9 +122,9 @@ fn the_drive_table_decides_the_choice_while_the_capabilities_stay_fixed() {
 
 #[test]
 fn the_whole_old_vocabulary_is_kept_and_the_loss_is_named() {
-    // Fifteen old intents, five kernel ones, and every old intent recoverable from its kernel
+    // 十五个旧 intents、五个内核 intents，且每个旧 intent 都能从其内核
     // intent. Counted rather than described, so a later edit that keeps more (or fewer) of them
-    // fails here and forces the documentation to move with it.
+    // 在这里失败，并迫使文档随它一起改动。
     let mut absorbed = 0usize;
     for intent in BeingIntent::ALL {
         let recovered = lost_intent(intent);
@@ -139,8 +139,8 @@ fn the_whole_old_vocabulary_is_kept_and_the_loss_is_named() {
     }
     assert_eq!(absorbed, LostIntent::COUNT);
 
-    // `Move` is the thinnest rung: only the two defections reach it. If that ever changes, the
-    // module documentation's table is wrong.
+    // `Move` 是最薄的一级：只有两种背离能到达它。若这一点将来改变，
+    // 模块文档里的表格就是错的。
     assert_eq!(
         lost_intent(BeingIntent::Move),
         vec![LostIntent::Rebel, LostIntent::Defect]
@@ -180,8 +180,8 @@ fn the_same_actor_reaches_the_same_choice_twice() {
     for _ in 0..8 {
         assert_eq!(generate_actions(&drives, &caps), first);
     }
-    // And the order is total: two different actors' lists cannot tie in a way that depends on
-    // anything but the declaration order of the closed sets.
+    // 而且这个顺序是全序：两个不同行动者的列表不能以依赖
+    // 闭集声明顺序之外的任何东西的方式并列。
     let (other_drives, other_caps) = clan_like();
     assert_eq!(
         best_action(&drives, &caps),
@@ -195,7 +195,7 @@ fn the_shortlist_is_capped_but_the_best_deed_is_never_hidden() {
     let shortlist = generate_actions(&drives, &caps);
     assert!(!shortlist.is_empty());
     assert!(shortlist.len() <= MAX_ACTIONS);
-    // Every listed deed was affordable, and everything affordable was ranked before the cap.
+    // 列出的每个行为都负担得起，而所有负担得起的行为都在截断前完成了排序。
     for action in &shortlist {
         assert!(action.afford_bp >= MIN_AFFORD_BP);
         assert_eq!(
@@ -203,7 +203,7 @@ fn the_shortlist_is_capped_but_the_best_deed_is_never_hidden() {
             derive_intent(action.object.tags(), action.op)
         );
     }
-    // Ranking is descending.
+    // 排序是降序的。
     for pair in shortlist.windows(2) {
         assert!(pair[0].score >= pair[1].score);
     }
@@ -216,17 +216,17 @@ fn the_shortlist_is_capped_but_the_best_deed_is_never_hidden() {
 #[test]
 fn the_shortlist_is_the_best_eight_not_the_first_eight() {
     // The cap must be applied *after* ranking. It is not enough to assert that the list is
-    // sorted: the generation order is object-major, so the first eight deeds come from `self`
+    // 已排序：generation 顺序以对象为主序，因此前八个行为来自 `self`
     // and `throne`, while the eighth-best *by score* comes from an object further down the
-    // table. Cutting before ranking therefore keeps the best deed but loses the tail of the
-    // shortlist, which is exactly the mutation this arm exists to catch.
+    // 表。因此在排序前截断会保住最好的行为，却丢掉
+    // 候选名单的尾部，而这正是该分支要抓的变异。
     let (drives, caps) = clan_like();
     let listed: Vec<(ObjKey, OpKey)> = generate_actions(&drives, &caps)
         .into_iter()
         .map(|action| (action.object, action.op))
         .collect();
 
-    // Recompute the top eight independently of `generate_actions`' own ordering.
+    // 独立于 `generate_actions` 自身的排序，重新计算前八名。
     let mut all: Vec<(i64, usize, ObjKey, OpKey)> = Vec::new();
     let mut position = 0usize;
     for object in ObjKey::ALL {
@@ -255,8 +255,8 @@ fn the_shortlist_is_the_best_eight_not_the_first_eight() {
         listed, expected,
         "the shortlist is not the best {MAX_ACTIONS} deeds: the cap ran before the ranking"
     );
-    // And the tail really is different from the generation-order prefix, or the arm proves
-    // nothing: the first eight generated are `self`'s six and `throne`'s first two.
+    // 而且尾部确实不同于按 generation 顺序取的前缀，否则该分支就证明
+    // 不了什么：前八个生成出来的是 `self` 的六个加上 `throne` 的前两个。
     let prefix: Vec<(ObjKey, OpKey)> = all
         .iter()
         .filter(|(_, position, _, _)| *position < 8)
@@ -269,7 +269,7 @@ fn the_shortlist_is_the_best_eight_not_the_first_eight() {
 fn every_deed_that_is_offered_is_one_the_actor_could_actually_carry_out() {
     // The two halves of the acceptance, in one arm: the deed must be affordable (this layer's
     // gate) and the intent must be a kernel intent (the world's gate). A deed that is only one of
-    // the two is a bug of exactly the kind CAP-058 names.
+    // 这两者就是 CAP-058 所指的那类缺陷。
     for drive in Drive::ALL {
         for cap in Capability::ALL {
             let drives = Drives::only(drive, BP_SCALE);
@@ -277,7 +277,7 @@ fn every_deed_that_is_offered_is_one_the_actor_could_actually_carry_out() {
             for action in generate_actions(&drives, &caps) {
                 assert!(action.afford_bp >= MIN_AFFORD_BP);
                 assert!(BeingIntent::ALL.contains(&action.intent));
-                // The primitive's need list must actually include the capability that opened it.
+                // 该原语的需求列表必须真的包含开启它的那项能力。
                 assert!(
                     action.op.primitive().need().contains(&cap),
                     "{:?} was offered to an actor whose only capability is {cap:?}",
@@ -290,15 +290,15 @@ fn every_deed_that_is_offered_is_one_the_actor_could_actually_carry_out() {
 
 #[test]
 fn an_open_object_is_easier_to_act_on_than_a_closed_one() {
-    // `self` is the most open object and the throne the least; the ordering is what makes the
-    // openness table a table rather than a constant.
+    // `self` 是最开放的对象，王座则最不开放；正是这个顺序让
+    // 开放度表成为一张表，而不是一个常量。
     let caps = all_round();
     let open_self = afford_bp(&caps, OpKey::Hold, ObjKey::SelfGround);
     let open_throne = afford_bp(&caps, OpKey::Hold, ObjKey::Throne);
     assert!(open_self > open_throne);
     assert_eq!(openness(ObjKey::SelfGround), 8_000);
     assert_eq!(openness(ObjKey::Throne), 4_000);
-    // Every object has an openness the score can use, and none exceeds one whole.
+    // 每个对象都有评分可用的开放度，且都不超过 1。
     for object in ObjKey::ALL {
         let value = openness(object);
         assert!(
@@ -311,16 +311,16 @@ fn an_open_object_is_easier_to_act_on_than_a_closed_one() {
 #[test]
 fn the_score_is_the_old_formula_multiplied_through() {
     // The old `aff * (appeal + 0.3) - (1 - aff) * risk * 0.5`, with every term in basis points.
-    // Checked at the two extremes so the arithmetic cannot drift silently:
+    // 在两个极端处检查，使算术不会悄悄漂移：
     let full = i64::from(BP_SCALE);
-    // Total affordability, no risk: the whole appeal plus the baseline.
+    // 完全负担得起、无风险：全部吸引力加上基线。
     assert_eq!(
         score_of(BP_SCALE, 5_000, 0),
         full * (i64::from(5_000) + i64::from(ACTION_BASELINE_BP))
     );
-    // No affordability, maximum risk: only the risk term, and it is negative.
+    // 完全负担不起、风险最大：只剩风险项，且为负。
     assert!(score_of(0, 0, BP_SCALE) < 0);
-    // A risk-free deed costs an unable actor nothing, which is why `avoid` is always available.
+    // 无风险的行为对无能力的行动者零成本，这就是 `avoid` 始终可用的原因。
     assert_eq!(score_of(0, 0, 0), 0);
 }
 
@@ -330,11 +330,11 @@ fn the_primitive_table_covers_every_operation_the_vocabulary_names() {
     for op in OpKey::ALL {
         reachable.insert(op.primitive());
     }
-    // `read` has no operation in the old table — nothing in it was a pure look — and that is the
-    // one hole this arm records rather than forbids.
+    // `read` 在旧表中没有对应操作——旧表里没有哪个是纯观察——这就是
+    // 该分支记录而不禁止的唯一空洞。
     assert_eq!(reachable.len(), Primitive::ALL.len() - 1);
     assert!(!reachable.contains(&Primitive::Read));
-    // Every tag is reachable from some object, or it is a distinction no choice can use.
+    // 每个标签都能从某个对象到达，否则它就是任何选择都用不上的区分。
     let mut tags: BTreeSet<AffordTag> = BTreeSet::new();
     for object in ObjKey::ALL {
         for tag in object.tags() {
@@ -345,7 +345,7 @@ fn the_primitive_table_covers_every_operation_the_vocabulary_names() {
         .into_iter()
         .filter(|tag| !tags.contains(tag))
         .collect();
-    // The old engine had the same seven tags unreachable from `OBJECTS` alone: they exist for
+    // 旧引擎同样有七个标签仅从 `OBJECTS` 无法到达：它们存在是为了
     // `Thing`s (people, places, items) that the dynasty simulator built at runtime.
     assert!(unreachable.len() < AffordTag::COUNT);
     for tag in &unreachable {
@@ -353,7 +353,7 @@ fn the_primitive_table_covers_every_operation_the_vocabulary_names() {
     }
 }
 
-/// Whether a tag is covered by an object, used only to keep the list above honest.
+/// 某个标签是否被某个对象覆盖，仅用于让上面的列表保持诚实。
 fn objtag_is_covered(tag: AffordTag) -> bool {
     ObjKey::ALL
         .into_iter()
@@ -362,7 +362,7 @@ fn objtag_is_covered(tag: AffordTag) -> bool {
 
 #[test]
 fn the_old_intent_table_is_the_old_switch() {
-    // One case per branch of the old `deriveEffect`, in the old order.
+    // 旧 `deriveEffect` 每个分支一个用例，按旧顺序排列。
     assert_eq!(
         old_intent(ObjKey::Border.tags(), OpKey::Seize),
         LostIntent::Plunder
@@ -424,13 +424,13 @@ fn the_old_intent_table_is_the_old_switch() {
 #[test]
 fn a_being_identifier_is_the_only_thing_the_caller_has_to_supply() {
     // This layer reads no world at all: the actor is (drives, caps). The arm exists to keep it
-    // that way — the moment a signature grows a `&WorldState`, this comment is the place to
-    // explain why.
+    // 那种做法——一旦某个签名长出 `&WorldState`，这条注释就是
+    // 解释原因的地方。
     let who = entity(EntityKind::Being, 7);
     let (drives, caps) = clan_like();
     let intent = best_intent(&drives, &caps).expect("an action");
     assert!(PRODUCIBLE_INTENTS.contains(&intent));
-    // The identifier is not consulted, and the choice is identical for any other being.
+    // 不看标识符，对任何其他 being 选择都相同。
     let other = entity(EntityKind::Being, 8);
     assert_eq!(intent, best_intent(&drives, &caps).expect("an action"));
     assert_ne!(who, other);

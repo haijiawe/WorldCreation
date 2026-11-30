@@ -1,0 +1,1 @@
+{"accepted":false,"code":"DUPLICATE_COMMAND","command_id":"r60-dup-1","command_kind":"order_being","commands_applied":"0","commands_rejected":"0","detail":"command id r60-dup-1 was already decided before this process opened the world; it was not applied again","kind":"command","revision":"1","tick":"1"}

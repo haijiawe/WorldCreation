@@ -1,0 +1,55 @@
+# R17 门禁摘要（2026-11-28）
+
+cargo build --release -p worldctl --bin worldctl                 0
+cargo build --release -p worldctl --bin census                   0
+cargo test -p world-sim --lib aging                               0  (30 passed)
+cargo test -p world-sim --test demography_calibration             0  (9 passed)
+cargo test -p world-sim --lib                                     0  (863 passed)
+cargo test --manifest-path tests/population/Cargo.toml            0  (21 passed: 8+3+4+2+1+1+2)
+cargo test --all-targets                                          0  (201 segments / 3,859 passed / 9 ignored / 0 filtered)
+cargo test -p mcp-client --test permission                        0  (7 passed; host-injected SBOX_SHARED_DATA_NAME absent this run)
+cargo clippy --workspace --all-targets -- -D warnings             0
+cargo fmt --all -- --check                                        0
+cargo run -p boundary-check -- --rules docs/dependency-rules.json 0  (848 files / 0 violations)
+cargo run -p world-golden -- --check                              0  (234 vectors / 33 worlds)
+node jobs/grid-audit-v2/verify-grid-audit.mjs                     0  (15 PASS / 0 FAIL)
+python -m ruff check services/training --select E4,E7,E9,F --no-cache
+                                                                  not run (No module named ruff; R17 has no Python change)
+
+默认年 release:
+  worldctl new seed 1 realistic_earth                            0  (28 beings, initial state_hash 0877c991...)
+  worldctl tick 8640                                             0  26.88 s
+  info                                                            28 alive / 28 being / 4,069 live events / 8,536 archive
+                                                                  state_hash 0e37f14e56bf6a38faa84bc99e1c3c03b423d5b4d18f6123e1962757433a5bac
+                                                                  payload_len 472291
+  12x720 chunk                                                    0  15.11 s total; same state_hash; 8,536 archive
+  archive compare one-shot vs chunk                               0  through 43746 / records 8536 / mismatches 0
+  replay --to 8640                                                0  46.42 s; 8640 ticks compared; first_divergence null
+  being.died / being.death_cause parsed                           0 / 0
+
+第二年:
+  worldctl tick 8640 from tick 8640                               0  (timing not separately recorded)
+  info                                                            27 alive / 28 being / 4,072 live events / 18,360 archive
+                                                                  state_hash 458d15fdadc2cddac8d89f50c6881bbdcae9158653c5a9b1992b4672d82a4c4d
+                                                                  payload_len 477633
+  being.died parsed                                                 1  tick 9696, actor 46, payload 12 B
+  being.death_cause parsed                                          1  payload 03 (Natural), sequence 60670 follows death 60669
+
+五年探针（契约外，8,640 tick x 3）:
+  info                                                            26 alive / 28 being / 2 deaths / 47,646 archive
+                                                                  state_hash 265287d0eca9ed9881eaae15bb8f278404d5c5e2a07d2e7afb6447fc21f0aa92
+                                                                  payload_len 479774; 223.01 s for the three chunks
+  being.died parsed                                                 2  ticks 9696 and 24936, actor 46
+  being.death_cause parsed                                          2  payload 03 (Natural); no OldAge
+
+六臂（seed 1 / 1,000 beings / 1,000 ticks, release census）:
+  trade_off      752 alive / 0 births / 248 deaths   state_hash 72e0884ca78f1dd3c602a0795d6fa8cdc8b065b08d9009f8ca679788aa92bfc7
+                 events_by_kind being.died=248 / being.death_cause=248
+  trade_on       1000 / 0 / 0                        fd90dcab6ce804570d12006dd212b20b9c83e81792009bf50644c8cf7f09ffe7 (died/cause 0/0)
+  movement_on    1000 / 0 / 0                        64e341fb384bb8d1190a21f8f0becfea4511218e48834de2fe215b5184e6e8a2 (0/0)
+  world_live     1000 / 0 / 0                        6769d917a6b8d2591e7061a620d4a6eb9e063731ff4c8ccde0249fac8a7381e5 (0/0)
+  forage_only    1000 / 0 / 0                        aa9b8dfaefd67587969dfe2e15c91a60bdf9e48d20b268d2f9a39187d38d469a (0/0)
+  nature_live    1000 / 0 / 0                        18039dd926cfe0e673837e9cb8a6a2384841538665446193294c3b76b584ac5b (0/0)
+
+不变量：六臂 alive/births/deaths/locations/tick/deaths_by_location/grain_by_location/transport
+        与重钉前基线逐位一致；只有六条 state_hash 改变，band 未动。

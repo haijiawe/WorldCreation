@@ -1,26 +1,25 @@
-//! The six layer read models as one wire envelope.
+//! 六个层级读模型合并进一个线上传输的信封。
 //!
-//! [`crate::views`] folds the event log into six per-layer read models — politics, military,
-//! exploration, stage, industry and culture — and until this module existed nothing outside `app-api`
-//! could reach them. This module is the envelope they travel in: the layer name, the world, the
-//! tick the fold ran at, the [`Coverage`] verdict, and the layer's own view struct.
+//! [`crate::views`] 把事件日志折叠成六个按层级划分的读模型——政治、军事、
+//! 探索、舞台、工业与文化——在本模块出现之前，`app-api` 之外无法访问它们。
+//! 本模块是它们传输时所处的信封：层级名、世界、折叠所运行的 tick、
+//! [`Coverage`] 判定，以及该层级自身的视图结构体。
 //!
-//! # Why one envelope and a union body
+//! # 为什么用一个信封加联合体主体
 //!
-//! The six views differ in their bodies but agree on the four fields around them, so the
-//! envelope carries the shared part once and [`LayerView`] carries the body. The body is an
-//! untagged union, exactly like [`crate::projection::ProjectionRow`]: the wire is the bare view
-//! object rather than an extra `{"politics": …}` nesting level, and
-//! [`WorldLayerViewDto::layer`] — the same string the request carried — is what tells a client
-//! which member it received.
+//! 六个视图主体各不相同，但它们周围的四个字段一致，因此信封只承载共享部分一次，
+//! 由 [`LayerView`] 承载主体。该主体是一个无标签联合体，与
+//! [`crate::projection::ProjectionRow`] 完全一样：线上传输的是裸视图对象，而不是
+//! 额外套一层 `{"politics": …}` 嵌套，而 [`WorldLayerViewDto::layer`]——即请求所携带的
+//! 同一个字符串——告知客户端收到的是哪一个成员。
 //!
-//! # What this module does not do
+//! # 本模块不做什么
 //!
-//! No fold is re-implemented here: every body comes from its [`crate::views`] entry point
-//! ([`politics_view`], [`military_view`], [`exploration_view`], [`stage_view`],
-//! [`industry_view`], [`culture_view`]). That is deliberate — JOB-0059 froze those folds and
-//! their tests, culture's fold is frozen by its own, and a second reading of the ledger here is
-//! exactly how the two would drift.
+//! 这里不重新实现任何折叠：每个主体都来自其 [`crate::views`] 入口
+//! （[`politics_view`]、[`military_view`]、[`exploration_view`]、[`stage_view`]、
+//! [`industry_view`]、[`culture_view`]）。这是有意为之——JOB-0059 冻结了那些折叠
+//! 及其测试，culture 的折叠另由其自身的测试冻结，而在此处对账本再做一次读取，
+//! 正是两者会产生漂移的方式。
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -37,39 +36,39 @@ use crate::views::military::{MilitaryView, military_view};
 use crate::views::politics::{PoliticsView, politics_view};
 use crate::views::stage::{StageView, stage_view};
 
-/// Stable `details.reason` for a `layer` outside [`LayerKind::NAMES`].
+/// 当 `layer` 不在 [`LayerKind::NAMES`] 中时稳定的 `details.reason`。
 ///
-/// The ten [`crate::ErrorCode`] variants are a frozen closed set, so "that is not a layer"
-/// cannot get a code of its own: it is the same structural mistake as any other bad argument,
-/// and this string is what a UI branches on (the convention [`crate::approval`] already set).
+/// 十个 [`crate::ErrorCode`] 变体是冻结的封闭集合，因此“那不是层级”
+/// 无法拥有自己的错误码：它与其他任何坏参数属于同一种结构性错误，
+/// 而该字符串正是 UI 用来分支的依据（[`crate::approval`] 已确立的约定）。
 pub const REASON_UNKNOWN_LAYER: &str = "unknown-layer";
 
-/// The six simulated layers that have a read model.
+/// 拥有读模型的六个模拟层级。
 ///
-/// The wire name ([`LayerKind::as_str`]) is the only name a caller sends. The enum exists so an
-/// unknown layer is rejected once, up front, instead of reaching a fold that would answer with
-/// an empty ledger and let the UI draw "nothing happened" for "you asked for nothing".
+/// 线上名称（[`LayerKind::as_str`]）是调用方唯一发送的名称。该枚举的存在，
+/// 使得未知层级在一开始就被一次性拒绝，而不会到达折叠层、让折叠返回空账本，
+/// 从而让 UI 把“你什么都没请求”误画成“什么都没发生”。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum LayerKind {
-    /// Systems 28/29/30: offices, dynasties, treaties, succession.
+    /// 系统 28/29/30：官职、王朝、条约、继承。
     Politics,
-    /// Systems 31/32: wars, battles, sieges, ranks, armies.
+    /// 系统 31/32：战争、战役、围城、军阶、军队。
     Military,
-    /// Systems 33/34: dungeons, routes, colonies, contacts, quests.
+    /// 系统 33/34：地牢、路线、殖民地、接触、任务。
     Exploration,
-    /// Systems 35/36: the day's stage, its ambiance and its anchors.
+    /// 系统 35/36：当日的舞台、其氛围与锚点。
     Stage,
-    /// System 37: workshops, inventions, power rungs.
+    /// 系统 37：工坊、发明、权力层级。
     Industry,
-    /// System 24: works, buildings and festivals.
+    /// 系统 24：作品、建筑与节庆。
     ///
-    /// Declared last on purpose: [`Self::NAMES`] is append-only wire vocabulary, so a layer
-    /// joins at the end even though its system id is older than all the others here.
+    /// 有意声明在最后：[`Self::NAMES`] 是只追加的线上词汇表，因此一个层级
+    /// 即便其系统 id 比此处所有其他层级都更早，也仍追加在末尾。
     Culture,
 }
 
 impl LayerKind {
-    /// Every wire name, in declaration order.
+    /// 每个线上名称，按声明顺序。
     pub const NAMES: [&'static str; 6] = [
         "politics",
         "military",
@@ -79,7 +78,7 @@ impl LayerKind {
         "culture",
     ];
 
-    /// Every kind, in declaration order.
+    /// 每个类别，按声明顺序。
     pub const ALL: [LayerKind; 6] = [
         LayerKind::Politics,
         LayerKind::Military,
@@ -89,7 +88,7 @@ impl LayerKind {
         LayerKind::Culture,
     ];
 
-    /// The name a caller sends and a response echoes.
+    /// 调用方发送、响应回显的名称。
     pub const fn as_str(self) -> &'static str {
         match self {
             LayerKind::Politics => "politics",
@@ -101,19 +100,18 @@ impl LayerKind {
         }
     }
 
-    /// Parses a wire name; anything else is `None` (see [`Self::unknown_layer`]).
+    /// 解析线上名称；其它一律为 `None`（参见 [`Self::unknown_layer`]）。
     ///
-    /// The match is exact, not case-folded: the name is a wire value the UI sends, and
-    /// accepting `Politics` here would put a second spelling of it in the vocabulary.
+    /// 匹配是精确的，不折叠大小写：该名称是 UI 发送的线上值，
+    /// 在此接受 `Politics` 会往词汇表里放入它的第二种拼写。
     pub fn parse(text: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.as_str() == text)
     }
 
-    /// The [`crate::ErrorCode::InvalidArgument`] an unknown `layer` produces.
+    /// 未知 `layer` 产生的 [`crate::ErrorCode::InvalidArgument`]。
     ///
-    /// `text` is echoed verbatim so the message names what the caller actually sent, and the
-    /// valid names are listed because the remedy is "send one of these", not "send something
-    /// else".
+    /// `text` 原样回显，使消息点名调用方实际发送的内容；有效名称也会被列出，
+    /// 因为补救方式是“发送其中之一”，而不是“发送别的什么”。
     pub fn unknown_layer(text: &str, correlation_id: &str) -> ApiError {
         ApiError::invalid_argument(
             format!(
@@ -125,12 +123,11 @@ impl LayerKind {
         .with_details(serde_json::json!({ "reason": REASON_UNKNOWN_LAYER }))
     }
 
-    /// Folds `state` into this layer's view at `now`.
+    /// 在 `now` 处把 `state` 折叠成本层级的视图。
     ///
-    /// Three of the six folds look at the clock: politics and stage window their ledgers from
-    /// `now`, and culture windows its own from `state.meta.tick` — the same value, since
-    /// [`layer_view_dto`] passes `state.meta.tick` as `now`. The other three read the log as it
-    /// stands.
+    /// 六个折叠中有三个观察时钟：politics 与 stage 从 `now` 取账本窗口，
+    /// culture 则从 `state.meta.tick` 取自身窗口——两者是同一个值，因为
+    /// [`layer_view_dto`] 把 `state.meta.tick` 作为 `now` 传入。另外三个按日志原样读取。
     #[must_use]
     pub fn view(self, state: &WorldState, now: Tick) -> LayerView {
         match self {
@@ -144,54 +141,52 @@ impl LayerKind {
     }
 }
 
-/// A layer read-model request: which world, and which of the six layers.
+/// 一个层级读模型请求：哪个世界，以及六个层级中的哪一个。
 ///
-/// Both fields travel as the caller sent them; the layer is validated on the world thread, the
-/// same place [`crate::workspace::Workspace::projection_query`] validates `world_id`, so a bad
-/// layer name fails through the same round trip as a bad world id instead of a second rule.
+/// 两个字段都按调用方发送的原样传输；层级在世界线程上校验，
+/// 与 [`crate::workspace::Workspace::projection_query`] 校验 `world_id` 是同一处，
+/// 因此坏的层级名与坏的世界 id 走同一次往返失败，而不是另一条规则。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LayerViewRequest {
-    /// The world to fold, 32-digit lowercase hex.
+    /// 要折叠的世界，32 位小写十六进制。
     pub world_id: String,
-    /// The layer name, one of [`LayerKind::NAMES`].
+    /// 层级名，取自 [`LayerKind::NAMES`] 之一。
     pub layer: String,
 }
 
-/// The body of one [`WorldLayerViewDto`]: one layer's read model.
+/// 一个 [`WorldLayerViewDto`] 的主体：某一层级的读模型。
 ///
-/// The wire shape is the bare view object — no tag, no wrapper — exactly like
-/// [`crate::projection::ProjectionRow`]: the envelope's `layer` selects the member, so a client
-/// decodes the body with the layer it asked for. The Rust enum exists only so the six view
-/// types share one field without a `serde_json::Value`.
+/// 线上形状是裸视图对象——无标签、无包装——与
+/// [`crate::projection::ProjectionRow`] 完全一样：信封的 `layer` 选定成员，
+/// 因此客户端用它请求时所用的层级来解码主体。Rust 枚举的存在，
+/// 只是为了让六个视图类型共享同一个字段，而无需 `serde_json::Value`。
 ///
-/// Every variant is boxed. The six views differ by an order of magnitude in size (politics
-/// carries eighteen row vectors, stage three), so holding them inline would make every answer
-/// as large as the largest one and every move of it a memcpy of that size. A `Box` is
-/// transparent to both `serde` and `ts_rs`: the JSON, and the generated TypeScript, are the
-/// same as they would be unboxed.
+/// 每个变体都装箱。六个视图的体量相差一个数量级（politics 携带十八个行向量，
+/// stage 三个），若内联持有，会让每个响应都和大者一样大，且每次移动它都是一次该尺寸的
+/// memcpy。`Box` 对 `serde` 与 `ts_rs` 都是透明的：其 JSON 以及生成的 TypeScript，
+/// 与未装箱时相同。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(untagged)]
 pub enum LayerView {
-    /// A `politics` body (system 28/29/30 ledgers).
+    /// 一个 `politics` 主体（系统 28/29/30 的账本）。
     Politics(Box<PoliticsView>),
-    /// A `military` body (system 31/32 ledgers).
+    /// 一个 `military` 主体（系统 31/32 的账本）。
     Military(Box<MilitaryView>),
-    /// An `exploration` body (system 33/34 ledgers).
+    /// 一个 `exploration` 主体（系统 33/34 的账本）。
     Exploration(Box<ExplorationView>),
-    /// A `stage` body (system 35/36 ledgers).
+    /// 一个 `stage` 主体（系统 35/36 的账本）。
     Stage(Box<StageView>),
-    /// An `industry` body (system 37 ledgers).
+    /// 一个 `industry` 主体（系统 37 的账本）。
     Industry(Box<IndustryView>),
-    /// A `culture` body (system 24 ledgers).
+    /// 一个 `culture` 主体（系统 24 的账本）。
     Culture(Box<CultureView>),
 }
 
 impl LayerView {
-    /// The coverage verdict this body carries.
+    /// 该主体携带的覆盖判定。
     ///
-    /// Every view reports its own coverage, so [`WorldLayerViewDto::coverage`] is this value
-    /// repeated: all six answers then say "can this read model be trusted?" at one path,
-    /// whatever the body is.
+    /// 每个视图都报告自身的覆盖情况，因此 [`WorldLayerViewDto::coverage`] 就是这个值的
+    /// 重复：这样无论主体是什么，六个回答都在同一路径上回答“此读模型可信吗？”。
     #[must_use]
     pub fn coverage(&self) -> &Coverage {
         match self {
@@ -204,10 +199,10 @@ impl LayerView {
         }
     }
 
-    /// Whether this body belongs to `kind`.
+    /// 该主体是否属于 `kind`。
     ///
-    /// What a client does with `layer`, done in Rust so the answer and the bodies cannot
-    /// disagree about which layer a fold produced.
+    /// 这是客户端对 `layer` 所做之事在 Rust 中的实现，使答案与主体
+    /// 不会在“某个折叠产生了哪个层级”上产生分歧。
     #[must_use]
     pub const fn is_kind(&self, kind: LayerKind) -> bool {
         matches!(
@@ -222,42 +217,42 @@ impl LayerView {
     }
 }
 
-/// One layer's read model at one tick: the answer of `world_layer_view`.
+/// 某一层级在某一 tick 的读模型：即 `world_layer_view` 的答案。
 ///
-/// The envelope is identical for all six layers; only [`WorldLayerViewDto::view`] differs.
-/// Nothing here is a snapshot of the world's own types: `WorldState`, the ledgers and the event
-/// log stay on the world thread, and this DTO is what crosses to a caller.
+/// 六个层级的信封完全相同；只有 [`WorldLayerViewDto::view`] 不同。
+/// 这里没有任何内容是针对世界自身类型的快照：`WorldState`、账本与事件日志
+/// 都留在世界线程上，真正跨到调用方的是这个 DTO。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WorldLayerViewDto {
-    /// The layer this body belongs to, exactly as requested: `politics`, `military`,
-    /// `exploration`, `stage`, `industry` or `culture`.
+    /// 该主体所属的层级，与请求完全一致：`politics`、`military`、
+    /// `exploration`、`stage`、`industry` 或 `culture`。
     pub layer: String,
 
-    /// The world the read model was folded from, 32-digit lowercase hex.
+    /// 读模型折叠自的世界，32 位小写十六进制。
     pub world_id: String,
 
-    /// The tick the fold ran at, as a decimal string (u64).
+    /// 折叠所运行的 tick，以十进制字符串（u64）表示。
     ///
-    /// Decimal string, not a JSON number: a JS `number` loses precision above 2^53.
+    /// 用十进制字符串而非 JSON 数字：JS 的 `number` 在超过 2^53 时会丢失精度。
     pub tick: String,
 
-    /// What the fact log held for this layer's kinds when the fold ran.
+    /// 折叠运行时事实日志为这层级各类别所持有的内容。
     ///
-    /// The same value as the body's own `coverage` field, hoisted so a client can ask "is this
-    /// view complete?" without knowing which member of [`LayerView`] it received. See
-    /// [`Coverage::verdict`] for the five states and what each one means.
+    /// 与主体自身的 `coverage` 字段是同一个值，被提升到此处，使客户端无需知道
+    /// 收到的是 [`LayerView`] 的哪个成员就能问“此视图完整吗？”。五种状态及各自含义
+    /// 参见 [`Coverage::verdict`]。
     pub coverage: Coverage,
 
-    /// The layer's own read model.
+    /// 该层级自身的读模型。
     pub view: LayerView,
 }
 
-/// Builds one layer's answer from an open world's state.
+/// 从打开世界的状态构建某一层级的答案。
 ///
-/// The tick is read once from `state` and used for both the fold and [`WorldLayerViewDto::tick`],
-/// so the reported tick and the window the fold applied cannot disagree. `world_id` is passed in
-/// rather than read back out of `state`: the session is the authority on which world is open
-/// (the same reason `projection_query` takes the page's `world_id` as the answer).
+/// tick 从 `state` 读取一次，同时用于折叠与 [`WorldLayerViewDto::tick`]，
+/// 因此报告的 tick 与折叠所应用的窗口不会互相矛盾。`world_id` 是传入的，
+/// 而不是从 `state` 反读出来：会话才是“哪个世界打开着”的权威
+/// （这也是 `projection_query` 以页面的 `world_id` 作为答案的原因）。
 #[must_use]
 pub fn layer_view_dto(kind: LayerKind, world_id: WorldId, state: &WorldState) -> WorldLayerViewDto {
     let now = state.meta.tick;
@@ -281,8 +276,8 @@ mod tests {
 
     #[test]
     fn an_unknown_layer_is_invalid_argument_with_a_stable_reason() {
-        // The code is frozen at ten variants, so the reason string is the branchable part; a
-        // UI that shows "unknown layer" needs it, and the message names the valid set.
+        // 错误码冻结在十个变体，因此可据以分支的是 reason 字符串；展示 "unknown layer" 的
+        // UI 需要它，而消息会列出有效集合。
         let error = LayerKind::unknown_layer("politix", "corr-layer");
         assert_eq!(error.code, crate::ErrorCode::InvalidArgument);
         assert_eq!(error.correlation_id, "corr-layer");
@@ -310,8 +305,8 @@ mod tests {
             assert_eq!(LayerKind::parse(kind.as_str()), Some(kind));
         }
         assert_eq!(LayerKind::ALL.len(), LayerKind::NAMES.len());
-        // Six layers: JOB-0059's five folds plus culture; a new one must be appended, not slotted
-        // in, or the list a client shows and the list it can send would disagree.
+        // 六个层级：JOB-0059 的五个折叠加上 culture；新增的层级必须追加，不能插入中间，
+        // 否则客户端展示的列表与它能发送的列表会不一致。
         assert_eq!(
             LayerKind::NAMES,
             [
@@ -323,7 +318,7 @@ mod tests {
                 "culture"
             ]
         );
-        // Exactly six, no aliases: `Politics` and `politics ` are not wire values.
+        // 恰好六个，没有别名：`Politics` 与 `politics ` 都不是线上值。
         assert_eq!(LayerKind::parse("Politics"), None);
         assert_eq!(LayerKind::parse("politics "), None);
         assert_eq!(LayerKind::parse(""), None);
@@ -331,9 +326,8 @@ mod tests {
 
     #[test]
     fn every_layer_answers_in_the_same_envelope_and_round_trips() {
-        // An empty world is enough for the envelope: what this pins is the shape (one tag, one
-        // coverage, one body) and that each body decodes back to its own variant rather than to
-        // a sibling's.
+        // 空世界足以验证信封：这里锁定的是形状（一个标签、一个 coverage、一个主体），
+        // 以及每个主体都能解码回自己的变体，而不是解码回同级的另一个变体。
         let world_id = world(0x7A);
         let state = WorldState::default();
 

@@ -11,39 +11,39 @@
  */
 import { invoke } from '@tauri-apps/api/core';
 
-/** The three command names, spelled once each. */
+/** 三个命令名，各只拼写一次。 */
 export const MODEL_DOWNLOAD_COMMAND = 'model_download';
 export const MODEL_DOWNLOAD_STATUS_COMMAND = 'model_download_status';
 export const MODEL_DOWNLOAD_CANCEL_COMMAND = 'model_download_cancel';
 
-/** Default poll cadence, in milliseconds. See the file header for the trade. */
+/** 默认轮询节奏，单位毫秒。取舍见文件头。 */
 export const DEFAULT_POLL_INTERVAL_MS = 400;
 
 /**
- * The five states a download can be in.
+ * 一次下载可能处于的五个状态。
  *
- * This is deliberately *not* the projection five-state vocabulary: a download is
- * a job with an end, not a view of world state, so "empty" and "backpressure"
- * have no meaning here. `cancelled` is its own state because a cancel is neither
- * a success nor a fault — the `.part` file is kept for a cheap resume, and
- * rendering it as a failure would suggest the bytes were lost.
+ * 这刻意 *不是* 投影的五状态词汇：下载是一个有终点的
+ * job，而不是世界状态的视图，因此“空”与“背压”
+ * 在这里没有意义。`cancelled` 是它自己的状态，因为取消既不是
+ * 成功也不是故障——`.part` 文件被保留以便廉价续传，
+ * 把它渲染成失败会暗示字节已丢失。
  */
 export type ModelDownloadState = 'idle' | 'running' | 'succeeded' | 'failed' | 'cancelled';
 
 /**
- * What `model_download` is asked to fetch.
+ * `model_download` 被要求获取的内容。
  *
- * `expected_size_bytes` travels as a decimal **string**, not a JSON number: the
- * host side is a `u64`, and a 4 GB model exceeds the exact integer range of a
- * JS `number` carried through JSON serialisation. The rest of this app already
- * sends `u64` as text (`bytes_written`, `bytes_imported`, ticks, revisions), so
- * this follows the same convention rather than inventing a second one.
+ * `expected_size_bytes` 以十进制 **字符串** 传递，而不是 JSON 数字：
+ * 宿主侧是 `u64`，而一个 4 GB 模型超出经 JSON 序列化传递的
+ * JS `number` 的精确整数范围。本应用其余部分已经
+ * 把 `u64` 作为文本发送（`bytes_written`、`bytes_imported`、tick、revision），因此
+ * 这里遵循同一约定，而不是另发明一个。
  *
- * `target_path` is optional. `FetchRequest` requires a path, so the host either
- * resolves one under the data directory (the normal case) or, when a caller has
- * an opinion, uses the one supplied here. Omitting the key rather than sending
- * `null`/`''` is the same rule the world-card export follows: an absent value
- * must be absent, not a present-but-empty string.
+ * `target_path` 是可选的。`FetchRequest` 要求一个路径，因此宿主要么
+ * 在数据目录下解析出一个（正常情形），要么在调用方有
+ * 意见时，使用这里提供的那个。省略该键而不是发送
+ * `null`/`''`，与世界卡导出遵循同一规则：缺失的值
+ * 必须是缺失，而不是存在但为空的字符串。
  */
 export interface ModelDownloadRequest {
   readonly url: string;
@@ -53,51 +53,51 @@ export interface ModelDownloadRequest {
 }
 
 /**
- * One snapshot of the download, as `model_download_status` answers it.
+ * 下载的一个快照，正如 `model_download_status` 所回答的。
  *
- * The field names are the backend's: `downloaded_bytes`, `total_bytes`,
- * `resumed_from_bytes` are `FetchProgress`'s own names, and `fraction_milli` is
- * `FetchProgress::fraction_milli()` — thousandths, so the panel does not divide
- * by a total that may be `None`. `wire_code` is `FetchError::wire_code()` on a
- * failed transfer and `null` otherwise.
+ * 字段名是后端的：`downloaded_bytes`、`total_bytes`、
+ * `resumed_from_bytes` 是 `FetchProgress` 自己的名字，`fraction_milli` 是
+ * `FetchProgress::fraction_milli()`——千分数，因此面板不必除以一个
+ * 可能为 `None` 的总量。`wire_code` 在传输失败时是 `FetchError::wire_code()`，
+ * 否则为 `null`。
  *
- * The `u64` fields are strings for the reason given on `ModelDownloadRequest`.
- * `total_bytes` is nullable because the source may not declare a length, which
- * is exactly why `FetchProgress::fraction_milli` returns `Option<u32>`.
+ * `u64` 字段是字符串，原因见 `ModelDownloadRequest`。
+ * `total_bytes` 可为空，因为源可能不声明长度，这
+ * 正是 `FetchProgress::fraction_milli` 返回 `Option<u32>` 的原因。
  */
 export interface ModelDownloadStatus {
   readonly state: ModelDownloadState;
   readonly downloaded_bytes: string;
   readonly total_bytes: string | null;
-  /** Progress in thousandths (0–1000), or `null` when the total is unknown. */
+  /** 进度，千分制（0–1000）；总量未知时为 `null`。 */
   readonly fraction_milli: number | null;
   readonly target_path: string | null;
   readonly sha256: string | null;
   readonly resumed_from_bytes: string;
-  /** `FetchError::wire_code()` when `state === 'failed'`, else `null`. */
+  /** `state === 'failed'` 时是 `FetchError::wire_code()`，否则为 `null`。 */
   readonly wire_code: string | null;
-  /** The host's own message, shown verbatim after the explanation. */
+  /** 宿主自己的消息，跟在解释之后原样显示。 */
   readonly message: string | null;
   readonly correlation_id: string;
 }
 
-/** The seam, so a panel test does not need a desktop runtime or a webview. */
+/** 接缝，好让面板测试不需要桌面运行时或 webview。 */
 export interface ModelDownloadClient {
-  /** Starts a transfer and returns the first status; the host owns the thread. */
+  /** 启动一次传输并返回首个状态；线程归宿主所有。 */
   start(request: ModelDownloadRequest): Promise<ModelDownloadStatus>;
-  /** Reads the current snapshot. Short: it never waits for the transfer. */
+  /** 读取当前快照。很快：它从不等待传输。 */
   status(): Promise<ModelDownloadStatus>;
-  /** Asks the transfer to stop, keeping `<target>.part` for a resume. */
+  /** 要求传输停止，保留 `<target>.part` 以便续传。 */
   cancel(): Promise<ModelDownloadStatus>;
 }
 
 /**
- * Production client: three `invoke` calls, each passing frozen snake_case keys.
+ * 生产客户端：三次 `invoke`，各传冻结的 snake_case 键。
  *
- * `status` and `cancel` take no arguments because the host owns at most one
- * active download per process — a second start is refused by the host rather
- * than tracked under an id. If that ever becomes a queue, this interface grows
- * a `download_id` and nothing else in the panel changes.
+ * `status` 与 `cancel` 不带参数，因为宿主每个进程至多拥有一个
+ * 活动下载——第二次启动会被宿主拒绝，
+ * 而不是按 id 跟踪。若将来真的变成队列，此接口会
+ * 增加一个 `download_id`，面板其他部分不变。
  */
 export function createTauriModelDownloadClient(): ModelDownloadClient {
   return {
@@ -106,7 +106,7 @@ export function createTauriModelDownloadClient(): ModelDownloadClient {
         url: request.url,
         expected_size_bytes: request.expected_size_bytes,
         expected_sha256: request.expected_sha256,
-        // Omitted, never blank: see `ModelDownloadRequest`.
+        // 省略，绝不空白：见 `ModelDownloadRequest`。
         ...(request.target_path === undefined ? {} : { target_path: request.target_path }),
       });
     },
@@ -154,12 +154,12 @@ export const IDLE_STATUS: ModelDownloadStatus = {
 };
 
 /**
- * Whole percent from `fraction_milli`, or `null` when the total is unknown.
+ * 由 `fraction_milli` 得出整百分比；总量未知时为 `null`。
  *
- * The backend already did the division (`FetchProgress::fraction_milli`), which
- * is why this never touches `total_bytes`: a `u64` that does not fit a JS number
- * would make a locally computed percentage drift on exactly the large files this
- * panel exists for.
+ * 后端已经做过除法（`FetchProgress::fraction_milli`），这
+ * 正是这里从不碰 `total_bytes` 的原因：一个放不进 JS 数字的 `u64`
+ * 会让本地计算的百分比恰好在这个面板为之而生的大文件上
+ * 漂移。
  */
 export function progressPercent(status: ModelDownloadStatus): number | null {
   if (status.fraction_milli === null) {

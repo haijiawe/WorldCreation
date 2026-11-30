@@ -1,20 +1,20 @@
 /**
- * The card panel's transport (JOB-0027, CAP-079).
+ * 卡片面板的传输层（JOB-0027、CAP-079）。
  *
- * `list_character_cards` / `get_character_card` are the only two commands this module
- * speaks, and these tests pin the three things a transport can silently get wrong:
+ * `list_character_cards` / `get_character_card` 是本模块唯一
+ * 说到的两条 command，这些测试钉住传输层可能悄悄弄错的三件事：
  *
- *   1. THE REQUEST SHAPE — snake_case fields, and the list request carries *only*
- *      `world_id` (`list_character_cards` takes no cursor and no limit: the list is not
+ *   1. 请求形状——snake_case 字段，且列表请求*只*携带
+ *      `world_id`（`list_character_cards` 不收 cursor 也不收 limit：这个列表不是
  *      paged).
- *   2. STRICT DECODING — card payloads arrive from another process, so every field is
- *      re-checked. In particular `total` must equal the row count and `unreadable` must
- *      equal the number of unreadable rows: the panel puts both numbers in its own
- *      sentence, so a wrong number would become a wrong claim about the world's cards.
- *   3. NO GUESSING — a malformed payload raises `CardsDecodeError`; it never becomes an
- *      empty list, because "this world has no cards" is a claim and a decode bug is not.
+ *   2. 严格解码——卡片 payload 来自另一个进程，所以每个字段都会
+ *      重查。特别是 `total` 必须等于行数，`unreadable` 必须
+ *      等于读不出的行数：面板把两个数字都写进自己的
+ *      句子里，所以一个错的数字会变成关于世界卡片的错误断言。
+ *   3. 不猜——畸形 payload 会抛 `CardsDecodeError`；它绝不会变成
+ *      空列表，因为“这个世界没有卡片”是断言，而解码 bug 不是。
  *
- * Every test here stubs `invoke`; nothing talks to a desktop runtime.
+ * 这里每个测试都 stub 了 `invoke`；没有东西与桌面运行时通信。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -56,8 +56,8 @@ function summary(overrides: Record<string, unknown> = {}): Record<string, unknow
 }
 
 function list(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  // `overrides` may replace `cards`; the derived counts then follow it, so a test only
-  // has to state the inconsistency it is actually probing.
+  // `overrides` 可以替换 `cards`；推导出的计数随后跟随它，因此测试只需
+  // 陈述它真正要探查的不一致。
   const cards = (overrides.cards as Record<string, unknown>[] | undefined) ?? [summary()];
   const unreadable = cards.filter((card) => card['readable'] === false).length;
   return {
@@ -122,8 +122,8 @@ describe('cards client / the request shape', () => {
     const [command, request] = invokeMock.mock.calls[0] as [string, Record<string, unknown>];
     expect(command).toBe(LIST_CARDS_COMMAND);
     expect(command).toBe('list_character_cards');
-    // The list is not paged, so there is no cursor/limit to send: an extra key would be
-    // an argument the host does not have.
+    // 该列表不分页，因此没有游标/上限要发送：多出来的键会是
+    // 宿主并不拥有的参数。
     expect(Object.keys(request).sort()).toEqual(['world_id']);
     expect(request['world_id']).toBe(WORLD_ID);
   });
@@ -299,8 +299,8 @@ describe('cards client / strict decoding of one card', () => {
       view({ card: card({ card_id: CARD_B }), report: report({ card_id: CARD_B }) }),
     );
 
-    // report and request agree here (both were asked for CARD_B below), so the only
-    // disagreement left is card.card_id vs report.card_id — tested via the card id echo.
+    // 报告与请求在这里一致（两者都要求 CARD_B），因此剩下的
+    // 唯一分歧就是 card.card_id 与 report.card_id——通过卡片 id 的回显来测试。
     await expect(
       createTauriCardsClient().getCard({ worldId: WORLD_ID, cardId: CARD_A }),
     ).rejects.toBeInstanceOf(CardsDecodeError);

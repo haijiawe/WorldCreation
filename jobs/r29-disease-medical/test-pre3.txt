@@ -1,0 +1,1882 @@
+   Compiling repo-map v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\repo-map)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.36s
+     Running unittests src\lib.rs (target\debug\deps\agent_runtime-de84c89806095c26.exe)
+
+running 140 tests
+test acl::tests::building_an_acl_never_mutates_the_original ... ok
+test acl::tests::allowing_a_tool_does_not_allow_world_writes ... ok
+test acl::tests::default_acl_denies_everything ... ok
+test acl::tests::world_writes_are_a_separate_switch_and_do_not_allow_tools ... ok
+test approval::tests::an_approval_is_not_valid_before_its_grant_tick ... ok
+test approval::tests::an_empty_window_is_refused_at_construction ... ok
+test approval::tests::expiry_boundary_is_inclusive_so_the_expiry_tick_is_expired ... ok
+test approval::tests::fingerprints_are_unique_across_tool_window_and_scope ... ok
+test approval::tests::granting_twice_does_not_resurrect_a_spent_quota ... ok
+test approval::tests::ledger_rejects_approvals_it_never_granted ... ok
+test approval::tests::one_shot_approval_is_spent_by_the_first_call ... ok
+test approval::tests::repeating_approval_stays_valid_until_expiry ... ok
+test approval::tests::the_window_is_half_open_and_excludes_the_grant_tick_minus_one ... ok
+test approval_queue::tests::a_denial_without_a_reason_is_refused_and_leaves_the_request_pending ... ok
+test approval_queue::tests::a_fresh_queue_is_empty_and_has_nothing_pending ... ok
+test approval_queue::tests::a_decided_request_frees_a_pending_slot ... ok
+test approval_queue::tests::an_approval_that_carries_a_denial_reason_is_refused_as_contradictory ... ok
+test approval_queue::tests::an_expired_window_cannot_be_approved_and_becomes_expired ... ok
+test approval_queue::tests::an_over_long_note_is_refused ... ok
+test approval_queue::tests::an_unknown_id_is_not_found ... ok
+test approval_queue::tests::approving_moves_the_request_to_approved_and_audits_it ... ok
+test approval_queue::tests::deciding_twice_is_refused_and_the_first_decision_stands ... ok
+test approval_queue::tests::denying_recorded_with_a_reason_so_the_refusal_survives ... ok
+test approval_queue::tests::every_denial_reason_has_a_distinct_non_empty_code ... ok
+test approval_queue::tests::every_queue_error_has_a_distinct_non_empty_code ... ok
+test approval_queue::tests::every_request_state_is_reachable_and_only_pending_is_not_terminal ... ok
+test approval_queue::tests::expire_due_never_touches_a_decided_request ... ok
+test approval_queue::tests::expire_due_sweeps_only_the_pending_requests_whose_window_closed ... ok
+test approval_queue::tests::ids_are_never_reused_even_after_a_request_is_decided ... ok
+test approval_queue::tests::submitting_records_a_pending_request_and_an_audit_entry ... ok
+test approval_queue::tests::submitting_the_same_pending_approval_twice_returns_the_same_id ... ok
+test approval_queue::tests::the_approval_window_is_half_open_so_the_last_valid_tick_still_works ... ok
+test approval_queue::tests::a_request_that_is_admitted_can_always_be_decided ... ok
+test approval_queue::tests::the_pending_queue_is_capped ... ok
+test budget::tests::a_fresh_budget_allows_until_the_ceiling ... ok
+test budget::tests::a_write_needs_both_ceilings ... ok
+test budget::tests::remaining_counters_saturate_instead_of_underflowing ... ok
+test budget::tests::would_exceed_is_pure_and_spends_nothing ... ok
+test budget::tests::zero_limits_deny_the_first_call ... ok
+test capability::tests::a_grant_admits_only_what_it_names ... ok
+test capability::tests::declarations_are_bounded_and_normalised ... ok
+test capability::tests::every_network_deny_code_is_reachable ... ok
+test capability::tests::intersecting_grants_only_narrows ... ok
+test approval_queue::tests::the_audit_cap_refuses_rather_than_dropping_history ... ok
+test capability::tests::the_audit_log_drops_the_oldest_event_past_the_cap ... ok
+test capability::tests::the_audit_log_records_both_outcomes_and_is_bounded ... ok
+test capability::tests::the_closed_code_sets_are_distinct ... ok
+test capability::tests::the_default_grant_permits_nothing ... ok
+test decision::tests::an_added_or_removed_variant_breaks_this_exhaustive_match ... ok
+test decision::tests::decisions_report_code_and_reason_only_when_denied ... ok
+test decision::tests::there_are_exactly_seven_denial_codes_with_unique_names ... ok
+test error::tests::agent_error_display_names_the_offending_id ... ok
+test error::tests::tool_error_display_leads_with_the_code ... ok
+test error::tests::tool_error_is_comparable_for_test_assertions ... ok
+test hash::tests::digest_is_stable_and_length_sensitive ... ok
+test hash::tests::known_answers_match_the_official_blake3_vectors ... ok
+test mcp::tests::a_dispatch_failure_is_reported_as_the_connection_failing ... ok
+test mcp::tests::a_duplicate_id_is_refused_and_keeps_the_first_registration ... ok
+test mcp::tests::a_granted_call_reaches_the_connection_and_is_audited ... ok
+test mcp::tests::a_narrowed_grant_refuses_the_next_call_and_never_reaches_the_connection ... ok
+test mcp::tests::a_permit_cannot_be_obtained_for_an_unknown_server ... ok
+test mcp::tests::a_permit_dispatches_exactly_the_tool_it_was_granted_for ... ok
+test mcp::tests::a_registered_server_declares_its_process_and_its_directory ... ok
+test mcp::tests::a_server_id_that_is_not_a_snake_case_name_is_refused ... ok
+test mcp::tests::a_server_that_wants_a_host_is_admitted_when_the_grant_names_it ... ok
+test mcp::tests::a_server_that_wants_a_host_is_refused_when_the_grant_names_none ... ok
+test mcp::tests::a_server_that_wants_a_process_is_refused_with_the_existing_code ... ok
+test mcp::tests::a_spec_that_fails_its_own_validation_is_refused_as_malformed ... ok
+test mcp::tests::an_empty_or_overlong_tool_name_is_refused_before_the_gate ... ok
+test hash::tests::multi_chunk_tree_covers_every_length_around_chunk_boundaries ... ok
+test mcp::tests::the_registry_holds_at_most_sixteen_servers ... ok
+test message::tests::message_keeps_raw_json_text_not_a_value_tree ... ok
+test message::tests::role_names_are_stable_and_lowercase ... ok
+test message::tests::role_serde_round_trips_as_snake_case ... ok
+test network::tests::a_path_is_never_part_of_the_decision ... ok
+test network::tests::a_suffix_rule_does_not_admit_the_apex ... ok
+test network::tests::hostile_authorities_have_distinct_codes ... ok
+test network::tests::over_long_hosts_are_refused_before_any_matching ... ok
+test network::tests::ports_pin_to_the_scheme_default_or_an_exact_number ... ok
+test network::tests::the_deny_codes_are_a_distinct_closed_set ... ok
+test network::tests::the_empty_policy_denies_everything ... ok
+test network::tests::wildcards_and_urls_are_not_rules ... ok
+test plugin::tests::a_duplicate_id_is_refused ... ok
+test plugin::tests::a_good_manifest_round_trips ... ok
+test plugin::tests::a_manifest_cannot_declare_more_than_the_host_grants ... ok
+test plugin::tests::hostile_documents_are_refused_with_closed_codes ... ok
+test plugin::tests::the_error_codes_are_a_distinct_closed_set ... ok
+test plugin::tests::over_long_and_over_deep_documents_are_refused ... ok
+test plugin::tests::two_plugins_do_not_change_each_other ... ok
+test scene::tests::error_detail_is_bounded_and_does_not_panic_on_a_char_boundary ... ok
+test scene::tests::every_error_code_has_a_distinct_scene_name ... ok
+test scene::tests::ids_reject_what_is_not_an_identifier ... ok
+test schema::tests::a_valid_schema_parses_and_reports_its_root_shape ... ok
+test schema::tests::additional_properties_must_be_a_boolean ... ok
+test schema::tests::an_unconstrained_subschema_accepts_any_value ... ok
+test schema::tests::annotation_keywords_are_tolerated_but_must_be_strings ... ok
+test schema::tests::arrays_and_nested_objects_are_validated_recursively ... ok
+test schema::tests::incoherent_keyword_type_combinations_are_rejected ... ok
+test schema::tests::integer_accepts_whole_floats_and_rejects_fractions ... ok
+test schema::tests::missing_required_property_is_a_violation ... ok
+test schema::tests::required_must_be_declared ... ok
+test schema::tests::schema_text_that_is_not_json_is_rejected ... ok
+test schema::tests::the_root_must_be_an_object_schema ... ok
+test schema::tests::schemas_deeper_than_the_limit_are_rejected ... ok
+test schema::tests::unknown_keywords_are_rejected_rather_than_ignored ... ok
+test schema::tests::undeclared_properties_are_rejected_when_additional_is_false ... ok
+test schema::tests::unknown_type_names_are_rejected_at_startup ... ok
+test schema::tests::wrong_types_and_bounds_are_reported_with_a_path ... ok
+test session::tests::append_assigns_gapless_monotonic_sequences ... ok
+test session::tests::closing_twice_is_rejected_and_the_first_tick_is_kept ... ok
+test session::tests::append_rejects_text_over_the_limit_and_keeps_the_transcript_untouched ... ok
+test session::tests::session_id_accepts_the_documented_alphabet ... ok
+test session::tests::session_id_rejects_empty_too_long_and_foreign_characters ... ok
+test session::tests::session_id_serde_round_trips_through_validation ... ok
+test tool::tests::a_broken_schema_is_rejected_at_registration ... ok
+test tool::tests::a_world_writing_tool_must_declare_that_it_needs_approval ... ok
+test tool::tests::an_empty_description_is_rejected ... ok
+test tool::tests::duplicate_names_are_rejected ... ok
+test tool::tests::registration_parses_the_schema_and_keeps_it_for_validation ... ok
+test tool::tests::schema_text_that_is_not_json_is_rejected_at_registration ... ok
+test tool::tests::snake_case_names_are_accepted_and_others_rejected ... ok
+test tool::tests::specs_report_their_approval_and_write_flags ... ok
+test trace::tests::details_are_bounded_and_cannot_inject_control_characters ... ok
+test trace::tests::encoding_starts_with_the_version_tag_and_a_count ... ok
+test trace::tests::push_assigns_gapless_monotonic_sequences_and_changes_the_hash ... ok
+test trace::tests::short_details_are_kept_verbatim ... ok
+test trace::tests::the_digest_depends_on_every_field ... ok
+test trace::tests::the_digest_depends_on_the_kind ... ok
+test trace::tests::the_digest_is_order_sensitive_and_length_sensitive ... ok
+test trace::tests::there_are_exactly_seven_kinds_with_distinct_frozen_codes ... ok
+test trace::tests::truncation_never_splits_a_character ... ok
+test untrusted::tests::a_string_exactly_at_the_limit_is_accepted ... ok
+test untrusted::tests::a_string_one_byte_over_the_limit_is_rejected ... ok
+test untrusted::tests::an_over_long_object_key_is_rejected ... ok
+test untrusted::tests::arrays_count_towards_depth_and_are_reported_by_index ... ok
+test untrusted::tests::hostile_keys_cannot_inject_control_characters_into_a_path ... ok
+test untrusted::tests::scalar_roots_and_flat_objects_are_fine ... ok
+test untrusted::tests::depth_sixteen_is_accepted_and_seventeen_is_rejected ... ok
+test untrusted::tests::violation_summaries_stay_short_and_name_the_limit ... ok
+test untrusted::tests::text_bound_is_checked_before_parsing ... ok
+
+test result: ok. 140 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\approval_queue.rs (target\debug\deps\approval_queue-14f774e6f8db1566.exe)
+
+running 25 tests
+test a_denial_cannot_be_laundered_into_an_approval ... ok
+test a_denial_is_a_recorded_outcome_not_an_absence ... ok
+test a_denial_without_a_reason_is_refused_and_changes_nothing ... ok
+test a_full_pending_queue_accepts_again_after_a_decision ... ok
+test a_new_queue_is_empty_and_has_no_audit ... ok
+test a_note_at_the_limit_is_accepted_and_one_byte_over_is_refused ... ok
+test an_approval_inside_the_window_is_approved ... ok
+test an_approval_that_carries_a_denial_reason_is_refused_as_contradictory ... ok
+test an_expired_request_cannot_be_approved_and_becomes_expired ... ok
+test an_unknown_id_is_not_found ... ok
+test deciding_removes_a_request_from_the_pending_list ... ok
+test deciding_twice_in_the_same_direction_is_still_refused ... ok
+test a_full_audit_refuses_new_work_instead_of_dropping_history ... ok
+test expire_due_never_touches_a_decided_request ... ok
+test expire_due_sweeps_only_the_pending_requests_whose_window_closed ... ok
+test ids_are_unique_and_strictly_increasing ... ok
+test submitting_records_a_pending_request_and_a_submission_entry ... ok
+test submitting_the_same_pending_approval_twice_returns_the_same_id ... ok
+test the_audit_is_append_only_and_ordered ... ok
+test the_denial_reason_set_is_closed_complete_and_unique ... ok
+test the_pending_queue_is_bounded_at_exactly_the_limit ... ok
+test the_queue_is_deterministic_for_the_same_call_sequence ... ok
+test the_queue_reaches_all_four_states ... ok
+test the_request_state_set_is_closed_and_complete ... ok
+test every_error_variant_is_reachable_and_has_a_unique_code ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\capability.rs (target\debug\deps\capability-6a3c94009cf43cc0.exe)
+
+running 17 tests
+test a_bare_grant_grants_nothing ... ok
+test a_declared_network_capability_must_name_a_plain_host ... ok
+test a_network_capability_with_no_hosts_is_refused ... ok
+test a_partly_granted_declaration_is_refused_whole_not_narrowed ... ok
+test an_invalid_grant_rule_is_a_configured_error_not_a_silent_deny ... ok
+test audit_names_are_stable_and_do_not_leak_paths ... ok
+test capability_deny_codes_are_distinct_and_stable ... ok
+test declarations_are_bounded_in_capabilities_and_hosts ... ok
+test duplicate_hosts_coalesce_and_identical_capabilities_are_refused ... ok
+test intersecting_grants_only_ever_removes_permission ... ok
+test narrowing_the_grant_retroactively_narrows_a_declaration ... ok
+test redeclaring_replaces_instead_of_accumulating ... ok
+test replacing_the_network_policy_cannot_widen_the_grant ... ok
+test the_dimensions_are_granted_separately ... ok
+test two_tools_are_adjudicated_independently ... ok
+test the_grant_uses_the_same_host_matching_as_the_policy ... ok
+test verdicts_carry_a_closed_code_and_a_human_reason ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\capability_audit.rs (target\debug\deps\capability_audit-13474d41816f8d28.exe)
+
+running 13 tests
+test a_covered_capability_is_admitted_and_recorded_as_granted ... ok
+test a_declaration_alone_never_grants_anything ... ok
+test a_fresh_grant_is_denial_in_every_dimension ... ok
+test a_partly_granted_declaration_refuses_the_call ... ok
+test a_tool_that_declares_nothing_pays_nothing ... ok
+test capability_labels_are_unambiguous ... ok
+test an_undeclared_capability_is_refused_and_audited ... ok
+test declaration_bounds_are_enforced_at_construction ... ok
+test declaring_for_an_unregistered_tool_is_an_error ... ok
+test every_requested_capability_leaves_exactly_one_record ... ok
+test intersecting_grants_cannot_widen_permission ... ok
+test one_tools_declaration_does_not_cover_another ... ok
+test the_audit_hash_tracks_the_records ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\chat.rs (target\debug\deps\chat-7756ea65731a9abc.exe)
+
+running 34 tests
+test a_cancel_request_is_the_cooperative_half_and_is_repeatable ... ok
+test a_clean_stream_and_a_flaky_stream_converge_on_the_same_conversation ... ok
+test a_delta_outside_the_running_state_is_refused_with_its_own_code ... ok
+test a_delta_over_the_byte_ceiling_is_refused ... ok
+test a_finished_conversation_is_terminal_and_holds_its_stream ... ok
+test a_log_replays_every_part_in_message_then_part_order ... ok
+test a_lower_sequence_is_reported_as_a_duplicate_because_stored_sequences_are_contiguous ... ok
+test a_message_cannot_hold_more_parts_than_its_ceiling ... ok
+test a_message_replays_its_parts_in_order ... ok
+test a_new_conversation_is_idle_and_not_terminal ... ok
+test a_redelivered_delta_is_ignored_not_stored_twice ... ok
+test a_repeat_with_different_text_is_a_conflict_between_two_streams ... ok
+test a_repeated_sequence_is_a_duplicate_and_not_a_second_copy ... ok
+test a_skipped_sequence_is_a_gap_not_a_guess ... ok
+test a_tool_call_part_keeps_the_call_it_carries ... ok
+test an_acknowledgement_cannot_run_ahead_of_the_stream_or_backwards ... ok
+test cancel_is_idempotent_and_never_leaves_a_terminal_state ... ok
+test cancel_reaches_a_terminal_state_from_every_state_in_one_step ... ok
+test deltas_are_accepted_only_in_contiguous_order ... ok
+test every_state_has_a_stable_name_and_exactly_three_are_terminal ... ok
+test giving_up_is_decided_by_the_attempt_number_alone ... ok
+test resume_from_before_the_first_delta_returns_the_whole_stream ... ok
+test resume_from_the_newest_sequence_has_nothing_to_send ... ok
+test resume_names_exactly_the_unacknowledged_tail ... ok
+test the_backoff_ceiling_holds_for_an_absurd_attempt_number ... ok
+test starting_twice_is_refused_and_a_failure_keeps_its_reason ... ok
+test the_default_policy_doubles_up_to_its_ceiling ... ok
+test the_chat_error_codes_are_closed_and_stable ... ok
+test the_delivery_outcomes_have_stable_names ... ok
+test the_partial_text_is_rebuildable_from_the_stored_deltas ... ok
+test the_policy_refuses_values_that_would_make_it_a_time_bomb ... ok
+test transitions_out_of_a_terminal_state_are_refused ... ok
+test two_logs_built_the_same_way_compare_equal ... ok
+test the_delta_count_ceiling_is_enforced_before_the_map_grows_past_it ... ok
+
+test result: ok. 34 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\chronicle.rs (target\debug\deps\chronicle-0115d29b28d84cd2.exe)
+
+running 9 tests
+test a_subject_scoped_chronicle_refuses_another_subject ... ok
+test a_tick_holds_at_most_sixteen_facts ... ok
+test every_error_code_is_reachable ... ok
+test fact_text_is_validated ... ok
+test facts_are_merged_per_tick_in_canonical_order ... ok
+test entries_are_bounded_and_evict_the_oldest ... ok
+test from_facts_builds_a_chronicle_without_recording ... ok
+test recording_order_does_not_change_the_bytes ... ok
+test windows_are_half_open_and_summaries_aggregate ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\content.rs (target\debug\deps\content-cec865e7ecdba722.exe)
+
+running 36 tests
+test a_capability_error_maps_to_the_manifest_code_only_for_permission ... ok
+test a_continuity_report_is_bounded_to_the_conflict_ceiling ... ok
+test a_call_with_bad_arguments_is_refused_before_it_is_audited ... ok
+test a_frontend_output_requires_html_and_refuses_active_markup_in_it ... ok
+test a_fully_sourced_set_passes_the_requirement ... ok
+test a_deny_all_grant_refuses_every_skill_with_the_manifest_permission_code ... ok
+test a_person_named_two_ways_is_reported_as_a_variant ... ok
+test a_narrow_grant_admits_only_the_skill_whose_capability_it_covers ... ok
+test a_shortened_name_is_reported_as_a_variant_but_a_different_name_is_not ... ok
+test a_refusal_is_audited_with_the_capability_it_asked_for ... ok
+test a_source_origin_must_be_non_empty_bounded_and_control_free ... ok
+test a_timeline_that_moves_forward_or_stays_put_is_consistent ... ok
+test a_timeline_that_runs_backwards_is_reported ... ok
+test active_markup_is_refused_wherever_it_hides_in_the_output ... ok
+test all_four_skills_are_registered_tools_with_valid_specs ... ok
+test an_empty_source_list_is_marked_rather_than_refused ... ok
+test an_unsourced_assertion_is_detectable_and_named_by_index ... ok
+test an_invalid_session_id_is_refused_with_its_own_code ... ok
+test bad_output_is_refused_with_a_closed_code_and_never_panics ... ok
+test confidence_is_a_fixed_point_integer_with_a_hard_ceiling ... ok
+test continuity_is_deterministic_and_reproducible ... ok
+test continuity_refuses_input_over_the_byte_ceiling ... ok
+test every_skill_declares_at_least_one_capability_so_every_call_is_audited ... ok
+test continuity_reports_a_conflict_through_the_tool_and_the_output_is_valid ... ok
+test frontend_tools_emits_static_html_and_escapes_the_component_name ... ok
+test generation_runs_end_to_end_and_is_marked_unsourced ... ok
+test output_over_the_byte_ceilings_is_refused ... ok
+test replacing_the_grant_changes_the_next_verdict_without_losing_the_declarations ... ok
+test research_relays_the_callers_sources_and_is_therefore_sourced ... ok
+test running_without_a_grant_fails_at_the_permission_step_not_at_the_tool ... ok
+test the_audit_log_is_a_new_record_per_adjudication_not_per_session ... ok
+test the_capability_audit_log_type_is_the_one_the_runtime_uses ... ok
+test the_conflict_kind_codes_are_closed_and_stable ... ok
+test the_content_error_codes_are_closed_and_stable ... ok
+test the_continuity_output_requires_text_and_conflicts_and_bounds_the_list ... ok
+test too_many_sources_are_refused_rather_than_truncated ... ok
+
+test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\copilot.rs (target\debug\deps\copilot-8fa3f51d6a779fb3.exe)
+
+running 11 tests
+test a_denied_capability_is_audited_and_maps_to_the_manifest_code ... ok
+test a_granted_capability_issues_a_permit_and_audits_every_outcome ... ok
+test a_multi_capability_tool_reports_the_first_denial_and_audits_all_of_them ... ok
+test a_proposal_requires_sources_and_bounds_them ... ok
+test an_answer_is_admitted_without_an_audit_event ... ok
+test an_applied_proposal_is_refused_before_anything_else ... ok
+test an_undeclared_tool_is_refused_without_fabricating_an_audit_event ... ok
+test summaries_and_ids_are_validated ... ok
+test every_error_code_is_reachable ... ok
+test the_session_is_validated_before_the_tool ... ok
+test the_tool_must_match_the_kind ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\dependency_freeze.rs (target\debug\deps\dependency_freeze-d72cb2dcf9d8eb5b.exe)
+
+running 5 tests
+test no_forbidden_crate_is_declared ... ok
+test the_boundary_rules_agree_with_the_manifest ... ok
+test the_manifest_declares_exactly_the_frozen_dependencies ... ok
+test the_manifest_declares_no_dev_or_build_dependencies ... ok
+test this_crate_does_not_reach_into_simulation_or_storage ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\frozen_api.rs (target\debug\deps\frozen_api-80c987114c9e8a04.exe)
+
+running 6 tests
+test decision_is_an_enum_carrying_a_code_and_a_reason_not_a_bool ... ok
+test deny_code_has_exactly_the_seven_frozen_variants ... ok
+test the_agent_tool_trait_is_object_safe_and_gets_its_context_by_reference ... ok
+test the_frozen_structs_still_have_exactly_these_fields ... ok
+test trace_hash_keeps_its_frozen_signature ... ok
+test the_frozen_structs_keep_their_declaration_order ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\group_chat.rs (target\debug\deps\group_chat-647dc2737ad250e0.exe)
+
+running 12 tests
+test close_ends_the_room_once ... ok
+test a_muted_or_departed_member_cannot_speak_and_the_turn_moves_on ... ok
+test identifiers_and_names_are_validated ... ok
+test every_error_code_is_reachable ... ok
+test join_only_works_in_the_lobby_and_respects_the_roster_bound ... ok
+test new_validates_the_roster_and_the_round_budget ... ok
+test post_text_is_validated ... ok
+test posting_validates_the_room_the_member_the_state_then_the_turn ... ok
+test start_requires_two_active_members_and_only_from_the_lobby ... ok
+test the_room_finishes_after_the_round_budget ... ok
+test turns_rotate_over_the_active_members_in_join_order ... ok
+test the_message_log_is_bounded ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\import.rs (target\debug\deps\import-6122c2b9b3572ce7.exe)
+
+running 35 tests
+test a_complete_import_reproduces_the_decoded_text_and_reports_its_encoding ... ok
+test a_four_byte_gb18030_sequence_still_satisfies_the_shape_check ... ok
+test a_line_longer_than_the_ceiling_is_reported_as_one_overlong_line ... ok
+test a_plain_utf8_document_decodes_as_utf8_without_a_bom ... ok
+test a_single_over_long_line_is_split_on_character_boundaries_never_inside_one ... ok
+test a_stricter_policy_can_refuse_the_soft_findings_too ... ok
+test a_truncated_or_unpaired_utf16_body_is_rejected_with_the_utf16_code ... ok
+test a_utf16_document_without_a_bom_is_a_documented_misjudgement_not_a_guess ... ok
+test a_utf8_bom_is_recognised_and_stripped_from_the_text ... ok
+test an_empty_document_is_utf8_with_no_text_and_no_complaints ... ok
+test an_empty_document_yields_no_chunks_and_a_newline_only_document_yields_one ... ok
+test bidirectional_control_characters_are_flagged_as_hard ... ok
+test a_document_over_the_byte_ceiling_is_refused_before_any_decoding ... ok
+test bytes_that_are_neither_valid_utf8_nor_plausible_gb18030_are_rejected_as_invalid ... ok
+test chunk_limits_are_enforced_at_both_ends ... ok
+test chunk_ids_are_zero_based_and_contiguous ... ok
+test chunking_prefers_line_boundaries_so_no_line_is_split_needlessly ... ok
+test clean_text_has_no_findings_at_all ... ok
+test control_characters_and_replacement_characters_are_reported ... ok
+test control_characters_are_counted_but_tab_newline_and_carriage_return_are_not ... ok
+test gb18030_is_detected_by_shape_but_refused_rather_than_guessed ... ok
+test one_bad_chunk_does_not_lose_the_rest_of_the_document ... ok
+test script_shapes_data_uris_and_made_up_schemes_are_all_counted ... ok
+test the_chunk_ceiling_refuses_the_chunk_after_the_last_one ... ok
+test the_default_policy_accepts_soft_findings_and_refuses_hard_ones ... ok
+test the_encoding_names_are_closed_and_stable ... ok
+test the_finding_codes_are_closed_stable_and_ascii ... ok
+test the_import_error_codes_are_closed_and_stable ... ok
+test the_rejection_list_is_sorted_and_deduplicated_so_policies_compare_equal ... ok
+test the_chunk_ceiling_is_a_real_bound_not_a_suggestion ... ok
+test the_scan_is_deterministic_and_ordered ... ok
+test utf16le_and_utf16be_boms_are_both_decoded_and_ordered_correctly ... ok
+test valid_utf8_wins_over_the_gb18030_shape_so_cjk_is_never_misread ... ok
+test zero_width_and_bidi_characters_are_counted_separately ... ok
+test two_hundred_kibibytes_chunk_back_to_the_exact_original_bytes ... ok
+
+test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests\mcp_gate.rs (target\debug\deps\mcp_gate-8450dd0c5d31630b.exe)
+
+running 7 tests
+test a_dispatch_failure_is_not_a_refusal ... ok
+test a_granted_server_reaches_the_dispatcher_exactly_once ... ok
+test a_server_that_wants_more_than_it_is_granted_is_refused_with_the_existing_code ... ok
+test an_unknown_server_and_an_unknown_tool_are_refused_before_any_dispatch ... ok
+test narrowing_the_grant_stops_the_next_call_before_the_dispatcher ... ok
+test the_gate_audits_every_capability_it_decides_on ... ok
+test the_registry_holds_a_bounded_number_of_servers ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\memory.rs (target\debug\deps\memory-bae995801fb097e2.exe)
+
+running 10 tests
+test a_truncation_that_would_split_a_trailing_wide_character_walks_back ... ok
+test an_empty_store_has_the_empty_digest_and_no_records ... ok
+test ascii_text_is_truncated_to_the_byte_limit ... ok
+test kinds_have_distinct_codes_and_names ... ok
+test multi_byte_text_is_truncated_on_a_character_boundary ... ok
+test push_returns_the_stored_record ... ok
+test recent_is_newest_first_and_filters_by_kind ... ok
+test text_at_the_limit_is_kept_whole ... ok
+test the_oldest_records_are_evicted_at_capacity ... ok
+test the_digest_is_stable_and_covers_text_kind_and_tick ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\network_policy.rs (target\debug\deps\network_policy-f68e9a1aac23e527.exe)
+
+running 14 tests
+test a_bare_policy_refuses_every_request ... ok
+test a_suffix_rule_covers_subdomains_and_never_the_apex ... ok
+test an_allowlisted_host_is_admitted_regardless_of_path_but_not_of_host ... ok
+test duplicate_rules_are_refused_instead_of_silently_coalescing ... ok
+test hostile_authorities_have_distinct_refusal_codes ... ok
+test intersection_only_ever_removes_permission ... ok
+test names_host_ignores_scheme_and_port ... ok
+test only_host_shaped_rules_can_be_parsed ... ok
+test over_long_hosts_are_refused_not_truncated ... ok
+test over_long_request_text_is_refused_before_scanning ... ok
+test port_rules_are_checked_against_the_effective_port ... ok
+test the_audit_form_omits_the_path ... ok
+test the_policy_outcome_is_not_one_of_the_parse_failure_codes ... ok
+test the_allowlist_is_bounded_in_rule_length_and_rule_count ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\plan.rs (target\debug\deps\plan-45ebd7699cb32f73.exe)
+
+running 12 tests
+test a_plan_at_the_step_limit_is_accepted ... ok
+test a_plan_one_step_over_the_limit_is_refused ... ok
+test a_plan_step_that_needs_approval_still_hits_the_approval_gate ... ok
+test accepting_a_plan_returns_it_unchanged ... ok
+test an_empty_plan_is_refused ... ok
+test an_unknown_tool_is_refused_when_the_plan_is_accepted_and_no_tool_is_called ... ok
+test an_oversized_step_input_is_refused_at_the_boundary ... ok
+test an_unknown_tool_is_reported_before_an_oversized_input ... ok
+test planning_leaves_the_acl_budget_and_approval_untouched ... ok
+test the_first_unknown_tool_in_step_order_is_reported ... ok
+test the_frozen_limits_are_pinned ... ok
+test the_placeholder_planner_reports_placeholder_and_never_an_empty_plan ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\plugin.rs (target\debug\deps\plugin-d8d795075af17d60.exe)
+
+running 21 tests
+test a_duplicate_permission_is_refused ... ok
+test a_declared_host_must_be_a_plain_host ... ok
+test a_duplicate_plugin_id_is_refused ... ok
+test a_manifest_wider_than_the_grant_is_refused_whole ... ok
+test a_well_formed_manifest_parses_and_round_trips ... ok
+test an_over_long_string_is_refused_with_a_bound ... ok
+test capability_errors_are_mapped_to_manifest_codes ... ok
+test deep_nesting_is_refused_with_a_bound ... ok
+test an_oversized_manifest_is_refused_before_decoding ... ok
+test manifest_error_codes_are_closed_stable_and_bounded ... ok
+test missing_fields_and_unsupported_versions_are_refused ... ok
+test non_utf8_bytes_are_refused ... ok
+test register_bytes_is_all_or_nothing ... ok
+test the_display_name_is_bounded_and_control_free ... ok
+test the_filesystem_scope_is_a_closed_vocabulary ... ok
+test the_permission_list_is_a_bounded_closed_vocabulary ... ok
+test the_plugin_id_must_be_a_bounded_snake_case_identifier ... ok
+test the_shape_of_the_document_is_enforced ... ok
+test two_plugins_do_not_change_each_others_permissions ... ok
+test the_version_must_be_a_plain_semver_triple ... ok
+test unknown_fields_are_refused_not_ignored ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\satisfaction.rs (target\debug\deps\satisfaction-0175a17abce318b3.exe)
+
+running 12 tests
+test a_refused_submission_leaves_the_store_untouched ... ok
+test adjacent_windows_tile_without_double_counting ... ok
+test entry_checks_the_rating_before_the_session ... ok
+test entry_validates_session_and_comment_bounds ... ok
+test a_persisted_log_larger_than_the_bound_is_refused ... ok
+test percentile_uses_nearest_rank ... ok
+test every_error_code_is_reachable ... ok
+test rating_accepts_exactly_one_through_five ... ok
+test statistics_are_exact_and_order_independent ... ok
+test serde_round_trips_and_revalidates ... ok
+test windows_are_half_open ... ok
+test store_evicts_the_oldest_entry_when_full ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests\scene.rs (target\debug\deps\scene-5a7eb249d9776f13.exe)
+
+running 26 tests
+test a_choice_on_a_step_that_takes_no_choice_is_an_illegal_event ... ok
+test a_bad_scene_id_cannot_be_deserialised ... ok
+test a_choice_pauses_and_choosing_sets_flags_before_jumping ... ok
+test a_denied_tool_uses_the_existing_deny_code_and_is_still_audited ... ok
+test a_false_branch_falls_through_without_effects ... ok
+test a_finished_scene_refuses_every_further_event ... ok
+test a_granted_invocation_advances_and_reports_the_effect ... ok
+test a_jump_into_a_scene_whose_precondition_fails_is_refused ... ok
+test a_permission_failure_reuses_the_manifest_code_and_others_do_not ... ok
+test a_permitted_tool_is_granted_and_audited ... ok
+test a_refused_invocation_does_not_advance_the_scene ... ok
+test a_runtime_refuses_a_script_that_the_gate_would_refuse ... ok
+test a_speak_step_emits_its_line_and_advances_one_step_and_one_tick ... ok
+test a_state_pointing_past_the_last_step_is_refused_not_panicked ... ok
+test a_script_round_trips_through_json_byte_for_byte ... ok
+test a_state_survives_a_json_round_trip_and_continues_identically ... ok
+test a_true_branch_is_a_jump_and_a_jump_is_one_step ... ok
+test a_whole_run_replays_to_the_same_effects ... ok
+test an_error_detail_is_bounded_and_keeps_valid_utf8 ... ok
+test an_interrupt_finishes_without_advancing_scene_time ... ok
+test an_undeclared_tool_is_refused_without_inventing_an_audit_event ... ok
+test every_spelling_is_prefixed_and_distinct ... ok
+test every_error_code_is_reachable ... ok
+test flags_and_visited_serialise_in_sorted_order ... ok
+test the_same_inputs_produce_the_same_advance_and_leave_the_input_untouched ... ok
+test validation_reports_the_documented_code ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\security_rules.rs (target\debug\deps\security_rules-8665b55bd509bb2e.exe)
+
+running 27 tests
+test a_budget_built_from_limits_starts_with_nothing_spent ... ok
+test a_closed_session_refuses_every_call_and_every_mutation ... ok
+test a_session_that_was_never_opened_refuses_calls_without_inventing_a_transcript ... ok
+test an_approval_window_may_not_be_empty ... ok
+test a_tool_the_acl_allows_without_world_write_capability_is_refused ... ok
+test an_approved_world_write_succeeds_and_spends_one_call_and_one_write ... ok
+test an_unknown_tool_is_refused_before_the_acl_is_consulted ... ok
+test budget_exhaustion_is_checked_before_the_acl_and_approval_gates ... ok
+test input_that_is_not_json_is_refused_as_a_schema_error ... ok
+test input_that_violates_the_tool_schema_is_refused ... ok
+test rule1_a_tool_outside_the_allow_list_is_refused ... ok
+test rule1_a_world_write_without_an_approval_is_refused ... ok
+test rule2_a_one_shot_approval_is_spent_by_the_call_it_authorises ... ok
+test rule2_a_repeating_approval_covers_every_call_in_its_window ... ok
+test rule2_an_approval_for_another_tool_covers_nothing ... ok
+test rule2_an_approval_that_is_not_in_effect_yet_covers_nothing ... ok
+test rule2_an_approval_that_never_came_through_the_runtime_covers_nothing ... ok
+test rule2_an_expired_approval_is_refused_and_leaves_an_expiry_record ... ok
+test rule2_the_expiry_tick_itself_is_already_expired_but_the_previous_tick_is_not ... ok
+test rule3_a_zero_budget_refuses_the_very_first_call_and_keeps_the_counters_at_zero ... ok
+test rule3_an_exhausted_budget_refuses_the_call_and_spends_nothing ... ok
+test rule3_the_write_budget_is_enforced_separately_from_the_call_budget ... ok
+test rule4_a_string_over_eight_kib_is_refused_as_untrusted ... ok
+test rule4_input_over_the_total_size_limit_is_refused_as_untrusted ... ok
+test rule4_nesting_deeper_than_sixteen_is_refused_as_untrusted ... ok
+test rule5_a_budget_is_a_copy_on_open_so_one_session_cannot_spend_another ... ok
+test rule5_the_permission_surface_is_read_only ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\session_lifecycle.rs (target\debug\deps\session_lifecycle-1b725fbd3a00c783.exe)
+
+running 8 tests
+test a_session_id_round_trips_through_its_text_form_and_serde ... ok
+test a_message_at_the_limit_is_accepted_and_one_byte_over_is_refused ... ok
+test appending_messages_numbers_them_without_gaps ... ok
+test closing_stamps_the_tick_and_refuses_a_second_close ... ok
+test opening_a_session_records_its_id_tick_and_an_opened_event ... ok
+test session_ids_reject_empty_oversized_and_foreign_text ... ok
+test opening_the_same_id_twice_is_refused_even_after_a_close ... ok
+test unknown_sessions_are_refused_everywhere ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\skill.rs (target\debug\deps\skill-7044e55780e3bcc7.exe)
+
+running 10 tests
+test a_duplicate_skill_name_is_refused ... ok
+test a_skill_description_over_the_byte_limit_is_refused ... ok
+test a_skill_over_the_step_limit_is_refused ... ok
+test a_skill_with_no_steps_is_refused ... ok
+test an_empty_skill_name_is_refused ... ok
+test names_are_sorted_and_lookup_is_exact ... ok
+test plan_from_skill_is_pure_and_preserves_the_steps ... ok
+test plan_from_skill_refuses_a_hand_built_empty_skill ... ok
+test plan_from_skill_refuses_an_unknown_tool ... ok
+test the_first_skill_failure_in_input_order_is_reported ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\source_hygiene.rs (target\debug\deps\source_hygiene-a66f8de541c4a5f6.exe)
+
+running 7 tests
+test every_module_carries_a_module_level_doc_comment ... ok
+test no_source_file_uses_unsafe ... ok
+test the_crate_never_calls_the_model_client ... ok
+test no_source_file_reaches_for_a_forbidden_crate ... ok
+test the_library_writes_nothing_to_the_console ... ok
+test the_manifest_documents_the_freeze_it_is_held_to ... ok
+test the_crate_never_touches_world_state_or_storage ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests\tool_dispatch.rs (target\debug\deps\tool_dispatch-3d093aafe74c8aae.exe)
+
+running 8 tests
+test a_registry_knows_which_tools_write_and_which_need_approval ... ok
+test a_tool_that_fails_is_reported_as_failed_rather_than_denied ... ok
+test a_world_writing_tool_that_does_not_require_approval_is_refused_at_registration ... ok
+test a_tool_whose_schema_does_not_parse_is_refused_at_registration ... ok
+test an_allowed_call_returns_the_output_and_appends_one_tool_message ... ok
+test every_registered_schema_parses_at_startup ... ok
+test registering_the_same_name_twice_is_refused ... ok
+test the_tool_sees_the_session_and_tick_of_the_call_site ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\trace_audit.rs (target\debug\deps\trace_audit-f7c12e5d9bc92bf7.exe)
+
+running 10 tests
+test a_fresh_trace_log_is_empty_and_hashes_like_the_empty_slice ... ok
+test a_forged_detail_cannot_inject_a_newline_into_the_trail ... ok
+test an_event_order_change_changes_the_digest ... ok
+test every_trace_kind_has_a_distinct_code_and_a_name ... ok
+test the_digest_depends_on_the_kind_of_an_event ... ok
+test the_digest_depends_on_the_tick_and_the_sequence ... ok
+test every_refusal_changes_the_digest ... ok
+test the_encoding_is_canonical ... ok
+test the_digest_is_stable_while_the_trace_does_not_change ... ok
+test the_trace_sequence_is_monotonic_and_gapless_across_a_whole_session ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\lib.rs (target\debug\deps\app_api-6a3a10b83b4adb3b.exe)
+
+running 315 tests
+test advance::tests::a_deadline_that_does_not_expire_runs_every_requested_tick ... ok
+test ai::pump::tests::a_context_carries_the_fingerprint_the_simulation_will_compare ... ok
+test ai::pump::tests::a_context_reports_its_seed_for_the_fallback ... ok
+test ai::pump::tests::a_fallback_proposal_lands_against_the_state_it_was_planned_from ... ok
+test ai::pump::tests::contexts_are_deterministic_and_bounded_by_the_limit ... ok
+test ai::pump::tests::contexts_cover_live_beings_in_id_order_and_skip_the_dead ... ok
+test ai::tests::a_backend_latency_reading_reaches_the_dto_as_a_u64 ... ok
+test ai::tests::a_fresh_pump_is_disabled_with_no_model ... ok
+test ai::tests::a_model_id_only_appears_once_a_model_is_installed ... ok
+test ai::tests::an_empty_world_has_no_subjects_to_plan_for ... ok
+test ai::tests::counters_cross_the_wire_as_decimal_strings ... ok
+test ai::tests::dispatch_does_nothing_when_disabled ... ok
+test ai::tests::enabling_without_a_model_reports_no_model ... ok
+test api::tests::rejects_empty_data_dir ... ok
+test api::tests::rejects_unknown_view_mode_with_stable_code ... ok
+test api::tests::returns_info_for_studio ... ok
+test approval::tests::a_batch_never_hides_how_much_waits ... ok
+test approval::tests::a_resubmitted_approval_is_idempotent_and_does_not_flood_the_queue ... ok
+test approval::tests::a_submitted_request_carries_its_approval_and_totals ... ok
+test approval::tests::a_world_writing_tool_is_the_one_that_is_worth_approving ... ok
+test approval::tests::an_empty_window_is_refused ... ok
+test approval::tests::an_unknown_tool_is_refused_rather_than_guessed ... ok
+test approval::tests::approving_records_the_answer_and_hands_out_the_approval ... ok
+test approval::tests::denying_needs_a_reason_and_a_approval_must_not_carry_one ... ok
+test approval::tests::expiring_a_window_stops_it_from_being_approvable ... ok
+test approval::tests::the_decision_words_round_trip ... ok
+test approval::tests::the_denial_codes_round_trip_through_the_frozen_names ... ok
+test approval::tests::the_limit_clamps_instead_of_refusing ... ok
+test approval::tests::the_scope_words_round_trip_through_the_frozen_names ... ok
+test approval::tests::the_tool_table_only_resolves_names_in_it ... ok
+test approval_host::tests::a_fresh_attach_opens_nothing ... ok
+test approval_host::tests::the_row_carries_the_window_and_the_note_across ... ok
+test catalog::tests::a_world_lives_under_the_data_dir_named_by_its_hex_id ... ok
+test catalog::tests::corrupt_index_record_is_internal ... ok
+test catalog::tests::directory_that_is_not_a_world_id_is_internal ... ok
+test catalog::tests::empty_index_root_lists_no_worlds ... ok
+test catalog::tests::every_world_in_the_index_is_listed_once_sorted_by_world_id ... ok
+test advance::tests::a_deadline_that_expires_early_reports_the_slice_it_ran_and_saves_it ... ok
+test catalog::tests::world_without_a_save_index_is_internal ... ok
+test catalog::tests::one_world_is_listed_with_its_decoded_name_and_clock ... ok
+test content::documents::tests::a_path_that_escapes_the_pack_is_rejected ... ok
+test content::documents::tests::editing_the_manifest_directly_is_rejected ... ok
+test content::documents::tests::reading_a_binary_file_reports_not_text ... ok
+test content::documents::tests::reading_a_document_returns_the_exact_text_and_digest ... ok
+test content::documents::tests::reading_a_missing_document_reports_unknown_pack_file ... ok
+test content::documents::tests::writing_a_missing_document_is_rejected ... ok
+test content::documents::tests::writing_a_valid_document_rewrites_the_manifest_digest ... ok
+test content::documents::tests::writing_content_that_fails_structure_validation_is_rejected ... ok
+test content::documents::tests::writing_with_the_digest_from_open_is_rejected_after_someone_else_edits ... ok
+test content::documents::tests::writing_invalid_json_is_rejected_and_leaves_the_file_alone ... ok
+test content::store::tests::a_blank_pack_is_the_minimal_pack_that_the_kernel_can_load ... ok
+test content::store::tests::a_deflated_entry_is_refused_instead_of_being_inflated ... ok
+test content::documents::tests::writing_with_the_matching_digest_still_succeeds ... ok
+test content::store::tests::a_symlink_inside_a_pack_is_refused ... ok
+test content::store::tests::a_pack_whose_bytes_do_not_match_its_manifest_is_refused ... ok
+test content::store::tests::an_entry_that_escapes_the_pack_directory_is_refused ... ok
+test content::store::tests::an_incompatible_dataset_version_is_refused_before_the_pack_is_written ... ok
+test content::store::tests::cloning_the_builtin_pack_reproduces_the_embedded_content_hash ... ok
+test content::store::tests::deleting_a_pack_removes_its_directory_and_describes_what_was_there ... ok
+test content::store::tests::an_exported_pack_imports_back_with_the_same_digest ... ok
+test content::store::tests::exporting_refuses_to_overwrite_an_existing_archive ... ok
+test content::store::tests::pack_ids_must_stay_single_safe_components ... ok
+test content::tests::a_created_world_report_round_trips ... ok
+test content::tests::byte_counts_travel_as_decimal_strings ... ok
+test content::tests::file_contents_refuse_unknown_fields ... ok
+test content::tests::file_contents_travel_as_text_with_decimal_byte_counts ... ok
+test content::tests::pack_summaries_refuse_unknown_fields ... ok
+test content::verify::tests::a_manifest_edited_without_rehashing_is_reported ... ok
+test content::verify::tests::a_missing_and_an_unlisted_file_are_both_reported ... ok
+test content::verify::tests::a_tampered_file_is_reported_even_though_the_manifest_still_looks_right ... ok
+test content::verify::tests::an_entry_set_without_a_manifest_is_refused ... ok
+test content::verify::tests::the_digest_is_independent_of_the_order_the_files_arrive_in ... ok
+test content::store::tests::listing_reports_a_broken_pack_instead_of_failing_the_call ... ok
+test content::verify::tests::the_digest_of_the_real_manifest_reproduces_its_declared_content_hash ... ok
+test content::verify::tests::the_listing_parser_names_the_field_it_rejects ... ok
+test content::zip::tests::a_corrupted_payload_fails_the_crc_check ... ok
+test content::zip::tests::a_truncated_archive_is_refused_instead_of_panicking ... ok
+test content::zip::tests::a_written_archive_reads_back_with_the_same_entries ... ok
+test content::zip::tests::an_archive_claiming_zip64_is_refused ... ok
+test content::zip::tests::an_empty_archive_reads_back_as_no_entries ... ok
+test content::zip::tests::an_entry_that_is_not_stored_is_refused_by_name ... ok
+test content::zip::tests::duplicate_names_are_refused_even_though_zip_allows_them ... ok
+test content::zip::tests::two_writes_of_the_same_entries_are_byte_identical ... ok
+test diagnostics::errors::tests::a_long_message_is_cut_at_the_documented_bound ... ok
+test diagnostics::errors::tests::a_message_at_the_bound_is_not_marked_as_truncated ... ok
+test diagnostics::errors::tests::a_recorded_error_keeps_its_code_and_correlation_id ... ok
+test diagnostics::errors::tests::the_ring_keeps_arrival_order_and_evicts_the_oldest ... ok
+test diagnostics::metrics::tests::a_snapshot_lists_all_counters_even_when_nothing_happened ... ok
+test diagnostics::metrics::tests::every_metric_round_trips_through_its_name ... ok
+test diagnostics::metrics::tests::record_by_accumulates_and_snapshot_renders_decimal_strings ... ok
+test diagnostics::metrics::tests::the_global_registry_is_shared_and_monotonic ... ok
+test diagnostics::metrics::tests::the_metric_set_is_exactly_the_contract_set ... ok
+test diagnostics::ops::tests::a_snapshot_is_one_row_per_operation_in_name_order ... ok
+test diagnostics::ops::tests::every_name_parses_back_to_its_operation ... ok
+test diagnostics::ops::tests::recording_moves_exactly_one_counter ... ok
+test diagnostics::ops::tests::the_operation_set_is_exactly_the_contract_set ... ok
+test diagnostics::package::tests::a_manifest_listing_itself_is_rejected ... ok
+test diagnostics::package::tests::a_manifest_never_carries_a_timestamp_or_a_tick ... ok
+test diagnostics::package::tests::a_report_is_redacted_end_to_end ... ok
+test diagnostics::package::tests::a_tampered_content_hash_is_rejected ... ok
+test diagnostics::package::tests::content_hash_is_a_pure_function_of_its_inputs ... ok
+test diagnostics::package::tests::file_order_does_not_change_the_content_hash ... ok
+test diagnostics::package::tests::the_reason_code_closed_set_is_exactly_the_frozen_list ... ok
+test diagnostics::redact::tests::a_base_url_userinfo_is_replaced_but_the_host_survives ... ok
+test diagnostics::redact::tests::a_configured_home_with_an_unusual_shape_is_redacted ... ok
+test diagnostics::redact::tests::a_gguf_name_without_an_absolute_path_is_not_a_model_path ... ok
+test diagnostics::redact::tests::a_model_file_under_the_home_keeps_neither_the_home_nor_its_directories ... ok
+test diagnostics::redact::tests::a_posix_model_path_is_collapsed_too ... ok
+test diagnostics::redact::tests::a_posix_user_home_collapses_to_the_placeholder ... ok
+test diagnostics::redact::tests::a_short_or_root_home_is_ignored ... ok
+test diagnostics::redact::tests::a_url_without_userinfo_is_untouched ... ok
+test diagnostics::redact::tests::a_windows_user_home_collapses_to_the_placeholder ... ok
+test diagnostics::redact::tests::an_escaped_windows_home_from_a_json_log_line_is_redacted ... ok
+test diagnostics::redact::tests::api_keys_and_bearer_tokens_are_replaced ... ok
+test diagnostics::redact::tests::multi_byte_text_around_a_match_is_preserved ... ok
+test diagnostics::redact::tests::ordinary_paths_and_url_paths_are_not_user_homes ... ok
+test diagnostics::redact::tests::prose_about_tokens_and_short_values_is_left_alone ... ok
+test diagnostics::redact::tests::redaction_is_idempotent ... ok
+test diagnostics::package::tests::a_report_reads_counters_from_both_blocks ... ok
+test diagnostics::sample::tests::a_sample_reports_this_process_when_the_platform_supports_it ... ok
+test diagnostics::sample::tests::a_zero_length_window_has_no_percentage_instead_of_a_division_by_zero ... ok
+test diagnostics::sampling::tests::an_unreadable_reading_is_absent_rather_than_zero ... ok
+test diagnostics::sampling::tests::the_newest_sample_is_the_last_one ... ok
+test diagnostics::sampling::tests::the_ring_is_bounded_and_keeps_the_newest_readings ... ok
+test diagnostics::sample::tests::a_session_turns_cpu_time_into_a_percentage_without_a_wall_clock ... ok
+test diagnostics::sampling::tests::the_sampler_numbers_readings_in_order_and_reads_this_process ... ok
+test diagnostics::switch::tests::recognised_overrides_are_parsed ... ok
+test diagnostics::switch::tests::setting_the_switch_returns_the_previous_value ... ok
+test diagnostics::switch::tests::unrecognised_overrides_are_not_an_opinion ... ok
+test diagnostics::tests::every_public_type_is_reachable_from_the_module_root ... ok
+test error::tests::api_error_omits_absent_details ... ok
+test error::tests::codes_serialize_as_wire_values ... ok
+test error::tests::display_carries_code_and_correlation_id ... ok
+test error::tests::every_code_has_one_distinct_frozen_wire_string ... ok
+test error::tests::retry_classification_is_frozen ... ok
+test error::tests::wire_strings_round_trip_back_to_their_variant ... ok
+test export::cards::tests::a_broken_card_keeps_its_row_and_is_marked_unreadable ... ok
+test export::cards::tests::a_card_id_is_thirty_two_base32_characters ... ok
+test export::cards::tests::a_directory_whose_name_is_not_a_card_id_is_marked_not_skipped ... ok
+test export::cards::tests::a_document_from_a_newer_schema_says_what_this_build_supports ... ok
+test export::cards::tests::a_document_with_an_unknown_field_is_refused ... ok
+test export::cards::tests::a_file_where_the_card_root_belongs_is_refused ... ok
+test export::cards::tests::a_hand_edited_document_is_caught_by_the_id_check ... ok
+test export::cards::tests::a_malformed_being_id_is_refused_and_a_real_one_is_accepted ... ok
+test export::cards::tests::a_manifest_hash_binds_every_listed_file ... ok
+test export::cards::tests::a_manifest_with_an_unknown_field_or_bad_version_is_refused ... ok
+test export::cards::tests::a_name_longer_than_the_limit_is_refused ... ok
+test export::cards::tests::a_valid_draft_becomes_a_card_with_a_content_derived_id ... ok
+test export::cards::tests::a_world_card_needs_a_name_and_a_bounded_summary ... ok
+test export::cards::tests::a_world_card_records_the_worlds_identity_and_compares_it ... ok
+test export::cards::tests::an_absent_cards_directory_is_an_empty_list_and_is_not_created_by_listing ... ok
+test export::cards::tests::an_empty_or_whitespace_name_is_refused ... ok
+test export::cards::tests::an_epithet_or_description_over_its_limit_is_refused ... ok
+test export::cards::tests::an_unknown_world_is_refused_before_any_listing ... ok
+test export::cards::tests::canonical_number_and_hex_helpers_are_strict ... ok
+test export::cards::tests::card_ids_are_content_bound_and_stable ... ok
+test export::cards::tests::control_characters_are_refused_outside_prose_fields ... ok
+test export::cards::tests::created_by_must_be_a_known_provenance_word ... ok
+test export::cards::tests::one_world_does_not_see_another_worlds_cards ... ok
+test export::cards::tests::reason_words_are_unique_and_closed ... ok
+test export::cards::tests::the_list_is_ordered_by_card_id_whatever_order_the_cards_were_written ... ok
+test export::cards::tests::the_path_reasons_are_the_frozen_path_safety_words ... ok
+test export::cards::tests::the_tag_rules_are_each_reachable ... ok
+test export::cards::tests::the_world_card_payload_name_is_the_world_card_file ... ok
+test export::fate::tests::a_dead_being_is_refused ... ok
+test export::fate::tests::a_destination_occupied_by_a_foreign_artifact_is_refused ... ok
+test export::fate::tests::a_junction_at_the_exports_root_cannot_redirect_the_export ... ok
+test export::fate::tests::a_lowercase_being_id_lands_in_the_same_canonical_directory ... ok
+test export::fate::tests::a_manifest_that_lies_about_its_files_is_refused ... ok
+test export::fate::tests::a_tampered_artifact_fails_its_own_verification ... ok
+test export::fate::tests::a_world_id_that_is_not_a_world_id_is_refused_as_world_not_found ... ok
+test export::fate::tests::an_exports_root_that_is_a_file_is_refused ... ok
+test export::fate::tests::an_oversized_chart_is_refused_by_the_budget ... ok
+test export::fate::tests::an_unknown_being_is_refused ... ok
+test export::fate::tests::an_unknown_world_is_refused ... ok
+test export::fate::tests::exporting_twice_produces_byte_identical_artifacts ... ok
+test export::fate::tests::path_escape_attempts_are_refused_with_the_frozen_reason ... ok
+test export::fate::tests::re_exporting_over_a_complete_artifact_is_an_idempotent_no_op ... ok
+test export::fate::tests::the_chart_does_not_change_when_the_world_ticks ... ok
+test export::fate::tests::the_proxy_birth_respects_the_world_year_length_and_is_stable ... ok
+test export::fate::tests::the_report_carries_the_digests_a_log_line_needs ... ok
+test export::fate::tests::the_written_artifact_names_every_field_fate_engine_computed ... ok
+test export::fate::vocabulary_tests::the_artifact_name_is_built_from_the_parsed_id ... ok
+test export::fate::vocabulary_tests::the_path_reasons_are_the_cap_093_words_not_new_ones ... ok
+test export::fate::vocabulary_tests::the_reason_set_is_closed_and_kebab_case ... ok
+test export::hash::tests::file_digest_equals_the_in_memory_digest ... ok
+test export::hash::tests::sha256_handles_multi_block_input ... ok
+test export::hash::tests::sha256_matches_the_published_vectors ... ok
+test export::hash::tests::streaming_in_arbitrary_chunks_matches_one_shot ... ok
+test export::manifest::tests::content_hash_is_order_independent_and_binds_every_field ... ok
+test export::manifest::tests::content_hash_mismatch_is_rejected ... ok
+test export::manifest::tests::declared_sizes_are_budgeted_at_parse_time ... ok
+test export::manifest::tests::frozen_fields_are_each_validated ... ok
+test export::manifest::tests::manifest_round_trips_through_its_own_json ... ok
+test export::manifest::tests::path_escape_and_case_collision_keep_their_frozen_reasons ... ok
+test export::manifest::tests::unknown_manifest_fields_are_rejected ... ok
+test export::paths::tests::accepts_ordinary_artifact_paths ... ok
+test export::paths::tests::detects_case_collisions_in_names_and_directories ... ok
+test export::paths::tests::enforces_the_size_budgets ... ok
+test export::paths::tests::rejects_a_junction_that_redirects_a_listed_path_outside_the_artifact ... ok
+test export::paths::tests::rejects_every_escape_shape_with_path_escape ... ok
+test export::paths::tests::requires_a_real_directory_as_the_artifact_root ... ok
+test export::paths::tests::resolves_listed_files_and_rejects_missing_ones ... ok
+test export::tests::content_hash_is_stable_across_file_order ... ok
+test growth::tests::growth_dir_sits_under_the_world_directory ... ok
+test growth::tests::journal_line_escapes_quotes_and_newlines_instead_of_breaking_the_line ... ok
+test growth::tests::journal_line_keeps_the_frozen_key_order ... ok
+test growth::tests::journal_line_refuses_a_subject_that_is_not_an_entity_id - should panic ... ok
+test growth::tests::journal_line_renders_the_user_line_from_the_row_facts ... ok
+test growth::tests::journal_line_uses_an_event_id_inside_the_consumers_charset ... ok
+test growth::tests::journal_line_writes_the_record_the_consumer_parses ... ok
+test growth::tests::skipped_counters_start_at_zero ... ok
+test history::tests::a_finished_structure_yields_a_state_row_without_a_sequence ... ok
+test history::tests::a_malformed_entity_id_has_its_own_reason_code ... ok
+test history::tests::a_material_event_shows_up_in_the_subject_history ... ok
+test history::tests::a_missing_archive_is_reported_rather_than_silently_dropped ... ok
+test history::tests::a_parcel_with_no_recorded_past_says_so_in_chinese ... ok
+test history::tests::an_absent_entity_is_a_reason_code_not_an_empty_history ... ok
+test history::tests::archive_rows_are_kept_only_when_they_belong_to_the_entity ... ok
+test history::tests::events_come_back_newest_first_with_chinese_kind_names ... ok
+test history::tests::every_dto_rejects_unknown_fields ... ok
+test history::tests::limit_at_the_edges_is_rejected_and_one_row_still_reports_truncation ... ok
+test layer_view::tests::an_unknown_layer_is_invalid_argument_with_a_stable_reason ... ok
+test layer_view::tests::every_layer_answers_in_the_same_envelope_and_round_trips ... ok
+test layer_view::tests::the_six_names_round_trip_and_nothing_else_parses ... ok
+test layer_view::tests::the_tick_is_a_decimal_string_on_the_wire ... ok
+test materialise::tests::a_chosen_ruleset_layers_on_top_of_the_pack_rules ... ok
+test materialise::tests::a_named_world_carries_the_name_into_the_state ... ok
+test materialise::tests::a_pack_that_states_rules_moves_the_world_rules_and_the_clock ... ok
+test materialise::tests::a_pack_without_a_rules_section_materialises_the_default_rules ... ok
+test materialise::tests::a_zero_seed_is_refused_as_a_bad_argument ... ok
+test materialise::tests::an_800_mm_location_yields_107_tonnes_a_year_and_seats_about_1468 ... ok
+test materialise::tests::an_unknown_archetype_lists_the_legal_set ... ok
+test materialise::tests::an_unknown_ruleset_is_refused_with_the_available_ids ... ok
+test materialise::tests::every_archetype_name_round_trips_through_the_parser ... ok
+test materialise::tests::every_founder_carries_a_birth_record_without_parents ... ok
+test materialise::tests::generation_is_deterministic_for_a_seed_and_archetype ... ok
+test materialise::tests::materialised_state_has_regions_locations_and_a_clock ... ok
+test materialise::tests::start_population_defaults_to_the_r19_twenty_eight ... ok
+test materialise::tests::start_population_places_the_requested_number_in_the_chosen_region ... ok
+test materialise::tests::start_population_rejects_zero_unknown_region_and_over_cap ... ok
+test materialise::tests::start_population_scales_to_one_thousand_with_birth_records ... ok
+test materialise::tests::the_climate_code_is_the_documented_order ... ok
+test materialise::tests::the_materialised_world_keeps_the_cli_recorded_state_hash ... ok
+test materialise::tests::the_reasons_are_distinct_and_kebab_case ... ok
+test materialise::tests::the_standard_ruleset_materialises_the_same_world_as_no_ruleset ... ok
+test materialise::tests::the_world_id_is_the_first_sixteen_digest_bytes ... ok
+test materialise::tests::whole_truncates_toward_zero ... ok
+test media::asset::tests::a_file_without_a_record_is_not_trusted ... ok
+test media::asset::tests::a_new_prompt_is_a_new_file_and_leaves_the_old_one_alone ... ok
+test media::asset::tests::a_prompt_that_looks_like_a_field_cannot_forge_one ... ok
+test media::asset::tests::a_tampered_file_is_mismatched_rather_than_fresh ... ok
+test media::asset::tests::an_untouched_request_is_missing_not_fresh ... ok
+test media::asset::tests::assets_live_below_the_directory_the_layout_owns ... ok
+test media::asset::tests::the_file_and_the_record_keep_the_shape_the_url_promises ... ok
+test media::asset::tests::the_same_request_maps_to_the_same_file_and_the_same_digest ... ok
+test media::asset::tests::the_url_carries_the_world_and_the_digest_and_no_absolute_path ... ok
+test media::asset::tests::writing_the_same_asset_twice_produces_byte_identical_files ... ok
+test media::tests::a_bad_world_id_is_refused ... ok
+test media::tests::a_server_fault_is_retryable_but_a_client_fault_is_not ... ok
+test media::tests::a_speech_request_carries_voice_and_speed ... ok
+test media::tests::a_speed_outside_the_range_is_refused ... ok
+test media::tests::a_timeout_is_mapped_to_backpressure_with_its_own_reason ... ok
+test media::tests::an_empty_prompt_is_refused_before_any_call ... ok
+test media::tests::an_image_request_carries_its_size ... ok
+test media::tests::an_oversized_payload_is_refused_with_its_limit ... ok
+test media::tests::an_unconfigured_endpoint_keeps_the_shared_reason_word ... ok
+test media::tests::an_unknown_kind_is_refused ... ok
+test media::tests::every_media_failure_lands_inside_the_frozen_ten ... ok
+test model::download::tests::a_done_file_reads_as_complete_even_without_an_expectation ... ok
+test model::download::tests::a_failure_carries_the_backends_own_code ... ok
+test model::download::tests::a_second_start_is_refused_while_one_runs ... ok
+test model::download::tests::an_untouched_slot_reports_idle_with_zeros_not_missing_fields ... ok
+test model::download::tests::cancelling_when_nothing_runs_does_not_invent_a_state ... ok
+test model::download::tests::finishing_frees_the_slot_so_a_new_transfer_can_start ... ok
+test model::download::tests::progress_arriving_after_a_cancel_does_not_resurrect_running ... ok
+test model::download::tests::progress_is_recorded_as_decimal_strings_and_thousandths ... ok
+test model::download::tests::the_state_words_are_the_ones_the_panel_switches_on ... ok
+test projection::tests::cursor_of_another_view_is_rejected ... ok
+test projection::tests::cursor_round_trips_through_its_text_form ... ok
+test projection::tests::view_names_round_trip ... ok
+test state_view::health::tests::capacity_and_treated_follow_the_medical_level ... ok
+test state_view::health::tests::death_counts_read_the_one_byte_cause_events ... ok
+test state_view::health::tests::immune_count_only_counts_living_and_unexpired ... ok
+test universe::tests::a_generated_page_keeps_systems_and_planets_in_order ... ok
+test universe::tests::brief_shortens_long_text_on_a_char_boundary ... ok
+test universe::tests::cursor_grammar_refuses_everything_it_did_not_mint ... ok
+test universe::tests::cursor_range_refuses_the_first_page_and_anything_past_the_last_system ... ok
+test universe::tests::cursor_round_trips_through_its_own_encoding ... ok
+test universe::tests::limit_defaults_to_sixteen_and_bounds_are_inclusive ... ok
+test universe::tests::seed_accepts_canonical_decimals_and_refuses_every_other_shape ... ok
+test universe::tests::seed_zero_names_the_minimum_in_its_own_message ... ok
+test workspace::tests::a_failed_world_change_leaves_no_session_open ... ok
+test workspace::tests::a_fresh_workspace_opens_the_latest_save ... ok
+test workspace::tests::a_layer_answer_does_not_carry_the_world_state_across_the_channel ... ok
+test workspace::tests::a_page_does_not_carry_the_world_state_across_the_channel ... ok
+test workspace::tests::a_page_reuses_the_open_session_and_reopens_on_a_world_change ... ok
+test workspace::tests::a_world_created_from_a_cloned_pack_records_the_user_origin ... ok
+test workspace::tests::a_world_created_from_the_builtin_pack_lands_on_disk_and_becomes_the_open_session ... ok
+test workspace::tests::a_world_created_with_a_ruleset_remembers_it_on_disk ... ok
+test workspace::tests::an_unknown_layer_is_rejected_before_the_world_is_opened ... ok
+test workspace::tests::creating_a_world_with_an_unknown_pack_leaves_no_world_behind ... ok
+test workspace::tests::creating_a_world_with_an_unknown_ruleset_leaves_no_world_behind ... ok
+test workspace::tests::empty_world_id_is_invalid_argument ... ok
+test workspace::tests::layer_view_leaves_the_world_untouched ... ok
+test workspace::tests::layer_view_matches_app_api_on_the_same_state ... ok
+test workspace::tests::layer_view_reuses_a_warm_session_and_reopens_on_a_world_change ... ok
+test workspace::tests::malformed_world_id_is_invalid_argument ... ok
+test workspace::tests::projection_query_leaves_the_world_untouched ... ok
+test workspace::tests::projection_query_matches_app_api_on_the_same_state ... ok
+test workspace::tests::reply_timeout_is_long_enough_to_be_a_failure_not_a_slow_page ... ok
+test workspace::tests::request_errors_keep_the_host_correlation_id ... ok
+test workspace::tests::tick_and_revision_helpers_agree_with_the_domain_types ... ok
+test workspace::tests::unknown_world_id_is_invalid_argument ... ok
+test diagnostics::sampling::tests::the_sampling_window_starts_at_zero_and_only_grows ... ok
+
+test result: ok. 315 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.87s
+
+     Running tests\advance.rs (target\debug\deps\advance-da99b9f63c9953d3.exe)
+
+running 8 tests
+test an_unnamed_world_with_nothing_open_is_refused ... ok
+test advancing_five_ticks_moves_the_world_exactly_five ... ok
+test the_advance_is_saved_so_a_reopened_world_starts_at_the_new_tick ... ok
+test the_same_advance_from_the_same_save_reaches_the_same_hash ... ok
+test too_many_ticks_is_refused_and_the_world_does_not_move ... ok
+test two_advances_are_continuous_and_the_second_reuses_the_open_world ... ok
+test zero_ticks_is_refused_with_its_own_reason ... ok
+test the_cap_itself_is_accepted ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.07s
+
+     Running tests\ai_isolation.rs (target\debug\deps\ai_isolation-8333bad95b7fd167.exe)
+
+running 2 tests
+test a_replay_against_a_reloaded_state_decides_nothing_new ... ok
+test saving_loading_and_replaying_never_asks_the_model ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests\ai_pump.rs (target\debug\deps\ai_pump-7416e9203a68e00d.exe)
+
+running 12 tests
+test a_disabled_pump_never_touches_the_model ... ok
+test a_populated_latency_crosses_the_wire_as_a_number ... ok
+test a_forage_intent_from_the_model_reaches_the_simulation ... ok
+test a_pump_with_no_model_never_plans_and_says_no_model ... ok
+test a_workspace_with_no_world_open_reports_zero_and_never_panics ... ok
+test a_saturated_queue_counts_drops_and_sends_nothing ... ok
+test an_intent_outside_the_legal_set_falls_back_instead_of_failing ... ok
+test an_unavailable_model_falls_back_and_keeps_the_reason ... ok
+test pump_ai_returns_while_the_model_never_answers ... ok
+test counters_stay_consistent_and_the_queue_drains ... ok
+test the_status_shape_is_the_frozen_one ... ok
+test the_model_is_driven_from_the_dedicated_ai_thread ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests\approval.rs (target\debug\deps\approval-44123c040ce220ce.exe)
+
+running 8 tests
+test a_granted_approval_lets_the_world_write_through ... ok
+test a_queue_decision_never_grants_anything_by_itself ... ok
+test a_refusal_is_recorded_as_a_refusal ... ok
+test every_refusal_keeps_the_frozen_error_surface ... ok
+test the_batch_never_hides_how_much_waits ... ok
+test the_table_covers_the_writing_tool ... ok
+test the_wire_shape_round_trips ... ok
+test a_full_audit_log_refuses_new_work ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\approval_host.rs (target\debug\deps\approval_host-4fdba3957836fb85.exe)
+
+running 8 tests
+test a_decision_is_what_the_next_list_sees ... ok
+test a_file_that_is_not_a_database_is_refused_and_left_alone ... ok
+test a_decision_survives_reopening ... ok
+test a_foreign_database_is_refused_rather_than_replaced ... ok
+test a_pending_approval_survives_reopening ... ok
+test an_unknown_id_stays_inside_the_frozen_error_surface ... ok
+test the_queue_lives_beside_the_worlds_and_never_inside_one ... ok
+test a_queued_approval_is_not_a_grant ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests\card_export.rs (target\debug\deps\card_export-ea2bf96cb055ef04.exe)
+
+running 12 tests
+test a_card_does_not_move_the_world_schema_version ... ok
+test a_hand_edited_card_document_is_refused_by_its_file_digest ... ok
+test a_manifest_from_a_newer_schema_is_refused_before_the_file_digests_are_read ... ok
+test a_manifest_whose_content_hash_does_not_bind_its_files_is_refused ... ok
+test creating_a_character_card_writes_exactly_two_files_and_a_timestamp_free_manifest ... ok
+test creating_the_same_card_twice_is_idempotent_and_leaves_the_bytes_alone ... ok
+test exporting_a_card_to_a_chosen_directory_copies_the_canonical_bytes ... ok
+test reading_a_stored_card_returns_its_document_and_its_binding ... ok
+test importing_a_card_from_another_world_copies_it_and_warns_about_the_origin ... ok
+test the_card_refusals_are_stable_reason_codes ... ok
+test the_same_draft_in_two_worlds_yields_the_same_document_and_one_card_id ... ok
+test the_world_card_is_byte_stable_and_cannot_be_imported_into_another_world ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests\diagnostics.rs (target\debug\deps\diagnostics-236d14a975485975.exe)
+
+running 12 tests
+test a_process_sample_reports_this_process ... ok
+test a_process_sample_serializes_with_every_wire_field ... ok
+test bad_input_never_panics ... ok
+test counters_are_names_and_values_only ... ok
+test every_error_code_keeps_its_wire_string ... ok
+test redaction_is_idempotent_and_leaves_ordinary_text_alone ... ok
+test redaction_removes_the_user_name_every_drive_path_and_every_credential ... ok
+test the_error_ring_evicts_the_oldest_and_truncates_long_messages ... ok
+test the_error_ring_exports_stable_codes_and_immutable_fields ... ok
+test the_raw_context_would_leak_without_redaction ... ok
+test a_zero_length_window_yields_no_percentage_and_does_not_panic ... ok
+test two_samples_in_one_session_report_a_bounded_percentage ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests\diagnostics_export.rs (target\debug\deps\diagnostics_export-5dc8eff765064c6a.exe)
+
+running 9 tests
+test a_destination_whose_parent_does_not_exist_is_refused ... ok
+Junction created for C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-diagnostics-export-junction-2552-1\linked.wcdiag <<===>> C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-diagnostics-export-junction-2552-1\target
+test a_directory_junction_at_the_destination_is_refused_as_a_symlink ... ok
+test a_disabled_switch_refuses_the_export_and_writes_nothing ... ok
+test a_package_holds_one_payload_and_a_self_describing_manifest ... ok
+test a_report_built_while_disabled_says_so ... ok
+test a_second_export_to_the_same_path_is_refused ... ok
+test a_tampered_payload_is_caught_when_the_package_is_read_back ... ok
+test the_reason_code_closed_set_is_the_frozen_seven ... ok
+test the_package_carries_no_user_profile_no_absolute_path_and_no_key ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running tests\diagnostics_production.rs (target\debug\deps\diagnostics_production-2dcfa8b3803f0d61.exe)
+
+running 9 tests
+test a_list_worlds_call_moves_the_list_counter ... ok
+test a_disabled_switch_freezes_the_counters ... ok
+test a_narrative_query_moves_the_narrative_counter ... ok
+test a_projection_query_moves_both_projection_counters ... ok
+test a_refused_projection_query_counts_an_attempt_but_no_page ... ok
+test a_world_open_moves_the_world_open_counter ... ok
+test every_lifecycle_counter_is_non_zero_after_one_real_session ... ok
+test export_and_import_move_their_counters ... ok
+test the_default_switch_is_on_when_nothing_turned_it_off ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests\export_import_safety.rs (target\debug\deps\export_import_safety-b4d00f1e9a0ff6f0.exe)
+
+running 11 tests
+test a_source_that_is_not_a_directory_is_refused ... ok
+test absolute_path_is_refused ... ok
+test a_truncated_snapshot_is_refused ... ok
+test case_colliding_file_names_are_refused ... ok
+test an_existing_world_id_is_refused ... ok
+test declared_oversized_entries_are_refused ... ok
+test manifest_paths_are_checked_before_anything_is_hashed ... ok
+test parent_directory_escape_is_refused ... ok
+test only_listed_files_are_read ... ok
+test windows_drive_and_unc_paths_are_refused ... ok
+Junction created for C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-export-safety-junction-26176-9\Junction.wcexport\linked <<===>> C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-export-safety-junction-26176-9\junction-target
+test symlinked_entries_are_refused ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests\export_round_trip.rs (target\debug\deps\export_round_trip-3174d560608499fa.exe)
+
+running 8 tests
+test export_covers_every_file_and_is_deterministic ... ok
+test edited_world_json_is_reported_and_the_snapshot_wins ... ok
+test round_trip_restores_the_same_world ... ok
+test staged_proof_export_phase ... ok
+test staged_proof_import_phase ... ok
+test failed_export_never_touches_an_existing_destination ... ok
+test tampered_human_readable_file_is_refused ... ok
+test tampered_payload_file_is_refused ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests\fate_chart_export.rs (target\debug\deps\fate_chart_export-2ed6d6828958a241.exe)
+
+running 5 tests
+test leaves_the_evidence_artifact_when_the_env_var_is_set ... ok
+test exporting_a_living_being_writes_a_self_describing_artifact ... ok
+test re_exporting_is_an_idempotent_no_op ... ok
+test the_refusal_codes_are_stable_and_write_nothing ... ok
+test two_exports_are_byte_identical_and_ignore_the_world_tick ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests\growth.rs (target\debug\deps\growth-8019da80d6bdbcdf.exe)
+
+running 10 tests
+test a_request_with_no_world_id_fails_when_nothing_is_on_screen ... ok
+test a_world_that_never_narrated_gets_an_empty_journal_and_no_new_database ... ok
+test an_unknown_world_is_refused_before_a_directory_is_created ... ok
+test a_line_has_the_shape_the_training_side_validates ... ok
+test the_journal_holds_one_line_per_being_row_and_skips_the_rest ... ok
+test the_export_writes_only_under_the_growth_directory ... ok
+test the_names_document_carries_every_name_the_journal_could_mention ... ok
+test the_journal_is_ordered_by_tick_then_sequence ... ok
+test the_prose_reaches_the_trainer_verbatim_under_a_deterministic_prompt ... ok
+test two_exports_of_one_world_are_byte_identical ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests\media.rs (target\debug\deps\media-ef36873061599fce.exe)
+
+running 10 tests
+test a_failed_generation_leaves_no_half_file_and_no_record ... ok
+test a_second_identical_request_is_served_from_disk ... ok
+test a_timeout_maps_to_backpressure_with_its_own_reason ... ok
+test an_oversized_payload_is_refused_before_anything_is_written ... ok
+test an_unconfigured_endpoint_uses_the_shared_reason_word ... ok
+test the_asset_lands_under_the_world_directory ... ok
+test a_damaged_asset_is_generated_again_instead_of_being_reused ... ok
+test the_status_command_reports_an_unconfigured_endpoint ... ok
+test the_dto_reports_bytes_as_a_decimal_string ... ok
+test the_url_never_contains_an_absolute_path ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\narrative.rs (target\debug\deps\narrative-4b17c4c9bac7b856.exe)
+
+running 10 tests
+test a_reply_outside_the_agreed_schema_is_refused_and_falls_back ... ok
+test a_model_sentence_reaches_the_side_channel_only_after_the_world_accepts ... ok
+test a_second_sentence_for_the_same_proposal_is_refused_as_duplicate ... ok
+test a_sentence_is_never_submitted_as_a_proposal_payload ... ok
+test an_expired_proposal_is_refused_as_stale_and_keeps_no_sentence ... ok
+test an_oversized_sentence_is_refused_before_it_reaches_the_world ... ok
+test the_four_refusal_codes_are_stable_strings ... ok
+test narrative_mode_off_stores_nothing_and_creates_no_file ... ok
+test the_size_cap_is_measured_in_bytes_of_the_sentence_only ... ok
+test the_same_world_keeps_working_when_the_side_channel_is_unavailable ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests\narrative_determinism.rs (target\debug\deps\narrative_determinism-039345c8bab8e98e.exe)
+
+running 3 tests
+test the_hash_list_is_stable_across_repeated_runs ... ok
+test a_sentence_inside_the_state_would_move_the_hash ... ok
+test the_same_seed_produces_the_same_state_hash_list_with_and_without_prose ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests\narrative_read.rs (target\debug\deps\narrative_read-469d613d3c946d40.exe)
+
+running 16 tests
+test a_store_less_read_never_fakes_an_empty_page ... ok
+test empty_side_channel_reads_as_zero_rows_for_one_tick ... ok
+test by_tick_read_returns_the_stored_sentence ... ok
+test empty_side_channel_reads_as_zero_rows_without_creating_the_file ... ok
+test narrative_limit_clamps_instead_of_refusing ... ok
+test malformed_world_id_is_world_not_found ... ok
+test omitted_world_id_reads_the_open_world ... ok
+test omitted_world_id_with_no_open_world_is_world_not_found ... ok
+test tampered_text_is_read_back_as_not_intact ... ok
+test reading_does_not_change_the_side_channel ... ok
+test unknown_world_is_world_not_found ... ok
+test tick_scoped_limit_reports_the_tick_total ... ok
+test unreadable_side_channel_is_store_unavailable ... ok
+test whole_world_limit_truncates_but_keeps_the_real_total ... ok
+test whole_world_read_returns_every_tick ... ok
+test wire_shape_matches_the_contract ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests\narrative_real_model.rs (target\debug\deps\narrative_real_model-871f94078029cb2a.exe)
+
+running 1 test
+test a_real_model_sentence_lands_in_the_side_channel ... ignored, requires a real llama-server and model: set WORLDCREATION_LLAMA_SERVER, WORLDCREATION_MODEL_GGUF and WORLDCREATION_LLAMA_BASE_URL, then run with --ignored
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\projection.rs (target\debug\deps\projection-200fea417a95d4a5.exe)
+
+running 26 tests
+test a_broken_archive_is_an_error_not_an_early_end_of_history ... ok
+test backpressure_keeps_the_cursor_valid ... ok
+test being_list_paging_walks_the_whole_list_without_duplicates_or_gaps ... ok
+test being_list_projects_the_birth_ledger_without_inventing_records ... ok
+test being_list_reports_no_cursor_once_the_list_is_exhausted ... ok
+test birth_household_summary_uses_the_oldest_living_member_as_head ... ok
+test cursor_is_bound_to_its_world_and_view ... ok
+test default_limit_is_the_contract_default ... ok
+test empty_catalog_lists_no_worlds ... ok
+test event_feed_ascending_fast_path_returns_the_same_rows_as_sorting ... ok
+test an_archived_row_renders_the_same_fields_as_a_live_one ... ok
+test event_feed_is_ordered_by_tick_desc_then_sequence_desc ... ok
+test event_feed_paging_follows_the_same_order_without_duplicates ... ok
+test event_feed_reports_the_place_the_envelope_recorded ... ok
+test every_u64_field_is_a_decimal_string_on_the_wire ... ok
+test invalid_arguments_name_the_offending_value ... ok
+test list_worlds_rejects_a_corrupt_catalog_entry ... ok
+test list_worlds_sorts_catalog_entries_by_world_id ... ok
+test malformed_cursor_is_rejected ... ok
+test event_feed_pages_past_the_live_log_into_the_archive ... ok
+test reset_is_false_for_the_first_page_and_for_a_cursor_page ... ok
+test stale_revision_invalidates_the_cursor ... ok
+test world_overview_ignores_a_larger_limit_and_never_pages ... ok
+test world_overview_is_also_checked_against_the_payload_budget ... ok
+test world_overview_returns_one_row_with_fixture_counts_and_calendar ... ok
+test oversized_page_is_rejected_with_a_smaller_limit_suggestion ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests\state_view.rs (target\debug\deps\state_view-30b1b97b066d79cf.exe)
+
+running 27 tests
+test a_chartered_market_reports_the_tick_it_was_chartered ... ok
+test a_code_the_catalog_does_not_know_is_named_instead_of_panicking ... ok
+test a_commit_at_the_same_tick_still_moves_the_version_stamp ... ok
+test a_fully_discovered_ladder_has_no_next_tech ... ok
+test a_market_ledger_without_a_charter_is_still_a_market ... ok
+test a_move_with_an_unknown_endpoint_is_dropped ... ok
+test a_material_row_refuses_fields_it_does_not_know ... ok
+test cities_are_real_entities_and_locations_echo_their_city ... ok
+test empty_world_answers_every_layer_with_empty_collections ... ok
+test every_entity_row_carries_the_group_code_of_its_own_group ... ok
+test an_unknown_layer_is_invalid_argument_with_the_stable_reason ... ok
+test every_piece_of_material_is_listed_under_its_location_in_a_fixed_order ... ok
+test every_step_names_the_being_so_a_path_can_be_rebuilt ... ok
+test geography_totals_sum_the_state_and_size_the_grid ... ok
+test good_rows_name_known_codes_and_number_unknown_ones ... ok
+test location_rows_carry_their_region_name_and_their_seats ... ok
+test money_supply_is_the_treasury_plus_every_purse ... ok
+test movement_outside_the_window_is_not_a_flow ... ok
+test material_rows_count_what_stands_on_each_location ... ok
+test next_tech_reports_which_gate_is_closed ... ok
+test purses_are_capped_at_fifty_rows_and_still_report_the_full_count ... ok
+test recent_moves_are_folded_into_region_flows ... ok
+test regions_count_their_locations_and_their_living_beings ... ok
+test the_catalog_lists_every_builtin_good_with_its_totals ... ok
+test the_envelope_carries_the_revision_of_the_state_it_read ... ok
+test trophic_levels_are_summed_separately ... ok
+test the_command_reads_the_open_world_and_reports_its_layer_and_tick ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\tech_identity.rs (target\debug\deps\tech_identity-471638d78dc9ce14.exe)
+
+running 3 tests
+test both_names_spell_every_rung_the_same_way_and_number_it_the_same_way ... ok
+test a_rung_written_by_the_generator_reads_back_in_the_simulator ... ok
+test the_generator_and_the_simulator_name_the_same_type ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\universe_map.rs (target\debug\deps\universe_map-dd09716b5a736104.exe)
+
+running 21 tests
+test correlation_id_is_stamped_on_every_error ... ok
+test a_refused_request_reports_only_the_first_defect ... ok
+test cursor_from_the_previous_page_resumes_exactly_after_it ... ok
+test default_limit_is_sixteen_systems ... ok
+test default_page_lists_every_system_in_order ... ok
+test different_seeds_produce_different_stars ... ok
+test invalid_seeds_are_invalid_argument_with_details ... ok
+test invalid_cursors_are_invalid_argument ... ok
+test limits_of_zero_and_above_the_maximum_are_invalid_argument ... ok
+test last_page_has_no_cursor_even_when_it_is_exactly_full ... ok
+test lod_kind_and_spectral_strings_stay_within_the_contract_sets ... ok
+test mean_temperature_is_the_fixed_point_raw_value_not_a_float ... ok
+test page_encoding_stays_under_the_payload_budget ... ok
+test page_totals_count_the_whole_universe_not_the_page ... ok
+test paging_neither_duplicates_nor_skips_systems ... ok
+test planet_rows_carry_no_world_content ... ok
+test planet_rows_mirror_the_generator_record_field_by_field ... ok
+test same_seed_produces_identical_pages ... ok
+test truncated_planets_is_zero_because_nothing_is_dropped ... ok
+test universe_seed_is_echoed_as_a_decimal_string ... ok
+test versions_match_the_world_the_map_was_generated_with ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests\views_culture.rs (target\debug\deps\views_culture-aebbc64016a4d1ea.exe)
+
+running 6 tests
+test a_building_level_outside_one_to_five_is_reported_rather_than_shown ... ok
+test a_synthetic_log_folds_into_buildings_works_and_festivals ... ok
+test an_empty_log_is_reported_as_nothing_happened ... ok
+test culture_facts_are_durable_under_the_retention_policy ... ok
+test facts_older_than_the_ledger_window_are_counted_but_not_folded ... ok
+test festivals_are_ordered_by_year_then_index ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\views_exploration.rs (target\debug\deps\views_exploration-0578ab911963ca95.exe)
+
+running 5 tests
+test a_payload_that_decodes_to_the_wrong_entity_kind_is_reported ... ok
+test a_pruned_log_is_distinguishable_from_a_quiet_world ... ok
+test an_empty_log_is_reported_as_nothing_happened ... ok
+test a_synthetic_log_folds_into_dungeons_routes_colonies_contacts_and_quests ... ok
+test exploration_facts_are_durable_under_the_retention_policy ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\views_industry.rs (target\debug\deps\views_industry-c1eed8150a2a5339.exe)
+
+running 6 tests
+test a_log_that_lost_its_events_reports_a_prune_instead_of_a_quiet_world ... ok
+test a_sequence_skipped_inside_the_log_is_reported_as_a_gap ... ok
+test a_synthetic_log_folds_into_workshops_inventions_and_a_power_ladder ... ok
+test an_empty_log_reads_as_nothing_happened_rather_than_as_a_lost_log ... ok
+test an_unreadable_payload_is_reported_rather_than_silently_dropped ... ok
+test industry_facts_are_durable_so_retention_cannot_blind_the_view ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\views_military.rs (target\debug\deps\views_military-039d32659d3cfbfc.exe)
+
+running 5 tests
+test a_payload_that_decodes_to_an_invalid_record_is_reported ... ok
+test a_pruned_log_is_distinguishable_from_a_quiet_world ... ok
+test an_empty_log_is_reported_as_nothing_happened ... ok
+test a_synthetic_log_folds_wars_battles_peaces_ranks_and_sieges ... ok
+test military_facts_are_durable_under_the_retention_policy ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\views_politics.rs (target\debug\deps\views_politics-531ae2700d66b320.exe)
+
+running 5 tests
+test a_payload_that_decodes_to_an_invalid_record_is_reported ... ok
+test a_pruned_log_is_distinguishable_from_a_quiet_world ... ok
+test an_empty_log_is_reported_as_nothing_happened ... ok
+test a_synthetic_log_folds_every_politics_fact_into_a_record ... ok
+test politics_facts_are_durable_under_the_retention_policy ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\views_stage.rs (target\debug\deps\views_stage-537e75d9e1cb425b.exe)
+
+running 5 tests
+test a_payload_that_decodes_to_an_invalid_record_is_reported ... ok
+test a_pruned_log_is_distinguishable_from_a_quiet_world ... ok
+test a_synthetic_log_folds_ambiance_and_anchors ... ok
+test an_empty_log_is_reported_as_nothing_happened ... ok
+test stage_facts_are_durable_under_the_retention_policy ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\lib.rs (target\debug\deps\boundary_check-24cc50898b8423a8.exe)
+
+running 87 tests
+test assets::tests::clean_package_passes ... ok
+test assets::tests::dataset_version_disagreement_is_a_violation ... ok
+test assets::tests::content_hash_disagreement_is_a_violation ... ok
+test assets::tests::explicit_assets_root_is_honoured ... ok
+test assets::tests::float_outside_templates_and_rules_is_allowed ... ok
+test assets::tests::float_in_templates_is_a_violation ... ok
+test assets::tests::manifest_dataset_version_must_be_a_positive_integer ... ok
+test assets::tests::manifest_without_dataset_version_is_a_violation ... ok
+test assets::tests::missing_assets_root_is_a_tool_error ... ok
+test assets::tests::manifest_bytes_disagreeing_fails_the_hash ... ok
+test assets::tests::missing_manifest_is_a_violation ... ok
+test assets::tests::missing_listed_file_is_a_violation ... ok
+test assets::tests::sha256_hex_matches_the_known_digest ... ok
+test assets::tests::one_tampered_byte_fails_the_hash ... ok
+test assets::tests::unlisted_data_file_is_a_violation ... ok
+test checks::tests::a_directory_allowance_covers_only_paths_below_it ... ok
+test checks::tests::a_workspace_local_dev_dependency_still_counts_as_an_edge ... ok
+test checks::tests::clean_member_edge_passes ... ok
+test checks::tests::dependency_cycle_is_a_violation ... ok
+test checks::tests::deterministic_scan_scope_default_covers_the_crate_root_and_examples ... ok
+test checks::tests::escaped_source_paths_are_detected ... ok
+test checks::tests::every_json_rule_has_a_coverage_entry ... ok
+test checks::tests::every_red_line_declares_a_known_rule_and_a_reason ... ok
+test checks::tests::forbidden_technology_in_manifest_is_a_violation ... ok
+test checks::tests::include_macros_are_not_cross_crate_imports ... ok
+test checks::tests::only_host_time_rules_can_be_excused ... ok
+test checks::tests::the_cycle_check_ignores_dev_dependencies ... ok
+test checks::tests::the_scan_scope_renders_the_crate_root_readably ... ok
+test checks::tests::undeclared_dependency_is_a_violation ... ok
+test checks::tests::unowned_workspace_member_is_a_violation ... ok
+test cli::tests::assets_root_requires_check_assets ... ok
+test cli::tests::missing_rules_file_is_a_tool_error ... ok
+test cli::tests::missing_rules_is_a_tool_error ... ok
+test cli::tests::missing_rules_still_names_check_assets_as_the_alternative ... ok
+test cli::tests::nonexistent_workspace_root_is_a_tool_error ... ok
+test cli::tests::parses_the_asset_flags ... ok
+test cli::tests::parses_the_justfile_invocation ... ok
+test cli::tests::rejects_flag_without_value ... ok
+test cli::tests::rejects_unknown_argument ... ok
+test error::tests::io_errors_become_tool_errors ... ok
+test graph::tests::dependency_kind_maps_metadata_values ... ok
+test graph::tests::rel_path_is_case_insensitive_fallback ... ok
+test graph::tests::rel_path_is_forward_slashed ... ok
+test graph::tests::rel_path_outside_root_is_none ... ok
+test io_scan::tests::a_code_call_is_kept ... ok
+test assets::tests::unparsable_data_json_is_a_violation ... ok
+test io_scan::tests::a_string_holding_a_needle_that_is_also_included_is_dropped_twice ... ok
+test io_scan::tests::char_literals_are_dropped ... ok
+test io_scan::tests::doc_comments_are_dropped ... ok
+test io_scan::tests::escaped_quotes_do_not_end_a_string_early ... ok
+test io_scan::tests::include_inlines_are_recognised ... ok
+test io_scan::tests::lifetimes_are_not_char_literals ... ok
+test io_scan::tests::line_comments_are_dropped ... ok
+test io_scan::tests::nested_block_comments_are_dropped_and_newlines_are_kept ... ok
+test io_scan::tests::raw_strings_are_dropped_including_hash_delimited_ones ... ok
+test io_scan::tests::string_literals_are_dropped_but_code_around_them_stays ... ok
+test rules::tests::a_duplicate_allowance_path_is_a_tool_error ... ok
+test rules::tests::a_rationale_without_allowances_is_a_tool_error ... ok
+test rules::tests::an_allowance_without_a_bound_is_a_tool_error ... ok
+test rules::tests::allowance_paths_must_be_relative_repo_paths ... ok
+test rules::tests::an_allowance_without_a_reason_parses_but_is_never_forgiven ... ok
+test rules::tests::an_unknown_field_is_rejected_by_name_not_silently_ignored ... ok
+test rules::tests::an_unknown_key_inside_an_allowance_is_a_tool_error ... ok
+test rules::tests::an_unknown_key_inside_deterministic_scan_is_a_tool_error ... ok
+test rules::tests::backslash_pattern_is_a_tool_error ... ok
+test rules::tests::dangling_module_reference_is_a_tool_error ... ok
+test rules::tests::deterministic_scan_block_parses_paths_allowances_and_reasons ... ok
+test rules::tests::deterministic_scan_is_optional_and_defaults_to_the_full_scope ... ok
+test rules::tests::documentation_rationale_is_accepted_and_changes_nothing ... ok
+test rules::tests::glob_matches_expected_shapes ... ok
+test rules::tests::max_sites_zero_is_refused_because_it_can_only_be_stale ... ok
+test rules::tests::missing_required_field_is_a_tool_error ... ok
+test rules::tests::missing_rule_id_is_a_tool_error ... ok
+test rules::tests::most_specific_module_wins ... ok
+test rules::tests::rationale_without_its_list_is_a_tool_error ... ok
+test rules::tests::scan_paths_must_be_relative_single_segments ... ok
+test rules::tests::the_crate_root_is_a_legal_scan_path_entry ... ok
+test rules::tests::unknown_rule_id_is_a_tool_error ... ok
+test rules::tests::unknown_top_level_field_is_a_tool_error ... ok
+test rules::tests::unsupported_schema_version_is_a_tool_error ... ok
+test rules::tests::valid_rules_parse ... ok
+test scan::tests::comment_lines_are_recognised ... ok
+test scan::tests::database_file_tokens_skip_wildcards_and_directories ... ok
+test scan::tests::extensions_and_code_files ... ok
+test scan::tests::normalize_removes_dot_segments ... ok
+test scan::tests::sql_table_names_are_matched_by_prefix_glob ... ok
+test scan::tests::sql_tables_extracts_owned_names ... ok
+
+test result: ok. 87 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running unittests src\main.rs (target\debug\deps\boundary_check-84245214e36556d2.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\cli.rs (target\debug\deps\cli-fe446808082303cc.exe)
+
+running 38 tests
+test a_clock_in_a_build_script_exits_one ... ok
+test a_build_script_clock_is_excused_only_by_a_justified_allowance ... ok
+test a_clock_in_a_declared_bench_is_excused_and_printed ... ok
+test a_clock_in_an_example_exits_one ... ok
+test a_clock_in_an_unlisted_bench_exits_one ... ok
+test a_filesystem_read_in_an_io_free_module_exits_one ... ok
+test a_justified_io_allowance_excuses_the_site_and_prints_it ... ok
+test a_justified_src_allowance_is_honoured ... ok
+test a_module_that_does_not_claim_io_free_is_not_scanned ... ok
+test a_stale_allowance_exits_one ... ok
+test an_allowance_never_excuses_rng_or_async_red_lines ... ok
+test an_allowance_over_its_declared_bound_exits_one ... ok
+test an_allowance_without_a_bound_exits_two ... ok
+test an_allowance_that_names_no_existing_file_exits_one ... ok
+test an_allowance_without_a_reason_exits_one ... ok
+test an_io_allowance_without_a_bound_exits_two ... ok
+test an_unknown_key_inside_deterministic_scan_exits_two ... ok
+test assets_root_without_check_assets_is_a_usage_error ... ok
+test assets_check_passes_on_the_real_content_package ... ok
+test chrono_utc_now_in_world_src_exits_one ... ok
+test deterministic_scan_control_clean_tree_exits_zero ... ok
+test explain_lists_coverage_for_every_json_rule ... ok
+test help_exits_zero_and_documents_exit_codes ... ok
+test include_str_and_a_string_denylist_are_not_io ... ok
+test include_str_outside_the_crate_is_not_a_relative_import ... ok
+test malformed_rules_file_exits_two ... ok
+test minimal_assets_package_passes_then_one_tampered_byte_fails ... ok
+test instant_now_in_world_src_exits_one ... ok
+test missing_rules_file_is_a_tool_error_not_a_pass ... ok
+test missing_rules_flag_is_a_tool_error ... ok
+test nonexistent_assets_root_is_a_tool_error ... ok
+test nonexistent_workspace_root_is_a_tool_error ... ok
+test minimal_fixture_rules_file_parses ... ok
+test self_test_passes_both_directions ... ok
+test the_rules_file_controls_the_scan_scope ... ok
+test tokio_sleep_in_world_src_exits_one ... ok
+test unknown_argument_is_a_tool_error ... ok
+test rules_and_assets_checks_run_together ... ok
+
+test result: ok. 38 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.68s
+
+     Running unittests src\main.rs (target\debug\deps\contracts_gen-fc01a3b0ee6061e5.exe)
+
+running 6 tests
+test tests::declarations_are_sorted_by_typescript_name ... ok
+test tests::bindings_are_byte_stable_lf_only_and_bom_free ... ok
+test tests::normalize_resolves_dot_segments ... ok
+test tests::screaming_snake_names_enum_widgets ... ok
+test tests::wire_values_agree_with_as_str ... ok
+test tests::error_code_values_are_the_wire_strings ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src\lib.rs (target\debug\deps\fate_engine-4209d46a2a15dadc.exe)
+
+running 6 tests
+test luck::tests::a_cycle_and_a_year_can_be_looked_up ... ok
+test luck::tests::annual_pillars_are_consecutive_and_bounded ... ok
+test luck::tests::cycles_start_at_ten_and_step_by_ten ... ok
+test luck::tests::first_cycle_is_one_step_from_the_month_pillar ... ok
+test luck::tests::same_input_is_repeatable ... ok
+test luck::tests::yang_year_goes_forward_and_yin_year_backward ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\api_elements.rs (target\debug\deps\api_elements-2779a804c71ec793.exe)
+
+running 9 tests
+test all_pillars_use_valid_codes ... ok
+test constant_tables_have_the_contract_shape ... ok
+test day_pillar_names_are_in_the_sixty_cycle ... ok
+test element_counts_always_sum_to_eight ... ok
+test element_counts_match_hand_counted_case ... ok
+test element_counts_match_second_hand_counted_case ... ok
+test fate_chart_is_comparable_and_clonable ... ok
+test invalid_input_never_yields_a_chart ... ok
+test pillar_accessors_agree_with_constant_tables ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\bazi_cases.rs (target\debug\deps\bazi_cases-4c9913875763fd69.exe)
+
+running 10 tests
+test day_pillar_anchor_1900_01_01_is_jia_xu ... ok
+test external_almanac_chiang_1887 ... ok
+test external_almanac_mao_1893 ... ok
+test external_almanac_qianlong_1711 ... ok
+test hour_branch_boundaries ... ok
+test day_pillar_advances_one_step_per_day ... ok
+test invalid_longitude_is_an_error_not_a_clamp ... ok
+test late_zi_standard_sect_keeps_day_pillar_on_next_day ... ok
+test hour_pillar_follows_five_rat_rule ... ok
+test library_derived_cases_are_stable ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\boundaries.rs (target\debug\deps\boundaries-be7a7fc9a5001717.exe)
+
+running 17 tests
+test day_of_year_beyond_calendar_is_not_representable ... ok
+test invalid_clock_is_reported ... ok
+test january_before_lichun_uses_previous_year_pillar ... ok
+test late_zi_hour_crosses_month_boundary ... ok
+test latitude_out_of_range_is_rejected ... ok
+test late_zi_hour_rolls_the_day_pillar ... ok
+test leap_lunar_month_falls_back_to_base_month ... ok
+test lichun_boundary_switches_year_and_month ... ok
+test longitude_is_checked_before_latitude ... ok
+test longitude_out_of_range_is_rejected ... ok
+test month_end_in_leap_year_advances_day_pillar ... ok
+test non_24_hour_clock_is_not_implemented ... ok
+test non_earth_year_length_is_not_implemented ... ok
+test oversized_time_zone_is_rejected ... ok
+test unrepresentable_local_fields_are_reported ... ok
+test range_boundaries_are_inclusive ... ok
+test year_end_2023_to_2024_advances_day_pillar ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\determinism.rs (target\debug\deps\determinism-de052ee7fbc9ceb7.exe)
+
+running 5 tests
+test chart_echoes_its_input ... ok
+test determinism_100_calls_structurally_equal ... ok
+test determinism_across_reconstructed_inputs ... ok
+test distinct_inputs_yield_distinct_bytes ... ok
+test determinism_100_calls_byte_identical ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\mystic_backlash.rs (target\debug\deps\mystic_backlash-c6594cc58d757e03.exe)
+
+running 10 tests
+test cooldown_blocks_every_reroll_inside_the_window ... ok
+test cooldown_expires_exactly_at_cooldown_ticks ... ok
+test every_backlash_error_code_is_reachable ... ok
+test record_rejects_forged_events_inside_cooldown ... ok
+test rule_constructor_rejects_out_of_range_fields ... ok
+test same_seed_is_repeatable_over_100_rounds ... ok
+test severity_decays_to_baseline ... ok
+test standard_rule_is_within_bounds ... ok
+test tick_regression_is_rejected ... ok
+test trigger_polarity ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\mystic_cultivation.rs (target\debug\deps\mystic_cultivation-84a938c2a5c52bc2.exe)
+
+running 12 tests
+test breakthrough_advances_exactly_one_realm_and_keeps_units ... ok
+test breakthrough_gates_reject_in_order ... ok
+test every_breakthrough_cost_stays_within_its_ceiling ... ok
+test every_cultivation_error_code_is_reachable ... ok
+test every_fall_cause_can_drive_a_fall ... ok
+test fall_must_be_downward_and_costed ... ok
+test realm_cannot_be_dragged_down_by_shrinking_units ... ok
+test realm_ladder_is_closed_and_strictly_increasing ... ok
+test realm_of_is_repeatable_over_100_calls ... ok
+test state_constructor_rejects_impossible_combinations ... ok
+test tribulations_only_guard_the_top_three_steps ... ok
+test realm_of_never_decreases_as_units_grow ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\mystic_divination.rs (target\debug\deps\mystic_divination-fc51360ef055da68.exe)
+
+running 8 tests
+test canonical_bytes_are_fixed_length_and_echo_the_inputs ... ok
+test element_relation_follows_the_wuxing_cycle ... ok
+test every_input_component_changes_the_derived_seed ... ok
+test every_question_kind_maps_to_a_valid_element ... ok
+test invalid_moments_and_questions_are_rejected ... ok
+test reading_fields_agree_with_each_other ... ok
+test omen_and_odds_are_a_pure_lookup_on_the_relation ... ok
+test same_inputs_are_byte_identical_over_100_rounds ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\mystic_history.rs (target\debug\deps\mystic_history-54e6a7538a89a416.exe)
+
+running 8 tests
+test audit_detects_a_rewritten_fact ... ok
+test apotheosize_and_prophesy_gates ... ok
+test caps_are_enforced_when_appending ... ok
+test facts_are_append_only_and_myths_never_touch_them ... ok
+test every_history_error_code_is_reachable ... ok
+test myth_records_echo_the_fact_at_creation_time ... ok
+test record_fact_rejects_duplicate_ids_and_backwards_ticks ... ok
+test from_parts_rejects_every_persistence_defect ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests\mystic_karma.rs (target\debug\deps\mystic_karma-eae509f6cecab9a1.exe)
+
+running 8 tests
+test every_karma_error_code_is_reachable ... ok
+test from_entries_catches_tampered_books ... ok
+test ledger_overflow_is_rejected_and_nothing_is_dropped ... ok
+test ledger_reports_rebirth_realm_from_its_own_books ... ok
+test party_nets_sum_to_zero ... ok
+test post_validates_amount_parties_and_order ... ok
+test rebirth_realm_follows_net_karma_deterministically ... ok
+test two_sides_stay_equal_across_a_busy_ledger ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\ported_vectors.rs (target\debug\deps\ported_vectors-8eb3de9701aaad1f.exe)
+
+running 3 tests
+test mulberry32_matches_legacy_bit_for_bit ... ok
+test mulberry32_truncates_seed_to_32_bits_like_javascript ... ok
+test ported_vectors_match_legacy_oracle ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\yijing_change.rs (target\debug\deps\yijing_change-77e2eea7a4daf837.exe)
+
+running 8 tests
+test change_chain_flips_one_line_per_link ... ok
+test era_hexagram_at_clamps_both_ends ... ok
+test pinned_samples_cover_every_changing_count ... ok
+test quiet_reading_has_a_single_link ... ok
+test same_input_yields_the_same_bytes ... ok
+test situation_verdict_covers_all_four_kinds ... ok
+test transformed_equals_flip_of_all_changing_lines ... ok
+test chain_max_is_reachable_and_bounded ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\yijing_contract.rs (target\debug\deps\yijing_contract-cdb7bf65565efc1f.exe)
+
+running 15 tests
+test boundary_seeds_do_not_panic ... ok
+test cast_can_reach_all_sixty_four_hexagrams ... ok
+test changing_lines_are_a_quarter_of_yarrow_lines ... ok
+test coins_distribution_is_one_two_two_one_eighths ... ok
+test hexagram_index_is_a_bijection_over_six_lines ... ok
+test mulberry32_repeats_the_legacy_sequence_shape ... ok
+test name_tables_cover_the_whole_domain_and_fall_back_quietly ... ok
+test primary_element_is_in_the_documented_five_element_order ... ok
+test every_hexagram_has_a_stable_element ... ok
+test reading_echoes_its_input ... ok
+test primary_index_always_agrees_with_the_lines ... ok
+test seed_is_truncated_to_32_bits_like_the_legacy_mulberry32 ... ok
+test six_lines_are_numbered_one_to_six ... ok
+test same_seed_and_method_are_byte_identical_over_100_calls ... ok
+test yarrow_distribution_is_three_five_seven_one_sixteenths ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests\yijing_meihua.rs (target\debug\deps\yijing_meihua-3a30030afea9db77.exe)
+
+running 9 tests
+test meihua_lines_are_the_two_trigrams_stacked ... ok
+test integer_sums_do_not_overflow_on_extreme_moments ... ok
+test ordinals_follow_the_xiantian_table ... ok
+test meihua_readings_always_have_exactly_one_changing_line ... ok
+test pinned_number_casts ... ok
+test pinned_time_cast ... ok
+test same_input_yields_the_same_bytes ... ok
+test time_cast_is_set_by_the_moment_not_by_the_seed ... ok
+test seed_drives_the_from_seed_form ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\yijing_old_engine_vectors.rs (target\debug\deps\yijing_old_engine_vectors-8ebe91d92b4a3706.exe)
+
+running 15 tests
+test casts_match_the_old_engine ... ok
+test era_clamp_matches_the_old_engine ... ok
+test era_beyond_the_chain_clamps_to_its_tail ... ok
+test every_hexagram_pair_reproduces_the_old_engine_table ... ok
+test evolution_chain_matches_the_old_engine ... ok
+test hexagram_table_matches_the_old_engine ... ok
+test flipping_the_changed_lines_returns_the_primary ... ok
+test meihua_time_casts_match_the_old_engine ... ok
+test mulberry32_stream_matches_the_old_engine ... ok
+test meihua_sweep_matches_the_old_engine ... ok
+test seed_sweep_matches_the_old_engine ... ok
+test situation_verdicts_match_the_old_engine ... ok
+test the_verdict_fixtures_cover_every_kind ... ok
+test the_primary_is_always_harmonious_with_itself ... ok
+test variation_chain_tail_is_the_transformed_hexagram ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\ziwei.rs (target\debug\deps\ziwei-4e335f434c1e2994.exe)
+
+running 12 tests
+test body_palace_follows_published_rule ... ok
+test body_palace_index_agrees_with_formula ... ok
+test destiny_palace_follows_published_rule ... ok
+test five_element_bureau_matches_bureau_table ... ok
+test main_stars_are_unique_and_complete ... ok
+test palaces_are_always_twelve_with_canonical_names ... ok
+test forward_and_backward_palaces_are_mirrored ... ok
+test tianfu_mirrors_ziwei ... ok
+test ziwei_division_days_count_from_yin ... ok
+test ziwei_from_lunar_is_pure_and_clamps ... ok
+test ziwei_proxy_lunar_day_follows_solar_term_table ... ok
+test ziwei_star_first_day_anchors_per_bureau ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\main.rs (target\debug\deps\fault_harness-03a1ab3fa7859ad5.exe)
+
+running 7 tests
+test tests::hex_is_lowercase_and_two_digits_per_byte ... ok
+test tests::parse_defaults ... ok
+test tests::parse_rejects_unknown_argument ... ok
+test tests::parse_rejects_zero_iterations ... ok
+test tests::parse_requires_a_world_dir ... ok
+test tests::parse_verify_expectations ... ok
+test tests::world_is_deterministic_and_payload_kib_changes_it ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\lib.rs (target\debug\deps\kernel_vectors-168f751c27207b48.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\main.rs (target\debug\deps\kernel_vectors-b727b8e52485f671.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\golden.rs (target\debug\deps\golden-db2885b65818db60.exe)
+
+running 8 tests
+test content_identity_pins_are_present_by_name ... ok
+test committed_golden_matches_the_kernel ... FAILED
+test every_golden_line_is_a_well_formed_vector ... ok
+test golden_has_no_duplicate_keys ... ok
+test golden_has_the_expected_shape ... ok
+test golden_is_byte_stable_across_platforms ... ok
+test golden_vector_count_is_exact_and_no_line_is_skipped ... ok
+test render_is_reproducible_within_a_process ... ok
+
+failures:
+
+---- committed_golden_matches_the_kernel stdout ----
+
+thread 'committed_golden_matches_the_kernel' (25256) panicked at tests\kernel-vectors\tests\golden.rs:57:5:
+assertion `left == right` failed: the committed kernel vector golden drifted from the kernel output;
+regenerate with `cargo run -p kernel-vectors -- --write` only if the change is intended
+  left: "kernel-vectors v1\nrng.philox4x32_10.zero = 6627e8d5 e169c58d bc57ac4c 9b00dbd8\nrng.philox4x32_10.mixed = ca0390ea 2cf76007 57bc82b5 29a2fa13\nrng.key.block = 4af69769 ec52496a 45b89330 eedd7f4b\nrng.key.u32 = 1257674601\nrng.key.u64 = 17028753861914302313\nrng.key.f32_unit = 3e8b7126\nrng.key.u32_below.1000 = 601\nrng.key.i64_in.neg50.50 = -37\nrng.key.draw_index_1.u32 = 3587738657\nrng.key.purpose_biome.u32 = 1378395864\nmath.sin.0.5 = 3fdeaee8744b05f0\nmath.cos.0.5 = 3fec1528065b7d50\nmath.ln.2 = 3fe62e42fefa39ef\nmath.exp.1 = 4005bf0a8b14576a\nmath.atan2.1.1 = 3fe921fb54442d18\nmath.powf.2.0.5 = 3ff6a09e667f3bcd\nmath.quantise.0.1 = 104858 (back 3fb999a000000000)\nmath.quantise.1.0 = 1048576 (back 3ff0000000000000)\nmath.quantise.neg1.0 = -1048576 (back bff0000000000000)\nmath.quantise.0.000000476837158203125 = 0 (back 0000000000000000)\ndomain.entity.kind_00 = universe        raw=00000000000000000000000000000001 text=AAAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_01 = star            raw=01000000000000000000000000000001 text=ABAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_02 = planet          raw=02000000000000000000000000000001 text=ACAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_03 = creature        raw=03000000000000000000000000000001 text=ADAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_04 = being           raw=04000000000000000000000000000001 text=AEAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_05 = faction         raw=05000000000000000000000000000001 text=AFAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_06 = settlement      raw=06000000000000000000000000000001 text=AGAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_07 = artifact        raw=07000000000000000000000000000001 text=AHAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_08 = region          raw=08000000000000000000000000000001 text=AIAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_09 = location        raw=09000000000000000000000000000001 text=AJAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_10 = creature_species raw=0a000000000000000000000000000001 text=AKAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_11 = parcel          raw=0b000000000000000000000000000001 text=ALAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_12 = structure       raw=0c000000000000000000000000000001 text=AMAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_13 = field           raw=0d000000000000000000000000000001 text=ANAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_14 = herd            raw=0e000000000000000000000000000001 text=AOAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_15 = deposit         raw=0f000000000000000000000000000001 text=APAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_16 = vehicle         raw=10000000000000000000000000000001 text=AQAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.allocator.sequence = AEAAAAAAAAAAAAAAAAAAAAAAAB ACAAAAAAAAAAAAAAAAAAAAAAAB AEAAAAAAAAAAAAAAAAAAAAAAAC AIAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.allocator.json = [0,0,1,0,2,0,0,0,1,0,0,0,0,0,0,0,0]\ndomain.envelope.command.json = {\"schema_version\":30,\"command_id\":\"cmd-0001\",\"world_id\":\"000102030405060708090a0b0c0d0e0f\",\"expected_revision\":41,\"issued_at_tick\":7,\"source\":\"user\",\"kind\":\"set_view_mode\",\"payload\":\"7b22766965775f6d6f6465223a2273747564696f227d\"}\ndomain.envelope.command.blake3 = d016436e1d509fe524dc951eb80f00617125335e060d24e071fc5abe264d5d34\ndomain.envelope.proposal.json = {\"schema_version\":30,\"proposal_id\":\"prop-0001\",\"world_id\":\"000102030405060708090a0b0c0d0e0f\",\"base_tick\":7,\"expires_at_tick\":67,\"context_hash\":\"blake3:1111111111111111111111111111111111111111111111111111111111111111\",\"source\":\"local_fallback\",\"subject_id\":\"AEAAAAAAAAAAAAAAAAAAAAAAAH\",\"kind\":\"narrative_beat\",\"payload\":\"7b7d\"}\ndomain.envelope.proposal.blake3 = 5904d62476f7c783c6e9443299fde0d08eea0efa88a42b19a48bc7090b4d65e1\ndomain.system_meta = id=1 stage=Sense cadence=4 parallel_safe=false\nstore.snapshot.codec = Postcard\nstore.snapshot.header_len = 55\nstore.snapshot.payload_len = 1024\nstore.snapshot.file_len = 1079\nstore.snapshot.payload_hash = 882179b8dbccd285cda241d968cfcccb3156c5edac2fa3761bb6eda7ff8cb172\nstore.snapshot.file_blake3 = 1e3300d847f5b88d0dc80f352a14285b0eb234b7673bb449dc36ca07c8db9953\n"
+ right: "kernel-vectors v1\nrng.philox4x32_10.zero = 6627e8d5 e169c58d bc57ac4c 9b00dbd8\nrng.philox4x32_10.mixed = ca0390ea 2cf76007 57bc82b5 29a2fa13\nrng.key.block = 4af69769 ec52496a 45b89330 eedd7f4b\nrng.key.u32 = 1257674601\nrng.key.u64 = 17028753861914302313\nrng.key.f32_unit = 3e8b7126\nrng.key.u32_below.1000 = 601\nrng.key.i64_in.neg50.50 = -37\nrng.key.draw_index_1.u32 = 3587738657\nrng.key.purpose_biome.u32 = 1378395864\nmath.sin.0.5 = 3fdeaee8744b05f0\nmath.cos.0.5 = 3fec1528065b7d50\nmath.ln.2 = 3fe62e42fefa39ef\nmath.exp.1 = 4005bf0a8b14576a\nmath.atan2.1.1 = 3fe921fb54442d18\nmath.powf.2.0.5 = 3ff6a09e667f3bcd\nmath.quantise.0.1 = 104858 (back 3fb999a000000000)\nmath.quantise.1.0 = 1048576 (back 3ff0000000000000)\nmath.quantise.neg1.0 = -1048576 (back bff0000000000000)\nmath.quantise.0.000000476837158203125 = 0 (back 0000000000000000)\ndomain.entity.kind_00 = universe        raw=00000000000000000000000000000001 text=AAAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_01 = star            raw=01000000000000000000000000000001 text=ABAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_02 = planet          raw=02000000000000000000000000000001 text=ACAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_03 = creature        raw=03000000000000000000000000000001 text=ADAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_04 = being           raw=04000000000000000000000000000001 text=AEAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_05 = faction         raw=05000000000000000000000000000001 text=AFAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_06 = settlement      raw=06000000000000000000000000000001 text=AGAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_07 = artifact        raw=07000000000000000000000000000001 text=AHAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_08 = region          raw=08000000000000000000000000000001 text=AIAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_09 = location        raw=09000000000000000000000000000001 text=AJAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_10 = creature_species raw=0a000000000000000000000000000001 text=AKAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_11 = parcel          raw=0b000000000000000000000000000001 text=ALAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_12 = structure       raw=0c000000000000000000000000000001 text=AMAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_13 = field           raw=0d000000000000000000000000000001 text=ANAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_14 = herd            raw=0e000000000000000000000000000001 text=AOAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_15 = deposit         raw=0f000000000000000000000000000001 text=APAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.entity.kind_16 = vehicle         raw=10000000000000000000000000000001 text=AQAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.allocator.sequence = AEAAAAAAAAAAAAAAAAAAAAAAAB ACAAAAAAAAAAAAAAAAAAAAAAAB AEAAAAAAAAAAAAAAAAAAAAAAAC AIAAAAAAAAAAAAAAAAAAAAAAAB\ndomain.allocator.json = [0,0,1,0,2,0,0,0,1,0,0,0,0,0,0,0,0]\ndomain.envelope.command.json = {\"schema_version\":31,\"command_id\":\"cmd-0001\",\"world_id\":\"000102030405060708090a0b0c0d0e0f\",\"expected_revision\":41,\"issued_at_tick\":7,\"source\":\"user\",\"kind\":\"set_view_mode\",\"payload\":\"7b22766965775f6d6f6465223a2273747564696f227d\"}\ndomain.envelope.command.blake3 = 3931c920cc7dc2aba7ec8adfc2430e6f7f99f0a23b1208abde5c13c176dd0390\ndomain.envelope.proposal.json = {\"schema_version\":31,\"proposal_id\":\"prop-0001\",\"world_id\":\"000102030405060708090a0b0c0d0e0f\",\"base_tick\":7,\"expires_at_tick\":67,\"context_hash\":\"blake3:1111111111111111111111111111111111111111111111111111111111111111\",\"source\":\"local_fallback\",\"subject_id\":\"AEAAAAAAAAAAAAAAAAAAAAAAAH\",\"kind\":\"narrative_beat\",\"payload\":\"7b7d\"}\ndomain.envelope.proposal.blake3 = 5c2816eac8853091153fd4ac83ca094c5768da1dfe0cf3228f2525ad111ffd12\ndomain.system_meta = id=1 stage=Sense cadence=4 parallel_safe=false\nstore.snapshot.codec = Postcard\nstore.snapshot.header_len = 55\nstore.snapshot.payload_len = 1024\nstore.snapshot.file_len = 1079\nstore.snapshot.payload_hash = 882179b8dbccd285cda241d968cfcccb3156c5edac2fa3761bb6eda7ff8cb172\nstore.snapshot.file_blake3 = 1e3300d847f5b88d0dc80f352a14285b0eb234b7673bb449dc36ca07c8db9953\n"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    committed_golden_matches_the_kernel
+
+test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p kernel-vectors --test golden`

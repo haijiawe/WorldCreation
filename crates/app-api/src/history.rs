@@ -398,6 +398,7 @@ fn event_kind_name(code: &str) -> Option<&'static str> {
     Some(match code {
         "being.born" => "人物出生",
         "being.died" => "人物死亡",
+        "being.death_cause" => "死亡原因",
         "being.contact" => "人物往来",
         "life.illness" => "染病",
         "life.illness_healed" => "病愈",

@@ -1,45 +1,45 @@
-//! Per-session budgets.
+//! 按会话计量的预算。
 //!
-//! The contract's third rule: check the budget first, and a call over the limit is denied
-//! without spending anything. That is why the type has two phases instead of one method:
+//! 契约的第三条规则：先检查预算，超限的调用会被拒绝且
+//! 不消耗任何配额。这就是该类型有两个阶段而非一个方法的原因：
 //!
-//! 1. [`Budget::would_exceed`] is pure — it answers "would this call be over the limit?" and
-//!    changes nothing. The dispatch path calls it before any other gate runs a tool, so a
-//!    denied call cannot leave the counters advanced.
-//! 2. `reserve` (crate-internal) is only reached after every gate has passed, immediately
-//!    before the tool is invoked.
+//! 1. [`Budget::would_exceed`] 是纯函数 —— 它回答「这次调用会否超限？」而
+//!    不做任何改变。分派路径会在任何其他门禁运行工具之前调用它，因此
+//!    被拒绝的调用不会让计数器前进。
+//! 2. `reserve`（crate 内部）只在所有门禁都通过后才抵达，就在
+//!    工具被调用之前。
 //!
-//! # Read-only by construction (rule 5)
+//! # 构造上只读（规则 5）
 //!
-//! `max_*` are public because a UI must be able to show the limit, but `used_*` can only be
-//! advanced by the crate-internal `reserve`, and the runtime exposes the budget through `&`
-//! only. A tool does not receive the budget at all. A future self-improvement path therefore
-//! has no way to raise its own ceiling: doing so requires constructing a new
-//! [`AgentRuntime`](crate::AgentRuntime), whose trace starts empty and whose sessions are new.
+//! `max_*` 是公开的，因为 UI 必须能显示上限，但 `used_*` 只能由
+//! crate 内部的 `reserve` 推进，而运行时只以 `&`
+//! 暴露预算。工具根本不会收到预算。因此未来任何自我改进路径
+//! 都无法抬高自己的上限：那样做需要构造一个新的
+//! [`AgentRuntime`](crate::AgentRuntime)，其 trace 为空且会话都是新的。
 //!
-//! # What counts as a call
+//! # 什么算一次调用
 //!
-//! Every permitted invocation counts as one call; a call to a `writes_world` tool counts as
-//! one call *and* one write. A call denied by any gate counts as nothing — denials are free,
-//! otherwise an attacker could exhaust a victim's budget by asking for forbidden things.
+//! 每次获准的调用都算一次调用；对 `writes_world` 工具的调用算作
+//! 一次调用*并*一次写入。被任何门禁拒绝的调用什么都不算 —— 拒绝是免费的，
+//! 否则攻击者可以靠请求被禁止的事来耗尽受害者的预算。
 
 use serde::{Deserialize, Serialize};
 
-/// The call and write allowance of one session, and how much of it is spent.
+/// 单个会话的调用与写入额度，以及已用掉多少。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Budget {
-    /// Maximum permitted tool calls in the session.
+    /// 会话中允许的最大工具调用次数。
     pub max_calls_per_session: u32,
-    /// Maximum permitted world-writing tool calls in the session.
+    /// 会话中允许的最大世界写入型工具调用次数。
     pub max_writes_per_session: u32,
-    /// Calls already permitted and dispatched.
+    /// 已获准并已分派的调用。
     pub used_calls: u32,
-    /// World-writing calls already permitted and dispatched.
+    /// 已获准并已分派的世界写入调用。
     pub used_writes: u32,
 }
 
 impl Budget {
-    /// A fresh budget for a new session, nothing spent.
+    /// 新会话的初始预算，未消耗任何配额。
     #[must_use]
     pub const fn new(max_calls_per_session: u32, max_writes_per_session: u32) -> Self {
         Self {
@@ -50,22 +50,22 @@ impl Budget {
         }
     }
 
-    /// Calls left, saturating at zero.
+    /// 剩余调用次数，在零处饱和。
     #[must_use]
     pub const fn calls_remaining(&self) -> u32 {
         self.max_calls_per_session.saturating_sub(self.used_calls)
     }
 
-    /// World-writing calls left, saturating at zero.
+    /// 剩余世界写入调用次数，在零处饱和。
     #[must_use]
     pub const fn writes_remaining(&self) -> u32 {
         self.max_writes_per_session.saturating_sub(self.used_writes)
     }
 
-    /// Whether one more call would be over the limit. Pure: nothing is spent.
+    /// 再加一次调用是否会超限。纯函数：不消耗任何配额。
     ///
-    /// A `writes_world` call has to fit both ceilings, so a session with calls left but no
-    /// writes left still refuses a write.
+    /// `writes_world` 调用必须同时满足两个上限，因此还有调用额度但没有
+    /// 写入额度的会话仍会拒绝写入。
     #[must_use]
     pub const fn would_exceed(&self, writes_world: bool) -> bool {
         if self.used_calls >= self.max_calls_per_session {
@@ -77,10 +77,10 @@ impl Budget {
         false
     }
 
-    /// Spend one call (and one write, for a writing tool).
+    /// 消耗一次调用（写入型工具还会消耗一次写入）。
     ///
-    /// Crate-internal and only reachable after every gate passed. It cannot fail: the caller
-    /// observed `!would_exceed` and is the only writer, so the counters cannot have moved.
+    /// crate 内部，且只在所有门禁通过后才可达。它不会失败：调用方
+    /// 已观察到 `!would_exceed` 且是唯一写入者，所以计数器不可能已经变化。
     pub(crate) fn reserve(&mut self, writes_world: bool) {
         debug_assert!(
             !self.would_exceed(writes_world),

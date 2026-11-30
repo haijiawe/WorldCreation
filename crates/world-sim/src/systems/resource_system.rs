@@ -1,15 +1,15 @@
-//! Resources: food regenerates where it grows and is eaten where beings live.
+//! 资源：食物在其生长之处再生，在 being 居住之处被吃掉。
 //!
-//! Every sixth tick each location recovers `regen_per_tick` grams, clamped at its
-//! capacity, and then each living being standing there harvests one gram if any is
-//! available. A meal lowers hunger by [`FEED_RELIEF`] and raises energy by
-//! [`ENERGY_PER_MEAL`], both clamped.
+//! 每六个 tick，每个 location 恢复 `regen_per_tick` 克，钳制于其
+//! 容量，随后每个站在该处的存活 being 若有可用食物则采获一克。
+//! 一顿 meal 降低 hunger [`FEED_RELIEF`]，并提升 energy
+//! [`ENERGY_PER_MEAL`]，两者均被钳制。
 //!
-//! The system is a read-modify-write over two aggregates, so it computes the whole tick's
-//! effect in local maps and then emits one mutation per changed field. That keeps the
-//! change set internally consistent (no field is written twice) and keeps the result
-//! independent of visit order: locations and beings are walked in ascending
-//! [`world_domain::EntityId`] order because both maps are [`std::collections::BTreeMap`]s.
+//! 本系统是对两个聚合的读-改-写，因此它在本地映射中计算整个 tick 的
+//! 效果，然后对每个变更字段发出一个 mutation。这保持了
+//! 变更集内部一致（没有字段被写两次），并保持结果
+//! 与访问顺序无关：location 与 being 按升序的
+//! [`world_domain::EntityId`] 顺序遍历，因为两个映射都是 [`std::collections::BTreeMap`]。
 
 use std::collections::BTreeMap;
 
@@ -22,32 +22,32 @@ use crate::change::{ChangeSet, Mutation};
 use crate::error::SystemError;
 use crate::system::{System, SystemContext};
 
-/// Identifier of the resource system.
+/// 资源系统的标识符。
 pub const SYSTEM_ID: SystemId = SystemId::new(4);
 
-/// How often the resource system runs, in ticks.
+/// 资源系统运行的频率，以 tick 计。
 pub const RUN_EVERY_TICKS: u32 = 6;
 
-/// Cadence of the resource system: once every six ticks.
+/// 资源系统的运行节奏：每六个 tick 一次。
 pub const CADENCE: Cadence = match Cadence::every(RUN_EVERY_TICKS) {
     Ok(cadence) => cadence,
     Err(_) => Cadence::EVERY_TICK,
 };
 
-/// Grams a single being eats per run when food is available.
+/// 有食物时单个 being 每次运行吃掉的克数。
 pub const HARVEST_PER_BEING: Grams = Grams::new(1);
 
-/// Hunger relief one meal provides, in basis points.
+/// 一顿 meal 提供的饥饿缓解量，以基点计。
 pub const FEED_RELIEF: BasisPoints = BasisPoints::new(400);
 
-/// Energy one meal provides, in basis points.
+/// 一顿 meal 提供的能量，以基点计。
 pub const ENERGY_PER_MEAL: BasisPoints = BasisPoints::new(100);
 
-/// Static description of the resource system.
+/// 资源系统的静态描述。
 ///
-/// A read-modify-write over both aggregates it touches: it reads the food stocks
-/// ([`StateLens::Physical`]) and the beings standing on them ([`StateLens::Society`]), and
-/// writes both back.
+/// 对它触及的两个聚合的读-改-写：它读取食物库存
+/// （[`StateLens::Physical`]）与站在其上的 being（[`StateLens::Society`]），并
+/// 把两者都写回。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -58,12 +58,12 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// Regenerates food and feeds the beings standing on it.
+/// 再生食物并喂养站在其上的 being。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ResourceSystem;
 
 impl ResourceSystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -76,7 +76,7 @@ impl System for ResourceSystem {
     }
 
     fn run(&self, cx: &SystemContext<'_>, out: &mut ChangeSet) -> Result<(), SystemError> {
-        // Plan phase: local maps hold this tick's intended values.
+        // 计划阶段：本地映射保存本 tick 的意向值。
         let mut stock: BTreeMap<EntityId, Grams> = BTreeMap::new();
         for (id, location) in &cx.state.physical.locations {
             let regenerated = location
@@ -116,7 +116,7 @@ impl System for ResourceSystem {
             );
         }
 
-        // Emit phase: one mutation per changed field, in ascending id order.
+        // 产出阶段：每个变更字段一个 mutation，按 id 升序。
         for (id, value) in &stock {
             let Some(location) = cx.state.physical.locations.get(id) else {
                 continue;
@@ -166,6 +166,7 @@ mod tests {
         let being = id(EntityKind::Being, 1);
         let mut state = WorldState {
             physical: Physical {
+                celestial: Default::default(),
                 primary_planet: None,
                 regions: BTreeMap::new(),
                 locations: [(
@@ -181,6 +182,7 @@ mod tests {
                 )]
                 .into_iter()
                 .collect(),
+                cities: std::collections::BTreeMap::new(),
             },
             ..WorldState::default()
         };
@@ -243,10 +245,10 @@ mod tests {
 
     #[test]
     fn the_registry_accepts_the_resource_system_with_its_six_tick_cadence() {
-        // `assert_eq!(META.cadence.ticks(), RUN_EVERY_TICKS)` on its own is a tautology:
-        // `CADENCE` is built from that very constant. What the kernel actually depends on is
-        // that a *registry* accepts this descriptor and keeps the six-tick interval, because
-        // that is the value the tick driver schedules against.
+        // 单看 `assert_eq!(META.cadence.ticks(), RUN_EVERY_TICKS)` 是同义反复：
+        // `CADENCE` 正是由那个常量构建的。内核真正依赖的是
+        // 某个*注册表*接受该描述符并保留六 tick 间隔，因为
+        // 那正是 tick 驱动据以调度的值。
         let registry = crate::registry::SystemRegistry::new(vec![Box::new(ResourceSystem::new())])
             .expect("the resource descriptor is valid");
         assert_eq!(registry.len(), 1);
@@ -254,8 +256,8 @@ mod tests {
         assert_eq!(meta.id, SYSTEM_ID);
         assert_eq!(meta.cadence.ticks(), RUN_EVERY_TICKS);
 
-        // And it really is a batch cadence rather than every tick, otherwise the assertion
-        // above would hold trivially for a system that runs constantly.
+        // 而且它确实是批量节奏而非每个 tick，否则上面的断言
+        // 对一个持续运行的系统会平凡成立。
         assert_ne!(
             meta.cadence,
             Cadence::EVERY_TICK,

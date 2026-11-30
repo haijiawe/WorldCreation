@@ -1,100 +1,93 @@
-//! SQLite implementation of the save port.
+//! 保存端口的 SQLite 实现。
 //!
-//! [`SqliteSaveSink`] owns the world's durable save index. Two stores, one commit:
+//! [`SqliteSaveSink`] 拥有世界的持久化存档索引。两种存储，一次提交：
 //!
-//! * **Bytes** live in the snapshot container under [`SqliteSaveSink::snapshot_root`],
-//!   content addressed and written atomically (temp → fsync → verify → rename → verify).
-//!   A snapshot file is never modified in place: a new payload is a new file. The orphan a
-//!   crash leaves behind is therefore harmless and is cleaned up out of band, never as part
-//!   of the pointer commit.
-//! * **The pointer** lives in SQLite: one row per `(world_id, generation)`, plus the
-//!   monotonic generation counter that tells the runtime which payload is current.
+//! * **字节**保存在 [`SqliteSaveSink::snapshot_root`] 下的快照容器中，
+//!   按内容寻址并原子写入（临时文件 → fsync → 校验 → 重命名 → 校验）。
+//!   快照文件从不被原地修改：新载荷就是新文件。因此崩溃留下的孤立文件无害，
+//!   它们由带外清理处理，绝不作为提交过程的一部分。
+//!
+//! * **指针**保存在 SQLite 中：每个 `(world_id, generation)` 一行，另有
+//!   单调递增的代次计数器，告诉运行时哪个载荷是当前存档。
 //!
 //! ```text
 //! SaveSink::write_snapshot()  → new file under snapshot_root     (index untouched)
 //! SaveSink::commit_pointer()  → verify those bytes, then publish them in one transaction
 //! ```
 //!
-//! # Storage choices
+//! # 存储选择
 //!
-//! * `world_id` is stored as its 16 raw bytes (`BLOB`), not as 32 characters of hex. It is
-//!   exactly the value that round-trips through [`SaveMeta`], it is half the size of the
-//!   text form, and `CHECK (length(world_id) = 16)` makes a truncated key unrepresentable.
-//!   Hex is produced only for display and for the on-disk directory name, which stays
-//!   human readable.
-//! * `snapshot_path` is stored **relative to `snapshot_root`** (forward slashes, no drive
-//!   letter, no leading separator). An absolute path embeds a machine and a user profile, so
-//!   a save that must survive being moved to another machine must not store one.
-//!   [`SqliteSaveSink::resolve`] refuses any path that tries to leave the root.
-//! * The snapshot path is content addressed
-//!   (`<world_id hex>/<blake3(payload)>.wcsnap`, relative to the snapshot root), so writing
-//!   the same bytes twice is idempotent and retrying after a crash cannot corrupt a good
-//!   file. The world directory keeps two worlds served by one index from ever sharing a file,
-//!   so a later per-world cleanup cannot delete bytes another world still points at. See
-//!   [`SqliteSaveSink::open`] for how this maps onto the `<world_dir>/snapshots/` layout of
-//!   `docs/05-domain-runtime-contracts.md` §9.1.
+//! * `world_id` 存为 16 个原始字节（`BLOB`），而非 32 个十六进制字符。它
+//!   正是通过 [`SaveMeta`] 往返的值，尺寸只有文本形式的一半，
+//!   而 `CHECK (length(world_id) = 16)` 让截断的键无法表示。
+//!   十六进制只在显示和磁盘目录名处生成，后者保持
+//!   人类可读。
+//! * `snapshot_path` 存为**相对于 `snapshot_root`** 的路径（正斜杠、无盘符、
+//!   无前导分隔符）。绝对路径嵌入了机器和用户配置，因此
+//!   必须能跨机器移动的存档绝不能存储绝对路径。
+//!   [`SqliteSaveSink::resolve`] 拒绝任何试图越出根目录的路径。
+//! * 快照路径按内容寻址
+//!   （`<world_id hex>/<blake3(payload)>.wcsnap`，相对于快照根），因此写入
+//!   相同字节两次是幂等的，崩溃后重试不会损坏好文件。
+//!   世界目录确保由同一索引服务的两个世界永不共享文件，
+//!   因此后续按世界清理不会删除另一个世界仍指向的字节。关于这如何映射到
+//!   `docs/05-domain-runtime-contracts.md` §9.1 的 `<world_dir>/snapshots/` 布局，见
+//!   [`SqliteSaveSink::open`]。
 //!
-//! # Generation and retention
+//! # 代次与保留
 //!
-//! [`SaveSink::commit_pointer`] assigns `generation = max(generation) + 1` for the world
-//! inside the same transaction that inserts the row; a [`SaveMeta::generation`] of `0` means
-//! "assign one", and any other value must already be the next generation or the commit is
-//! refused as stale instead of silently branching the save history. The previous generation
-//! is always retained: only the newest [`RETAINED_GENERATIONS`] rows survive a commit, and
-//! the older *files* are left to the separate cleanup step so the pointer commit never has to
-//! delete bytes it may still be asked to describe. Three is one more than the
-//! [`MINIMUM_RETAINED_GENERATIONS`](crate::saves::MINIMUM_RETAINED_GENERATIONS) floor the port
-//! requires, so the fallback generation is never the one a cleanup comparison is about to take
-//! away.
+//! [`SaveSink::commit_pointer`] 在插入行的同一事务中为该世界分配
+//! 下一个代次；[`SaveMeta::generation`] 为 `0` 表示“自动分配一个”，
+//! 而任何其他值必须已经是下一个代次，否则提交会以过期为由被拒绝，
+//! 而不是静默地分叉出另一条存档历史。上一代始终保留：一次提交后只有
+//! 最新的 [`RETAINED_GENERATIONS`] 行存活，更早的*文件*留给单独的清理步骤，
+//! 因此指针提交永远不必删除它可能仍被要求描述的那些字节。三就是
+//! 端口要求的 [`MINIMUM_RETAINED_GENERATIONS`](crate::saves::MINIMUM_RETAINED_GENERATIONS)
+//! 下限再加一，因此兜底的那一代永远不会恰好是某次清理比较即将拿走的那一代。
 //!
-//! # Durability, and what this sink actually does
+//! # 持久化，以及本 sink 实际做了什么
 //!
-//! SQLite runs with `journal_mode=WAL`, `synchronous=NORMAL`, `busy_timeout=5000`,
-//! `foreign_keys=ON`, `page_size=8192` and `mmap_size=256 MiB`, as `docs/10` §8 requires. The
-//! pointer commit is escalated to `synchronous=FULL` for the duration of its transaction and
-//! restored afterwards, so the update that makes a save "current" is durable before success
-//! is reported. The bytes are already on disk before the pointer is written, so the only
-//! window a crash can expose is "file exists, no row points at it": the previous generation
-//! still reads back.
+//! SQLite 以 `journal_mode=WAL`、`synchronous=NORMAL`、`busy_timeout=5000`、
+//! `foreign_keys=ON`、`page_size=8192` 和 `mmap_size=256 MiB` 运行，符合 `docs/10` §8 要求。
+//! 指针提交在其事务期间提升为 `synchronous=FULL`，之后恢复，
+//! 因此让存档变为“当前”的更新在报告成功前已持久化。
+//! 字节在写指针前已在磁盘上，因此崩溃唯一可能暴露的窗口是“文件存在，无行指向它”：
+//! 上一代仍可读回。
 //!
-//! That summary used to be the whole story. Verified against the code, it splits into three
-//! steps, and only the first two are unconditional:
+//! 这段概述曾被认为是全部。对照代码核实后，它分成三步，
+//! 只有前两步是无条件的：
 //!
-//! * **File contents** — `crate::snapshot::write_snapshot` creates a temporary sibling, writes
-//!   it, `flush`es it, calls `sync_all` on it, re-reads it to verify the header and payload
-//!   hash, renames it over the target, and verifies the target again. So the payload bytes are
-//!   on stable storage before [`SaveSink::write_snapshot`] returns; this sink adds **no**
-//!   second flush of the file.
-//! * **The rename's directory entry** — a rename is only durable once the containing directory
-//!   is fsynced on platforms that need it. `sync_parent_dir` does that after the container
-//!   write on unix; the Windows deviation is described below.
-//! * **The pointer row** — committed inside one `BEGIN IMMEDIATE` transaction with
-//!   `synchronous=FULL`, so a crash either leaves the previous row current or the new one.
+//! * **文件内容**——`crate::snapshot::write_snapshot` 创建临时同级文件，写入、
+//!   `flush`、`sync_all`，重新读取以校验头和载荷哈希，重命名覆盖目标，再校验目标。
+//!   因此载荷字节在 [`SaveSink::write_snapshot`] 返回前已位于稳定存储；
+//!   本 sink **不**再对文件做第二次 flush。
 //!
-//! Before the pointer row is written, the sink also *re-reads the snapshot and checks it
-//! against the [`SaveMeta`]* (see `verify_pointer_bytes`): the file must exist, its payload
-//! length must equal `meta.snapshot.payload_len`, and its payload must hash to
-//! `meta.snapshot.payload_hash`. A meta that does not describe the bytes on disk is refused
-//! with [`SaveError::PointerWithoutBytes`] before the transaction starts, so a bad pointer
-//! neither commits nor consumes a generation. Because the check reads the filesystem and is
-//! not a lock, it proves the bytes were there at the instant of the check, not that nothing
-//! deletes them afterwards; nothing in this sink deletes committed bytes (cleanup is a
-//! separate step), so the residual window belongs to cleanup bugs, not to the save path.
+//! * **重命名的目录项**——在需要它的平台上，只有目录被 fsync 后重命名才持久。
+//!   在 unix 上 `sync_parent_dir` 在容器写入后做这件事；Windows 偏差见下文。
 //!
-//! # The Windows deviation, stated plainly
+//! * **指针行**——在 `synchronous=FULL` 的单个 `BEGIN IMMEDIATE` 事务内提交，
+//!   因此崩溃要么留下旧行为当前，要么留下新行为当前。
 //!
-//! `std::fs::rename` on Windows is `MoveFileExW(MOVEFILE_REPLACE_EXISTING)` and `std` exposes
-//! no way to flush the directory entry: `FlushFileBuffers` on a directory handle needs
-//! `FILE_FLAG_BACKUP_SEMANTICS` and `unsafe`, and this crate is `#![forbid(unsafe_code)]`.
-//! `sync_parent_dir` is therefore a no-op there while it fsyncs the directory on unix. What
-//! remains is a narrow but real gap: a power loss can, in principle, lose the rename's
-//! directory entry *after* the pointer row was committed with `synchronous=FULL`, leaving an
-//! index row that names a file which is no longer there — exactly the "pointer without bytes"
-//! state the port's ordering is supposed to make impossible. It is reported here rather than
-//! papered over because it is the one place where this sink is weaker than the trait text it
-//! implements; the mitigation that exists is retention (the previous generation is still
-//! committed and still loadable, and it precedes the lost one), not a guarantee about the
-//! newest save.
+//! 在写指针行之前，sink 还会*重新读取快照并按 [`SaveMeta`] 校验*（见 `verify_pointer_bytes`）：
+//! 文件必须存在，其载荷长度必须等于 `meta.snapshot.payload_len`，
+//! 其载荷必须哈希为 `meta.snapshot.payload_hash`。
+//! 不描述磁盘字节的 meta 会在事务开始前以 [`SaveError::PointerWithoutBytes`] 拒绝，
+//! 因此坏指针既不提交也不消耗代次。
+//! 因为该检查读取文件系统且不是锁，它证明字节在检查瞬间存在，而非之后无人删除；
+//! 本 sink 中没有任何东西删除已提交字节（清理是单独步骤），
+//! 因此残余窗口属于清理缺陷，而非保存路径。
+//!
+//! # 明确说明 Windows 偏差
+//!
+//! Windows 上的 `std::fs::rename` 是 `MoveFileExW(MOVEFILE_REPLACE_EXISTING)`，而 `std` 没有
+//! 刷新目录项的途径：对目录句柄做 `FlushFileBuffers` 需要 `FILE_FLAG_BACKUP_SEMANTICS` 和
+//! `unsafe`，而本 crate 是 `#![forbid(unsafe_code)]`。
+//! 因此 `sync_parent_dir` 在那里是空操作，而在 unix 上 fsync 目录。剩下的是一个狭窄但真实的缺口：
+//! 断电原则上可能在指针行以 `synchronous=FULL` 提交**之后**丢失重命名的目录项，
+//! 留下指向已不存在文件的索引行——正是端口顺序本应使之不可能的“有指针无字节”状态。
+//! 这里如实报告而非粉饰，因为这是本 sink 弱于其所实现 trait 文本的唯一点；
+//! 已有的缓解是保留（上一代仍提交且仍可加载，且它先于丢失的那一代），
+//! 而不是对最新存档的保证。
 
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -105,28 +98,28 @@ use world_domain::{Revision, SchemaVersion, Tick, WorldId};
 use crate::error::SnapshotError;
 use crate::saves::{SaveError, SaveMeta, SaveSink, SnapshotRef};
 
-/// Version recorded in `schema_migrations` for the layout below.
+/// 为下文的布局记录在 `schema_migrations` 中的版本号。
 pub const INDEX_SCHEMA_VERSION: u32 = 1;
 
-/// How many generations a world keeps after a commit. The newest generation is the current
-/// save, the one before it is the fallback a crash between the two commit steps must find, and
-/// the third gives the cleanup step something to compare against without racing a writer.
+/// 一次提交后一个世界保留多少代。最新的一代是当前存档，
+/// 前一代是两步提交之间发生崩溃时必须能找回的兜底，第三代则
+/// 让清理步骤有可比较的参照，而不必与写入者抢跑。
 ///
-/// This is the concrete answer to the port's
-/// [`MINIMUM_RETAINED_GENERATIONS`](crate::saves::MINIMUM_RETAINED_GENERATIONS) floor of two:
-/// a sink must keep at least two, and this one keeps three.
+/// 这是对端口要求的
+/// [`MINIMUM_RETAINED_GENERATIONS`](crate::saves::MINIMUM_RETAINED_GENERATIONS) 下限（为二）
+/// 的具体回答：sink 至少保留两代，而本实现保留三代。
 pub const RETAINED_GENERATIONS: usize = 3;
 
-/// Compile-time proof that the concrete policy meets the port's floor: if someone lowers
-/// [`RETAINED_GENERATIONS`] below the minimum, the crate stops compiling instead of quietly
-/// violating the `SaveSink` contract.
+/// 编译期证明具体策略满足端口下限：若有人把 [`RETAINED_GENERATIONS`]
+/// 降到最低值以下，本 crate 会编译失败，而不是悄悄违反
+/// `SaveSink` 契约。
 const _: () = assert!(RETAINED_GENERATIONS >= crate::saves::MINIMUM_RETAINED_GENERATIONS);
 
-/// The save index layout. `docs/05-domain-runtime-contracts.md` §9.3 names both tables.
+/// 保存索引的布局。`docs/05-domain-runtime-contracts.md` §9.3 命名了这两张表。
 ///
-/// `checksum` in `schema_migrations` is `blake3` over this exact text, so an index created by
-/// a build with a different layout is detected at open time instead of failing later as a
-/// confusing decode error.
+/// `schema_migrations` 中的 `checksum` 是对这段确切文本计算的 `blake3`，因此由布局不同的
+/// 构建所创建的索引会在打开时被检测出来，而不是稍后以令人困惑的
+/// 解码错误失败。
 const SCHEMA_DDL: &str = "CREATE TABLE IF NOT EXISTS saves (
     world_id       BLOB    NOT NULL CHECK (length(world_id) = 16),
     generation     INTEGER NOT NULL CHECK (generation >= 1),
@@ -146,15 +139,15 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 );
 ";
 
-/// Column order every row reader below relies on.
+/// 下文每个行读取器都依赖的列顺序。
 const META_COLUMNS: &str = "world_id, generation, tick, revision, schema_version, snapshot_path, payload_hash, payload_len";
 
-/// A [`SaveSink`] whose index is a SQLite database and whose bytes are snapshot files.
+/// 一个 [`SaveSink`]：索引是 SQLite 数据库，字节是快照文件。
 ///
-/// The sink is a thin wrapper: it never encodes a payload (the caller hands over bytes) and
-/// never interprets one. It exists to make the two-step save protocol of `docs/04` `S1`
-/// survivable, which means byte writes go through the container writer and pointer writes go
-/// through exactly one transaction.
+/// 该 sink 是一个薄封装：它从不编码载荷（调用方直接给出字节），
+/// 也从不解释载荷。它的存在是为了让 `docs/04` `S1` 的两步保存协议
+/// 可存活，这意味着字节写入走容器写入器，而指针写入走
+/// 恰好一个事务。
 pub struct SqliteSaveSink {
     conn: Connection,
     snapshot_root: PathBuf,
@@ -170,24 +163,24 @@ impl std::fmt::Debug for SqliteSaveSink {
 }
 
 impl SqliteSaveSink {
-    /// Opens (or creates) the save index at `db_path` and makes sure `snapshot_root` exists.
+    /// 在 `db_path` 处打开（或创建）保存索引，并确保 `snapshot_root` 存在。
     ///
-    /// Both paths are created when missing: the database file and its parent directory, and
-    /// the snapshot root. Existing databases are reopened and their schema version checked.
+    /// 两个路径缺失时都会被创建：数据库文件及其父目录，以及
+    /// 快照根。已有的数据库会被重新打开并检查其 schema 版本。
     ///
-    /// `snapshot_root` is the directory that directly holds snapshot files, one
-    /// `<world_id hex>/` subdirectory per world. `docs/05-domain-runtime-contracts.md` §9.1
-    /// lays a world out as `<world_dir>/world.sqlite` plus `<world_dir>/snapshots/<blake3>.wcsnap`,
-    /// so a runtime opening that layout passes `<world_dir>/snapshots` here; the world
-    /// subdirectory is the only addition, and it exists because one index may hold several
-    /// worlds. Recorded snapshot paths are relative to this root, never absolute, so the whole
-    /// world directory stays movable between machines and user profiles.
+    /// `snapshot_root` 是直接存放快照文件的目录，每个世界一个
+    /// `<world_id hex>/` 子目录。`docs/05-domain-runtime-contracts.md` §9.1
+    /// 把一个世界布置为 `<world_dir>/world.sqlite` 加上 `<world_dir>/snapshots/<blake3>.wcsnap`，
+    /// 因此按该布局打开的运行时会在此处传入 `<world_dir>/snapshots`；世界
+    /// 子目录是唯一的额外一层，它的存在是因为一个索引可能容纳多个
+    /// 世界。记录的 snapshot 路径相对于此根，而非绝对路径，因此整个
+    /// 世界目录可在机器和用户配置之间移动。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`SaveError::Index`] when the database is unusable, cannot switch to WAL, or was written
-    /// by a build with a different index schema; [`SaveError::Io`] when a directory cannot be
-    /// created.
+    /// 当数据库不可用、无法切换到 WAL，或由索引 schema 不同的构建所写入时，
+    /// 返回 [`SaveError::Index`]；当某个目录无法创建时，
+    /// 返回 [`SaveError::Io`]。
     pub fn open(db_path: &Path, snapshot_root: &Path) -> Result<Self, SaveError> {
         ensure_dir(snapshot_root)?;
         if let Some(parent) = db_path.parent()
@@ -209,39 +202,39 @@ impl SqliteSaveSink {
         })
     }
 
-    /// Points the sink at an explicit narrative-archive file.
+    /// 让 sink 指向显式的叙事存档文件。
     ///
-    /// [`Self::open`] defaults to `<snapshot_root>/../narrative-archive.bin`, which is what
-    /// [`crate::WorldPaths::archive`] returns for the standard world layout. A caller that
-    /// opened the index against a non-standard directory passes the archive path explicitly so
-    /// the file still lands beside the world it describes.
+    /// [`Self::open`] 默认使用 `<snapshot_root>/../narrative-archive.bin`，
+    /// 这正是 [`crate::WorldPaths::archive`] 对标准世界布局返回的路径。若调用方
+    /// 是在非标准目录上打开索引，则显式传入存档路径，
+    /// 好让该文件仍落在它所描述的世界旁边。
     #[must_use]
     pub fn with_archive_path(mut self, path: impl Into<PathBuf>) -> Self {
         self.archive_path = path.into();
         self
     }
 
-    /// The narrative-archive file this sink appends to.
+    /// 本 sink 追加写入的叙事存档文件。
     #[must_use]
     pub fn archive_path(&self) -> &Path {
         &self.archive_path
     }
 
-    /// The directory snapshot paths recorded in the index are relative to.
+    /// 索引中记录的 snapshot 路径所相对的目录。
     #[must_use]
     pub fn snapshot_root(&self) -> &Path {
         &self.snapshot_root
     }
 
-    /// Resolves an index-relative snapshot path against the snapshot root.
+    /// 把一个索引相对的 snapshot 路径解析到快照根之下。
     ///
-    /// The index only ever stores paths below the root; anything else (absolute paths,
-    /// `..` escapes, drive prefixes) is reported as a corrupt index rather than resolved,
-    /// because following it would read outside the world directory.
+    /// 索引只存储根以下的路径；其他任何形式（绝对路径、
+    /// `..` 逃逸、盘符前缀）都会被报告为损坏的索引，而不是被解析，
+    /// 因为跟随后会读到世界目录之外。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`SaveError::Index`] when `relative` is not a plain relative path inside the root.
+    /// 当 `relative` 不是根目录内的普通相对路径时，返回 [`SaveError::Index`]。
     pub fn resolve(&self, relative: &str) -> Result<PathBuf, SaveError> {
         resolve_relative(&self.snapshot_root, relative)
     }
@@ -330,11 +323,11 @@ impl SaveSink for SqliteSaveSink {
             crate::DEFAULT_CODEC,
         )
         .map_err(snapshot_error)?;
-        // The container writer has fsynced the file itself; what is still in a write-back cache
-        // is the directory entry the rename created, so make that durable where the platform
-        // needs it (a documented no-op on Windows, see the module documentation).
+        // 容器写入器已自行 fsync 了文件；仍留在写回缓存里的
+        // 是重命名所创建的目录项，因此在平台需要的地方让它持久
+        // （在 Windows 上是已有文档说明的空操作，见模块文档）。
         sync_parent_dir(&path)?;
-        // The path address and the container header must agree on what these bytes are.
+        // 路径地址与容器头必须对这些字节是什么达成一致。
         debug_assert_eq!(commit.content_hash, *payload_hash.as_bytes());
         Ok(SnapshotRef {
             path: relative,
@@ -345,23 +338,23 @@ impl SaveSink for SqliteSaveSink {
     }
 
     fn commit_pointer(&mut self, meta: &SaveMeta) -> Result<(), SaveError> {
-        // Enforce the ordering the port documents: a pointer may only be recorded for bytes
-        // that exist and match it. This runs *before* the transaction so a refusal cannot
-        // commit a row or burn a generation.
+        // 强制端口所记录的顺序：只有当字节存在且与指针匹配时，才能记录该指针。
+        // 这一步在事务*之前*运行，因此拒绝时不可能提交一行
+        // 或消耗掉一个代次。
         self.verify_pointer_bytes(meta)?;
-        // `docs/10` §8: NORMAL while streaming writes, FULL for the pointer commit, so the
-        // index update that makes a save current is on disk before success is reported.
+        // `docs/10` §8：流式写入时用 NORMAL，指针提交时用 FULL，这样让存档
+        // 变为当前的索引更新会在报告成功前落盘。
         self.set_synchronous(Synchronous::Full)?;
         let outcome = self.commit_pointer_transaction(meta);
-        // Restore the connection default even when the commit failed: leaving FULL on would
-        // silently slow every later write for the rest of the process.
+        // 即使提交失败也要恢复连接的默认值：保持 FULL 会
+        // 在本进程余下的时间里悄悄拖慢之后的每次写入。
         let restored = self.set_synchronous(Synchronous::Normal);
         match (outcome, restored) {
             (Err(error), _) => Err(error),
-            // The row committed, but the pragma restore failed: the save *is* durable and the
-            // caller is told it failed. This is the unknown-outcome case the module
-            // documentation of `saves` explains; it is why a caller must re-read the index
-            // instead of assuming a failed commit did not land.
+            // 行已提交，但 pragma 恢复失败：存档*确实*已持久，却告诉
+            // 调用方它失败了。这就是 `saves` 模块文档所解释的未知结果
+            // 情形；也正因如此，调用方必须重新读取索引，
+            // 而不能假设失败的提交没有落地。
             (Ok(()), Err(error)) => Err(error),
             (Ok(()), Ok(())) => Ok(()),
         }
@@ -410,27 +403,27 @@ impl SaveSink for SqliteSaveSink {
 }
 
 impl SqliteSaveSink {
-    /// Proves that the bytes a [`SaveMeta`] points at exist and are the bytes it describes.
+    /// 证明某个 [`SaveMeta`] 所指向的字节存在，且正是它所描述的字节。
     ///
-    /// [`SaveSink::commit_pointer`] takes a caller-built meta, so this is where the port's
-    /// ordering invariant becomes real. Three refusals are reported as
-    /// [`SaveError::PointerWithoutBytes`]:
+    /// [`SaveSink::commit_pointer`] 接收由调用方构建的 meta，因此端口的
+    /// 顺序不变量在这里才真正落实。三种拒绝情形都会报为
+    /// [`SaveError::PointerWithoutBytes`]：
     ///
-    /// * the snapshot file does not exist;
-    /// * its payload length is not `meta.snapshot.payload_len`;
-    /// * its payload does not hash to `meta.snapshot.payload_hash`.
+    /// * 快照文件不存在；
+    /// * 其载荷长度不等于 `meta.snapshot.payload_len`；
+    /// * 其载荷的哈希不等于 `meta.snapshot.payload_hash`。
     ///
-    /// The same variant also covers a file that cannot be read back as a container at all (bad
-    /// magic, a header that lies about its length, an unsupported schema): the pointer does
-    /// not describe readable bytes, whatever the reason. A failure the OS classifies as
-    /// retryable (a sharing violation, an interrupted read) is reported as
-    /// [`SaveError::Transient`] instead — "could not look" is not the same verdict as "looked,
-    /// and the bytes are not there".
+    /// 同一个变体也涵盖完全无法作为容器读回的文件（magic 错误、
+    /// 头里谎报长度、schema 不受支持）：无论原因如何，该指针
+    /// 都不描述可读的字节。操作系统归类为可重试的失败
+    /// （共享冲突、被中断的读取）则报为
+    /// [`SaveError::Transient`]——“无法查看”与“看过了，
+    /// 而字节不在那里”不是同一个结论。
     ///
-    /// Matching is by content rather than provenance: a [`SnapshotRef`] carries no token, so a
-    /// meta assembled by hand from the real file (same path, length and hash) is accepted, and
-    /// a meta from [`SaveSink::write_snapshot`] whose file was replaced or truncated is
-    /// refused.
+    /// 匹配以内容为准而非以来源为准：一个 [`SnapshotRef`] 不携带令牌，因此
+    /// 由真实文件手工拼出（相同路径、长度和哈希）的 meta 会被接受，
+    /// 而来自 [`SaveSink::write_snapshot`]、但文件已被替换或截断的 meta 会被
+    /// 拒绝。
     fn verify_pointer_bytes(&self, meta: &SaveMeta) -> Result<(), SaveError> {
         let path = self.resolve(&meta.snapshot.path)?;
         let file_len = match fs::metadata(&path) {
@@ -459,8 +452,8 @@ impl SqliteSaveSink {
 
         let snapshot = match crate::snapshot::read_snapshot(&path) {
             Ok(snapshot) => snapshot,
-            // "Could not look" is a different verdict from "looked, and the bytes are wrong":
-            // an OS failure says nothing about whether the pointer matches.
+            // “无法查看”与“看过了，而字节不对”是两种不同的结论：
+            // 操作系统失败并不能说明指针是否匹配。
             Err(SnapshotError::Io(failure)) => {
                 let reason = failure.to_string();
                 if failure.is_retryable() {
@@ -522,12 +515,12 @@ impl SqliteSaveSink {
         Ok(())
     }
 
-    /// The single transaction behind [`SaveSink::commit_pointer`].
+    /// [`SaveSink::commit_pointer`] 背后的那一个事务。
     ///
-    /// `BEGIN IMMEDIATE` takes the write lock before the generation is read, so two writers
-    /// cannot both observe `max(generation)` and then insert the same next generation. Any
-    /// error below (including the insert itself) rolls the whole transaction back and leaves
-    /// the previous generation exactly as it was.
+    /// `BEGIN IMMEDIATE` 在读取代次之前就取得写锁，因此两个写入者
+    /// 不可能都观察到 `max(generation)` 然后插入同一个下一代次。下文任何
+    /// 错误（包括插入本身）都会回滚整个事务，并让
+    /// 上一代保持原样。
     fn commit_pointer_transaction(&mut self, meta: &SaveMeta) -> Result<(), SaveError> {
         let world_id = meta.world_id;
         let world_key: &[u8] = world_id.as_bytes().as_slice();
@@ -583,7 +576,7 @@ impl SqliteSaveSink {
             )
             .map_err(index_error)?;
 
-        // Keep the newest `RETAINED_GENERATIONS` rows: this commit plus the two before it.
+        // 保留最新的 `RETAINED_GENERATIONS` 行：本次提交加上它之前的两次。
         let keep_from = next.saturating_sub(RETAINED_GENERATIONS as i64 - 1);
         transaction
             .execute(
@@ -596,7 +589,7 @@ impl SqliteSaveSink {
     }
 }
 
-/// Which SQLite synchronous level a connection is asked to use.
+/// 要求连接使用哪个 SQLite synchronous 级别。
 #[derive(Clone, Copy)]
 enum Synchronous {
     Normal,
@@ -612,11 +605,11 @@ impl Synchronous {
     }
 }
 
-/// Applies the pragmas `docs/10` §8 requires for the save index.
+/// 应用 `docs/10` §8 对保存索引要求的 pragmas。
 fn configure(conn: &Connection) -> Result<(), SaveError> {
-    // The page size is fixed once the first page exists, and setting it on a reopened
-    // database in WAL mode is an error rather than a no-op, so it is only worth setting on a
-    // brand-new file (`page_count = 0`). Every index this build creates starts at 8192.
+    // 首页一旦存在，页大小就固定了，而在 WAL 模式下对已重新打开的
+    // 数据库设置它会报错而非无操作，因此只有在全新的文件上（`page_count = 0`）
+    // 才值得设置。本构建创建的每个索引都从 8192 开始。
     let page_count: i64 = conn
         .query_row("PRAGMA page_count", [], |row| row.get(0))
         .map_err(index_error)?;
@@ -625,8 +618,8 @@ fn configure(conn: &Connection) -> Result<(), SaveError> {
             .map_err(index_error)?;
     }
 
-    // WAL is what lets a reader keep the previous pointer while a commit is in flight, and
-    // it is what makes the single-transaction pointer commit atomic against readers.
+    // 正是 WAL 让读取者在提交进行中仍能保留上一个指针，
+    // 也正因如此，单事务的指针提交对读取者而言是原子的。
     let journal_mode: String = conn
         .query_row("PRAGMA journal_mode = WAL", [], |row| row.get(0))
         .map_err(index_error)?;
@@ -647,7 +640,7 @@ fn configure(conn: &Connection) -> Result<(), SaveError> {
     .map_err(index_error)
 }
 
-/// Creates the tables and checks the recorded index schema version/checksum.
+/// 创建表，并检查所记录的索引 schema 版本/校验和。
 fn apply_schema(conn: &Connection) -> Result<(), SaveError> {
     let transaction = conn.unchecked_transaction().map_err(index_error)?;
     transaction.execute_batch(SCHEMA_DDL).map_err(index_error)?;
@@ -700,14 +693,14 @@ fn apply_schema(conn: &Connection) -> Result<(), SaveError> {
     transaction.commit().map_err(index_error)
 }
 
-/// `blake3` of the DDL text, recorded in `schema_migrations`.
+/// DDL 文本的 `blake3`，记录在 `schema_migrations` 中。
 fn schema_checksum() -> String {
     blake3::hash(SCHEMA_DDL.as_bytes()).to_hex().to_string()
 }
 
-/// The content-addressed, root-relative path a payload is written to.
+/// 载荷写入所用的、按内容寻址且相对于根的路径。
 ///
-/// Two components: the world directory (hex, human readable) and the `blake3` of the payload.
+/// 两个组成部分：世界目录（十六进制、人类可读）和载荷的 `blake3`。
 fn snapshot_relative_path(world_id: WorldId, payload_hash: &[u8; 32]) -> String {
     format!(
         "{}/{}.wcsnap",
@@ -716,7 +709,7 @@ fn snapshot_relative_path(world_id: WorldId, payload_hash: &[u8; 32]) -> String 
     )
 }
 
-/// Joins `relative` below `root`, refusing anything that could resolve outside it.
+/// 把 `relative` 拼接到 `root` 之下，拒绝任何可能解析到其外部的路径。
 fn resolve_relative(root: &Path, relative: &str) -> Result<PathBuf, SaveError> {
     let mut depth = 0_usize;
     for component in Path::new(relative).components() {
@@ -739,7 +732,7 @@ fn resolve_relative(root: &Path, relative: &str) -> Result<PathBuf, SaveError> {
     Ok(root.join(relative))
 }
 
-/// Rebuilds a [`SaveMeta`] from one row in the order of [`META_COLUMNS`].
+/// 按 [`META_COLUMNS`] 的顺序从一行重建一个 [`SaveMeta`]。
 fn row_to_meta(row: &rusqlite::Row<'_>) -> Result<SaveMeta, SaveError> {
     let world_bytes: Vec<u8> = row.get(0).map_err(index_error)?;
     let world_id = world_id_from_bytes(&world_bytes)?;
@@ -802,13 +795,13 @@ fn ensure_dir(path: &Path) -> Result<(), SaveError> {
     fs::create_dir_all(path).map_err(|error| classified_io("create directory", path, error))
 }
 
-/// Makes the rename that installed `path` durable where the platform needs it.
+/// 在平台需要的地方，让安装 `path` 的那次重命名变为持久。
 ///
-/// The container writer has already `flush`ed and `sync_all`ed the file; the directory entry a
-/// rename creates is separate metadata that only a directory fsync forces. On Windows `std`
-/// cannot open a directory for that (`FILE_FLAG_BACKUP_SEMANTICS` needs `unsafe`, which this
-/// crate forbids), so the call is a no-op there and the residual risk is stated in the module
-/// documentation.
+/// 容器写入器已对文件执行过 `flush` 和 `sync_all`；重命名所创建的目录项
+/// 是独立的元数据，只有对目录做 fsync 才能强制持久。在 Windows 上 `std`
+/// 无法为此打开目录（`FILE_FLAG_BACKUP_SEMANTICS` 需要 `unsafe`，而本
+/// crate 禁止它），因此该调用在那里是空操作，残余风险见模块
+/// 文档。
 #[cfg(unix)]
 fn sync_parent_dir(path: &Path) -> Result<(), SaveError> {
     let parent = match path.parent() {
@@ -827,8 +820,8 @@ fn sync_parent_dir(_path: &Path) -> Result<(), SaveError> {
     Ok(())
 }
 
-/// Classifies an OS failure through [`crate::IoFailure`] so a lock or a sharing violation is
-/// never reported as a permanent error (and vice versa).
+/// 通过 [`crate::IoFailure`] 对操作系统失败分类，这样锁或共享冲突
+/// 绝不会被报为永久错误（反之亦然）。
 fn classified_io(operation: &'static str, path: &Path, error: std::io::Error) -> SaveError {
     let failure = crate::IoFailure::new(operation, path, error);
     let path = path.display().to_string();
@@ -841,9 +834,9 @@ fn classified_io(operation: &'static str, path: &Path, error: std::io::Error) ->
 }
 
 fn index_error(error: rusqlite::Error) -> SaveError {
-    // A busy or locked database is contention, not corruption: the writer holding the lock can
-    // finish, so the same commit may succeed on a retry. Everything else about the index is a
-    // structural failure a retry will hit again.
+    // 数据库繁忙或被锁是争用，而非损坏：持锁的写入者可以完成，
+    // 因此同一次提交重试时可能成功。索引的其他问题都是
+    // 重试仍会再次遇到的结构性失败。
     let retryable = error.sqlite_error_code().is_some_and(|code| {
         matches!(
             code,
@@ -863,7 +856,7 @@ fn index_error(error: rusqlite::Error) -> SaveError {
     }
 }
 
-/// Maps a container failure onto the port error, preserving which case it was.
+/// 把容器失败映射到端口错误，并保留它属于哪种情形。
 fn snapshot_error(error: SnapshotError) -> SaveError {
     match error {
         SnapshotError::Io(failure) => {
@@ -923,8 +916,8 @@ mod tests {
             root.join("snapshots/ab/file.wcsnap")
         );
 
-        // Absolute, drive-prefixed, parent-relative, current-directory and empty paths all
-        // try to leave the root, and every one of them is an index bug, not a read.
+        // 绝对路径、带盘符路径、父级相对路径、当前目录路径和空路径都
+        // 试图离开根目录，而且每一个都是索引 bug，而不是一次读取。
         for bad in [
             "C:/windows/evil.wcsnap",
             "/absolute/file.wcsnap",
@@ -951,7 +944,7 @@ mod tests {
             "2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a/5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c.wcsnap"
         );
         assert!(!Path::new(&relative).is_absolute());
-        // Same payload, same path: retrying a write after a crash cannot fork the file.
+        // 相同载荷，相同路径：崩溃后重试写入不会分叉出另一个文件。
         assert_eq!(relative, snapshot_relative_path(world, &hash));
     }
 
@@ -994,8 +987,8 @@ mod tests {
 
     #[test]
     fn transient_failures_are_classified_as_retryable_but_structural_ones_are_not() {
-        // A sharing violation or an interrupted read says nothing about whether the bytes are
-        // right, so it must not be reported as a permanent verdict on the snapshot.
+        // 共享冲突或被中断的读取并不能说明字节是否正确，
+        // 因此不能被报为对快照的永久性定论。
         let interrupted = SnapshotError::Io(IoFailure::new(
             "read",
             Path::new("world/snapshots/x.wcsnap"),
@@ -1009,7 +1002,7 @@ mod tests {
             other => panic!("an interrupted read must be retryable, got {other:?}"),
         }
 
-        // The same goes for index contention: a busy writer can finish.
+        // 索引争用同理：繁忙的写入者可以完成。
         let busy = rusqlite::Error::SqliteFailure(
             rusqlite::ffi::Error {
                 code: rusqlite::ErrorCode::DatabaseBusy,
@@ -1022,7 +1015,7 @@ mod tests {
             other => panic!("a busy index must be retryable, got {other:?}"),
         }
 
-        // Corruption of the index itself is not contention: it stays terminal.
+        // 索引自身的损坏不是争用：它保持为终态。
         let structural = super::index_error(rusqlite::Error::InvalidQuery);
         assert!(matches!(structural, SaveError::Index { .. }));
         assert!(!structural.is_retryable());
@@ -1057,8 +1050,8 @@ mod tests {
         let db = root.join("world.sqlite");
         drop(SqliteSaveSink::open(&db, &snapshots).expect("create the index"));
 
-        // A build with a newer layout records a higher version: refuse instead of writing
-        // rows the other build cannot read.
+        // 布局更新的构建会记录更高的版本：拒绝写入，而不是写入
+        // 另一个构建无法读取的行。
         {
             let conn = Connection::open(&db).expect("raw connection");
             conn.execute(
@@ -1073,7 +1066,7 @@ mod tests {
             "a newer index version must be refused, got {error:?}"
         );
 
-        // Same version, different layout text: the checksum catches it.
+        // 版本相同、布局文本不同：校验和能抓住它。
         {
             let conn = Connection::open(&db).expect("raw connection");
             conn.execute(

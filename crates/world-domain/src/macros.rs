@@ -1,17 +1,16 @@
-//! Internal macros for the closed vocabularies.
+//! 封闭词汇表的内部宏。
 //!
-//! Every closed vocabulary in this crate is generated from one declaration so that
-//! the three representations cannot drift apart:
+//! 本 crate 中每个封闭词汇表都由一份声明生成，以保证三种表示不会漂移：
 //!
-//! - the Rust variant (explicit numeric discriminant),
-//! - the stable text name used by human-readable encodings, logs and audits,
-//! - the fixed-width numeric code used by the binary encoding and by id bit layouts.
+//! - Rust 变体（显式数值判别式）；
+//! - 人类可读编码、日志与审计使用的稳定文本名；
+//! - 二进制编码与 id 位布局使用的定宽数字编码。
 
-/// Declare a closed, fieldless vocabulary with a stable `u8` code and a stable name.
+/// 声明一个封闭、无字段的词汇表，带有稳定的 `u8` 编码与稳定名称。
 ///
-/// Generated items: `ALL`, `COUNT`, `code()`, `as_str()`, `from_code()`,
-/// `from_text()`, `Display` and a `Serialize`/`Deserialize` pair that emits the text
-/// name for human-readable formats and the `u8` code for binary formats.
+/// 生成的项包括：`ALL`、`COUNT`、`code()`、`as_str()`、`from_code()`、
+/// `from_text()`、`Display`，以及一对 `Serialize`/`Deserialize`：
+/// 人类可读格式输出文本名，二进制格式输出 `u8` 编码。
 macro_rules! closed_enum {
     (
         $(#[$enum_meta:meta])*
@@ -33,30 +32,30 @@ macro_rules! closed_enum {
         }
 
         impl $name {
-            /// Every variant, in stable code order.
+            /// 所有变体，按稳定的编码顺序排列。
             pub const ALL: &'static [Self] = &[$($name::$variant),+];
 
-            /// Number of variants in this vocabulary.
+            /// 该词汇表中的变体数量。
             pub const COUNT: usize = [$($name::$variant),+].len();
 
-            /// The stable numeric code used by the binary encoding.
+            /// 二进制编码使用的稳定数字编码。
             ///
-            /// Codes are part of the frozen wire format: never renumber an existing
-            /// variant, append new variants with the next unused code.
+            /// 编码属于冻结的线格式：绝不要给已有变体重新编号，
+            /// 新变体应使用下一个未用编码追加。
             pub const fn code(self) -> u8 {
                 self as u8
             }
 
-            /// The stable text name used by human-readable encodings and logs.
+            /// 人类可读编码与日志使用的稳定文本名。
             pub const fn as_str(self) -> &'static str {
                 match self {
                     $($name::$variant => $text,)+
                 }
             }
 
-            /// Decode a numeric code. Unknown codes are rejected rather than guessed.
+            /// 解码数字编码。未知编码一律拒绝，绝不猜测。
             ///
-            /// This is the unknown-tag rejection path for binary payloads.
+            /// 这是二进制载荷中未知标签的拒绝路径。
             pub fn from_code(code: u8) -> Option<Self> {
                 $(if code == $code {
                     return Some($name::$variant);
@@ -64,9 +63,9 @@ macro_rules! closed_enum {
                 None
             }
 
-            /// Decode a stable text name. Unknown names are rejected.
+            /// 解码稳定文本名。未知名称一律拒绝。
             ///
-            /// This is the unknown-tag rejection path for human-readable payloads.
+            /// 这是人类可读载荷中未知标签的拒绝路径。
             pub fn from_text(text: &str) -> Option<Self> {
                 $(if text == $text {
                     return Some($name::$variant);
@@ -120,10 +119,10 @@ macro_rules! closed_enum {
     };
 }
 
-/// Declare a `u32`-backed version newtype.
+/// 声明一个以 `u32` 为底的版本 newtype。
 ///
-/// Distinct newtypes keep unrelated version numbers from being passed to the wrong
-/// call site (`docs/05-domain-runtime-contracts.md` §2.2).
+/// 不同的 newtype 可防止无关的版本号被传到错误的调用点
+/// （`docs/05-domain-runtime-contracts.md` §2.2）。
 macro_rules! u32_version {
     (
         $(#[$meta:meta])*
@@ -138,20 +137,20 @@ macro_rules! u32_version {
         pub struct $name(u32);
 
         impl $name {
-            /// The zero version.
+            /// 零版本。
             pub const ZERO: Self = Self(0);
 
-            /// Wrap a raw version number.
+            /// 包装一个原始版本号。
             pub const fn new(value: u32) -> Self {
                 Self(value)
             }
 
-            /// The raw version number.
+            /// 原始版本号。
             pub const fn get(self) -> u32 {
                 self.0
             }
 
-            /// The next version number, or `None` at `u32::MAX`.
+            /// 下一个版本号；在 `u32::MAX` 处为 `None`。
             pub const fn checked_next(self) -> Option<Self> {
                 match self.0.checked_add(1) {
                     Some(next) => Some(Self(next)),
@@ -168,7 +167,7 @@ macro_rules! u32_version {
     };
 }
 
-/// Declare a signed integer unit newtype with checked arithmetic.
+/// 声明一个带检查算术的有符号整数单位 newtype。
 macro_rules! signed_unit {
     (
         $(#[$meta:meta])*
@@ -183,25 +182,24 @@ macro_rules! signed_unit {
         pub struct $name($inner);
 
         impl $name {
-            /// The zero value of this unit.
+            /// 该单位的零值。
             pub const ZERO: Self = Self(0);
 
-            /// Wrap a raw integer value.
+            /// 包装一个原始整数值。
             ///
-            /// No range check is applied; domain systems enforce their own invariants
-            /// (for example non-negative ledgers). Floats never use this path: they go
-            /// through the `quantize_*` helpers, which apply the crate-wide rounding
-            /// rule and reject non-finite input.
+            /// 此处不做范围检查；领域系统各自强制自己的不变量（例如账目非负）。
+            /// 浮点数绝不走这条路径：它们经过 `quantize_*` 辅助函数，
+            /// 后者应用全 crate 统一的舍入规则并拒绝非有限输入。
             pub const fn new(value: $inner) -> Self {
                 Self(value)
             }
 
-            /// The raw integer value, expressed in this unit.
+            /// 以该单位表示的原始整数值。
             pub const fn get(self) -> $inner {
                 self.0
             }
 
-            /// Checked addition. Returns `None` on overflow; never wraps.
+            /// 检查加法。溢出时返回 `None`；绝不回绕。
             pub const fn checked_add(self, other: Self) -> Option<Self> {
                 match self.0.checked_add(other.0) {
                     Some(sum) => Some(Self(sum)),
@@ -209,7 +207,7 @@ macro_rules! signed_unit {
                 }
             }
 
-            /// Checked subtraction. Returns `None` on underflow; never wraps.
+            /// 检查减法。下溢时返回 `None`；绝不回绕。
             pub const fn checked_sub(self, other: Self) -> Option<Self> {
                 match self.0.checked_sub(other.0) {
                     Some(difference) => Some(Self(difference)),
@@ -217,11 +215,10 @@ macro_rules! signed_unit {
                 }
             }
 
-            /// Checked multiplication by a scalar factor of the same integer type.
+            /// 与同整数类型的标量因子做检查乘法。
             ///
-            /// Multiplying two *quantities* is meaningless (money times money has no
-            /// unit); the factor is deliberately the bare integer. Returns `None` on
-            /// overflow; never wraps.
+            /// 两个*量*相乘没有意义（钱乘钱没有单位），因此因子刻意采用裸整数。
+            /// 溢出时返回 `None`；绝不回绕。
             pub const fn checked_mul(self, factor: $inner) -> Option<Self> {
                 match self.0.checked_mul(factor) {
                     Some(product) => Some(Self(product)),
@@ -229,7 +226,7 @@ macro_rules! signed_unit {
                 }
             }
 
-            /// Checked negation. Returns `None` for the minimum value.
+            /// 检查取负。对最小值返回 `None`。
             pub const fn checked_neg(self) -> Option<Self> {
                 match self.0.checked_neg() {
                     Some(negated) => Some(Self(negated)),
@@ -240,11 +237,11 @@ macro_rules! signed_unit {
     };
 }
 
-/// Declare an opaque, externally supplied identifier newtype.
+/// 声明一个不透明的、外部提供的标识符 newtype。
 ///
-/// These identifiers are validated, wrapped `String`s, not bare `String`s: an
-/// unvalidated string cannot be passed where a `CommandId` is expected
-/// (`docs/05-domain-runtime-contracts.md` §2.1).
+/// 这些标识符是经过校验并包装的 `String`，而不是裸 `String`：
+/// 未校验的字符串不能传到期望 `CommandId` 的地方
+/// （`docs/05-domain-runtime-contracts.md` §2.1）。
 macro_rules! opaque_identifier {
     (
         $(#[$meta:meta])*
@@ -259,26 +256,25 @@ macro_rules! opaque_identifier {
         pub struct $name(String);
 
         impl $name {
-            /// Maximum accepted length in bytes.
+            /// 可接受的最大字节长度。
             pub const MAX_LEN: usize = 64;
 
-            /// Validate and wrap an externally supplied identifier.
+            /// 校验并包装一个外部提供的标识符。
             ///
-            /// Accepts 1 to 64 printable ASCII bytes without spaces or control
-            /// characters. Values are preserved verbatim so that ids in snapshots and
-            /// replays stay stable.
+            /// 接受 1 到 64 个可打印 ASCII 字节，不含空格或控制字符。
+            /// 值按原样保留，以保证快照与重放中的 id 稳定。
             pub fn new(value: impl Into<String>) -> Result<Self, crate::DomainError> {
                 let value = value.into();
                 validate_opaque_identifier($field, &value)?;
                 Ok(Self(value))
             }
 
-            /// The identifier text.
+            /// 标识符文本。
             pub fn as_str(&self) -> &str {
                 &self.0
             }
 
-            /// Consume the identifier and return the owned text.
+            /// 消耗标识符并返回其拥有的文本。
             pub fn into_string(self) -> String {
                 self.0
             }

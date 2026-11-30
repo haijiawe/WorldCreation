@@ -1,29 +1,27 @@
-//! The asynchronous AI layer (§4.6, §4.7).
+//! 异步 AI 层（§4.6、§4.7）。
 //!
-//! # What lives here, and why
+//! # 这里放什么，为什么
 //!
-//! `world-ai` decides *what to ask* and *what an answer means*; it is synchronous and
-//! IO-free. This module is the part that has to talk to a model backend without ever
-//! making the simulation wait, so it owns exactly three things:
+//! `world-ai` 决定*问什么*以及*一个回答意味着什么*；它同步且无 IO。本模块是
+//! 必须与模型后端通信、却从不让模拟等待的那部分，因此它恰好看管三样东西：
 //!
-//! - [`AiPump`], the per-`Workspace` state machine: a [`world_ai::queue::AiQueue`], the
-//!   configured model, and the handle to the dedicated AI thread;
-//! - [`AiStatusDto`], the frozen §4.7.1 status record the UI reads;
-//! - [`AiPumpReport`], what one pump did, for the host's log line and the tick loop.
+//! - [`AiPump`]，每个 `Workspace` 的状态机：一个 [`world_ai::queue::AiQueue`]、
+//!   所配置的模型，以及指向专用 AI 线程的句柄；
+//! - [`AiStatusDto`]，UI 读取的冻结 §4.7.1 状态记录；
+//! - [`AiPumpReport`]，一次 pump 做了什么，供宿主日志行与 tick 循环使用。
 //!
-//! # The one rule
+//! # 唯一规则
 //!
-//! Nothing here blocks on a model. [`AiPump::dispatch`] only *sends*; [`AiPump::drain`]
-//! only `try_recv`s. The only waiting in the whole AI path happens on the dedicated
-//! thread inside `runtime`, which is the thread the simulation is allowed to ignore.
+//! 这里绝不阻塞在模型上。[`AiPump::dispatch`] 只*发送*；[`AiPump::drain`]
+//! 只 `try_recv`。整条 AI 路径中唯一的等待发生在 `runtime` 内部的专用
+//! 线程上，那是模拟被允许忽略的线程。
 //!
-//! # Why the counters are strings
+//! # 为什么计数器用字符串
 //!
-//! §4.7.1 rules that the four `u64` counters cross the wire as decimal strings while
-//! `queued`/`in_flight` stay numbers. That is not a style choice: JSON numbers are
-//! doubles on the web side, and a lifetime counter that silently rounds at 2^53 is a
-//! support ticket nobody can reproduce. The DTO renders them with `to_string` and the UI
-//! keeps them as strings.
+//! §4.7.1 规定四个 `u64` 计数器以十进制字符串跨线传输，而 `queued`/`in_flight`
+//! 保持数字。这不是风格选择：Web 侧的 JSON 数字是 double，一个在 2^53 处悄悄
+//! 舍入的生命周期计数器是没人能复现的支持工单。DTO 用 `to_string` 渲染它们，
+//! UI 则以字符串保存。
 
 pub mod pump;
 mod runtime;
@@ -46,83 +44,81 @@ use runtime::{AiEvent, AiThread};
 
 pub use pump::{AiContext, Submission, submit_candidates};
 
-/// The error code recorded when a request could not even be handed to the runtime.
+/// 当一个请求连交给运行时都做不到时记录的错误码。
 const MODEL_UNAVAILABLE_CODE: &str = "MODEL_UNAVAILABLE";
 
-/// Requests planned by the tick path carry the lowest priority: a human's explicit
-/// question must always win over background cognition.
+/// 由 tick 路径规划的请求携带最低优先级：人的显式提问
+/// 必须始终胜过后台认知。
 const PROPOSAL_PRIORITY: u8 = 0;
 
-/// The frozen §4.7.1 status record.
+/// 冻结的 §4.7.1 状态记录。
 ///
-/// Field names, their case and the four string counters are a contract with the UI;
-/// see `docs` §4.7.1 and `packages/contracts`. Adding a field is allowed, renaming or
-/// removing one is a breaking change.
+/// 字段名、其大小写以及四个字符串计数器都是与 UI 的契约；
+/// 见 `docs` §4.7.1 和 `packages/contracts`。允许新增字段，重命名或
+/// 删除字段则是破坏性变更。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 pub struct AiStatusDto {
-    /// Whether the player has switched AI proposals on.
+    /// 玩家是否已开启 AI 提案。
     pub enabled: bool,
-    /// One of `disabled`, `no_model`, `ready`, `degraded`, `failing`.
+    /// 取值为 `disabled`、`no_model`、`ready`、`degraded`、`failing` 之一。
     ///
-    /// A `String` rather than an enum because that is what the UI decodes (see
-    /// `apps/studio/src/ai/modes.ts`); the closed set is enforced by
-    /// [`world_ai::status::AiMode`], which produces this value.
+    /// 用 `String` 而非枚举，因为 UI 就是这样解码的（见
+    /// `apps/studio/src/ai/modes.ts`）；这个封闭集合由
+    /// [`world_ai::status::AiMode`] 强制，正是它产出该值。
     pub mode: String,
-    /// Requests admitted by the queue but not yet handed to the transport.
+    /// 已被队列接纳但尚未交给传输层的请求。
     pub queued: u32,
-    /// Requests currently awaiting a model answer.
+    /// 当前正在等待模型回答的请求。
     pub in_flight: u32,
-    /// Model proposals the simulation applied, as a decimal string.
+    /// 模拟已应用的模型提案，以十进制字符串表示。
     pub proposals_accepted: String,
-    /// Model proposals the simulation refused, as a decimal string.
+    /// 模拟已拒绝的模型提案，以十进制字符串表示。
     pub proposals_rejected: String,
-    /// Proposals that arrived after their expiry tick, as a decimal string.
+    /// 在其过期 tick 之后才到达的提案，以十进制字符串表示。
     pub proposals_expired: String,
-    /// Requests the queue refused to plan (full, over budget, duplicate), as a decimal
-    /// string.
+    /// 队列拒绝规划的请求（满、超预算、重复），以十进制
+    /// 字符串表示。
     pub requests_dropped: String,
-    /// The last error code the model side reported, if any.
+    /// 模型侧上报的最后一个错误码（若有）。
     pub last_error: Option<String>,
-    /// The configured model id, if a model is configured.
+    /// 所配置的模型 id（若已配置模型）。
     pub model_id: Option<String>,
-    /// How long the last answered request took, as measured *by the model side*.
+    /// 最后一个已应答请求的耗时，按*模型侧*测量。
     ///
-    /// `Option<u64>` per §4.7.1. It is the backend's own latency reading, never a
-    /// wall-clock measurement taken on the tick path: a timing reading in the tick path
-    /// would make the simulation non-deterministic.
+    /// 按 §4.7.1 为 `Option<u64>`。它是后端自己的延迟读数，绝不是在 tick 路径上取得的
+    /// 挂钟测量：在 tick 路径上计时会让模拟变得不确定。
     ///
-    /// The TypeScript override is deliberate: `ts-rs` renders `u64` as `bigint`, but this
-    /// field crosses the wire as a JSON *number* (serde_json already emits one, and a
-    /// millisecond latency is far below 2^53). The four lifetime counters stay decimal
-    /// strings because they can exceed that bound; this one cannot.
+    /// 这里的 TypeScript 覆盖是刻意的：`ts-rs` 会把 `u64` 渲染成 `bigint`，但该字段
+    /// 以 JSON *数字*跨线传输（serde_json 本就发出数字，而毫秒级延迟远低于 2^53）。
+    /// 四个生命周期计数器保持十进制字符串，因为它们可能超过该上限；这个则不会。
     #[ts(type = "number | null")]
     pub last_latency_ms: Option<u64>,
 }
 
-/// What one [`crate::workspace::Workspace::pump_ai`] call did.
+/// 一次 [`crate::workspace::Workspace::pump_ai`] 调用做了什么。
 ///
-/// Deliberately not exported to TypeScript: §4.7 ruling B says `submitted` has no wire
-/// field and the UI must not display it. The host logs this instead.
+/// 刻意不导出到 TypeScript：§4.7 裁决 B 规定 `submitted` 没有线上
+/// 字段，UI 不得显示它。宿主改为记录它。
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct AiPumpReport {
-    /// Requests the queue planned this tick.
+    /// 本 tick 队列已规划的请求。
     pub planned: u32,
-    /// Model answers drained this tick, successful or not.
+    /// 本 tick 抽干的模型回答，无论成功与否。
     pub completed: u32,
-    /// Proposals the simulation decided on this tick.
+    /// 本 tick 模拟作出裁决的提案。
     pub submitted: u32,
-    /// Proposals the simulation applied.
+    /// 模拟已应用的提案。
     pub accepted: u32,
-    /// Proposals the simulation refused.
+    /// 模拟已拒绝的提案。
     pub rejected: u32,
-    /// Proposals that arrived stale.
+    /// 到达时已过期的提案。
     pub expired: u32,
 }
 
-/// A configured model backend.
+/// 一个已配置的模型后端。
 ///
-/// The port is shared (`Arc`) because the AI thread runs each call as its own task; the
-/// id is what the queue reports as `model_id` and what the request is addressed to.
+/// 端口是共享的（`Arc`），因为 AI 线程把每次调用作为独立任务运行；
+/// id 就是队列作为 `model_id` 上报、也是请求所寻址的对象。
 #[derive(Clone)]
 pub struct AiModel {
     model_id: String,
@@ -130,7 +126,7 @@ pub struct AiModel {
 }
 
 impl AiModel {
-    /// Wraps a port under the model id requests should name.
+    /// 把端口包装在请求应当指明的模型 id 之下。
     pub fn new(model_id: impl Into<String>, port: Arc<dyn ModelPort>) -> Self {
         Self {
             model_id: model_id.into(),
@@ -138,13 +134,13 @@ impl AiModel {
         }
     }
 
-    /// The model id requests are addressed to.
+    /// 请求所寻址的模型 id。
     #[must_use]
     pub fn model_id(&self) -> &str {
         &self.model_id
     }
 
-    /// The transport.
+    /// 传输层。
     fn port(&self) -> Arc<dyn ModelPort> {
         Arc::clone(&self.port)
     }
@@ -158,27 +154,24 @@ impl fmt::Debug for AiModel {
     }
 }
 
-/// A sentence the model wrote, waiting to be paired with the envelope it justifies.
+/// 模型写下的一句话，正等待与它所佐证的信封配对。
 ///
-/// The prose is held here rather than inside the [`ProposalEnvelope`] on purpose: the
-/// envelope is what crosses into `world-sim`, and text that crosses with it would land in
-/// `postcard(WorldState)` and change `state_hash` for the same seed. Pairing happens by
-/// [`Self::proposal_id`], which `world-ai` derives deterministically from the context, the
-/// request id and the intent, so the pairing cannot silently attach prose to a different
-/// decision.
+/// 这段散文刻意保存在这里而不是放进 [`ProposalEnvelope`] 里：信封会被带入 `world-sim`，随它
+/// 一起进入的文本会落进 `postcard(WorldState)` 并改变同一 seed 的 `state_hash`。配对通过
+/// [`Self::proposal_id`] 完成，`world-ai` 会从上下文、请求 id 和意图确定性地推导出它，
+/// 因此这种配对不可能悄悄把散文挂到另一个不同的决策上。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PendingNarrative {
-    /// The proposal this text describes.
+    /// 这段文本所描述的提案。
     pub proposal_id: String,
-    /// The prose, already schema-checked and size-checked.
+    /// 散文文本，已通过 schema 校验和大小校验。
     pub text: String,
 }
 
-/// The asynchronous half of one workspace: queue, model and the AI thread's handle.
+/// 单个工作区的异步那一半：队列、模型和 AI 线程的句柄。
 ///
-/// Created once per [`crate::workspace::Workspace`] and driven once per tick by
-/// `pump_ai`. The thread is started here, at construction, and never from the tick path:
-/// a tick must not be allowed to pay for building a runtime.
+/// 每个 [`crate::workspace::Workspace`] 创建一次，并由 `pump_ai` 每 tick 驱动一次。线程在这里、
+/// 构造时启动，绝不在 tick 路径上启动：不能让一个 tick 为构建 runtime 付出代价。
 pub struct AiPump {
     queue: AiQueue,
     model: Option<AiModel>,
@@ -211,11 +204,10 @@ impl fmt::Debug for AiPump {
 }
 
 impl AiPump {
-    /// Builds the pump and starts its AI thread.
+    /// 构建 pump 并启动其 AI 线程。
     ///
-    /// A runtime that cannot be built leaves the pump in a *degraded but safe* state: the
-    /// simulation still runs, `status` still answers, and `set_enabled(true)` reports the
-    /// failure instead of pretending the AI works.
+    /// 无法构建 runtime 会让 pump 处于*降级但安全*的状态：模拟照常运行，`status` 照常应答，
+    /// 而 `set_enabled(true)` 会报告该失败，而不是假装 AI 正常工作。
     #[must_use]
     pub fn new(settings: AiQueueSettings) -> Self {
         let mut pump = Self {
@@ -240,7 +232,7 @@ impl AiPump {
         pump
     }
 
-    /// The frozen status record.
+    /// 冻结的状态记录。
     #[must_use]
     pub fn status(&self) -> AiStatusDto {
         let snapshot = self.queue.snapshot(self.model_id());
@@ -259,13 +251,12 @@ impl AiPump {
         }
     }
 
-    /// Switches planning on or off.
+    /// 开启或关闭规划。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// - `INTERNAL` when the AI thread could not be started at all: enabling a layer that
-    ///   cannot run would be a lie.
-    /// - `INVALID_ARGUMENT` when the queue settings are unusable (a zero limit).
+    /// - 当 AI 线程根本无法启动时返回 `INTERNAL`：启用一个无法运行的层等于撒谎。
+    /// - 当队列设置不可用（某个上限为零）时返回 `INVALID_ARGUMENT`。
     pub fn set_enabled(&mut self, enabled: bool) -> Result<AiStatusDto, ApiError> {
         if enabled && let Some(reason) = &self.startup_error {
             return Err(ApiError::new(
@@ -286,22 +277,20 @@ impl AiPump {
         Ok(self.status())
     }
 
-    /// Installs (or removes) the model backend.
+    /// 安装（或移除）模型后端。
     pub fn set_model(&mut self, model: Option<AiModel>) {
         self.model = model;
     }
 
-    /// Replaces the queue limits, keeping the model and the thread.
+    /// 替换队列上限，保留模型与线程。
     ///
-    /// Limits come from the application settings, so they can change while the app runs.
-    /// The counters start over with the new queue: they describe the queue that is now in
-    /// use, not the one that was retired. Requests still in flight are forgotten by the
-    /// queue (their answers arrive for an unknown id and are ignored), which is why this
-    /// is a configuration step rather than something the tick path does.
+    /// 上限来自应用设置，因此可在应用运行期间改变。计数器随新队列重新开始：它们描述的是当前
+    /// 正在使用的队列，而不是被弃用的那个。仍在途的请求会被队列遗忘（它们的回答以未知 id
+    /// 到达并被忽略），这正是为什么这是配置步骤，而不是 tick 路径做的事。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`crate::ErrorCode::InvalidArgument`] when a limit is zero.
+    /// 当某个上限为零时返回 [`crate::ErrorCode::InvalidArgument`]。
     pub fn reconfigure(&mut self, settings: AiQueueSettings) -> Result<AiStatusDto, ApiError> {
         settings.validate().map_err(|error| {
             ApiError::new(
@@ -314,92 +303,87 @@ impl AiPump {
         Ok(self.status())
     }
 
-    /// The configured model id, if any.
+    /// 所配置的模型 id（若有）。
     #[must_use]
     pub fn model_id(&self) -> Option<&str> {
         self.model.as_ref().map(AiModel::model_id)
     }
 
-    /// Whether planning is switched on.
+    /// 规划是否已开启。
     #[must_use]
     pub fn is_enabled(&self) -> bool {
         self.queue.settings().enabled
     }
 
-    /// Whether a tick could actually send anything: enabled, a model, and a live thread.
+    /// 一个 tick 是否真的能发送任何东西：已启用、有模型，且有存活线程。
     #[must_use]
     pub fn can_dispatch(&self) -> bool {
         self.is_enabled() && self.model.is_some() && self.thread.is_some()
     }
 
-    /// How many subjects one tick may plan for.
+    /// 一个 tick 最多可为多少主体规划。
     #[must_use]
     pub fn max_contexts(&self) -> usize {
         usize::try_from(self.queue.settings().max_queue_depth).unwrap_or(0)
     }
 
-    /// Takes back the proposals the previous tick could not hand to the simulation.
+    /// 取回上一个 tick 无法交给模拟的提案。
     ///
-    /// A proposal is produced (possibly as a fallback) before it can be submitted, so a
-    /// tick that ends between those two steps must not lose it.
+    /// 提案在被提交之前就已产出（可能作为兜底），因此在这两步之间结束的 tick 绝不能丢掉它。
     #[must_use]
     pub fn take_deferred(&mut self) -> Vec<ProposalEnvelope> {
         std::mem::take(&mut self.deferred)
     }
 
-    /// Puts proposals back for a later tick.
+    /// 把提案放回，留待后续 tick。
     ///
-    /// Used when the world thread could not answer this tick: the queue has already
-    /// recorded those decisions as complete, so dropping them here would quietly lose a
-    /// decision the counters have counted.
+    /// 用于世界线程本 tick 无法作答的情况：队列已把这些决策记录为完成，因此在此丢弃它们会
+    /// 悄悄丢掉一个计数器已经计入的决策。
     pub fn defer(&mut self, candidates: Vec<ProposalEnvelope>) {
         self.deferred.extend(candidates);
     }
 
-    /// Switches narrative mode: one call now answers with an intent *and* a sentence.
+    /// 切换叙事模式：一次调用现在同时回答一个意图*和*一句话。
     ///
-    /// Off by default, and off is the historical behaviour: the prompt asks for an intent
-    /// only, the reply parser is [`parse_reply_intent`], and no side channel is opened. That
-    /// keeps every existing world and every existing test byte-identical, and it makes the
-    /// extra cost (a bigger prompt, a bigger reply, a second database file) something a
-    /// player opts into rather than a silent change to an old save.
+    /// 默认关闭，关闭即历史行为：提示词只索要意图，回复解析器是 [`parse_reply_intent`]，
+    /// 也不开启任何旁路通道。这样能让每个已存在的世界和每个已存在的测试逐字节不变，并让额外
+    /// 成本（更大的提示词、更大的回复、第二个数据库文件）成为玩家主动选择加入的东西，
+    /// 而不是对旧存档的静默变更。
     pub fn set_narrative(&mut self, enabled: bool) {
         self.narrative = enabled;
     }
 
-    /// Whether narrative mode is on.
+    /// 叙事模式是否开启。
     #[must_use]
     pub fn narrative(&self) -> bool {
         self.narrative
     }
 
-    /// Takes the sentences drained this tick, for pairing with their envelopes.
+    /// 取出本 tick 抽干的句子，用于与其信封配对。
     #[must_use]
     pub fn take_pending_narratives(&mut self) -> Vec<PendingNarrative> {
         std::mem::take(&mut self.pending_narrative)
     }
 
-    /// Puts sentences back when their envelopes could not be submitted this tick.
+    /// 当信封本 tick 无法提交时，把句子放回。
     ///
-    /// Symmetric with [`Self::defer`]: the pair must travel together, or a later tick would
-    /// submit a proposal whose prose was dropped, or store prose for a proposal that was
-    /// never submitted.
+    /// 与 [`Self::defer`] 对称：这对内容必须一起传递，否则后续 tick 会提交一个散文已被丢弃的
+    /// 提案，或为一个从未提交的提案存储散文。
     pub fn restore_pending_narratives(&mut self, pending: Vec<PendingNarrative>) {
         self.pending_narrative.extend(pending);
     }
 
-    /// Drains finished model calls, non-blocking, and turns each into a proposal.
+    /// 非阻塞地抽干已完成的模型调用，并把每一个转成提案。
     ///
-    /// This is the only place a model answer becomes a proposal. A backend failure is not
-    /// an error here: it becomes a deterministic local proposal, exactly like a refusal
-    /// to plan does (§4.6). The original error code is kept on the queue so `last_error`
-    /// still says why the model is being skipped.
+    /// 这是模型回答变成提案的唯一场所。后端失败在这里不算错误：它会变成一个确定性的本地提案，
+    /// 与拒绝规划时完全一样（§4.6）。原始错误码保留在队列上，因此 `last_error` 仍能说明
+    /// 模型为何被跳过。
     ///
-    /// Returns how many answers were drained.
+    /// 返回抽干了多少个回答。
     pub fn drain(&mut self, tick: Tick, candidates: &mut Vec<ProposalEnvelope>) -> u32 {
-        // Collect first, then process: the receiver borrows `self` immutably, and processing an
-        // answer can now touch more of the pump than the queue (the narrative branch stashes a
-        // sentence). Draining to a `Vec` keeps the borrow short and the order of answers exact.
+        // 先收集，再处理：接收端会不可变地借用 `self`，而处理一个回答现在可能触及 pump 中比队列
+        // 更多的部分（叙事分支会暂存一句话）。抽干到一个 `Vec` 能让借用保持短暂，
+        // 并让回答的顺序分毫不差。
         let mut events = Vec::new();
         if let Some(completed) = self.completed.as_ref() {
             while let Ok(event) = completed.try_recv() {
@@ -412,8 +396,8 @@ impl AiPump {
             let view = event.context.view();
             match &event.result {
                 Ok(response) => {
-                    // The latency recorded here is the backend's own reading, which is
-                    // what §4.7.1 asks for: the tick path never times anything.
+                    // 这里记录的延迟是后端自己的读数，这正是 §4.7.1 所要求的：
+                    // tick 路径从不计时任何东西。
                     self.queue
                         .record_model_response(&event.request_id, response);
                     if self.narrative {
@@ -459,12 +443,11 @@ impl AiPump {
         drained
     }
 
-    /// Turns one narrative answer into a proposal plus its pending sentence.
+    /// 把一个叙事回答变成一个提案外加其待配对句子。
     ///
-    /// A refusal is total: no envelope *and* no prose, and the deterministic fallback keeps
-    /// the tick moving. That is deliberate — a reply whose prose is unusable came from a
-    /// model that did not follow the instruction, so its intent is not worth trusting either,
-    /// and a half-used reply would be impossible to explain afterwards.
+    /// 拒绝是彻底的：既没有信封*也没有*散文，而确定性兜底让 tick 继续推进。这是刻意的——
+    /// 一段散文不可用的回复来自一个没有遵循指令的模型，因此它的意图同样不值得信任，
+    /// 而一个只被用到一半的回复日后将无从解释。
     fn drain_narrative(
         &mut self,
         view: &world_ai::context::ContextView,
@@ -484,8 +467,8 @@ impl AiPump {
         };
         match proposal_from_response(view, response, reply.intent, tick) {
             Ok(proposal) => {
-                // Stash before the push so the two never drift apart: the envelope and its
-                // sentence are produced by the same reply, in the same step.
+                // 在 push 之前暂存，好让两者永不脱节：信封和它的句子由同一个回复、
+                // 在同一个步骤中产出。
                 self.pending_narrative.push(PendingNarrative {
                     proposal_id: proposal.proposal_id().as_str().to_owned(),
                     text: reply.text,
@@ -499,11 +482,10 @@ impl AiPump {
         }
     }
 
-    /// Plans requests for `contexts` and hands them to the AI thread.
+    /// 为 `contexts` 规划请求并把它们交给 AI 线程。
     ///
-    /// Never blocks and never waits: the send is non-blocking, and a queue that refuses
-    /// to plan (full, over budget, duplicate) simply counts a drop. Returns how many
-    /// requests were planned.
+    /// 从不阻塞也从不等待：发送是非阻塞的，拒绝规划的队列（满、超预算、重复）只是计一次丢弃。
+    /// 返回规划了多少个请求。
     pub fn dispatch(&mut self, contexts: &[AiContext], tick: Tick, world_day: u32) -> u32 {
         let Some(model) = self.model.clone() else {
             return 0;
@@ -518,9 +500,8 @@ impl AiPump {
 
         let mut planned = 0;
         for context in contexts {
-            // `can_start` is the in-flight budget; `plan_tick` owns the remaining
-            // refusals. Checking it first is what keeps a planned-but-undispatched
-            // request from sitting in the queue forever.
+            // `can_start` 是在途预算；其余拒绝归 `plan_tick` 管。先检查它，
+            // 正是为了避免一个已规划但未派发的请求永远滞留在队列里。
             if !self.queue.can_start() {
                 break;
             }
@@ -548,8 +529,7 @@ impl AiPump {
                 self.queue.on_started(&request.request_id);
 
                 if !thread.complete(model.port(), model_request, context.clone(), timeout_ms) {
-                    // The thread is gone: count the failure and fall back locally so the
-                    // world still moves.
+                    // 线程已消失：计入失败并在本地兜底，好让世界仍然推进。
                     self.queue
                         .on_failed(&request.request_id, MODEL_UNAVAILABLE_CODE);
                     self.deferred.push(fallback_proposal(
@@ -564,7 +544,7 @@ impl AiPump {
         planned
     }
 
-    /// Records what the simulation decided about the proposals of one tick.
+    /// 记录模拟对一个 tick 的提案所作出的裁决。
     pub fn record_outcomes(&mut self, submission: Submission) {
         for _ in 0..submission.accepted {
             self.queue.record_accepted();
@@ -577,7 +557,7 @@ impl AiPump {
         }
     }
 
-    /// Stops the AI thread.
+    /// 停止 AI 线程。
     pub fn shutdown(&mut self) {
         if let Some(mut thread) = self.thread.take() {
             thread.shutdown();
@@ -655,8 +635,8 @@ mod tests {
     #[test]
     fn a_backend_latency_reading_reaches_the_dto_as_a_u64() {
         let mut pump = AiPump::new(AiQueueSettings::default());
-        // Drive the counter the way the drain path does, through the queue's own
-        // response record, so this test pins the widening, not a literal.
+        // 像 drain 路径那样、通过队列自己的响应记录来驱动计数器，这样本测试
+        // 固定的是加宽转换，而不是一个字面量。
         let response = model_client::ModelResponse {
             request_id: "req-0".to_string(),
             text: "{\"intent\":\"idle\"}".to_string(),

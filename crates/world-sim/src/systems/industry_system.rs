@@ -1,53 +1,53 @@
-//! `industry` (id 37): workshops are founded, expanded, and the world climbs its power rungs.
+//! `industry`（id 37）：工坊被创立、扩建，世界逐级攀爬其动力台阶。
 //!
-//! # What this system is, and what it is not
+//! # 本系统是什么，不是什么
 //!
-//! It is the shell around [`crate::industry::workshop`], [`crate::industry::invention`] and
-//! [`crate::industry::power`]. Those modules own the record model, the closed sets and the
-//! ceilings; this system decides *which* record gets written on a year.
+//! 它是 [`crate::industry::workshop`]、[`crate::industry::invention`] 与
+//! [`crate::industry::power`] 之外的一层壳。那些模块拥有记录模型、闭集与
+//! 上限；本系统决定 *哪一条* 记录在某一年被写入。
 //!
-//! It gives no being a craft skill and no settlement a productivity multiplier. A workshop is a
-//! fact about a place, an invention is a fact about a person, and a power rung is a fact about the
-//! world. All three are [`Mutation::AppendEvent`] and nothing else, so `writes` is exactly
-//! `[Narrative]`: **nothing here flips `alive`, moves a being, or moves a gram of stock.**
+//! 它不给任何 being 手艺技能，也不给任何聚落生产率乘数。工坊是关于某地的事
+//! 实，发明是关于某个人的事实，动力台阶是关于世界的事实。三者全部是
+//! [`Mutation::AppendEvent`] 而非别的，因此 `writes` 恰好是
+//! `[Narrative]`：**这里没有任何东西翻转 `alive`、移动 being，或挪动一克存量。**
 //!
-//! # The two gates, which is what CAP-046 asks for
+//! # 两道闸门，这正是 CAP-046 所要求的
 //!
-//! CAP-046's acceptance is "technology threshold, resource constraint". Neither is invented here:
+//! CAP-046 的验收是“技术阈值、资源约束”。两者都不在这里发明：
 //!
-//! * **technology** — the world must have discovered [`TechNode::SteamPower`]. The ladder is the
-//!   one this kernel already runs ([`crate::systems::technology_system`], id 13), so a world that
-//!   never reaches steam never builds a workshop, however many people stand in it;
-//! * **resource** — a location must hold [`crate::industry::MIN_FOOD_FOR_WORKSHOP`] grams and
-//!   [`crate::industry::MIN_BEINGS_FOR_WORKSHOP`] living beings
-//!   ([`crate::industry::workshop::has_materials`]). The old engine had no resource gate at all:
-//!   a starving town got a workshop on the same coin flip as a rich one.
+//! * **技术**——世界必须已发现 [`TechNode::SteamPower`]。阶梯是本内核
+//!   已经在跑的那一个（[`crate::systems::technology_system`]，id 13），因此一个从未
+//!   到达蒸汽的世界永远不会建造工坊，无论其中站着多少人；
+//! * **资源**——地点必须持有 [`crate::industry::MIN_FOOD_FOR_WORKSHOP`] 克与
+//!   [`crate::industry::MIN_BEINGS_FOR_WORKSHOP`] 个活着的 beings
+//!   （[`crate::industry::workshop::has_materials`]）。旧引擎根本没有资源闸：
+//!   一座饥饿的城镇与一座富裕的城镇靠同一次抛硬币得到工坊。
 //!
-//! # Once a year, and the day gate is not enough on its own
+//! # 一年一次，而仅靠日闸不够
 //!
-//! The old engine ran on a game-year tick (`if (currentYear <= this.lastTickYear) return`). Here
-//! the rules are gated on **`day_of_year == 0` and `is_first_tick_of_day` together**. That is not
-//! belt and braces: `day_of_year == 0` is true for all twenty-four ticks of the first day, so a
-//! yearly budget checked only against it is really a *daily* budget times twenty-four. JOB-0044
-//! paid for that lesson with a formal anchor cap of eight that filed twenty.
+//! 旧引擎跑在游戏年 tick 上（`if (currentYear <= this.lastTickYear) return`）。在这里，
+//! 规则由 **`day_of_year == 0` 与 `is_first_tick_of_day` 一起** 设闸。这不是
+//! 多此一举：`day_of_year == 0` 在第一天全部二十四个 tick 都为真，因此
+//! 仅凭它检查的年度预算，实际是 *日* 预算乘以二十四。JOB-0044
+//! 用“正式锚点上限为八却归档了二十条”这一教训为此付出了代价。
 //!
-//! # Order of business in one year
+//! # 一年内的事务顺序
 //!
-//! 1. **Founding** — one location that has the surplus and no workshop may get one.
-//! 2. **Expansion** — the smallest workshop that can still grow may grow by one step.
-//! 3. **Invention** — one being who has not invented before may file one.
-//! 4. **Power** — the world may climb one rung, if it has paid the price in inventions.
+//! 1. **创立**——一个有盈余且没有工坊的地点可以获得一个。
+//! 2. **扩建**——仍能增长的最小工坊可以增长一级。
+//! 3. **发明**——一个此前未发明过的 being 可以归档一项。
+//! 4. **动力**——世界可以攀爬一级，如果它已用发明付清代价。
 //!
-//! Founding comes before expansion so a workshop founded this year is not immediately expanded in
-//! the same breath; invention comes before power so an invention filed this year counts towards
-//! this year's rung — the old engine read `inventions.length` *after* filing, so the two orders
+//! 创立先于扩建，因此今年创立的工坊不会在同一次呼吸内就被扩建；
+//! 发明先于动力，因此今年归档的发明会计入今年的台阶——旧引擎在归档
+//! *之后* 才读取 `inventions.length`，于是这两个顺序
 //! agree.
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no `HashMap`. Locations and beings are visited in ascending identifier
-//! order, and the only randomness is the system's own `world_rng` stream keyed per location or
-//! per being. Every loop is capped, and the whole rule set is gated on a single year/day boundary.
+//! 没有时钟、没有浮点、没有 `HashMap`。地点与 beings 按标识符升序
+//! 访问，唯一的随机性是系统自身按地点或按 being 键入的 `world_rng` 流。
+//! 每个循环都有上限，整套规则由单一的年度/日边界设闸。
 
 use world_domain::{
     Cadence, EntityId, EventActor, KindId, Payload, SchemaVersion, Stage, StateLens, SystemId,
@@ -64,19 +64,19 @@ use crate::industry::{
 use crate::society::TechNode;
 use crate::system::{System, SystemContext};
 
-/// The registry id of the industry system.
+/// industry 系统的注册表 id。
 pub const SYSTEM_ID: SystemId = SystemId::new(37);
 
-/// How often the world reviews its industry: every tick, so the year gate can hold the rules to
-/// once a year.
+/// 世界多久审视一次其工业：每个 tick，因此年度闸能把规则限制在
+/// 一年一次。
 pub const CADENCE: Cadence = Cadence::EVERY_TICK;
 
-/// The declared metadata, kept in step with `docs/05-domain-runtime-contracts.md`.
+/// 声明的元数据，与 `docs/05-domain-runtime-contracts.md` 保持同步。
 ///
-/// Five lenses in, one lens out. It reads the physical world (which locations exist and what they
-/// hold), the society (who is alive and where), the civilization (whether steam is known), the
-/// economy (nothing today, but a workshop stands on a market's location and the resource gate will
-/// read the ledger before this batch is done) and the narrative (every ledger this system folds).
+/// 五个 lens 入，一个 lens 出。它读取物理世界（哪些地点存在、持有什么），
+/// 社会（谁活着、在哪里），文明（蒸汽是否已知），
+/// 经济（今天没有，但工坊立在市场所在地之上，资源闸会
+/// 在本批次完成前读取账目）与叙事（本系统折叠的每一本账）。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -93,15 +93,15 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// One full basis-point scale, for rolls compared against a `*_BP` probability.
+/// 完整的基点刻度，供与 `*_BP` 概率比较的掷骰使用。
 const BP_SCALE: u32 = 10_000;
 
-/// The industry system.
+/// industry 系统。
 #[derive(Debug, Default, Clone, Copy)]
 pub struct IndustrySystem;
 
 impl IndustrySystem {
-    /// A new industry system.
+    /// 一个新的 industry 系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -119,17 +119,17 @@ impl System for IndustrySystem {
 
         let days_per_year = u32::try_from(crate::culture::days_per_year(cx.state)).unwrap_or(0);
         if days_per_year == 0 {
-            // Without a calendar there is no "once a year" to quote, so nothing here is true.
+            // 没有日历就没有可引述的“一年一次”，因此这里没有任何东西为真。
             return Ok(());
         }
-        // A world without a region has nowhere to hang the power rung. That is an inert world for
-        // this system, not a broken one: the same rule the politics and military systems follow
-        // (JOB-0042 §5.2).
+        // 没有区域的世界无处悬挂动力台阶。对本系统而言那是一个惰性的世界，
+        // 而不是坏掉的世界：与政治、军事系统遵循的规则相同
+        // （JOB-0042 §5.2）。
         let Some(world) = crate::politics::world_subject(cx.state) else {
             return Ok(());
         };
-        // The technology gate, before anything else is read: a world that has not discovered steam
-        // cannot build a steam workshop, whatever its population and larder say.
+        // 技术闸门，先于其他一切被读取：一个尚未发现蒸汽的世界
+        // 无法建造蒸汽工坊，无论其人口与储粮如何。
         if !cx
             .state
             .civilization
@@ -138,7 +138,7 @@ impl System for IndustrySystem {
         {
             return Ok(());
         }
-        // The year boundary, both halves. `day_of_year == 0` alone is true for a whole day.
+        // 年度边界，两半都要。仅 `day_of_year == 0` 就整天为真。
         if crate::culture::day_of_year(cx.state, now) != 0
             || !crate::tick::is_first_tick_of_day(cx.state, now)
         {
@@ -152,9 +152,9 @@ impl System for IndustrySystem {
 
         write_founding(cx, &workshops, day, &kinds, out)?;
         write_expansion(cx, &mut workshops, day, &kinds, out)?;
-        // The founding above may already have landed in the change set but not in the fold, so the
-        // fold is refreshed from the same identifier rule the fact carries: nothing here needs to
-        // re-read it, because a workshop founded this year is not expanded this year.
+        // 上述创立可能已落在变更集中但尚未进入折叠，因此
+        // 折叠会按该事实所携带的同一标识符规则刷新：这里无需
+        // 重读它，因为今年创立的工坊今年不会扩建。
         let filed = write_invention(cx, &inventions, &power, day, &kinds, out)?;
         if let Some(invention) = filed {
             inventions.file(invention);
@@ -164,7 +164,7 @@ impl System for IndustrySystem {
     }
 }
 
-/// The fact kinds this system needs, resolved once.
+/// 本系统需要的事实类型，一次性解析。
 struct Kinds {
     founded: KindId,
     expanded: KindId,
@@ -172,7 +172,7 @@ struct Kinds {
     upgraded: KindId,
 }
 
-/// Resolve every kind, turning a naming failure into a system error.
+/// 解析每个 kind，把命名失败转成系统错误。
 fn kinds() -> Result<Kinds, SystemError> {
     Ok(Kinds {
         founded: resolve(industry::workshop::founded_kind())?,
@@ -182,7 +182,7 @@ fn kinds() -> Result<Kinds, SystemError> {
     })
 }
 
-/// Resolve a fact kind, turning a naming failure into a system error.
+/// 解析一个事实类型，把命名失败转成系统错误。
 fn resolve(source: Result<KindId, world_domain::DomainError>) -> Result<KindId, SystemError> {
     source.map_err(|source| SystemError::InvalidChange {
         system: SYSTEM_ID,
@@ -190,7 +190,7 @@ fn resolve(source: Result<KindId, world_domain::DomainError>) -> Result<KindId, 
     })
 }
 
-/// Push one fact carrying `payload` about `subject`.
+/// 压入一条以 `subject` 为主题、携带 `payload` 的事实。
 fn push(out: &mut ChangeSet, kind: &KindId, subject: EntityId, payload: Vec<u8>) {
     out.push(Mutation::AppendEvent {
         draft: EventDraft::new(kind.clone(), EventActor::System(SYSTEM_ID), subject)
@@ -198,7 +198,7 @@ fn push(out: &mut ChangeSet, kind: &KindId, subject: EntityId, payload: Vec<u8>)
     });
 }
 
-/// Draw one basis-point roll from `stream`, as the `i32` the rules take.
+/// 从 `stream` 掷一次基点骰，返回规则所需的 `i32`。
 fn draw(stream: &mut world_rng::RngStream) -> Result<i32, SystemError> {
     let roll = stream
         .next_u32_below(BP_SCALE)
@@ -209,7 +209,7 @@ fn draw(stream: &mut world_rng::RngStream) -> Result<i32, SystemError> {
     Ok(i32::try_from(roll).unwrap_or(i32::MAX))
 }
 
-/// Draw one bounded index in `0..bound` from `stream`.
+/// 从 `stream` 掷一个 `0..bound` 内的有界索引。
 fn draw_index(stream: &mut world_rng::RngStream, bound: u32) -> Result<u32, SystemError> {
     if bound == 0 {
         return Ok(0);
@@ -222,7 +222,7 @@ fn draw_index(stream: &mut world_rng::RngStream, bound: u32) -> Result<u32, Syst
         })
 }
 
-/// The lowest living being at `location`, which is who puts a workshop up.
+/// `location` 处序号最小的活 being，即竖起工坊的人。
 fn lowest_living_at(state: &crate::state::WorldState, location: EntityId) -> Option<EntityId> {
     state
         .society
@@ -233,11 +233,11 @@ fn lowest_living_at(state: &crate::state::WorldState, location: EntityId) -> Opt
         .min()
 }
 
-/// The lowest living being who has not invented anything yet.
+/// 尚未发明任何东西的序号最小的活 being。
 ///
 /// The old engine picked a "craftsman" by scanning a role string for `匠/工/师/技`; this kernel has
-/// no roles, so the rule becomes "whoever has not invented before, lowest identifier first". That
-/// still spreads inventions over people — the ceiling is the number of beings, not one lucky one.
+/// 没有角色，因此规则变成“谁此前未发明过，序号最小者优先”。这
+/// 仍会把发明分散到人们身上——上限是 beings 的数量，而不是一个幸运儿。
 fn next_inventor(
     state: &crate::state::WorldState,
     inventions: &InventionLedger,
@@ -251,7 +251,7 @@ fn next_inventor(
         .find(|id| !inventions.has_invented(*id))
 }
 
-/// Every location with the surplus for a workshop and without one, ascending.
+/// 所有拥有工坊盈余且尚无工坊的地点，升序。
 fn foundable_locations(
     state: &crate::state::WorldState,
     workshops: &WorkshopLedger,
@@ -266,7 +266,7 @@ fn foundable_locations(
         .collect()
 }
 
-/// Found a workshop at one qualifying location, at most one a year.
+/// 在一个合格地点创立工坊，一年至多一个。
 fn write_founding(
     cx: &SystemContext<'_>,
     workshops: &WorkshopLedger,
@@ -301,14 +301,14 @@ fn write_founding(
             specialty,
             day,
         };
-        // A workshop is not an entity, so the fact hangs off the location it stands on.
+        // 工坊不是实体，因此该事实挂在它所立的地点名下。
         push(out, &kinds.founded, location, built.to_payload());
         written = written.saturating_add(1);
     }
     Ok(())
 }
 
-/// Grow the smallest workshop that can still grow, at most one a year.
+/// 让仍能增长的最小工坊增长，一年至多一个。
 fn write_expansion(
     cx: &SystemContext<'_>,
     workshops: &mut WorkshopLedger,
@@ -346,8 +346,8 @@ fn write_expansion(
     Ok(())
 }
 
-/// File one invention, at most one a year. Returns the invention when one was filed, so the power
-/// gate can count it without re-folding the log.
+/// 归档一项发明，一年至多一项。归档时返回该发明，好让动力
+/// 闸可以计数它，而无需重新折叠日志。
 fn write_invention(
     cx: &SystemContext<'_>,
     inventions: &InventionLedger,
@@ -362,8 +362,8 @@ fn write_invention(
     let Some(inventor) = next_inventor(cx.state, inventions) else {
         return Ok(None);
     };
-    // An invention needs a workshop to have come out of: the old engine filed inventions whether
-    // or not anything was built, which made the two arrays independent when they are not.
+    // 一项发明需要有一个工坊作为出处：旧引擎无论有没有建过东西都会
+    // 归档发明，这使得两个数组看似独立，实则并非如此。
     if WorkshopLedger::fold(cx.state).count() == 0 {
         return Ok(None);
     }
@@ -395,7 +395,7 @@ fn write_invention(
     Ok(Some(filed))
 }
 
-/// Climb one power rung, if the world has paid the price in inventions.
+/// 攀爬一级动力台阶，前提是世界已用发明付清代价。
 fn write_power(
     cx: &SystemContext<'_>,
     power: &PowerLedger,
@@ -411,7 +411,7 @@ fn write_power(
     let Some(next) = power.next() else {
         return Ok(());
     };
-    // The old gate, kept as a multiplication: `inventions.length >= powerLevel * 3`.
+    // 旧闸门，以乘法形式保留：`inventions.length >= powerLevel * 3`。
     if inventions.count() < industry::inventions_required_for(power.current()) {
         return Ok(());
     }
@@ -421,12 +421,12 @@ fn write_power(
         return Ok(());
     }
     let rung = PowerRung { level: next, day };
-    // A rung is about the world, so it hangs off the world's anchor region.
+    // 阶梯关乎世界，因此它挂在世界的锚点区域名下。
     push(out, &kinds.upgraded, world, rung.to_payload());
     Ok(())
 }
 
-/// The current rung of a world, for callers that only have a state.
+/// 一个世界的当前台阶，供只有状态的调用方使用。
 #[must_use]
 pub fn current_power(state: &crate::state::WorldState) -> PowerLevel {
     PowerLedger::fold(state).current()
@@ -441,8 +441,8 @@ mod tests {
     #[test]
     fn the_system_declares_the_one_lens_it_writes() {
         assert_eq!(META.writes, &[StateLens::Narrative]);
-        // Read through a binding so this is a runtime assertion, not a constant folded at
-        // compile time: the point is what the descriptor says, not what the compiler knows.
+        // 通过一个绑定读取，使这成为运行时断言，而非编译期常量
+        // 折叠：关键在于描述符说了什么，而不在于编译器知道什么。
         let parallel_safe = META.parallel_safe;
         assert!(!parallel_safe);
         assert_eq!(META.stage, Stage::ResolveDomains);
@@ -466,7 +466,7 @@ mod tests {
                 .contains(&TechNode::SteamPower)
         );
         assert!(current_power(&state) == PowerLevel::FIRST);
-        // With nothing discovered the technology gate is the only thing that can answer.
+        // 什么都没发现时，技术闸门是唯一能给出答案的东西。
         assert!(foundable_locations(&state, &WorkshopLedger::default()).is_empty());
     }
 }

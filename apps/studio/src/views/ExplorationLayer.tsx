@@ -1,8 +1,8 @@
 /**
- * Exploration layer: dungeons, routes, colonies, contacts, expeditions and
- * quests, plus the `*_full` flags (`ExplorationView` doc: "whether the … ceiling
- * is reached" — a property of the world, not of the read model: the simulation
- * stops adding that kind once `is_full()` holds).
+ * 探索层：地下城、路线、殖民地、接触、远征与
+ * 任务，外加 `*_full` 标志（`ExplorationView` 文档：“是否……已达上限”
+ * ——那是世界本身的属性，不是读模型的属性：模拟
+ * 在 `is_full()` 成立后就不再添加该类。
  *
  * Presentational only; absent fields print 未测量 and ids stay compact.
  */

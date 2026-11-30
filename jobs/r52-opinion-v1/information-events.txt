@@ -1,0 +1,15 @@
+hits 14
+{"kind":"information.censorship_changed","place_id":"AIAAAAAAAAAAAAAAAAAAAAAAAH","place_name":"tundra 7","sequence":"52454","subject_id":"AIAAAAAAAAAAAAAAAAAAAAAAAH","summary":"information.censorship_changed by user","tick":"8766"}
+{"kind":"command.accepted","place_id":"AIAAAAAAAAAAAAAAAAAAAAAAAH","place_name":"tundra 7","sequence":"52453","subject_id":"AIAAAAAAAAAAAAAAAAAAAAAAAH","summary":"command.accepted by user","tick":"8766"}
+{"kind":"information.censorship_changed","place_id":"AIAAAAAAAAAAAAAAAAAAAAAAAG","place_name":"continental_dry 6","sequence":"52447","subject_id":"AIAAAAAAAAAAAAAAAAAAAAAAAG","summary":"information.censorship_changed by user","tick":"8765"}
+{"kind":"command.accepted","place_id":"AIAAAAAAAAAAAAAAAAAAAAAAAG","place_name":"continental_dry 6","sequence":"52446","subject_id":"AIAAAAAAAAAAAAAAAAAAAAAAAG","summary":"command.accepted by user","tick":"8765"}
+{"kind":"information.censorship_changed","place_id":"AIAAAAAAAAAAAAAAAAAAAAAAAF","place_name":"mediterranean 5","sequence":"52440","subject_id":"AIAAAAAAAAAAAAAAAAAAAAAAAF","summary":"information.censorship_changed by user","tick":"8764"}
+{"kind":"command.accepted","place_id":"AIAAAAAAAAAAAAAAAAAAAAAAAF","place_name":"mediterranean 5","sequence":"52439","subject_id":"AIAAAAAAAAAAAAAAAAAAAAAAAF","summary":"command.accepted by user","tick":"8764"}
+{"kind":"information.censorship_changed","place_id":"AIAAAAAAAAAAAAAAAAAAAAAAAE","place_name":"tropical_savanna 4","sequence":"52433","subject_id":"AIAAAAAAAAAAAAAAAAAAAAAAAE","summary":"information.censorship_changed by user","tick":"8763"}
+{"kind":"command.accepted","place_id":"AIAAAAAAAAAAAAAAAAAAAAAAAE","place_name":"tropical_savanna 4","sequence":"52432","subject_id":"AIAAAAAAAAAAAAAAAAAAAAAAAE","summary":"command.accepted by user","tick":"8763"}
+{"kind":"information.censorship_changed","place_id":"AIAAAAAAAAAAAAAAAAAAAAAAAD","place_name":"tropical_monsoon 3","sequence":"52426","subject_id":"AIAAAAAAAAAAAAAAAAAAAAAAAD","summary":"information.censorship_changed by user","tick":"8762"}
+{"kind":"command.accepted","place_id":"AIAAAAAAAAAAAAAAAAAAAAAAAD","place_name":"tropical_monsoon 3","sequence":"52425","subject_id":"AIAAAAAAAAAAAAAAAAAAAAAAAD","summary":"command.accepted by user","tick":"8762"}
+{"kind":"information.censorship_changed","place_id":"AIAAAAAAAAAAAAAAAAAAAAAAAC","place_name":"ice_cap 2","sequence":"52419","subject_id":"AIAAAAAAAAAAAAAAAAAAAAAAAC","summary":"information.censorship_changed by user","tick":"8761"}
+{"kind":"command.accepted","place_id":"AIAAAAAAAAAAAAAAAAAAAAAAAC","place_name":"ice_cap 2","sequence":"52418","subject_id":"AIAAAAAAAAAAAAAAAAAAAAAAAC","summary":"command.accepted by user","tick":"8761"}
+{"kind":"information.censorship_changed","place_id":"AIAAAAAAAAAAAAAAAAAAAAAAAB","place_name":"tropical_rainforest 1","sequence":"52378","subject_id":"AIAAAAAAAAAAAAAAAAAAAAAAAB","summary":"information.censorship_changed by user","tick":"8760"}
+{"kind":"command.accepted","place_id":"AIAAAAAAAAAAAAAAAAAAAAAAAB","place_name":"tropical_rainforest 1","sequence":"52377","subject_id":"AIAAAAAAAAAAAAAAAAAAAAAAAB","summary":"command.accepted by user","tick":"8760"}

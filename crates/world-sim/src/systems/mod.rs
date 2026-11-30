@@ -46,7 +46,7 @@
 //! 违犯、丧葬礼制与语言变迁是 `customs.*` 与 `language.*` 种类；赛会、加冕、觉醒、功业
 //! 与陨落是 `sports.*` 与 `hero.*` 种类。**它们中没有一个给
 //! [`crate::state::WorldState`] 增加字段**；schema 仍是版本 5，内核向量与黄金世界
-//! （golden world）原封未动。
+//! （golden 世界）原封未动。
 //!
 //! 旧引擎是 Godot/TypeScript 的状态机，在渲染循环上维护可变映射（`ReligionEngine.ts`、
 //! `CustomsEngine.ts`、`LanguageScriptEngine.ts`、`SportsCompetitionEngine.ts`、
@@ -183,6 +183,7 @@ pub mod dynasty_system;
 pub mod exploration_system;
 pub mod extraction_system;
 pub mod faction_system;
+pub mod family_system;
 pub mod farming_system;
 pub mod frontier_system;
 pub mod husbandry_system;
@@ -202,8 +203,11 @@ pub mod nature_life_system;
 pub mod nature_world_system;
 pub mod needs_system;
 pub mod occupation_system;
+pub mod opinion_system;
+pub mod polity_system;
 pub mod population_system;
 pub mod production_system;
+pub(crate) mod rain_climatology;
 pub mod relief_system;
 pub mod religion_system;
 pub mod resource_system;
@@ -237,6 +241,7 @@ pub use dynasty_system::DynastySystem;
 pub use exploration_system::ExplorationSystem;
 pub use extraction_system::ExtractionSystem;
 pub use faction_system::FactionSystem;
+pub use family_system::FamilySystem;
 pub use farming_system::FarmingSystem;
 pub use frontier_system::FrontierSystem;
 pub use husbandry_system::HusbandrySystem;
@@ -256,6 +261,7 @@ pub use nature_life_system::NatureLifeSystem;
 pub use nature_world_system::NatureWorldSystem;
 pub use needs_system::NeedsSystem;
 pub use occupation_system::OccupationSystem;
+pub use opinion_system::OpinionSystem;
 pub use population_system::PopulationSystem;
 pub use production_system::ProductionSystem;
 pub use relief_system::ReliefSystem;
@@ -272,7 +278,7 @@ pub use crate::stage::ambiance::StageSystem;
 pub use crate::stage::anchor::FateSystem;
 
 /// 本批每个系统的元数据，按 `(stage, SystemId)` 升序排列。
-pub const ALL_META: [SystemMetaDescriptor; 49] = [
+pub const ALL_META: [SystemMetaDescriptor; 52] = [
     nature_world_system::META,
     hydrology_system::META,
     contact_system::META,
@@ -319,33 +325,37 @@ pub const ALL_META: [SystemMetaDescriptor; 49] = [
     logistics_system::META,
     relief_system::META,
     seir_system::META,
+    family_system::META,
     calendar_system::META,
     narrative_system::META,
     chronicle_system::META,
+    polity_system::META,
+    // R52：舆论排在政治之后——信任读的是当天合法性，两者同在 CommitFacts。
+    opinion_system::META,
 ];
 
-/// 建出全部四十八个系统的注册表。
+/// 建出全部五十一个系统的注册表。
 ///
 /// # Errors
 ///
-/// Returns a [`RegistryError`] only if a descriptor is invalid, which would be a bug in this
-/// crate rather than something a caller can trigger: the metadata are compile-time constants.
+/// 只有在描述符无效时才返回 [`RegistryError`]，而那是本
+/// crate 的 bug 而不是调用方所能触发的情形：这些元数据是编译期常量。
 pub fn default_registry() -> Result<SystemRegistry, RegistryError> {
     default_registry_where(|_| true)
 }
 
-/// Builds the registry from the shipped system list, keeping only the systems `keep` accepts.
+/// 从出货系统列表构建注册表，只保留 `keep` 接受的系统。
 ///
-/// This is the only place that names the system types. A caller that deliberately runs a subset
-/// — a measurement harness, a replay of an older job — filters this list instead of writing a
-/// list of its own, so a system added to the batch cannot silently fail to reach it: it either
-/// passes `keep` or it is named in the caller's rejection list, and the caller can assert that
-/// the two together cover [`ALL_META`].
+/// 这是唯一点名各系统类型的地方。刻意只运行一个子集的调用方
+/// ——测量台架、旧 job 的回放——会过滤这份列表，而不是自己写一份
+/// 列表，这样新加入批次的系统无法悄悄到不了它：它要么
+/// 通过 `keep`，要么被点名写进调用方的拒绝列表，而调用方可以断言
+/// 两者合起来覆盖 [`ALL_META`]。
 ///
 /// # Errors
 ///
-/// Returns a [`RegistryError`] only if a descriptor is invalid, which would be a bug in this
-/// crate rather than something a caller can trigger: the metadata are compile-time constants.
+/// 只有在描述符无效时才返回 [`RegistryError`]，而那是本
+/// crate 的 bug 而不是调用方所能触发的情形：这些元数据是编译期常量。
 pub fn default_registry_where(
     keep: impl Fn(&SystemMetaDescriptor) -> bool,
 ) -> Result<SystemRegistry, RegistryError> {
@@ -399,6 +409,9 @@ pub fn default_registry_where(
         Box::new(crate::systems::logistics_system::LogisticsSystem::new()),
         Box::new(crate::systems::relief_system::ReliefSystem::new()),
         Box::new(SeirSystem::new()),
+        Box::new(FamilySystem::new()),
+        Box::new(crate::systems::polity_system::PolitySystem::new()),
+        Box::new(crate::systems::opinion_system::OpinionSystem::new()),
     ];
     systems.retain(|system| keep(system.meta()));
     SystemRegistry::new(systems)
@@ -413,7 +426,7 @@ mod tests {
     #[test]
     fn the_default_registry_holds_every_system() {
         let registry = default_registry().expect("default registry");
-        assert_eq!(registry.len(), 49);
+        assert_eq!(registry.len(), 52);
         assert_eq!(ALL_META.len(), registry.len());
     }
 

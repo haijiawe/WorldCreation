@@ -1,22 +1,22 @@
-//! Military: whether the war and rank systems keep the promises the capability claims.
+//! 军事：战争与军衔系统是否守住该能力所声称的承诺。
 //!
-//! [`crate::military`] holds the record model, the intensity grades and the casualty arithmetic as
-//! pure functions; [`crate::systems`] holds the two systems that turn a rule into a fact. Their unit
-//! tests pin one decision at a time. This file pins the promises at the scale of a whole tick driven
-//! by [`advance_once`], with a registry that holds only the two military systems, so every death
-//! fact in the log comes from a battle and no other system can be blamed for it:
+//! [`crate::military`] 持有记录模型、强度分级与伤亡算术，把它们作为
+//! 纯函数；[`crate::systems`] 持有把规则变成事实的那两个系统。它们的单元
+//! 测试一次钉住一个决策。本文件在由
+//! [`advance_once`] 驱动的一整个 tick 的尺度上钉住这些承诺，注册表只包含这两个军事系统，因此日志中的每条死亡
+//! 事实都来自一场战斗，也没有别的系统可以为此背锅：
 //!
 //! * **a hostile pair goes to war** — a relation at the bottom of the scale declares, once, and the
-//!   cause is read from that relation;
+//!   原因是从该关系中读取的；
 //! * **every battle's casualty is a being that is actually dead** — the alive count, the death facts
-//!   and the casualty count agree on every tick;
+//!   与伤亡计数在每个 tick 上都一致；
 //! * **a house that cannot field an army makes peace** — a war with a faction below
-//!   [`crate::military::WAR_MIN_MEMBERS`] ends on the next day boundary;
+//!   在 [`crate::military::WAR_MIN_MEMBERS`] 之下的战争会在下一个日界结束；
 //! * **merit is the only way up the ladder, one rung at a time** — a promotion record always sits
-//!   exactly one rung above the one before it.
+//!   恰好比前一级高一级。
 //!
-//! The systems act on the first tick of a local day, and every rule is quoted per day, so each arm
-//! steps the world to the exact tick that rule reads. With the default clock one day is 24 ticks.
+//! 这些系统在本地一天的第一个 tick 行动，而每条规则都按天计，因此每个分支
+//! 都把世界推进到该规则读取的那个确切 tick。在默认时钟下一天是 24 个 tick。
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -31,10 +31,10 @@ use world_sim::state::{Being, Location, Physical, Region, WorldState};
 use world_sim::systems::{MilitarySystem, WarSystem};
 use world_sim::{SystemRegistry, advance_once};
 
-/// One local day on the default clock.
+/// 默认时钟下的一个本地日。
 const DAY: u64 = 24;
 
-/// The id of the war system, for filtering facts by actor.
+/// 战争系统的 id，用于按 actor 过滤事实。
 const WAR_SYSTEM: u16 = 31;
 
 fn entity(kind: EntityKind, counter: u128) -> EntityId {
@@ -57,11 +57,12 @@ fn faction_id(counter: u128) -> EntityId {
     entity(EntityKind::Faction, counter)
 }
 
-/// A world with one region, one town and `beings` living beings split across two houses.
+/// 一个世界：一个区域、一个城镇，以及分属两个家族的 `beings` 个活着的 being。
 fn martial_world(beings: u32) -> WorldState {
     let mut state = WorldState::default();
     state.meta.world_seed = 43;
     state.physical = Physical {
+        celestial: Default::default(),
         primary_planet: None,
         regions: BTreeMap::from([(
             region(),
@@ -85,6 +86,7 @@ fn martial_world(beings: u32) -> WorldState {
                 regen_per_tick: Grams::ZERO,
             },
         )]),
+        cities: std::collections::BTreeMap::new(),
     };
     for index in 0..2u128 {
         let id = faction_id(index + 1);
@@ -116,7 +118,7 @@ fn martial_world(beings: u32) -> WorldState {
     state
 }
 
-/// Append a fact to the log as if a system had written it, and advance the sequence counter.
+/// 像系统写入那样往日志追加一条事实，并推进序列计数器。
 fn plant(state: &mut WorldState, kind: &str, subject: EntityId, payload: Vec<u8>) {
     let sequence = state.narrative.next_sequence;
     let event = world_domain::EventEnvelope::new(
@@ -134,8 +136,8 @@ fn plant(state: &mut WorldState, kind: &str, subject: EntityId, payload: Vec<u8>
     state.narrative.next_sequence = sequence.checked_next().expect("next sequence");
 }
 
-/// Make the two houses hate each other: two landed `coerce` missions on day zero put the relation
-/// at twice `COERCE`'s delta, which is below the hostility threshold.
+/// 让两大家族彼此仇视：第零天落地的两次 `coerce` 任务把关系
+/// 推到 `COERCE` 增量的两倍，这仍低于敌意阈值。
 fn make_them_hostile(state: &mut WorldState) {
     let low = faction_id(1);
     let high = faction_id(2);
@@ -167,14 +169,14 @@ fn make_them_hostile(state: &mut WorldState) {
     }
 }
 
-/// Step the world to `until`, one tick at a time.
+/// 把世界逐 tick 推进到 `until`。
 fn run_to(state: &mut WorldState, registry: &SystemRegistry, until: u64) {
     while state.meta.tick.get() < until {
         advance_once(state, registry).expect("the tick runs");
     }
 }
 
-/// The military registry: only the two systems under test, so every death fact is a battle's.
+/// 军事注册表：只含被测的两个系统，因此每条死亡事实都来自战斗。
 fn martial_registry() -> SystemRegistry {
     SystemRegistry::new(vec![
         Box::new(WarSystem::new()),
@@ -183,7 +185,7 @@ fn martial_registry() -> SystemRegistry {
     .expect("the military pair is a valid registry")
 }
 
-/// Every fact of `kind` in the log, as raw payloads, oldest first.
+/// 日志中所有 `kind` 类别的事实，以原始 payload 形式返回，从旧到新。
 fn payloads_of(state: &WorldState, kind: &str) -> Vec<Vec<u8>> {
     state
         .narrative
@@ -194,7 +196,7 @@ fn payloads_of(state: &WorldState, kind: &str) -> Vec<Vec<u8>> {
         .collect()
 }
 
-/// The payloads of a fact kind written by the war system in particular.
+/// 特别是由战争系统写入的某一类事实的 payload。
 fn war_payloads(state: &WorldState, kind: &str) -> Vec<Vec<u8>> {
     state
         .narrative
@@ -209,7 +211,7 @@ fn war_payloads(state: &WorldState, kind: &str) -> Vec<Vec<u8>> {
         .collect()
 }
 
-/// Decode a fact that was found in the log.
+/// 解码从日志中找到的一条事实。
 fn decode<T>(
     kind: &str,
     payload: Vec<u8>,
@@ -257,7 +259,7 @@ fn ranks(state: &WorldState) -> Vec<Rank> {
         .collect()
 }
 
-/// The local day each being died on, read from the death facts it was the subject of.
+/// 每个 being 死亡的本地日，从其作为主体的死亡事实中读取。
 fn death_days(state: &WorldState) -> BTreeMap<EntityId, u32> {
     let mut out = BTreeMap::new();
     for event in &state.narrative.events {
@@ -276,7 +278,7 @@ fn death_days(state: &WorldState) -> BTreeMap<EntityId, u32> {
     out
 }
 
-/// The number of living beings.
+/// 活着的 being 数量。
 fn alive(state: &WorldState) -> usize {
     state
         .society
@@ -286,15 +288,15 @@ fn alive(state: &WorldState) -> usize {
         .count()
 }
 
-// --------------------------------------------------------------------------- the war in a tick
+// --------------------------------------------------------------------------- 一个 tick 内的战争
 
 #[test]
 fn a_hostile_pair_goes_to_war_and_the_cause_is_read_from_the_relation() {
     let mut state = martial_world(80);
     make_them_hostile(&mut state);
     let registry = martial_registry();
-    // Twenty days, not one: a war that is already live must not be declared again, and a single day
-    // never gives the war system a second chance to make that mistake.
+    // 二十天，而不是一天：已经开打的战争不能被再次宣战，而单独一天
+    // 永远不会给战争系统第二次犯这个错误的机会。
     run_to(&mut state, &registry, DAY * 20);
 
     let declared = wars(&state);
@@ -339,8 +341,8 @@ fn every_casualty_is_a_being_that_is_actually_dead() {
     let mut state = martial_world(80);
     make_them_hostile(&mut state);
     let registry = martial_registry();
-    // Twenty days is enough for several battles at the declared trigger probability, and short
-    // enough that the armies are not wiped out.
+    // 在声明的触发概率下，二十天足够发生数场战斗，同时短
+    // 到军队不会被全歼。
     run_to(&mut state, &registry, DAY * 20);
 
     let fought = battles(&state);
@@ -361,6 +363,19 @@ fn every_casualty_is_a_being_that_is_actually_dead() {
         deaths.len(),
         total_casualties
     );
+    let causes = war_payloads(&state, world_sim::death::EVENT_KIND_DEATH_CAUSE);
+    assert_eq!(
+        causes.len(),
+        deaths.len(),
+        "every war death must have exactly one cause fact"
+    );
+    assert!(
+        causes.iter().all(|payload| {
+            payload.len() == world_sim::death::DEATH_CAUSE_PAYLOAD_LEN
+                && payload[0] == world_sim::death::DeathCause::War.code()
+        }),
+        "war deaths must carry the war cause: {causes:?}"
+    );
     assert_eq!(
         80 - alive(&state),
         usize::try_from(total_casualties).expect("casualty count"),
@@ -376,8 +391,8 @@ fn every_casualty_is_a_being_that_is_actually_dead() {
 
 #[test]
 fn a_house_that_cannot_field_an_army_makes_peace() {
-    // Two houses of two beings each: one casualty leaves one house below WAR_MIN_MEMBERS, so the
-    // next day boundary has to end the war.
+    // 两个各有两名 being 的家族：一次伤亡就会让一个家族低于 WAR_MIN_MEMBERS，因此
+    // 下一个日界必须结束战争。
     let mut state = martial_world(4);
     make_them_hostile(&mut state);
     let registry = martial_registry();
@@ -406,8 +421,8 @@ fn a_house_that_cannot_field_an_army_makes_peace() {
 
 #[test]
 fn the_casualty_count_is_the_documented_fraction() {
-    // A small house loses one soldier: ten members field one, and a border war at the lowest share
-    // kills exactly that one.
+    // 小家族损失一名士兵：十名成员只出一人，而在最低份额下的边境战争
+    // 恰好杀死那一人。
     let small = casualties_for(10, war::WarIntensity::Border.casualty_scale_bp(), 1_000);
     assert_eq!(small, 1, "ten members field one and one of them dies");
     let none = casualties_for(0, war::WarIntensity::Border.casualty_scale_bp(), 2_000);
@@ -420,7 +435,7 @@ fn the_casualty_count_is_the_documented_fraction() {
     );
 }
 
-// ------------------------------------------------------------- the ladder in a driven tick
+// ------------------------------------------------------------- 驱动 tick 中的阶梯
 
 #[test]
 fn merit_is_the_only_way_up_and_a_promotion_walks_one_rung() {
@@ -446,9 +461,9 @@ fn merit_is_the_only_way_up_and_a_promotion_walks_one_rung() {
             record.rung
         );
     }
-    // The ladder is walked from the bottom, one rung at a time. For every being that appears, its
+    // 阶梯从底部一级一级地走。对每个出现的 being，其
     // first record is the lowest rung and the rungs it collects are 1, 2, 3, ... with no gap: a jump
-    // would leave one, and starting anywhere but the bottom would mean merit bought a rank outright.
+    // 会剩下一个，而从底部以外的任何位置起步，都意味着功绩直接买到了军衔。
     for being in promoted
         .iter()
         .map(|record| record.being)
@@ -481,7 +496,7 @@ fn merit_is_the_only_way_up_and_a_promotion_walks_one_rung() {
         promoted.len(),
         "one being cannot be promoted twice on the same day"
     );
-    // Merit belongs to the living: nobody may be promoted after the day they died.
+    // 功绩属于生者：任何人都不可能在死亡之日之后被晋升。
     let deaths = death_days(&state);
     for record in &promoted {
         if let Some(day) = deaths.get(&record.being) {

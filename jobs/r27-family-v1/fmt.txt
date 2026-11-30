@@ -1,0 +1,202 @@
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\change.rs:938:
+             Self::RepairStructure { .. } => "structure",
+             Self::SetBeingLife { .. } => "being",
+             Self::SetBeingBirth { .. } => "being",
+[31m-            Self::AddMarriage { .. }
+[0m[31m-            | Self::EndMarriage { .. }
+[0m[31m-            | Self::SetGuardian { .. } => "society",
+[0m[32m+            Self::AddMarriage { .. } | Self::EndMarriage { .. } | Self::SetGuardian { .. } => {
+[0m[32m+                "society"
+[0m[32m+            }
+[0m             Self::FoundField { .. } | Self::SetFieldGrowth { .. } => "field",
+             Self::FoundHerd { .. } | Self::SetHerdVitals { .. } | Self::RemoveHerd { .. } => "herd",
+             Self::FoundDeposit { .. } | Self::SetDepositMined { .. } => "deposit",
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\family.rs:135:
+     }
+     let (father_a, mother_a) = parents_of(state, a);
+     let (father_b, mother_b) = parents_of(state, b);
+[31m-    if father_a == Some(b)
+[0m[31m-        || mother_a == Some(b)
+[0m[31m-        || father_b == Some(a)
+[0m[31m-        || mother_b == Some(a)
+[0m[31m-    {
+[0m[32m+    if father_a == Some(b) || mother_a == Some(b) || father_b == Some(a) || mother_b == Some(a) {
+[0m         return true;
+     }
+     matches!((father_a, father_b), (Some(left), Some(right)) if left == right)
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\family.rs:210:
+         excluded: &[EntityId],
+         id: EntityId,
+     ) {
+[31m-        if id != dead
+[0m[31m-            && !excluded.contains(&id)
+[0m[31m-            && is_alive(state, id)
+[0m[31m-            && !result.contains(&id)
+[0m[31m-        {
+[0m[32m+        if id != dead && !excluded.contains(&id) && is_alive(state, id) && !result.contains(&id) {
+[0m             result.push(id);
+         }
+     }
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\family.rs:319:
+             if let Some((_, index)) = best {
+                 used[index] = true;
+                 let woman = women[index].1;
+[31m-                let (first, second) = if man < woman { (man, woman) } else { (woman, man) };
+[0m[32m+                let (first, second) = if man < woman {
+[0m[32m+                    (man, woman)
+[0m[32m+                } else {
+[0m[32m+                    (woman, man)
+[0m[32m+                };
+[0m                 pairs.push((first, second));
+             }
+         }
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\family.rs:493:
+             (young_uncle, Sex::Male, None, None),
+             (old_aunt, Sex::Female, None, None),
+         ]);
+[31m-        state.society.beings.get_mut(&dead_father).expect("father").alive = false;
+[0m[31m-        state.society.beings.get_mut(&dead_mother).expect("mother").alive = false;
+[0m[31m-        state.society.lives.insert(young_uncle, crate::aging::Life::new(20 * 365, 98 * 365));
+[0m[31m-        state.society.lives.insert(old_aunt, crate::aging::Life::new(40 * 365, 98 * 365));
+[0m[31m-        state.society.lives.insert(child, crate::aging::Life::new(5 * 365, 98 * 365));
+[0m[31m-        state.society.births.get_mut(&young_uncle).expect("young").birth_day = -20 * 365;
+[0m[31m-        state.society.births.get_mut(&old_aunt).expect("old").birth_day = -40 * 365;
+[0m[32m+        state
+[0m[32m+            .society
+[0m[32m+            .beings
+[0m[32m+            .get_mut(&dead_father)
+[0m[32m+            .expect("father")
+[0m[32m+            .alive = false;
+[0m[32m+        state
+[0m[32m+            .society
+[0m[32m+            .beings
+[0m[32m+            .get_mut(&dead_mother)
+[0m[32m+            .expect("mother")
+[0m[32m+            .alive = false;
+[0m[32m+        state
+[0m[32m+            .society
+[0m[32m+            .lives
+[0m[32m+            .insert(young_uncle, crate::aging::Life::new(20 * 365, 98 * 365));
+[0m[32m+        state
+[0m[32m+            .society
+[0m[32m+            .lives
+[0m[32m+            .insert(old_aunt, crate::aging::Life::new(40 * 365, 98 * 365));
+[0m[32m+        state
+[0m[32m+            .society
+[0m[32m+            .lives
+[0m[32m+            .insert(child, crate::aging::Life::new(5 * 365, 98 * 365));
+[0m[32m+        state
+[0m[32m+            .society
+[0m[32m+            .births
+[0m[32m+            .get_mut(&young_uncle)
+[0m[32m+            .expect("young")
+[0m[32m+            .birth_day = -20 * 365;
+[0m[32m+        state
+[0m[32m+            .society
+[0m[32m+            .births
+[0m[32m+            .get_mut(&old_aunt)
+[0m[32m+            .expect("old")
+[0m[32m+            .birth_day = -40 * 365;
+[0m         state.society.households.insert(
+             1,
+             Household {
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\family.rs:509:
+             },
+         );
+         assert!(orphan_needs_guardian(&state, child));
+[31m-        assert_eq!(guardian_candidates(&state, child), vec![old_aunt, young_uncle]);
+[0m[32m+        assert_eq!(
+[0m[32m+            guardian_candidates(&state, child),
+[0m[32m+            vec![old_aunt, young_uncle]
+[0m[32m+        );
+[0m     }
+ 
+     #[test]
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\family.rs:516:
+     fn no_family_heirs_falls_back_to_location() {
+         let dead = being(20);
+         let neighbor = being(21);
+[31m-        let mut state = with_people(&[(dead, Sex::Male, None, None), (neighbor, Sex::Female, None, None)]);
+[0m[32m+        let mut state = with_people(&[
+[0m[32m+            (dead, Sex::Male, None, None),
+[0m[32m+            (neighbor, Sex::Female, None, None),
+[0m[32m+        ]);
+[0m         state.society.beings.get_mut(&dead).expect("dead").alive = false;
+         assert_eq!(heirs(&state, dead, &[]), vec![neighbor]);
+     }
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\aging_system.rs:434:
+                     *heir
+                 };
+                 let before = credits.get(&recipient).copied().unwrap_or(Money::ZERO);
+[31m-                credits.insert(recipient, Money::new(before.get().saturating_add(share.get())));
+[0m[32m+                credits.insert(
+[0m[32m+                    recipient,
+[0m[32m+                    Money::new(before.get().saturating_add(share.get())),
+[0m[32m+                );
+[0m             }
+         }
+         for (heir, credit) in credits {
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\family_system.rs:50:
+ }
+ 
+ /// 当前应写入的监护关系；`None` 表示应清除。
+[31m-fn desired_guardian(state: &WorldState, ward: world_domain::EntityId) -> Option<world_domain::EntityId> {
+[0m[32m+fn desired_guardian(
+[0m[32m+    state: &WorldState,
+[0m[32m+    ward: world_domain::EntityId,
+[0m[32m+) -> Option<world_domain::EntityId> {
+[0m     if !family::is_alive(state, ward) || !family::is_minor(state, ward) {
+         return None;
+     }
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\family_system.rs:98:
+         }
+         for ward in cx.state.society.beings.keys().copied() {
+             if family::orphan_needs_guardian(cx.state, ward) {
+[31m-                desired.entry(ward).or_insert_with(|| desired_guardian(cx.state, ward));
+[0m[32m+                desired
+[0m[32m+                    .entry(ward)
+[0m[32m+                    .or_insert_with(|| desired_guardian(cx.state, ward));
+[0m             }
+         }
+         for (ward, guardian) in desired {
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\family_system.rs:213:
+         let aunt = being(4);
+         add_person(&mut state, father, Sex::Male, 30, None, None, false);
+         add_person(&mut state, mother, Sex::Female, 28, None, None, false);
+[31m-        add_person(&mut state, child, Sex::Female, 5, Some(father), Some(mother), true);
+[0m[32m+        add_person(
+[0m[32m+            &mut state,
+[0m[32m+            child,
+[0m[32m+            Sex::Female,
+[0m[32m+            5,
+[0m[32m+            Some(father),
+[0m[32m+            Some(mother),
+[0m[32m+            true,
+[0m[32m+        );
+[0m         add_person(&mut state, aunt, Sex::Female, 40, None, None, true);
+         state.society.households.insert(
+             1,
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\family_system.rs:225:
+         );
+         let mut out = ChangeSet::new();
+         FamilySystem::new()
+[31m-            .run(
+[0m[31m-                &context(&state),
+[0m[31m-                &mut out,
+[0m[31m-            )
+[0m[32m+            .run(&context(&state), &mut out)
+[0m             .expect("family run");
+         assert!(out.iter().any(|mutation| matches!(
+             mutation,
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\family_system.rs:275:
+         add_person(&mut state, woman, Sex::Female, 28, None, None, true);
+         let mut out = ChangeSet::new();
+         FamilySystem::new()
+[31m-            .run(
+[0m[31m-                &context(&state),
+[0m[31m-                &mut out,
+[0m[31m-            )
+[0m[32m+            .run(&context(&state), &mut out)
+[0m             .expect("family run");
+         assert!(out.iter().any(|mutation| matches!(
+             mutation,

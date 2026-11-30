@@ -1,14 +1,14 @@
-//! `advance_world`: the host command that moves a world's clock.
+//! `advance_world`：推动世界时钟的宿主命令。
 //!
-//! Every test here enters through [`Workspace::advance_world`], the same method the Tauri command
-//! calls, rather than through [`app_api::advance::advance_requested`] directly. That is deliberate:
+//! 这里每个测试都经 [`Workspace::advance_world`] 进入，也就是 Tauri 命令所调用的同一个方法，
+//! 而不是直接经 [`app_api::advance::advance_requested`]。这是刻意的：
 //! what needs pinning is the *command*, and the command's promises are about things a unit test on
-//! a bare session cannot see — that a refused request opened nothing, that the projection the UI
-//! reads afterwards is the world that moved, and that the save which follows the ticks actually
-//! reached the disk.
+//! 裸会话看不到这些——被拒绝的请求没有打开任何东西、UI 之后读到
+//! 的投影就是那个被推进的世界，以及 tick 之后的存档确实
+//! 落到了磁盘上。
 //!
 //! The world is seeded small (two beings) on purpose: these are contract tests, not benchmarks,
-//! and the deadline inside the command is measured in tens of seconds.
+//! 而命令内部的截止时间以数十秒计。
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -34,7 +34,7 @@ fn entity(kind: EntityKind, counter: u128) -> EntityId {
 }
 
 /// A world with one region, one place with food, and two beings: enough for a tick to run, small
-/// enough that a thousand of them stay a test rather than a wait.
+/// 足够快，让一千次仍然是一场测试而不是一次等待。
 fn world_state() -> WorldState {
     let mut state = WorldState::default();
     state.meta.world_id = world_id();
@@ -111,7 +111,7 @@ impl Drop for TempDataDir {
     }
 }
 
-/// Commits a fresh save of the fixture world, so a workspace can open it from the catalog.
+/// 提交一份夹具世界的新存档，好让工作区可以从目录里打开它。
 fn seeded(label: &str) -> TempDataDir {
     let dir = TempDataDir::new(label);
     let paths = WorldPaths::under_data_dir(dir.path(), &world_id().to_hex());
@@ -132,7 +132,7 @@ fn overview_request() -> ProjectionRequest {
     }
 }
 
-/// The tick a `world_overview` page reports, which is what the Studio shows.
+/// `world_overview` 页面报告的 tick，也就是 Studio 展示的那个。
 fn projected_tick(workspace: &mut Workspace, dir: &std::path::Path) -> String {
     let answer = workspace
         .projection_query(dir, &overview_request(), "corr-read")
@@ -180,8 +180,8 @@ fn two_advances_are_continuous_and_the_second_reuses_the_open_world() {
         .expect("three ticks");
     assert_eq!(first.report.to_tick, "3");
 
-    // `None` is what the Studio sends once a world is open: the command must advance the world it
-    // already holds instead of refusing or opening another one.
+    // 世界打开之后 Studio 发的是 `None`：命令必须推进它
+    // 已经持有的那个世界，而不是拒绝或另开一个。
     let second = workspace
         .advance_world(dir.path(), None, 7, "corr-2")
         .expect("seven more ticks on the open world");
@@ -213,15 +213,15 @@ fn too_many_ticks_is_refused_and_the_world_does_not_move() {
     assert_eq!(details["max_ticks"], ADVANCE_MAX_TICKS);
     assert_eq!(details["requested_ticks"], ADVANCE_MAX_TICKS + 1);
 
-    // The refusal must not have moved anything. The projection proves the world is still at the
-    // tick the seed wrote: a "failed" advance that ran a few ticks first would show up here.
+    // 这次拒绝不得推进任何东西。投影证明世界仍停在
+    // 种子写入的那个 tick：一次先跑了几个 tick 的「失败」推进会在这里暴露。
     assert_eq!(
         projected_tick(&mut workspace, dir.path()),
         "0",
         "a refused advance must leave the world exactly where it was"
     );
 
-    // And the command still works afterwards, from the tick the refusal left untouched.
+    // 而命令之后仍然可用，从拒绝所没有触碰的那个 tick 继续。
     let next = workspace
         .advance_world(dir.path(), Some(&hex), 1, "corr-2")
         .expect("one tick is legal");
@@ -263,9 +263,9 @@ fn the_cap_itself_is_accepted() {
 
 #[test]
 fn the_same_advance_from_the_same_save_reaches_the_same_hash() {
-    // Two separate data directories holding the same seed world: the same command must reach the
+    // 两个各自持有同一份种子世界的独立数据目录：同一条命令必须到达
     // same tick *and* the same state hash. That is the determinism claim the kernel makes, checked
-    // through the only entry point a user drives.
+    // 经由用户唯一驱动的那个入口。
     let left = seeded("hash-a");
     let right = seeded("hash-b");
     let hex = world_id().to_hex();
@@ -302,8 +302,8 @@ fn the_advance_is_saved_so_a_reopened_world_starts_at_the_new_tick() {
         .advance_world(dir.path(), Some(&hex), 6, "corr-1")
         .expect("six ticks");
 
-    // Drop the session the way closing the app would, then read the world back from disk: the
-    // report must not have claimed progress the save did not make durable.
+    // 像关闭应用那样丢弃会话，然后从磁盘把世界读回来：
+    // 报告不得声称存档并未持久化的进展。
     workspace.stop();
 
     let paths = WorldPaths::under_data_dir(dir.path(), &hex);
@@ -321,8 +321,8 @@ fn the_advance_is_saved_so_a_reopened_world_starts_at_the_new_tick() {
 
 #[test]
 fn an_unnamed_world_with_nothing_open_is_refused() {
-    // The Studio sends `world_id: null` once a world is open; before that it is an empty selection,
-    // and the command must say so rather than pick a world.
+    // 世界打开之后 Studio 发 `world_id: null`；在那之前它是空选择，
+    // 而命令必须如实说明，而不是随便挑一个世界。
     let dir = seeded("unnamed");
     let mut workspace = Workspace::new();
 

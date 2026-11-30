@@ -1,11 +1,11 @@
-//! Nature, life pass: predation, births, hybrids, hazards, plagues and migration.
+//! 自然·生命通路：捕食、出生、杂交、灾害、瘟疫与迁徙。
 //!
-//! This is where the natural layer spends and moves biomass. It runs in
-//! [`Stage::ResolveDomains`] on a twelve-tick cadence, because an ecological interaction is a
-//! season-scale fact rather than a tick-scale one.
+//! 这里是自然层花费与搬运生物量的地方。它运行于
+//! [`Stage::ResolveDomains`]，节奏为十二个 tick，因为一次生态交互是
+//! 季节尺度的事实，而非 tick 尺度的事实。
 //!
-//! The pass is built around one accounting identity, which the integration tests check against a
-//! real ticked world:
+//! 这条通路围绕一个记账恒等式构建，集成测试会对照一个真实推进的
+//! 世界检查它：
 //!
 //! ```text
 //! standing biomass after  == standing biomass before
@@ -15,30 +15,30 @@
 //!                            + biomass children received
 //! ```
 //!
-//! Concretely, per pass:
+//! 具体地，每次通路中：
 //!
-//! * **Predation and herbivory** (CAP-033) — a consumer takes from one species exactly one tier
-//!   below it, and only when the two share a habitat. The habitat gate is the falsifiable part:
-//!   a predator whose prey lives in another region takes nothing at all.
-//! * **Births** (CAP-032) — a species above the birth threshold splits; the child's biomass is
-//!   subtracted from the parent's in the same pass, so a birth can never create biomass.
-//! * **Hybrids** (CAP-035) — two compatible species sharing a habitat may produce a hybrid whose
-//!   biomass is taken out of *both* parents.
-//! * **Hazards** (CAP-034) — a running disaster or plague is closed exactly once, when its
-//!   recovery day arrives. Idempotency comes from asking the event log whether the hazard is
-//!   running rather than from a counter that a second pass could step twice.
-//! * **Migration** (CAP-035) — beings under food pressure move to an *adjacent* region and the
-//!   move is recorded as a `nature.population.migration` event carrying both endpoints, so the
-//!   record of the move is the move.
+//! * **捕食与食草**（CAP-033）——消费者只从恰好低一层的物种取食，
+//!   且仅在两者共享栖息地时。栖息地闸是可证伪的部分：
+//!   猎物生活在另一个区域的捕食者什么也取不到。
+//! * **出生**（CAP-032）——高于出生阈值的物种会分裂；子代的生物量
+//!   在同一通路中从亲代扣除，因此出生绝不可能创造生物量。
+//! * **杂交**（CAP-035）——两个共享栖息地的相容物种可能产生一个杂交种，
+//!   其生物量从 *双方* 亲代中取出。
+//! * **灾害**（CAP-034）——运行中的灾害或瘟疫在其恢复日到来时恰好闭合
+//!   一次。幂等性来自查询事件日志判断灾害是否在运行，而不是来自一个
+//!   可能被第二次通路推进两次的计数器。
+//! * **迁徙**（CAP-035）——处于食物压力下的 beings 迁往 *相邻* 区域，
+//!   该迁移被记录为携带两个端点的一个 `nature.population.migration` 事件，
+//!   因此迁移的记录就是迁移本身。
 //!
-//! Individuals are deliberately not written here: [`crate::nature::individuals::observe`] is a
-//! pure projection over biomass, so an individual view cannot overwrite the population it was
-//! derived from (CAP-032's "individuals never write back to the population of record").
+//! 个体刻意不在此写入：[`crate::nature::individuals::observe`] 是
+//! 对生物量的纯投影，因此个体视图无法覆盖它所派生的种群
+//! （CAP-032 的“个体永不回写记录中的种群”）。
 //!
-//! Population *loss* from a catastrophe is also not applied here. Killing beings would mean
-//! writing [`crate::change::Mutation::SetBeingAlive`]；needs / aging / war / exploration
+//! 灾难造成的种群 *损失* 也不在此应用。杀死 beings 意味着
+//! 写入 [`crate::change::Mutation::SetBeingAlive`]；needs / aging / war / exploration
 //! 四个系统都发这条变更，本系统为了不改写既定的死亡口径而选择不写。
-//! life pass instead records the hazard, and the deviation is written down in the job's
+//! 生命通路改为记录该灾害，这一偏差被写入该 job 的
 //! `verification.md`.
 
 use std::collections::BTreeMap;
@@ -54,27 +54,27 @@ use crate::error::SystemError;
 use crate::nature::{
     EVENT_KIND_BIRTH, EVENT_KIND_DISASTER_RECOVERED, EVENT_KIND_HERBIVORY, EVENT_KIND_HYBRID,
     EVENT_KIND_MIGRATION, EVENT_KIND_PLAGUE_RECOVERED, EVENT_KIND_PLAGUE_START,
-    EVENT_KIND_PREDATION, ecology, geography, hazard, predation, race,
+    EVENT_KIND_PREDATION, ecology, environment, geography, hazard, predation, race,
 };
-use crate::state::WorldState;
+use crate::state::{Cohorts, WorldState};
 use crate::system::{System, SystemContext};
 
-/// Identifier of the nature life pass.
+/// 自然生命通路的标识符。
 pub const SYSTEM_ID: SystemId = SystemId::new(19);
 
-/// The pass runs every twelve ticks.
+/// 该通路每十二个 tick 运行一次。
 pub const RUN_EVERY_TICKS: u32 = 12;
 
-/// Cadence of the nature life pass.
+/// 自然生命通路的节奏。
 pub const CADENCE: Cadence = match Cadence::every(RUN_EVERY_TICKS) {
     Ok(cadence) => cadence,
     Err(_) => Cadence::EVERY_TICK,
 };
 
-/// Static description of the nature life pass.
+/// 自然生命通路的静态描述。
 ///
-/// It reads the clock, the geography, the standing biomass and the beings that might migrate,
-/// and writes the same aggregates plus the events it records.
+/// 它读取时钟、地理、现存生物量以及可能迁徙的 beings，
+/// 并写入相同的聚合加上它所记录的事件。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -96,12 +96,12 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// Resolves the living interactions of the natural layer.
+/// 裁决自然层的生命交互。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct NatureLifeSystem;
 
 impl NatureLifeSystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -126,6 +126,14 @@ impl System for NatureLifeSystem {
         let hour = crate::nature::hour_of_tick(&cx.state.meta.clock, cx.tick);
         let night = !(6..20).contains(&hour);
 
+        // R49：老化与演替都按「每日」速度定义，而本通路每十二个 tick 跑一次（默认日长的半天），
+        // 所以两者都按「通路时长 / 日长」折算。日长为零的时钟在 `day_index` 已经报错。
+        let day_share_bp = {
+            let day_length = (cx.state.meta.clock.day_length_ticks as i64).max(1);
+            let per_pass = i64::from(RUN_EVERY_TICKS).min(day_length);
+            i32::try_from(per_pass.saturating_mul(10_000) / day_length).unwrap_or(10_000)
+        };
+
         let roster: Vec<EntityId> = cx
             .state
             .ecology
@@ -133,8 +141,14 @@ impl System for NatureLifeSystem {
             .iter()
             .map(|record| record.id)
             .collect();
+        // 名册上限是本批的性能守卫：物种记录只增不删，所以上限用完就不再发放新物种。
+        // 不能只看 `roster.len()` 而忽略本次通路已经计划的出生，否则 127 个物种时
+        // 仍可能一次通路写出两个新物种，越过上限。
+        let species_slots =
+            MAX_SPECIES_IN_WORLD.saturating_sub(u64::try_from(roster.len()).unwrap_or(u64::MAX));
+        let birth_budget = MAX_BIRTHS_PER_PASS.min(species_slots);
 
-        // The ledger is where every biomass change is planned; nothing is written until the end.
+        // 账本是所有生物量变化被规划的地方；直到最后才写入任何东西。
         let mut ledger: BTreeMap<EntityId, Grams> = roster
             .iter()
             .map(|species| (*species, ecology::biomass_of(cx.state, *species)))
@@ -143,7 +157,23 @@ impl System for NatureLifeSystem {
         let mut added: Grams = Grams::new(0);
         let mut species_planned: u64 = 0;
 
-        // --- CAP-033: consumers take from the tier below, inside their own habitat. ---
+        // R49：三龄级账本与生物量账本平行推进。滞后于总量的细分在这里先按比例对齐到
+        // 权威总量，使「细分之和 == 总量」在每次通路开始时都为真；通路中间无论谁改了
+        // 总量，都会同时改这份细分，所以二者不会越走越远。
+        let mut cohorts: BTreeMap<EntityId, Cohorts> = roster
+            .iter()
+            .map(|species| {
+                let total = ledger.get(species).copied().unwrap_or(Grams::ZERO);
+                (
+                    *species,
+                    ecology::cohorts_of(cx.state, *species).rescaled(total),
+                )
+            })
+            .collect();
+        // 老体自然死亡的克数：新的质量出口，必须并进守恒断言。
+        let mut elder_deaths: Grams = Grams::ZERO;
+
+        // --- CAP-033：消费者只从自家栖息地内低一层的物种取食。 ---
         for predator in &roster {
             let Some(predator_trophic) = ecology::trophic_of(cx.state, *predator) else {
                 continue;
@@ -153,7 +183,7 @@ impl System for NatureLifeSystem {
             }
             let prey_tier = predator_trophic.saturating_sub(1);
             for prey in ecology::species_of_trophic(cx.state, prey_tier) {
-                // The habitat gate: neighbours in geography, not neighbours in the roster.
+                // 栖息地闸：地理上的邻居，而不是名册上的邻居。
                 if !ecology::shares_habitat(cx.state, *predator, prey) {
                     continue;
                 }
@@ -168,10 +198,34 @@ impl System for NatureLifeSystem {
                 if amount <= Grams::ZERO {
                     continue;
                 }
+                // R49：捕食优先吃幼体，单次最多取走幼体的 60%；幼体不够时依次向成体、
+                // 老体要。实际取到的量可能小于狩猎量（细分跟不上总量时），按实际取到的记账。
+                let prey_cohorts = cohorts
+                    .get(&prey)
+                    .copied()
+                    .unwrap_or_else(|| Cohorts::all_adult(prey_biomass));
+                let (prey_cohorts_after, taken) = ecology::take_from_cohorts(prey_cohorts, amount);
+                if taken <= Grams::ZERO {
+                    continue;
+                }
                 let (prey_after, predator_after) =
-                    ecology::transfer(prey_biomass, predator_biomass, amount);
+                    ecology::transfer(prey_biomass, predator_biomass, taken);
                 let _ = ledger.insert(prey, prey_after);
                 let _ = ledger.insert(*predator, predator_after);
+                let _ = cohorts.insert(prey, prey_cohorts_after);
+                // 捕食者吃到的量全部记进成体：这里不细分「谁吃得多」，只有繁殖与老化读龄级。
+                let predator_cohorts = cohorts
+                    .get(predator)
+                    .copied()
+                    .unwrap_or_else(|| Cohorts::all_adult(predator_biomass));
+                let _ = cohorts.insert(
+                    *predator,
+                    Cohorts {
+                        juvenile: predator_cohorts.juvenile,
+                        adult: Grams::new(predator_cohorts.adult.get().saturating_add(taken.get())),
+                        elder: predator_cohorts.elder,
+                    },
+                );
 
                 let kind = if prey_tier == ecology::TROPHIC_PRODUCER {
                     EVENT_KIND_HERBIVORY
@@ -189,27 +243,36 @@ impl System for NatureLifeSystem {
                         *predator,
                     )
                     .with_payload(Payload::new(predation::predation_payload(
-                        prey, amount, injury, true,
+                        prey, taken, injury, true,
                     ))),
                 });
-                // One prey species per predator per pass keeps the ledger readable and the cost
-                // bounded by the roster rather than by the roster squared.
+                // 每个捕食者每次通路只取一个猎物物种，使账本保持可读，并使开销
+                // 受名册而非名册的平方限制。
                 break;
             }
         }
 
-        // --- CAP-032: births, funded out of the parent in the same pass. ---
+        // --- CAP-032：出生，在同一通路中由亲代出资。 ---
         for parent in &roster {
             let parent_biomass = ledger.get(parent).copied().unwrap_or(Grams::ZERO);
             let Some(trophic) = ecology::trophic_of(cx.state, *parent) else {
                 continue;
             };
-            if !ecology::can_reproduce(parent_biomass, trophic) {
+            // R49：只有成体能繁殖。幼体再多也不生，老体不再生——这是「种群结构」改变的
+            // 第一条可观测行为，也是稳态形状里幼体占约一成的原因。
+            let parent_cohorts = cohorts
+                .get(parent)
+                .copied()
+                .unwrap_or_else(|| Cohorts::all_adult(parent_biomass));
+            if !ecology::can_reproduce_cohorts(parent_cohorts, trophic) {
                 continue;
             }
             let (kept, child) = ecology::birth_split(parent_biomass);
             if child <= Grams::ZERO {
                 continue;
+            }
+            if species_planned >= birth_budget {
+                break;
             }
             let child_id = ecology::species_id_after(cx.state, species_planned);
             let parent_name = ecology::species_name(cx.state, *parent).unwrap_or("species");
@@ -218,6 +281,12 @@ impl System for NatureLifeSystem {
                 ecology::next_species_counter(cx.state).saturating_add(u128::from(species_planned)),
             );
             let _ = ledger.insert(*parent, kept);
+            // 出资从三龄级里按顺序扣（幼体 → 成体 → 老体），再按比例对齐回 `kept`：
+            // 亲代少了 `child` 克，细分之和必须同步少 `child` 克。
+            let (parent_cohorts_after, _) = ecology::drain_from_cohorts(parent_cohorts, child);
+            let _ = cohorts.insert(*parent, parent_cohorts_after.rescaled(kept));
+            // 子代整份读作成体：出生只写一个总量，没有「婴儿生物量」这一说。
+            let _ = cohorts.insert(child_id, Cohorts::all_adult(child));
             out.push(Mutation::AddSpecies {
                 id: child_id,
                 name,
@@ -234,14 +303,14 @@ impl System for NatureLifeSystem {
             });
             added = Grams::new(added.get().saturating_add(child.get()));
             species_planned = species_planned.saturating_add(1);
-            // At most a couple of births per pass: the ecology is a slow layer.
-            if species_planned >= MAX_BIRTHS_PER_PASS {
+            // 每次通路至多几例出生：生态是缓慢的一层；名册满时 birth_budget 为 0。
+            if species_planned >= birth_budget {
                 break;
             }
         }
 
-        // --- CAP-035: a hybrid takes from both parents. ---
-        let hybrid = if species_planned < MAX_BIRTHS_PER_PASS {
+        // --- CAP-035：杂交种从双方亲代取量。 ---
+        let hybrid = if species_planned < birth_budget {
             hybrid_pair(cx, &roster)
         } else {
             None
@@ -256,14 +325,24 @@ impl System for NatureLifeSystem {
                 let child_id = ecology::species_id_after(cx.state, species_planned);
                 let name = race::hybrid_descendants(cx.state, parent_a, parent_b);
                 let trophic = race::hybrid_trophic_code(parent_a, parent_b, cx.state);
-                let _ = ledger.insert(
-                    parent_a,
-                    Grams::new(a_biomass.get().saturating_sub(share_a.get())),
-                );
-                let _ = ledger.insert(
-                    parent_b,
-                    Grams::new(b_biomass.get().saturating_sub(share_b.get())),
-                );
+                let a_kept = Grams::new(a_biomass.get().saturating_sub(share_a.get()));
+                let b_kept = Grams::new(b_biomass.get().saturating_sub(share_b.get()));
+                let _ = ledger.insert(parent_a, a_kept);
+                let _ = ledger.insert(parent_b, b_kept);
+                // R49：双方的出资同样要从各自的三龄级里扣掉，再对齐回扣完的总量。
+                let a_cohorts = cohorts
+                    .get(&parent_a)
+                    .copied()
+                    .unwrap_or_else(|| Cohorts::all_adult(a_biomass));
+                let (a_cohorts_after, _) = ecology::drain_from_cohorts(a_cohorts, share_a);
+                let _ = cohorts.insert(parent_a, a_cohorts_after.rescaled(a_kept));
+                let b_cohorts = cohorts
+                    .get(&parent_b)
+                    .copied()
+                    .unwrap_or_else(|| Cohorts::all_adult(b_biomass));
+                let (b_cohorts_after, _) = ecology::drain_from_cohorts(b_cohorts, share_b);
+                let _ = cohorts.insert(parent_b, b_cohorts_after.rescaled(b_kept));
+                let _ = cohorts.insert(child_id, Cohorts::all_adult(child_biomass));
                 out.push(Mutation::AddSpecies {
                     id: child_id,
                     name,
@@ -284,7 +363,7 @@ impl System for NatureLifeSystem {
             }
         }
 
-        // --- CAP-034: hazards are closed exactly once. ---
+        // --- CAP-034：灾害恰好闭合一次。 ---
         for region in cx
             .state
             .physical
@@ -359,10 +438,10 @@ impl System for NatureLifeSystem {
             }
         }
 
-        // --- CAP-035: migration under food pressure, bounded by adjacency. ---
+        // --- CAP-035：食物压力下的迁徙，受相邻关系约束。 ---
         //
-        // The recent log is read once per pass: the destination test below asks it whether a
-        // region just dumped people on us, and reading it per region would rescan the window.
+        // 近期日志每次通路只读取一次：下面的目的地测试会问它是否有
+        // 某个区域刚把人倒给我们，而按区域各读一次会重复扫描该窗口。
         let recent_migrations = race::migration_records(cx.state);
         for region in cx
             .state
@@ -428,7 +507,52 @@ impl System for NatureLifeSystem {
             });
         }
 
-        // --- Flush the ledger. Biomass is written as an absolute value, once per species. ---
+        // --- R49：演替成熟度。退化立刻压回，恢复按日爬升。 ---
+        //
+        // 成熟度是承载能力的慢变量，不是生物量：它不参与守恒断言，只乘在
+        // `producer_capacity` 上。顶极群落（10,000）是缺省值，所以只推进有变化的区域。
+        for region in cx
+            .state
+            .physical
+            .regions
+            .keys()
+            .copied()
+            .collect::<Vec<_>>()
+        {
+            let health = environment::region_environment(cx.state, region);
+            let output_bp = environment::output_modifier_bp(health.degradation);
+            let current = ecology::succession_of(cx.state, region);
+            let next = ecology::next_maturity(current, output_bp, day_share_bp);
+            if next != current {
+                out.push(Mutation::SetSuccession {
+                    region,
+                    maturity_bp: next,
+                });
+            }
+        }
+
+        // --- R49：老化。幼体 → 成体 → 老体；老体按日自然死亡，离开账本。 ---
+        //
+        // 老化排在所有「搬运」之后：捕食、出生、杂交改的是总量，这里改的是总量
+        // 在三档里的分布，外加一个老体死亡的质量出口。
+        for species in &roster {
+            let total = ledger.get(species).copied().unwrap_or(Grams::ZERO);
+            let before = cohorts
+                .get(species)
+                .copied()
+                .unwrap_or_else(|| Cohorts::all_adult(total))
+                .rescaled(total);
+            if total <= Grams::ZERO {
+                let _ = cohorts.insert(*species, Cohorts::all_adult(Grams::ZERO));
+                continue;
+            }
+            let (after, died) = ecology::aging_step(before, day_share_bp);
+            elder_deaths = Grams::new(elder_deaths.get().saturating_add(died.get()));
+            let _ = ledger.insert(*species, Grams::new(total.get().saturating_sub(died.get())));
+            let _ = cohorts.insert(*species, after);
+        }
+
+        // --- 冲刷账本。生物量按绝对值写入，每个物种一次。 ---
         for (species, after) in &ledger {
             let before = start.get(species).copied().unwrap_or(Grams::ZERO);
             if *after == before {
@@ -445,23 +569,42 @@ impl System for NatureLifeSystem {
                 value: *after,
             });
         }
-        // Births and hybrids fund their children out of their parents in the same pass, so the
-        // ledger must lose exactly as much mass as the new species gain. This is the runtime
-        // assertion that keeps CAP-032's conservation invariant honest instead of merely
-        // intended: if a future edit ever creates biomass out of nothing, the pass fails instead
-        // of quietly inflating the world.
-        if added > Grams::ZERO {
+        // R49：三龄级细分按绝对值写回。只写与「读出来的旧值」不同的物种：没有登记过的
+        // 物种缺省读作全成体，若通路没有改变它的形状，就不产生任何 mutation。
+        // 这条写入不参与守恒断言——它是同一份生物量的另一种读法，不是新的质量。
+        for (species, after) in &cohorts {
+            let before = ecology::cohorts_of(cx.state, *species)
+                .rescaled(start.get(species).copied().unwrap_or(Grams::ZERO));
+            if *after == before {
+                continue;
+            }
+            out.push(Mutation::SetCohorts {
+                species: *species,
+                juvenile: after.juvenile,
+                adult: after.adult,
+                elder: after.elder,
+            });
+        }
+        // 出生与杂交在同一通路中由亲代出资，老体自然死亡是唯一新增的质量出口，因此
+        // 账本减少的质量必须恰好等于新物种获得的质量加上老体死亡。这是保持 CAP-032
+        // 守恒不变量诚实而不只是意图的运行时断言：若未来某次编辑
+        // 凭空创造生物量，该通路会失败，而不是
+        // 悄悄吹大世界。
+        if added > Grams::ZERO || elder_deaths > Grams::ZERO {
             let before_total = start
                 .values()
                 .fold(0_i64, |acc, value| acc.saturating_add(value.get()));
             let after_total = ledger
                 .values()
                 .fold(0_i64, |acc, value| acc.saturating_add(value.get()));
-            if before_total != after_total.saturating_add(added.get()) {
+            let expected = after_total
+                .saturating_add(added.get())
+                .saturating_add(elder_deaths.get());
+            if before_total != expected {
                 return Err(SystemError::InvalidChange {
                     system: SYSTEM_ID,
                     detail: format!(
-                        "births and hybrids added {added:?} but the ledger moved {before_total} -> {after_total} grams"
+                        "births and hybrids added {added:?}, elders died {elder_deaths:?} but the ledger moved {before_total} -> {after_total} grams"
                     ),
                 });
             }
@@ -470,19 +613,31 @@ impl System for NatureLifeSystem {
     }
 }
 
-/// How many births (including a hybrid) one pass may record.
+/// 单次通路最多可记录多少次出生（含杂交种）。
 pub const MAX_BIRTHS_PER_PASS: u64 = 2;
 
-/// The share of each parent's biomass a hybrid child receives, in basis points.
+/// 全世界最多保留多少个物种记录（运行期名册上限）。
+///
+/// 这是一个**操作守卫**，不是“真实世界有 128 个物种”的校准结论：默认世界有 14 个地点、
+/// 生成期 18 个物种；128 约等于每地点 9 个物种，足够保留多个营养级。它把名册规模
+/// 从 1,458 压回 128，但 R13 实测默认年的主要提速来自会话日裁剪；只加上限时 one-shot
+/// 仍是 97.35 秒，不能把这个上限写成性能主因。
+///
+/// 上限是**生命周期**的：物种记录没有删除通道（灭绝只表现为生物量为 0），所以名额一旦
+/// 用完就不会再发放。达到上限后，亲代不再分裂、也不写 `nature.species.born`；生物量原样
+/// 留在亲代账上，因此总量仍然守恒。
+pub const MAX_SPECIES_IN_WORLD: u64 = 128;
+
+/// 杂交子代从每个亲代获得的生物量份额，单位为基点。
 pub const HYBRID_SHARE_BP: i64 = 1_250;
 
-/// One hundred percent on the [`Grams`] scale, used to scale hybrid shares.
+/// [`Grams`] 刻度上的一百分之百，用于换算杂交份额。
 const FULL_SCALE: i64 = 10_000;
 
-/// One hundred percent as a `u32`, for a bounded RNG draw.
+/// 作为 `u32` 的一百分之百，用于有界 RNG 抽取。
 const FULL_SCALE_U32: u32 = 10_000;
 
-/// The first compatible pair of species that could produce a hybrid, if any.
+/// 可能产生杂交种的第一个相容物种对（若有）。
 fn hybrid_pair(cx: &SystemContext<'_>, roster: &[EntityId]) -> Option<(EntityId, EntityId)> {
     for (index, first) in roster.iter().enumerate() {
         for second in roster.iter().skip(index + 1) {
@@ -499,16 +654,16 @@ fn hybrid_pair(cx: &SystemContext<'_>, roster: &[EntityId]) -> Option<(EntityId,
     None
 }
 
-/// The first location of a region, in `BTreeMap` order.
-/// The neighbouring region that can actually take people, and how many.
+/// 某区域按 `BTreeMap` 顺序的第一个地点。
+/// 真正能接纳人口的相邻区域，以及能接纳多少。
 ///
-/// A migration destination used to be *the first neighbour with any capacity at all*, and the
-/// migration then moved [`race::migration_size`] beings into the first location of it every
-/// tick. That is how the reference world ended up with 1,450 beings — against a ceiling of 81 —
-/// standing in one valley: the choice was neither compared nor bounded. The rule here is the
-/// one the rest of the file already obeys elsewhere: rank the neighbours by the food their best
-/// valley offers *per resident*, and only ever send as many beings as that valley has free
-/// seats. Ties go to the lower region id, so the choice is deterministic.
+/// 迁徙目的地过去是 *第一个有任何容量的邻居*，随后
+/// 迁徙每个 tick 都把 [`race::migration_size`] 个 beings 移入它的第一个地点。
+/// 这就是参考世界最终在一个山谷中站了 1,450 个 beings——而上限是 81——的原因：
+/// 该选择既未被比较也未被限制。这里的规则与本文件其他
+/// 地方已遵守的规则一致：按邻居最佳山谷 *每位居民* 提供的食物对邻居排序，
+/// 并且只送出该山谷尚有空席位数量的 beings。平局归较小的区域 id，
+/// 因此该选择是确定性的。
 fn best_neighbour_with_room(
     state: &WorldState,
     region: EntityId,
@@ -525,10 +680,10 @@ fn best_neighbour_with_room(
         if record.food_capacity <= Grams::ZERO {
             continue;
         }
-        // A move has to buy something. Without this test the pass walks people back and forth
-        // between two regions that are equally poor: one hits pressure, sends a band away, the
-        // neighbour now feels the pressure and sends the same band home. See
-        // `race::worth_migrating` for the rule and its hysteresis.
+        // 一次迁移必须换来些什么。没有这项测试，该通路会让人们
+        // 在两个同样贫瘠的区域之间来回走：一个受到压力，送走一队人，
+        // 邻居于是也感受到压力，又把同一队人送回。规则与其滞后性见
+        // `race::worth_migrating`。
         if !race::worth_migrating(
             source_stock,
             source_beings,
@@ -538,7 +693,7 @@ fn best_neighbour_with_room(
         ) {
             continue;
         }
-        // Do not send a band back the way one just came: see `race::MIGRATION_RETURN_COOLDOWN_DAYS`.
+        // 不要把一队人沿着刚来的路送回去：见 `race::MIGRATION_RETURN_COOLDOWN_DAYS`。
         if race::moved_into_recently(recent_migrations, candidate, region, day, &state.rules) {
             continue;
         }
@@ -552,7 +707,7 @@ fn best_neighbour_with_room(
             if seats == 0 {
                 continue;
             }
-            // Food per resident *after* the move, cross-multiplied to stay in integers.
+            // 迁移 *之后* 的每位居民食物量，用交叉相乘保持整数。
             let offer = i128::from(location.food_stock.get()) * 1_000
                 / (i128::from(residents) + i128::from(seats) + 1);
             let better = match best {
@@ -569,7 +724,7 @@ fn best_neighbour_with_room(
     best.map(|(_, _, location, seats)| (location, seats))
 }
 
-/// The living beings whose location belongs to `region`.
+/// 所在地点属于 `region` 的活着的 beings。
 fn region_beings(state: &WorldState, region: EntityId) -> Vec<EntityId> {
     state
         .society
@@ -587,12 +742,12 @@ fn region_beings(state: &WorldState, region: EntityId) -> Vec<EntityId> {
         .collect()
 }
 
-/// How many living beings a region holds.
+/// 一个区域容纳多少活着的 beings。
 fn region_inhabitants(state: &WorldState, region: EntityId) -> usize {
     region_beings(state, region).len()
 }
 
-/// The food stock summed over a region's locations.
+/// 某区域各地点食物储备的总和。
 fn region_food_stock(state: &WorldState, region: EntityId) -> Grams {
     Grams::new(
         state
@@ -606,7 +761,7 @@ fn region_food_stock(state: &WorldState, region: EntityId) -> Grams {
     )
 }
 
-/// Builds a nature event kind, reporting a defect in the constant rather than panicking.
+/// 构建一个自然事件类型，遇到缺陷时报告而不是 panic。
 fn nature_kind(name: &str) -> Result<KindId, SystemError> {
     KindId::new(name).map_err(|source| SystemError::InvalidChange {
         system: SYSTEM_ID,

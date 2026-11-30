@@ -1,32 +1,32 @@
 /**
- * Page-local projection state for one world panel.
+ * 单个世界面板的页面级局部投影状态。
  *
- * IMPORTANT: this hook is NOT a world-state store. It holds exactly the rows of
- * the pages fetched for the current panel plus the UI status of that panel, and
- * it throws them away on reload/remount. The authoritative world lives in
- * `crates/state` behind app-api; nothing here may be used to answer questions
- * about the simulation (no Zustand store, no module-level cache, no
- * write-through). Every value rendered in the panel is either one of these rows
- * or derived from them for display only.
+ * 重要：此 hook **不是** 世界状态存储。它只持有
+ * 为当前面板取回的各页的行，以及该面板的 UI 状态，
+ * 并在重新加载/重新挂载时把它们丢弃。权威的世界住在
+ * app-api 之后的 `crates/state`；这里的任何东西都不得用来回答
+ * 关于模拟的问题（没有 Zustand store、没有模块级缓存、没有
+ * write-through）。面板中渲染的每个值要么是这些行之一，
+ * 要么是为展示而从它们派生。
  *
- * Five states are modelled explicitly because `docs/07-studio-ui-and-projection.md`
- * §3 requires them per page: `loading`, `empty`, `ready`, `error`,
- * `backpressure`. `STALE_REVISION` is a sort of error but is rendered with its
- * own refresh affordance (see `PROJECTION` copy in `projection/errors.ts`), not
- * as a generic failure.
+ * 显式建模五种状态，因为 `docs/07-studio-ui-and-projection.md`
+ * §3 要求每页具备它们：`loading`、`empty`、`ready`、`error`、
+ * `backpressure`。`STALE_REVISION` 算一种错误，但它以
+ * 自己的刷新入口渲染（见 `projection/errors.ts` 中的 `PROJECTION` 文案），而
+ * 不是作为通用失败。
  *
- * Pagination contract (JOB-0004 §5.3): the cursor is opaque, so it is echoed
- * back verbatim. §5.3 rule 6 makes `reset` false on every successful page, and
- * rule 7 delivers a reset page only inside a `STALE_REVISION` error's
- * `details.page` — which the transport decoder therefore rejects on a success
- * envelope. The replacement rule is kept here as defence in depth: if a reset
- * page ever reaches this hook, the old rows are REPLACED, never appended, or the
- * list would silently mix revisions.
+ * 分页契约（JOB-0004 §5.3）：cursor 是不透明的，因此原样
+ * 回显。§5.3 规则 6 使每个成功的页 `reset` 为 false，而
+ * 规则 7 只在 `STALE_REVISION` 错误的
+ * `details.page` 中交付 reset 页——因此传输层解码器会在成功
+ * 信封上拒绝它。替换规则在此保留作为纵深防御：如果 reset
+ * 页真的到达此 hook，旧行会被替换，绝不追加，否则
+ * 列表会悄悄混入不同 revision。
  *
- * Every request is scoped to one `worldId` (contract §5.3 rule 1: `world_id` is
- * mandatory, and `docs/07` §3 requires the query key to contain it). The id is
- * part of the hook's inputs, so switching worlds re-runs the first page instead
- * of showing the previous world's rows under the new title.
+ * 每个请求都限定到一个 `worldId`（契约 §5.3 规则 1：`world_id` 是
+ * 必填的，`docs/07` §3 要求查询键包含它）。该 id 是
+ * hook 输入的一部分，因此切换世界会重跑第一页，
+ * 而不是在新标题下显示上一个世界的行。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -43,17 +43,17 @@ export type PanelState<T> =
   | {
       readonly status: 'ready';
       readonly rows: readonly T[];
-      /** Envelope revision, a u64 decimal string (contract §5.3 item 3). */
+      /** 信封 revision，u64 十进制字符串（契约 §5.3 第 3 项）。 */
       readonly revision: string;
       readonly nextCursor: string | null;
       readonly isLoadingMore: boolean;
-      /** A continuation page came back with `reset: true`; old rows were dropped. */
+      /** 续页以 `reset: true` 返回；旧行被丢弃。 */
       readonly wasReset: boolean;
     }
   | {
       readonly status: 'error';
       readonly failure: ProjectionFailure;
-      /** Rows already shown before the failure; empty when the first page failed. */
+      /** 失败前已展示的行；第一页失败时为空。 */
       readonly rows: readonly T[];
     }
   | {
@@ -63,19 +63,19 @@ export type PanelState<T> =
     };
 
 export interface UseProjectionPanelOptions<T extends ProjectionRow> {
-  /** World every request is scoped to; required by the frozen command args. */
+  /** 每个请求都限定到的世界；冻结的命令参数要求它。 */
   readonly worldId: string;
-  /** One view's fetch. Stable identity keeps the mount effect from looping. */
+  /** 某个视图的取数。稳定的身份让挂载副作用不会循环。 */
   readonly query: (options: ProjectionQueryOptions) => Promise<ProjectionPageOf<T>>;
-  /** Requested page size; the backend may cap it. */
+  /** 请求的页大小；后端可能钳制。 */
   readonly pageLimit?: number;
 }
 
 export interface ProjectionPanel<T extends ProjectionRow> {
   readonly state: PanelState<T>;
-  /** First page from scratch; discards whatever was loaded. */
+  /** 从头取第一页；丢弃已加载的内容。 */
   readonly reload: () => void;
-  /** Next page using the cursor of the last successful response. */
+  /** 用最后一次成功应答的 cursor 取下一页。 */
   readonly loadMore: () => void;
 }
 
@@ -88,7 +88,7 @@ export function useProjectionPanel<T extends ProjectionRow>({
 }: UseProjectionPanelOptions<T>): ProjectionPanel<T> {
   const [state, setState] = useState<PanelState<T>>(INITIAL_STATE);
   const stateRef = useRef<PanelState<T>>(INITIAL_STATE);
-  /** Monotonic request token: a response is applied only if it is still newest. */
+  /** 单调请求令牌：只有仍是最新的应答才会被应用。 */
   const tokenRef = useRef(0);
 
   const commit = useCallback((next: PanelState<T>) => {
@@ -135,7 +135,7 @@ export function useProjectionPanel<T extends ProjectionRow>({
         return;
       }
 
-      // An expired cursor hands us a fresh first page: replace, never append.
+      // 过期的 cursor 交给我们一页新的第一页：替换，绝不追加。
       const rows = page.reset && continuing ? page.rows : [...retained, ...page.rows];
       if (rows.length === 0) {
         commit({ status: 'empty' });
@@ -156,7 +156,7 @@ export function useProjectionPanel<T extends ProjectionRow>({
   useEffect(() => {
     void run('initial');
     return () => {
-      // Invalidate any in-flight response so an unmounted panel never commits.
+      // 作废任何在途应答，使已卸载的面板绝不提交。
       tokenRef.current += 1;
     };
   }, [run]);
@@ -172,15 +172,15 @@ export function useProjectionPanel<T extends ProjectionRow>({
   return { state, reload, loadMore };
 }
 
-/** Whether another page can be requested right now. */
+/** 此刻是否可以请求另一页。 */
 export function canLoadMore<T>(state: PanelState<T>): boolean {
   return state.status === 'ready' && state.nextCursor !== null && !state.isLoadingMore;
 }
 
 /**
- * The rows currently displayed by a panel, including rows retained after a
- * failed load-more so a transient failure never blanks data the user can still
- * read. Display-only: these rows are a view cache, not authority.
+ * 面板当前展示的行，包括加载更多失败后仍保留的行，
+ * 因此瞬时失败绝不会清空用户仍可阅读的数据。
+ * 仅供展示：这些行是视图缓存，不是权威。
  */
 export function panelRows<T>(state: PanelState<T>): readonly T[] {
   switch (state.status) {

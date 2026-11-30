@@ -1,36 +1,36 @@
-//! Factions: when a society is large enough to split, and how strong each part is.
+//! 派系：一个社会大到何时分裂，以及每一部分多强。
 //!
-//! Faction strength is *derived*, never stored as truth. There is no member table: a being
-//! belongs to the faction whose rank its id falls in
-//! ([`crate::society::partition_members`]), so membership cannot drift away from the census.
-//! This system is what keeps the stored [`crate::society::Faction::strength`] in step with that
+//! 派系实力是*推导*出来的，从不作为事实存储。没有成员表：一个 being
+//! 属于其 id 所落等级对应的派系
+//! （[`crate::society::partition_members`]），因此成员关系不会偏离人口普查。
+//! 本系统正是让存储的 [`crate::society::Faction::strength`] 与那份
 //! derivation.
 //!
-//! # When a faction forms
+//! # 派系何时形成
 //!
-//! One new faction per run at most, and only while
+//! 一次运行最多新增一个派系，且仅当
 //!
 //! ```text
 //! factions.len() < min(MAX_FACTIONS, population_total / FACTION_FORMATION_POPULATION)
 //! ```
 //!
-//! so the first hundred beings live under no faction at all, the second hundred form the first
-//! one, and the count saturates at [`MAX_FACTIONS`]. Forming one per run rather than all at once
-//! keeps the political map readable: a run reports "a faction appeared", not "seven did".
+//! 因此头一百个 being 根本不在任何派系之下，第二个一百形成第一个
+//! 派系，数量在 [`MAX_FACTIONS`] 处饱和。每次运行形成一个而不是一次全部形成，
+//! 让政治地图保持可读：一次运行报告“出现了一个派系”，而不是“出现了七个”。
 //!
-//! # What it writes
+//! # 它写什么
 //!
-//! At most one [`Mutation::AddFaction`] — a faction founded in this tick, with the strength its
-//! members already give it — plus one [`Mutation::SetFactionStrength`] per existing faction whose
-//! derived strength no longer equals the stored one. Both are skipped when nothing changed, so a
-//! quiet world produces an empty change set.
+//! 最多一条 [`Mutation::AddFaction`]——本 tick 成立的一个派系，带着其
+//! 成员已经赋予它的实力——外加每条已有派系一条 [`Mutation::SetFactionStrength`]，
+//! 前提是其推导实力不再等于存储值。两者在什么都没变时都会跳过，因此
+//! 安静的世界产生一组空的改动。
 //!
-//! # Faction ids
+//! # 派系 id
 //!
-//! Being ids are derived from the beings already in [`crate::state::Society::beings`] because births are
-//! the only growing population. Factions are few and bounded by [`MAX_FACTIONS`], so their ids are
-//! simply "one past the highest faction counter in the map" — still a pure function of the state,
-//! with no clock, no hash and no runtime counter.
+//! being id 由 [`crate::state::Society::beings`] 中已有的 being 推导而来，因为出生是
+//! 唯一增长的种群。派系很少且受 [`MAX_FACTIONS`] 约束，因此它们的 id
+//! 就是从“map 中最高的派系计数器加一”——仍然是 state 的纯函数，
+//! 没有时钟、没有哈希、没有运行时计数器。
 
 use world_domain::{
     Cadence, EntityId, EntityKind, SchemaVersion, Stage, StateLens, SystemId, SystemMetaDescriptor,
@@ -46,25 +46,25 @@ use crate::society::{
 use crate::state::WorldState;
 use crate::system::{System, SystemContext};
 
-/// Identifier of the faction system.
+/// 派系系统的标识符。
 pub const SYSTEM_ID: SystemId = SystemId::new(12);
 
-/// How often faction membership is re-derived, in ticks: twice a day at the default clock.
+/// 派系成员关系被重新推导的频率，以 tick 计：默认时钟下一天两次。
 pub const RUN_EVERY_TICKS: u32 = 12;
 
-/// Cadence of the faction system.
+/// 派系系统的节奏。
 pub const CADENCE: Cadence = match Cadence::every(RUN_EVERY_TICKS) {
     Ok(cadence) => cadence,
     Err(_) => Cadence::EVERY_TICK,
 };
 
-/// Number of syllables drawn per faction name.
+/// 每个派系名字抽取的音节数。
 const SYLLABLE_COUNT: u32 = NAME_SYLLABLES.len() as u32;
 
-/// Static description of the faction system.
+/// 派系系统的静态描述。
 ///
-/// It reads and writes only the society: membership is a function of the being ids, so there is
-/// nothing to read from anywhere else.
+/// 它只读写社会：成员关系是 being id 的函数，因此
+/// 没有别处可读的东西。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -75,12 +75,12 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// Forms factions and keeps their strength equal to the strength of their members.
+/// 形成派系，并让其实力始终等于成员的合力。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FactionSystem;
 
 impl FactionSystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -112,9 +112,9 @@ impl System for FactionSystem {
             existing
         };
 
-        // One membership total for the whole run: after a formation every existing faction has
-        // fewer members than it did (the modulus changed), so they are all re-derived together
-        // rather than leaving the map half-updated.
+        // 整个运行只算一次成员总量：一次成立之后，每个已有派系的成员
+        // 都比原先少了（模数变了），因此它们一起被重新推导，
+        // 而不是让 map 停在半更新的状态。
         if total == 0 {
             return Ok(());
         }
@@ -132,17 +132,17 @@ impl System for FactionSystem {
     }
 }
 
-/// How many factions this population should have, ignoring how many it already has.
+/// 给定这个人口应当有多少个派系，不考虑它已经有多少个。
 fn desired_factions(state: &WorldState) -> usize {
     let by_population = population_total(state) / FACTION_FORMATION_POPULATION;
     let by_population = usize::try_from(by_population).unwrap_or(usize::MAX);
     by_population.min(MAX_FACTIONS)
 }
 
-/// One past the highest faction counter in the map, as a faction-kind id.
+/// map 中最高的派系计数器加一，作为 faction-kind id。
 ///
-/// A faction map that is empty (or holds only ids of counters `1..=n`) yields `n + 1`: dense ids
-/// with no holes, rebuilt from the state alone on load.
+/// 空的派系 map（或只含计数器 `1..=n` 的 id）会给出 `n + 1`：id 密集
+/// 无空洞，加载时仅凭 state 重建。
 fn next_faction_id(state: &WorldState) -> Result<EntityId, SystemError> {
     let highest = state
         .society
@@ -158,7 +158,7 @@ fn next_faction_id(state: &WorldState) -> Result<EntityId, SystemError> {
     })
 }
 
-/// Composes a name for the faction `id`.
+/// 为派系 `id` 组合出一个名字。
 fn faction_name(cx: &SystemContext<'_>, id: EntityId) -> Result<String, SystemError> {
     let mut stream = cx.rng.stream(id, Purpose::Faction);
     let mut syllables = [0u32; NAME_SYLLABLES_PER_NAME];
@@ -202,7 +202,7 @@ mod tests {
         )
     }
 
-    /// A world of `beings` living beings and `factions` factions with `strength` each.
+    /// 一个有 `beings` 个活着的 being、`factions` 个派系且各自 `strength` 的世界。
     fn state(beings: u32, factions: usize, strength: BasisPoints) -> WorldState {
         let mut state = WorldState::default();
         for counter in 1..=u128::from(beings) {
@@ -292,7 +292,7 @@ mod tests {
 
     #[test]
     fn only_one_faction_forms_per_run() {
-        // Five hundred beings would allow five factions; the run adds exactly one.
+        // 五百个 being 本可容纳五个派系；本次运行恰好新增一个。
         let state = state(500, 0, BasisPoints::new(0));
         let changes = run(&state, 12);
         let added = changes
@@ -311,7 +311,7 @@ mod tests {
 
     #[test]
     fn faction_ids_continue_after_the_existing_ones() {
-        // Three factions already exist, so the fourth takes counter four.
+        // 已有三个派系，因此第四个接管计数器四。
         let state = state(400, 3, BasisPoints::HUNDRED_PERCENT);
         let (faction_id, _, _) = formed(&run(&state, 12)).expect("a fourth faction forms");
         assert_eq!(faction_id.counter(), 4);
@@ -319,7 +319,7 @@ mod tests {
 
     #[test]
     fn strength_is_recomputed_when_it_no_longer_matches_the_members() {
-        // Twenty-nine beings over three factions: residues split 9 / 10 / 10.
+        // 二十九个 being 分给三个派系：余数分作 9 / 10 / 10。
         let state = state(29, 3, BasisPoints::new(1));
         let changes = run(&state, 12);
         assert!(
@@ -341,7 +341,7 @@ mod tests {
 
     #[test]
     fn a_matching_strength_is_not_rewritten() {
-        // Same world as above, but the stored strengths already equal the derivation.
+        // 与上面同一个世界，但存储的实力已等于推导结果。
         let mut state = state(29, 3, BasisPoints::new(0));
         for (index, faction) in state.society.factions.values_mut().enumerate() {
             faction.strength = strength_for_members(if index == 0 { 9 } else { 10 });
@@ -354,7 +354,7 @@ mod tests {
 
     #[test]
     fn strength_saturates_at_full() {
-        // A hundred members would be 25 000 basis points, so the stored value is the cap.
+        // 一百个成员会是 25 000 基点，因此存储值就是上限。
         let state = state(100, 1, BasisPoints::new(0));
         let changes = run(&state, 12);
         assert_eq!(

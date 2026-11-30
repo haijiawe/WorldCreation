@@ -1,30 +1,30 @@
 /**
- * Transport seam for the host command `world_layer_view`.
+ * 宿主命令 `world_layer_view` 的传输接缝。
  *
- * The host answers with one read model per call: the envelope carries the
- * layer name, the world id, the tick and the coverage signal, and `view` is
- * the bare body (`#[serde(untagged)]` on the Rust side), so the envelope's
- * `layer` is what tells us which of the six body types came back.
+ * 宿主每次调用只回一个读模型：信封携带
+ * 图层名、世界 id、tick 与覆盖率信号，而 `view` 是
+ * 裸的正文（Rust 侧标了 `#[serde(untagged)]`），因此信封里的
+ * `layer` 才是告诉我们六种正文类型中哪一种回来的依据。
  *
- * Two details of the wire contract are load-bearing:
+ * 线上契约里有两个细节是承重的：
  *
- * 1. The command is declared `#[tauri::command(rename_all = "snake_case")]`
- *    (apps/studio/src-tauri/src/lib.rs), so the webview must send `world_id`,
- *    not `worldId`; a camelCase key silently arrives as a missing argument and
- *    the host answers INVALID_ARGUMENT / `unknown-layer` for the layer.
- * 2. `coverage` is hoisted to the envelope, but the body carries the same value
- *    again. We read the envelope copy (documented as identical) and validate
- *    every count, so the verdict arithmetic downstream can never see NaN.
+ * 1. 该命令声明为 `#[tauri::command(rename_all = "snake_case")]`
+ *    （apps/studio/src-tauri/src/lib.rs），因此 webview 必须发送 `world_id`，
+ *    而不是 `worldId`；camelCase 的键会悄悄变成缺失参数，
+ *    宿主对图层回以 INVALID_ARGUMENT / `unknown-layer`。
+ * 2. `coverage` 被提升到信封上，但正文又携带了同一个值
+ *    又一次。我们读信封里那份（文档说明两者一致）并校验
+ *    每一个计数，使下游的判定算术永远见不到 NaN。
  */
 import { invoke } from '@tauri-apps/api/core';
 
 import type { Coverage, KindCoverage, LayerView, WorldLayerViewDto } from '@worldcreation/contracts';
 
-/** Command name, exported so tests assert against one constant. */
+/** 命令名，导出以便测试针对同一个常量断言。 */
 export const LAYER_VIEW_COMMAND = 'world_layer_view';
 
 /**
- * The six layer names the host accepts (`LayerKind::NAMES` on the Rust side).
+ * 宿主接受的六个图层名（Rust 侧的 `LayerKind::NAMES`）。
  *
  * `culture` 是 JOB-0086 追加的第六层，且只能追加在末尾：Rust 侧 `layer_view.rs`
  * 的注释写明新层必须 append 而不是插队，界面这边的顺序跟着走，玩家不会因为一次
@@ -42,20 +42,20 @@ export const LAYER_NAMES = [
 export type LayerName = (typeof LAYER_NAMES)[number];
 
 export interface LayerViewOptions {
-  /** 32 lowercase hex world id. */
+  /** 32 位小写十六进制世界 id。 */
   readonly worldId: string;
   readonly layer: LayerName;
 }
 
 /**
- * One method per command, injectable as a prop — the same shape the other
- * panels use (`CardsClient`, `DiagnosticsClient`, ...).
+ * 每条命令一个方法，可作为 prop 注入——与其他
+ * 面板用的是同一种形状（`CardsClient`、`DiagnosticsClient`、……）。
  */
 export interface LayerViewClient {
   layerView(options: LayerViewOptions): Promise<WorldLayerViewDto>;
 }
 
-/** The request was unusable before it ever reached the host. */
+/** 请求在到达宿主之前就已不可用。 */
 export class LayerViewRequestError extends Error {
   constructor(message: string) {
     super(message);
@@ -63,7 +63,7 @@ export class LayerViewRequestError extends Error {
   }
 }
 
-/** The host answered, but not with the shape this app compiles against. */
+/** * 宿主应答了，但不是本应用编译所依据的那种形状。 */
 export class LayerViewDecodeError extends Error {
   constructor(message: string) {
     super(message);
@@ -98,11 +98,11 @@ function buildLayerViewRequest(options: LayerViewOptions): LayerViewWireRequest 
       `分层视图的 layer 必须是 ${LAYER_NAMES.join(' / ')} 之一，收到 ${describe(options.layer)}。`,
     );
   }
-  // snake_case on the wire: the command uses `rename_all = "snake_case"`.
+  // 线上是 snake_case：该命令使用 `rename_all = "snake_case"`。
   return { world_id: worldId, layer: options.layer };
 }
 
-/** The real client: `invoke` lives here and nowhere else in this feature. */
+/** * 真正的客户端：`invoke` 就在这里，在这个特性里别处都没有。 */
 export function createTauriLayerViewClient(): LayerViewClient {
   return {
     async layerView(options) {
@@ -114,17 +114,17 @@ export function createTauriLayerViewClient(): LayerViewClient {
 }
 
 export interface StubLayerViewData {
-  /** When set, any request for another world id fails loudly instead of passing. */
+  /** * 设置后，任何请求其他世界 id 的调用都会响亮失败，而不是放行。 */
   readonly worldId?: string;
-  /** One fixture per layer; a missing fixture is a test bug, not an empty layer. */
+  /** * 每个图层一份 fixture；缺 fixture 是测试 bug，不是空图层。 */
   readonly views?: Partial<Readonly<Record<LayerName, WorldLayerViewDto>>>;
-  /** Injected transport failure (thrown as-is), for the error-state tests. */
+  /** * 注入的传输失败（原样抛出），供错误状态测试使用。 */
   readonly error?: unknown;
 }
 
 /**
- * In-memory client for tests and stories: it validates the request exactly like
- * the real client, then answers from fixtures (or throws the injected error).
+ * 供测试与 story 使用的内存客户端：它像真客户端一样校验请求，
+ * 然后从 fixture 作答（或抛出注入的错误）。
  */
 export function createStubLayerViewClient(data: StubLayerViewData = {}): LayerViewClient {
   return {
@@ -148,11 +148,11 @@ export function createStubLayerViewClient(data: StubLayerViewData = {}): LayerVi
 }
 
 /**
- * Validates a raw host answer against the compiled contract.
+ * 按编译后的契约校验一份原始宿主应答。
  *
- * `expected` is the request we sent: the envelope must echo it back, otherwise
- * a stale answer for another world/layer would be rendered as if it belonged to
- * the selected tab.
+ * `expected` 是我们发出的请求：信封必须把它回显回来，否则
+ * 一份属于别的世界/图层的过期应答就会被渲染成
+ * 好像它属于当前选中的标签页。
  */
 export function decodeLayerView(
   value: unknown,
@@ -172,9 +172,9 @@ export function decodeLayerView(
     );
   }
   const coverage = decodeCoverage(record.coverage);
-  // Untagged on the wire: no tag to check, the envelope's `layer` selects the
-  // member. We keep the record as-is and let the picky decoders below have
-  // already vetted the envelope; each layer component reads only its own fields.
+  // 线上不带标签：没有标签要检查，由 envelope 的 `layer` 选择
+  // 成员。我们原样保留记录，并让下面挑剔的解码器
+  // 已经审查过 envelope；每个层组件只读取自己的字段。
   const view = requireRecord(record.view, 'world_layer_view.view') as unknown as LayerView;
   return {
     layer,

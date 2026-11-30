@@ -1,20 +1,20 @@
-//! Starting the child process: the only place in this crate that spawns anything.
+//! 启动子进程：本 crate 中唯一会 spawn 东西的地方。
 //!
-//! Three properties are *enforced* here, because they are properties of the creation call itself:
+//! 有三条性质在*这里*被强制，因为它们本身就是创建调用自身的性质：
 //!
-//! 1. **The working directory is the spec's.** `current_dir` is always set, so the child never
-//!    inherits whatever directory the embedding program happens to have.
-//! 2. **The environment is a whitelist.** `env_clear()` runs first, then exactly the names in
-//!    [`ServerSpec::environment_whitelist`] are copied, and only when they exist in the launching
-//!    process. A child cannot see `AWS_SECRET_ACCESS_KEY` by accident.
-//! 3. **The tree is guarded.** A [`ProcessGuard`] (a Windows job object, elsewhere a documented
-//!    no-op) is created *before* the spawn and attached immediately after it, so closing our
-//!    handles takes the server's children with it. The known gap — the microseconds between
-//!    `spawn` and `attach` — is the same gap `process-guard` documents in JOB-0015, and it is
-//!    listed in `verification.md` under "not verified" rather than claimed closed.
+//! 1. **工作目录就是 spec 给的那个。**`current_dir` 总是被设置，子进程因此永远不会
+//!    继承宿主程序碰巧所处的目录。
+//! 2. **环境是白名单。** 先执行 `env_clear()`，随后只复制
+//!    [`ServerSpec::environment_whitelist`] 中列出的名字，且仅当它们在启动
+//!    进程中存在时才复制。子进程不可能意外看到 `AWS_SECRET_ACCESS_KEY`。
+//! 3. **进程树处于守卫之下。**一个 [`ProcessGuard`]（Windows 上是 job 对象，其它平台上是有文档
+//!    说明的 no-op）在 spawn *之前*创建，并在 spawn 之后立刻挂上，因此关闭我们的
+//!    句柄会连服务器的子进程一起带走。已知的缺口 —— `spawn` 与 `attach` 之间的
+//!    几微秒 —— 与 `process-guard` 在 JOB-0015 中记录的是同一个缺口，它
+//!    列在 `verification.md` 的「未验证」之下，而不是声称已经闭合。
 //!
-//! If the guard cannot be attached the child is killed and reaped before the error is returned:
-//! a server that can outlive this process is worse than no server.
+//! 如果守卫挂不上，子进程会在返回错误之前被杀掉并回收：
+//! 一个能比本进程活得更久的服务器，还不如没有服务器。
 
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
@@ -24,18 +24,18 @@ use crate::error::McpError;
 use crate::spec::ServerSpec;
 use crate::wire::WireCode;
 
-/// Starts one MCP server over stdio.
+/// 通过 stdio 启动一个 MCP 服务器。
 ///
-/// The type carries no state: every call gets its own guard, its own child and its own pipes.
-/// [`StdioLauncher::launch`] is the only function in this crate that creates a process.
+/// 该类型不携带状态：每次调用都得到自己的守卫、自己的子进程和自己的管道。
+/// [`StdioLauncher::launch`] 是本 crate 中唯一创建进程的函数。
 #[derive(Debug, Clone, Copy, Default)]
 pub struct StdioLauncher;
 
-/// A running server: its pipes, its child and the guard that owns its tree.
+/// 一个正在运行的服务器：它的管道、它的子进程，以及拥有其进程树的守卫。
 ///
-/// Handed to [`McpClient`](crate::McpClient), which owns it until the client is dropped or the
-/// connection dies. The fields are private so a caller cannot drop the guard while keeping the
-/// child alive — the two must die together, and only [`McpClient`](crate::McpClient) knows when.
+/// 交给 [`McpClient`](crate::McpClient)，由它一直持有，直到客户端被丢弃或
+/// 连接死去。字段是私有的，因此调用方无法在保住子进程的同时丢掉守卫 ——
+/// 这两者必须同生共死，而只有 [`McpClient`](crate::McpClient) 知道何时该收场。
 #[derive(Debug)]
 pub struct LaunchedProcess {
     child: Child,
@@ -45,31 +45,31 @@ pub struct LaunchedProcess {
 }
 
 impl LaunchedProcess {
-    /// The operating-system process id, for logs.
+    /// 操作系统进程 id，用于日志。
     pub fn pid(&self) -> u32 {
         self.child.id()
     }
 
-    /// Splits the handle into the parts the client owns.
+    /// 把句柄拆成客户端持有的那几部分。
     pub(crate) fn into_parts(self) -> (Child, ProcessGuard, ChildStdin, ChildStdout) {
         (self.child, self.guard, self.stdin, self.stdout)
     }
 }
 
 impl StdioLauncher {
-    /// Validates `spec`, then starts the server it describes.
+    /// 先校验 `spec`，再启动它描述的服务器。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// * [`McpError::InvalidSpec`] when the spec breaks a rule — nothing is spawned.
-    /// * [`McpError::Wire`] with [`WireCode::SpawnFailed`] when the guard cannot be created, the
-    ///   executable cannot be started, its pipes are missing, or the guard cannot be attached
-    ///   (in which case the just-started child is killed and reaped before returning).
+    /// * spec 违反某条规则时返回 [`McpError::InvalidSpec`] —— 不会 spawn 任何进程。
+    /// * 守卫创建不出来、可执行文件启动不了、管道缺失，或守卫挂不上时，返回
+    ///   [`McpError::Wire`] 带 [`WireCode::SpawnFailed`]
+    ///   （最后一种情况下，刚启动的子进程会在返回前被杀掉并回收）。
     pub fn launch(spec: &ServerSpec) -> Result<LaunchedProcess, McpError> {
         spec.validate()?;
 
-        // The guard exists before the child does: there is no window in which a child has no
-        // guard because we were still building one.
+        // 守卫先于子进程存在：不存在「子进程已经跑起来，而我们还在造守卫」的
+        // 窗口期。
         let guard = ProcessGuard::new().map_err(|error| {
             McpError::wire(
                 WireCode::SpawnFailed,
@@ -83,9 +83,9 @@ impl StdioLauncher {
             .current_dir(spec.working_directory())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            // The server's diagnostics are dropped, not interleaved with the protocol on stdout
-            // and not captured into a buffer that would need a reader to drain it. A server that
-            // logs without bound therefore cannot dead-lock this client on a full stderr pipe.
+            // 服务器的诊断输出被丢弃：不与 stdout 上的协议交错，
+            // 也不捕获进一个需要读线程去排空的缓冲区。因此一个无限制写日志的服务器
+            // 不可能因为 stderr 管道写满而把本客户端死锁。
             .stderr(Stdio::null())
             .env_clear();
         for name in spec.environment_whitelist() {
@@ -106,8 +106,8 @@ impl StdioLauncher {
         })?;
 
         if let Err(error) = guard.attach(&child) {
-            // Reap what we just started: returning with a live, unguarded child would be the one
-            // outcome this module exists to prevent.
+            // 回收我们刚启动的东西：带着一个活着的、无守卫的子进程返回，正是
+            // 本模块存在要防止的那一个结果。
             terminate(&guard, &mut child);
             return Err(McpError::wire(
                 WireCode::SpawnFailed,
@@ -132,19 +132,19 @@ impl StdioLauncher {
     }
 }
 
-/// Kills the whole tree and reaps the child, returning a description of any step that failed.
+/// 杀掉整棵进程树并回收子进程，返回任何失败步骤的描述。
 ///
-/// Best-effort by design: the caller is already on an error path and needs the child gone, not a
-/// second error to report. `child.wait()` always runs, because a killed child that is never
-/// waited on stays a zombie on Unix.
+/// 设计上就是尽力而为：调用方已经在错误路径上，需要的是子进程消失，而不是
+/// 再来一个错误去报告。`child.wait()` 总会执行，因为在 Unix 上一个被杀掉却从不
+/// 被等待的子进程会一直是个僵尸。
 pub(crate) fn terminate(guard: &ProcessGuard, child: &mut Child) -> Option<String> {
     let mut problems = Vec::new();
     if let Err(error) = guard.terminate_tree() {
         problems.push(format!("terminate_tree: {error}"));
     }
     if let Err(error) = child.kill() {
-        // Killing an already-dead child is not a failure: the goal is "not running", and it is
-        // not running.
+        // 杀掉一个已经死掉的子进程不算失败：目标是「别在跑」，而它确实
+        // 没在跑。
         problems.push(format!("kill: {error}"));
     }
     if let Err(error) = child.wait() {

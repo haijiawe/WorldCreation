@@ -1,0 +1,2 @@
+{"accepted":true,"code":"ACCEPTED","command_id":"cli-200-treasury_grant-200","command_kind":"treasury_grant","commands_applied":"1","commands_rejected":"0","detail":"","kind":"command","revision":"200","tick":"200"}
+{"command_id":"cli-200-treasury_grant-200","from_tick":"200","generation":"3","kind":"command_summary","revision":"201","state_hash":"5e119b049727db2e7b8d430c005ae2992ca66937aa6e1dd2f47243ca6eb6965b","ticks_applied":1,"to_tick":"201"}

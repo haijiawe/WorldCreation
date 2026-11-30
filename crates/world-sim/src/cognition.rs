@@ -1,81 +1,81 @@
-//! What a being wants when no model is available.
+//! 没有模型可用时，一个 being 想要什么。
 //!
-//! `world-ai` may propose an action for a being ([`BeingIntent`]) through the proposal
-//! intake channel, but a world must keep moving when the model is offline, rate-limited
-//! or simply not configured. This module is that fallback: [`decide_intent`] is a **pure
-//! function** of `(state, being, tick)` that never reads a clock, never draws random
-//! numbers and never allocates from a runtime source, so an offline world is as
-//! deterministic as an online one.
+//! `world-ai` 可以通过 proposal 接收通道为某个 being 提出一个动作（[`BeingIntent`]），
+//! 但世界在模型离线、被限流或干脆未配置时，也必须继续向前运转。
+//! 本模块就是那道兜底：[`decide_intent`] 是 `(state, being, tick)` 的
+//! **纯函数**，它从不读取时钟、从不抽取随机数，也从不向运行时随机源
+//! 申请内存，所以离线的世界与联网的世界一样
+//! 具有确定性。
 //!
-//! # Who is allowed to call it
+//! # 谁可以调用它
 //!
-//! [`crate::systems::cognition_system`] decides for every living being that has no
-//! intent yet *this tick* (see [`crate::state::Society::intents_decided_at`]). A model
-//! proposal landed earlier in the same tick therefore always wins; a decision taken now
-//! always replaces an intent left over from an earlier tick. Both halves of that rule
-//! are load-bearing:
+//! [`crate::systems::cognition_system`] 会为每一个*本 tick* 还没有意图的活着的 being
+//! 做决定（见 [`crate::state::Society::intents_decided_at`]）。因此同一 tick 里更早落地的
+//! 模型 proposal 总是优先；而此刻做出的决定总是取代更早 tick 遗留的意图。
+//! 这条规则的两半
+//! 都在承重：
 //!
-//! * deciding unconditionally would overwrite the model in the same tick;
-//! * deciding only when the intent map is empty would leave an expired intent in place
-//!   forever, because [`crate::state::Society::intents`] is never cleared.
+//! * 无条件决定会覆盖同一 tick 里的模型结果；
+//! * 只在意图表为空时才决定，会让过期意图永久留在原处，
+//!   因为 [`crate::state::Society::intents`] 从不清空。
 //!
-//! # The decision order
+//! # 决策顺序
 //!
-//! The order is a contract, not an implementation detail: a hungry being that is also
-//! exhausted must eat first, and a being at a fate anchor is doing what the story says
-//! *before* its body's complaints are consulted. The list below is exhaustive and each
-//! step is pinned by a test in `tests/cognition.rs`.
+//! 这个顺序是契约，不是实现细节：既饿又累的 being 必须先吃，
+//! 而处在命运锚点上的 being 是在**身体开始抱怨之前**就按故事写的那样做事。
+//! 下面这张表是穷尽的，每一步都由
+//! `tests/cognition.rs` 里的一个测试钉住。
 //!
-//! | # | condition | intent |
+//! | # | 条件 | 意图（intent） |
 //! |---|-----------|--------|
-//! | 1 | being missing or not [`crate::state::Being::alive`] | [`BeingIntent::Idle`] |
-//! | 2 | a [`FateAnchor`] on this tick for this being | anchored kind (see below) |
-//! | 3 | hunger `>=` [`HUNGER_FORAGE_THRESHOLD`] and food is available here | [`BeingIntent::Forage`] |
-//! | 4 | hunger `>=` [`HUNGER_FORAGE_THRESHOLD`] and no food is available here | [`BeingIntent::Move`] |
-//! | 5 | energy `<=` [`ENERGY_REST_THRESHOLD`] | [`BeingIntent::Rest`] |
-//! | 6 | goal is [`Goal::Belong`] and at least [`SOCIAL_MIN_ALIVE_AT_LOCATION`] living
-//! beings are at the location (the decided being included) | [`BeingIntent::Socialize`] |
-//! | 7 | otherwise | [`BeingIntent::Idle`] |
+//! | 1 | being 缺失或并非 [`crate::state::Being::alive`] | [`BeingIntent::Idle`] |
+//! | 2 | 本 tick 上该 being 有一个 [`FateAnchor`] | 锚定种类（见下） |
+//! | 3 | 饥饿 `>=` [`HUNGER_FORAGE_THRESHOLD`] 且此处有食物 | [`BeingIntent::Forage`] |
+//! | 4 | 饥饿 `>=` [`HUNGER_FORAGE_THRESHOLD`] 且此处没有食物 | [`BeingIntent::Move`] |
+//! | 5 | 能量 `<=` [`ENERGY_REST_THRESHOLD`] | [`BeingIntent::Rest`] |
+//! | 6 | 目标为 [`Goal::Belong`]，且该地点至少有 [`SOCIAL_MIN_ALIVE_AT_LOCATION`] 个活着的
+//!    being（被决定的那个也在内） | [`BeingIntent::Socialize`] |
+//! | 7 | 其他情况 | [`BeingIntent::Idle`] |
 //!
-//! The anchor mapping of step 2 is deliberate and closed:
-//! [`AnchorKind::Doom`] makes a being stop and rest, [`AnchorKind::Rise`] makes it travel,
-//! and [`AnchorKind::TurningPoint`] makes it seek other people. When a being has more than
-//! one anchor on the same tick the first one in the vector wins, because anchors are stored
-//! in authoring order and re-reading them must not depend on a sort that the state does not
-//! preserve.
+//! 第 2 步的锚点映射是刻意的、封闭的：[`AnchorKind::Doom`] 让 being 停下休息，
+//! [`AnchorKind::Rise`] 让它迁徙，而 [`AnchorKind::TurningPoint`] 让它去寻找他人。
+//! 当同一个 being 在同一 tick 上有不止一个锚点时，向量里的第一个胜出，
+//! 因为锚点按作者顺序存储，重读它们不能依赖一个
+//! 状态并不保留的
+//! 排序。
 //!
-//! # What "food is available here" means
+//! # 「此处有食物」是什么意思
 //!
-//! Two sources are consulted, and **either one is enough**:
+//! 要查两个来源，**任一即可**：
 //!
-//! 1. the market at the being's location, when it carries a [`GoodId::GRAIN`] ledger with a
-//!    positive `stock` (the economy's own figure, the one the consumption and market
-//!    systems trade against);
-//! 2. the location's own [`crate::state::Location::food_stock`], (the pre-economy figure
-//!    that [`crate::systems::resource_system`] regenerates), used as a fallback when the
-//!    location has no market or no grain ledger.
+//! 1. being 所在地点的市场，前提是它带有一本 [`GoodId::GRAIN`] 账本且 `stock`
+//!    为正（这是经济系统自己的数字，也是消费与市场系统
+//!    据以交易的那个数）；
+//! 2. 该地点自己的 [`crate::state::Location::food_stock`]（前经济时代的数字，由
+//!    [`crate::systems::resource_system`] 再生），在该地点没有市场、
+//!    或者没有谷物账本时作为兜底。
 //!
-//! Only when **both** sources are empty or absent is there no food, which sends a hungry
-//! being into [`BeingIntent::Move`] instead of a pointless [`BeingIntent::Forage`] at an
-//! empty market. Taking the union rather than "market wins when present" is what keeps a
-//! world whose economy regressed to an empty ledger from starving next to a full larder.
+//! 只有**两个**来源都为空或都不存在时才算没有食物，此时它把一个饥饿
+//! 的 being 送去 [`BeingIntent::Move`]，而不是让它在空市场上做一次毫无意义的
+//! [`BeingIntent::Forage`]。取并集而不是「有市场时以市场为准」，正是为了
+//! 不让一个经济退化为空账本的世界守着满仓粮食却饿死。
 //!
-//! # Mood and memory are derived, never authored
+//! # 情绪与记忆是派生的，从不被直接设定
 //!
-//! [`Mind::mood`] is **derive-on-write**: the applier recomputes it from the current state
-//! whenever a mind write lands (see [`crate::applier`]). There is deliberately no
-//! `SetMindMood` mutation — a mood is an opinion about the state, and letting two systems
-//! author it independently would let them disagree with the world. [`Mind::goal`] and
-//! [`Mind::memories`] *are* authored, through
-//! [`crate::change::Mutation::SetMindGoal`] and
-//! [`crate::change::Mutation::PushMemory`].
+//! [`Mind::mood`] 是**写入时派生**的：每次心智写入落地，应用方（applier）都会从当前状态
+//! 重新计算它（见 [`crate::applier`]）。这里刻意没有 `SetMindMood`
+//! 变异——情绪是关于状态的看法，若允许两个系统各自设定它，
+//! 它们就会与世界不一致。[`Mind::goal`] 与
+//! [`Mind::memories`] 则*是*由作者设定的，通过
+//! [`crate::change::Mutation::SetMindGoal`] 与
+//! [`crate::change::Mutation::PushMemory`]。
 //!
-//! # Bounded memory
+//! # 有界记忆
 //!
-//! [`Mind::memories`] is a ring of at most [`MEMORY_CAP`] recollections, oldest dropped
-//! first. A being that has lived ten thousand ticks does not carry ten thousand memories;
-//! it carries its last thirty-two, which is what keeps a long-running world's state file
-//! from growing without bound.
+//! [`Mind::memories`] 是一个至多 [`MEMORY_CAP`] 条回忆的环，最旧的先丢。
+//! 一个活了一万个 tick 的 being 不会携带一万条记忆；
+//! 它带着最近的三十二条，这正是让长期运行的世界状态文件
+//! 不会无限增长的原因。
 
 use std::collections::{BTreeMap, VecDeque};
 
@@ -84,82 +84,82 @@ use world_domain::{BasisPoints, BeingIntent, EntityId, Grams, SystemId, Tick};
 
 use crate::state::WorldState;
 
-/// The system id of [`crate::systems::cognition_system`].
+/// [`crate::systems::cognition_system`] 的系统 id。
 ///
-/// It lives here, next to the rules the system applies, because two other places need the
-/// number without needing the system: [`crate::applier`] authorises `SetBeingIntent` from
-/// this id, and [`crate::state::Society::intents_decided_at`] documents it. Registered
-/// systems are `1..=999`, so `15` is inside the reserved range and does not collide with
-/// the non-registered proposal intake (`1000`).
+/// 它放在这里、紧挨着系统所执行的规则，因为另外两处需要这个数字却不需要系统本身：
+/// [`crate::applier`] 用它来授权 `SetBeingIntent`，而
+/// [`crate::state::Society::intents_decided_at`] 在文档里引用它。已注册系统的
+/// id 范围是 `1..=999`，所以 `15` 落在保留区间内，也不会与未注册的
+/// proposal 接收通道（`1000`）相撞。
 pub const SYSTEM_COGNITION: SystemId = SystemId::new(15);
 
-/// How many recollections one mind keeps before the oldest is dropped.
+/// 一个心智在丢弃最旧记忆之前保留多少条回忆。
 ///
-/// Thirty-two is a product decision, not a storage accident: the batch needs the *latest*
-/// experiences (did I eat? was I attacked? did the anchor fire?) and a power of two keeps
-/// the ring cheap to inspect in the archive view.
+/// 三十二是产品决定，不是存储上的偶然：本批需要的是*最近*的若干经验
+/// （我吃到了吗？我挨打了吗？那个锚点触发了吗？），而二的幂让
+/// 这个环在档案视图里检查起来很便宜。
 pub const MEMORY_CAP: usize = 32;
 
-/// Hunger at or above which a being looks for food (`8000` basis points, 80 %).
+/// 饥饿达到或高于该值时 being 去找食物（`8000` 基点，即 80%）。
 pub const HUNGER_FORAGE_THRESHOLD: BasisPoints = BasisPoints::new(8_000);
 
-/// Energy at or below which a being rests (`2000` basis points, 20 %).
+/// 能量达到或低于该值时 being 休息（`2000` 基点，即 20%）。
 pub const ENERGY_REST_THRESHOLD: BasisPoints = BasisPoints::new(2_000);
 
-/// Living beings that must be at a location, **the decided being included**, before a
-/// [`Goal::Belong`] being socialises there.
+/// 一个 [`Goal::Belong`] 的 being 要在某地社交，该地必须有多少个活着的 being，
+/// **被决定的 being 本身也算**。
 ///
-/// The count is self-inclusive on purpose: the frozen contract phrases the rule as "alive
-/// beings at location >= 2", which counts the actor, so one companion is enough company. This
-/// is deliberately different from [`crate::cognition::neighbours_alive`], which excludes the
-/// actor and is used to fill the mood meter.
+/// 计数刻意包含自己：冻结的契约把规则写成「该地活着的 being >= 2」，
+/// 这个说法把行动者算在内，所以一个同伴就够作伴了。这与
+/// [`crate::cognition::neighbours_alive`] 刻意不同：后者排除行动者，
+/// 用于填充情绪量表。
 pub const SOCIAL_MIN_ALIVE_AT_LOCATION: usize = 2;
 
-/// Hunger at or below which a being counts as fed for [`Goal::Prosper`] (`2000` bp).
+/// 饥饿达到或低于该值时，being 在 [`Goal::Prosper`] 意义上算作吃饱（`2000` 基点）。
 pub const PROSPER_HUNGER_MAX: BasisPoints = BasisPoints::new(2_000);
 
-/// Energy at or above which a being counts as rested for [`Goal::Prosper`] (`8000` bp).
+/// 能量达到或高于该值时，being 在 [`Goal::Prosper`] 意义上算作休息充分（`8000` 基点）。
 pub const PROSPER_ENERGY_MIN: BasisPoints = BasisPoints::new(8_000);
 
-/// Safety gained per living neighbour, in basis points (`2500`, a quarter of full).
+/// 每个活着的邻居带来的安全感，单位为基点（`2500`，即满值的四分之一）。
 pub const SAFETY_PER_NEIGHBOUR: i32 = 2_500;
 
-/// Neighbours beyond this many add no further safety (four of them fill the meter).
+/// 邻居超过这个数量就不再增加安全感（四个邻居即可填满量表）。
 pub const SAFETY_FULL_NEIGHBOURS: usize = 4;
 
-/// Salience of a recollection about a fate anchor.
+/// 关于命运锚点的回忆的显著度。
 pub const SALIENCE_FATE_ANCHOR: BasisPoints = BasisPoints::new(10_000);
 
-/// Salience of a recollection about moving (`3000`, a routine event).
+/// 关于迁徙的回忆的显著度（`3000`，例行事件）。
 pub const SALIENCE_MOVED: BasisPoints = BasisPoints::new(3_000);
 
-/// Salience of a recollection about meeting somebody (`5000`, worth retelling).
+/// 关于遇见某人的回忆的显著度（`5000`，值得反复讲述）。
 pub const SALIENCE_MET: BasisPoints = BasisPoints::new(5_000);
 
-/// What kind of thing a being remembers.
+/// 一个 being 记住的是哪一类事情。
 ///
-/// Closed on purpose: a memory is a *typed* fact that projections and the archive view can
-/// group by, not a free-form log line. Adding a variant is a contract change.
+/// 刻意封闭：记忆是一条*有类型*的事实，投影和档案视图可以按它分组，
+/// 而不是一行自由文本。新增一个变体属于契约变更。
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum MemoryKind {
-    /// The being was fed.
+    /// being 吃饱了。
     Ate,
-    /// The being went hungry.
+    /// being 挨饿了。
     Starved,
-    /// The being recovered.
+    /// being 恢复了。
     Rested,
-    /// The being travelled.
+    /// being 迁徙了。
     Moved,
-    /// The being met somebody.
+    /// being 遇到了某人。
     Met,
-    /// The being was told something by an outside author (a model, a script).
+    /// being 被外部作者（模型、脚本）告知了某件事。
     WasTold,
-    /// The being lived through a [`FateAnchor`].
+    /// being 经历了一次 [`FateAnchor`]。
     FateAnchor,
 }
 
 impl MemoryKind {
-    /// Every kind, in wire-code order. Used by exhaustive tests and projections.
+    /// 所有种类，按线码顺序排列。供穷尽测试与投影使用。
     pub const ALL: [Self; 7] = [
         Self::Ate,
         Self::Starved,
@@ -170,7 +170,7 @@ impl MemoryKind {
         Self::FateAnchor,
     ];
 
-    /// The stable wire code. Never reassign an existing number.
+    /// 稳定的线码。绝不重新分配已有的数字。
     #[must_use]
     pub const fn code(self) -> u8 {
         match self {
@@ -184,7 +184,7 @@ impl MemoryKind {
         }
     }
 
-    /// Inverse of [`Self::code`].
+    /// [`Self::code`] 的逆操作。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -199,7 +199,7 @@ impl MemoryKind {
         }
     }
 
-    /// The stable text form, used by logs, projections and diagnostics.
+    /// 稳定的文本形式，供日志、投影与诊断使用。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -213,30 +213,30 @@ impl MemoryKind {
         }
     }
 
-    /// Inverse of [`Self::as_str`], accepting only the exact lowercase spelling.
+    /// [`Self::as_str`] 的逆操作，只接受精确的小写拼写。
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.as_str() == text)
     }
 }
 
-/// One thing a being remembers: when it happened, what it was, how much it mattered.
+/// 一个 being 记住的一件事：何时发生、是什么、有多重要。
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Memory {
-    /// The tick the experience happened at.
+    /// 这段经历发生的 tick。
     pub tick: Tick,
-    /// What kind of experience it was.
+    /// 这是哪一类经历。
     pub kind: MemoryKind,
-    /// How much it mattered, `0..=10_000` basis points.
+    /// 它有多重要，`0..=10_000` 基点。
     ///
-    /// Salience is a weight for later selection (what does this being bring up?), not a
-    /// clamp on storage: every memory that is pushed is kept until [`MEMORY_CAP`] evicts
-    /// it, however small its salience.
+    /// 显著度只是后续挑选时的权重（这个 being 会提起什么？），而不是存储上的
+    /// 截断：每条被推入的记忆都会保留，直到 [`MEMORY_CAP`] 把它挤出，
+    /// 无论它的显著度多小。
     pub salience: BasisPoints,
 }
 
 impl Memory {
-    /// Creates a memory.
+    /// 创建一条记忆。
     #[must_use]
     pub const fn new(tick: Tick, kind: MemoryKind, salience: BasisPoints) -> Self {
         Self {
@@ -247,25 +247,25 @@ impl Memory {
     }
 }
 
-/// How a being feels, in basis points.
+/// being 的内心感受，单位为基点。
 ///
-/// A mood is **derived on write**, never authored: see the module documentation. The three
-/// components are computed by [`mood_for`] and refreshed by the applier whenever a mind
-/// write lands.
+/// 情绪是**写入时派生**的，从不被直接设定：见模块文档。
+/// 三个分量由 [`mood_for`] 计算，并在每次心智写入落地时由
+/// 由应用方刷新。
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Mood {
-    /// How safe the being feels; from the number of living neighbours (see
-    /// [`SAFETY_PER_NEIGHBOUR`]).
+    /// being 感到多安全；来自活着的邻居数量（见
+    /// [`SAFETY_PER_NEIGHBOUR`]）。
     pub safety: BasisPoints,
-    /// How fed the being feels; the complement of its hunger.
+    /// being 感到多饱；是其饥饿的补数。
     pub satiety: BasisPoints,
-    /// How much the being feels it belongs; full only for a [`Goal::Belong`] being that has
-    /// company.
+    /// being 感到多有归属感；只有带同伴的 [`Goal::Belong`] being
+    /// 才为满值。
     pub belonging: BasisPoints,
 }
 
 impl Mood {
-    /// The all-zero mood: unsafe, starving, alone. This is what a mind starts with.
+    /// 全零情绪：不安全、饥饿、孤独。一个心智正是从这里开始的。
     pub const ZERO: Self = Self {
         safety: BasisPoints::ZERO,
         satiety: BasisPoints::ZERO,
@@ -279,29 +279,29 @@ impl Default for Mood {
     }
 }
 
-/// What a being is trying to achieve, beyond this tick's [`BeingIntent`].
+/// 一个 being 想达成什么，超出本 tick 的 [`BeingIntent`] 之外。
 ///
-/// A goal is coarser and more durable than an intent: an intent is one tick's action, a
-/// goal explains a run of actions. [`Goal::SeekMeaning`] is only reachable through a
-/// [`AnchorKind::TurningPoint`] — a being does not decide on its own that its life needs a
-/// story.
+/// 目标比意图更粗、更持久：意图是一个 tick 的动作，
+/// 而目标解释一连串动作。[`Goal::SeekMeaning`] 只能通过
+/// [`AnchorKind::TurningPoint`] 抵达——being 不会自己决定
+/// 说自己的生活需要一个故事。
 #[derive(
     Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
 )]
 pub enum Goal {
-    /// Stay fed and breathing.
+    /// 保持吃饱、保持呼吸。
     #[default]
     Survive,
-    /// Find and keep company.
+    /// 找到并维持陪伴。
     Belong,
-    /// Build something beyond survival.
+    /// 在生存之外建造些什么。
     Prosper,
-    /// Look for meaning after a turning point.
+    /// 在转折点之后寻找意义。
     SeekMeaning,
 }
 
 impl Goal {
-    /// Every goal, in wire-code order. Used by exhaustive tests.
+    /// 所有目标，按线码顺序排列。供穷尽测试使用。
     pub const ALL: [Self; 4] = [
         Self::Survive,
         Self::Belong,
@@ -309,7 +309,7 @@ impl Goal {
         Self::SeekMeaning,
     ];
 
-    /// The stable wire code. Never reassign an existing number.
+    /// 稳定的线码。绝不重新分配已有的数字。
     #[must_use]
     pub const fn code(self) -> u8 {
         match self {
@@ -320,7 +320,7 @@ impl Goal {
         }
     }
 
-    /// Inverse of [`Self::code`].
+    /// [`Self::code`] 的逆操作。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -332,7 +332,7 @@ impl Goal {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -343,44 +343,44 @@ impl Goal {
         }
     }
 
-    /// Inverse of [`Self::as_str`], accepting only the exact lowercase spelling.
+    /// [`Self::as_str`] 的逆操作，只接受精确的小写拼写。
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|goal| goal.as_str() == text)
     }
 }
 
-/// Everything a being carries in its head: recollections, mood and goal.
+/// 一个 being 脑子里携带的一切：回忆、情绪与目标。
 ///
-/// # Why the memories are a `VecDeque` and not a `Vec`
+/// # 为什么记忆用 `VecDeque` 而不是 `Vec`
 ///
-/// Eviction drops the *oldest* memory, which is the front of a queue. [`MEMORY_CAP`] makes
-/// this a ring buffer, so the cost of remembering one more thing is constant and the
-/// memory footprint of a being is bounded however long the world runs.
+/// 淘汰会丢弃*最旧*的那条记忆，也就是队列的队首。[`MEMORY_CAP`] 使它
+/// 成为环形缓冲区，所以多记住一件事的代价是常数，一个 being 的内存
+/// 占用也因此有界，无论世界跑多久。
 ///
-/// # Why death does not reclaim a mind
+/// # 为什么死亡不回收一份心智
 ///
-/// A dead being's [`Mind`] stays in [`crate::state::Narrative::minds`]. There is no delete
-/// mutation, and inventing one would let the universe forget a person while
-/// [`crate::state::Society::beings`] still holds the record — the two maps would drift and
-/// a replay would depend on which one a system happened to read. The invariant that keeps
-/// this honest is `minds.keys() ⊆ beings.keys()`: a mind is created for a being and never
-/// outlives it, because the only writer is
-/// [`crate::systems::cognition_system`], which visits living beings.
+/// 一个死去 being 的 [`Mind`] 会留在 [`crate::state::Narrative::minds`] 里。没有删除
+/// 变异，而发明一个会让宇宙在 [`crate::state::Society::beings`] 仍持有
+/// 记录时忘掉某个人——两张表会漂移，回放就会取决于某个系统恰好读的是
+/// 哪一张。让它保持诚实的不变量是 `minds.keys() ⊆ beings.keys()`：
+/// 心智为 being 而创建，也从不比它活得久，因为唯一的写入者是
+/// [`crate::systems::cognition_system`]，而它只访问活着的
+/// being（人物）。
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Mind {
-    /// The most recent recollections, oldest first, at most [`MEMORY_CAP`] of them.
+    /// 最近的若干条回忆，最旧的在前，至多 [`MEMORY_CAP`] 条。
     pub memories: VecDeque<Memory>,
-    /// How the being feels about the world right now.
+    /// being 此刻对世界的感受。
     ///
-    /// **Derive-on-write:** this is not an independent input. [`mood_for`] computes it from
-    /// the current state and the applier refreshes it whenever
-    /// [`crate::change::Mutation::SetMindGoal`] or
-    /// [`crate::change::Mutation::PushMemory`] lands. Do not look for a mutation that sets
-    /// a mood; there is none, because two authors of one opinion is how a being ends up
-    /// happy while it starves.
+    /// **写入时派生：**这不是一项独立的输入。[`mood_for`] 会从当前状态
+    /// 计算它，并在 [`crate::change::Mutation::SetMindGoal`] 或
+    /// [`crate::change::Mutation::PushMemory`] 落地时由应用方刷新。
+    /// 不要去找某个设定情绪的变异；根本没有，因为同一个看法有两个
+    /// 作者，正是让 being 在挨饿的同时显得开心的
+    /// 原因。
     pub mood: Mood,
-    /// What the being is trying to achieve over a run of ticks.
+    /// being 想在一连串 tick 里达成什么。
     pub goal: Goal,
 }
 
@@ -395,10 +395,10 @@ impl Default for Mind {
 }
 
 impl Mind {
-    /// Records one memory, dropping the oldest when [`MEMORY_CAP`] is exceeded.
+    /// 记录一条记忆，超过 [`MEMORY_CAP`] 时丢弃最旧的一条。
     ///
-    /// This is the *only* way a memory enters a mind; the applier calls it from
-    /// [`crate::change::Mutation::PushMemory`] after validating the salience range.
+    /// 这是记忆进入心智的*唯一*方式；应用方在验证显著度范围之后，
+    /// 通过 [`crate::change::Mutation::PushMemory`] 调用它。
     pub fn remember(&mut self, memory: Memory) {
         self.memories.push_back(memory);
         while self.memories.len() > MEMORY_CAP {
@@ -406,38 +406,38 @@ impl Mind {
         }
     }
 
-    /// The most recent memory, if the being has any.
+    /// 最近的一条记忆，如果该 being 有的话。
     #[must_use]
     pub fn latest(&self) -> Option<&Memory> {
         self.memories.back()
     }
 
-    /// How many memories the being carries.
+    /// being 携带了多少条记忆。
     #[must_use]
     pub fn memory_count(&self) -> usize {
         self.memories.len()
     }
 }
 
-/// What kind of turning point a [`FateAnchor`] marks.
+/// 一个 [`FateAnchor`] 标记的是哪一类转折点。
 ///
-/// The three kinds are the closed vocabulary the generator and the fate engine may write;
-/// each one maps to a behaviour in [`decide_intent`].
+/// 这三种是生成器与命运引擎可以写入的封闭词汇；每一种都映射到
+/// [`decide_intent`] 里的一个行为。
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum AnchorKind {
-    /// A choice that changes the being's course: it seeks other people.
+    /// 一个改变 being 走向的选择：它去寻找他人。
     TurningPoint,
-    /// The being's story turns towards its end: it stops and rests.
+    /// being 的故事转向终结：它停下并休息。
     Doom,
-    /// The being's story turns upward: it travels on.
+    /// being 的故事向上转折：它继续迁徙。
     Rise,
 }
 
 impl AnchorKind {
-    /// Every kind, in wire-code order. Used by exhaustive tests.
+    /// 所有种类，按线码顺序排列。供穷尽测试使用。
     pub const ALL: [Self; 3] = [Self::TurningPoint, Self::Doom, Self::Rise];
 
-    /// The stable wire code. Never reassign an existing number.
+    /// 稳定的线码。绝不重新分配已有的数字。
     #[must_use]
     pub const fn code(self) -> u8 {
         match self {
@@ -447,7 +447,7 @@ impl AnchorKind {
         }
     }
 
-    /// Inverse of [`Self::code`].
+    /// [`Self::code`] 的逆操作。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -458,7 +458,7 @@ impl AnchorKind {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -468,10 +468,10 @@ impl AnchorKind {
         }
     }
 
-    /// The intent this anchor kind imposes on its subject.
+    /// 这种锚点强加给其对象的意图。
     ///
-    /// Doom makes a being stop, Rise makes it travel, a TurningPoint makes it look for
-    /// other people. See step 2 of the decision order in the module documentation.
+    /// 毁灭（Doom）让 being 停下，崛起（Rise）让它迁徙，转折点（TurningPoint）让它去找
+    /// 他人。见模块文档里决策顺序的第 2 步。
     #[must_use]
     pub const fn intent(self) -> BeingIntent {
         match self {
@@ -482,23 +482,23 @@ impl AnchorKind {
     }
 }
 
-/// A story-level fact about a being, attached to a tick.
+/// 关于某个 being 的一条故事层事实，挂在某个 tick 上。
 ///
-/// Anchors are how the fate engine (and, later, the model) says "this moment matters"
-/// without being allowed to write prose into the state. They are stored per tick, in
-/// authoring order, so [`decide_intent`] can find them without scanning the world.
+/// 锚点是命运引擎（之后还有模型）说「此刻很重要」的方式，同时
+/// 不允许它们把散文写进状态。它们按 tick、按作者顺序存储，
+/// 因此 [`decide_intent`] 无需扫描整个世界就能找到它们。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FateAnchor {
-    /// The being the anchor is about.
+    /// 该锚点所关于的 being。
     pub subject: EntityId,
-    /// What kind of moment it is.
+    /// 这是哪一种时刻。
     pub kind: AnchorKind,
-    /// A short stable label, for the archive view. Never prose, never generated per run.
+    /// 一个简短的稳定标签，供档案视图使用。绝不是散文，也绝不按运行生成。
     pub label: &'static str,
 }
 
 impl FateAnchor {
-    /// Creates an anchor.
+    /// 创建一个锚点。
     #[must_use]
     pub const fn new(subject: EntityId, kind: AnchorKind, label: &'static str) -> Self {
         Self {
@@ -509,7 +509,7 @@ impl FateAnchor {
     }
 }
 
-/// The serialisable form of a [`FateAnchor`]: the label travels as a string.
+/// [`FateAnchor`] 的可序列化形式：标签以字符串的形式传输。
 #[derive(Serialize)]
 struct AnchorRef<'a> {
     subject: EntityId,
@@ -517,7 +517,7 @@ struct AnchorRef<'a> {
     label: &'a str,
 }
 
-/// The deserialisable form of a [`FateAnchor`].
+/// [`FateAnchor`] 的可反序列化形式。
 #[derive(Deserialize)]
 struct AnchorOwned {
     subject: EntityId,
@@ -547,36 +547,36 @@ impl<'de> Deserialize<'de> for FateAnchor {
     }
 }
 
-/// Turns a decoded label back into a `&'static str`.
+/// 把一个已解码的标签还原成 `&'static str`。
 ///
-/// [`FateAnchor::label`] is typed `&'static str` because anchors are authored from content
-/// literals; decoding a snapshot is the only place where the text arrives as owned data.
-/// The bytes are leaked once per decoded anchor, which is safe, bounded by the number of
-/// anchors in the snapshot, and keeps the type the frozen contract specifies instead of
-/// widening it to `String` (which would change the wire layout of every anchor).
+/// [`FateAnchor::label`] 的类型是 `&'static str`，因为锚点是从内容字面量
+/// 编写的；解码快照是文本以拥有所有权的数据到达的唯一地方。
+/// 这些字节对每个解码出的锚点泄漏一次，这是安全的，范围由快照中锚点的
+/// 数量所限，并且保住了冻结契约所指定的类型，而不是把它放宽成
+/// `String`（那会改变每个锚点的线格式布局）。
 fn intern_label(label: String) -> &'static str {
     Box::leak(label.into_boxed_str())
 }
 
-/// A count of the living beings at each location, built in one pass and then queried.
+/// 每个地点的活着的 being 数量，一次遍历建好之后反复查询。
 ///
-/// [`alive_count_at`] and [`neighbours_alive`] answer that question by walking the whole being
-/// map, so a system that asks it once per being pays O(beings x beings) per tick. This index
-/// answers the same question in one map lookup: build it once per tick
-/// ([`Crowd::of`], O(beings log locations)) and ask it per being, O(beings log locations) total.
+/// [`alive_count_at`] 和 [`neighbours_alive`] 靠遍历整张 being 表来回答这个问题，
+/// 于是每个 being 都要问一次的系统每 tick 要付 O(beings x beings) 的代价。
+/// 这个索引用一次查表回答同一个问题：每 tick 建一次
+/// （[`Crowd::of`]，O(beings × log locations)），再按 being 逐个查询，合计 O(beings × log locations)。
 ///
-/// It is exact, not an approximation: the counts are a pure projection of
-/// [`crate::state::Society::beings`], so an index built from a state and reused while that
-/// state does not change is indistinguishable from recomputing the scan every time. Callers are
-/// responsible for the "does not change" half — [`crate::applier`] drops its cached copy the
-/// moment a mutation lands that can move or kill a being.
+/// 它是精确的，不是近似：这些计数是
+/// [`crate::state::Society::beings`] 的纯投影，所以从某个状态建好、并在该状态
+/// 不变期间复用的索引，与每次都重新扫描的结果无从区分。调用方要负责
+/// 「不变」那一半——[`crate::applier`] 在任何可能移动或杀死 being 的变异落地
+/// 的那一刻就丢弃它的缓存副本。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Crowd {
     alive_at: BTreeMap<EntityId, usize>,
 }
 
 impl Crowd {
-    /// Counts the living beings at every location, in one pass over `state`.
+    /// 只遍历 `state` 一遍，统计每个地点的活着的 being 数量。
     #[must_use]
     pub fn of(state: &WorldState) -> Self {
         let mut alive_at: BTreeMap<EntityId, usize> = BTreeMap::new();
@@ -588,18 +588,18 @@ impl Crowd {
         Self { alive_at }
     }
 
-    /// How many living beings are at `location`, `location`'s whole crowd.
+    /// `location` 上有多少个活着的 being，也就是 `location` 的全部人群。
     ///
-    /// Equal to [`alive_count_at`] for the same state.
+    /// 对同一状态，等于 [`alive_count_at`]。
     #[must_use]
     pub fn alive_count_at(&self, location: EntityId) -> usize {
         self.alive_at.get(&location).copied().unwrap_or(0)
     }
 
-    /// How many *other* living beings share `being`'s location.
+    /// 有多少个*其他*活着的 being 与 `being` 处于同一地点。
     ///
-    /// Equal to [`neighbours_alive`] for the same state: a living `being` is one of the
-    /// counted crowd, while a dead one is counted by neither.
+    /// 对同一状态，等于 [`neighbours_alive`]：活着的 `being` 是所计人群的一员，
+    /// 而死去的那个两边都不计。
     #[must_use]
     pub fn neighbours_alive(&self, state: &WorldState, being: EntityId) -> usize {
         let Some(record) = state.society.beings.get(&being) else {
@@ -614,23 +614,23 @@ impl Crowd {
     }
 }
 
-/// Decides what `being` does on `tick`, using nothing but the state it can see.
+/// 决定 `being` 在 `tick` 上做什么，只使用它能看见的状态。
 ///
-/// Pure: the same `(state, being, tick)` always yields the same intent on every machine and
-/// every run. See the module documentation for the full, ordered decision table.
+/// 纯函数：同一组 `(state, being, tick)` 在任何机器、任何一次运行上都得到
+/// 同一个意图。完整的、有顺序的决策表见模块文档。
 ///
-/// This is the one-shot form: it builds a [`Crowd`] for the single call. A caller deciding for
-/// many beings in a row over one state should build the crowd once and use
-/// [`decide_intent_with`].
+/// 这是一次性形式：它为单次调用构建一个 [`Crowd`]。要在同一状态上连续
+/// 为许多 being 做决定的调用方，应当建一次人群，然后用
+/// [`decide_intent_with`]。
 #[must_use]
 pub fn decide_intent(state: &WorldState, being: EntityId, tick: Tick) -> BeingIntent {
     decide_intent_with(state, &Crowd::of(state), being, tick)
 }
 
-/// [`decide_intent`] against a prebuilt [`Crowd`], which must have been built from `state`.
+/// [`decide_intent`] 针对预先建好的 [`Crowd`] 的版本，而这个群体索引必须由 `state` 建出。
 ///
-/// Identical results to [`decide_intent`]; it exists so a per-tick loop can pay for the crowd
-/// index once instead of once per being.
+/// 结果与 [`decide_intent`] 完全相同；它存在的意义是让每 tick 的循环只付一次
+/// 人群索引的代价，而不是每个 being 付一次。
 #[must_use]
 pub fn decide_intent_with(
     state: &WorldState,
@@ -675,7 +675,7 @@ pub fn decide_intent_with(
     BeingIntent::Idle
 }
 
-/// The first anchor filed for `being` on `tick`, in authoring order.
+/// `being` 在 `tick` 上登记的第一个锚点，按作者顺序。
 #[must_use]
 pub fn anchor_for(state: &WorldState, being: EntityId, tick: Tick) -> Option<FateAnchor> {
     state
@@ -687,10 +687,10 @@ pub fn anchor_for(state: &WorldState, being: EntityId, tick: Tick) -> Option<Fat
         .copied()
 }
 
-/// Whether a being at `location` could eat there right now.
+/// `location` 上的一个 being 此刻能否在那里吃到东西。
 ///
-/// Two sources, either of which is enough: the market's edible ledgers and the location's own
-/// food stock. See the module documentation for why it is a union and not a precedence.
+/// 两个来源，任一即可：市场的可食用账本，以及该地点自己的
+/// 存粮。为什么是并集而不是优先级，见模块文档。
 ///
 /// # 判据是「够不够吃一顿」，不是「有没有」（R6）
 ///
@@ -745,7 +745,7 @@ pub fn has_food(state: &WorldState, location: EntityId) -> bool {
         .is_some_and(|needed| location_stock >= needed)
 }
 
-/// How many *other* living beings share `being`'s location.
+/// 有多少个*其他*活着的 being 与 `being` 处于同一地点。
 #[must_use]
 pub fn neighbours_alive(state: &WorldState, being: EntityId) -> usize {
     let Some(record) = state.society.beings.get(&being) else {
@@ -759,7 +759,7 @@ pub fn neighbours_alive(state: &WorldState, being: EntityId) -> usize {
         .count()
 }
 
-/// How many living beings, `being` included, are at `location`.
+/// 有多少个活着的生命（`being` 包含在内）位于 `location`。
 #[must_use]
 pub fn alive_count_at(state: &WorldState, location: EntityId) -> usize {
     state
@@ -770,23 +770,23 @@ pub fn alive_count_at(state: &WorldState, location: EntityId) -> usize {
         .count()
 }
 
-/// The mood implied by the being's current body and company, given `goal`.
+/// 在给定 `goal` 时，being 当前的身体与同伴状况所隐含的情绪。
 ///
-/// The three formulas are integer-only and pinned in the module documentation:
+/// 三个公式都是纯整数的，并在模块文档里钉住：
 ///
-/// * `satiety = 10_000 - hunger`, saturating at both ends;
-/// * `safety = min(neighbours, 4) * 2_500`, so four living neighbours fill the meter;
-/// * `belonging = 10_000` only for a [`Goal::Belong`] being with at least one neighbour,
-///   `0` otherwise.
+/// * `satiety = 10_000 - hunger`，两端都饱和；
+/// * `safety = min(neighbours, 4) * 2_500`，于是四个活着的邻居填满量表；
+/// * `belonging = 10_000` 只对至少有一个邻居的 [`Goal::Belong`] being 成立，
+///   其余情况为 `0`。
 #[must_use]
 pub fn mood_for(state: &WorldState, being: EntityId, goal: Goal) -> Mood {
     mood_for_with(state, &Crowd::of(state), being, goal)
 }
 
-/// [`mood_for`] against a prebuilt [`Crowd`], which must have been built from `state`.
+/// [`mood_for`] 针对预先建好的 [`Crowd`] 的版本，而这个群体索引必须由 `state` 建出。
 ///
-/// Identical results to [`mood_for`]; the applier builds the crowd once per change set so a
-/// change set that refreshes a thousand moods does not rescan the world a thousand times.
+/// 结果与 [`mood_for`] 完全相同；应用方每个变更集只建一次人群，
+/// 这样刷新一千个情绪的变更集就不会重扫世界一千遍。
 #[must_use]
 pub fn mood_for_with(state: &WorldState, crowd: &Crowd, being: EntityId, goal: Goal) -> Mood {
     let Some(record) = state.society.beings.get(&being) else {
@@ -813,28 +813,28 @@ pub fn mood_for_with(state: &WorldState, crowd: &Crowd, being: EntityId, goal: G
     }
 }
 
-/// The goal the world implies for `being` right now.
+/// 世界此刻为 `being` 隐含的目标。
 ///
-/// The derivation is deliberately simple and total, so a being always has a goal even when
-/// nothing has been authored for it:
+/// 这个推导刻意简单且是全函数，所以即使什么都没为它写过，being 也总有一个
+/// 目标：
 ///
-/// 1. a [`AnchorKind::TurningPoint`] on this tick makes it [`Goal::SeekMeaning`];
-/// 2. hunger at or above [`HUNGER_FORAGE_THRESHOLD`] makes it [`Goal::Survive`];
-/// 3. [`SOCIAL_MIN_ALIVE_AT_LOCATION`] living beings at the location (the actor included)
-///    make it [`Goal::Belong`];
-/// 4. a fed and rested being alone with itself makes it [`Goal::Prosper`];
-/// 5. otherwise [`Goal::Survive`].
+/// 1. 本 tick 上有一个 [`AnchorKind::TurningPoint`]，则它为 [`Goal::SeekMeaning`]；
+/// 2. 饥饿达到或高于 [`HUNGER_FORAGE_THRESHOLD`] 时，它为 [`Goal::Survive`]；
+/// 3. 该地点有 [`SOCIAL_MIN_ALIVE_AT_LOCATION`] 个活着的 being（行动者算在内），
+///    则它为 [`Goal::Belong`]；
+/// 4. 一个吃饱且休息充分的 being 独自一人时，为 [`Goal::Prosper`]；
+/// 5. 其他情况为 [`Goal::Survive`]。
 ///
-/// Step 4 requires *both* [`PROSPER_HUNGER_MAX`] and [`PROSPER_ENERGY_MIN`]: prosperity is
-/// what a being does with a surplus, and a being with either complaint has no surplus.
+/// 第 4 步要求 [`PROSPER_HUNGER_MAX`] 与 [`PROSPER_ENERGY_MIN`] *两者*都满足：繁荣是
+/// being 有了盈余之后做的事，而带着任何一项抱怨的 being 都没有盈余。
 #[must_use]
 pub fn derive_goal(state: &WorldState, being: EntityId, tick: Tick) -> Goal {
     derive_goal_with(state, &Crowd::of(state), being, tick)
 }
 
-/// [`derive_goal`] against a prebuilt [`Crowd`], which must have been built from `state`.
+/// [`derive_goal`] 针对预先建好的 [`Crowd`] 的版本，而这个群体索引必须由 `state` 建出。
 ///
-/// Identical results to [`derive_goal`]; see [`decide_intent_with`] for why the split exists.
+/// 结果与 [`derive_goal`] 完全相同；为什么存在这个拆分，见 [`decide_intent_with`]。
 #[must_use]
 pub fn derive_goal_with(state: &WorldState, crowd: &Crowd, being: EntityId, tick: Tick) -> Goal {
     let Some(record) = state.society.beings.get(&being) else {
@@ -858,25 +858,25 @@ pub fn derive_goal_with(state: &WorldState, crowd: &Crowd, being: EntityId, tick
     Goal::Survive
 }
 
-/// The memory, if any, that `being` forms on `tick` from what it just decided.
+/// `being` 在 `tick` 上根据它刚做出的决定形成的记忆，如果有的话。
 ///
-/// At most one memory per being per tick, chosen by this order:
+/// 每个 being 每 tick 至多一条记忆，按下面的顺序挑选：
 ///
-/// 1. a fate anchor on this tick → [`MemoryKind::FateAnchor`], salience
-///    [`SALIENCE_FATE_ANCHOR`];
-/// 2. hunger at or above [`HUNGER_FORAGE_THRESHOLD`] → [`MemoryKind::Starved`], salience
-///    equal to the hunger itself (the hungrier, the more memorable);
-/// 3. the decided intent being [`BeingIntent::Rest`] → [`MemoryKind::Rested`], salience the
-///    missing energy;
-/// 4. [`BeingIntent::Move`] → [`MemoryKind::Moved`], salience [`SALIENCE_MOVED`];
-/// 5. [`BeingIntent::Socialize`] → [`MemoryKind::Met`], salience [`SALIENCE_MET`];
-/// 6. hunger at or below [`crate::economy::EAT_THRESHOLD`] → [`MemoryKind::Ate`], salience
-///    the surplus satiety;
-/// 7. otherwise nothing: a fed being standing still has nothing worth remembering.
+/// 1. 本 tick 上有一个命运锚点 → [`MemoryKind::FateAnchor`]，显著度为
+///    [`SALIENCE_FATE_ANCHOR`]；
+/// 2. 饥饿达到或高于 [`HUNGER_FORAGE_THRESHOLD`] → [`MemoryKind::Starved`]，显著度
+///    等于饥饿本身（越饿越难忘）；
+/// 3. 被决定的意图是 [`BeingIntent::Rest`] → [`MemoryKind::Rested`]，显著度为
+///    缺少的那部分能量；
+/// 4. [`BeingIntent::Move`] → [`MemoryKind::Moved`]，显著度 [`SALIENCE_MOVED`]；
+/// 5. [`BeingIntent::Socialize`] → [`MemoryKind::Met`]，显著度 [`SALIENCE_MET`]；
+/// 6. 饥饿达到或低于 [`crate::economy::EAT_THRESHOLD`] → [`MemoryKind::Ate`]，显著度为
+///    多出来的饱足；
+/// 7. 其他情况什么都不形成：一个吃饱了站着不动的 being 没什么值得记住的。
 ///
-/// [`MemoryKind::WasTold`] is never produced here. It exists for an outside author (a
-/// model's explanation, a scripted beat) that pushes a memory through
-/// [`crate::change::Mutation::PushMemory`] directly.
+/// [`MemoryKind::WasTold`] 从不在这里产生。它留给外部作者（模型
+/// 的解释、脚本化的一个节拍），由它们直接通过
+/// [`crate::change::Mutation::PushMemory`] 推入一条记忆。
 #[must_use]
 pub fn observe_memory(
     state: &WorldState,
@@ -931,15 +931,15 @@ pub fn observe_memory(
     None
 }
 
-/// Recomputes `being`'s stored mood from the current state, against a prebuilt [`Crowd`].
+/// 用当前状态重算 `being` 已存储的情绪，使用预先建好的 [`Crowd`]。
 ///
-/// Called by [`crate::applier`] when a mind write lands; see the module documentation for
-/// why a mood is derived rather than authored. A being with no mind is left alone — the
-/// applier validates that the being exists before this runs.
+/// 心智写入落地时由 [`crate::applier`] 调用；为什么情绪是派生的而不是
+/// 直接设定的，见模块文档。没有心智的 being 会被原样放过——应用方在
+/// 运行到这里之前已经验证该 being 存在。
 ///
-/// The crowd must have been built from `state`. The applier keeps the index beside the state
-/// rather than inside it, because the index is derived: it is rebuilt the moment a mutation
-/// lands that can move or kill a being, and dropped with the change set otherwise.
+/// 群体索引必须由 `state` 建出。应用方把索引放在状态旁边
+/// 而不是状态里面，因为这个索引是派生的：任何可能移动或杀死 being 的
+/// 变异一落地它就被重建，否则随变更集一起丢弃。
 pub(crate) fn refresh_mood_with(state: &mut WorldState, crowd: &Crowd, being: EntityId) {
     let Some(goal) = state.narrative.minds.get(&being).map(|mind| mind.goal) else {
         return;

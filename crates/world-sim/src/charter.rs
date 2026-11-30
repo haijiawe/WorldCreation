@@ -14,8 +14,9 @@
 //! 判据只有两条，都是已提交状态里的事实，不看 tick、不看随机数、不看遍历顺序：
 //!
 //! 1. 这块地养得起人：[`crate::state::Location::food_capacity`] 至少
-//!    [`CHARTER_MIN_FOOD_CAPACITY`]（按 [`crate::economy::GRAIN_CAPACITY_PER_RESIDENT`]
-//!    折算是 [`CHARTER_MIN_RESIDENTS`] 个居民的承载）；
+//!    [`CHARTER_MIN_FOOD_CAPACITY`]（按
+//!    [`crate::systems::population_system::GRAIN_CAPACITY_PER_RESIDENT`] 折算是
+//!    [`CHARTER_MIN_RESIDENTS`] 个居民的承载）；
 //! 2. 这块地上确实有人：[`crate::society::population_at`] 至少 [`CHARTER_MIN_RESIDENTS`]。
 //!
 //! 两条都满足才挂牌。门槛故意定得低（一个小村落就够）：市场是"有人烟的地方就有交换"的
@@ -31,12 +32,19 @@ use crate::state::WorldState;
 /// 集市要有买有卖，一对人自己跟自己换不成市。
 pub const CHARTER_MIN_RESIDENTS: u32 = 4;
 
-/// 一个地点至少要有的口粮承载（克），才够开一个市场。
+/// 一个地点至少要有的年产量（公斤），才够开一个市场。
 ///
-/// `64` = [`CHARTER_MIN_RESIDENTS`] × 16 克/居民（见
-/// [`crate::economy::GRAIN_CAPACITY_PER_RESIDENT`]）：门槛与人口门槛是同一件事的两种算法，
-/// 所以一块"养不起四口人"的地即便暂时站着四口人也不挂牌——那样的集市只会是个过路驿站。
-pub const CHARTER_MIN_FOOD_CAPACITY: Grams = Grams::new(64);
+/// `292` = [`CHARTER_MIN_RESIDENTS`]（4）× 73 公斤/居民（见
+/// [`crate::systems::population_system::GRAIN_CAPACITY_PER_RESIDENT`]，一人一年的口粮）：
+/// 门槛与人口门槛是同一件事的两种算法，所以一块「养不起四口人」的地即便暂时站着四口人也不
+/// 挂牌——那样的集市只会是个过路驿站。
+///
+/// # 1:1 重标（R10）
+///
+/// 旧值 64 是「4 个居民 × 16 克」，属于 `food_capacity` 还叫「两天产量」的年代。R10 把字段
+/// 语义统一成**年产量**之后，门槛按同一把尺子重算：4 × 0.2 公斤/日 × 365 日 = 292 公斤。
+/// 判定结果与重标前逐地点相同——改的是单位，不是门槛。
+pub const CHARTER_MIN_FOOD_CAPACITY: Grams = Grams::new(292);
 
 /// 市场开张事件的事件类型。
 pub const EVENT_KIND_MARKET_OPENED: &str = "trade.market_opened";

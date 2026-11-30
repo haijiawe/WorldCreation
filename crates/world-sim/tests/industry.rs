@@ -1,22 +1,22 @@
 //! The industrial layer: whether `industry_system` (id 37) keeps the promises CAP-046 claims.
 //!
-//! [`world_sim::industry`] holds the pure models — the workshop scale, the invention record, the
-//! power ladder — and [`world_sim::systems::industry_system`] turns them into facts. Their unit
-//! tests pin one decision at a time. This file pins the promises at the scale of whole ticks
-//! driven by [`advance_once`]:
+//! [`world_sim::industry`] 承载纯模型——工坊规模、发明记录、
+//! 动力阶梯——而 [`world_sim::systems::industry_system`] 把它们变成事实。它们的单元
+//! 测试一次钉一个判定。本文件钉住的是整个 tick 尺度上的承诺，
+//! 这些 tick 由 [`advance_once`] 驱动：
 //!
 //! * **a world that never found steam never builds a workshop** — the technology gate is the
-//!   first thing the system reads, and it is [`TechNode::SteamPower`], not a new ladder;
+//!   系统读到的第一样东西，它就是 [`TechNode::SteamPower`]，而不是一条新阶梯；
 //! * **a location without surplus gets no workshop** — the resource gate the old engine did not
-//!   have, checked against the same state a replay would see;
+//!   所拥有的东西，对照重放会看到的那份状态来检查；
 //! * **the world climbs at most one rung a year, and only when the inventions are there** — the
 //!   old `inventions.length >= powerLevel * 3`, kept as a multiplication;
 //! * **nothing here moves a being or a gram** — every fact is an `AppendEvent`, and `writes` is
 //!   exactly `[Narrative]`;
 //! * **the year gate is a year, not a day** — `day_of_year == 0` alone is true for all
-//!   twenty-four ticks of the first day, so a yearly budget checked against it alone is a daily
-//!   budget times twenty-four. JOB-0044 paid for that lesson with a cap of eight that filed
-//!   twenty, and this file re-checks it for the industry rules.
+//!   第一天就有二十四个 tick，所以只对着它检查年度预算，相当于把每日
+//!   预算乘以二十四。JOB-0044 为这个教训付的代价是上限八个却记了
+//!   二十个，而本文件针对工业规则重新检查这一点。
 
 use std::collections::BTreeMap;
 
@@ -41,21 +41,21 @@ use world_sim::state::{Being, Location, Physical, Region, WorldState};
 use world_sim::systems::{IndustrySystem, TechnologySystem};
 use world_sim::{SystemRegistry, advance_once};
 
-/// One local day on the default clock.
+/// 默认时钟下的一个本地日。
 const DAY: u64 = 24;
 
 /// One local year on the default calendar (360 days).
 const YEAR: u64 = DAY * 360;
 
-/// A compact calendar, so a long arm costs hundreds of ticks instead of millions.
+/// 一份紧凑日历，因此一个长分支只花几百个 tick，而不是几百万个。
 ///
-/// The calendar is state, and the yearly rules read it, so shrinking a day to one tick and a
-/// year to four days keeps "once a year" exactly as true as it is on the default clock while
-/// making a three-hundred-year arm cheap enough to be worth running.
+/// 日历是状态，而年度规则会读它，因此把一天压缩成一个 tick、把
+/// 一年压缩成四天，既让「一年一次」与默认时钟上一样为真，
+/// 又让一个三百年的分支便宜到值得运行。
 const FAST_DAY: u32 = 1;
 const FAST_YEAR_DAYS: u16 = 4;
 
-/// The id of the industry system, for filtering facts by actor.
+/// 工业系统的 id，用于按 actor 过滤事实。
 const INDUSTRY_SYSTEM: u16 = 37;
 
 fn entity(kind: EntityKind, counter: u128) -> EntityId {
@@ -74,10 +74,10 @@ fn being_id(counter: u128) -> EntityId {
     entity(EntityKind::Being, counter)
 }
 
-/// A world of `beings` beings, all standing in one town with a full larder.
+/// 一个有 `beings` 个 being 的世界，它们都站在一个粮仓满盈的镇上。
 ///
-/// The town holds plenty of food and plenty of people, so nothing but a roll decides whether a
-/// workshop appears; arms that want to test a gate empty one or the other.
+/// 镇上有充足的食物和充足的人，因此除了随机判定，没有别的东西决定
+/// 工坊是否出现；想测试某道闸门的分支会清空其中之一。
 fn industrial_world(beings: u32, food: i64) -> WorldState {
     let mut state = WorldState::default();
     state.meta.world_seed = 46;
@@ -106,9 +106,11 @@ fn industrial_world(beings: u32, food: i64) -> WorldState {
         },
     );
     state.physical = Physical {
+        celestial: Default::default(),
         primary_planet: None,
         regions,
         locations,
+        cities: std::collections::BTreeMap::new(),
     };
     for counter in 1..=u128::from(beings) {
         let id = being_id(counter);
@@ -118,7 +120,7 @@ fn industrial_world(beings: u32, food: i64) -> WorldState {
                 id,
                 name: format!("resident {counter}"),
                 location: location(1),
-                // Fed and rested: nothing in this file is about hunger.
+                // 吃饱且休息过：本文件里没有任何东西与饥饿有关。
                 hunger: BasisPoints::new(500),
                 energy: BasisPoints::new(9_500),
                 alive: true,
@@ -128,7 +130,7 @@ fn industrial_world(beings: u32, food: i64) -> WorldState {
     state
 }
 
-/// Give the world steam power, which is the gate every arm has to open first.
+/// 给世界蒸汽动力，这是每个分支都必须先打开的闸门。
 fn discover_steam(state: &mut WorldState) {
     for &tech in TechNode::ALL {
         if tech.code() <= TechNode::SteamPower.code() {
@@ -137,7 +139,7 @@ fn discover_steam(state: &mut WorldState) {
     }
 }
 
-/// Append a fact as if a system had written it, and advance the sequence counter.
+/// 追加一条事实，仿佛它由某个系统写入，并推进序号计数器。
 fn plant(state: &mut WorldState, kind: &str, subject: EntityId, payload: Vec<u8>) {
     let sequence = state.narrative.next_sequence;
     let event = EventEnvelope::new(
@@ -155,12 +157,12 @@ fn plant(state: &mut WorldState, kind: &str, subject: EntityId, payload: Vec<u8>
     state.narrative.next_sequence = sequence.checked_next().expect("sequence room");
 }
 
-/// A registry holding only the industry system.
+/// 只持有工业系统的注册表。
 fn industry_registry() -> SystemRegistry {
     SystemRegistry::new(vec![Box::new(IndustrySystem::new())]).expect("the industry registry")
 }
 
-/// A registry holding the technology system and the industry system.
+/// 持有技术系统与工业系统的注册表。
 fn technology_and_industry() -> SystemRegistry {
     SystemRegistry::new(vec![
         Box::new(TechnologySystem::new()),
@@ -169,7 +171,7 @@ fn technology_and_industry() -> SystemRegistry {
     .expect("the pair registry")
 }
 
-/// Every fact of `kind` written by the industry system.
+/// 工业系统写入的每条 `kind` 类事实。
 fn facts_of(state: &WorldState, kind: &str) -> Vec<EventEnvelope> {
     state
         .narrative
@@ -183,7 +185,7 @@ fn facts_of(state: &WorldState, kind: &str) -> Vec<EventEnvelope> {
         .collect()
 }
 
-/// Drive the world forward `ticks` ticks.
+/// 把世界向前推进 `ticks` 个 tick。
 fn run(state: &mut WorldState, registry: &SystemRegistry, ticks: u64) {
     for _ in 0..ticks {
         advance_once(state, registry).expect("the tick runs");
@@ -196,18 +198,18 @@ fn compress_calendar(state: &mut WorldState) {
     state.meta.clock.days_per_year = FAST_YEAR_DAYS;
 }
 
-/// One year on the compact calendar, in ticks.
+/// 紧凑日历上的一年，以 tick 计。
 const FAST_YEAR: u64 = (FAST_DAY as u64) * (FAST_YEAR_DAYS as u64);
 
-/// Start at the first tick of a year, so a yearly rule is due on the very next tick.
+/// 从某一年的第一个 tick 开始，因此年度规则就在下一个 tick 到期。
 fn start_of_year(state: &mut WorldState) {
     state.meta.tick = Tick::new(YEAR);
     state.meta.revision = world_domain::Revision::ZERO;
-    // The event log is not part of the promise under test here; a fresh sequence is enough.
+    // 事件日志不在此处受测的承诺之内；一个全新的序号就够了。
     state.narrative.next_sequence = world_domain::EventSequence::FIRST;
 }
 
-/// A workshop that stands at `at` from `day`, for arms that need one to already exist.
+/// 一个从 `day` 起就立在 `at` 的工坊，给那些需要它已经存在的分支用。
 fn planted_workshop(state: &mut WorldState, day: u32, at: EntityId) {
     let built = world_sim::industry::Workshop {
         workshop_id: world_sim::industry::workshop_id(day, at),
@@ -220,15 +222,15 @@ fn planted_workshop(state: &mut WorldState, day: u32, at: EntityId) {
     plant(state, EVENT_KIND_WORKSHOP_FOUNDED, at, built.to_payload());
 }
 
-/// The pay: a passing payload for every fact this layer writes.
+/// 代价：本层写入的每条事实都要一个可通过的 payload。
 #[test]
 fn a_world_that_never_found_steam_never_builds_a_workshop() {
     let mut state = industrial_world(8, 10_000);
     compress_calendar(&mut state);
     start_of_year(&mut state);
     let registry = industry_registry();
-    // Forty years, so a 50% founding roll is a near-certainty in a world that is allowed to
-    // found at all: an empty log here can only be the technology gate, not an unlucky roll.
+    // 四十年，因此在一个被允许创教的世界上，50% 的创教判定几乎是必然的：
+    // 这里日志为空只能归因于技术闸门，而不是运气不好。
     run(&mut state, &registry, FAST_YEAR * 40);
     assert!(
         facts_of(&state, EVENT_KIND_WORKSHOP_FOUNDED).is_empty(),
@@ -241,7 +243,7 @@ fn a_world_that_never_found_steam_never_builds_a_workshop() {
 
 #[test]
 fn a_location_without_surplus_gets_no_workshop() {
-    // Plenty of people, not enough food: the gate the old engine never had.
+    // 人很多，食物不够：这是旧引擎从未有过的闸门。
     let mut state = industrial_world(8, MIN_FOOD_FOR_WORKSHOP - 1);
     discover_steam(&mut state);
     start_of_year(&mut state);
@@ -252,7 +254,7 @@ fn a_location_without_surplus_gets_no_workshop() {
         "a starving town founded a workshop"
     );
 
-    // Fill the larder and the same world founds one within a year.
+    // 把粮仓填满，同一个世界在一年之内就创出一个。
     let mut fed = industrial_world(8, MIN_FOOD_FOR_WORKSHOP * 100);
     discover_steam(&mut fed);
     start_of_year(&mut fed);
@@ -281,7 +283,7 @@ fn a_workshop_is_filed_under_its_location_and_never_as_a_subject() {
         );
         assert_eq!(event.payload().as_bytes().len(), WORKSHOP_LEN);
     }
-    // The fold agrees with the facts: one workshop, standing at the town.
+    // 折叠结果与事实一致：一个工坊，立在镇上。
     let ledger = WorkshopLedger::fold(&state);
     assert_eq!(ledger.count(), founded.len());
     assert!(ledger.has_one_at(location(1)));
@@ -297,12 +299,12 @@ fn the_world_climbs_one_rung_at_a_time_and_stops_at_the_top() {
 
     let upgrades = facts_of(&state, EVENT_KIND_POWER_UPGRADE);
     let ledger = PowerLedger::fold(&state);
-    // Every rung fact is the width the reader expects, and the fold agrees with them.
+    // 每条阶梯事实的宽度都是读取方期望的宽度，而折叠与之一致。
     for event in &upgrades {
         assert_eq!(event.payload().as_bytes().len(), POWER_LEN);
     }
     assert_eq!(usize::from(ledger.current().code()) - 1, upgrades.len());
-    // Rung facts only ever move up: a ledger that reorders them would be a broken log.
+    // 阶梯事实只会向上走：一份把它们重新排序的账本就是坏日志。
     let mut seen = PowerLevel::FIRST;
     for rung in ledger.rungs() {
         assert!(rung.level > seen, "a rung was filed out of order: {rung:?}");
@@ -312,9 +314,9 @@ fn the_world_climbs_one_rung_at_a_time_and_stops_at_the_top() {
 
 #[test]
 fn an_upgrade_needs_the_inventions_the_old_engine_priced_it_at() {
-    // No inventions, and no way to get any: the larder is below the founding gate, so no workshop
-    // ever exists, so no invention is ever filed. The 4% roll is not what keeps the rung down —
-    // the price is, and the arm runs long enough that only the gate can explain an empty log.
+    // 没有发明，也没有任何获得发明的途径：粮仓低于创教闸门，因此没有工坊
+    // 能存在，因此也从不会归档发明。压住阶梯的不是那 4% 的判定——
+    // 而是代价，且这个分支跑得足够久，只有闸门才能解释一份空日志。
     let mut poor = industrial_world(8, MIN_FOOD_FOR_WORKSHOP - 1);
     discover_steam(&mut poor);
     compress_calendar(&mut poor);
@@ -333,7 +335,7 @@ fn an_upgrade_needs_the_inventions_the_old_engine_priced_it_at() {
         facts_of(&poor, EVENT_KIND_POWER_UPGRADE).len()
     );
 
-    // Three inventions: the price is paid, and the rung becomes reachable.
+    // 三项发明：代价已付，阶梯变得可达。
     let mut rich = industrial_world(8, 10_000);
     discover_steam(&mut rich);
     compress_calendar(&mut rich);
@@ -356,7 +358,7 @@ fn an_upgrade_needs_the_inventions_the_old_engine_priced_it_at() {
         );
     }
     assert_eq!(InventionLedger::fold(&rich).count(), 3);
-    // The same three hundred years, with the price paid.
+    // 同样的三百年，但代价已付。
     run(&mut rich, &registry, FAST_YEAR * 300);
     assert!(
         !facts_of(&rich, EVENT_KIND_POWER_UPGRADE).is_empty(),
@@ -366,8 +368,8 @@ fn an_upgrade_needs_the_inventions_the_old_engine_priced_it_at() {
 
 #[test]
 fn the_yearly_budget_is_a_year_not_a_day() {
-    // One funding per year, checked on a world that would otherwise fund on every tick of the
-    // first day: nine towns, nine chances, and the cap is one.
+    // 每年只允许一次创建，检查所用的世界否则会在第一天的
+    // 每个 tick 都创建：九个镇，九次机会，而上限是一次。
     let mut state = WorldState::default();
     state.meta.world_seed = 46;
     let mut regions = BTreeMap::new();
@@ -396,7 +398,7 @@ fn the_yearly_budget_is_a_year_not_a_day() {
             },
         );
     }
-    // Nine towns, each with enough people to qualify.
+    // 九个镇，每个都有足够多的人满足条件。
     for town in 1..=9u128 {
         for seat in 1..=u128::from(MIN_BEINGS_FOR_WORKSHOP) {
             let id = being_id(town * 100 + seat);
@@ -414,15 +416,17 @@ fn the_yearly_budget_is_a_year_not_a_day() {
         }
     }
     state.physical = Physical {
+        celestial: Default::default(),
         primary_planet: None,
         regions,
         locations,
+        cities: std::collections::BTreeMap::new(),
     };
     discover_steam(&mut state);
     start_of_year(&mut state);
     let registry = industry_registry();
 
-    // Exactly one day: the first day of the year, twenty-four ticks.
+    // 正好一天：一年的第一天，二十四个 tick。
     run(&mut state, &registry, DAY);
     let founded = facts_of(&state, EVENT_KIND_WORKSHOP_FOUNDED);
     assert!(
@@ -438,7 +442,7 @@ fn industry_writes_nothing_but_facts() {
     discover_steam(&mut state);
     start_of_year(&mut state);
     let registry = industry_registry();
-    // Snapshot every non-narrative section before and after a long run.
+    // 在长跑前后对每个非叙事区段做快照。
     let physical_before = state.physical.clone();
     let society_before = state.society.clone();
     let economy_before = state.economy.clone();
@@ -461,7 +465,7 @@ fn industry_writes_nothing_but_facts() {
         state.civilization, civilization_before,
         "the industry layer changed the technology ladder it only reads"
     );
-    // And it did write something, or the assertions above are vacuous.
+    // 而且它确实写了东西，否则上面的断言就是空的。
     let written = facts_of(&state, EVENT_KIND_WORKSHOP_FOUNDED).len()
         + facts_of(&state, EVENT_KIND_WORKSHOP_EXPANDED).len()
         + facts_of(&state, EVENT_KIND_INVENTION).len()
@@ -487,8 +491,8 @@ fn a_workshop_expands_upward_and_only_once_per_year() {
     run(&mut state, &registry, YEAR * 20);
 
     let expansions = facts_of(&state, EVENT_KIND_WORKSHOP_EXPANDED);
-    // A workshop starts at the lowest scale and tops out at the highest, so the number of
-    // expansions in its whole life is bounded by the ladder, whatever the odds.
+    // 工坊从最低规模起步、封顶在最高规模，因此其一生中的
+    // 扩张次数受阶梯约束，无论概率如何。
     assert!(
         expansions.len() <= usize::from(WorkshopScale::HIGHEST.code()),
         "one workshop expanded {} times, the ladder has only {} steps",
@@ -515,7 +519,7 @@ fn the_ceilings_are_the_old_numbers() {
     assert_eq!(MIN_FOOD_FOR_WORKSHOP, 20);
     assert_eq!(MAX_EFFICIENCY_BP, 10_000);
     assert_eq!(MIN_EFFICIENCY_BP, 2_000);
-    // The technology gate is the ladder the kernel already runs, not a second one.
+    // 技术闸门就是内核已经在跑的那条阶梯，而不是第二条。
     assert_eq!(TechNode::SteamPower.code(), 4);
     let registry = technology_and_industry();
     assert_eq!(registry.len(), 2);

@@ -1,75 +1,69 @@
-//! The lightweight process snapshot behind `resource.json` (CAP-114, §4.3).
+//! `resource.json` 背后的轻量进程快照（CAP-114，§4.3）。
 //!
-//! # Why hand-written Windows calls
+//! # 为什么手写 Windows 调用
 //!
-//! `resource.json` needs four numbers — resident set size, handle count, thread count
-//! and cumulative CPU time — and nothing else. A sampling crate would add a dependency
-//! tree (and its own timers) for four calls that `kernel32` already exports, so this
-//! module declares exactly those calls and links `kernel32`. `Cargo.lock` therefore
-//! gains no crate, which is also why `just check-generated` and the boundary rules stay
-//! untouched.
+//! `resource.json` 需要四个数字——常驻内存大小、句柄数、线程数和累计 CPU 时间——
+//! 除此之外别无他物。一个采样 crate 会为 `kernel32` 已导出的四个调用引入一棵依赖树
+//! （以及它自己的定时器），因此本模块只声明这几个调用并链接 `kernel32`。这样一来
+//! `Cargo.lock` 不会新增任何 crate，这也是 `just check-generated` 与边界规则保持
+//! 不变的原因。
 //!
-//! # Why there is no wall clock here
+//! # 为什么这里没有墙钟
 //!
-//! §4.3 forbids reading a clock on the tick path, and sampling is not the tick path —
-//! but the rule is still honoured in the strict form: a [`ProcessSample`] carries no
-//! timestamp at all. The only time-like value is `cpu_time_ms`, which is the kernel's
-//! cumulative CPU accounting for this process, and (in a [`DiagnosticsSession`]) a CPU
-//! *percentage* derived from the monotonic `Instant` the session was started with. The
-//! percentage is therefore only meaningful inside an explicit diagnostic session, which
-//! is exactly the scope the contract allows.
+//! §4.3 禁止在 tick 路径上读取时钟，而采样并不在 tick 路径上——但规则仍以严格形式
+//! 得到遵守：[`ProcessSample`] 完全不携带时间戳。唯一类似时间的值是 `cpu_time_ms`，
+//! 它是内核为本进程累计的 CPU 记账；以及在 [`DiagnosticsSession`] 中由会话启动时所用的
+//! 单调 `Instant` 推算出的 CPU *百分比*。因此该百分比只在显式诊断会话内才有意义，
+//! 而这正是契约允许的范围。
 //!
-//! # Honest limits
+//! # 诚实的局限
 //!
-//! * Only Windows is implemented. [`sampling_supported`] is false elsewhere and every
-//!   field is `None`; the package still exports, with the reason recorded.
-//! * Working-set size is the OS's current number, not a high-water mark: a world tick
-//!   that briefly allocates is not visible after the fact.
-//! * The CPU percentage is an average since the session started, not an instantaneous
-//!   reading, and it includes any other thread in this process.
+//! * 仅实现了 Windows。其它平台上 [`sampling_supported`] 为 false，所有字段都是
+//!   `None`；该包仍会导出，并记录原因。
+//! * 工作集大小是操作系统的当前数值，而非高水位标记：一次短暂分配内存的世界 tick
+//!   事后并不可见。
+//! * CPU 百分比是自会话启动以来的平均值，而非瞬时读数，且包含本进程中的任何其它线程。
 
 use std::sync::OnceLock;
 use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
-/// One point-in-time process sample.
+/// 一个时间点上的进程采样。
 ///
-/// Every numeric field is a decimal string (§2.3 / §4.7.1 wire convention for `u64`
-/// counts) and `None` means "this platform or this call could not read it" — never
-/// zero, which would be a lie that looks like a measurement.
+/// 每个数值字段都是十进制字符串（§2.3 / §4.7.1 针对 `u64` 计数的线上约定），
+/// `None` 表示「此平台或此调用无法读取它」——绝不为零，那会是一个看似测量的谎言。
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProcessSample {
-    /// Operating system the sample came from (`windows`, `linux`, ...).
+    /// 采样来自的操作系统（`windows`、`linux`……）。
     pub platform: String,
-    /// Resident set size in bytes (working set on Windows).
+    /// 常驻内存大小，单位为字节（Windows 上为工作集）。
     pub rss_bytes: Option<String>,
-    /// Open handles owned by the process.
+    /// 该进程持有的打开句柄数。
     pub handle_count: Option<String>,
-    /// OS threads in the process.
+    /// 进程中的操作系统线程数。
     pub thread_count: Option<String>,
-    /// Cumulative CPU time (user + kernel) in milliseconds, not a percentage.
+    /// 累计 CPU 时间（用户态 + 内核态），单位为毫秒，不是百分比。
     pub cpu_time_ms: Option<String>,
-    /// Average CPU usage since the diagnostic session started, in milli-percent
-    /// (`1250` = 12.5 %). `None` when no session was started or the window is zero.
+    /// 自诊断会话启动以来的平均 CPU 使用率，单位为千分比
+    /// （`1250` = 12.5%）。当未启动会话或窗口为零时为 `None`。
     pub cpu_percent_milli: Option<String>,
-    /// Why the fields are `None`, when they are.
+    /// 字段为 `None` 时的原因（若确为 `None`）。
     pub unavailable_reason: Option<String>,
 }
 
-/// Whether this build can sample the process at all.
+/// 此构建是否能够采样进程。
 #[must_use]
 pub const fn sampling_supported() -> bool {
     cfg!(windows)
 }
 
-/// An explicit diagnostic session: the only thing allowed to turn cumulative CPU time
-/// into a percentage.
+/// 一个显式诊断会话：唯一允许把累计 CPU 时间换算成百分比的东西。
 ///
-/// The host creates one when the user opens the diagnostics panel (or at startup) and
-/// keeps it; a percentage is then meaningful because there is a real window to average
-/// over. Nothing on the tick path owns one, so no tick ever measures time.
+/// 宿主在用户打开诊断面板时（或启动时）创建一个并持有它；此时百分比才有意义，
+/// 因为存在一个真实的窗口可供平均。tick 路径上没有任何东西持有它，
+/// 因此没有任何 tick 去测量时间。
 #[derive(Debug)]
 pub struct DiagnosticsSession {
     started: Instant,
@@ -77,7 +71,7 @@ pub struct DiagnosticsSession {
 }
 
 impl DiagnosticsSession {
-    /// Starts a session at "now" (monotonic clock, no wall clock).
+    /// 在「现在」启动一个会话（单调时钟，不使用墙钟）。
     #[must_use]
     pub fn start() -> Self {
         Self {
@@ -86,7 +80,7 @@ impl DiagnosticsSession {
         }
     }
 
-    /// Samples the process and expresses CPU usage as an average over the session.
+    /// 采样进程并将 CPU 使用率表示为会话期间的平均值。
     #[must_use]
     pub fn sample(&self) -> ProcessSample {
         let mut sample = sample_process();
@@ -102,13 +96,11 @@ impl DiagnosticsSession {
     }
 }
 
-/// Turns a CPU-time delta and the length of the window it was measured over into
-/// milli-percent (`100_000` = one saturated core).
+/// 把一段 CPU 时间增量及其测量窗口长度换算成千分比（`100_000` = 一个饱和核心）。
 ///
-/// A zero-length window returns `None` instead of dividing: two samples taken inside the
-/// same millisecond carry no rate, and inventing a denominator would print a number the
-/// platform never measured. This is also the only expression in the crate that converts
-/// cumulative CPU time into a percentage, so the formula has exactly one place to be wrong.
+/// 零长度窗口返回 `None` 而不是做除法：同一毫秒内取得的两个采样不携带任何速率，
+/// 编造一个分母会打印出平台从未测量过的数字。这也是本 crate 中唯一把累计 CPU 时间
+/// 换算成百分比的表达式，因此该公式只有一处可能出错。
 #[must_use]
 pub fn cpu_percent_milli(used_ms: u64, elapsed_ms: u64) -> Option<String> {
     if elapsed_ms == 0 {
@@ -117,25 +109,24 @@ pub fn cpu_percent_milli(used_ms: u64, elapsed_ms: u64) -> Option<String> {
     Some((used_ms.saturating_mul(100_000) / elapsed_ms).to_string())
 }
 
-/// One sample with no session: cumulative CPU time only, no percentage.
+/// 一个无会话的采样：只有累计 CPU 时间，没有百分比。
 #[must_use]
 pub fn sample_process() -> ProcessSample {
     platform_sample()
 }
 
-/// The process-wide diagnostics session, started the first time something asks for it.
+/// 进程范围的诊断会话，在第一次有东西请求它时启动。
 ///
-/// A percentage needs a window. A GUI process has no natural "start" to measure from, so the
-/// window is "since the first sample", which is what a user looking at the panel expects:
-/// the number covers the time they have had the app open.
+/// 百分比需要一个窗口。一个 GUI 进程没有天然的「起点」可供测量，因此窗口取「自第一次
+/// 采样以来」，这也正是查看面板的用户所期望的：该数值覆盖了他们让应用打开的那段时间。
 #[must_use]
 pub fn session() -> &'static DiagnosticsSession {
     static SESSION: OnceLock<DiagnosticsSession> = OnceLock::new();
     SESSION.get_or_init(DiagnosticsSession::start)
 }
 
-/// Samples the process against [`session`], so `cpu_percent_milli` is filled in once a
-/// millisecond of window has passed.
+/// 针对 [`session`] 采样进程，因此一旦窗口过去至少一毫秒，`cpu_percent_milli`
+/// 就会被填入。
 #[must_use]
 pub fn sample_session() -> ProcessSample {
     session().sample()
@@ -180,7 +171,7 @@ fn platform_sample() -> ProcessSample {
 mod windows {
     use std::ffi::c_void;
 
-    /// `PROCESS_MEMORY_COUNTERS` (`psapi.h`): two `DWORD`s followed by eight `SIZE_T`s.
+    /// `PROCESS_MEMORY_COUNTERS`（`psapi.h`）：两个 `DWORD` 后跟八个 `SIZE_T`。
     #[repr(C)]
     #[derive(Default)]
     struct ProcessMemoryCounters {
@@ -196,7 +187,7 @@ mod windows {
         peak_pagefile_usage: usize,
     }
 
-    /// `FILETIME`: two `DWORD`s, 100-nanosecond ticks since 1601.
+    /// `FILETIME`：两个 `DWORD`，自 1601 年起的 100 纳秒 tick。
     #[repr(C)]
     #[derive(Default)]
     struct FileTime {
@@ -210,7 +201,7 @@ mod windows {
         }
     }
 
-    /// `THREADENTRY32` (`tlhelp32.h`): seven 32-bit fields.
+    /// `THREADENTRY32`（`tlhelp32.h`）：七个 32 位字段。
     #[repr(C)]
     #[derive(Default)]
     struct ThreadEntry32 {
@@ -223,7 +214,7 @@ mod windows {
         flags: u32,
     }
 
-    /// `TH32CS_SNAPTHREAD`.
+    /// `TH32CS_SNAPTHREAD`。
     const TH32CS_SNAPTHREAD: u32 = 0x0000_0004;
 
     #[link(name = "kernel32")]
@@ -249,7 +240,7 @@ mod windows {
         fn CloseHandle(handle: *mut c_void) -> i32;
     }
 
-    /// `INVALID_HANDLE_VALUE`.
+    /// `INVALID_HANDLE_VALUE`。
     const INVALID_HANDLE_VALUE: isize = -1;
 
     pub(super) fn working_set_bytes() -> Option<u64> {
@@ -257,9 +248,8 @@ mod windows {
             cb: u32::try_from(std::mem::size_of::<ProcessMemoryCounters>()).ok()?,
             ..ProcessMemoryCounters::default()
         };
-        // SAFETY: `GetCurrentProcess` takes no arguments and always returns a
-        // pseudo-handle; `counters` is a valid, correctly sized `PROCESS_MEMORY_COUNTERS`
-        // whose `cb` field the API requires.
+        // SAFETY：`GetCurrentProcess` 不接受参数，总是返回一个伪句柄；`counters` 是一个
+        // 有效且大小正确的 `PROCESS_MEMORY_COUNTERS`，其 `cb` 字段是 API 所要求的。
         let ok =
             unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut counters, counters.cb) };
         (ok != 0).then(|| u64::try_from(counters.working_set_size).unwrap_or(u64::MAX))
@@ -267,7 +257,7 @@ mod windows {
 
     pub(super) fn handle_count() -> Option<u32> {
         let mut count = 0u32;
-        // SAFETY: the pseudo-handle is always valid and `count` is a live `u32`.
+        // SAFETY：伪句柄始终有效，且 `count` 是一个存活的 `u32`。
         let ok = unsafe { GetProcessHandleCount(GetCurrentProcess(), &mut count) };
         (ok != 0).then_some(count)
     }
@@ -277,8 +267,7 @@ mod windows {
         let mut exit = FileTime::default();
         let mut kernel = FileTime::default();
         let mut user = FileTime::default();
-        // SAFETY: every pointer is a distinct live `FILETIME` for the duration of the
-        // call, and the process pseudo-handle is always valid.
+        // SAFETY：在调用期间，每个指针都是各自独立且存活的 `FILETIME`，且进程伪句柄始终有效。
         let ok = unsafe {
             GetProcessTimes(
                 GetCurrentProcess(),
@@ -292,14 +281,14 @@ mod windows {
     }
 
     pub(super) fn thread_count() -> Option<u64> {
-        // SAFETY: `CreateToolhelp32Snapshot` takes plain integers; the returned handle
-        // is checked against `INVALID_HANDLE_VALUE` before use and closed below.
+        // SAFETY：`CreateToolhelp32Snapshot` 接受普通整数；返回的句柄在使用前会与
+        // `INVALID_HANDLE_VALUE` 比较，并在下方关闭。
         let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0) };
         if snapshot as isize == INVALID_HANDLE_VALUE {
             return None;
         }
 
-        // SAFETY: the pseudo-handle is valid for this call.
+        // SAFETY：本次调用中伪句柄有效。
         let own_pid = unsafe { GetCurrentProcessId() };
         let mut entry = ThreadEntry32 {
             size: u32::try_from(std::mem::size_of::<ThreadEntry32>()).ok()?,
@@ -307,20 +296,17 @@ mod windows {
         };
 
         let mut threads: u64 = 0;
-        // SAFETY: `snapshot` is a live snapshot handle and `entry.size` is the layout
-        // size the toolhelp API requires.
+        // SAFETY：`snapshot` 是存活的快照句柄，`entry.size` 是 toolhelp API 所需的布局大小。
         let mut more = unsafe { Thread32First(snapshot, &mut entry) } != 0;
         while more {
             if entry.owner_process_id == own_pid {
                 threads += 1;
             }
-            // SAFETY: same live snapshot handle and the same entry buffer, which the API
-            // rewrites in place.
+            // SAFETY：同一存活的快照句柄与同一个 entry 缓冲区，API 会就地重写它。
             more = unsafe { Thread32Next(snapshot, &mut entry) } != 0;
         }
 
-        // SAFETY: the snapshot handle was opened by `CreateToolhelp32Snapshot` above and
-        // is closed exactly once here.
+        // SAFETY：该快照句柄由上面的 `CreateToolhelp32Snapshot` 打开，并在此处恰好关闭一次。
         let _ = unsafe { CloseHandle(snapshot) };
         Some(threads)
     }
@@ -392,7 +378,7 @@ mod tests {
             return;
         }
         let session = DiagnosticsSession::start();
-        // Burn a little CPU so a percentage is measurable rather than zero.
+        // 消耗一点 CPU，让百分比可测而非为零。
         let mut accumulator: u64 = 0;
         for index in 0..2_000_000u64 {
             accumulator = accumulator.wrapping_add(index.rotate_left(7));
@@ -406,9 +392,8 @@ mod tests {
             .expect("a session of non-zero length reports a percentage")
             .parse()
             .expect("decimal string");
-        // The sample is process-wide, and `cargo test` runs this test alongside every
-        // other test thread of the same binary, so the process can legitimately burn more
-        // than one core. Bound it by the machine's parallelism instead of by one core.
+        // 该采样是进程范围的，而 `cargo test` 会让本测试与同一二进制的其它所有测试线程
+        // 一起运行，因此进程可能合法地消耗超过一个核心。以机器的并行度而非单核心来给它设上界。
         let cores = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get);
         let ceiling = 100_000u64.saturating_mul(cores as u64);
         assert!(

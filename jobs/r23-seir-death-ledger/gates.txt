@@ -1,0 +1,83 @@
+# r23-seir-death-ledger 门禁记录（2026-11-29）
+
+环境：Windows / PowerShell 7.6.4 / 仓库 `E:\GitHub\我的项目\WorldCreation-main`。
+Rust 门禁前设置：
+
+```powershell
+$env:TMP  = Join-Path $env:LOCALAPPDATA 'wc-test-temp'
+$env:TEMP = $env:TMP
+New-Item -ItemType Directory -Path $env:TMP -Force | Out-Null
+```
+
+## 定向与全量
+
+```text
+[1] cargo test -p world-sim --lib aging
+    exit 0；running 36 tests；36 passed / 0 failed / 853 filtered out
+[2] cargo test -p world-sim --lib seir
+    exit 0；running 20 tests；20 passed / 0 failed / 869 filtered out
+    包含 the_system_never_touches_being_alive ... ok
+[3] cargo test --workspace --all-targets --jobs 2 -- --skip the_child_receives_only_the_variables_the_spec_names --test-threads=2
+    exit 0；201 段 / 3,899 passed / 9 ignored / 1 filtered
+[4] cargo clippy --all-targets --all-features --jobs 2 -- -D warnings
+    exit 0；Finished dev profile；0 warning
+[5] cargo fmt --all --check
+    exit 0
+```
+
+## 生成、边界、资产、金样
+
+```text
+[6] just generate
+    exit 0；contracts-gen wrote bindings.ts and index.ts
+[7] just check-generated
+    exit 0；check-generated: OK
+[8] just check-boundaries
+    exit 0；boundary-check: OK modules=28 modules_present=28 packages=25 dependency_edges=56 files_scanned=851 violations=0
+[9] just check-assets
+    exit 0；15 json_files=15 bytes_verified=117280 violations=0
+[10] just kernel-vectors
+    exit 0；50 vectors / 4,086 bytes
+[11] just world-golden
+    exit 0；234 vectors / 33 archetype/seed worlds
+[12] just check-ui-classes
+    exit 0；924 css classes / 803 jsx tokens / 0 orphans / 0 dead blocks
+[13] just repo-map
+    exit 0；docs/agent-map.md 158 行
+[14] just check-repo-map
+    exit 0；158 行，与生成器字节一致
+[15] node jobs/grid-audit-v2/verify-grid-audit.mjs
+    exit 0；PASS 15 / FAIL 0；project_level D1=79 / D2=21 / N/A=44
+[16] just test-population
+    exit 0；8 条基线 + budget/coverage/migration/money/movement/stages；test-population: 200.5 s wall, exit 0
+    六臂 state_hash 与基线逐位一致；计数/逐地点死亡/粮食/运输未动
+```
+
+## 真实世界与回放
+
+```text
+[17] cargo run --quiet -p worldctl --bin worldctl -- new --world-dir jobs/r23-seir-death-ledger/world-28 --seed 20261129 --archetype realistic_earth
+    exit 0；world_id=421177beb0fec07906f9ee0d66527956
+    state_hash=d1f309c97bf072d2bbad2a215e30d4d4e9b473f9357a99c63b00ed9fbe0171f9
+[18] cargo run --quiet -p worldctl --bin worldctl -- tick --world-dir jobs/r23-seir-death-ledger/world-28 --ticks 8760
+    exit 0；state_hash=8e8aa361d7fc3a0b68b7b7722e5b7a908c2239999e5d25bdbd1dde349344125c
+    tick_summary events=51764 mutations=1866402
+[19] worldctl query --view world_overview
+    exit 0；alive_count=28 being_count=28 location_count=14 year=2
+[20] node jobs/r23-seir-death-ledger/scan-events.mjs jobs/r23-seir-death-ledger/world-28 jobs/r23-seir-death-ledger/event-kinds.json
+    exit 0；pages=9 total=4102 deaths=0
+    seir.census=102；seir.exposed/infectious/recovered/died=0；being.died=0；being.death_cause=0
+[21] worldctl replay --world-dir jobs/r23-seir-death-ledger/world-28 --to 8760
+    exit 0；ticks_compared=8760；first_divergence=null
+    saves_verified[0].state_hash=8e8aa361d7fc3a0b68b7b7722e5b7a908c2239999e5d25bdbd1dde349344125c
+[22] node jobs/r23-seir-death-ledger/scan-archive.mjs jobs/r23-seir-death-ledger/world-28/narrative-archive.bin
+    exit 0；format=3；through=37421；records=5599
+    seir transitions=6；died=0；exposed=2（tick 0/43）；infectious=2（tick 26/48）；recovered=2（tick 97/121）
+    being.died=0；being.death_cause=0
+```
+
+## 环境偏差
+
+- `just setup-check` 在本机仍因 `pnpm` 不在 PATH 而失败（R22 已记录；R23 未改前端，`just verify` 未整链重跑）。
+- 全量 `cargo test` 仍跳过 `the_child_receives_only_the_variables_the_spec_names`（宿主 `SBOX_SHARED_DATA_NAME` 白名单用例），属已知宿主环境差异，不是 R23 代码失败。
+- 本机 `just test-population` 200.5 秒，不是 R22 的 171.0 秒；运行时长变化，基线哈希/计数未变。

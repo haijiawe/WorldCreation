@@ -1,0 +1,19 @@
+{
+  "archive": {
+    "through": 96688,
+    "records": 18281
+  },
+  "being_died": {
+    "count": 3,
+    "by_actor": {
+      "46": 3
+    },
+    "ticks": [
+      8640,
+      8640,
+      8640
+    ]
+  },
+  "dungeon_delved": 0,
+  "dungeon_discovered": 0
+}

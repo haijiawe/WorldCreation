@@ -1,50 +1,50 @@
-//! `underworld` (id 23): bondage, revolt, gangs, secret societies and their membership.
+//! `underworld`（id 23）：奴役、起义、帮派、秘密结社及其成员。
 //!
-//! # What this system is, and what it is not
+//! # 这个系统是什么，不是什么
 //!
-//! This is the shell around [`crate::underworld`]. The module owns the two state machines —
-//! freedom and identity — and the record codecs; this system decides *which* legal move happens
-//! on a tick and writes the fact.
+//! 这是 [`crate::underworld`] 的外壳。模块拥有两个状态机——
+//! 自由与身份——以及记录编解码器；本系统决定一次 tick 上发生*哪一个*合法转移
+//! 并写出事实。
 //!
-//! It does not store a freedom flag or an identity flag anywhere. [`crate::state::Being`] has no
-//! such fields, and adding one would change the snapshot layout — a schema change owned by
-//! whoever owns [`world_domain::SchemaVersion`]. Everything is derived from the narrative log
-//! over a bounded window: a being's freedom is the *last* servitude fact about it, and its rank
-//! inside a society is the last identity fact about the pair.
+//! 它在任何地方都不存储自由标记或身份标记。[`crate::state::Being`] 没有
+//! 这样的字段，添加一个会改变快照布局——那是由
+//! [`world_domain::SchemaVersion`] 归属者拥有的 schema 变更。一切都从有界窗口上的
+//! 叙事日志推导：一个 being 的自由是关于它的*最后一条*奴役事实，而它在
+//! 一个结社中的身份是关于这一对的最后一条身份事实。
 //!
-//! # Why every write goes through the transition tables
+//! # 为什么每次写入都要经过转移表
 //!
 //! CAP-055's acceptance is "身份/自由状态转换合法", so the tables are the point of the port, not
-//! a helper. Every freedom fact this system writes is preceded by a call to
-//! [`crate::underworld::transition`], and every identity fact by a call to
-//! [`crate::underworld::identity_transition`]; a move the table refuses is *not written*. That
-//! is what makes the following three claims true rather than aspirational:
+//! 一个辅助函数。本系统写出的每条自由事实之前都先调用
+//! [`crate::underworld::transition`]，每条身份事实之前都先调用
+//! [`crate::underworld::identity_transition`]；表拒绝的转移*不会被写出*。这
+//! 正是让下面三条断言成为事实而不是愿景的原因：
 //!
-//! * a being cannot be bonded twice, because `Bonded + Bond` is not an edge;
-//! * a being cannot be manumitted and re-bound on the same day, because `Manumitted + Rebind`
-//!   needs the protection window to have passed;
-//! * a defector never comes back, because `Defected` has no outgoing edge at all.
+//! * 一个 being 不能被奴役两次，因为 `Bonded + Bond` 不是一条边；
+//! * 一个 being 不能在同一天被释奴并重新束缚，因为 `Manumitted + Rebind`
+//!   需要保护窗口已经过去；
+//! * 叛逃者永不回来，因为 `Defected` 根本没有出边。
 //!
-//! # Order of business in one tick
+//! # 一次 tick 的事务顺序
 //!
-//! 1. **Leader deaths** — a gang whose leader died this tick loses influence.
-//! 2. **Manumission** — a term that has run out ends service.
-//! 3. **Revolt** — a bound being with company may rise once a season.
-//! 4. **Bonding** — a starving being may accept service.
-//! 5. **Founding** — a gang, then a secret society.
-//! 6. **Membership** — promotion of initiates, then recruitment of newcomers.
-//! 7. **Turf war** — two gangs at one place trade influence.
-//! 8. **Exposure** — a society loses secrecy and influence, and its members may defect.
+//! 1. **首领死亡** —— 首领在本 tick 死亡的帮派失去影响力。
+//! 2. **释奴** —— 期限已满的服务结束。
+//! 3. **起义** —— 有同伴的被束缚 being 每季可奋起一次。
+//! 4. **束缚** —— 饥饿的 being 可接受奴役。
+//! 5. **创立** —— 先一个帮派，再一个秘密结社。
+//! 6. **成员** —— 先晋升见习者，再招募新人。
+//! 7. **地盘争夺** —— 同一地点的两个帮派交换影响力。
+//! 8. **暴露** —— 一个结社失去隐秘与影响力，其成员可能叛逃。
 //!
-//! Releases come before bonds so a being freed on a tick is not immediately claimed again by the
-//! same tick's bonding pass; exposure comes last because defection reads what it wrote.
+//! 释放先于束缚，所以在某个 tick 被释放的 being 不会被同一 tick 的
+//! 束缚轮次立刻重新认领；暴露放在最后，因为叛逃会读取它写出的东西。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no `HashMap`. Beings, gangs and societies are visited in
-//! [`std::collections::BTreeMap`] order, candidate lists are sorted before they are truncated,
-//! and the only randomness is the system's own [`world_rng`] stream, keyed per being or per
-//! place. Every loop is capped, so a crowded world costs the same as an empty one.
+//! 没有时钟、没有浮点、没有 `HashMap`。being、帮派与结社按
+//! [`std::collections::BTreeMap`] 顺序遍历，候选列表在截断之前先排序，
+//! 唯一的随机性来自系统自己的 [`world_rng`] 流，按 being 或按
+//! 地点为键。每个循环都有上限，所以拥挤的世界与空世界的代价相同。
 
 use world_domain::{
     Cadence, EntityId, EventActor, KindId, Payload, SchemaVersion, Stage, StateLens, SystemId,
@@ -61,13 +61,13 @@ use crate::underworld::{
     Society, SocietyExposed,
 };
 
-/// The registry id of the underworld system.
+/// underworld 系统的注册表 id。
 pub const SYSTEM_ID: SystemId = SystemId::new(23);
 
-/// How often the underworld is reviewed: every tick, so a leader's death lands the tick it happens.
+/// underworld 多久被复查一次：每个 tick，所以首领的死亡落在它发生的那一 tick。
 pub const CADENCE: Cadence = Cadence::EVERY_TICK;
 
-/// The declared metadata, kept in step with `docs/05-domain-runtime-contracts.md`.
+/// 声明的元数据，与 `docs/05-domain-runtime-contracts.md` 保持同步。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -78,30 +78,30 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// One full basis-point scale, for rolls compared against a `*_BP` probability.
+/// 一个完整的基点尺度，用于与 `*_BP` 概率比较的掷骰。
 const BP_SCALE: u32 = 10_000;
 
-/// The chance, in basis points, that a being at a society's place is recruited.
+/// 某个 being 在结社所在地点被招募的概率，以基点计。
 pub const RECRUIT_BP: i64 = 2_000;
 
-/// How many local days an initiate serves before it may be promoted.
+/// 一个见习者为可被晋升前要服役多少本世界日。
 pub const PROMOTE_DAYS: u32 = 90;
 
-/// The chance, in basis points, that an exposed member defects.
+/// 被暴露的成员叛逃的概率，以基点计。
 pub const DEFECT_BP: i64 = 3_000;
 
-/// The most identity facts one tick may write.
+/// 单个 tick 最多可写出多少条身份事实。
 pub const MAX_IDENTITY_PER_TICK: usize = 2;
 
-/// The most recruitment attempts one tick may consider.
+/// 单个 tick 最多可考虑多少次招募尝试。
 pub const MAX_RECRUITS_PER_TICK: usize = 2;
 
-/// The underworld system.
+/// underworld 系统。
 #[derive(Debug, Default, Clone, Copy)]
 pub struct UnderworldSystem;
 
 impl UnderworldSystem {
-    /// A new underworld system.
+    /// 一个新的 underworld 系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -141,11 +141,11 @@ impl System for UnderworldSystem {
         write_revolts(cx.state, &ledger, day, season, &revolt_kind, out);
         write_bonds(cx.state, &ledger, day, &bonded_kind, out);
 
-        // Founding, recruiting, turf wars and exposures are all quoted per local year, so they
-        // are rolled once per local day, on the day's first tick. The arms above run every tick
-        // because each is gated by a state transition rather than by a probability: a being who
-        // is already bonded cannot be bonded again, and a leader's death is visible in the change
-        // window of exactly one tick.
+        // 创立、招募、地盘争夺与暴露都按本世界年计，所以它们
+        // 每个本世界日掷一次，在当天的第一个 tick。上面的分支每个 tick 都跑，
+        // 因为每一个都由状态转移而非概率门控：已经被束缚的 being
+        // 不能再被束缚，而首领的死亡恰好在一个 tick 的变更窗口中可见。
+        // 的变更窗口恰好只有一个 tick。
         if !crate::tick::is_first_tick_of_day(cx.state, now) {
             return Ok(());
         }
@@ -178,7 +178,7 @@ impl System for UnderworldSystem {
     }
 }
 
-/// Resolve a fact kind, turning a naming failure into a system error.
+/// 解析一个事实种类，把命名失败转成系统错误。
 fn resolve(source: Result<KindId, world_domain::DomainError>) -> Result<KindId, SystemError> {
     source.map_err(|source| SystemError::InvalidChange {
         system: SYSTEM_ID,
@@ -186,7 +186,7 @@ fn resolve(source: Result<KindId, world_domain::DomainError>) -> Result<KindId, 
     })
 }
 
-/// Push one fact carrying `payload` about `subject`.
+/// 推入一条关于 `subject`、携带 `payload` 的事实。
 fn push(out: &mut ChangeSet, kind: &KindId, subject: EntityId, payload: Vec<u8>) {
     out.push(Mutation::AppendEvent {
         draft: EventDraft::new(kind.clone(), EventActor::System(SYSTEM_ID), subject)
@@ -194,7 +194,7 @@ fn push(out: &mut ChangeSet, kind: &KindId, subject: EntityId, payload: Vec<u8>)
     });
 }
 
-/// Draw one basis-point roll from `stream`.
+/// 从 `stream` 抽取一次基点掷骰。
 fn draw(stream: &mut world_rng::RngStream) -> Result<u32, SystemError> {
     stream
         .next_u32_below(BP_SCALE)
@@ -204,12 +204,12 @@ fn draw(stream: &mut world_rng::RngStream) -> Result<u32, SystemError> {
         })
 }
 
-/// Whether a basis-point roll falls below `probability_bp`.
+/// 一次基点掷骰是否落在 `probability_bp` 之下。
 const fn hits(roll: u32, probability_bp: i64) -> bool {
     (roll as i64) < probability_bp
 }
 
-/// A gang whose leader died this tick loses influence.
+/// 首领在本 tick 死亡的帮派失去影响力。
 fn write_leader_deaths(
     deaths: &[EntityId],
     ledger: &underworld::UnderworldLedger,
@@ -236,7 +236,7 @@ fn write_leader_deaths(
     }
 }
 
-/// End the service of a being whose term has run out.
+/// 结束某个期限已满的 being 的服务。
 fn write_manumissions(
     state: &WorldState,
     ledger: &underworld::UnderworldLedger,
@@ -245,8 +245,8 @@ fn write_manumissions(
     out: &mut ChangeSet,
 ) {
     for (being, reason) in underworld::manumission_candidates(state, ledger, day) {
-        // The table decides, not the candidate list: a manumission that is not an edge is a
-        // bug in the policy, and writing it anyway would break CAP-055's only real promise.
+        // 由表来决定，而不是候选列表：不是一条边的释奴是
+        // 策略里的 bug，照写它会破坏 CAP-055 唯一真实的承诺。
         if underworld::transition(ledger.freedom_state(being), FreedomMove::Manumit, 0).is_none() {
             continue;
         }
@@ -259,7 +259,7 @@ fn write_manumissions(
     }
 }
 
-/// Let a bound being with company rise.
+/// 让一个有同伴的被束缚 being 奋起。
 fn write_revolts(
     state: &WorldState,
     ledger: &underworld::UnderworldLedger,
@@ -281,7 +281,7 @@ fn write_revolts(
     }
 }
 
-/// Let a starving being accept service.
+/// 让一个饥饿的 being 接受奴役。
 fn write_bonds(
     state: &WorldState,
     ledger: &underworld::UnderworldLedger,
@@ -292,7 +292,7 @@ fn write_bonds(
     for (being, holder) in underworld::bonding_candidates(state, ledger, day) {
         let current = ledger.freedom_state(being);
         let days = ledger.days_since_manumission(being, day).unwrap_or(0);
-        // `Rebind` needs the protection window; `Bond` always can. The table knows which.
+        // `Rebind` 需要保护窗口；`Bond` 总是可以。表知道是哪一种。
         let movement = if current == underworld::FreedomState::Manumitted {
             FreedomMove::Rebind
         } else {
@@ -310,7 +310,7 @@ fn write_bonds(
     }
 }
 
-/// Found a gang and a secret society where the world allows it.
+/// 在世界允许的地方创立一个帮派和一个秘密结社。
 #[allow(clippy::too_many_arguments)]
 fn write_foundings(
     cx: &SystemContext<'_>,
@@ -376,7 +376,7 @@ fn write_foundings(
         };
         push(out, society_kind, founder, society.to_payload());
         society_founded += 1;
-        // The founder is the society's leader from the first fact onward.
+        // 创立者从第一条事实起就是这个结社的首领。
         if *identity_budget > 0
             && underworld::identity_transition(IdentityState::Outsider, IdentityMove::Lead)
                 .is_some()
@@ -394,7 +394,7 @@ fn write_foundings(
     Ok(())
 }
 
-/// Promote the initiates whose service has run long enough, then recruit newcomers.
+/// 晋升服役时间已够长的见习者，然后招募新人。
 fn write_membership(
     cx: &SystemContext<'_>,
     ledger: &underworld::UnderworldLedger,
@@ -478,7 +478,7 @@ fn write_membership(
     Ok(())
 }
 
-/// Two gangs at one place trade influence.
+/// 同一地点的两个帮派交换影响力。
 fn write_turf_wars(
     cx: &SystemContext<'_>,
     ledger: &underworld::UnderworldLedger,
@@ -516,7 +516,7 @@ fn write_turf_wars(
     Ok(())
 }
 
-/// Expose the societies that are due, and let their members walk away.
+/// 暴露到期的结社，并让它们的成员离开。
 #[allow(clippy::too_many_arguments)]
 fn write_exposures(
     cx: &SystemContext<'_>,
@@ -548,7 +548,7 @@ fn write_exposures(
         };
         push(out, kind, society.leader, exposed.to_payload());
 
-        // An exposure is what makes a member leave: nobody defects from a secret nobody knows.
+        // 暴露才是让成员离开的原因：没人会从一个无人知晓的秘密中叛逃。
         let mut members: Vec<EntityId> = ledger
             .identity
             .iter()

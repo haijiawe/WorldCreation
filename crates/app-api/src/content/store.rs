@@ -16,14 +16,16 @@ use serde_json::Value;
 use world_content::{ContentOrigin, ContentPack, REQUIRED_DOCUMENTS};
 use world_store::CONTENT_PACKS_DIR;
 
+use super::migrate;
 use super::verify::{self, ListedFile, MANIFEST_NAME};
 use super::zip;
 use super::{
     ContentPackArchiveReport, ContentPackDetail, ContentPackFile, ContentPackList,
     ContentPackRejection, ContentPackSummary, ContentPackVerification, CreateContentPackRequest,
-    PACK_ID_MAX_BYTES, REASON_CONTENT_HASH_MISMATCH, REASON_CONTENT_PACK_EXISTS,
-    REASON_CONTENT_PACK_ID, REASON_CONTENT_PACK_SOURCE, REASON_CONTENT_PACK_UNKNOWN,
-    REASON_CONTENT_PACK_UNREADABLE, REASON_DATASET_VERSION_INCOMPATIBLE, REASON_DESTINATION_EXISTS,
+    PACK_ID_MAX_BYTES, REASON_CONTENT_HASH_MISMATCH, REASON_CONTENT_PACK_CAPABILITY,
+    REASON_CONTENT_PACK_EXISTS, REASON_CONTENT_PACK_FORMAT, REASON_CONTENT_PACK_ID,
+    REASON_CONTENT_PACK_SOURCE, REASON_CONTENT_PACK_UNKNOWN, REASON_CONTENT_PACK_UNREADABLE,
+    REASON_DATASET_VERSION_INCOMPATIBLE, REASON_DESTINATION_EXISTS,
 };
 use crate::error::ApiError;
 use crate::export::paths::{self, MAX_TOTAL_BYTES};
@@ -410,6 +412,22 @@ pub(crate) fn read_tree(root: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
 
     entries.sort_by(|left, right| left.0.cmp(&right.0));
     Ok(entries)
+}
+
+/// 把一个内容包目录读成「路径 → 字节」（R50）。
+///
+/// 与导入走同一份 [`read_tree`]：路径安全、符号链接、大小写重名、总量上限都在那里判过。
+/// 工具层（`worldctl content`）要的是条目表而不是解析后的结构，因为它要原样迁移 manifest，
+/// 而不是把整包重写一遍。
+pub fn read_pack_dir(directory: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
+    read_tree(directory)
+}
+
+/// 把条目表写进一个新目录（R50）。
+///
+/// 与导入导出共用 [`write_tree`]：每条相对路径都重新过一遍 `paths::validate_relative`。
+pub fn write_pack_dir(directory: &Path, entries: &[(String, Vec<u8>)]) -> Result<(), String> {
+    write_tree(directory, entries)
 }
 
 /// 把条目表写进一个新目录。
@@ -962,6 +980,57 @@ pub fn import_pack(
     })?;
     check_dataset_compatibility(dataset_version, correlation_id)?;
 
+    // R50：格式版本比本构建旧时先迁移，再落盘。迁移只动 manifest.json 的两个键，
+    // `content_hash` 覆盖的是被登记的文件、不含 manifest 自己，所以迁移后摘要仍成立；
+    // 仍重算一遍是因为「不假设」比「推理正确」便宜。
+    let entries = match migrate::migrate_entries(&entries) {
+        Ok(report) if !report.steps.is_empty() => {
+            let verification = verify::verify_entries(&report.entries).map_err(|message| {
+                ApiError::invalid_argument(
+                    format!(
+                        "归档 {} 迁移到格式 {} 之后与自己的 manifest.json 对不上：{message}",
+                        archive.display(),
+                        report.to
+                    ),
+                    correlation_id,
+                )
+                .with_details(serde_json::json!({ "reason": REASON_CONTENT_HASH_MISMATCH }))
+            })?;
+            if !verification.matches {
+                return Err(ApiError::invalid_argument(
+                    format!(
+                        "归档 {} 迁移到格式 {} 之后校验不通过：{}",
+                        archive.display(),
+                        report.to,
+                        verification.problems.join("；")
+                    ),
+                    correlation_id,
+                )
+                .with_details(serde_json::json!({
+                    "reason": REASON_CONTENT_HASH_MISMATCH,
+                    "problems": verification.problems,
+                })));
+            }
+            report.entries
+        }
+        Ok(_) => entries,
+        Err(error) => {
+            return Err(ApiError::invalid_argument(
+                format!(
+                    "归档 {} 的格式版本没法迁移到本 build 支持的 {}：{}",
+                    archive.display(),
+                    migrate::PACK_FORMAT_VERSION,
+                    error.name()
+                ),
+                correlation_id,
+            )
+            .with_details(serde_json::json!({
+                "reason": REASON_CONTENT_PACK_FORMAT,
+                "code": error.code(),
+            })));
+        }
+    };
+
     let mut install = PackInstall::arm(&directory);
     write_tree(&directory, &entries).map_err(|message| {
         ApiError::internal(
@@ -979,6 +1048,39 @@ pub fn import_pack(
             "pack_id": derived,
         }))
     })?;
+
+    // R50：能力是声明不是授权。这个包写了自己的规则却没被授予 `rules`，就整包拒绝——
+    // 否则「能力清单」只是注释，作者以为写不写都一样。
+    let declaration = migrate::read_format(&entries).map_err(|error| {
+        ApiError::invalid_argument(
+            format!(
+                "刚导入的内容包 {derived} 的格式声明读不出来：{}",
+                error.name()
+            ),
+            correlation_id,
+        )
+        .with_details(serde_json::json!({
+            "reason": REASON_CONTENT_PACK_FORMAT,
+            "pack_id": derived,
+        }))
+    })?;
+    let material_rules_present =
+        pack.material_rules().rules != world_content::RulesSection::default();
+    migrate::check_rules_capability(&declaration, material_rules_present, pack.rulesets().len())
+        .map_err(|error| {
+            ApiError::invalid_argument(
+                format!(
+                    "内容包 {derived} 声明了世界规则，但没有被授予 rules 能力；\
+                 在 manifest.json 的 capabilities 里加上 \"rules\" 再导入"
+                ),
+                correlation_id,
+            )
+            .with_details(serde_json::json!({
+                "reason": REASON_CONTENT_PACK_CAPABILITY,
+                "code": error.code(),
+                "pack_id": derived,
+            }))
+        })?;
     let detail = detail_from(&derived, &pack, &entries).map_err(|message| {
         ApiError::invalid_argument(
             format!("刚导入的内容包 {derived} 校验不通过：{message}"),
@@ -1495,6 +1597,90 @@ mod tests {
             error.message.contains("符号链接"),
             "错误文案要说清是链接的问题，实际是 {}",
             error.message
+        );
+    }
+
+    /// 从内置包出发，改 manifest 的顶层对象，再按新的清单重算摘要。
+    fn clone_with_manifest_edit(
+        edit: impl FnOnce(&mut serde_json::Map<String, Value>),
+    ) -> Vec<(String, Vec<u8>)> {
+        let base = embedded_pack_entries();
+        let text = manifest_text(&base).expect("内置包有 manifest");
+        let mut template: Value = serde_json::from_str(text).expect("内置 manifest 是 JSON");
+        edit(template.as_object_mut().expect("manifest 是对象"));
+
+        let documents: Vec<(String, Vec<u8>)> = base
+            .into_iter()
+            .filter(|(name, _)| name != MANIFEST_NAME)
+            .collect();
+        let manifest = rewrite_manifest(
+            &template,
+            &documents,
+            "json_data_and_schema",
+            "schema/dataset.schema.json",
+            Some(1),
+        )
+        .expect("重写清单");
+        let mut out = documents;
+        out.push((MANIFEST_NAME.to_owned(), manifest.into_bytes()));
+        out.sort_by(|left, right| left.0.cmp(&right.0));
+        out
+    }
+
+    /// R50：没有 format_version 的旧包在导入时被迁移到当前格式，而不是被拒绝。
+    #[test]
+    fn an_old_format_pack_is_migrated_on_import() {
+        let data = TempDataDir::new("content-migrate");
+        let entries = clone_with_manifest_edit(|object| {
+            object.remove("format_version");
+            object.remove("capabilities");
+        });
+        let declared = migrate::read_format(&entries).expect("旧包读得出格式");
+        assert_eq!(declared.format_version, 1);
+        assert!(declared.needs_migration());
+
+        let archive = data.path().join("old.zip");
+        write_archive(&archive, &entries);
+        let detail = import_pack(data.path(), &archive, Some("old"), "corr-migrate")
+            .expect("旧格式包迁移后应当导入成功");
+        assert_eq!(detail.summary.pack_id, "old");
+
+        // 落盘的是迁移后的 manifest：格式 2、能力齐全、内容摘要没变。
+        let directory = pack_root(data.path(), "old");
+        let written = std::fs::read_to_string(directory.join(MANIFEST_NAME)).expect("读 manifest");
+        let object: Value = serde_json::from_str(&written).expect("manifest 是 JSON");
+        assert_eq!(object.get("format_version"), Some(&Value::from(2)));
+        assert_eq!(
+            object.get("capabilities"),
+            Some(&serde_json::json!(["content", "rules"]))
+        );
+        assert_eq!(
+            object.get("content_hash").and_then(Value::as_str),
+            Some(detail.summary.content_hash.as_str())
+        );
+    }
+
+    /// R50：声明了规则却没被授予 `rules` 的包整包拒绝。
+    #[test]
+    fn a_pack_that_declares_rules_without_the_rules_capability_is_refused() {
+        let data = TempDataDir::new("content-capability");
+        let entries = clone_with_manifest_edit(|object| {
+            object.insert("capabilities".to_owned(), serde_json::json!(["content"]));
+        });
+        let archive = data.path().join("content-only.zip");
+        write_archive(&archive, &entries);
+
+        let error = import_pack(
+            data.path(),
+            &archive,
+            Some("content-only"),
+            "corr-capability",
+        )
+        .expect_err("写了规则却没有 rules 能力，必须拒绝");
+        assert_eq!(reason_of(&error), REASON_CONTENT_PACK_CAPABILITY);
+        assert!(
+            !pack_root(data.path(), "content-only").exists(),
+            "拒绝之后不能留下半个包"
         );
     }
 }

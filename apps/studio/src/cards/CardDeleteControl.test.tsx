@@ -1,15 +1,15 @@
 /**
- * The delete control — and the honest reason it cannot delete.
+ * 删除控件 —— 以及它为何删不掉这个诚实的原因。
  *
- * The brief was explicit: check whether the host registers a delete command, and if it does not,
- * render a disabled control with the reason rather than a button that pretends. So the assertion
- * this file exists for is not "delete works" — it is "the button says why it cannot".
+ * 任务书说得很明确：先查宿主有没有注册删除命令，如果没有，
+ * 就渲染一个带原因的禁用控件，而不是一个装样的按钮。所以本文件
+ * 存在的意义不是“删除能用”，而是“按钮说明了它为何不能用”。
  *
- * The evidence lives in the source, not in this test: `apps/studio/src-tauri/src/lib.rs:168-190`
- * (`tauri::generate_handler![…]`) lists create/get/list/export/import/export_world_card for cards
- * and no delete, and `crates/app-api/src/export/cards/ops.rs` has no function that removes one. This
- * test pins the two things that would go stale silently: the disabled flag, and the named command
- * that is missing.
+ * 证据在源码里，不在本测试里：`apps/studio/src-tauri/src/lib.rs:168-190`
+ * （`tauri::generate_handler![…]`）为卡片列出了 create/get/list/export/import/export_world_card，
+ * 没有 delete，而 `crates/app-api/src/export/cards/ops.rs` 里也没有删除任一卡片的函数。本
+ * 测试钉住两件会悄悄过时的事：禁用标志，以及缺失的那个具名命令
+ * 究竟叫什么名字。
  */
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -26,8 +26,8 @@ describe('CardDeleteControl / the capability is missing at the backend', () => {
     const button = screen.getByTestId('card-delete-button') as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(button.textContent).toContain('删除');
-    // No handler either: the brief forbids a control that pretends. `lib.rs:168-190` would have to
-    // register `delete_character_card` before this attribute may come off.
+    // 也没有处理器：简报禁止假装的控制项。`lib.rs:168-190` 必须先
+    // 注册 `delete_character_card`，这个属性才能去掉。
     expect(button.getAttribute('type')).toBe('button');
   });
 
@@ -37,7 +37,7 @@ describe('CardDeleteControl / the capability is missing at the backend', () => {
     const reason = screen.getByTestId('card-delete-reason').textContent ?? '';
     expect(reason).toContain(DELETE_CARD_COMMAND);
     expect(reason).toContain('没有');
-    // The reason must not read like a transient failure the user could retry away.
+    // 这个原因不能读起来像用户可以重试掉的暂时性失败。
     expect(reason).toContain('禁用');
   });
 
@@ -47,7 +47,7 @@ describe('CardDeleteControl / the capability is missing at the backend', () => {
     expect(screen.getByTestId('card-delete-directory').textContent).toBe(
       `worlds/${WORLD_ID}/cards/character-${CARD_A}/`,
     );
-    // The scope note's promise has to hold here too: removing a card touches no save.
+    // 范围说明的承诺在这里也必须成立：移除一张卡片不触及任何存档。
     expect(screen.getByTestId('card-delete-workaround').textContent).toContain('不影响世界');
   });
 

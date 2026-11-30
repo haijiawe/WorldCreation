@@ -1,10 +1,10 @@
 /**
- * Fixtures for the advance tests.
+ * advance 测试用的夹具。
  *
- * Every report here is one the host can actually produce, so the tests exercise the decoder on
- * real shapes rather than on convenient ones. The world id and the hash are lowercase hex of the
- * right length because the decoder checks that; a fixture with a short hash would fail for the
- * wrong reason and hide the assertion it was meant to support.
+ * 这里的每份报告都是宿主确实能产出的，所以测试是在真实的数据形状上演练解码器，
+ * 而不是在方便的形状上。世界 id 与哈希都是长度正确的小写十六进制，
+ * 因为解码器会校验这一点；一条哈希过短的夹具会因为错误的原因失败，
+ * 并掩盖它本该支持的断言。
  */
 import type { AdvanceReport } from './client';
 
@@ -12,15 +12,15 @@ import type { AdvanceReport } from './client';
 export const ADVANCE_WORLD_ID = '5b000000000000000000000000000000';
 
 /**
- * A 64-digit lowercase hex state hash.
+ * 一个 64 位小写十六进制的状态哈希。
  *
- * Not a real hash of any world: the tests never recompute it, they only check that a value the
- * host could have sent survives decoding and that two different advances are distinguishable.
+ * 不是任何世界的真实哈希：测试从不重算它，只检查一个宿主可能发出过的值
+ * 能通过解码，以及两次不同的 advance 可以区分开。
  */
 export const ADVANCE_STATE_HASH =
   '24a1e3ff0c5d4b7a9e8f6d2c1b0a9584f3e2d1c0b9a8776655443322110ffeaa';
 
-/** A complete 100-tick advance: the shape a fast machine answers with. */
+/** 一次完整的 100 tick 推进：快机器给出的响应形态。 */
 export function advanceReport(overrides: Partial<AdvanceReport> = {}): AdvanceReport {
   return {
     world_id: ADVANCE_WORLD_ID,
@@ -33,22 +33,22 @@ export function advanceReport(overrides: Partial<AdvanceReport> = {}): AdvanceRe
   };
 }
 
-/** What a single-tick advance looks like: one click, one tick, a handful of events. */
+/*单 tick 的 advance 是什么样：一次点击、一个 tick、少量事件。 */
 export function advanceReportOneTick(): AdvanceReport {
   return advanceReport({ from_tick: '41', to_tick: '42', events: 3, elapsed_ms: 9 });
 }
 
 /**
- * An advance that stopped at the host's deadline: 100 ticks asked for, 61 committed.
+ * 停在宿主截止期限上的 advance：请求 100 tick，提交 61。
  *
- * This is a success, not a failure — the ticks that committed are saved — so the panel must have a
- * story for it that is neither "done" nor "failed".
+ * 这是成功而非失败 —— 已提交的 tick 都被保存了 —— 所以面板必须为它准备
+ * 一段既不是“完成”也不是“失败”的叙述。
  */
 export function advanceReportPartial(): AdvanceReport {
   return advanceReport({ from_tick: '100', to_tick: '161', events: 88, elapsed_ms: 20_004 });
 }
 
-/** A later advance from a different starting tick, with a different hash. */
+/** 从另一个起始 tick 发起的后续推进，哈希也与前者不同。 */
 export function advanceReportLater(): AdvanceReport {
   return advanceReport({
     from_tick: '100',

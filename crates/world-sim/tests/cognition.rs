@@ -1,22 +1,22 @@
-//! Being cognition: the offline decision table, the mind it writes, and the two channels that
-//! may speak for a being.
+//! being 的认知：离线决策表、它写下的心智，以及两条
+//! 可以为某个 being 发声的通道。
 //!
-//! These tests are the product evidence for JOB-0009's first slice. The claim under test is
+//! 这些测试是 JOB-0009 第一切片的产物证据。受测的主张是
 //! narrow and strong: **a world with no model at all still decides what everybody does.** The
-//! decision comes from [`world_sim::cognition::decide_intent`], a pure function of the frozen
-//! state, and it reaches the state through the ordinary applier by an ordinary
+//! 决策来自 [`world_sim::cognition::decide_intent`]——冻结状态的纯函数——并且
+//! 它通过普通 applier 以一条普通
 //! `Mutation::SetBeingIntent`.
 //!
-//! Three separate risks are pinned here:
+//! 这里钉住三个彼此独立的风险：
 //!
 //! * **The table is walked in order.** Steps 2 to 6 of the frozen table are checked one at a
 //!   time, and the pairs that could plausibly be reordered (anchor over hunger, hunger over
 //!   exhaustion, exhaustion over belonging) are checked against each other, not in isolation.
 //! * **Nobody is decided twice in one tick.** The two failure modes are opposite and both are
-//!   rehearsed: a model proposal landing before cognition must not be overwritten in the same
-//!   tick, and an intent from an earlier tick must not survive forever.
+//!   彩排：在认知之前落地的模型 proposal 不得在同一
+//!   个 tick 内被覆盖，而来自更早 tick 的 intent 也不得永远存活。
 //! * **A mind cannot grow without bound.** Ten thousand ticks leave every memory list at or
-//!   below [`MEMORY_CAP`], and a corpse keeps the mind it earned without gaining a new entry.
+//!   低于 [`MEMORY_CAP`]，而尸体会保留它挣得的心智，但不新增条目。
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -58,15 +58,16 @@ fn being_id(counter: u128) -> EntityId {
     entity(EntityKind::Being, counter)
 }
 
-/// A two-location world: a farm with `larder` grams of grain in the granary and `market_grain`
-/// grams of grain on the market ledger, and a badlands site with neither.
+/// 一个双地点世界：农场的粮仓里有 `larder` 克粮食，市场账上有 `market_grain`
+/// 克粮食，还有一处两者皆无的荒地。
 ///
-/// Both food sources are parameters because the frozen rule unions them, and each source has to
-/// be proved sufficient on its own.
+/// 两个食物来源都是参数，因为冻结规则取两者的并集，而每个来源都必须
+/// 被单独证明足够。
 fn world_with(market_grain: i64, larder: i64) -> WorldState {
     let mut state = WorldState::default();
     state.meta.world_seed = 11;
     state.physical = Physical {
+        celestial: Default::default(),
         primary_planet: None,
         regions: BTreeMap::from([(
             region(),
@@ -74,7 +75,9 @@ fn world_with(market_grain: i64, larder: i64) -> WorldState {
                 id: region(),
                 name: "north".to_owned(),
                 climate_code: 8,
-                food_capacity: Grams::new(2_600),
+                // R10：容量口径从「两天产量」改成「一年产量」，2,600 的旧值折成 23,725，
+                // 座位数因而仍是 325，本文件的 150/400 人场景一字未改。
+                food_capacity: Grams::new(23_725),
                 x: 0,
                 y: 0,
             },
@@ -87,7 +90,7 @@ fn world_with(market_grain: i64, larder: i64) -> WorldState {
                     region: region(),
                     name: "farm".to_owned(),
                     food_stock: Grams::new(larder),
-                    food_capacity: Grams::new(2_600),
+                    food_capacity: Grams::new(23_725),
                     regen_per_tick: Grams::new(1),
                 },
             ),
@@ -103,6 +106,7 @@ fn world_with(market_grain: i64, larder: i64) -> WorldState {
                 },
             ),
         ]),
+        cities: std::collections::BTreeMap::new(),
     };
     let mut market = Market::new(farm());
     market.goods.insert(
@@ -116,7 +120,7 @@ fn world_with(market_grain: i64, larder: i64) -> WorldState {
     state
 }
 
-/// The default fixture: food in both places, so a hungry being forages rather than walks.
+/// 默认夹具：两处都有食物，因此饥饿的 being 就地采集而不是远行。
 fn world() -> WorldState {
     world_with(100, 200)
 }
@@ -209,17 +213,26 @@ fn intent_text(state: &WorldState) -> String {
         .join(",")
 }
 
-fn death_count(state: &WorldState) -> u64 {
-    let dead = state
-        .society
-        .beings
-        .values()
-        .filter(|being| !being.alive)
+/// 只数饿死：R18 起默认自然死亡是命理寿元，夹具里未经登记的老年龄人口
+/// 可能在命限到点时死去；那不属于本测试要守的“不能在路上饿死”。
+fn hunger_death_count(state: &WorldState) -> u64 {
+    let count = state
+        .narrative
+        .events
+        .iter()
+        .filter(|event| event.kind().as_str() == world_sim::death::EVENT_KIND_DEATH_CAUSE)
+        .filter(|event| {
+            event
+                .payload()
+                .as_bytes()
+                .first()
+                .is_some_and(|code| *code == world_sim::death::DeathCause::Hunger.code())
+        })
         .count();
-    u64::try_from(dead).expect("dead count fits in u64")
+    u64::try_from(count).expect("hunger death count fits in u64")
 }
 
-// ------------------------------------------------------------- the decision table
+// ------------------------------------------------------------- 决策表
 
 #[test]
 fn the_decision_table_is_walked_in_order() {
@@ -231,7 +244,7 @@ fn the_decision_table_is_walked_in_order() {
     let corpse = add_being(&mut state, 5, badlands(), 10_000, 0);
     kill(&mut state, corpse);
 
-    // Step 1: not a being at all.
+    // 第 1 步：根本不是一个 being。
     assert_eq!(
         decide_intent(&state, being_id(999), Tick::ZERO),
         BeingIntent::Idle,
@@ -251,12 +264,12 @@ fn the_decision_table_is_walked_in_order() {
         decide_intent(&state, hungry_at_badlands, Tick::ZERO),
         BeingIntent::Move
     );
-    // Step 5: a fed but exhausted being rests.
+    // 第 5 步：吃饱但力竭的 being 休息。
     assert_eq!(
         decide_intent(&state, exhausted, Tick::ZERO),
         BeingIntent::Rest
     );
-    // Step 7: nothing applies.
+    // 第 7 步：无任何规则适用。
     assert_eq!(
         decide_intent(&state, content, Tick::ZERO),
         BeingIntent::Idle
@@ -265,8 +278,8 @@ fn the_decision_table_is_walked_in_order() {
 
 #[test]
 fn an_anchor_outranks_the_body() {
-    // Every being here is starving, exhausted and standing on barren ground: without the anchor
-    // each one would decide `Move`. The anchor is the only reason any of them does otherwise.
+    // 这里每个 being 都在挨饿、力竭，并站在荒地上：若没有锚定，
+    // 它们每一个都会决定 `Move`。锚定是它们中任何一个做出别的选择的唯一原因。
     let mut state = world_with(0, 0);
     let doom = add_being(&mut state, 1, badlands(), 10_000, 0);
     let rise = add_being(&mut state, 2, badlands(), 10_000, 0);
@@ -291,7 +304,7 @@ fn an_anchor_outranks_the_body() {
     assert_eq!(decide_intent(&state, doom, tick), BeingIntent::Rest);
     assert_eq!(decide_intent(&state, rise, tick), BeingIntent::Move);
     assert_eq!(decide_intent(&state, turn, tick), BeingIntent::Socialize);
-    // Anchors are filed against a tick, not forever: the very next tick the body is back in
+    // 锚定是按某个 tick 归档的，而不是永久的：就在下一个 tick，躯体又回到
     // charge.
     assert_eq!(
         decide_intent(&state, doom, tick.next()),
@@ -416,12 +429,12 @@ fn decide_intent_is_pure() {
     assert_eq!(state, before, "deciding must not touch the state it reads");
 }
 
-// ---------------------------------------------------- product evidence: no model at all
+// ---------------------------------------------------- 产物证据：完全没有模型
 
 #[test]
 fn the_world_keeps_deciding_without_a_model() {
-    // No proposal is ever written in this test: the only writer of `SetBeingIntent` is the
-    // cognition system, which is part of the shipped registry.
+    // 本测试中从不写入任何 proposal：唯一写 `SetBeingIntent` 的是
+    // 认知系统，而它属于出货注册表的一部分。
     let mut state = world();
     for counter in 1..=8u128 {
         let location = if counter % 2 == 0 { farm() } else { badlands() };
@@ -476,11 +489,11 @@ fn the_world_keeps_deciding_without_a_model() {
 #[test]
 fn a_hungry_crowd_migrates_into_the_room_the_granary_has() {
     // The JOB-0008 population fixture, run on the *shipped* registry. The granary's land holds
-    // 2,600 g of standing harvest at sixteen grams a head, so it seats 162 beings; the crowd
+    // 2,600 克常存收成按每人十六克算，可容纳 162 个 being；拥挤
     // here is 150, which fits, because this test is about *deciding to walk* and not about what
-    // happens when the land runs out. The ceiling has its own test below
+    // 在土地耗尽时发生。这个上限在下面有它自己的测试
     // (`a_crowd_never_stands_above_the_ceiling_of_its_land`), pinned after JOB-0066 found that
-    // neither the walk to food nor the migration feeding it ever consulted it: the granary used
+    // 走向食物的行走与为其供给的迁徙都从未参考过它：那个粮仓当时用的是
     // to be overrun to 2.5 times its capacity with `dead=0`.
     let mut state = world_with(4_000, 4_000);
     for counter in 1..=150u128 {
@@ -507,7 +520,7 @@ fn a_hungry_crowd_migrates_into_the_room_the_granary_has() {
         advance_once(&mut state, &registry).expect("a tick");
     }
 
-    let seats = world_sim::systems::population_system::capacity_for(Grams::new(2_600));
+    let seats = world_sim::systems::population_system::capacity_for(Grams::new(23_725));
     assert!(
         u64::from(population_at(&state, farm())) <= u64::from(seats),
         "the crowd must fit: {seats} seats, {} standing there",
@@ -524,7 +537,7 @@ fn a_hungry_crowd_migrates_into_the_room_the_granary_has() {
         "everybody who is still alive must be standing where the food is"
     );
     assert_eq!(
-        death_count(&state),
+        hunger_death_count(&state),
         0,
         "a crowd that fits the granary must not starve on the way to it"
     );
@@ -532,20 +545,20 @@ fn a_hungry_crowd_migrates_into_the_room_the_granary_has() {
 
 #[test]
 fn a_crowd_never_stands_above_the_ceiling_of_its_land() {
-    // JOB-0066. The granary seats 162 and this fixture puts 400 hungry people on the map, so
-    // the map is overfull by arithmetic. An overfull map has exactly one correct behaviour for
-    // a capacity rule: no location ever holds more living beings than its land can seat.
-    // Before the fix, all 404 survivors stood in a 162-seat valley and the census reported
-    // 88.9 percent of the world in one place, because the walk to food ranked locations by raw
-    // stock and the migration that fed it picked the first neighbour with any capacity.
+    // JOB-0066。粮仓容量为 162，而这个夹具把 400 个饥饿的人放到地图上，所以
+    // 从算术上看地图已经过满。对一份过满的地图，针对
+    // 容量规则只有一种正确行为：任何地点容纳的活体 being 都不超过其土地可容纳的数量。
+    // 修复之前，404 个幸存者全都站在容纳 162 个的山谷里，人口普查报告
+    // 世界人口的 88.9% 集中在一处，因为走向食物按原始储量给地点排序，
+    // 而为其供给的迁徙只挑第一个尚有容量的邻居。
     let mut state = world_with(4_000, 4_000);
-    // The fixture places its crowd, so the starting map has to be legal before the rule is
-    // asked to keep it legal: the badlands get land that seats 375. The farm keeps its 162.
+    // 该夹具自己摆放人群，因此起始地图在规则被
+    // 要求维持合法之前就必须合法：荒地拿到可容纳 375 的土地。农场保持 162。
     if let Some(record) = state.physical.regions.get_mut(&region()) {
-        record.food_capacity = Grams::new(10_000);
+        record.food_capacity = Grams::new(91_250);
     }
     if let Some(record) = state.physical.locations.get_mut(&badlands()) {
-        record.food_capacity = Grams::new(6_000);
+        record.food_capacity = Grams::new(54_750);
     }
     for counter in 1..=400u128 {
         let id = being_id(counter);
@@ -582,7 +595,7 @@ fn a_crowd_never_stands_above_the_ceiling_of_its_land() {
     }
 }
 
-// ------------------------------------------------------- product evidence: determinism
+// ------------------------------------------------------- 产物证据：确定性
 
 #[test]
 fn two_runs_of_the_same_seed_agree_on_every_tick() {
@@ -614,7 +627,7 @@ fn two_runs_of_the_same_seed_agree_on_every_tick() {
     }
 }
 
-// --------------------------------------------------- product evidence: bounded memory
+// --------------------------------------------------- 产物证据：有界内存
 
 #[test]
 fn ten_thousand_ticks_keep_every_mind_under_the_cap() {
@@ -665,7 +678,7 @@ fn ten_thousand_ticks_keep_every_mind_under_the_cap() {
     }
 }
 
-// -------------------------------------------------------------------- the mood meters
+// -------------------------------------------------------------------- 情绪计量表
 
 #[test]
 fn the_mood_meters_follow_the_body_and_the_crowd() {
@@ -698,7 +711,7 @@ fn the_mood_meters_follow_the_body_and_the_crowd() {
         "the belonging goal with company fills the meter"
     );
 
-    // A crowd of six neighbours saturates safety instead of overflowing it.
+    // 六个邻居的人群让安全感饱和，而不是溢出。
     for counter in 4..=9u128 {
         add_being(&mut state, counter, farm(), 1_000, 9_000);
     }
@@ -709,7 +722,7 @@ fn the_mood_meters_follow_the_body_and_the_crowd() {
         "safety saturates at four neighbours"
     );
 
-    // Alone in the barren site: no safety, no belonging, and satiety still tracks the body.
+    // 独自待在荒地：没有安全感，没有归属感，而饱足仍随身体变化。
     let lonely = add_being(&mut state, 10, badlands(), 10_000, 9_000);
     let alone = mood_for(&state, lonely, Goal::Belong);
     assert_eq!(alone.safety, BasisPoints::ZERO);
@@ -732,27 +745,27 @@ fn belonging_needs_both_the_goal_and_the_company() {
         BeingIntent::Socialize
     );
 
-    // Same company, a different goal: no socialising.
+    // 同样的同伴，不同的目标：没有社交。
     set_goal(&mut state, subject, Goal::Prosper);
     assert_eq!(
         decide_intent(&state, subject, Tick::ZERO),
         BeingIntent::Idle
     );
 
-    // Same goal, no company: no socialising either.
+    // 同样的目标，没有同伴：也没有社交。
     let mut alone = world();
     let lonely = add_being(&mut alone, 1, badlands(), 1_000, 9_000);
     set_goal(&mut alone, lonely, Goal::Belong);
     assert_eq!(decide_intent(&alone, lonely, Tick::ZERO), BeingIntent::Idle);
 }
 
-// ------------------------------------------- the two ways a tick can go wrong
+// ------------------------------------------- 一个 tick 出错的两条路径
 
 #[test]
 fn a_landed_model_proposal_survives_the_cognition_pass() {
-    // The model is offline in this batch, but the channel it will use is already live: the
-    // intake stamps the decision ledger when it lands, so cognition sees the being as spoken
-    // for and stays out of it.
+    // 本批次中模型离线，但它将来要用的通道已经可用：
+    // 入口在落地时会盖戳决策账本，因此认知会认为该 being 已被代言，
+    // 从而不介入。
     let mut state = world();
     let id = add_being(&mut state, 1, badlands(), 9_000, 9_000);
     let mut changes = ChangeSet::new();
@@ -814,7 +827,7 @@ fn only_the_intake_and_cognition_channels_may_speak_for_a_being() {
         intent: BeingIntent::Rest,
     });
 
-    // A registered system that is not the cognition system may not write intents.
+    // 已注册但不是认知系统的系统不得写 intents。
     let intruder = ApplyContext::new(state.meta.tick, SystemId::new(7), Stage::ResolveDomains);
     match apply(&mut state, &changes, &intruder) {
         Err(ApplyError::UnexpectedSystem { expected, found }) => {
@@ -824,7 +837,7 @@ fn only_the_intake_and_cognition_channels_may_speak_for_a_being() {
         other => panic!("a non-cognition system must be refused, got {other:?}"),
     }
 
-    // Both channels the contract names are accepted.
+    // 契约点名的两条通道都被接受。
     apply_intake(&mut state, &changes);
     let mut second = ChangeSet::new();
     second.push(Mutation::SetBeingIntent {
@@ -862,7 +875,7 @@ fn landing_an_intent_stamps_the_decision_ledger() {
     );
 }
 
-// ------------------------------------------------------------------ the mind writes
+// ------------------------------------------------------------------ 心智写入
 
 fn one(mutation: Mutation) -> ChangeSet {
     let mut changes = ChangeSet::new();
@@ -1055,17 +1068,17 @@ fn a_dead_being_keeps_its_mind_but_gains_no_memories() {
     );
     kill(&mut state, id);
 
-    // Cognition decides nothing for a corpse.
+    // 认知对尸体不做任何决定。
     assert!(run_cognition(&state).is_empty());
-    // The mind it earned is still there: death stops a being, it does not erase it.
+    // 它挣得的心智仍在：死亡使 being 停下，但不会抹除它。
     let mind = mind_of(&state, id).expect("a dead being keeps its mind");
     assert_eq!(mind.memory_count(), 1);
 }
 
 #[test]
 fn the_observation_step_records_at_most_one_memory_per_tick() {
-    // The intent the being was given is what it remembers, and the anchor case wins over
-    // everything else, so the log has a stable, documented precedence.
+    // 该 being 被给予的 intent 就是它记住的内容，而锚定情形优先于
+    // 其他一切，因此日志具有稳定且有据可查的优先级。
     let mut state = world();
     let hungry = add_being(&mut state, 1, badlands(), 9_000, 9_000);
     let recorded = observe_memory(&state, hungry, Tick::ZERO, BeingIntent::Move)
@@ -1073,7 +1086,7 @@ fn the_observation_step_records_at_most_one_memory_per_tick() {
     assert_eq!(recorded.kind, MemoryKind::Starved);
     assert_eq!(recorded.salience, BasisPoints::new(9_000));
 
-    // An anchor outranks the body: the same starving being remembers the turning point instead.
+    // 锚定优先于身体：同一个挨饿的 being 记住的反而是那个转折点。
     let tick = Tick::new(2);
     file_anchor(
         &mut state,
@@ -1086,7 +1099,7 @@ fn the_observation_step_records_at_most_one_memory_per_tick() {
     assert_eq!(anchored.salience, BasisPoints::HUNDRED_PERCENT);
     assert_eq!(anchored.tick, tick);
 
-    // A fed, tired, unremarkable being still records the rest.
+    // 一个吃饱、疲惫、平平无奇的 being 仍会记下这次休息。
     let calm = add_being(&mut state, 2, farm(), 2_500, 9_000);
     let rested = observe_memory(&state, calm, Tick::ZERO, BeingIntent::Rest)
         .expect("a rest is worth remembering");

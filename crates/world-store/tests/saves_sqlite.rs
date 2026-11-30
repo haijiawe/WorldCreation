@@ -1,8 +1,8 @@
-//! End-to-end tests for the SQLite save index and its snapshot files.
+//! SQLite 存档索引及其快照文件的端到端测试。
 //!
 //! Each test owns a fresh temporary directory (never the repository): a save test that
-//! pollutes the working tree is a test that breaks the next build, and a test that reuses a
-//! database cannot prove the generation counter came from disk rather than memory.
+//! 污染工作树的测试是会破坏下一次构建的测试，而复用一个
+//! 数据库的测试无法证明 generation 计数器来自磁盘而不是内存。
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -13,7 +13,7 @@ use world_store::{
     MINIMUM_RETAINED_GENERATIONS, SaveError, SaveMeta, SaveSink, SnapshotRef, SqliteSaveSink,
 };
 
-/// Distinguishes concurrent tests inside one process.
+/// 用来区分同一进程内的并发测试。
 static COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// A temporary world directory: `world.sqlite` plus the `snapshots/` root next to it.
@@ -48,13 +48,13 @@ impl Scratch {
 
 impl Drop for Scratch {
     fn drop(&mut self) {
-        // Best effort: a still-open WAL file can hold the directory on Windows and the OS
-        // cleans the temp directory eventually. Never panic from a destructor.
+        // 尽力而为：在 Windows 上仍打开的 WAL 文件可能占着目录，操作系统
+        // 最终会清理临时目录。析构函数里绝不 panic。
         let _ = std::fs::remove_dir_all(&self.root);
     }
 }
 
-/// Writes `payload` and commits it, letting the sink assign the generation.
+/// 写入 `payload` 并提交，让 sink 分配 generation。
 fn save(sink: &mut SqliteSaveSink, world: WorldId, payload: &[u8]) -> SaveMeta {
     let tick = Tick::new(payload.len() as u64);
     let revision = Revision::new(payload.len() as u64 * 10);
@@ -75,7 +75,7 @@ fn save(sink: &mut SqliteSaveSink, world: WorldId, payload: &[u8]) -> SaveMeta {
 }
 
 /// (a) Every field of a `SaveMeta` survives a round trip through the database, including the
-/// 32-byte hash and the root-relative path.
+/// 32 字节哈希和根相对路径。
 #[test]
 fn meta_round_trips_through_the_index() {
     let scratch = Scratch::new("round-trip");
@@ -90,7 +90,7 @@ fn meta_round_trips_through_the_index() {
     assert_eq!(snapshot.payload_len, payload.len() as u64);
     assert_eq!(snapshot.payload_hash, *blake3::hash(payload).as_bytes());
 
-    // A content-addressed, root-relative path: portable between machines and user profiles.
+    // 内容寻址的根相对路径：可在不同机器与用户配置之间移植。
     let world_prefix = format!("{}/", world.to_hex());
     assert!(
         snapshot.path.starts_with(&world_prefix),
@@ -142,7 +142,7 @@ fn meta_round_trips_through_the_index() {
 }
 
 /// (b) Generations increase monotonically per world, worlds are independent, and a caller
-/// that pre-sets a stale generation is refused without disturbing the previous save.
+/// 预先设了过期 generation 的，会被拒绝，且不会扰到上一个存档。
 #[test]
 fn generations_are_monotonic_per_world_and_worlds_are_independent() {
     let scratch = Scratch::new("generations");
@@ -162,8 +162,8 @@ fn generations_are_monotonic_per_world_and_worlds_are_independent() {
     assert_eq!(sink.latest_save(alpha).unwrap().unwrap().generation, 3);
     assert_eq!(sink.latest_save(beta).unwrap().unwrap().generation, 2);
 
-    // A save built against generation 3 cannot be committed after alpha reached 3: the next
-    // generation is 4, and silently branching the history is not allowed.
+    // 针对 generation 3 构建的存档在 alpha 达到 3 之后不能提交：下一个
+    // generation 是 4，不允许悄悄分叉历史。
     let payload = b"stale generation";
     let snapshot = sink
         .write_snapshot(alpha, Tick::new(9), Revision::new(9), payload)
@@ -178,12 +178,12 @@ fn generations_are_monotonic_per_world_and_worlds_are_independent() {
     let error = sink.commit_pointer(&stale).expect_err("stale commit");
     assert!(matches!(error, SaveError::Index { .. }), "got {error:?}");
 
-    // The refusal left the index exactly as it was.
+    // 拒绝之后索引保持原样。
     let latest = sink.latest_save(alpha).unwrap().expect("previous save");
     assert_eq!(latest.generation, 3);
     assert_eq!(sink.saves(alpha).unwrap().len(), 3);
 
-    // And a pre-set generation that is exactly next is accepted.
+    // 而恰好是下一个的预设 generation 会被接受。
     let snapshot = sink
         .write_snapshot(alpha, Tick::new(10), Revision::new(10), b"generation four")
         .expect("write snapshot");
@@ -232,8 +232,8 @@ fn only_the_newest_three_generations_are_retained() {
         "newest first, newest three only"
     );
 
-    // The files of the dropped generations are not deleted by the pointer commit; cleanup is
-    // a separate step, so a commit never destroys bytes another reader may still hold.
+    // 被丢弃的那几代文件不会由指针提交删除；清理是
+    // 独立的一步，所以提交永远不会销毁别的读者可能还持有的字节。
     for generation in 1..=2 {
         let path = scratch
             .snapshot_root()
@@ -246,7 +246,7 @@ fn only_the_newest_three_generations_are_retained() {
 }
 
 /// (d) The crash window: `write_snapshot` succeeded but `commit_pointer` never ran. The world
-/// must still load from the previous generation, and the new file is just an orphan.
+/// 必须仍从上一代加载，而新文件只是一个孤儿。
 #[test]
 fn a_save_written_without_a_pointer_commit_is_an_orphan() {
     let scratch = Scratch::new("crash-window");
@@ -257,8 +257,8 @@ fn a_save_written_without_a_pointer_commit_is_an_orphan() {
         let previous = save(&mut sink, world, b"the committed generation");
         assert_eq!(previous.generation, 1);
 
-        // Exactly what a crash between the two steps leaves behind: the bytes landed, the
-        // pointer transaction never started.
+        // 这正是两步之间崩溃留下的状态：字节已落地，
+        // 指针事务从未开始。
         let orphan = sink
             .write_snapshot(
                 world,
@@ -272,7 +272,7 @@ fn a_save_written_without_a_pointer_commit_is_an_orphan() {
         previous
     };
 
-    // Reopen as a restarted process would; the crash is simulated by never committing.
+    // 像重启后的进程那样重新打开；崩溃通过永不提交来模拟。
     let sink = scratch.open();
     let latest = sink
         .latest_save(world)
@@ -303,7 +303,7 @@ fn tampered_snapshot_bytes_are_refused() {
     let path = scratch.snapshot_root().join(&meta.snapshot.path);
     let pristine = std::fs::read(&path).expect("read snapshot file");
 
-    // The container's own payload hash catches a flipped byte...
+    // 容器自身的 payload 哈希能抓到翻转的字节……
     let mut flipped = pristine.clone();
     let last = flipped.len() - 1;
     flipped[last] ^= 0xFF;
@@ -314,12 +314,12 @@ fn tampered_snapshot_bytes_are_refused() {
         "a flipped byte must be Corrupt, got {error:?}"
     );
 
-    // ...and restoring the bytes restores a byte-identical read.
+    // ……而把字节恢复回来，读出的内容就逐字节一致。
     std::fs::write(&path, &pristine).expect("restore file");
     assert_eq!(sink.read_snapshot(&meta).unwrap(), payload);
 
     // A *valid* container holding different bytes passes the container check, so only the
-    // hash recorded in the index can refuse it: the pointer must describe the bytes.
+    // 索引里记录的哈希才能拒绝它：指针必须描述字节。
     let other = sink
         .write_snapshot(
             world,
@@ -341,7 +341,7 @@ fn tampered_snapshot_bytes_are_refused() {
 }
 
 /// (f) A snapshot written with a schema version this build does not read is refused by
-/// version, not guessed at.
+/// 版本，而不是猜出来的。
 #[test]
 fn unsupported_schema_is_refused() {
     let scratch = Scratch::new("schema");
@@ -363,7 +363,7 @@ fn unsupported_schema_is_refused() {
 
     // Patch the header's `schema_version` field (offset 11, u32 little-endian: magic 8,
     // format_version 2, codec 1). The payload hash still verifies, so only the version check
-    // can refuse these bytes.
+    // 才能拒绝这些字节。
     // 「未来的版本」必须是**当前不支持**的那个：JOB-0087 把 9 变成了自己支持的版本，
     // 写死 9 会让这条用例从「拒绝未来的快照」变成「拒绝自己刚写的快照」。从 CURRENT 派生，
     // 每次升版本都不用再来改这里。
@@ -383,9 +383,9 @@ fn unsupported_schema_is_refused() {
     match sink.read_snapshot(&future) {
         Err(SaveError::UnsupportedSchema { found, supported }) => {
             assert_eq!(found, future_version);
-            // Derived, never a literal: `SUPPORTED_SCHEMA_VERSIONS` follows
-            // `SchemaVersion::CURRENT`, and a hard-coded number here turns every
-            // payload-layout change into a mystery failure in a save test.
+            // 推导出来的，绝不是一个字面量：`SUPPORTED_SCHEMA_VERSIONS` 跟随
+            // `SchemaVersion::CURRENT`，这里写死一个数字会让每次
+            // payload 布局变更都变成存档测试里一次莫名其妙的失败。
             assert_eq!(supported, SchemaVersion::CURRENT.get());
         }
         other => panic!("expected UnsupportedSchema, got {other:?}"),
@@ -433,7 +433,7 @@ fn unknown_world_and_missing_file() {
         "the error must name the path: {message}"
     );
 
-    // A path that escapes the snapshot root is an index bug, refused before any IO.
+    // 逃出快照根的路径是索引 bug，在任何 IO 之前就被拒绝。
     let escaping = SaveMeta {
         snapshot: SnapshotRef {
             path: "../outside.wcsnap".to_owned(),
@@ -448,7 +448,7 @@ fn unknown_world_and_missing_file() {
 }
 
 /// (h) A second sink on the same database file sees the same saves: the index is durable
-/// state, not a process-local cache.
+/// 状态，而不是进程内缓存。
 #[test]
 fn reopening_the_database_sees_the_same_saves() {
     let scratch = Scratch::new("reopen");
@@ -471,8 +471,8 @@ fn reopening_the_database_sees_the_same_saves() {
             b"durable across reopen"
         );
 
-        // The generation counter is read from the database too, so the next commit continues
-        // the sequence instead of restarting at 1.
+        // generation 计数器也从数据库读取，所以下一次提交继续
+        // 这个序列，而不是从 1 重新开始。
         let second = save(&mut sink, world, b"second process, second generation");
         assert_eq!(second.generation, 2);
     }
@@ -489,7 +489,7 @@ fn reopening_the_database_sees_the_same_saves() {
 }
 
 /// (i) The ordering invariant is enforced, not assumed: a pointer whose bytes do not exist is
-/// refused before the transaction starts, so nothing is committed and no generation is burned.
+/// 在事务开始前就被拒绝，所以什么都没提交，也没烧掉 generation。
 #[test]
 fn a_pointer_without_bytes_is_refused_and_commits_nothing() {
     let scratch = Scratch::new("pointer-missing");
@@ -532,13 +532,13 @@ fn a_pointer_without_bytes_is_refused_and_commits_nothing() {
     );
     assert!(sink.latest_save(world).unwrap().is_none());
 
-    // The refusal burned no generation: the first real save is still generation 1.
+    // 这次拒绝没烧任何 generation：第一次真正的存档仍然是 generation 1。
     let committed = save(&mut sink, world, b"real bytes");
     assert_eq!(committed.generation, 1);
 }
 
 /// (j) A pointer whose recorded payload length disagrees with the bytes is refused, in either
-/// direction, even though the file is a perfectly valid snapshot.
+/// 方向上，尽管该文件是完全合法的快照。
 #[test]
 fn a_pointer_whose_length_disagrees_with_its_bytes_is_refused() {
     let scratch = Scratch::new("pointer-length");
@@ -584,7 +584,7 @@ fn a_pointer_whose_length_disagrees_with_its_bytes_is_refused() {
 }
 
 /// (k) A pointer whose recorded hash disagrees with the bytes is refused even when the file is
-/// a valid snapshot of exactly the same length: length alone is not identity.
+/// 一个长度完全相同且合法的快照：仅凭长度不能确认身份。
 #[test]
 fn a_pointer_whose_hash_disagrees_with_its_bytes_is_refused() {
     let scratch = Scratch::new("pointer-hash");
@@ -601,8 +601,8 @@ fn a_pointer_whose_hash_disagrees_with_its_bytes_is_refused() {
         .write_snapshot(world, Tick::ZERO, Revision::ZERO, impostor)
         .expect("write the impostor snapshot");
 
-    // Put the impostor's bytes where the pointer names its file: same length, valid container,
-    // different payload. Only the hash can tell the difference.
+    // 把冒名者的字节放到指针所指的文件位置上：长度相同、容器合法，
+    // payload 不同。只有哈希能分辨差异。
     let target = scratch.snapshot_root().join(&snapshot.path);
     let impostor_bytes =
         std::fs::read(scratch.snapshot_root().join(&other.path)).expect("read impostor bytes");
@@ -635,8 +635,8 @@ fn a_pointer_whose_hash_disagrees_with_its_bytes_is_refused() {
 }
 
 /// (l) Control: a legitimate pointer commits and reads back, and one assembled by hand from the
-/// real bytes commits too. Binding is by content, not by provenance: a `SnapshotRef` carries no
-/// token, so what the sink verifies is the file, not where the meta came from.
+/// 真实的字节也能提交。绑定靠内容，而不是来源：`SnapshotRef` 不带
+/// 令牌，所以 sink 校验的是文件，而不是 meta 从哪里来。
 #[test]
 fn a_legitimate_pointer_commits_and_is_readable() {
     let scratch = Scratch::new("pointer-control");
@@ -660,7 +660,7 @@ fn a_legitimate_pointer_commits_and_is_readable() {
     assert_eq!(latest.generation, 1);
     assert_eq!(sink.read_snapshot(&latest).unwrap(), payload);
 
-    // Rebuild the meta from scratch instead of reusing the returned `SnapshotRef`.
+    // 从零重建 meta，而不是复用返回的 `SnapshotRef`。
     let hand_built = SaveMeta {
         world_id: world,
         tick: Tick::new(4),
@@ -678,7 +678,7 @@ fn a_legitimate_pointer_commits_and_is_readable() {
     assert_eq!(sink.latest_save(world).unwrap().unwrap().generation, 2);
     assert_eq!(sink.saves(world).unwrap().len(), 2);
 
-    // A pointer that lies about the schema version is a disagreement like any other.
+    // 谎报 schema 版本的指针和其他不一致一样。
     let mut lying = hand_built.clone();
     lying.snapshot.schema_version = SchemaVersion::new(SchemaVersion::CURRENT.get() + 1);
     let error = sink
@@ -696,7 +696,7 @@ fn a_legitimate_pointer_commits_and_is_readable() {
 }
 
 /// (m) The retention floor the port requires and the exact policy this sink has: however many
-/// saves a world takes, the two newest generations both read back and the third one back is
+/// 保存一个世界需要多少次，最新两代都能读回，而往回数第三代则
 /// gone.
 #[test]
 fn the_two_newest_generations_survive_and_the_third_back_is_gone() {
@@ -716,7 +716,7 @@ fn the_two_newest_generations_survive_and_the_third_back_is_gone() {
         assert_eq!(meta.generation, index as u64 + 1);
     }
 
-    // The floor, proved by reading the bytes through the two questions the port asks.
+    // 这个下限，通过 port 所问的两个问题读取字节来证明。
     let latest = sink
         .latest_save(world)
         .unwrap()
@@ -730,7 +730,7 @@ fn the_two_newest_generations_survive_and_the_third_back_is_gone() {
     assert_eq!(sink.read_snapshot(&latest).unwrap(), payloads[5]);
     assert_eq!(sink.read_snapshot(&previous).unwrap(), payloads[4]);
 
-    // The exact policy on top of that floor.
+    // 在那个下限之上的确切策略。
     let retained = sink.saves(world).unwrap();
     assert_eq!(
         retained

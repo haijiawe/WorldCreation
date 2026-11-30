@@ -1,0 +1,150 @@
+{
+  "job": "r11c2-rain-seasonality",
+  "measured_on": "2026-11-28",
+  "commands": [
+    "cargo test -p world-sim --test rain_seasonality -- --nocapture",
+    "cargo test -p world-sim --test rain_persistence -- --nocapture"
+  ],
+  "data": "crates/world-sim/tests/data/alptal_daily_stats.json",
+  "monthly_365": [
+    {
+      "month": 1,
+      "model_wet_fraction": 0.522,
+      "observed_wet_fraction": 0.5215
+    },
+    {
+      "month": 2,
+      "model_wet_fraction": 0.5076,
+      "observed_wet_fraction": 0.4978
+    },
+    {
+      "month": 3,
+      "model_wet_fraction": 0.5315,
+      "observed_wet_fraction": 0.5383
+    },
+    {
+      "month": 4,
+      "model_wet_fraction": 0.5515,
+      "observed_wet_fraction": 0.5486
+    },
+    {
+      "month": 5,
+      "model_wet_fraction": 0.6269,
+      "observed_wet_fraction": 0.6351
+    },
+    {
+      "month": 6,
+      "model_wet_fraction": 0.6786,
+      "observed_wet_fraction": 0.6806
+    },
+    {
+      "month": 7,
+      "model_wet_fraction": 0.6285,
+      "observed_wet_fraction": 0.6388
+    },
+    {
+      "month": 8,
+      "model_wet_fraction": 0.6317,
+      "observed_wet_fraction": 0.6395
+    },
+    {
+      "month": 9,
+      "model_wet_fraction": 0.5785,
+      "observed_wet_fraction": 0.5819
+    },
+    {
+      "month": 10,
+      "model_wet_fraction": 0.4859,
+      "observed_wet_fraction": 0.496
+    },
+    {
+      "month": 11,
+      "model_wet_fraction": 0.4942,
+      "observed_wet_fraction": 0.4826
+    },
+    {
+      "month": 12,
+      "model_wet_fraction": 0.5091,
+      "observed_wet_fraction": 0.5141
+    }
+  ],
+  "monthly_360": [
+    {
+      "month": 1,
+      "model_wet_fraction": 0.5148,
+      "observed_wet_fraction": 0.5215
+    },
+    {
+      "month": 2,
+      "model_wet_fraction": 0.5063,
+      "observed_wet_fraction": 0.4978
+    },
+    {
+      "month": 3,
+      "model_wet_fraction": 0.5345,
+      "observed_wet_fraction": 0.5383
+    },
+    {
+      "month": 4,
+      "model_wet_fraction": 0.5492,
+      "observed_wet_fraction": 0.5486
+    },
+    {
+      "month": 5,
+      "model_wet_fraction": 0.6257,
+      "observed_wet_fraction": 0.6351
+    },
+    {
+      "month": 6,
+      "model_wet_fraction": 0.6795,
+      "observed_wet_fraction": 0.6806
+    },
+    {
+      "month": 7,
+      "model_wet_fraction": 0.6403,
+      "observed_wet_fraction": 0.6388
+    },
+    {
+      "month": 8,
+      "model_wet_fraction": 0.6389,
+      "observed_wet_fraction": 0.6395
+    },
+    {
+      "month": 9,
+      "model_wet_fraction": 0.5747,
+      "observed_wet_fraction": 0.5819
+    },
+    {
+      "month": 10,
+      "model_wet_fraction": 0.4861,
+      "observed_wet_fraction": 0.496
+    },
+    {
+      "month": 11,
+      "model_wet_fraction": 0.4839,
+      "observed_wet_fraction": 0.4826
+    },
+    {
+      "month": 12,
+      "model_wet_fraction": 0.5082,
+      "observed_wet_fraction": 0.5141
+    }
+  ],
+  "monthly_365_max_abs_deviation_pp": 1.16,
+  "monthly_360_max_abs_deviation_pp": 0.99,
+  "empirical": {
+    "wet_days": 134998,
+    "mean_wet_mm": 11.3,
+    "p99_mm": 60,
+    "max_mm": 160,
+    "annual_mm": 2320.4
+  },
+  "persistence": {
+    "wet_fraction": 0.565,
+    "mean_dry_days": 2.96,
+    "mean_wet_days": 3.84,
+    "max_dry_days": 28,
+    "annual_mm": 2328.2,
+    "mean_wet_mm": 11.29
+  }
+}

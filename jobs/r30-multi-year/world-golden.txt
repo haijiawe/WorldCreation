@@ -1,0 +1,22 @@
+   Compiling world-golden v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\world-golden)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.86s
+     Running tests\golden.rs (target\debug\deps\golden-9fff76014dc47151.exe)
+
+running 14 tests
+test golden_shape ... ok
+test dataset_content_hash_is_pinned ... ok
+test blake3_values_are_lowercase_hex_64 ... ok
+test file_hygiene ... ok
+test committed_golden_contains_no_error_records ... ok
+test no_duplicate_keys ... ok
+test golden_is_sorted_by_archetype_then_seed ... ok
+test line_format_is_uniform ... ok
+test summary_lines_report_the_expected_totals ... ok
+test every_archetype_and_seed_has_seven_records ... ok
+test render_with_count_agrees_with_the_parser ... ok
+test golden_matches_the_kernels ... ok
+test render_is_reproducible_within_a_process ... ok
+test json_round_trip_preserves_the_postcard_pin ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+

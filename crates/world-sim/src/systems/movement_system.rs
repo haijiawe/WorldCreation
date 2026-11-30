@@ -1,39 +1,39 @@
-//! Movement: a being walks where its intent points.
+//! Movement：being 走向它 intent 所指之处。
 //!
-//! The state in this slice carries no coordinates and no adjacency, so "where to go" is
-//! resolved from the physical map alone, deterministically:
+//! 本切片中的状态不携带坐标，也不携带邻接关系，因此“去哪儿”只能
+//! 由物理地图本身确定性地得出：
 //!
-//! * `Forage` walks to the richest location **of its own region**, and only while that location
-//!   holds strictly more food than the one it stands in. Foraging is looking for food nearby: a
-//!   being that already stands in the richest pasture of its region has no reason to leave, and
-//!   a being cannot teleport to the other side of the planet because some other continent grew
-//!   more grass this tick. (The old rule walked every foraging being to the single richest
-//!   location of the *whole world*, which drained every region into one point.)
-//! * `Socialize` walks to the busiest location **of its own region** that still has **room**,
-//!   where "room" is the carrying capacity the birth rule uses
-//!   (`Location::food_capacity / 16 g`, see
-//!   [`crate::systems::population_system::capacity_for`]). A location at or over its capacity is
-//!   not a social destination: it is full. The number of beings admitted to one destination in
-//!   one tick is bounded by the seats left there, allocated in ascending [`EntityId`] order, so
-//!   a crowd cannot overfill a valley between two population runs.
-//! * `Socialize` only walks to a crowd **clearly** bigger than the one it stands in: at least
-//!   `here + [`SOCIALIZE_CROWD_GAP`]` beings, which at the shipped gap of one means strictly
-//!   busier. Without that hysteresis every being with the `Belong` goal chased the same
-//!   "busiest place": the crowd filled it, the next busiest became the target, and as soon as a
-//!   seat freed up the first place was the busiest again. Measured on the reference world
-//!   (`realistic_earth`, seed 3, 600 ticks), before the region-local and the gap: 15,115
-//!   relocations, 10,323 of them across regions, 7,277 of them `A -> B -> A` round trips.
-//!   After both: 7,655 relocations, 5,785 across regions, 1,884 round trips. Most of what is
-//!   left is the migration system (`nature_life_system`), which does its own relocation and is
-//!   out of this job's scope: with it switched off, this system moves **nobody** in that world.
-//! * `Move` keeps the plain hunger rule below: a hungry being in a location with no food walks
-//!   to the lowest-id location with food in its own region, and only if its region has none at
-//!   all does it look at the rest of the world;
-//! * `Idle` and `Rest` do not leave the location they are in.
+//! * `Forage` 走向**自身所在区域**里最富饶的地点，且仅当那个地点
+//!   严格比它脚下的地点有更多食物。觅食是在附近找吃的：一个
+//!   已经站在本区域最富饶牧场上的 being 没有理由离开，而
+//!   一个 being 也不能因为别的洲这个 tick 长了更多草，就瞬移到
+//!   星球另一端。（旧规则把每个觅食的 being 都走向**全世界**唯一最富饶的
+//!   地点，结果每个区域都被抽干汇到一点。）
+//! * `Socialize` 走向**自身所在区域**里最繁忙、且**还有空位**的地点，
+//!   这里的“空位”取出生规则所用的承载上限
+//!   （`Location::food_capacity / 16 g`，见
+//!   [`crate::systems::population_system::capacity_for`]）。达到或超过承载上限的地点
+//!   不是社交目的地：它满了。单个目的地在一个 tick 内接纳的 being 数
+//!   受那里剩余席位限制，并按 [`EntityId`] 升序分配，因此
+//!   人群不会把两次人口增长之间的一个山谷塞爆。
+//! * `Socialize` 只会走向**明显**比脚下更拥挤的人群：至少
+//!   `here + [`SOCIALIZE_CROWD_GAP`]` 个 being，在出厂配置的 gap 为一的情形下即严格更
+//!   繁忙。没有这个滞回，每个带 `Belong` 目标的 being 都会追同一个
+//!   “最繁忙之处”：人群把它填满，次繁忙的成为目标，而一旦
+//!   腾出一个席位，第一个地点又成了最繁忙的。在参照世界实测
+//!   （`realistic_earth`，种子 3，600 ticks），在区域本地化与 gap 之前：15,115 次
+//!   迁移，其中 10,323 次跨区域，7,277 次是 `A -> B -> A` 往返。
+//!   两者都加上之后：7,655 次迁移，5,785 次跨区域，1,884 次往返。剩下的
+//!   大多属于迁徙系统（`nature_life_system`），它自行迁移、不在
+//!   本 job 范围内：把它关掉，这个系统在那个世界里**一个人也不搬**。
+//! * `Move` 沿用下方朴素的饥饿规则：一个饥饿的 being 身处无食物之处时，
+//!   走向本区域内 id 最小且有食物的地点，只有本区域完全没有食物时
+//!   才看向世界其余部分；
+//! * `Idle` 与 `Rest` 不离开它们所在的地点。
 //!
-//! The intent is *read* here, never written: only [`crate::proposal`] can set one. The move is
-//! one relocation per tick, which is what "one step" means here. The system draws no
-//! randomness at all, per the contract: movement is pure integer logic.
+//! intent 在这里只被*读取*，从不写入：只有 [`crate::proposal`] 能设置它。移动是
+//! 每 tick 一次迁移，这正是此处“一步”的含义。该系统完全不抽取
+//! 随机性，按契约：移动是纯整数逻辑。
 
 use std::collections::BTreeMap;
 
@@ -48,52 +48,52 @@ use crate::state::WorldState;
 use crate::system::{System, SystemContext};
 use crate::systems::population_system::capacity_for;
 
-/// Identifier of the movement system.
+/// 移动系统的标识符。
 pub const SYSTEM_ID: SystemId = SystemId::new(3);
 
-/// Hunger at or above which a `Move` being looks for a better place, in basis points.
+/// `Move` 的 being 寻找更好去处所需的饥饿阈值，以 basis points 计。
 pub const HUNGER_MOVE_THRESHOLD: BasisPoints = BasisPoints::new(2_000);
 
-/// How many more beings a destination must hold than the being's own location before
-/// `Socialize` walks there.
+/// 一个目的地要比该 being 当前所在地多容纳多少 being，
+/// `Socialize` 才会走向那里。
 ///
-/// Read as "at least `here + SOCIALIZE_CROWD_GAP`", so a gap of one means strictly busier and
-/// a gap of zero would be "no better than here", i.e. every being walks every tick. The gap
-/// exists to stop the carousel described in the module doc: a destination that is merely one
-/// being bigger is a coin flip that flips back next tick. It is absolute, not a ratio, because
-/// the census world's regions hold 70–90 beings per site: a 2× rule never fires there and the
-/// walking channel — the path JOB-0023's breeding gate was built on — goes dead.
+/// 读作“至少 `here + SOCIALIZE_CROWD_GAP`”，因此 gap 为一表示严格更繁忙，
+/// gap 为零则意味着“不比这里更好”，即每个 being 每个 tick 都走路。这个 gap
+/// 的存在是为了阻止模块文档里描述的旋转木马：一个仅仅多一个
+/// being 的目的地，是下一 tick 就会翻回去的抛硬币。它是绝对值而非比例，因为
+/// 普查世界里每个地点有 70–90 个 being：2 倍规则在那里永不触发，
+/// 而行走通道——JOB-0023 的生育门所依赖的路径——就此死掉。
 pub const SOCIALIZE_CROWD_GAP: u32 = 1;
 
-/// The event kind a tick's relocations are recorded under.
+/// 一个 tick 的迁移记录所使用的事件类型。
 ///
-/// One event per tick, not one per being: the log is read by people and by the map layer, and a
-/// thousand single-being move lines a minute bury every other event in the chronicle. The payload
-/// names every step with the being that took it, so a chronicle can be rebuilt being by being,
-/// while the map layer folds the steps into region flows when it reads them.
+/// 每 tick 一个事件，而不是每个 being 一个：日志既给人看也给地图层读，而
+/// 每分钟一千行单人移动会把编年史里其余每个事件都埋掉。payload
+/// 用迈出这一步的 being 命名每一步，因此编年史可以逐个 being 重建，
+/// 而地图层在读取时把这些步骤折叠成区域流量。
 pub const EVENT_KIND_MOVES: &str = "society.beings_moved";
 
-/// How many steps one movement event carries at most.
+/// 一个移动事件最多携带多少步。
 ///
-/// A busy tick in the census world relocates a few dozen beings, so most ticks fit in one event.
-/// A tick that walks more is split across consecutive events rather than truncated: the recording
-/// is meant to be complete, and 64 steps is 3,076 bytes of payload, well under a snapshot's worth.
+/// 普查世界里繁忙的 tick 会迁移几十个 being，因此大多数 tick 一个事件就装得下。
+/// 走得更多的 tick 会拆到连续多个事件里而不是被截断：记录
+/// 要完整，而 64 步是 3,076 字节 payload，远在一份快照的份量之内。
 pub const MAX_STEPS_PER_EVENT: usize = 64;
 
-/// One being walking from one location to another inside a movement event.
+/// 移动事件中一个 being 从一个地点走到另一个地点。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MovedStep {
-    /// The location the being left.
+    /// 该 being 离开的地点。
     pub from: EntityId,
-    /// The location the being arrived in.
+    /// 该 being 抵达的地点。
     pub to: EntityId,
-    /// The being that walked.
+    /// 走了路的那个 being。
     pub being: EntityId,
 }
 
-/// Encodes a movement event's payload: the step count, then the steps.
+/// 编码移动事件的 payload：先是步数，然后是各步。
 ///
-/// Layout, all little-endian: `steps: u32`, then per step `from: 16 bytes`,
+/// 布局，全小端：`steps: u32`，随后每步 `from: 16 bytes`、
 /// `to: 16 bytes`, `being: 16 bytes`.
 #[must_use]
 pub fn movement_payload(steps: &[MovedStep]) -> Vec<u8> {
@@ -107,11 +107,11 @@ pub fn movement_payload(steps: &[MovedStep]) -> Vec<u8> {
     payload
 }
 
-/// Reads a movement payload back as its steps.
+/// 把移动 payload 读回成它的步骤。
 ///
-/// Returns `None` for a payload that does not match `movement_payload`'s layout, so a
-/// truncated payload, or one written by the older flow-aggregate format (36 bytes a flow), is
-/// skipped rather than misread.
+/// 对不符合 `movement_payload` 布局的 payload 返回 `None`，因此一个
+/// 被截断的 payload，或按更早的流聚合格式（每流 36 字节）写成的 payload，
+/// 会被跳过而不是被误读。
 #[must_use]
 pub fn read_movement_payload(payload: &Payload) -> Option<Vec<MovedStep>> {
     let bytes = payload.as_bytes();
@@ -137,12 +137,12 @@ pub fn read_movement_payload(payload: &Payload) -> Option<Vec<MovedStep>> {
     Some(steps)
 }
 
-/// Static description of the movement system.
+/// 移动系统的静态描述。
 ///
-/// It walks the beings ( [`StateLens::Society`] ), their intents (same lens) and their
-/// locations ( [`StateLens::Physical`] ) to decide who moves, and writes only the being's
-/// location. Prisoners are read out of the `law.verdict` facts ( [`StateLens::Narrative`] ) and
-/// stay where they are: a sentence that let the inmate walk away would not be a sentence.
+/// 它遍历 beings（ [`StateLens::Society`] ）、它们的 intents（同一 lens）以及它们的
+/// 地点（ [`StateLens::Physical`] ）来决定谁移动，并且只写 being 的
+/// 地点。囚犯从 `law.verdict` 事实中读出（ [`StateLens::Narrative`] ），并
+/// 留在原地：一份允许囚犯走开的判决就不成其为判决。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::DecideLocal,
@@ -157,12 +157,12 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// Moves beings according to their intent.
+/// 按 being 的 intent 移动它们。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MovementSystem;
 
 impl MovementSystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -175,28 +175,28 @@ impl System for MovementSystem {
     }
 
     fn run(&self, cx: &SystemContext<'_>, out: &mut ChangeSet) -> Result<(), SystemError> {
-        // Every destination below is a pure function of the state this tick, and the state
-        // cannot change while `run` is on the stack (the applier lands the change set after it
-        // returns). So each one is resolved at most once per tick instead of once per being.
-        // Resolving them inside the loop made this system O(beings x locations x beings).
-        // `busiest_location_with_room` reads only the origin location's region, so one entry
-        // per region is exact: 7 regions for the reference world, not 1000 beings.
+        // 下面每个目的地都是本 tick 状态的纯函数，而该状态
+        // 在 `run` 位于栈上期间不会变化（applier 在它返回之后才落定
+        // 变更集）。因此每一项每 tick 至多解析一次，而不是每个 being 一次。
+        // 在循环内部解析它们，会让这个系统变成 O(beings x locations x beings)。
+        // `busiest_location_with_room` 只读起点所在地的区域，因此每区域
+        // 一个条目就是精确的：参照世界 7 个区域，而不是 1000 个 being。
         let mut busiest: BTreeMap<EntityId, Option<EntityId>> = BTreeMap::new();
-        // `best_food_with_room` reads only the origin location's region, so one entry per
-        // region is exact: 7 regions for the reference world, not 1000 beings.
+        // `best_food_with_room` 只读起点所在地的区域，因此每区域
+        // 一个条目就是精确的：参照世界 7 个区域，而不是 1000 个 being。
         let mut best_food: BTreeMap<EntityId, Option<(i64, EntityId)>> = BTreeMap::new();
-        // `forage_best` reads only the origin location's region, so one entry per region is
-        // exact: 7 regions for the reference world, not 1000 beings.
+        // `forage_best` 只读起点所在地的区域，因此每区域一个条目
+        // 就是精确的：参照世界 7 个区域，而不是 1000 个 being。
         let mut forage_best: BTreeMap<EntityId, Option<(i64, EntityId)>> = BTreeMap::new();
-        // Residents per location, counted once per tick (see [`residents_by_location`]); the
-        // crowd caps below are read off it. `None` until a socializing being is met.
+        // 每个地点的居民数，每 tick 只统计一次（见 [`residents_by_location`]）；
+        // 下方的拥挤上限从中读取。在遇到第一个社交中的 being 之前为 `None`。
         let mut residents: Option<BTreeMap<EntityId, u32>> = None;
-        // Seats this tick's change set has already handed out, per destination. A being is
-        // admitted in ascending id order, so the allocation is deterministic.
+        // 本 tick 的变更集已按目的地发出的席位。being 按 id 升序
+        // 被接纳，因此分配是确定性的。
         let mut admitted: BTreeMap<EntityId, u32> = BTreeMap::new();
-        // Who went where this tick, one entry per being. Recorded at the end as events: the
-        // chronicle stays readable (one line per tick's batch) while the recording stays complete
-        // (every step names the being), which is what lets a history be rebuilt being by being.
+        // 本 tick 谁去了哪里，每个 being 一条。最后作为事件记录：
+        // 编年史保持可读（每 tick 的批次一行），而记录保持完整
+        // （每一步都点名 being），这才使得历史可以逐个 being 重建。
         let mut moves: Vec<MovedStep> = Vec::new();
 
         let imprisoned = crate::law::prison_terms(cx.state, cx.tick);
@@ -216,9 +216,9 @@ impl System for MovementSystem {
                         best_food_with_room(cx.state, counts, Some(current.region))
                     });
                     match candidate {
-                        // Foraging is local and only ever uphill: no cross-region teleport, and
-                        // no movement away from food. The seat check is repeated here because the
-                        // cached candidate was chosen before this tick admitted anyone.
+                        // 觅食是本地化的且只向上走：不跨区域瞬移，
+                        // 也不远离食物。这里重做席位检查，是因为被
+                        // 缓存的候选是在本 tick 接纳任何人之前选出的。
                         Some((stock, id))
                             if stock > current.food_stock.get()
                                 && has_a_seat(counts, &admitted, id, cx.state) =>
@@ -234,10 +234,10 @@ impl System for MovementSystem {
                     let candidate = *busiest.entry(current.region).or_insert_with(|| {
                         busiest_location_with_room(cx.state, counts, current.region)
                     });
-                    // Socialising is worth a move only for clearly more company than the being
-                    // already has. Without the gap every being chases the same crowd, the crowd
-                    // fills the destination, the next one becomes "the busiest", and the valley
-                    // empties and refills in a loop (see the module doc for the readings).
+                    // 只有明显更多的同伴才值得社交者挪动，
+                    // 超过它已有的。没有这个 gap，每个 being 都追同一群人，人群
+                    // 填满目的地，下一个又变成“最繁忙”，山谷
+                    // 便在一轮轮清空与回填中循环（读数见模块文档）。
                     let here = counts.get(&current.id).copied().unwrap_or(0);
                     match candidate {
                         Some(id) if id != current.id && clearly_busier(counts, id, here) => {
@@ -305,10 +305,10 @@ impl System for MovementSystem {
     }
 }
 
-/// Builds one movement event out of a slice of this tick's steps.
+/// 用本 tick 若干步骤构造一个移动事件。
 ///
-/// The event is filed under the busiest origin location (ties broken by entity id, never by hash
-/// order): a batch has no single being to name, and the chronicle shows the place it happened.
+/// 事件按最繁忙的起点地点归档（并列时按 entity id 打破，绝不按哈希
+/// 顺序）：一个批次没有单一 being 可点名，而编年史显示事情发生的场所。
 fn move_event(steps: &[MovedStep]) -> Result<EventDraft, SystemError> {
     let mut per_origin: BTreeMap<EntityId, u32> = BTreeMap::new();
     for step in steps {
@@ -334,18 +334,18 @@ fn move_event(steps: &[MovedStep]) -> Result<EventDraft, SystemError> {
     )
 }
 
-/// Returns the location to walk to for food, as `(stock, id)`.
+/// 返回为食物要去的地点，形式为 `(stock, id)`。
 ///
-/// `region` restricts the search to one region (`Forage`); `None` searches the whole world and
-/// prefers the mover's own region (`Move`). The choice is **food per resident**, not total
-/// stock: a valley holding a thousand grams for a crowd of sixty offers less per head than one
-/// holding a hundred grams for nobody, and ranking by totals is what let every hungry being
-/// converge on the same richest site until the map was one settlement.
+/// `region` 把搜索限制在一个区域内（`Forage`）；`None` 搜索整个世界，并
+/// 偏向移动者自己所在区域（`Move`）。选择依据是**每个居民的食量**，而不是总
+/// 存量：一个山谷有一千克却拥挤六十人，每个居民分到的不如一个
+/// 有一百克却无人的地方；按总量排序正是让每个饥饿的 being
+/// 汇聚到同一个最富饶地点、直到地图只剩一个定居点的原因。
 ///
-/// A location with no food, and a location already at its carrying capacity, is not a
-/// destination — the same ceiling the birth rule and the crowd rule use
-/// ([`capacity_for`]). A world of full valleys yields `None`, and its beings stay where they
-/// are rather than walking somewhere they cannot be fed.
+/// 没有食物的地点，以及已达承载上限的地点，都不是
+/// 目的地——与出生规则和拥挤规则所遵循的是同一个天花板
+/// （[`capacity_for`]）。一个满山谷的世界返回 `None`，它的 beings 留在原地
+/// 而不是走向一个无法喂养它们的地方。
 fn best_food_with_room(
     state: &WorldState,
     residents: &BTreeMap<EntityId, u32>,
@@ -374,10 +374,10 @@ fn best_food_with_room(
     best.or(fallback).map(|(stock, id, _)| (stock, id))
 }
 
-/// Whether `candidate` feeds more per resident than `current`.
+/// `candidate` 是否比 `current` 每个居民能提供更多食物。
 ///
-/// Cross-multiplied so no division rounds: `stock_a / (res_a + 1) > stock_b / (res_b + 1)`.
-/// Ties go to the lower [`EntityId`], which makes the choice deterministic.
+/// 用交叉相乘以避免除法舍入：`stock_a / (res_a + 1) > stock_b / (res_b + 1)`。
+/// 并列时归较小的 [`EntityId`]，这使选择具有确定性。
 fn richer_per_resident(
     candidate: (i64, EntityId, u32),
     current: Option<(i64, EntityId, u32)>,
@@ -393,7 +393,7 @@ fn richer_per_resident(
     candidate.1 < best_id
 }
 
-/// Whether `location` still has a free seat, counting this tick's admissions.
+/// `location` 是否仍有一个空席位，计入本 tick 的接纳。
 fn has_a_seat(
     residents: &BTreeMap<EntityId, u32>,
     admitted: &BTreeMap<EntityId, u32>,
@@ -408,22 +408,22 @@ fn has_a_seat(
     taken < capacity_for(record.food_capacity)
 }
 
-/// Whether a crowd of `destination` is worth walking to from a place holding `here` beings.
+/// 从容纳 `here` 个 being 的地方走向 `destination` 的人群，是否值得。
 ///
-/// A destination whose crowd the mover is only about to enlarge is not "clearly busier" —
-/// otherwise a pair of neighbouring villages of equal size take turns attracting each other
-/// forever. The gap is absolute rather than a ratio because the census world's regions hold
-/// dozens to hundreds of beings: a two-times rule is unreachable there and closes the walking
-/// channel completely, which is the channel JOB-0023's breeding gate depends on.
+/// 一个移动者只是即将加入、从而使其变大的目的地，不算“明显更繁忙”——
+/// 否则相邻且规模相同的两个村庄会永远轮流互相吸引。
+/// gap 取绝对值而非比例，是因为普查世界每个区域容纳
+/// 几十到几百个 being：在那里 2 倍规则无法达到，会完全关闭行走
+/// 通道，而那是 JOB-0023 的生育门所依赖的通道。
 fn clearly_busier(residents: &BTreeMap<EntityId, u32>, destination: EntityId, here: u32) -> bool {
     let there = residents.get(&destination).copied().unwrap_or(0);
     there >= here.saturating_add(SOCIALIZE_CROWD_GAP)
 }
 
-/// Counts the living beings standing in each location.
+/// 统计每个地点站着的活着的 being。
 ///
-/// The batch form of [`crate::society::population_at`], with the same definition of resident
-/// (alive, and located there): one pass for the tick instead of one pass per being.
+/// [`crate::society::population_at`] 的批量形式，居民定义相同
+/// （活着，且位于那里）：每 tick 一趟遍历，而不是每个 being 一趟。
 fn residents_by_location(state: &WorldState) -> BTreeMap<EntityId, u32> {
     let mut counts: BTreeMap<EntityId, u32> = BTreeMap::new();
     for being in state.society.beings.values() {
@@ -436,17 +436,17 @@ fn residents_by_location(state: &WorldState) -> BTreeMap<EntityId, u32> {
     counts
 }
 
-/// Returns the busiest location of `region` that is still below its carrying capacity, ties
-/// broken by ascending [`EntityId`].
+/// 返回 `region` 中仍低于其承载上限的最繁忙地点，并列时
+/// 按 [`EntityId`] 升序打破。
 ///
-/// A location with nobody in it is not a social destination, and a location at or over its
-/// capacity is full: `food_capacity / 16 g` residents is the same ceiling the birth rule obeys
-/// (see [`crate::systems::population_system::capacity_for`]), so the crowd and the births agree
-/// on how many people a valley holds. An empty world, or a world of full valleys, yields `None`.
+/// 无人所在的地点不是社交目的地，而达到或超过承载上限的地点
+/// 已满：`food_capacity / 16 g` 名居民，是出生规则所遵循的同一个天花板
+/// （见 [`crate::systems::population_system::capacity_for`]），因此人群与出生在
+/// 一个山谷容纳多少人的问题上保持一致。空的世界，或满是满山谷的世界，返回 `None`。
 ///
-/// The search is confined to one region on purpose. Socialising is company nearby; the world-wide
-/// search is what made every `Belong` being on the planet converge on whichever valley happened
-/// to hold the biggest crowd that tick, and then scatter when it filled.
+/// 搜索刻意限定在一个区域内。社交是附近的陪伴；全世界
+/// 搜索正是让星球上每个 `Belong` being 都汇聚到那个 tick 恰好
+/// 人群最大的山谷，然后在其填满时四散的原因。
 fn busiest_location_with_room(
     state: &WorldState,
     residents: &BTreeMap<EntityId, u32>,
@@ -481,13 +481,19 @@ mod tests {
         EntityId::from_parts(kind, counter).expect("test entity id")
     }
 
+    /// 夹具容量换算：旧口径 `100`（两天产量、8 公斤一人）在 R10 的年产量口径下是多少。
+    ///
+    /// `100 / 8 = 12` 个座位，新口径要给出同样的 12 个座位就需要 `12 × 73 = 876`。
+    /// 场景（几个座位、谁能走进去）因此与重标前逐条相同，改的只是容量的写法。
+    const ANNUAL_CAPACITY: i64 = 876;
+
     fn location(region: EntityId, counter: u128, stock: i64) -> Location {
         Location {
             id: id(EntityKind::Location, counter),
             region,
             name: format!("L{counter}"),
             food_stock: Grams::new(stock),
-            food_capacity: Grams::new(100),
+            food_capacity: Grams::new(ANNUAL_CAPACITY),
             regen_per_tick: Grams::ZERO,
         }
     }
@@ -514,12 +520,14 @@ mod tests {
             })
             .collect();
         state.physical = Physical {
+            celestial: Default::default(),
             primary_planet: None,
             regions,
             locations: locations
                 .into_iter()
                 .map(|location| (location.id, location))
                 .collect(),
+            cities: std::collections::BTreeMap::new(),
         };
         let being = id(EntityKind::Being, 1);
         state.society.beings.insert(
@@ -533,12 +541,12 @@ mod tests {
                 alive: true,
             },
         );
-        // The legacy hunger rule is what `Move` means; the intent is an explicit input now.
+        // 遗留的饥饿规则就是 `Move` 的含义；如今 intent 是显式输入。
         state.society.intents.insert(being, BeingIntent::Move);
         state
     }
 
-    /// Overrides the only being's intent.
+    /// 覆盖那个唯一 being 的 intent。
     fn with_intent(mut state: WorldState, intent: BeingIntent) -> WorldState {
         state
             .society
@@ -547,10 +555,10 @@ mod tests {
         state
     }
 
-    /// The relocations in a change set.
+    /// 变更集里的迁移。
     ///
-    /// The aggregate movement event is not a relocation, so tests that count "who moved" filter
-    /// through here rather than counting every mutation.
+    /// 聚合移动事件不是一次迁移，因此统计“谁移动了”的测试
+    /// 经由这里过滤，而不是数遍每个 mutation。
     fn relocations(changes: &ChangeSet) -> Vec<&Mutation> {
         changes
             .as_slice()
@@ -622,7 +630,8 @@ mod tests {
         let region = id(EntityKind::Region, 1);
         let here = location(region, 2, 0);
         let mut target = location(region, 3, 10);
-        target.food_capacity = Grams::new(2_000);
+        // 2,000 口径的 250 个座位 → 年产量口径的 18,250。
+        target.food_capacity = Grams::new(18_250);
         let here_id = here.id;
         let target_id = target.id;
         let mut state = state(5_000, here.id, vec![here, target]);
@@ -681,9 +690,9 @@ mod tests {
             read_movement_payload(&payload).expect("round trip"),
             vec![step]
         );
-        // A payload that is not ours is rejected, not misread.
+        // 不属于我们的 payload 会被拒绝，而不是被误读。
         assert!(read_movement_payload(&Payload::new(vec![1, 2, 3])).is_none());
-        // The older flow-aggregate layout (36 bytes a flow) must not be read as steps.
+        // 更早的流聚合布局（每流 36 字节）绝不能被读作步骤。
         let mut older = vec![1_u8, 0, 0, 0];
         older.extend_from_slice(&[7_u8; 36]);
         assert!(read_movement_payload(&Payload::new(older)).is_none());
@@ -740,7 +749,7 @@ mod tests {
         let region = id(EntityKind::Region, 1);
         let here = location(region, 2, 100);
         let richer = location(region, 7, 500);
-        // A fed being foraging still seeks the richest spot: the intent, not hunger, decides.
+        // 已吃饱的 being 在觅食时仍会寻找最富饶之处：决定者是 intent，不是饥饿。
         let state = with_intent(state(0, here.id, vec![here, richer]), BeingIntent::Forage);
         let mut changes = ChangeSet::new();
         MovementSystem::new()
@@ -774,7 +783,7 @@ mod tests {
             state(0, here.id, vec![here, busy.clone()]),
             BeingIntent::Socialize,
         );
-        // Two more beings wait in `busy`, which makes it the social destination.
+        // `busy` 里还等着两个 being，这使它成为社交目的地。
         for counter in 2..=3 {
             let other = id(EntityKind::Being, counter);
             state.society.beings.insert(
@@ -794,7 +803,7 @@ mod tests {
         MovementSystem::new()
             .run(&context(&state), &mut changes)
             .expect("movement run");
-        // Exactly one being moves: the two already in `busy` are idle, so they do not move.
+        // 恰好一个 being 移动：`busy` 里已有的两个处于 idle，因此不动。
         let moves = relocations(&changes);
         assert_eq!(moves.len(), 1);
         let Mutation::SetBeingLocation {
@@ -810,9 +819,9 @@ mod tests {
 
     #[test]
     fn a_foraging_being_does_not_cross_into_another_region() {
-        // Foraging is local: a being eats what its own region grows. The old rule teleported
-        // every foraging being to the single richest location of the whole world, which is how
-        // one valley came to hold 99.96% of the population.
+        // 觅食是本地化的：being 吃的是它自己区域长出的东西。旧规则把
+        // 每个觅食的 being 瞬移到全世界唯一最富饶的地点，结果
+        // 一个山谷容纳了 99.96% 的人口。
         let here_region = id(EntityKind::Region, 1);
         let there_region = id(EntityKind::Region, 2);
         let here = location(here_region, 2, 100);
@@ -833,8 +842,8 @@ mod tests {
 
     #[test]
     fn a_foraging_being_stays_when_its_region_has_nothing_richer() {
-        // The being already stands in the richest pasture of its region: there is nowhere
-        // uphill to walk, so it stays and eats here.
+        // 该 being 已经站在本区域最富饶的牧场上：没有
+        // 更高的地方可走，因此它留下并在此进食。
         let region = id(EntityKind::Region, 1);
         let here = location(region, 2, 500);
         let poorer = location(region, 7, 100);
@@ -852,8 +861,8 @@ mod tests {
     #[test]
     fn a_socializing_being_does_not_join_a_full_location() {
         // `busy` holds exactly its carrying capacity (100 g / 16 g = 6 residents), so it is
-        // full: a crowd must not pile onto it. The old rule sent everyone to the busiest
-        // location whatever its capacity, which is the positive feedback that emptied the map.
+        // 满了：人群绝不能往上堆。旧规则把所有人送往最繁忙的
+        // 地点，不管其承载上限，正是那份正反馈掏空了地图。
         let region = id(EntityKind::Region, 1);
         let here = location(region, 2, 0);
         let busy = location(region, 4, 0);
@@ -887,7 +896,7 @@ mod tests {
         );
     }
 
-    /// Puts `count` idle beings into `place`, with ids starting at `first`.
+    /// 把 `count` 个 idle being 放进 `place`，id 从 `first` 开始。
     fn fill(state: &mut WorldState, place: EntityId, first: u128, count: u128) {
         for counter in first..first + count {
             let other = id(EntityKind::Being, counter);
@@ -908,9 +917,9 @@ mod tests {
 
     #[test]
     fn a_socialising_being_stays_in_its_own_region() {
-        // Socialising is company nearby. A crowd on another continent is not a reason to cross
-        // an ocean: the world-wide search sent every `Belong` being to whichever valley held the
-        // biggest crowd that tick (68% of the reference world's relocations crossed a region).
+        // 社交是附近的陪伴。另一个洲的人群不是横渡
+        // 大洋的理由：全世界搜索把每个 `Belong` being 送往那个 tick 人群最大的
+        // 山谷（参照世界 68% 的迁移跨越了区域）。
         let here_region = id(EntityKind::Region, 1);
         let there_region = id(EntityKind::Region, 2);
         let here = location(here_region, 2, 0);
@@ -932,8 +941,8 @@ mod tests {
 
     #[test]
     fn a_socialising_being_does_not_chase_a_crowd_no_bigger_than_its_own() {
-        // Four here, four there is a tie, and a tie is exactly the coin flip that flips back
-        // next tick: two equally sized villages would take turns emptying into each other.
+        // 这边四个、那边四个是平局，而平局正是一枚下一 tick 就翻回去的
+        // 硬币：两个同样大小的村庄会轮流往对方那里倾泻。
         let region = id(EntityKind::Region, 1);
         let here = location(region, 2, 0);
         let there = location(region, 7, 0);
@@ -941,7 +950,7 @@ mod tests {
             state(0, here.id, vec![here.clone(), there.clone()]),
             BeingIntent::Socialize,
         );
-        // The mover plus three others make four here; four more stand there.
+        // 移动者加另外三个，这边是四个；那边还站四个。
         fill(&mut state, here.id, 2, 3);
         fill(&mut state, there.id, 10, 4);
         let mut changes = ChangeSet::new();
@@ -956,14 +965,15 @@ mod tests {
 
     #[test]
     fn a_socialising_being_walks_to_a_strictly_busier_crowd() {
-        // The gap is one being, so the boundary is "one more" and not "twice as many": the
-        // census world's regions hold dozens to hundreds of beings per site, where a ratio
-        // never fires and the walking channel JOB-0023 depends on goes dead. Four here against
-        // five there is the smallest crowd that counts, so the being walks.
+        // gap 是差一个 being，所以边界是“多一个”而不是“多一倍”：
+        // 普查世界每处地点容纳几十到几百个 being，那里比例
+        // 永不触发，JOB-0023 依赖的行走通道会死掉。这边四个对
+        // 那边五个，是最小的值得算的人群，于是该 being 走了。
         let region = id(EntityKind::Region, 1);
         let here = location(region, 2, 0);
         let mut there = location(region, 7, 0);
-        there.food_capacity = Grams::new(1_000);
+        // 1,000 口径的 125 个座位 → 年产量口径的 9,125。
+        there.food_capacity = Grams::new(9_125);
         let mut state = with_intent(
             state(0, here.id, vec![here.clone(), there.clone()]),
             BeingIntent::Socialize,
@@ -987,22 +997,22 @@ mod tests {
 
     #[test]
     fn a_crowd_cannot_overfill_a_location_in_one_tick() {
-        // Thirty socializers, six seats: only the seats left are handed out, in being-id order,
-        // so a single tick cannot put more beings into a valley than its capacity holds.
+        // 三十个社交者、六个席位：只发放剩余席位，按 being id 顺序，
+        // 因此单个 tick 不能把超过承载上限的 being 塞进山谷。
         //
-        // Each socializer stands alone in its own hamlet, which is what the crowd rule now
-        // requires: a being in a village of thirty has no reason to walk to a village of two.
+        // 每个社交者独居在自己的小村，这正是如今拥挤规则
+        // 要求的：一个身处三十人村庄的 being 没有理由走向两人的村庄。
         let region = id(EntityKind::Region, 1);
         let home = location(region, 2, 0);
         let busy = location(region, 4, 0);
         let seats = usize::try_from(capacity_for(busy.food_capacity)).expect("seat count");
         let mut locations = vec![home.clone(), busy.clone()];
         for counter in 4..=30_u128 {
-            // One hamlet per socializer, so each one's own crowd is a single being.
+            // 每个社交者一个小村，因此各自的人群都只有一个人。
             locations.push(location(region, 100 + counter, 0));
         }
         let mut state = with_intent(state(0, home.id, locations), BeingIntent::Socialize);
-        // Two residents already stand in `busy`, so `seats - 2` may still be admitted.
+        // `busy` 里已站着两个居民，因此 `seats - 2` 个仍可被接纳。
         for counter in 2..=3 {
             let other = id(EntityKind::Being, counter);
             state.society.beings.insert(
@@ -1018,7 +1028,7 @@ mod tests {
             );
             state.society.intents.insert(other, BeingIntent::Idle);
         }
-        // The mover starts alone too, in `home`; the rest of the crowd each gets a hamlet.
+        // 移动者起初也独居在 `home`；其余人群各自得到一个小村。
         for counter in 4..=30_u128 {
             let other = id(EntityKind::Being, counter);
             let spot = id(EntityKind::Location, 100 + counter);
@@ -1052,7 +1062,7 @@ mod tests {
 
     #[test]
     fn a_socializing_being_prefers_the_busiest_location_that_still_has_room() {
-        // `full` is busier than `roomy` but has no seats left, so the crowd goes to `roomy`.
+        // `full` 比 `roomy` 更繁忙，但已无剩余席位，因此人群去 `roomy`。
         let region = id(EntityKind::Region, 1);
         let here = location(region, 2, 0);
         let full = location(region, 4, 0);
@@ -1062,8 +1072,8 @@ mod tests {
             state(0, here.id, vec![here.clone(), full.clone(), roomy.clone()]),
             BeingIntent::Socialize,
         );
-        // `roomy` must hold somebody to be a social destination at all, and it must be busier
-        // than the mover's own location to attract the crowd: two residents do both.
+        // `roomy` 必须有人才能成为社交目的地，且必须比
+        // 移动者自己的地点更繁忙才能吸引人群：两个居民同时满足这两点。
         for counter in 100..=101 {
             let somebody = id(EntityKind::Being, counter);
             state.society.beings.insert(

@@ -1,8 +1,8 @@
 /**
- * Stage layer: the ambience currently in force and the anchors that fire — the
- * "what is the world doing today" view. All numbers are windowed: a fact can be
- * older than the window and still counted in coverage, so a shorter table here
- * is not evidence of a shorter history.
+ * 舞台层：当前生效的氛围，以及正在触发的锚点——这是
+ * “世界今天在做什么”视图。所有数字都是窗口内的：一条事实可以
+ * 比窗口更老，却仍计入覆盖，所以这里表格更短
+ * 并不说明历史更短。
  *
  * Presentational only; absent fields print 未测量 and ids stay compact.
  */

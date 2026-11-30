@@ -1,8 +1,8 @@
 //! L2 (geology) and L3 (climate): determinism, physical bounds, the feedback
-//! thresholds and zone reachability.
+//! 阈值与 zone 可达性。
 //!
-//! [`world_gen::pipeline::generate`] cannot be used yet — it still stops at the L4
-//! placeholder — so every test here drives [`geology::build`] and [`climate::build`]
+//! 暂时还不能使用 [`world_gen::pipeline::generate`]——它仍停在 L4
+//! 占位实现处——因此这里的每个测试都直接驱动 [`geology::build`] 与 [`climate::build`]
 //! directly with L0/L1 from `MetaPhysics::build` and `CelestialSystem::build`.
 
 mod common;
@@ -19,7 +19,7 @@ use world_gen::{Archetype, Fixed, ResolvedContent};
 
 /// Lowest and highest temperature the generator may emit, in °C (contract range).
 const TEMPERATURE_RANGE_C: (f64, f64) = (-100.0, 100.0);
-/// Lowest and highest precipitation the generator may emit, in mm per year.
+/// 生成器可能输出的最低与最高降水，单位为毫米每年。
 const PRECIPITATION_RANGE_MM: (f64, f64) = (0.0, 20_000.0);
 
 /// Runs L0 → L3 for one `(archetype, seed)` pair and keeps the L1 planet mean.
@@ -45,7 +45,7 @@ fn build_l2_l3(archetype: Archetype, raw_seed: u64) -> (Geology, Climate) {
     (geology, climate)
 }
 
-/// Overrides the recipe's tectonic activity and rebuilds L0 → L2.
+/// 覆盖 recipe 的构造活动强度并重建 L0 → L2。
 fn geology_with_tectonic_activity(archetype: Archetype, raw_seed: u64, activity: f64) -> Geology {
     let mut resolved = recipe(archetype, raw_seed);
     resolved.tectonic_activity = activity;
@@ -54,11 +54,11 @@ fn geology_with_tectonic_activity(archetype: Archetype, raw_seed: u64, activity:
     geology::build(&resolved, &meta, &celestial).expect("L2")
 }
 
-/// Asserts every quantised quantity of a climate is finite and inside the contract
+/// 断言气候的每个量化量都是有限的，并落在契约规定的
 /// ranges, then returns `(min_temperature, max_temperature, min_precip, max_precip)`.
 fn assert_climate_in_bounds(climate: &Climate) -> (f64, f64, f64, f64) {
-    // A primary planet always carries at least one zone, there can never be
-    // more zones than the closed set of climate kinds, and no kind is repeated.
+    // 主行星总是至少带一个 zone，zone 的数量永远不可能
+    // 多于 climate kinds 的封闭集合，且没有任何 kind 重复。
     assert!(
         !climate.zones.is_empty(),
         "L3 must emit at least one zone for the primary planet"
@@ -132,9 +132,9 @@ fn assert_climate_in_bounds(climate: &Climate) -> (f64, f64, f64, f64) {
     (min_t, max_t, min_p, max_p)
 }
 
-/// The `climate_codes` of the embedded content pack, as plain snake_case strings.
+/// 内嵌内容包的 `climate_codes`，以纯 snake_case 字符串表示。
 ///
-/// `ClimateCode` carries no `as_str`, so it is stringified through its serde name —
+/// `ClimateCode` 没有 `as_str`，因此通过它的 serde 名称转成字符串——
 /// which is exactly the id `assets/content/rules/biosphere.json` lists.
 fn content_climate_codes() -> Vec<String> {
     let pack = ContentPack::embedded().expect("embedded content pack");
@@ -167,8 +167,8 @@ fn geology_and_climate_encode_identically_across_independent_calls() {
             let first_climate_bytes = encode(&first_climate);
             let second_climate_bytes = encode(&second_climate);
 
-            // Non-empty is not enough: the bytes must decode back to the value
-            // that was encoded, which no constant or truncated blob can do.
+            // 非空还不够：这些字节必须解码回
+            // 当初编码的那个值，任何常量或被截断的数据块都做不到。
             assert_eq!(
                 &decode::<Geology>(&first_geology_bytes),
                 &first_geology,
@@ -196,8 +196,8 @@ fn geology_and_climate_encode_identically_across_independent_calls() {
         }
     }
 
-    // Anti-vacuity: the encoding must actually depend on the seed, otherwise the
-    // comparison above would pass on a constant output.
+    // 反空洞：编码必须真正依赖种子，否则上面的
+    // 比较在常量输出上也会通过。
     let (low_geology, low_climate) = build_l2_l3(Archetype::RealisticEarth, 1);
     let (high_geology, high_climate) = build_l2_l3(Archetype::RealisticEarth, 2);
     assert_ne!(
@@ -236,7 +236,7 @@ fn two_hundred_distinct_seeds_stay_inside_the_physical_bounds() {
             );
         }
 
-        // Volcanism and seismicity are shares of the same tectonic budget.
+        // 火山活动与地震活动是同一构造预算的份额。
         assert!(
             geology.volcanism_index().to_f64() <= geology.tectonic_activity.to_f64(),
             "{} seed {raw_seed}: volcanism exceeds the tectonic budget",
@@ -266,8 +266,8 @@ fn two_hundred_distinct_seeds_stay_inside_the_physical_bounds() {
 #[test]
 fn jungle_world_is_a_tropical_rainforest() {
     // The archetype's own bias (aridity 0.15, forest 0.75, ice 0, base 26 °C) is far
-    // enough from the thresholds that every seed in the sweep qualifies, even when
-    // L1 hands back a cool primary planet.
+    // 与阈值相差足够远，使扫描中的每个种子都合格，即使
+    // L1 交回一颗寒冷的类主行星。
     for raw_seed in 1..=40_u64 {
         let (_, climate) = build_l2_l3(Archetype::JungleWorld, raw_seed);
         let zone = climate.is_tropical_rainforest().unwrap_or_else(|| {
@@ -309,10 +309,10 @@ fn ice_world_is_never_a_tropical_rainforest() {
 
 #[test]
 fn earth_like_worlds_are_a_tropical_rainforest() {
-    // `RealisticEarth` is a template, not a guarantee: L1's `habitable` planet test
-    // accepts anything in -20..50 °C, so some seeds hand L3 a frozen planet and a
+    // `RealisticEarth` 只是模板，不是保证：L1 的 `habitable` 行星检查
+    // 接受 -20..50 °C 之间的任何值，因此有些种子交给 L3 一颗冰封行星和一条
     // frozen Earth correctly has no rainforest. The invariant is therefore: *whenever*
-    // the primary planet is temperate, the equator is a rainforest.
+    // 主行星温和时，赤道是雨林。
     let mut temperate_seeds = 0;
 
     for raw_seed in 1..=200_u64 {
@@ -322,8 +322,8 @@ fn earth_like_worlds_are_a_tropical_rainforest() {
         }
         temperate_seeds += 1;
         // `is_tropical_rainforest` already demands the kind and >2000 mm, so the
-        // only new information is the zone's own temperature: a rainforest belt
-        // must clear the 18 °C tropical floor the classifier uses.
+        // 唯一的新信息是 zone 自己的温度：雨林带
+        // 必须越过分类器使用的 18 °C 热带下限。
         let rainforest = climate.is_tropical_rainforest().unwrap_or_else(|| {
             panic!(
                 "realistic_earth seed {raw_seed} has a {planet_mean_c:.1} °C planet but no \
@@ -346,8 +346,8 @@ fn earth_like_worlds_are_a_tropical_rainforest() {
         );
     }
 
-    // Non-vacuity: 111 of the 200 seeds land in the band today, so the loop above is
-    // not silently skipping everything.
+    // 非空洞：200 个种子中今天有 111 个落在该区间，因此上面的循环
+    // 并不是在静默跳过一切。
     assert!(
         temperate_seeds >= 100,
         "only {temperate_seeds} of 200 realistic_earth seeds had a temperate primary planet"
@@ -356,9 +356,9 @@ fn earth_like_worlds_are_a_tropical_rainforest() {
 
 #[test]
 fn volcanism_tracks_the_requested_tectonic_activity() {
-    // `pipeline::derive_cross_layer_feedback` pushes the L2 → L3 edge exactly when
+    // `pipeline::derive_cross_layer_feedback` 恰在此时推出 L2 → L3 的边，
     // `geology.volcanism_index() > Fixed::from_milli(600)`, so both sides of that
-    // strict threshold must be genuinely reachable from the recipe.
+    // 严格阈值必须真的能从 recipe 达到。
     let threshold = Fixed::from_milli(600);
 
     for raw_seed in 1..=20_u64 {
@@ -381,7 +381,7 @@ fn volcanism_tracks_the_requested_tectonic_activity() {
         );
     }
 
-    // The clamp is honoured, not merely applied to the intermediate values.
+    // 钳制被遵守，而不只是施加到中间值上。
     let saturated = geology_with_tectonic_activity(Archetype::RealisticEarth, 3, 1.0);
     assert!(saturated.volcanism_index().to_f64() <= 1.0);
     assert!(saturated.tectonic_activity.to_f64() <= 1.0);
@@ -419,14 +419,14 @@ fn every_emitted_zone_is_a_content_climate_code() {
 
 #[test]
 fn all_fifteen_zones_are_reachable() {
-    // Every `ClimateKind` is reachable across 11 archetypes × 20 seeds. What each one
+    // 在 11 种 archetype × 20 个种子中，每个 `ClimateKind` 都可达。每个值对应的
     // needs, in the ladder's order (`crates/world-gen/src/layers/climate.rs`,
     // `Cell::classify`):
     //
     // - `ice_cap`            any band whose summer stays at or below `0 + 6 * ice_cover`
-    //                        °C — every ice world, plus both poles of a temperate one.
+    //                        °C——每颗冰封世界，加上温和世界的两个极点。
     // - `tundra`             summer above the ice line but at or below `10 + 6 * ice`
-    //                        °C: the band just equatorward of the cap.
+    //                        °C：紧靠该上限向赤道一侧的带。
     // - `subarctic`          |lat| >= 55° with a mild summer (<= 15 °C) and an annual
     //                        mean <= `6 + 8 * ice`: the short growing season in between.
     // - `highland`           a highland cell (only created when L1's
@@ -434,13 +434,13 @@ fn all_fifteen_zones_are_reachable() {
     //                        <= 10 °C — e.g. a tropical summit.
     // - `desert_hot`         < 250 mm with a mean >= 18 °C: the subtropical dry belt.
     // - `desert_cold`        < 250 mm with a mean < 18 °C: a rain-shadow basin.
-    // - `steppe`             250..500 mm on a hot or coastal cell.
-    // - `continental_dry`    250..500 mm on a temperate interior cell.
+    // - `steppe`             炎热或沿海格子上 250..500 mm。
+    // - `continental_dry`    温和内陆格子上 250..500 mm。
     // - `tropical_rainforest`>= 18 °C and >= 1500 mm at the ITCZ: from a high
     //                        `forest_cover_bp` / low `aridity_bp` archetype.
     // - `tropical_monsoon`   >= 18 °C with 800..1500 mm: the same belt, less rain.
     // - `tropical_savanna`   >= 18 °C with 500..800 mm: the dry edge of the tropics.
-    // - `mediterranean`      30..45°, coastal, 500..900 mm: the subtropical west coast.
+    // - `mediterranean`      30..45°、沿海、500..900 mm：亚热带西海岸。
     // - `humid_subtropical`  20..40° with >= 600 mm and a mean below 18 °C.
     // - `oceanic`            35..62° with >= 600 mm: the temperate maritime belt.
     // - `continental_humid`  an interior cell with >= 400 mm and a cold enough mean.

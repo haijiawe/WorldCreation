@@ -1,8 +1,8 @@
 //! Batch-2 acceptance tests for `agent-runtime::plan` (contract `JOB-0011` §8.5 proofs 1-4).
 //!
 //! The point of this module is that a *plan* is not a privilege: `accept_plan` only inspects a
-//! plan against the registry, and every plan step still has to travel the first batch's dispatch
-//! chain. These tests pin that from both sides.
+//! 对注册表做 plan，而每个 plan 步骤仍须走第一批的调度
+//! 链。这些测试从两侧钉住这一点。
 
 mod common;
 
@@ -16,8 +16,8 @@ use agent_runtime::{
 };
 use serde_json::Value;
 
-/// A schema shaped like the first batch's: the registry validates it at registration, so it must
-/// be a real object schema with one string property.
+/// 一个形状像第一批的 schema：注册表在注册时校验它，因此它必须
+/// 是带一个字符串属性的真实对象 schema。
 const COUNTED_SCHEMA: &str = r#"{
     "type": "object",
     "properties": {
@@ -27,7 +27,7 @@ const COUNTED_SCHEMA: &str = r#"{
     "additionalProperties": false
 }"#;
 
-/// A registered tool that only counts calls, so "zero tool calls" is measurable instead of assumed.
+/// 一个只统计调用次数的已注册工具，因此“零次工具调用”是可测的而非假定的。
 static COUNTED_SPEC: ToolSpec = ToolSpec {
     name: "counted",
     description: "Count how many times the runtime actually calls it",
@@ -70,7 +70,7 @@ fn echo_plan() -> Plan {
 }
 
 /// Proof 1: a plan that names an unregistered tool is refused at *acceptance* time, and no tool —
-/// not even the registered ones listed before the stranger — is called.
+/// 连在陌生人之前列出的已注册工具都不会被调用。
 #[test]
 fn an_unknown_tool_is_refused_when_the_plan_is_accepted_and_no_tool_is_called() {
     let (registry, calls) = registry_with_counter();
@@ -98,7 +98,7 @@ fn an_unknown_tool_is_refused_when_the_plan_is_accepted_and_no_tool_is_called() 
     );
 }
 
-/// Proof 2, both sides: exactly [`MAX_PLAN_STEPS`] is accepted, one more is refused.
+/// 证明 2，两侧：恰好 [`MAX_PLAN_STEPS`] 被接受，多一个被拒绝。
 #[test]
 fn a_plan_at_the_step_limit_is_accepted() {
     let tools = common::registry();
@@ -116,7 +116,7 @@ fn a_plan_at_the_step_limit_is_accepted() {
     assert_eq!(accepted.steps.len(), MAX_PLAN_STEPS);
 }
 
-/// Proof 2, the other side.
+/// 证明 2，另一侧。
 #[test]
 fn a_plan_one_step_over_the_limit_is_refused() {
     let tools = common::registry();
@@ -139,7 +139,7 @@ fn a_plan_one_step_over_the_limit_is_refused() {
     );
 }
 
-/// Proof 3: a plan that does nothing is a refusal, not a success.
+/// 证明 3：什么都不做的 plan 是拒绝，不是成功。
 #[test]
 fn an_empty_plan_is_refused() {
     let tools = common::registry();
@@ -156,8 +156,8 @@ fn an_empty_plan_is_refused() {
     assert_eq!(error, PlanError::Empty);
 }
 
-/// The size limit is inclusive at the boundary and exclusive above it. Acceptance never parses
-/// JSON, so the oversized payload does not need to be valid JSON to be measured.
+/// 大小限制在边界上取闭、在其上取开。接受过程从不解析
+/// JSON，因此超大 payload 不必是合法 JSON 也能被度量。
 #[test]
 fn an_oversized_step_input_is_refused_at_the_boundary() {
     let tools = common::registry();
@@ -218,9 +218,9 @@ fn the_first_unknown_tool_in_step_order_is_reported() {
     );
 }
 
-/// The documented check order: unknown tool before oversized input, mirroring dispatch gates 2
+/// 文档化的检查顺序：未知工具先于超大输入，与调度闸门 2 一致
 /// and 3 (contract §4.5). A plan whose second step is a stranger is refused for the stranger even
-/// when its first step is oversized.
+/// 当其第一步超大时。
 #[test]
 fn an_unknown_tool_is_reported_before_an_oversized_input() {
     let tools = common::registry();
@@ -247,7 +247,7 @@ fn an_unknown_tool_is_reported_before_an_oversized_input() {
 }
 
 /// The placeholder reports that it *declined*, which is a different fact from "the plan was
-/// empty". This is the §8.8 requirement: never silently return an empty plan.
+/// 为空”。这就是 §8.8 的要求：绝不静默返回空 plan。
 #[test]
 fn the_placeholder_planner_reports_placeholder_and_never_an_empty_plan() {
     let tools = common::registry();
@@ -270,7 +270,7 @@ fn the_placeholder_planner_reports_placeholder_and_never_an_empty_plan() {
     );
 }
 
-/// A planner that returns a fixed plan, standing in for the model-backed planner in `app-api`.
+/// 一个返回固定 plan 的规划器，代替 `app-api` 中由模型驱动的规划器。
 struct ScriptedPlanner {
     plan: Plan,
 }
@@ -282,7 +282,7 @@ impl Planner for ScriptedPlanner {
 }
 
 /// Proof 4, first half: planning is a pure decision about *text*. It cannot touch the ACL, the
-/// budget, the approvals or the trace, because it never receives them — and this test pins that
+/// 预算、审批或 trace，因为它从不接收它们——本测试正是钉住这一点。
 /// the runtime's authority is field-identical on both sides of `plan()` + `accept_plan()`.
 #[test]
 fn planning_leaves_the_acl_budget_and_approval_untouched() {
@@ -296,7 +296,7 @@ fn planning_leaves_the_acl_budget_and_approval_untouched() {
         .grant_approval(&id, grant, common::tick(10))
         .expect("the approval is granted");
 
-    // Snapshot authority and audit state before any planning happens.
+    // 在任何规划发生之前快照权威与审计状态。
     let acl_before = runtime.acl().clone();
     let allowed_before: Vec<&str> = runtime.acl().allowed_tools().collect();
     let world_writes_before = runtime.acl().allows_world_writes();
@@ -326,7 +326,7 @@ fn planning_leaves_the_acl_budget_and_approval_untouched() {
     let plan = planner.plan(&request).expect("the scripted planner plans");
     let accepted = accept_plan(plan, runtime.tools()).expect("the plan is accepted");
 
-    // ACL: whole value and each field.
+    // ACL：整体值与每个字段。
     assert_eq!(runtime.acl(), &acl_before, "the ACL must be unchanged");
     assert_eq!(
         runtime.acl().allowed_tools().collect::<Vec<_>>(),
@@ -340,14 +340,14 @@ fn planning_leaves_the_acl_budget_and_approval_untouched() {
     );
     assert_eq!(runtime.acl().len(), acl_before.len());
 
-    // Budget: limits and every counter.
+    // 预算：限额与每个计数器。
     assert_eq!(*runtime.budget_limits(), limits_before);
     let budget_after = *runtime.budget(&id).expect("the session still has a budget");
     assert_eq!(budget_after, budget_before, "the budget must be unchanged");
     assert_eq!(budget_after.calls_remaining(), calls_before);
     assert_eq!(budget_after.writes_remaining(), writes_before);
 
-    // Approval: still the same grant, still live, still registered.
+    // 审批：仍是同一份授予，仍然有效，仍然注册。
     assert_eq!(grant.fingerprint(), fingerprint_before);
     assert_eq!(
         runtime.is_approval_registered(&id, &grant),
@@ -362,7 +362,7 @@ fn planning_leaves_the_acl_budget_and_approval_untouched() {
     assert!(!grant.is_expired_at(common::tick(10)));
     assert!(grant.covers(common::tick(10)));
 
-    // Audit: planning writes no trace event, opens no session, appends no message.
+    // 审计：规划不写 trace 事件、不开 session、不追加消息。
     assert_eq!(
         runtime.trace().len(),
         trace_len_before,
@@ -371,7 +371,7 @@ fn planning_leaves_the_acl_budget_and_approval_untouched() {
     assert_eq!(runtime.trace_hash(), trace_hash_before);
     assert_eq!(runtime.session_count(), sessions_before);
 
-    // The context a plan step would eventually be executed under is unchanged too.
+    // 一个 plan 步骤最终执行时所处的上下文同样不变。
     let ctx = ToolContext::new(&id, common::tick(10), Some(&grant));
     assert_eq!(ctx.session.as_str(), id.as_str());
     assert_eq!(ctx.tick, common::tick(10));
@@ -383,11 +383,11 @@ fn planning_leaves_the_acl_budget_and_approval_untouched() {
     assert_eq!(accepted.steps.len(), 1);
 }
 
-/// Proof 4, second half: a plan that asks for a world write is still stopped by the approval gate
-/// when it is actually dispatched. Acceptance is not authority.
+/// 证明 4，后半：索要世界写入的 plan 在实际调度时仍被审批闸门
+/// 拦下。接受不等于权威。
 ///
 /// This reuses the first batch's rule — `tests/security_rules.rs::rule1_a_world_write_without_an_approval_is_refused`
-/// asserts the same `DenyCode::NotApproved` for a hand-written call — through the plan path.
+/// 对手写调用断言同样的 `DenyCode::NotApproved`——经由 plan 路径。
 #[test]
 fn a_plan_step_that_needs_approval_still_hits_the_approval_gate() {
     let mut runtime = common::runtime();
@@ -422,7 +422,7 @@ fn a_plan_step_that_needs_approval_still_hits_the_approval_gate() {
     );
     assert!(!denied.was_permitted());
 
-    // And with exactly the grant a human would give, the same step goes through.
+    // 而带上一份恰好是人类会给出的授予时，同一步骤可以通过。
     runtime
         .grant_approval(&id, common::write_approval(), common::tick(10))
         .expect("the approval is granted");
@@ -439,15 +439,15 @@ fn a_plan_step_that_needs_approval_still_hits_the_approval_gate() {
     );
 }
 
-/// The frozen numeric limits are part of the seam; pin them so a later slice cannot quietly move
-/// the boundary the proofs above rely on.
+/// 冻结的数值限额是接缝的一部分；钉住它们，让后续切片无法悄悄移动
+/// 上述证明所依赖的边界。
 #[test]
 fn the_frozen_limits_are_pinned() {
     assert_eq!(MAX_PLAN_STEPS, 8);
     assert_eq!(MAX_PLAN_INPUT_BYTES, 64 * 1024);
 }
 
-/// Acceptance is deterministic and non-destructive: it returns the plan it was handed.
+/// 接受是确定且非破坏的：它原样返回交给它的 plan。
 #[test]
 fn accepting_a_plan_returns_it_unchanged() {
     let tools = common::registry();

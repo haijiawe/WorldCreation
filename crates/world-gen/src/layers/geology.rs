@@ -1,26 +1,26 @@
-//! L2 — geology: plates, terrain, volcanism, seismicity.
+//! L2 —— 地质：板块、地形、火山活动、地震活动。
 //!
-//! ### Interface contract (do not rename)
+//! ### 接口契约（不要改名）
 //!
-//! The struct and the accessors below are the integration surface that the rest of
-//! the pipeline and the cross-layer feedback depend on, so they keep their names
-//! and meaning:
+//! 下面的结构体与访问器是流水线其余部分以及跨层反馈所依赖的
+//! 集成面，所以它们保留名字
+//! 与含义：
 //!
-//! - [`Geology::volcanism_index`] — normalised `0..=1`; the L2→L3 feedback fires
-//!   above `0.6`.
-//! - [`Geology::seismicity_index`] — normalised `0..=1`.
-//! - [`Geology::tectonic_activity`] — normalised `0..=1`; the recipe's
-//!   `tectonic_activity` knob is the requested value, this is the realised one.
+//! - [`Geology::volcanism_index`] —— 归一化 `0..=1`；L2→L3 反馈在高于
+//!   `0.6` 时触发。
+//! - [`Geology::seismicity_index`] —— 归一化 `0..=1`。
+//! - [`Geology::tectonic_activity`] —— 归一化 `0..=1`；配方里的
+//!   `tectonic_activity` 旋钮是请求值，这里是实现值。
 //!
-//! New fields may be added freely (append them at the end, keep the derives); that
-//! is why the struct lives in this module rather than in `output.rs`.
+//! 新字段可以自由添加（追加在末尾，保留 derive）；这正是
+//! 该结构体放在本模块而不是 `output.rs` 的原因。
 //!
 //! ### Model
 //!
-//! Geology is driven by one requested knob (`recipe.tectonic_activity`, `0..=1`)
-//! and three planetary properties, then split into the two indices the rest of the
-//! generator consumes. Everything is computed in `f64` and quantised **once** at
-//! the end, so the Q20 result is exactly the nearest representable value.
+//! 地质由单个请求旋钮（`recipe.tectonic_activity`，`0..=1`）
+//! 和三个行星属性驱动，然后拆成生成器其余部分消费的两个指数。
+//! 一切都在 `f64` 中计算，并在最后**一次性**量化，所以 Q20 结果正好是
+//! 最接近的可表示值。
 //!
 //! ```text
 //! mass_factor  = clamp(planet.mass_earth / 1.5, 0.3, 3.0)      # TS GeologyLayer.ts:41
@@ -38,42 +38,42 @@
 //!                     * (0.95 + 0.10 * mass_factor / 3.0), 1.0), 0, 1)
 //! ```
 //!
-//! `u0`, `u1`, `u2` are three consecutive `Draws::unit` samples from the L2 RNG
-//! stream (see the allocation table in `layers/mod.rs`: primary planet,
-//! [`Purpose::Terrain`]), in exactly that order.
+//! `u0`、`u1`、`u2` 是从 L2 RNG 流取出的三个连续 `Draws::unit` 样本
+//! （见 `layers/mod.rs` 的分配表：主行星、
+//! [`Purpose::Terrain`]），顺序正好如此。
 //!
-//! **Why these numbers.**
+//! **为什么是这些数字。**
 //!
-//! - The *requested* activity is the author's intent and therefore dominates: it is
-//!   scaled by at most `+-10%`, and the jitter is `+-0.01`. A world authored as calm
-//!   cannot become volcanic, and one authored as violent cannot become dormant; the
-//!   planet only nudges the realised value.
-//! - `mass_factor` follows the retired TS layer (`planet.mass / 1.5`, clamped to
-//!   `0.3..3`): a larger body retains more accretion and radiogenic heat per unit
-//!   surface, so it is the strongest planetary modifier. It only moves `mass_heat`
-//!   by `+-5%`, because mass is already a *consequence* of the same accretion that
-//!   the requested activity describes.
-//! - `age_heat` uses the *star's* age relative to its lifespan as a proxy for system
-//!   age (L1 does not expose a planetary age). Younger systems are hotter: a
-//!   `5%` swing from youth to old age.
-//! - `isotope_heat` is the one genuinely L0 (meta-physics) input: a universe with a
-//!   higher stable-isotope ratio has fewer radionuclides, hence less radiogenic
-//!   heating (`4%` swing). `meta.matter.stable_isotope_ratio` defaults to `0.3`, so
-//!   the default world sits at `1.008`.
-//! - `tidal_heat` adds `0.02` for a tidally locked planet: the permanent day side
-//!   drives continuous tidal flexing. Small on purpose — tidal heating matters for
-//!   moons, not for the tectonic style of a terrestrial planet.
-//! - The volcanism/seismicity *fractions* come from the TS layer
-//!   (`0.5 + 0.5u` / `0.6 + 0.4u`), narrowed to `0.82..1.0` / `0.78..1.0`.
-//!   Volcanism is the surface expression of tectonics and is always a little weaker
-//!   than the plate motion itself; seismicity is closer to it, and scales weakly with
-//!   mass (`0.95..1.05`) because a heavier planet stores more elastic strain.
+//! - *请求的*活动度是作者的意图，因此占主导：它最多
+//!   被缩放 `+-10%`，抖动是 `+-0.01`。设定为平静的世界
+//!   不会变得火山化，设定为暴烈的世界也不会休眠；行星只会
+//!   轻微推动实现值。
+//! - `mass_factor` 沿用已退役的 TS 层（`planet.mass / 1.5`，钳在
+//!   `0.3..3`）：更大的天体每单位表面保留更多吸积热与放射热，
+//!   所以它是最强的行星修正项。它只把 `mass_heat` 移动 `+-5%`，
+//!   因为质量已经是描述同一吸积过程的*结果*，而吸积正是
+//!   请求活动度所描述的。
+//! - `age_heat` 用*恒星*年龄占其寿命之比作为系统
+//!   年龄的代理（L1 不暴露行星年龄）。更年轻的系统更热：从青年到老年
+//!   有 `5%` 的摆动。
+//! - `isotope_heat` 是唯一真正属于 L0（元物理）的输入：稳定同位素比例更高的
+//!   宇宙放射性核素更少，因此放射加热更少（`4%` 摆动）。
+//!   `meta.matter.stable_isotope_ratio` 默认为 `0.3`，所以
+//!   默认世界落在 `1.008`。
+//! - `tidal_heat` 为潮汐锁定的行星加 `0.02`：永久的白昼面
+//!   驱动持续的潮汐弯折。有意做得小——潮汐加热对
+//!   卫星重要，对类地行星的构造风格并不重要。
+//! - 火山/地震*分数*来自 TS 层
+//!   （`0.5 + 0.5u` / `0.6 + 0.4u`），收窄到 `0.82..1.0` / `0.78..1.0`。
+//!   火山活动是构造的地表表现，总是比板块运动本身稍弱；
+//!   地震活动更接近它，并随质量弱缩放（`0.95..1.05`），
+//!   因为更重的行星储存更多弹性应变。
 //!
-//! **The `0.6` feedback threshold** (`pipeline::derive_cross_layer_feedback`). With
-//! the bounds above, `requested = 0.95` can never produce a volcanism index below
-//! `(0.95 - 0.01) * 0.90 * 0.82 = 0.69`, and `requested = 0.05` can never exceed
-//! `(0.05 + 0.01) * 1.10 * 1.0 = 0.066`. Both sides of the threshold are therefore
-//! structural, not seed-dependent, and `tests/layers_l2_l3.rs` pins them.
+//! **`0.6` 反馈阈值**（`pipeline::derive_cross_layer_feedback`）。以
+//! 上述边界，`requested = 0.95` 绝不可能产出低于
+//! `(0.95 - 0.01) * 0.90 * 0.82 = 0.69` 的火山活动指数，而 `requested = 0.05` 绝不可能超过
+//! `(0.05 + 0.01) * 1.10 * 1.0 = 0.066`。因此阈值两侧都是
+//! 结构性的，而不依赖种子，`tests/layers_l2_l3.rs` 钉住了它们。
 
 use serde::{Deserialize, Serialize};
 
@@ -86,66 +86,66 @@ use crate::layers::meta::MetaPhysics;
 use crate::layers::{Draws, planet_entity};
 use crate::types::{Fixed, Layer};
 
-/// The mass the TS layer divides by to get its "planet mass factor"
-/// (`GeologyLayer.ts:41`). Earth is `1.0`, so a `1.5`-Earth planet is the neutral
+/// TS 层用来求“行星质量因子”的除数
+/// （`GeologyLayer.ts:41`）。地球是 `1.0`，所以 `1.5` 个地球的行星是中性值。
 /// case.
 const PLATE_MASS_REFERENCE_EARTH: f64 = 1.5;
 
-/// Bounds on the derived mass factor, from `GeologyLayer.ts:41`.
+/// 从 `GeologyLayer.ts:41` 来的推导质量因子边界。
 const MASS_FACTOR_MIN: f64 = 0.3;
 const MASS_FACTOR_MAX: f64 = 3.0;
 
-/// Heat retention from mass: `0.94 + 0.10 * (mass_factor / max)`.
+/// 来自质量的热保留：`0.94 + 0.10 * (mass_factor / max)`。
 const MASS_HEAT_FLOOR: f64 = 0.94;
 const MASS_HEAT_SPAN: f64 = 0.10;
 
-/// Heat retention from system youth: `0.97 + 0.05 * youth`.
+/// 来自系统年轻的热保留：`0.97 + 0.05 * youth`。
 const AGE_HEAT_FLOOR: f64 = 0.97;
 const AGE_HEAT_SPAN: f64 = 0.05;
 
-/// Radiogenic heat from the meta-physics isotope ratio: `1.02 - 0.04 * ratio`.
+/// 来自元物理同位素比例的放射热：`1.02 - 0.04 * ratio`。
 const ISOTOPE_HEAT_PEAK: f64 = 1.02;
 const ISOTOPE_HEAT_SPAN: f64 = 0.04;
 
-/// Extra internal heat for a tidally locked planet.
+/// 潮汐锁定行星的额外内部热。
 const TIDAL_HEAT_BONUS: f64 = 0.02;
 
-/// Full width of the tectonic jitter: `+-0.01` around the requested value.
+/// 构造抖动的全宽：请求值周围 `+-0.01`。
 const TECTONIC_JITTER_WIDTH: f64 = 0.02;
 
-/// Volcanism as a fraction of the realised tectonics: `0.82 + 0.18 * u1`.
+/// 火山活动占实现构造的比例：`0.82 + 0.18 * u1`。
 const VOLCANISM_FRACTION_FLOOR: f64 = 0.82;
 const VOLCANISM_FRACTION_SPAN: f64 = 0.18;
 
-/// Seismicity as a fraction of the realised tectonics: `0.78 + 0.22 * u2`.
+/// 地震活动占实现构造的比例：`0.78 + 0.22 * u2`。
 const SEISMICITY_FRACTION_FLOOR: f64 = 0.78;
 const SEISMICITY_FRACTION_SPAN: f64 = 0.22;
 
-/// Elastic-strain coupling to mass: `0.95 + 0.10 * (mass_factor / max)`.
+/// 弹性应变与质量的耦合：`0.95 + 0.10 * (mass_factor / max)`。
 const SEISMICITY_MASS_FLOOR: f64 = 0.95;
 const SEISMICITY_MASS_SPAN: f64 = 0.10;
 
-/// L2 output: the planet's geology.
+/// L2 输出：行星的地质。
 ///
-/// Field order is the encoding order: append, never reorder.
+/// 字段顺序就是编码顺序：追加，永不重排。
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Geology {
-    /// Realised tectonic activity, `0..=1`.
+    /// 实现出的构造活动度，`0..=1`。
     pub tectonic_activity: Fixed,
-    /// Volcanism index, `0..=1`.
+    /// 火山活动指数，`0..=1`。
     pub volcanism_index: Fixed,
-    /// Seismicity index, `0..=1`.
+    /// 地震活动指数，`0..=1`。
     pub seismicity_index: Fixed,
 }
 
 impl Geology {
-    /// The volcanism index, `0..=1`.
+    /// 火山活动指数，`0..=1`。
     #[must_use]
     pub fn volcanism_index(&self) -> Fixed {
         self.volcanism_index
     }
 
-    /// The seismicity index, `0..=1`.
+    /// 地震活动指数，`0..=1`。
     #[must_use]
     pub fn seismicity_index(&self) -> Fixed {
         self.seismicity_index
@@ -154,15 +154,15 @@ impl Geology {
 
 /// Builds L2.
 ///
-/// Draw order, fixed: `u0` tectonic jitter, `u1` volcanism fraction, `u2`
-/// seismicity fraction. Adding a draw anywhere earlier would change every world.
+/// 抽取顺序固定：`u0` 构造抖动、`u1` 火山分数、`u2`
+/// 地震分数。在更早处添加任何抽取都会改变每个世界。
 ///
 /// # Errors
 ///
-/// [`GenError::Invariant`] when L1 produced no primary planet (L1 guarantees one, so
-/// this is a broken-input signal, not something a caller can trigger), and
-/// [`GenError::Quantise`] if a realised value is not representable in Q20 or is
-/// non-finite (it cannot be: every term is clamped into `0..=1` first).
+/// [`GenError::Invariant`] 当 L1 未产出主行星时（L1 保证有一个，
+/// 所以这是损坏输入的信号，不是调用方能触发的），
+/// [`GenError::Quantise`] 当实现值无法在 Q20 中表示或
+/// 非有限时（这不可能：每一项都先被钳进 `0..=1`）。
 pub fn build(
     recipe: &ResolvedRecipe,
     meta: &MetaPhysics,
@@ -175,8 +175,8 @@ pub fn build(
 
     let requested = recipe.tectonic_activity.clamp(0.0, 1.0);
 
-    // Planetary heat budget. Each factor is a bounded multiplier around 1.0; their
-    // product can only move the requested activity by about +-10%.
+    // 行星热量预算。每个因子都是围绕 1.0 的有界乘数；它们
+    // 的乘积只能把请求活动度推动约 +-10%。
     let mass_factor = (planet.mass_earth.to_f64() / PLATE_MASS_REFERENCE_EARTH)
         .clamp(MASS_FACTOR_MIN, MASS_FACTOR_MAX);
     let mass_heat = MASS_HEAT_FLOOR + MASS_HEAT_SPAN * (mass_factor / MASS_FACTOR_MAX);
@@ -220,13 +220,13 @@ pub fn build(
     let volcanism = (tectonic * volcanism_fraction).clamp(0.0, 1.0);
     let seismicity_mass =
         SEISMICITY_MASS_FLOOR + SEISMICITY_MASS_SPAN * (mass_factor / MASS_FACTOR_MAX);
-    // Capped at 1.0 so seismicity stays a *share* of the tectonic budget: the mass
-    // term must not let it exceed `tectonic_activity`, which would claim a world
-    // releases more seismic energy than its total tectonic budget.
+    // 封顶在 1.0，好让地震保持为构造预算的*份额*：质量
+    // 项不得让它超过 `tectonic_activity`，否则就等于声称一个世界
+    // 释放的地震能量超过其构造预算总量。
     let seismicity_share = (seismicity_fraction * seismicity_mass).min(1.0);
     let seismicity = (tectonic * seismicity_share).clamp(0.0, 1.0);
 
-    // Quantise once: everything above is `f64`, everything below is Q20.
+    // 只量化一次：上面全是 `f64`，下面全是 Q20。
     Ok(Geology {
         tectonic_activity: Fixed::from_f64(tectonic)?.clamp(Fixed::ZERO, Fixed::ONE),
         volcanism_index: Fixed::from_f64(volcanism)?.clamp(Fixed::ZERO, Fixed::ONE),

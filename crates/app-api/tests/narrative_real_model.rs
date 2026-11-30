@@ -1,15 +1,15 @@
-//! Optional end-to-end test: a real `llama-server` writes a real sentence into the side channel.
+//! 可选端到端测试：真实的 `llama-server` 把一句真实文本写进侧通道。
 //!
-//! It is gated on the same three environment variables as `model-client`'s real-model test,
-//! because the rest of this crate's tests must stay hermetic:
+//! 它与 `model-client` 的真实模型测试由同样的三个环境变量门控，
+//! 因为本 crate 其余测试必须保持封闭：
 //!
 //! * `WORLDCREATION_LLAMA_SERVER` — path to `llama-server.exe`.
 //! * `WORLDCREATION_MODEL_GGUF` — path to the `.gguf` weights.
 //! * `WORLDCREATION_LLAMA_BASE_URL` — the base URL the already-started server prints.
 //!
-//! This test never spawns the server: supervising a child process belongs to the sidecar crate.
+//! 本测试从不 spawn 服务器：监管子进程属于 sidecar crate 的职责。
 //!
-//! Run it with:
+//! 这样运行：
 //!
 //! ```text
 //! WORLDCREATION_LLAMA_SERVER="…/llama-server.exe" \
@@ -22,7 +22,7 @@
 //! (`narrative_request` → the real port → `parse_narrative_reply` → `proposal_from_response` →
 //! `submit_narrated` → the side channel), so what it proves is the real wiring, not a parallel
 //! copy of it. What it does *not* do is go through `Workspace::pump_ai`, because the raw reply
-//! has to be printable and the pump deliberately keeps it inside the AI thread.
+//! 必须是可打印的，而泵刻意把它留在 AI 线程内部。
 
 use std::time::Duration;
 
@@ -107,7 +107,7 @@ fn world_state() -> WorldState {
     state
 }
 
-/// A trimmed, non-empty environment variable.
+/// 一个去掉首尾空白且非空的环境变量。
 fn env(name: &str) -> Option<String> {
     let value = std::env::var(name).ok()?;
     let trimmed = value.trim().to_string();
@@ -124,7 +124,7 @@ const REQUIRED_ENV: [&str; 3] = [
     "WORLDCREATION_LLAMA_BASE_URL",
 ];
 
-/// A data directory that removes itself.
+/// 一个会自行删除的数据目录。
 struct Scratch {
     data_dir: std::path::PathBuf,
 }
@@ -148,12 +148,12 @@ impl Drop for Scratch {
     }
 }
 
-/// The relay: a real model answer becomes a proposal, and only then a stored sentence.
+/// 这个中继：真实的模型回答变成一个 proposal，然后才是一句被存下的文本。
 ///
-/// `#[ignore]` rather than an early `return`: a normal `cargo test` run does not count it at all,
-/// and running it explicitly without its three variables exits `3` instead of reporting a pass.
-/// Contract §4.8 forbids the older "print SKIPPED and return" shape, because it turns "nothing
-/// was verified" into a green tick.
+/// 用 `#[ignore]` 而不是提前 `return`：普通的 `cargo test` 运行根本不会把它算进去，
+/// 而在缺少那三个变量时显式运行它，会以 `3` 退出，而不是报告通过。
+/// 契约 §4.8 禁止早先那种「打印 SKIPPED 然后 return」的形状，因为它把「什么都没
+/// 验证过」变成了一个绿色对勾。
 #[test]
 #[ignore = "requires a real llama-server and model: set WORLDCREATION_LLAMA_SERVER, WORLDCREATION_MODEL_GGUF and WORLDCREATION_LLAMA_BASE_URL, then run with --ignored"]
 fn a_real_model_sentence_lands_in_the_side_channel() {
@@ -180,7 +180,7 @@ fn a_real_model_sentence_lands_in_the_side_channel() {
          gguf={gguf_path})"
     );
 
-    // 1. A real world, on disk, so the side channel is a real file beside a real save index.
+    // 1. 磁盘上一个真实世界，好让侧通道是真实存档索引旁边的一个真实文件。
     let scratch = Scratch::new("relay");
     let paths = scratch.paths();
     let sink = SqliteSaveSink::open(&paths.index(), &paths.snapshots()).expect("open the index");
@@ -188,7 +188,7 @@ fn a_real_model_sentence_lands_in_the_side_channel() {
     let mut session = WorldSession::new(world_state(), registry, sink);
     session.start().expect("start ticking");
 
-    // 2. The context the tick path would build for this subject.
+    // 2. tick 路径会为这个主体构建的上下文。
     let tick = session.tick();
     let contexts = AiContext::for_world(session.world(), tick, 1);
     assert_eq!(
@@ -211,7 +211,7 @@ fn a_real_model_sentence_lands_in_the_side_channel() {
         eprintln!("  {:?}: {}", message.role, message.content);
     }
 
-    // 4. One real round trip.
+    // 4. 一次真实的往返。
     let port = LlamaServerPort::new(base_url.clone(), String::new());
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -243,7 +243,7 @@ fn a_real_model_sentence_lands_in_the_side_channel() {
         response.usage
     );
 
-    // 5. Validation: the reply must be the agreed shape before anything reaches the world.
+    // 5. 校验：在任何东西进入世界之前，回复必须是约定的形状。
     let reply = parse_narrative_reply(&response.text).unwrap_or_else(|error| {
         panic!(
             "the real reply failed validation ({}): {}",
@@ -257,8 +257,8 @@ fn a_real_model_sentence_lands_in_the_side_channel() {
         reply.text_bytes()
     );
 
-    // 6. The proposal: the same constructor the pump uses, so the envelope is byte-identical to
-    //    the one production would build.
+    // 6. proposal：用泵所用的同一个构造器，因此信封与
+    //    生产环境会构建的那个字节完全相同。
     let proposal = proposal_from_response(view, &response, reply.intent, tick)
         .expect("the validated reply must become a proposal");
     eprintln!(
@@ -271,7 +271,7 @@ fn a_real_model_sentence_lands_in_the_side_channel() {
         proposal.payload().len()
     );
 
-    // 7. The relay into the world, and then — only if the world accepts — the sentence.
+    // 7. 中继进入世界，然后——只有世界接受时——才是那句文本。
     let mut store = NarrativeStore::open(&paths.narratives()).expect("open the side channel");
     let (submission, attach) = submit_narrated(
         &mut session,
@@ -292,7 +292,7 @@ fn a_real_model_sentence_lands_in_the_side_channel() {
         attach.last_code
     );
 
-    // 8. Read the sentence back out of the side channel, by tick, and check it is intact.
+    // 8. 按 tick 把句子从侧通道读回来，并检查它完好无损。
     let rows = store
         .rows_for_tick(world_id(), proposal_tick(&session))
         .expect("the side channel answers");
@@ -325,14 +325,14 @@ fn a_real_model_sentence_lands_in_the_side_channel() {
     );
 }
 
-/// The tick the accepted proposal was observed at.
+/// 被接受 proposal 的观察 tick。
 fn proposal_tick(session: &WorldSession<SqliteSaveSink>) -> Tick {
     session.tick()
 }
 
-// The two helpers below exist so this file compiles as a standalone integration test: they keep
-// the `ProposalEnvelope` construction the unit tests use out of the real-model path, which builds
-// its envelope through `proposal_from_response` like production does.
+// 下面两个辅助函数的存在，是为了让本文件能作为独立集成测试编译：它们把
+// 单元测试所用的 `ProposalEnvelope` 构造留在真实模型路径之外，而那条路径像生产一样
+// 通过 `proposal_from_response` 构建自己的信封。
 #[allow(dead_code)]
 fn hand_built_envelope(session: &WorldSession<SqliteSaveSink>) -> ProposalEnvelope {
     let being = entity(EntityKind::Being, 1);

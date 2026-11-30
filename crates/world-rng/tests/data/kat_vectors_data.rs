@@ -1,10 +1,10 @@
-// Generated mechanically from the published Random123 vector files; do not edit.
+// 由公布的 Random123 向量文件机械生成；请勿编辑。
 //
 //   https://raw.githubusercontent.com/DEShawResearch/random123/main/tests/kat_vectors
 //   https://raw.githubusercontent.com/DEShawResearch/random123/main/tests/old_kat_vectors
 //
-// Parsed by stripping the generator name and round count and regrouping the
-// remaining words into (counter, key, expected). No number was typed by hand.
+// 解析方式是：剥掉生成器名与轮数，把剩余各字重新分组为 (counter, key, expected)。
+// 没有任何数字是手工录入的。
 pub const PHILOX_KAT_VECTORS: [([u32; 4], [u32; 2], [u32; 4]); 3] = [
     ([0x0000_0000, 0x0000_0000, 0x0000_0000, 0x0000_0000], [0x0000_0000, 0x0000_0000], [0x6627_e8d5, 0xe169_c58d, 0xbc57_ac4c, 0x9b00_dbd8]),
     ([0xffff_ffff, 0xffff_ffff, 0xffff_ffff, 0xffff_ffff], [0xffff_ffff, 0xffff_ffff], [0x408f_276d, 0x41c8_3b0e, 0xa20b_c7c6, 0x6d54_51fd]),

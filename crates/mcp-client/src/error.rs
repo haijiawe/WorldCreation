@@ -1,39 +1,39 @@
-//! The two value types every failure and every ignored message is reported through.
+//! 本 crate 的每一次失败、每一条被忽略的消息都经由这两个值类型报告。
 //!
-//! [`McpError`] is the single error type of this crate. It is deliberately narrow: either the
-//! *spec* was refused before anything was started ([`McpError::InvalidSpec`]) or the connection
-//! failed at a point the closed [`WireCode`] set names ([`McpError::Wire`]). There is no third
-//! case, so a caller can always decide "was a process started?" from the variant.
+//! [`McpError`] 是本 crate 唯一的错误类型，且刻意收得很窄：要么 *spec* 在任何东西启动之前就被
+//! 拒绝（[`McpError::InvalidSpec`]），要么连接在封闭集合 [`WireCode`] 所命名的某个点上
+//! 失败（[`McpError::Wire`]）。没有第三种情况，因此调用方总能从变体判断
+//! 「进程到底启没启动过？」。
 //!
-//! [`Notice`] is how a non-fatal transport event — a stray reply, a server request this client
-//! refuses, a server notification nobody listens to — is recorded *without* turning into an
-//! error. Those events must not fail a healthy connection, but they must not vanish either: a
-//! stray reply is exactly what a bug in a server looks like, and an audit trail that drops it is
-//! useless.
+//! [`Notice`] 用来记录一次非致命的传输事件 —— 一条游离回复、一条本客户端拒绝的服务器
+//! 请求、一条没人监听的服务器通知 —— *而不*把它变成
+//! 错误。这类事件不得让健康的连接失败，但也不得凭空消失：
+//! 一条游离回复恰恰就是服务器有 bug 的模样，而丢掉它的审计记录
+//! 毫无用处。
 
 use std::fmt;
 
 use crate::spec::SpecError;
 use crate::wire::WireCode;
 
-/// Everything this crate can refuse to do.
+/// 本 crate 可以拒绝去做的一切。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum McpError {
-    /// The [`ServerSpec`](crate::ServerSpec) broke a rule; nothing was spawned.
+    /// [`ServerSpec`](crate::ServerSpec) 违反了某条规则，没有 spawn 任何进程。
     InvalidSpec(SpecError),
-    /// The connection failed, at the stage and for the reason the code names.
+    /// 连接失败，阶段与原因由该代码命名。
     ///
-    /// `detail` is free-form and bounded by the caller's log; `code` is the closed part.
+    /// `detail` 是自由文本，篇幅由调用方的日志约束；`code` 是封闭的那部分。
     Wire {
-        /// The closed code. This is the only part a program should branch on.
+        /// 封闭代码。这是程序唯一应当据以分支的部分。
         code: WireCode,
-        /// A human-readable account, including the server's own message when it sent one.
+        /// 供人阅读的说明，服务器自己发过消息时也包含在内。
         detail: String,
     },
 }
 
 impl McpError {
-    /// Builds a wire failure.
+    /// 构造一次传输层失败。
     pub fn wire(code: WireCode, detail: impl Into<String>) -> Self {
         Self::Wire {
             code,
@@ -41,7 +41,7 @@ impl McpError {
         }
     }
 
-    /// The closed code, or `None` when the spec never produced a connection.
+    /// 封闭代码；spec 从未产生连接时为 `None`。
     pub fn code(&self) -> Option<WireCode> {
         match self {
             Self::InvalidSpec(_) => None,
@@ -49,7 +49,7 @@ impl McpError {
         }
     }
 
-    /// The free-form detail.
+    /// 自由文本细节。
     pub fn detail(&self) -> Option<&str> {
         match self {
             Self::InvalidSpec(_) => None,
@@ -57,8 +57,7 @@ impl McpError {
         }
     }
 
-    /// Whether this failure means the connection is finished (as opposed to one message being
-    /// refused while the pipe stays usable).
+    /// 该失败是否意味着连接已经终结（与之相对的是：一条消息被拒绝，而管道仍可用）。
     pub fn ends_connection(&self) -> bool {
         match self {
             Self::InvalidSpec(_) => true,
@@ -91,7 +90,7 @@ impl From<SpecError> for McpError {
     }
 }
 
-/// A non-fatal event the connection handled and moved past.
+/// 连接已处理并越过的一次非致命事件。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Notice {
     code: WireCode,
@@ -99,7 +98,7 @@ pub struct Notice {
 }
 
 impl Notice {
-    /// Builds a notice.
+    /// 构造一条通知。
     pub fn new(code: WireCode, detail: impl Into<String>) -> Self {
         Self {
             code,
@@ -107,12 +106,12 @@ impl Notice {
         }
     }
 
-    /// The closed code.
+    /// 封闭代码。
     pub fn code(&self) -> WireCode {
         self.code
     }
 
-    /// The human-readable account.
+    /// 供人阅读的说明。
     pub fn detail(&self) -> &str {
         &self.detail
     }

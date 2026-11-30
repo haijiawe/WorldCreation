@@ -1,9 +1,8 @@
-//! Cross-module contract tests for the boundary envelopes.
+//! 边界信封的跨模块契约测试。
 //!
-//! These live outside `src/` because they exercise several modules at once: an id
-//! allocator, logical time, a revision, the envelopes and their serde representation. They
-//! are the tests that would catch a change which keeps each module individually correct but
-//! silently moves the documented wire shape.
+//! 这些测试放在 `src/` 之外，因为它们同时覆盖多个模块：id 分配器、逻辑时间、修订号、
+//! 信封及其 serde 表示。当某个改动让每个模块单独看都正确，却悄悄改变了文档规定的线形状时，
+//! 正是这些测试能把它抓出来。
 
 use world_domain::{
     CausedBy, CommandEnvelope, CommandId, ContextHash, EntityId, EntityIdAllocator, EntityKind,
@@ -26,7 +25,7 @@ fn context_hash() -> ContextHash {
     .expect("valid hash")
 }
 
-/// Encode twice and require identical bytes; return the string for further assertions.
+/// 编码两次并要求字节完全一致；返回字符串供后续断言使用。
 fn stable_json<T: serde::Serialize>(value: &T) -> String {
     let first = serde_json::to_string(value).expect("serialises");
     let second = serde_json::to_string(value).expect("serialises");
@@ -81,7 +80,7 @@ fn a_command_becomes_a_proposal_becomes_an_event_with_stable_bytes() {
     let proposal_json = stable_json(&proposal);
     let event_json = stable_json(&event);
 
-    // Field order is the documented declaration order, not a map iteration order.
+    // 字段顺序是文档规定的声明顺序，而不是映射的遍历顺序。
     let command_keys: Vec<&str> = command_json
         .trim_start_matches('{')
         .trim_end_matches('}')
@@ -102,10 +101,9 @@ fn a_command_becomes_a_proposal_becomes_an_event_with_stable_bytes() {
         ]
     );
 
-    // The wire shape is a contract, not "some non-empty string". Each envelope must serialise to
-    // exactly these bytes: every documented field, in declaration order, with the documented
-    // value. A field that is added, renamed, reordered or re-encoded changes them. The previous
-    // `assert!(!json.is_empty())` could never fail, so it protected none of this.
+    // 线形状是契约，而不是“某个非空字符串”。每个信封必须精确序列化为下列字节：
+    // 每个文档规定的字段，按声明顺序，取文档规定的值。字段的新增、改名、重排或重新编码
+    // 都会改变这些字节。先前的 `assert!(!json.is_empty())` 永远不可能失败，因此完全起不到保护作用。
     assert_eq!(
         command_json,
         format!(
@@ -131,9 +129,8 @@ fn a_command_becomes_a_proposal_becomes_an_event_with_stable_bytes() {
         "event wire shape drifted"
     );
 
-    // Parsed form: the top-level key set is exactly the documented one (no missing field, no
-    // accidental extra field), and each required field carries its documented value rather than
-    // `null` or a coerced representation.
+    // 解析后的形式：顶层键集合恰好是文档规定的集合（不缺字段，也不多出意外字段），
+    // 且每个必需字段承载的是文档规定的值，而不是 `null` 或被强转后的表示。
     let command_value: serde_json::Value = serde_json::from_str(&command_json).expect("valid JSON");
     let command_object = command_value.as_object().expect("command is a JSON object");
     let mut command_field_names: Vec<&str> = command_object.keys().map(String::as_str).collect();
@@ -167,10 +164,9 @@ fn a_command_becomes_a_proposal_becomes_an_event_with_stable_bytes() {
     assert_eq!(command_object["kind"], serde_json::json!("world.set_flag"));
     assert_eq!(command_object["payload"], serde_json::json!("0102"));
 
-    // `caused_by` is an `Option` and stays an explicit wire tag (`docs/10` §2.2 forbids implicit
-    // defaults): a recorded cause serialises as an object here, and the absent case is pinned as
-    // an explicit `null` (not an omitted key) in
-    // `event_subjects_and_causes_round_trip_through_the_wire`.
+    // `caused_by` 是 `Option`，并保留显式的线标签（`docs/10` §2.2 禁止隐式默认值）：
+    // 有记录的原因在这里序列化为对象，而缺失的情况在
+    // `event_subjects_and_causes_round_trip_through_the_wire` 中被固定为显式的 `null`（而非省略键）。
     let event_value: serde_json::Value = serde_json::from_str(&event_json).expect("valid JSON");
     let event_object = event_value.as_object().expect("event is a JSON object");
     assert_eq!(event_object.len(), 11, "event field set drifted");
@@ -191,8 +187,8 @@ fn a_command_becomes_a_proposal_becomes_an_event_with_stable_bytes() {
     assert_eq!(decoded, event);
     assert_eq!(stable_json(&decoded), event_json);
 
-    // The payload never leaks into the encoding as base64 or an array of numbers: it is a
-    // lowercase hex string, so its bytes are unambiguous in every JSON implementation.
+    // 载荷绝不会以 base64 或数字数组的形式泄漏到编码中：它是小写十六进制字符串，
+    // 因此在任何 JSON 实现里其字节都无歧义。
     assert!(command_json.contains(r#""payload":"0102""#));
     assert!(proposal_json.contains(r#""payload":"dead""#));
     assert!(event_json.contains(r#""payload":"7f""#));
@@ -220,9 +216,8 @@ fn schema_version_is_carried_and_forward_versions_are_rejected() {
         "the envelope carries the schema version this build implements"
     );
 
-    // A payload from a newer build must be refused, not guessed at. Version 1 is
-    // refused too: it is the pre-`Society.intents` state layout (see
-    // `SchemaVersion::CURRENT`), so reading it as v2 would misparse rather than fail.
+    // 来自更新构建的载荷必须拒绝，而不是猜测。版本 1 也拒绝：它是 `Society.intents`
+    // 之前的状态布局（见 `SchemaVersion::CURRENT`），若按 v2 读取会解析错误而不是失败。
     let current = format!(r#""schema_version":{}"#, SchemaVersion::CURRENT.get());
     let future = json.replace(
         &current,
@@ -246,15 +241,15 @@ fn envelopes_reject_unknown_tags_and_unknown_fields() {
     );
     let json = stable_json(&command);
 
-    // Unknown source tag.
+    // 未知来源标签。
     let bad_source = json.replace(r#""source":"user""#, r#""source":"robot""#);
     assert!(serde_json::from_str::<CommandEnvelope>(&bad_source).is_err());
 
-    // Unknown field: a typo must not be silently dropped, or a replay could lose data.
+    // 未知字段：拼写错误不得被静默丢弃，否则重放可能丢失数据。
     let extra = json.replace('{', r#"{"debug":true,"#);
     assert!(serde_json::from_str::<CommandEnvelope>(&extra).is_err());
 
-    // A missing required field must fail rather than default.
+    // 缺少必需字段必须失败，而不是走默认值。
     let missing = json.replace(r#""expected_revision":1,"#, "");
     assert!(serde_json::from_str::<CommandEnvelope>(&missing).is_err());
 }
@@ -275,13 +270,12 @@ fn proposal_windows_are_validated_on_construction_and_on_decode() {
         )
     };
 
-    // Expiring exactly at the base tick is allowed (the proposal is evaluated at that tick);
-    // expiring before it is not.
+    // 恰好在基准 tick 过期是允许的（提案在该 tick 被裁决）；在此之前过期则不允许。
     assert!(build(10, 10).is_ok());
     assert!(build(10, 70).is_ok());
     assert!(build(10, 9).is_err());
 
-    // The same invariant must hold when the window arrives over the wire.
+    // 当时间窗口经线格式传来时，同一不变量也必须成立。
     let valid = stable_json(&build(10, 70).expect("valid"));
     let stale = valid.replace(r#""base_tick":10"#, r#""base_tick":100"#);
     assert!(serde_json::from_str::<ProposalEnvelope>(&stale).is_err());

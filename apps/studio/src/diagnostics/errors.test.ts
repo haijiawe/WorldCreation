@@ -1,12 +1,12 @@
 /**
- * Failure copy for the diagnostics panel (JOB-0030).
+ * 诊断面板的失败文案（JOB-0030）。
  *
- * What these tests pin: the *reason code* selects the copy, not the message
- * text. That matters because the seven codes are frozen in app-api and each one
- * asks the user for a different action — turning the switch on is not the same
- * as choosing another destination, and neither is a retry. The tests also cover
- * the transport variance the rest of the UI already handles: Tauri may reject
- * with an object, a JSON string, or an `Error` whose message is that JSON.
+ * 这些测试钉住的是：由 *reason code* 选择文案，而不是消息
+ * 文本。这很重要，因为这七个错误码在 app-api 里是冻结的，每一个
+ * 都要求用户做不同的动作——打开开关和
+ * 另选一个目的地不是一回事，这两者也都不等于重试。测试还覆盖
+ * UI 其余部分已经处理过的传输差异：Tauri 可能以对象、
+ * JSON 字符串，或 message 就是那段 JSON 的 `Error` 来拒绝。
  */
 import { ErrorCode } from '@worldcreation/contracts';
 import { describe, expect, it } from 'vitest';
@@ -22,7 +22,7 @@ import {
   explainDiagnosticsExportError,
 } from './errors';
 
-/** The wire `ApiError` shape a Tauri command rejects with. */
+/** Tauri command 拒绝时给出的传输形态 `ApiError`。 */
 function wireError(reason: string, message = 'refused by the API'): Record<string, unknown> {
   return {
     code: 'INVALID_ARGUMENT',
@@ -76,8 +76,8 @@ describe('explainDiagnosticsExportError / the seven frozen reason codes', () => 
   it('falls back to the shared catalog for an unknown reason', () => {
     const failure = explainDiagnosticsExportError(wireError('some-new-reason'));
 
-    // The generic INVALID_ARGUMENT copy, not a diagnostics-specific guess: a
-    // reason this build does not know must not be dressed up as one it does.
+    // 用的是通用的 INVALID_ARGUMENT 文案，而不是针对诊断的猜测：一个
+    // 本构建不认识的 reason，不能被打扮成它认识的那个。
     expect(failure.title).toContain('INVALID_ARGUMENT');
     expect(failure.title).not.toContain('诊断已关闭');
   });

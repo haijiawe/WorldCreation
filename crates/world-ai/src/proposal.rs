@@ -1,43 +1,42 @@
-//! Turning a model reply into a validated proposal.
+//! 把一条模型应答变成一个经过校验的 proposal。
 //!
-//! # Why this module exists
+//! # 本模块为何存在
 //!
-//! A model's reply is untrusted text. The simulation may only consume it after it
-//! has been proven to be *a decision this world can actually take*: a single known
-//! intent, one that was on the menu, turned into the frozen 18-byte being-action
-//! payload and wrapped in an envelope that names the exact context it answered.
-//! Doing that here — not in `app-api`, not in `world-sim` — keeps the boundary
-//! between "text arrived" and "the world changed" in one auditable function.
+//! 模型的应答是不可信文本。模拟只有在它被证明是*这个世界真正可以采取的
+//! 一个决策*之后才能消费它：单个已知意图、且该意图原本就在菜单上，
+//! 转成冻结的 18 字节 being-action 载荷，并包进一个
+//! 指明它所回答的确切上下文的信封。
+//! 在这里（而不是在 `app-api`、也不是在 `world-sim`）做这件事，
+//! 把「文本到了」与「世界变了」之间的边界留在一个可审计的函数里。
 //!
-//! # Boundary
+//! # 边界
 //!
-//! * This module never performs the call; [`crate::context::ContextView::to_request`]
-//!   only describes it. `app-api` owns the sidecar round trip.
-//! * It never mutates the world: the envelope is a *request* to the proposal
-//!   intake; the simulation decides whether to accept it.
-//! * It never reads a clock. `now` is passed in, so a replayed message produces
-//!   the same verdict on any machine.
+//! * 本模块从不真正发起调用；[`crate::context::ContextView::to_request`]
+//!   只是描述它。sidecar 往返由 `app-api` 拥有。
+//! * 它从不修改世界：信封是递给 proposal 入口的一条*请求*；
+//!   由模拟决定是否接受它。
+//! * 它从不读取时钟。`now` 由外部传入，因此重放的消息在任何机器上
+//!   都产生同一个判定。
 //!
-//! # What counts as usable
+//! # 什么算可用
 //!
-//! Only three things, in this order: the reply is JSON, it carries an `intent`
-//! field whose value is one of the closed enum spellings, and that intent is in
-//! [`crate::context::ContextView::legal_intents`]. The transport's own `finish`
-//! field is deliberately not consulted: the gateway this project talks to reports
-//! `Unknown` for every reply, and a clean stop can still carry garbage.
-//! Availability is a property of the bytes, not of the transport's opinion about
-//! them.
+//! 只有三件事，且顺序如下：应答是 JSON；它带有 `intent`
+//! 字段，其取值是封闭枚举的拼写之一；且该意图在
+//! [`crate::context::ContextView::legal_intents`] 之中。传输层自己的 `finish`
+//! 字段被刻意不予采信：本项目对接的网关对每条应答都报
+//! `Unknown`，而一次干净的停止也可能带着垃圾。
+//! 可用性是字节的性质，而不是传输层对字节的
+//! 看法。
 //!
-//! # The envelope's `context_hash`
+//! # 信封的 `context_hash`
 //!
-//! The envelope carries [`crate::context::ContextView::subject_state_hash`]
-//! verbatim. That value is the simulation's causal fingerprint of the subject's
-//! physical record — computed by its `subject_fingerprint` and handed to this
-//! crate by the caller. It is never
-//! [`ContextBeingView::fingerprint`](crate::context::ContextBeingView::fingerprint):
-//! that one hashes the prompt-side summary, and the simulation recomputes its own
-//! fingerprint when the proposal lands, refusing the proposal when the bytes
-//! differ. An envelope built from a view-derived hash is stale by construction.
+//! 信封原样携带 [`crate::context::ContextView::subject_state_hash`]。
+//! 该值是模拟对对象物理记录的因果指纹 —— 由它的 `subject_fingerprint`
+//! 计算，并由调用方交给本 crate。它绝不是
+//! [`ContextBeingView::fingerprint`](crate::context::ContextBeingView::fingerprint)：
+//! 那一个哈希的是 prompt 一侧的摘要，而模拟在 proposal 落地时会重算
+//! 自己的指纹，字节不一致就拒绝该 proposal。由视图派生哈希构造的信封
+//! 按构造方式就是过期的。
 
 use model_client::ModelResponse;
 use thiserror::Error;
@@ -48,103 +47,102 @@ use world_domain::{
 
 use crate::context::ContextView;
 
-/// Expiry of a proposal, in logical ticks, when the caller does not override it.
+/// 调用方不覆盖时，proposal 的过期时长，单位为逻辑 tick。
 ///
-/// Sixty ticks is one in-game hour at the project's default tick rate. Expiry is
-/// counted in ticks rather than wall-clock seconds (OPEN-20): a paused or
-/// accelerated world must not make a decision stale at a different rate than the
-/// world itself ages.
+/// 在项目默认 tick 速率下，六十 tick 是一个游戏内小时。过期以
+/// tick 而非墙钟秒计数（OPEN-20）：暂停或加速的世界，不得让一个决策
+/// 以不同于世界自身变老的速度变得陈旧。
 pub const DEFAULT_EXPIRY_TICKS: u32 = 60;
 
-/// Why a reply could not become a proposal.
+/// 一条应答为何无法成为 proposal。
 ///
-/// Every variant is named so a caller can map one to one telemetry counter; no
-/// variant carries a free-form message *as its only meaning* — the `detail` fields
-/// exist for logs, never for control flow.
+/// 每个变体都有名字，好让调用方一一映射到遥测计数器；没有任何
+/// 变体把自由文本消息当作*它唯一的含义* —— `detail` 字段
+/// 只供日志使用，绝不用于控制流。
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum AiProposalError {
-    /// The reply carried no text, or the backend reported zero completion tokens.
+    /// 应答没有携带任何文本，或后端报告补全 token 数为零。
     #[error("the model returned an empty completion (request {request_id})")]
     EmptyCompletion {
-        /// The request the empty reply belongs to.
+        /// 该空应答所属的请求。
         request_id: String,
     },
-    /// The response did not echo a correlation id, so it cannot be attributed.
+    /// 响应没有回显关联 id，因此无法归属。
     #[error("the model response carries no request id")]
     MissingRequestId,
-    /// The reply text is not a JSON object.
+    /// 应答文本不是 JSON 对象。
     #[error("the model reply is not a JSON object: {detail}")]
     MalformedJson {
-        /// Parser diagnostic, for logs only.
+        /// 解析器诊断信息，仅供日志。
         detail: String,
     },
-    /// The JSON object has no `intent` field.
+    /// 该 JSON 对象没有 `intent` 字段。
     #[error("the model reply has no `intent` field")]
     MissingIntent,
-    /// The `intent` field exists but is not a string.
+    /// `intent` 字段存在，但不是字符串。
     #[error("the model reply's `intent` field is {found}, not a string")]
     IntentNotString {
-        /// The JSON type that was found instead.
+        /// 实际遇到的 JSON 类型。
         found: &'static str,
     },
-    /// The `intent` string is not one of the closed enum spellings.
+    /// `intent` 字符串不属于封闭枚举的任何一种拼写。
     #[error("`{found}` is not a known intent")]
     UnknownIntent {
-        /// The spelling the model used.
+        /// 模型使用的拼写。
         found: String,
     },
-    /// The reply's intent disagrees with the intent the caller decoded from it.
+    /// 应答中的意图与调用方从它解出的意图不一致。
     #[error("the caller claimed {claimed:?} but the reply says {found:?}")]
     IntentMismatch {
-        /// The intent the caller passed in.
+        /// 调用方传入的意图。
         claimed: BeingIntent,
-        /// The intent parsed out of the reply text.
+        /// 从应答文本中解析出的意图。
         found: BeingIntent,
     },
-    /// The reply named an intent outside this tick's legal set.
+    /// 应答命名的意图不在本 tick 的合法集合内。
     #[error("{intent:?} was not one of the intents this context allows")]
     IntentNotAllowed {
-        /// The rejected intent.
+        /// 被拒绝的意图。
         intent: BeingIntent,
     },
-    /// The reply arrived after its proposal had already expired.
+    /// 应答到达时，其 proposal 已经过期。
     #[error("the reply arrived at tick {now} but expired at tick {expires_at_tick}")]
     Expired {
-        /// The tick the reply was handled at.
+        /// 处理该应答时所处的 tick。
         now: Tick,
-        /// The tick the proposal would have expired at.
+        /// 该 proposal 本应过期的 tick。
         expires_at_tick: Tick,
     },
-    /// The expiry tick cannot be represented.
+    /// 过期 tick 无法表示。
     #[error("tick overflow: {base} + {delta} ticks is not representable")]
     TickOverflow {
-        /// The base tick the context was taken at.
+        /// 取该上下文时的基准 tick。
         base: Tick,
-        /// The requested lifetime, in ticks.
+        /// 请求的存活时长，单位为 tick。
         delta: u32,
     },
-    /// The derived proposal id is not a legal identifier.
+    /// 派生出的 proposal id 不是合法标识符。
     #[error("derived proposal id is invalid: {detail}")]
     InvalidProposalId {
-        /// The identifier error, for logs only.
+        /// 标识符错误，仅供日志。
         detail: String,
     },
-    /// The proposal kind is not a legal kind identifier.
+    /// proposal 种类不是合法的种类标识符。
     #[error("proposal kind is invalid: {detail}")]
     InvalidKind {
-        /// The identifier error, for logs only.
+        /// 标识符错误，仅供日志。
         detail: String,
     },
-    /// The envelope constructor rejected the assembled parts.
+    /// 信封构造器拒绝了拼装好的各部分。
     #[error("the simulation rejected the proposal envelope: {detail}")]
     InvalidEnvelope {
-        /// The domain error, for logs only.
+        /// 领域错误，仅供日志。
         detail: String,
     },
 }
 
 impl AiProposalError {
-    /// A stable, greppable code for logs and counters.
+    /// 供日志与计数器使用的稳定、可 grep 的代码。
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
@@ -165,16 +163,16 @@ impl AiProposalError {
     }
 }
 
-/// Decode the frozen decision out of a model reply.
+/// 从一条模型应答中解码出冻结决策。
 ///
-/// Strict on purpose: the outer value must be a JSON *object*, `intent` must be
-/// present and a string, and the string must match a [`BeingIntent`] spelling
-/// exactly — no case folding, no trimming. A model that answers `"Intent"` or
-/// `" idle"` is told its answer was unusable rather than silently given a
-/// different intention than the one it wrote.
+/// 刻意严格：外层值必须是 JSON *object*，`intent` 必须
+/// 存在且为字符串，且该字符串必须与某个 [`BeingIntent`] 拼写完全相同
+/// —— 不做大小写折叠，不做去空白。一个回答 `"Intent"` 或
+/// `" idle"` 的模型会被告知其答案不可用，而不是被悄悄换成
+/// 一个与它写下的不同的意图。
 ///
-/// Unknown extra fields are tolerated: the reply is a hint channel, and a future
-/// provider may add metadata we do not care about.
+/// 未知的多余字段被容忍：应答是一条线索通道，未来的
+/// 提供方可能加入我们并不关心的元数据。
 pub fn parse_reply_intent(text: &str) -> Result<BeingIntent, AiProposalError> {
     let value: serde_json::Value =
         serde_json::from_str(text).map_err(|error| AiProposalError::MalformedJson {
@@ -202,10 +200,10 @@ pub fn parse_reply_intent(text: &str) -> Result<BeingIntent, AiProposalError> {
     })
 }
 
-/// Build the proposal a reply justifies, with the default expiry.
+/// 构造一条应答所支撑的 proposal，使用默认过期时间。
 ///
-/// See [`proposal_from_response_with_expiry`]; this is the same operation at
-/// [`DEFAULT_EXPIRY_TICKS`].
+/// 见 [`proposal_from_response_with_expiry`]；本函数是在
+/// [`DEFAULT_EXPIRY_TICKS`] 下的同一操作。
 pub fn proposal_from_response(
     ctx: &ContextView,
     resp: &ModelResponse,
@@ -215,20 +213,20 @@ pub fn proposal_from_response(
     proposal_from_response_with_expiry(ctx, resp, intent, now, DEFAULT_EXPIRY_TICKS)
 }
 
-/// Build the proposal a reply justifies, with an explicit expiry.
+/// 构造一条应答所支撑的 proposal，使用显式过期时间。
 ///
-/// `intent` is the caller's decode of the same reply; it must agree with what the
-/// reply says, so a shuffled field or a decoding bug on the caller's side cannot
-/// put one intent in the envelope while the model asked for another.
+/// `intent` 是调用方对同一条应答的解码结果；它必须与应答
+/// 所说的内容一致，这样即便字段顺序被打乱或调用方一侧有解码 bug，也无法
+/// 让信封里装一个意图、而模型要的却是另一个。
 ///
-/// The envelope's `context_hash` is
-/// [`ContextView::subject_state_hash`] — the simulation's causal fingerprint of the
-/// subject, passed in by the caller and copied verbatim. It is not
-/// [`crate::context::ContextBeingView::fingerprint`], which hashes the summary the
-/// model saw and would make every proposal stale at landing time. `base_tick` is
-/// the context's tick, so a proposal is always dated by when the situation was
-/// observed, not by when the reply happened to come back; `now` only decides
-/// whether the reply is too late to be useful.
+/// 信封的 `context_hash` 是
+/// [`ContextView::subject_state_hash`] —— 模拟对该对象的因果指纹，
+/// 由调用方传入并原样复制。它不是
+/// [`crate::context::ContextBeingView::fingerprint`]，后者哈希的是模型看到的摘要，
+/// 会让每个 proposal 在落地时都变成过期。`base_tick` 是
+/// 上下文所在的 tick，因此 proposal 总是以「情况被观察到的时刻」标注日期，
+/// 而不是以应答碰巧回来的时刻；`now` 只决定
+/// 该应答是否已经太迟而无用。
 pub fn proposal_from_response_with_expiry(
     ctx: &ContextView,
     resp: &ModelResponse,
@@ -274,13 +272,13 @@ pub fn proposal_from_response_with_expiry(
     assemble(ctx, proposal_id, expires_at_tick, intent, Source::Model)
 }
 
-/// Assemble the envelope around a decision.
+/// 围绕一个决策拼装信封。
 ///
-/// Kept private so every producer shares one definition of "a well formed
-/// proposal": the kind is always [`PROPOSAL_KIND_BEING_ACTION`], the payload is
-/// always the frozen 18-byte being-action form, and the context hash is always
-/// [`ContextView::subject_state_hash`] — the causal fingerprint the caller received
-/// from the simulation, copied verbatim and never derived from this crate's view.
+/// 保持私有，好让每个生产者共享同一份「什么是格式良好的
+/// proposal」的定义：种类永远是 [`PROPOSAL_KIND_BEING_ACTION`]，载荷
+/// 永远是冻结的 18 字节 being-action 形式，而上下文哈希永远是
+/// [`ContextView::subject_state_hash`] —— 调用方从模拟收到的因果指纹，
+/// 原样复制，绝不从本 crate 的视图派生。
 pub(crate) fn assemble(
     ctx: &ContextView,
     proposal_id: ProposalId,
@@ -310,14 +308,14 @@ pub(crate) fn assemble(
     })
 }
 
-/// Derive the proposal identifier.
+/// 派生 proposal 标识符。
 ///
-/// Deterministic from the things that identify *this* decision: the world, the
-/// subject, the tick the context was taken at, the request it answers, the intent
-/// and the producer. No clock, no entropy, so replaying a reply yields the same
-/// id and a duplicated reply collides on the intake instead of creating a second
-/// proposal. The prefix separates model and fallback ids by eye, but
-/// [`ProposalEnvelope::source`] remains the authoritative discriminator.
+/// 由标识*这一次*决策的那些东西确定：世界、对象、
+/// 取上下文时的 tick、它所回答的请求、意图
+/// 与生产者。没有时钟、没有熵，因此重放一条应答会得到同一个
+/// id，重复的应答会在入口处相撞，而不是产生第二个
+/// proposal。前缀让模型 id 与回退 id 肉眼可辨，但
+/// [`ProposalEnvelope::source`] 仍是权威的判别依据。
 pub(crate) fn derived_proposal_id(
     ctx: &ContextView,
     request_id: &str,
@@ -341,7 +339,7 @@ pub(crate) fn derived_proposal_id(
     })
 }
 
-/// The JSON type name of a value, for error messages.
+/// 一个值的 JSON 类型名，用于错误消息。
 fn json_kind(value: &serde_json::Value) -> &'static str {
     match value {
         serde_json::Value::Null => "null",

@@ -1,18 +1,18 @@
 /**
- * The card list: one row per card directory the world holds (JOB-0027, CAP-079).
+ * 卡片列表：世界持有的每个卡片目录一行（JOB-0027，CAP-079）。
  *
- * What a row shows, and why:
+ * 一行展示什么，以及为什么：
  *
- *   * the card's own `name` — the text is the point of this panel, so a readable card is
- *     rendered with the name the card file holds, not a prettified or truncated form;
+ *   * 卡片自身的 `name`——文本才是本面板的要点，所以可读的卡片
+ *     以其卡片文件里的名字渲染，而不是美化过或截断的形式；
  *   * its `epithet` and its `created_by` provenance, labelled by `errors.ts` (手动 / AI /
  *     数值推算) instead of the raw wire word;
- *   * whether it is bound to a being the world currently holds;
- *   * for an unreadable card: the reason, taken from `problem`, as a visible marker.
+ *   * 它是否绑定到世界当前持有的一个 being；
+ *   * 对不可读的卡片：原因取自 `problem`，作为一个可见标记。
  *
- * An unreadable card is *not* hidden and *not* selectable. Hiding it would make a broken
- * artifact look like a world without cards; selecting it would give the detail view nothing
- * to show. So the row stays, marked, with the reason spelled out.
+ * 不可读的卡片*不*隐藏、也*不*可选。隐藏它会让一个损坏的
+ * 产物看起来像没有卡片的世界；选中它又会让详情视图没有
+ * 可展示的东西。所以这一行保留、带标记，并把原因写明。
  */
 import type { CharacterCardList, CharacterCardSummary } from './client';
 import { createdByLabel, problemLabel } from './errors';
@@ -22,19 +22,19 @@ export interface CardListProps {
   readonly selectedCardId: string | null;
   readonly onSelect: (cardId: string) => void;
   /**
-   * Batch-export selection, when the panel offers one. The boxes live here rather
-   * than in a second list so that what a batch exports is exactly the rows on
-   * screen — one list, one selection.
+   * 批量导出的选择，在面板提供它时。勾选框放在这里而不是
+   * 第二份列表里，这样一次批量导出的就恰好是屏幕上的
+   * 那些行——一份列表，一份选择。
    */
   readonly batch?: CardListBatchProps;
 }
 
-/** The checkbox state the batch block drives, handed down to the rows. */
+/** 批量区块驱动的复选框状态，向下传给各行。 */
 export interface CardListBatchProps {
-  /** Selected card ids, in the order they were ticked. */
+  /*已选中的卡片 id，按被勾选的顺序。 */
   readonly selected: readonly string[];
   readonly onToggle: (cardId: string) => void;
-  /** True while a batch runs: the boxes stop accepting changes. */
+  /*批量运行期间为 true：勾选框不再接受改动。 */
   readonly disabled: boolean;
 }
 
@@ -71,8 +71,8 @@ function CardRow({
   readonly onSelect: (cardId: string) => void;
   readonly batch?: CardListBatchProps;
 }) {
-  // An unreadable card is not offered for export: the host would have to read a
-  // card file that does not parse, so ticking it could only produce a refusal.
+  // 不可读的卡片不提供导出：宿主将不得不读一个
+  // 无法解析的卡片文件，所以勾选它只会换来一次拒绝。
   const tickable = card.readable && batch !== undefined && !batch.disabled;
   return (
     <li

@@ -20,7 +20,7 @@
 //!
 //! 一个种子世界里一千个人如果全是零岁，前十六年谁都不能生育、不能干活，整个世界会在头几天
 //! 停摆。所以生成器不写年龄，由 [crate::systems::aging_system] 在第一次看到某人时按种子
-//! 给他一个起始年龄（零到六十岁）。
+//! 给他一个起始年龄（零到八十五岁）。
 
 use serde::{Deserialize, Serialize};
 use world_domain::{EntityId, Tick};
@@ -30,7 +30,7 @@ use crate::state::WorldState;
 use crate::system::RngScope;
 
 /// 一年的天数。日历系统一年十二个月、每月三十天，所以是 360。
-pub const DAYS_PER_YEAR: u32 = 360;
+pub const DAYS_PER_YEAR: u32 = 365;
 
 /// 十六岁：从这一天起可以生育、可以上工。
 pub const WORKING_FROM_YEARS: u32 = 16;
@@ -41,14 +41,143 @@ pub const FERTILE_FROM_YEARS: u32 = 16;
 /// 育龄上限（岁）。
 pub const FERTILE_TO_YEARS: u32 = 50;
 
-/// 寿命下限（岁）。
-pub const MIN_LIFESPAN_YEARS: u32 = 50;
+/// 分年龄的生育年率形状，单位「每百万名该年龄段女性每年活产」。
+///
+/// 分段是 `15–19`、`20–24`、…、`45–49`，共 7 段。来源与逐段值见
+/// `crates/world-sim/tests/data/demography_switzerland_2024.json`：
+/// UN World Population Prospects 2024（medium variant），经 PopulationPyramid.net
+/// 2024 年瑞士生育页读出；15–19 段 1.5‰、30–34 段 111.0‰、45–49 段 1.4‰。
+///
+/// **这不是总出生率**。本表只提供“谁更可能生孩子”的相对形状；一个地点的总出生概率仍由
+/// [`crate::systems::population_system::birth_chance_per_million`] 用全体居民 × 9‰/年决定，
+/// 所以本批不会把瑞士 2024 的 TFR 1.44 或 FSO 的 1.29 当成世界总生育率。
+pub const FERTILITY_RATE_PER_MILLION_PER_YEAR: [u32; 7] = [
+    1_500,   // 15–19
+    19_700,  // 20–24
+    72_100,  // 25–29
+    111_000, // 30–34
+    68_000,  // 35–39
+    15_300,  // 40–44
+    1_400,   // 45–49
+];
 
-/// 寿命上限（岁）。
-pub const MAX_LIFESPAN_YEARS: u32 = 90;
+/// 没有年龄台账时的回退生育权重（每百万名女性每年）。
+///
+/// 生产世界的 each being 都有年龄台账；旧测试、诊断状态或尚未登记的人可能没有。
+/// 回退值取 30–34 段的一半左右，只用于保持“有这个人可选”，不冒充真实年龄。
+pub const DEFAULT_FERTILITY_WEIGHT_PER_MILLION: u32 = 50_000;
 
-/// 成年起始年龄的上限（岁）：生成期的人在这一段里均匀分布。
-pub const STARTING_AGE_YEARS: u32 = 60;
+/// `age_years` 的全因生育年率（每百万名该年龄段女性每年）。
+///
+/// 育龄窗口是左闭右开 `[16, 50)`；窗口外为 0。16–19 岁落在 15–19 段，
+/// 45–49 岁落在最后一段。
+#[must_use]
+pub const fn annual_fertility_rate_per_million(age_years: u32) -> u32 {
+    if age_years < FERTILE_FROM_YEARS || age_years >= FERTILE_TO_YEARS {
+        return 0;
+    }
+    let band = ((age_years - 15) / 5) as usize;
+    FERTILITY_RATE_PER_MILLION_PER_YEAR[if band >= 7 { 6 } else { band }]
+}
+
+/// 某个 being 的生育权重；没有年龄台账时用显式回退值。
+#[must_use]
+pub fn fertility_weight(state: &WorldState, being: EntityId) -> u32 {
+    match state.society.lives.get(&being) {
+        Some(life) => annual_fertility_rate_per_million(life.years(state.rules.days_per_year)),
+        None => DEFAULT_FERTILITY_WEIGHT_PER_MILLION,
+    }
+}
+
+/// 寿数的历史参照下限（岁）。
+///
+/// R12 曾把 70–98 均匀抽签的均值对齐 84.2；R17 起这个下限只用于保留
+/// `BeingTraits` 随机流的抽签位置，**不再是死亡时点**。真实寿数由
+/// [`AGE_DEATH_RATE_PER_MILLION_PER_YEAR`] 的年龄别死亡率决定，98 岁只是硬上限。
+pub const MIN_LIFESPAN_YEARS: u32 = 70;
+
+/// 生理硬上限（岁）。
+///
+/// 98 岁是 `Life.lifespan_days` 的唯一取值来源：到了才写 `OldAge`，98 岁前绝大多数人
+/// 已被年龄别表抽走。它不是“人均寿命 98”；由年龄别表算出的出生时预期寿命仍是 84.07 岁。
+pub const MAX_LIFESPAN_YEARS: u32 = 98;
+
+/// 分年龄的全因死亡年率，单位是「每百万人每年」，按 UN WPP 2024 瑞士男女合计取整。
+///
+/// 分段是 `0`、`1–4`、`5–9`、…、`95–99`、`100+`，共 22 段。来源与逐段男女值见
+/// `crates/world-sim/tests/data/demography_switzerland_2024.json`：
+/// UN World Population Prospects 2024（medium variant），经 PopulationPyramid.net
+/// 2024 年瑞士死亡页读出；`0` 段男女合计 3.175‰，`100+` 段 517.385‰。
+///
+/// 这不是「所有人同一个 8‰」：R12 的粗死亡 8‰ 是全国年龄结构的合计，不能直接套到
+/// 一个 28 人的年轻聚落。年龄别表让 5 岁与 85 岁按各自的年率抽签；`AgingSystem::new()`
+/// 默认用它，`with_mortality_rate_per_mille` 保留旧的固定率只给测试与诊断。
+pub const AGE_DEATH_RATE_PER_MILLION_PER_YEAR: [u32; 22] = [
+    3_175,   // 0
+    110,     // 1–4
+    50,      // 5–9
+    65,      // 10–14
+    175,     // 15–19
+    265,     // 20–24
+    275,     // 25–29
+    330,     // 30–34
+    455,     // 35–39
+    710,     // 40–44
+    1_185,   // 45–49
+    2_005,   // 50–54
+    3_290,   // 55–59
+    5_450,   // 60–64
+    8_765,   // 65–69
+    14_135,  // 70–74
+    24_035,  // 75–79
+    47_205,  // 80–84
+    97_225,  // 85–89
+    188_985, // 90–94
+    328_825, // 95–99
+    517_385, // 100+
+];
+
+/// `age_years` 落在哪个年龄段；越界按最后一段。
+#[must_use]
+pub const fn age_band_index(age_years: u32) -> usize {
+    if age_years == 0 {
+        0
+    } else if age_years < 5 {
+        1
+    } else if age_years >= 100 {
+        21
+    } else {
+        // 5–9 → 2，10–14 → 3，…，95–99 → 20。
+        ((age_years / 5) as usize) + 1
+    }
+}
+
+/// `age_years` 的全因死亡年率（每百万人每年）。
+#[must_use]
+pub const fn annual_death_rate_per_million(age_years: u32) -> u32 {
+    AGE_DEATH_RATE_PER_MILLION_PER_YEAR[age_band_index(age_years)]
+}
+
+/// 把年龄别年率折成「这个人今天死」的百万分概率。
+///
+/// `days_per_year` 为 0 时按 365 兜底；结果夹在百万分分母内。
+#[must_use]
+pub fn daily_death_chance_per_million(age_years: u32, days_per_year: u32) -> u32 {
+    let days = u64::from(if days_per_year == 0 {
+        365
+    } else {
+        days_per_year
+    });
+    let raw = u64::from(annual_death_rate_per_million(age_years)) / days;
+    u32::try_from(raw.min(1_000_000)).unwrap_or(1_000_000)
+}
+
+/// 生成期年龄的上限（岁）。
+///
+/// R15 起从 60 提到 85：一个只有 0–60 岁的聚落没有老年段，年龄别死亡率再真实也永远
+/// 看不到老年死亡。R17 起寿数固定为 [`MAX_LIFESPAN_YEARS`] 98 的硬上限，85 < 98，
+/// 所以初始年龄不再需要夹到寿数前一年。
+pub const STARTING_AGE_YEARS: u32 = 85;
 
 /// 一天长一天，换成秒在这里没有意义，所以年龄与寿命都以「天」计。
 pub const WORKING_FROM_DAYS: u32 = WORKING_FROM_YEARS * DAYS_PER_YEAR;
@@ -136,18 +265,25 @@ impl Default for Life {
     }
 }
 
-/// 从一条流里抽寿数，按 `days_per_year` 折成天数。
-fn draw_lifespan(stream: &mut RngStream, days_per_year: u32) -> u32 {
+/// 保留一次寿数抽签的随机流位置，但不再使用抽到的年龄。
+///
+/// R17 前这里抽出 70–98 的寿数，形成“年龄别表之外的第二死亡过程”。现在只把同一次
+/// `next_u32_below` 消耗掉，确保 `BeingTraits` 流后续抽签（姓名、性状等）不因本批移动。
+fn consume_lifespan_draw(stream: &mut RngStream) {
     let span = MAX_LIFESPAN_YEARS - MIN_LIFESPAN_YEARS + 1;
-    let years = stream.next_u32_below(span).unwrap_or(0) + MIN_LIFESPAN_YEARS;
-    years.saturating_mul(if days_per_year == 0 { 1 } else { days_per_year })
+    let _ = stream.next_u32_below(span);
+}
+
+/// 98 岁硬上限折成天数。
+fn hard_lifespan_days(days_per_year: u32) -> u32 {
+    MAX_LIFESPAN_YEARS.saturating_mul(if days_per_year == 0 { 1 } else { days_per_year })
 }
 
 /// 第一次见到某人时给他的年岁与寿数。
 ///
-/// 起始年龄按金字塔分布（见 draw_starting_age），最老不超过寿数前一年；寿数在
-/// MIN_LIFESPAN_YEARS..=MAX_LIFESPAN_YEARS 岁之间。抽签只依赖 (world_seed, being, 第几个
-/// 抽签位)，不依赖当前 tick，所以同一个人在任何时刻被第一次看到都得到同一条命。
+/// 起始年龄按金字塔分布（见 `draw_starting_age`），最老不超过 85；寿数固定为
+/// [`MAX_LIFESPAN_YEARS`] 98 的硬上限。抽签只依赖 (world_seed, being, 第几个抽签位)，
+/// 不依赖当前 tick，所以同一个人在任何时刻被第一次看到都得到同一条命。
 #[must_use]
 pub fn initial_life(
     scope: RngScope<'_>,
@@ -156,25 +292,29 @@ pub fn initial_life(
 ) -> Life {
     let mut stream = scope.stream(being, Purpose::BeingTraits);
     let age_years = draw_starting_age(&mut stream, rules);
-    let lifespan_days = draw_lifespan(&mut stream, rules.days_per_year);
-    let days_per_year = rules.days_per_year;
-    let days = if days_per_year == 0 { 1 } else { days_per_year };
-    // 起始年龄可能比寿数还大（六十岁的人抽到五十岁的寿数）：那不是「一出生就死」，
-    // 而是一个已经到寿的人，让他至少还剩最后一年，免得生成期凭抽签凭空收尸。
-    let age_days = age_years
-        .saturating_mul(days)
-        .min(lifespan_days.saturating_sub(days));
-    Life::new(age_days, lifespan_days)
+    // 保留旧抽签位置，但不让寿数成为第二个死亡时点。
+    consume_lifespan_draw(&mut stream);
+    let days = if rules.days_per_year == 0 {
+        1
+    } else {
+        rules.days_per_year
+    };
+    Life::new(
+        age_years.saturating_mul(days),
+        hard_lifespan_days(rules.days_per_year),
+    )
 }
 
-/// 生成期的年龄金字塔：六分之一是孩子，六分之四是育龄成人，六分之一是五十岁以上的老人。
+/// 生成期的年龄金字塔：六分之一是孩子，十二分之七是育龄成人，其余是 50 岁以上的成熟与老年段。
 ///
-/// 均匀分布（零到六十岁）会让一个村子有近一半人不能生育，开局的生育率凭空腰斩；金字塔
-/// 才像一个真实的人口结构，也让「育龄」这条规则在开局就站得住。
+/// 均匀分布（零到八十五岁）会让一个村子有近一半人不能生育，开局的生育率凭空腰斩；金字塔
+/// 才像一个真实的人口结构，也让「育龄」这条规则在开局就站得住。R15 起把最后 2 个桶
+/// 从「50–60」扩成「50–65 + 65–85」，让默认世界至少有老年段可死；这不是完整生命表，
+/// 只是让年龄别死亡率有对象可作用。
 fn draw_starting_age(stream: &mut RngStream, rules: &crate::rules::WorldRules) -> u32 {
     const BUCKETS: u32 = 12;
     let bucket = stream.next_u32_below(BUCKETS).unwrap_or(0);
-    // 三段区间的宽度都由规则给（JOB-0120）。内容包把育龄配反了会让减法下溢，所以这里用
+    // 各段区间的宽度都由规则给（JOB-0120）。内容包把育龄配反了会让减法下溢，所以这里用
     // 饱和减；抽签宽度为零时直接取 0，不再去抽一个空区间。
     let from = rules.fertile_from_years;
     let to = rules.fertile_to_years;
@@ -186,15 +326,25 @@ fn draw_starting_age(stream: &mut RngStream, rules: &crate::rules::WorldRules) -
         }
     };
     if bucket < 2 {
+        // 0–15：孩子。
         draw(stream, from)
-    } else if bucket < 10 {
+    } else if bucket < 9 {
+        // 16–49：育龄成人（七桶，保住 R12 的开局生育率）。
         from + draw(stream, to.saturating_sub(from))
+    } else if bucket < 10 {
+        // 50–64：成熟段，仍可能工作，但不再生育。
+        to + draw(stream, 15)
     } else {
-        to + draw(stream, STARTING_AGE_YEARS.saturating_sub(to))
+        // 65–84：老年段。
+        to.saturating_add(15)
+            + draw(
+                stream,
+                STARTING_AGE_YEARS.saturating_sub(to.saturating_add(15)),
+            )
     }
 }
 
-/// 新生儿的命：年龄零，寿数照抽。
+/// 新生儿的命：年龄零，寿数固定 98 岁硬上限。
 #[must_use]
 pub fn newborn_life(
     scope: RngScope<'_>,
@@ -202,10 +352,10 @@ pub fn newborn_life(
     rules: &crate::rules::WorldRules,
 ) -> Life {
     let mut stream = scope.stream(being, Purpose::BeingTraits);
-    // 与 initial_life 用同一条流、同样三次抽签，只取寿数：年龄对新生儿没有意义。
+    // 与 initial_life 用同一条流、同样两次抽签：起始年龄仍消耗一次，寿数抽签只保留流位置。
     let _ = draw_starting_age(&mut stream, rules);
-    let lifespan_days = draw_lifespan(&mut stream, rules.days_per_year);
-    Life::new(0, lifespan_days)
+    consume_lifespan_draw(&mut stream);
+    Life::new(0, hard_lifespan_days(rules.days_per_year))
 }
 
 /// 某人的年岁与寿数；表里没有就是缺省值。
@@ -283,8 +433,46 @@ mod tests {
         assert!(Life::new(FERTILE_FROM_DAYS, days * 70).is_fertile(&rules));
         assert!(Life::new(FERTILE_TO_DAYS - 1, days * 70).is_fertile(&rules));
         assert!(!Life::new(FERTILE_TO_DAYS, days * 70).is_fertile(&rules));
-        assert_eq!(FERTILE_FROM_DAYS, 16 * 360);
-        assert_eq!(FERTILE_TO_DAYS, 50 * 360);
+        assert_eq!(FERTILE_FROM_DAYS, 16 * 365);
+        assert_eq!(FERTILE_TO_DAYS, 50 * 365);
+    }
+
+    #[test]
+    fn fertility_rate_is_age_specific_and_peaks_at_thirty_to_thirty_four() {
+        assert_eq!(annual_fertility_rate_per_million(15), 0);
+        assert_eq!(annual_fertility_rate_per_million(16), 1_500);
+        assert_eq!(annual_fertility_rate_per_million(19), 1_500);
+        assert_eq!(annual_fertility_rate_per_million(20), 19_700);
+        assert_eq!(annual_fertility_rate_per_million(30), 111_000);
+        assert_eq!(annual_fertility_rate_per_million(34), 111_000);
+        assert_eq!(annual_fertility_rate_per_million(35), 68_000);
+        assert_eq!(annual_fertility_rate_per_million(49), 1_400);
+        assert_eq!(annual_fertility_rate_per_million(50), 0);
+        assert!(
+            FERTILITY_RATE_PER_MILLION_PER_YEAR
+                .iter()
+                .copied()
+                .max()
+                .is_some_and(|peak| peak == 111_000),
+            "30–34 段必须是最高段"
+        );
+    }
+
+    #[test]
+    fn fertility_weight_uses_the_ledger_and_has_an_explicit_fallback() {
+        let mut state = WorldState::default();
+        let thirty = id(EntityKind::Being, 1);
+        let unknown = id(EntityKind::Being, 2);
+        state
+            .society
+            .lives
+            .insert(thirty, Life::new(30 * DAYS_PER_YEAR, 70 * DAYS_PER_YEAR));
+        assert_eq!(fertility_weight(&state, thirty), 111_000);
+        assert_eq!(
+            fertility_weight(&state, unknown),
+            DEFAULT_FERTILITY_WEIGHT_PER_MILLION,
+            "没有年龄台账时用显式回退值，不伪造年龄"
+        );
     }
 
     #[test]
@@ -348,19 +536,23 @@ mod tests {
         let mut children = 0_usize;
         let mut fertile = 0_usize;
         let mut elders = 0_usize;
+        let mut seniors = 0_usize;
         const SAMPLE: u128 = 1_000;
         for counter in 0..SAMPLE {
             let being = id(EntityKind::Being, counter + 1_000);
             let life = aging::initial_life(scope, being, &WorldRules::default());
-            assert!(
-                life.lifespan_days >= MIN_LIFESPAN_YEARS * DAYS_PER_YEAR
-                    && life.lifespan_days <= MAX_LIFESPAN_YEARS * DAYS_PER_YEAR,
-                "寿数落在五十到九十岁之间",
+            assert_eq!(
+                life.lifespan_days,
+                MAX_LIFESPAN_YEARS * DAYS_PER_YEAR,
+                "寿数只是 98 岁硬上限，不再是 70–98 随机值",
             );
             assert!(
                 life.age_days < life.lifespan_days,
                 "生成期的人不会一出生就到寿数",
             );
+            if life.years(DAYS_PER_YEAR) >= 65 {
+                seniors += 1;
+            }
             if life.is_fertile(&WorldRules::default()) {
                 fertile += 1;
             } else if life.age_days < FERTILE_FROM_DAYS {
@@ -369,13 +561,15 @@ mod tests {
                 elders += 1;
             }
         }
-        // 金字塔：六分之四育龄、六分之一孩子、六分之一老人。抽签有抖动，用宽松的界。
+        // 金字塔：十二分之七育龄、六分之一孩子、四分之一五十岁以上。抽签有抖动，用宽松的界。
         assert!(
-            fertile * 100 / (SAMPLE as usize) > 55 && fertile * 100 / (SAMPLE as usize) < 78,
-            "育龄应当占多数，实际 {fertile} / {SAMPLE}",
+            fertile * 100 / (SAMPLE as usize) > 52 && fertile * 100 / (SAMPLE as usize) < 64,
+            "育龄应占一半多一点，实际 {fertile} / {SAMPLE}",
         );
         assert!(children > 50, "孩子不能缺席，实际 {children}");
-        assert!(elders > 50, "老人不能缺席，实际 {elders}");
+        assert!(elders > 250, "五十岁以上不能缺席，实际 {elders}");
+        // R15 起老年段要真的延伸到 65+，不是只到 60。
+        assert!(seniors > 100, "65 岁以上必须存在，实际 {seniors}");
     }
 
     #[test]
@@ -399,7 +593,11 @@ mod tests {
         assert!(!life.is_fertile(&WorldRules::default()), "零岁不生");
         assert!(!life.can_work(DAYS_PER_YEAR), "零岁不上工");
         assert!(!life.is_spent());
-        assert!(life.lifespan_days >= MIN_LIFESPAN_YEARS * DAYS_PER_YEAR);
+        assert_eq!(
+            life.lifespan_days,
+            MAX_LIFESPAN_YEARS * DAYS_PER_YEAR,
+            "新生儿的寿数也是 98 岁硬上限"
+        );
     }
 
     #[test]
@@ -421,6 +619,7 @@ mod tests {
         let region = id(EntityKind::Region, 1);
         let mut state = WorldState::default();
         let physical = Physical {
+            celestial: Default::default(),
             primary_planet: None,
             regions: [(
                 region,
@@ -461,6 +660,7 @@ mod tests {
             ]
             .into_iter()
             .collect(),
+            cities: std::collections::BTreeMap::new(),
         };
         state.physical = physical;
         let mut put = |counter: u128, location: EntityId, age_days: u32, alive: bool| {

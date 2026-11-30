@@ -1,17 +1,17 @@
-//! External proposals crossing the tick boundary: decide on arrival, land as an intent, replay.
+//! 跨 tick 边界的外部 proposal：到达时裁决、作为 intent 落地、可回放。
 //!
-//! These tests drive the whole seam the model-side JOB asks for, through the public API only:
+//! 这些测试驱动模型侧 JOB 所要求的整条接缝，且只通过公开 API：
 //!
 //! * [`world_sim::WorldSession::submit_proposal`] decides a
-//!   [`world_domain::ProposalEnvelope`] against the world as it stands and answers immediately;
+//!   对当前世界状态裁决 [`world_domain::ProposalEnvelope`] 并立即作答；
 //! * the accepted intent lands at the next tick's input stage, so a system in that same tick
 //!   reads it — an intent is an *input* to a tick, not a result of one;
 //! * the landed decision is recorded, which is what lets [`world_sim::WorldSession::replay_to`]
-//!   reproduce a world that was steered from outside;
+//!   重现一个从外部被操纵过的世界；
 //! * only [`world_sim::SYSTEM_PROPOSAL_INTAKE`] may write an intent: an ordinary system that
-//!   tries is refused by the applier.
+//!   尝试的会被施加方拒绝。
 //!
-//! The fixture is [`common::sample_state`]: six beings, four locations, all six systems.
+//! 夹具是 [`common::sample_state`]：六个 being、四个 location、全部六个系统。
 
 mod common;
 
@@ -28,22 +28,22 @@ use world_sim::{
 };
 
 const SEED: u64 = 11;
-/// Far enough away that a proposal is alive for the whole test unless it says otherwise.
+/// 足够远，使 proposal 在整场测试中都存活，除非它另有说明。
 const LATER: Tick = Tick::new(10_000);
 
-/// A session over the fixture world, in `Ready`.
+/// 一个基于夹具世界的会话，处于 `Ready`。
 fn session(sink: InMemorySink) -> WorldSession<InMemorySink> {
     WorldSession::new(sample_state(SEED), registry(), sink)
 }
 
-/// A session over the fixture world, already `Running`.
+/// 一个基于夹具世界的会话，已处于 `Running`。
 fn running_session() -> WorldSession<InMemorySink> {
     let mut session = session(InMemorySink::new());
     session.start().expect("a fresh session starts");
     session
 }
 
-/// The first fixture being — the one these tests steer.
+/// 夹具中的第一个 being——这些测试所操纵的那个。
 fn subject() -> EntityId {
     being_id(0)
 }
@@ -52,7 +52,7 @@ fn proposal_id(text: &str) -> ProposalId {
     ProposalId::new(text).expect("a valid proposal id")
 }
 
-/// Builds an envelope against `state` as it is now, so the context hash matches on arrival.
+/// 针对 `state` 当前的样子构建一个信封，使上下文哈希在到达时匹配。
 fn envelope(
     state: &WorldState,
     subject: EntityId,
@@ -96,12 +96,12 @@ fn envelope_with(
     .expect("a well-formed envelope")
 }
 
-/// An envelope naming `subject` in a session's current world.
+/// 一个指向会话当前世界中 `subject` 的信封。
 fn envelope_for(session: &WorldSession<InMemorySink>, intent: BeingIntent) -> ProposalEnvelope {
     envelope(session.world(), subject(), intent, LATER)
 }
 
-/// The outcome code of a rejection, panicking when it was accepted.
+/// 拒绝的结果码，若被接受则 panic。
 fn rejection_code(outcome: &ProposalOutcome) -> &'static str {
     match outcome {
         ProposalOutcome::Accepted(_) => panic!("expected a rejection, got {outcome:?}"),
@@ -143,7 +143,7 @@ fn an_accepted_proposal_lands_as_an_intent_before_the_tick_runs() {
         "the accepted record keeps the hash it validated"
     );
 
-    // Deciding is not landing: the world still shows the intent it had.
+    // 裁决不等于落地：世界仍显示它原有的 intent。
     assert_eq!(
         session.world().society.intent_of(subject()),
         before,
@@ -186,7 +186,7 @@ fn an_accepted_proposal_lands_as_an_intent_before_the_tick_runs() {
 fn a_late_proposal_is_counted_as_expired_and_never_lands() {
     let mut session = running_session();
     let before = session.world().society.intent_of(subject());
-    // Generated against tick 0, expiring at tick 2, submitted after the world moved on.
+    // 针对 tick 0 生成、在 tick 2 过期，在世界前行之后才提交。
     let envelope = envelope(
         session.world(),
         subject(),
@@ -221,9 +221,9 @@ fn a_proposal_for_a_changed_being_is_stale() {
     let envelope = envelope_for(&session, BeingIntent::Forage);
     let seen = Some(*envelope.context_hash().as_bytes());
 
-    // The needs system and the resource system trade the being's hunger and energy around, so
-    // a single tick can leave the physical record byte-identical. Advance until it really has
-    // moved: the premise of this test is that the being changed while the hash did not.
+    // 需求系统与资源系统在该 being 的饥饿与能量之间来回交换，
+    // 因此单个 tick 可能让物理记录逐字节不变。一直推进到它确实
+    // 变化为止：本测试的前提是该 being 变了而哈希未变。
     let mut ticks = 0;
     while subject_fingerprint(session.world(), subject()) == seen {
         assert!(
@@ -246,8 +246,8 @@ fn a_proposal_for_a_changed_being_is_stale() {
         before,
         "a stale proposal never writes an intent"
     );
-    // A refusal naming a living subject is itself a fact, and facts land inside the tick loop:
-    // the recorded refusal appears once the next tick boundary is crossed.
+    // 指明一个活着的 subject 的拒绝本身就是一条事实，而事实落在 tick 循环之内：
+    // 记录下的拒绝会在越过下一个 tick 边界后出现。
     session.advance(1).expect("the next tick runs");
     assert!(
         session
@@ -343,7 +343,7 @@ fn a_malformed_payload_is_rejected() {
 
 #[test]
 fn a_foraging_being_sheds_hunger_faster_than_an_idle_one() {
-    // The same seed and the same ticks; the only difference is the intent.
+    // 相同的种子与相同的 tick；唯一区别是 intent。
     let hunger_after = |intent: BeingIntent| {
         let mut session = running_session();
         let envelope = envelope_for(&session, intent);
@@ -395,7 +395,7 @@ fn a_world_steered_from_outside_still_replays_its_own_history() {
     );
 }
 
-/// A system that tries to write an intent as if it were the proposal channel.
+/// 一个试图把自己当作 proposal 通道去写 intent 的系统。
 struct IntentWriter {
     meta: SystemMetaDescriptor,
 }

@@ -1,64 +1,59 @@
-//! Group conversation as a state machine: who is in the room, whose turn it is, and a bounded ring
-//! of what was said, for CAP-078 (`聊天、群聊`, agent side).
+//! 把群聊实现为一个状态机：房间里有谁、轮到谁、以及一段有界的对话环形缓冲，
+//! 用于 CAP-078（`聊天、群聊`，agent 侧）。
 //!
-//! # What this module is
+//! # 本模块是什么
 //!
-//! A [`GroupChat`] is a room with up to [`MAX_GROUP_MEMBERS`] members, a turn order, a round counter
-//! and a bounded log of [`GroupMessage`]s. [`GroupChat::start`] opens the conversation,
-//! [`GroupChat::post`] records one line per turn, and [`GroupChat::mute`],
-//! [`GroupChat::unmute`] and [`GroupChat::leave`] change who may speak next.
+//! [`GroupChat`] 是一个至多 [`MAX_GROUP_MEMBERS`] 名成员、带轮次顺序、回合计数器
+//! 和有界 [`GroupMessage`] 日志的房间。[`GroupChat::start`] 开启对话，
+//! [`GroupChat::post`] 每回合记录一条发言，[`GroupChat::mute`]、
+//! [`GroupChat::unmute`] 和 [`GroupChat::leave`] 改变下一轮谁能发言。
 //!
-//! The old implementation was two React components (`ChatSetup.tsx`, `GroupChatRoom.tsx`): a form
-//! that picked participants and a room that rendered turns. The UI stays with the desktop app. What
-//! moves here is the part a UI must not own, because it is the part that decides who gets to speak.
+//! 旧实现是两个 React 组件（`ChatSetup.tsx`、`GroupChatRoom.tsx`）：一个挑选参与者的表单
+//! 和一个渲染回合的房间。UI 仍留在桌面应用中。搬到这里的是 UI 不应拥有的那部分，
+//! 因为它正是决定“谁能发言”的那部分。
 //!
-//! # The one rule: this module decides, its caller acts
+//! # 唯一准则：本模块做决定，调用方执行
 //!
-//! `agent-runtime` is `io_free` (see `docs/dependency-rules.json`), so nothing here reads a clock,
-//! a file, a socket or an environment variable. That is the boundary, not a gap:
+//! `agent-runtime` 是 `io_free` 的（见 `docs/dependency-rules.json`），所以这里不读取时钟、
+//! 文件、套接字或环境变量。这是边界，不是缺口：
 //!
-//! * **Time is a parameter.** [`GroupChat::post`] takes the [`Tick`] its caller observed, so the
-//!   same post sequence always stamps the same messages on a replay.
-//! * **Speaking is not a decision.** A stored [`GroupMessage`] is text the caller produced (or got
-//!   from a model) and handed in; this module never generates a line, never picks a participant to
-//!   speak and never asks a model who should answer. It only decides *whether* the line may be
-//!   recorded and *who is next*.
-//! * **Transport is the caller's job.** Broadcasting, streaming and rendering belong to the caller.
+//! * **时间是参数。** [`GroupChat::post`] 接收调用方观测到的 [`Tick`]，因此
+//!   同一串 post 在回放时总会打上相同的消息戳。
+//! * **发言不是决策。** 存下的 [`GroupMessage`] 是调用方产出（或从模型取得）并传入的文本；
+//!   本模块从不生成发言，从不挑选发言者，也从不询问模型该由谁回答。它只决定这行发言
+//!   *能否*被记录，以及*下一个是谁*。
+//! * **传输是调用方的事。** 广播、流式传输和渲染都归调用方。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! Turn order is the join order of the members, filtered to those still [`MemberState::Active`] and
-//! starting at the current cursor — no hash map, no random pick and no clock. Two rooms built by the
-//! same sequence of calls hold the same messages in the same order with the same sequence numbers.
-//! Message [`GroupMessage::seq`] is a monotonic counter that survives eviction, so a caller can tell
-//! a gap from a duplicate.
+//! 回合顺序即成员的加入顺序，过滤掉非 [`MemberState::Active`] 的成员，并从当前游标
+//! 开始——没有哈希映射、没有随机挑选、也没有时钟。由同一串调用构建的两个房间，其消息
+//! 数量、顺序和序号完全相同。[`GroupMessage::seq`] 是一个能挺过淘汰的单调计数器，
+//! 因此调用方能区分“缺口”和“重复”。
 //!
-//! # Bounded, and the bound is visible
+//! # 有界，且边界可见
 //!
-//! At most [`MAX_GROUP_MESSAGES`] messages are kept. A longer conversation evicts its **oldest**
-//! message and counts the loss in [`GroupChat::dropped`]: the room's memory is bounded, and what was
-//! lost is a number the caller can report instead of a silent hole. Rounds are bounded too
-//! ([`MAX_GROUP_ROUNDS`]): when the last round ends the room moves to [`GroupState::Finished`] by
-//! itself instead of running forever.
+//! 至多保留 [`MAX_GROUP_MESSAGES`] 条消息。更长的对话会淘汰其**最旧**的一条消息，
+//! 并在 [`GroupChat::dropped`] 中统计损失：房间记忆是有界的，丢失量是一个调用方
+//! 可以报告的数字，而不是一个静默的窟窿。回合数同样有界（[`MAX_GROUP_ROUNDS`]）：
+//! 最后一轮结束时房间会自行转入 [`GroupState::Finished`]，而不是一直运行下去。
 //!
-//! # Refusal before the room changes
+//! # 房间改变之前先拒绝
 //!
-//! Every refusal is one variant of [`GroupErrorCode`] (17 codes) and every mutating call checks the
-//! room's state before it changes anything, so a refused call leaves the room exactly as it was —
-//! same messages, same round, same cursor. The check order of [`GroupChat::post`] is frozen and
-//! observable: state, then membership, then whether the member left, then whether they are muted,
-//! then whether it is their turn, then the text. A muted member who is also out of turn is told they
-//! are muted.
+//! 每次拒绝都是 [`GroupErrorCode`] 的一个变体（共 17 个错误码），每次变更调用在改动任何
+//! 东西之前都会先检查房间状态，因此被拒绝的调用会让房间保持原样——同样的消息、同样的回合、
+//! 同样的游标。[`GroupChat::post`] 的检查顺序是冻结且可观测的：先状态，再成员资格，
+//! 再成员是否已离开，再成员是否被禁言，再是否轮到该成员，最后是文本。一个既被禁言又
+//! 不该他发言的成员，会被告知他被禁言了。
 //!
-//! # Deliberate gaps (recorded, not hidden)
+//! # 有意留下的缺口（记录在案，而非隐瞒）
 //!
-//! * **No player or system role.** The old room distinguished the player, NPCs and a `system`
-//!   speaker. Who is a player is a world-model question; a system notice is a caller-side message
-//!   the caller can post as a member named for the purpose.
-//! * **No gossip or target.** The old form had `target_id` and a gossip mode. Both are prompt
-//!   shaping, which belongs to the caller that builds the model request.
-//! * **No model call.** Generating the line is the caller's act; this module only admits it.
-//! * **No persistence.** The room is a value the caller owns.
+//! * **没有玩家或系统角色。** 旧房间区分玩家、NPC 和一个 `system` 发言者。谁是玩家是
+//!   世界模型的问题；系统通知是调用侧的消息，调用方可以以一个专门命名的成员身份发出。
+//! * **没有八卦或目标（target）。** 旧表单有 `target_id` 和一种八卦模式。两者都属于
+//!   prompt 塑形，归构建模型请求的调用方。
+//! * **没有模型调用。** 生成发言是调用方的行为；本模块只负责放行。
+//! * **没有持久化。** 房间是调用方所拥有的一个值。
 
 use std::fmt;
 
@@ -66,71 +61,71 @@ use world_domain::Tick;
 
 use crate::importer::{ImportFinding, scan};
 
-/// Most members one room may hold.
+/// 一个房间最多可容纳的成员数。
 pub const MAX_GROUP_MEMBERS: usize = 16;
 
-/// Most rounds one conversation may run.
+/// 一段对话最多可运行的回合数。
 pub const MAX_GROUP_ROUNDS: u32 = 64;
 
-/// Most messages one room keeps before evicting the oldest.
+/// 一个房间在淘汰最旧消息之前最多保留的消息数。
 pub const MAX_GROUP_MESSAGES: usize = 256;
 
-/// Longest room or member identifier, in bytes.
+/// 房间或成员标识符的最大长度（字节）。
 pub const MAX_GROUP_ID_BYTES: usize = 64;
 
-/// Longest member name, in bytes.
+/// 成员名的最大长度（字节）。
 pub const MAX_GROUP_NAME_BYTES: usize = 64;
 
-/// Longest message text, in bytes.
+/// 消息文本的最大长度（字节）。
 pub const MAX_GROUP_TEXT_BYTES: usize = 1_024;
 
-/// The fewest active members a conversation needs to start.
+/// 一段对话开始所需的最少活跃成员数。
 pub const MIN_GROUP_ACTIVE_MEMBERS: usize = 2;
 
-/// The closed set of group-chat failures.
+/// 群聊失败的封闭集合。
 ///
-/// Every variant has a stable spelling ([`Self::as_str`]) so a UI, a report and a test assertion can
-/// name the same failure, and nothing here is a free-text message.
+/// 每个变体都有一个稳定的标识（[`Self::as_str`]），使 UI、报告和测试断言都能
+/// 命名同一个失败，且这里没有任何内容是自由文本消息。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum GroupErrorCode {
-    /// A room or member id is empty, too long, or outside `[a-z0-9][a-z0-9_-]*`.
+    /// 房间或成员 id 为空、过长，或不符合 `[a-z0-9][a-z0-9_-]*`。
     InvalidId,
-    /// A member name is empty or whitespace.
+    /// 成员名为空或只有空白。
     EmptyName,
-    /// The room already holds [`MAX_GROUP_MEMBERS`] members.
+    /// 房间已容纳 [`MAX_GROUP_MEMBERS`] 名成员。
     TooManyMembers,
-    /// The room has fewer than [`MIN_GROUP_ACTIVE_MEMBERS`] active members.
+    /// 房间的活跃成员少于 [`MIN_GROUP_ACTIVE_MEMBERS`] 名。
     TooFewMembers,
-    /// Two members share an id.
+    /// 两个成员共用一个 id。
     DuplicateMember,
-    /// The room does not hold that member.
+    /// 房间中没有该成员。
     UnknownMember,
-    /// The member has left the room.
+    /// 该成员已离开房间。
     MemberLeft,
-    /// The member is muted.
+    /// 该成员已被禁言。
     MemberMuted,
-    /// The room is not in its lobby, so the change is not allowed.
+    /// 房间不在等候厅（lobby）中，因此不允许该变更。
     NotLobby,
-    /// The room is not talking, so there is no turn to take.
+    /// 房间未在对话中，因此没有可取的回合。
     NotTalking,
-    /// It is another member's turn.
+    /// 轮到的是另一名成员。
     NotYourTurn,
-    /// The conversation's round limit is zero or above [`MAX_GROUP_ROUNDS`].
+    /// 对话的回合上限为零或高于 [`MAX_GROUP_ROUNDS`]。
     InvalidRounds,
-    /// A message is empty or whitespace.
+    /// 消息为空或只有空白。
     EmptyText,
-    /// A message is longer than [`MAX_GROUP_TEXT_BYTES`].
+    /// 消息长度超过 [`MAX_GROUP_TEXT_BYTES`]。
     FieldTooLong,
-    /// A message carries a control character or a bidi override.
+    /// 消息包含控制字符或双向文本覆盖符（bidi override）。
     ControlCharacter,
-    /// A message carries active markup or a suspicious URI shape.
+    /// 消息包含活动标记（markup）或可疑的 URI 形态。
     ForbiddenMarkup,
-    /// The conversation is over.
+    /// 对话已结束。
     GroupFinished,
 }
 
 impl GroupErrorCode {
-    /// Every variant, in declaration order.
+    /// 每个变体，按声明顺序。
     pub const ALL: [Self; 17] = [
         Self::InvalidId,
         Self::EmptyName,
@@ -151,7 +146,7 @@ impl GroupErrorCode {
         Self::GroupFinished,
     ];
 
-    /// The stable lowercase name stored in reports and shown in the UI.
+    /// 存入报告并显示在 UI 中的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -182,10 +177,10 @@ impl fmt::Display for GroupErrorCode {
     }
 }
 
-/// One group-chat failure: a closed code and a bounded detail.
+/// 一次群聊失败：一个封闭的错误码和一个有界详情。
 ///
-/// The detail names the member, the field or the count — never the offending message text, because
-/// a conversation line must not become an error string.
+/// 详情点明成员、字段或计数——绝不是出问题的消息文本，因为一条对话内容不能变成
+/// 错误字符串。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GroupError {
     code: GroupErrorCode,
@@ -193,10 +188,10 @@ pub struct GroupError {
 }
 
 impl GroupError {
-    /// Longest detail kept, in bytes.
+    /// 保留详情的最大长度（字节）。
     pub const MAX_DETAIL_BYTES: usize = 160;
 
-    /// Build an error, truncating the detail on a character boundary.
+    /// 构建一个错误，在字符边界处截断详情。
     #[must_use]
     pub fn new(code: GroupErrorCode, detail: impl Into<String>) -> Self {
         let detail = detail.into();
@@ -215,13 +210,13 @@ impl GroupError {
         Self { code, detail }
     }
 
-    /// The code.
+    /// 错误码。
     #[must_use]
     pub const fn code(&self) -> GroupErrorCode {
         self.code
     }
 
-    /// The detail.
+    /// 详情。
     #[must_use]
     pub fn detail(&self) -> &str {
         &self.detail
@@ -236,7 +231,7 @@ impl fmt::Display for GroupError {
 
 impl std::error::Error for GroupError {}
 
-/// Validate one identifier's alphabet and length.
+/// 校验一个标识符的字符集和长度。
 fn check_identifier(kind: &str, raw: String) -> Result<String, GroupError> {
     if raw.is_empty() {
         return Err(GroupError::new(
@@ -266,7 +261,7 @@ fn check_identifier(kind: &str, raw: String) -> Result<String, GroupError> {
     Ok(raw)
 }
 
-/// Validate one text field: non-blank, bounded, and free of the crate's hard import findings.
+/// 校验一个文本字段：非空白、有界，且不含本 crate 的硬性导入发现项。
 fn check_text(
     place: &str,
     text: &str,
@@ -300,25 +295,24 @@ fn check_text(
     Ok(())
 }
 
-/// A validated room or member identifier.
+/// 一个已校验的房间或成员标识符。
 ///
-/// Alphabet: `[a-z0-9][a-z0-9_-]*`, 1 to [`MAX_GROUP_ID_BYTES`] bytes. There is no unchecked
-/// constructor, so every `GroupId` that exists is valid and the room never has to re-check one.
+/// 字符集：`[a-z0-9][a-z0-9_-]*`，长度 1 到 [`MAX_GROUP_ID_BYTES`] 字节。没有不经校验的
+/// 构造函数，因此凡是存在的 `GroupId` 都合法，房间无需再校验。
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct GroupId(String);
 
 impl GroupId {
-    /// Validate and wrap an id.
+    /// 校验并封装一个 id。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`GroupErrorCode::InvalidId`] when the text is empty, too long, or carries a byte outside the
-    /// alphabet.
+    /// 当文本为空、过长，或包含字符集之外的字节时，返回 [`GroupErrorCode::InvalidId`]。
     pub fn new(raw: impl Into<String>) -> Result<Self, GroupError> {
         check_identifier("group id", raw.into()).map(Self)
     }
 
-    /// The id as text.
+    /// 以文本形式返回该 id。
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -331,22 +325,22 @@ impl fmt::Display for GroupId {
     }
 }
 
-/// Whether a member may speak right now.
+/// 成员当前是否可以发言。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum MemberState {
-    /// In the room and may take a turn.
+    /// 在房间内且可以发言。
     Active,
-    /// In the room but not allowed to speak.
+    /// 在房间内但不允许发言。
     Muted,
-    /// Out of the room for good.
+    /// 永久离开房间。
     Left,
 }
 
 impl MemberState {
-    /// Every variant, in declaration order.
+    /// 每个变体，按声明顺序。
     pub const ALL: [Self; 3] = [Self::Active, Self::Muted, Self::Left];
 
-    /// The stable lowercase name stored in reports and shown in the UI.
+    /// 存入报告并显示在 UI 中的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -363,22 +357,22 @@ impl fmt::Display for MemberState {
     }
 }
 
-/// Where the room is in its life.
+/// 房间处于其生命周期的哪个阶段。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum GroupState {
-    /// Members are being gathered; nobody has spoken.
+    /// 成员正在聚集；还没有人发言。
     Lobby,
-    /// Rounds are running and members are taking turns.
+    /// 回合正在进行，成员轮流发言。
     Talking,
-    /// The conversation is over and cannot be reopened.
+    /// 对话已结束，无法重新开启。
     Finished,
 }
 
 impl GroupState {
-    /// Every variant, in declaration order.
+    /// 每个变体，按声明顺序。
     pub const ALL: [Self; 3] = [Self::Lobby, Self::Talking, Self::Finished];
 
-    /// The stable lowercase name stored in reports and shown in the UI.
+    /// 存入报告并显示在 UI 中的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -388,7 +382,7 @@ impl GroupState {
         }
     }
 
-    /// Whether the room will change again.
+    /// 房间是否还会再次改变。
     #[must_use]
     pub const fn is_terminal(self) -> bool {
         matches!(self, Self::Finished)
@@ -401,7 +395,7 @@ impl fmt::Display for GroupState {
     }
 }
 
-/// One member of a room, already validated.
+/// 房间中的一名成员，已通过校验。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GroupMember {
     id: GroupId,
@@ -410,13 +404,13 @@ pub struct GroupMember {
 }
 
 impl GroupMember {
-    /// Validate and build an active member.
+    /// 校验并构建一个活跃成员。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`GroupErrorCode::EmptyName`] when the name is blank, [`GroupErrorCode::FieldTooLong`] when it
-    /// is longer than [`MAX_GROUP_NAME_BYTES`], and [`GroupErrorCode::ControlCharacter`] or
-    /// [`GroupErrorCode::ForbiddenMarkup`] when it carries a hard import finding.
+    /// 当名字为空白时返回 [`GroupErrorCode::EmptyName`]，当超过 [`MAX_GROUP_NAME_BYTES`]
+    /// 时返回 [`GroupErrorCode::FieldTooLong`]，当包含硬性导入发现项时返回
+    /// [`GroupErrorCode::ControlCharacter`] 或 [`GroupErrorCode::ForbiddenMarkup`]。
     pub fn new(id: GroupId, name: impl Into<String>) -> Result<Self, GroupError> {
         let name = name.into();
         check_text(
@@ -432,26 +426,26 @@ impl GroupMember {
         })
     }
 
-    /// The member's id.
+    /// 成员的 id。
     #[must_use]
     pub const fn id(&self) -> &GroupId {
         &self.id
     }
 
-    /// The member's display name.
+    /// 成员的显示名。
     #[must_use]
     pub fn name(&self) -> &str {
         &self.name
     }
 
-    /// Whether the member may speak right now.
+    /// 成员当前是否可以发言。
     #[must_use]
     pub const fn state(&self) -> MemberState {
         self.state
     }
 }
 
-/// One message the room accepted.
+/// 房间已接受的一条消息。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GroupMessage {
     seq: u64,
@@ -462,38 +456,38 @@ pub struct GroupMessage {
 }
 
 impl GroupMessage {
-    /// The monotonic sequence number, which survives eviction.
+    /// 单调递增的序号，能挺过淘汰。
     #[must_use]
     pub const fn seq(&self) -> u64 {
         self.seq
     }
 
-    /// The tick the caller posted it at.
+    /// 调用方发布该消息时的 tick。
     #[must_use]
     pub const fn tick(&self) -> Tick {
         self.tick
     }
 
-    /// The round it was said in.
+    /// 它是在哪个回合说出的。
     #[must_use]
     pub const fn round(&self) -> u32 {
         self.round
     }
 
-    /// Who said it.
+    /// 是谁说的。
     #[must_use]
     pub const fn speaker(&self) -> &GroupId {
         &self.speaker
     }
 
-    /// The text.
+    /// 文本内容。
     #[must_use]
     pub fn text(&self) -> &str {
         &self.text
     }
 }
 
-/// The index of the next active member after `after`, if any.
+/// `after` 之后下一个活跃成员的下标（如果有的话）。
 fn next_active(members: &[GroupMember], after: usize) -> Option<usize> {
     members
         .iter()
@@ -503,18 +497,18 @@ fn next_active(members: &[GroupMember], after: usize) -> Option<usize> {
         .map(|(index, _)| index)
 }
 
-/// The index of the first active member, if any.
+/// 第一个活跃成员的下标（如果有的话）。
 fn first_active(members: &[GroupMember]) -> Option<usize> {
     members
         .iter()
         .position(|member| member.state == MemberState::Active)
 }
 
-/// A group conversation: members, rounds, turns and a bounded log of what was said.
+/// 一段群聊：成员、回合、轮次，以及一段有界的发言记录。
 ///
-/// The room is a plain value the caller owns. It starts in [`GroupState::Lobby`] with no messages
-/// and stays closed to speaking until [`GroupChat::start`] admits it, which needs at least
-/// [`MIN_GROUP_ACTIVE_MEMBERS`] active members.
+/// 房间是调用方拥有的一个普通值。它以 [`GroupState::Lobby`] 状态、无任何消息开始，
+/// 在 [`GroupChat::start`] 放行之前一直不开放发言，而放行至少需要
+/// [`MIN_GROUP_ACTIVE_MEMBERS`] 名活跃成员。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GroupChat {
     id: GroupId,
@@ -529,14 +523,14 @@ pub struct GroupChat {
 }
 
 impl GroupChat {
-    /// Build a room in its lobby.
+    /// 在其等候厅（lobby）中构建一个房间。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// * [`GroupErrorCode::TooFewMembers`] when `members` is empty;
-    /// * [`GroupErrorCode::TooManyMembers`] when it holds more than [`MAX_GROUP_MEMBERS`];
-    /// * [`GroupErrorCode::DuplicateMember`] when two members share an id;
-    /// * [`GroupErrorCode::InvalidRounds`] when `max_rounds` is zero or above [`MAX_GROUP_ROUNDS`].
+    /// * 当 `members` 为空时返回 [`GroupErrorCode::TooFewMembers`]；
+    /// * 当成员数超过 [`MAX_GROUP_MEMBERS`] 时返回 [`GroupErrorCode::TooManyMembers`]；
+    /// * 当两个成员共用一个 id 时返回 [`GroupErrorCode::DuplicateMember`]；
+    /// * 当 `max_rounds` 为零或高于 [`MAX_GROUP_ROUNDS`] 时返回 [`GroupErrorCode::InvalidRounds`]。
     pub fn new(
         id: GroupId,
         members: Vec<GroupMember>,
@@ -581,43 +575,43 @@ impl GroupChat {
         })
     }
 
-    /// The room's id.
+    /// 房间的 id。
     #[must_use]
     pub const fn id(&self) -> &GroupId {
         &self.id
     }
 
-    /// Where the room is in its life.
+    /// 房间处于其生命周期的哪个阶段。
     #[must_use]
     pub const fn state(&self) -> GroupState {
         self.state
     }
 
-    /// The current round: `0` before the start, then `1..=max_rounds`.
+    /// 当前回合：开始前为 `0`，之后为 `1..=max_rounds`。
     #[must_use]
     pub const fn round(&self) -> u32 {
         self.round
     }
 
-    /// The round limit the room was built with.
+    /// 构建房间时设定的回合上限。
     #[must_use]
     pub const fn max_rounds(&self) -> u32 {
         self.max_rounds
     }
 
-    /// The members, in join order.
+    /// 成员列表，按加入顺序。
     #[must_use]
     pub fn members(&self) -> &[GroupMember] {
         &self.members
     }
 
-    /// One member, if the room holds it.
+    /// 一名成员，如果房间中有的话。
     #[must_use]
     pub fn member(&self, id: &GroupId) -> Option<&GroupMember> {
         self.members.iter().find(|member| member.id == *id)
     }
 
-    /// How many members may speak right now.
+    /// 当前可以发言的成员数。
     #[must_use]
     pub fn active_count(&self) -> usize {
         self.members
@@ -626,7 +620,7 @@ impl GroupChat {
             .count()
     }
 
-    /// Whose turn it is, or `None` when the room is not talking.
+    /// 轮到谁，房间未在对话时为 `None`。
     #[must_use]
     pub fn current_speaker(&self) -> Option<&GroupId> {
         if self.state != GroupState::Talking {
@@ -635,43 +629,43 @@ impl GroupChat {
         self.members.get(self.cursor).map(GroupMember::id)
     }
 
-    /// The messages the room still keeps, oldest first.
+    /// 房间仍保留的消息，最旧的在前。
     #[must_use]
     pub fn messages(&self) -> &[GroupMessage] {
         &self.messages
     }
 
-    /// How many messages the room keeps.
+    /// 房间保留的消息数。
     #[must_use]
     pub fn len(&self) -> usize {
         self.messages.len()
     }
 
-    /// Whether the room holds no message.
+    /// 房间是否没有任何消息。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.messages.is_empty()
     }
 
-    /// How many messages were evicted to stay inside [`MAX_GROUP_MESSAGES`].
+    /// 为保持在 [`MAX_GROUP_MESSAGES`] 之内而被淘汰的消息数。
     #[must_use]
     pub const fn dropped(&self) -> u64 {
         self.dropped
     }
 
-    /// The most recently accepted message.
+    /// 最近被接受的一条消息。
     #[must_use]
     pub fn last_message(&self) -> Option<&GroupMessage> {
         self.messages.last()
     }
 
-    /// Add a member while the room is still a lobby.
+    /// 在房间仍处于等候厅时添加一名成员。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`GroupErrorCode::GroupFinished`] when the conversation is over,
-    /// [`GroupErrorCode::NotLobby`] once it has started, [`GroupErrorCode::DuplicateMember`] when the
-    /// id is taken and [`GroupErrorCode::TooManyMembers`] when the room is full.
+    /// 对话已结束时返回 [`GroupErrorCode::GroupFinished`]，
+    /// 已开始后返回 [`GroupErrorCode::NotLobby`]，id 已被占用时返回
+    /// [`GroupErrorCode::DuplicateMember`]，房间已满时返回 [`GroupErrorCode::TooManyMembers`]。
     pub fn join(&mut self, member: GroupMember) -> Result<(), GroupError> {
         if self.state == GroupState::Finished {
             return Err(GroupError::new(
@@ -701,14 +695,14 @@ impl GroupChat {
         Ok(())
     }
 
-    /// Open the conversation and hand the first turn to the first active member.
+    /// 开启对话，并把第一回合交给第一个活跃成员。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`GroupErrorCode::GroupFinished`] when the conversation is over,
-    /// [`GroupErrorCode::NotLobby`] when it already started, and
-    /// [`GroupErrorCode::TooFewMembers`] when fewer than [`MIN_GROUP_ACTIVE_MEMBERS`] members may
-    /// speak. A refused start leaves the room in its lobby.
+    /// 对话已结束时返回 [`GroupErrorCode::GroupFinished`]，
+    /// 已开始时返回 [`GroupErrorCode::NotLobby`]，可发言成员少于
+    /// [`MIN_GROUP_ACTIVE_MEMBERS`] 时返回 [`GroupErrorCode::TooFewMembers`]。
+    /// 被拒绝的 start 会让房间留在等候厅。
     pub fn start(&mut self) -> Result<(), GroupError> {
         if self.state == GroupState::Finished {
             return Err(GroupError::new(
@@ -741,23 +735,23 @@ impl GroupChat {
         Ok(())
     }
 
-    /// Post one message for the member whose turn it is.
+    /// 为当前该发言的成员发布一条消息。
     ///
-    /// The checks run in a frozen order and stop at the first failure:
+    /// 检查以冻结的顺序执行，并在第一处失败时停止：
     ///
-    /// 1. the room is talking — [`GroupErrorCode::NotTalking`];
-    /// 2. the speaker is a member — [`GroupErrorCode::UnknownMember`];
-    /// 3. the speaker has not left — [`GroupErrorCode::MemberLeft`];
-    /// 4. the speaker is not muted — [`GroupErrorCode::MemberMuted`];
-    /// 5. it is the speaker's turn — [`GroupErrorCode::NotYourTurn`];
-    /// 6. the text passes [`check_text`] — [`GroupErrorCode::EmptyText`],
-    ///    [`GroupErrorCode::FieldTooLong`], [`GroupErrorCode::ControlCharacter`] or
-    ///    [`GroupErrorCode::ForbiddenMarkup`].
+    /// 1. 房间正在对话——[`GroupErrorCode::NotTalking`]；
+    /// 2. 发言者是房间成员——[`GroupErrorCode::UnknownMember`]；
+    /// 3. 发言者未离开——[`GroupErrorCode::MemberLeft`]；
+    /// 4. 发言者未被禁言——[`GroupErrorCode::MemberMuted`]；
+    /// 5. 轮到发言者——[`GroupErrorCode::NotYourTurn`]；
+    /// 6. 文本通过 [`check_text`]——[`GroupErrorCode::EmptyText`]、
+    ///    [`GroupErrorCode::FieldTooLong`]、[`GroupErrorCode::ControlCharacter`] 或
+    ///    [`GroupErrorCode::ForbiddenMarkup`]。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// Any of the codes above. A refused post leaves the room untouched: same messages, same round,
-    /// same cursor.
+    /// 以上任一错误码。被拒绝的 post 会让房间保持原样：同样的消息、同样的回合、
+    /// 同样的游标。
     pub fn post(
         &mut self,
         speaker: &GroupId,
@@ -819,14 +813,14 @@ impl GroupChat {
         Ok(())
     }
 
-    /// Mute a member. Muting the current speaker passes the turn on.
+    /// 禁言一名成员。禁言当前发言者会把回合传递下去。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`GroupErrorCode::GroupFinished`] when the conversation is over,
-    /// [`GroupErrorCode::UnknownMember`] when the room does not hold the id and
-    /// [`GroupErrorCode::MemberLeft`] when the member already left. Muting a member who is already
-    /// muted succeeds and changes nothing.
+    /// 对话已结束时返回 [`GroupErrorCode::GroupFinished`]，
+    /// 房间中没有该 id 时返回 [`GroupErrorCode::UnknownMember`]，
+    /// 成员已离开时返回 [`GroupErrorCode::MemberLeft`]。禁言一个已被禁言的成员
+    /// 会成功且不改变任何东西。
     pub fn mute(&mut self, id: &GroupId) -> Result<(), GroupError> {
         self.require_open()?;
         let Some(index) = self.members.iter().position(|member| member.id == *id) else {
@@ -848,14 +842,14 @@ impl GroupChat {
         Ok(())
     }
 
-    /// Let a muted member speak again.
+    /// 让一名被禁言的成员重新可以发言。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`GroupErrorCode::GroupFinished`] when the conversation is over,
-    /// [`GroupErrorCode::UnknownMember`] when the room does not hold the id and
-    /// [`GroupErrorCode::MemberLeft`] when the member already left. Unmuting an active member
-    /// succeeds and changes nothing — it does not move the cursor.
+    /// 对话已结束时返回 [`GroupErrorCode::GroupFinished`]，
+    /// 房间中没有该 id 时返回 [`GroupErrorCode::UnknownMember`]，
+    /// 成员已离开时返回 [`GroupErrorCode::MemberLeft`]。解除一个活跃成员的禁言
+    /// 会成功且不改变任何东西——它不会移动游标。
     pub fn unmute(&mut self, id: &GroupId) -> Result<(), GroupError> {
         self.require_open()?;
         let Some(index) = self.members.iter().position(|member| member.id == *id) else {
@@ -874,13 +868,13 @@ impl GroupChat {
         Ok(())
     }
 
-    /// Remove a member for good. A speaker who leaves passes the turn on.
+    /// 永久移除一名成员。发言者离开会把回合传递下去。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`GroupErrorCode::GroupFinished`] when the conversation is over and
-    /// [`GroupErrorCode::UnknownMember`] when the room does not hold the id. A member who already
-    /// left succeeds and changes nothing.
+    /// 对话已结束时返回 [`GroupErrorCode::GroupFinished`]，
+    /// 房间中没有该 id 时返回 [`GroupErrorCode::UnknownMember`]。一个已经离开的成员
+    /// 会成功且不改变任何东西。
     pub fn leave(&mut self, id: &GroupId) -> Result<(), GroupError> {
         self.require_open()?;
         let Some(index) = self.members.iter().position(|member| member.id == *id) else {
@@ -896,9 +890,9 @@ impl GroupChat {
         Ok(())
     }
 
-    /// End the conversation.
+    /// 结束对话。
     ///
-    /// Returns whether the room changed: closing a finished room is a no-op that returns `false`.
+    /// 返回房间是否发生变化：关闭一个已结束的房间是空操作，返回 `false`。
     pub fn close(&mut self) -> bool {
         if self.state.is_terminal() {
             return false;
@@ -907,7 +901,7 @@ impl GroupChat {
         true
     }
 
-    /// Refuse a mutating call on a finished room, before it can change anything.
+    /// 对已结束房间的变更调用予以拒绝，且在此之前不允许它改动任何东西。
     fn require_open(&self) -> Result<(), GroupError> {
         if self.state.is_terminal() {
             return Err(GroupError::new(
@@ -918,7 +912,7 @@ impl GroupChat {
         Ok(())
     }
 
-    /// Pass the turn to the next active member, opening a new round or finishing the room.
+    /// 把回合传递给下一个活跃成员，开启新回合或结束房间。
     fn advance_turn(&mut self) {
         if let Some(next) = next_active(&self.members, self.cursor) {
             self.cursor = next;

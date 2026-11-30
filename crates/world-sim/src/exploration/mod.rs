@@ -1,57 +1,57 @@
-//! The exploration layer: dungeons, quests, sea routes, colonies and first contact (CAP-069).
+//! 探索层：地下城、任务、海上航线、殖民地与首次接触（CAP-069）。
 //!
-//! This module is the fact layer behind two systems in [`crate::systems`]:
+//! 本模块是 [`crate::systems`] 中两个系统背后的事实层：
 //!
-//! * [`crate::systems::exploration_system`] (id 33) — dungeons in the wild and the missions that
-//!   send beings at them: [`dungeon`] and [`quest`];
-//! * [`crate::systems::frontier_system`] (id 34) — the far frontier: sea routes, off-world
-//!   colonies, first contact with another species and the expeditions that go looking for them:
+//! * [`crate::systems::exploration_system`]（id 33）——野外的地下城，以及派 being 前往的
+//!   任务：[`dungeon`] 与 [`quest`]；
+//! * [`crate::systems::frontier_system`]（id 34）——遥远边疆：海上航线、外星
+//!   殖民地、与另一物种的首次接触，以及寻找它们的远征：
 //!   [`frontier`].
 //!
-//! # Why facts, not fields
+//! # 为什么用事实而不是字段
 //!
-//! [`crate::state::WorldState`] has regions with a climate and locations with a food stock. It
-//! has no place to put a dungeon, no quest board, no sea chart, no colony and no alien race. Those
-//! are all *things that came to exist on a day*, which is exactly what the event log is for, so
-//! every one of them becomes a fixed-length fact and every question about them becomes a fold.
+//! [`crate::state::WorldState`] 有带气候的区域和有食物存量的地点。它
+//! 没有地方安放地下城、任务板、海图、殖民地和外星种族。那些
+//! 全都是*某一天开始存在的东西*，那正是事件日志的用途，因此
+//! 它们每一个都变成定长事实，而关于它们的每个问题都变成一次 fold。
 //!
-//! The consequence is stated plainly: a dungeon is not a place you can walk into. It is a record
-//! that says a place was found, by whom, and how dangerous it looked. The layers above can project
-//! it; the simulation cannot teleport a being into it, because no entity was created.
+//! 后果说得直白：地下城不是你能走进的地点。它是一条记录，
+//! 说明某处被发现、被谁发现、看起来多危险。上层可以把它投影
+//! 出来；模拟则无法把 being 瞬移进去，因为没有创建任何实体。
 //!
-//! # What this layer inherits, and what it loses
+//! # 本层继承了哪些，又失去了哪些
 //!
-//! The old engines kept `dungeons[]`, `quests[]`, `routes[]`, `colonies[]`, `alienRaces[]` and
-//! `expeditions[]` as mutable arrays with generated string ids, and every one of them ended at
-//! `recordNarrative` rather than on the event bus. What survives here:
+//! 旧引擎把 `dungeons[]`、`quests[]`、`routes[]`、`colonies[]`、`alienRaces[]` 与
+//! `expeditions[]` 当作可变的、带生成字符串 id 的数组，而它们每一个都以
+//! `recordNarrative` 收尾，而不是走事件总线。此处留存下来的是：
 //!
-//! * **the probabilities and caps** are the old numbers, in basis points, and named after the old
+//! * **概率与上限**沿用旧数字，以 basis points 计，并以旧名命名
 //!   constants ([`DUNGEON_DISCOVER_PROBABILITY_BP`], [`MAX_DUNGEONS`], …);
-//! * **the shape of each record** survives as the payload layout, field for field, except that
-//!   the opaque string ids become `u64` derived from the discovering day and subject;
-//! * **the pairing** of an opening fact with its closing fact is kept (a dungeon is discovered and
-//!   later delved; a quest is posted and later closed), so a fold can tell "found and forgotten"
-//!   from "found and finished".
+//! * **每条记录的形状**逐字段留存为 payload 布局，只是
+//!   那些不透明的字符串 id 变成由发现之日与主体派生的 `u64`；
+//! * **配对关系**：开启事实与其结单事实成对保留（地下城被发现后
+//!   被深入；任务被发布后被结单），因此 fold 能区分“被发现后遗忘”
+//!   与“被发现并完成”。
 //!
-//! What does not survive, and is not pretended to:
+//! 没有留存下来的、且不作伪装的：
 //!
-//! * **names are not generated here.** The old engines picked Chinese prefixes and suffixes from
-//!   literal arrays. Naming is [`crate::society::compose_name`]'s job for beings and the content
-//!   pack's job for everything else; inventing a second naming scheme inside a fold layer would
-//!   put unversioned text into the event log.
-//! * **difficulty, safety, tech level and attitude are small integers with a closed code set**,
-//!   not the old free-form numbers, because a fold that reads an arbitrary `number` cannot
-//!   validate a replay.
-//! * **no narrative prose.** The old engines emitted a title and a description for each event;
-//!   here the prose belongs to the narrative bypass (D-NARR-1), and only the facts land in
+//! * **名称不在此生成。** 旧引擎从字面量数组里挑中文前缀与后缀。
+//!   命名对 beings 是 [`crate::society::compose_name`] 的职责，对其余一切
+//!   是内容包的职责；在一个 fold 层里发明第二套命名方案会把
+//!   未版本化的文本塞进事件日志。
+//! * **难度、安全性、科技等级与态度都是带封闭编码集的小整数**，
+//!   而不是旧的自由形式数字，因为读取任意 `number` 的 fold 无法
+//!   校验重放。
+//! * **没有叙事散文。** 旧引擎为每个事件输出一个标题与一段描述；
+//!   这里散文属于叙事旁路（D-NARR-1），只有事实落进
 //!   [`crate::state::Narrative`].
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no [`std::collections::HashMap`]. Every collection is a `BTreeMap` or a
-//! `Vec` whose order is set by an explicit sort key, every loop is bounded by a `MAX_*` constant,
-//! and the only randomness is the owning system's `world_rng` stream keyed by the entity the
-//! decision is about.
+//! 无时钟、无浮点、无 [`std::collections::HashMap`]。每个集合都是 `BTreeMap`，或是
+//! 顺序由显式排序键决定的 `Vec`，每个循环都受 `MAX_*` 常量约束，
+//! 唯一的随机性来自所属系统的 `world_rng` 流，按该决策所涉的实体
+//! 取键。
 
 pub mod dungeon;
 pub mod frontier;
@@ -61,87 +61,87 @@ pub use dungeon::{Delve, Dungeon, DungeonLedger, DungeonTier};
 pub use frontier::{Colony, Contact, Expedition, FrontierLedger, Route, RouteKind, Stance};
 pub use quest::{Quest, QuestClose, QuestLedger, QuestOutcome};
 
-/// The scale basis points are counted in: 10,000 is one whole.
+/// scale 计数的单位：10,000 为一整个。
 pub const BP_SCALE: i32 = 10_000;
 
-/// How many days one year holds in the shipped calendar, used to bucket expectations.
+/// 出厂历法中一年有多少天，用于给预期分桶。
 pub const DEFAULT_DAYS_PER_YEAR: u32 = 90;
 
-/// The chance per season that a dungeon is found in the wild (the old
+/// 每个季节在野外发现一座地下城的几率（旧的
 /// `DUNGEON_DISCOVER_PROBABILITY = 0.08`).
 pub const DUNGEON_DISCOVER_PROBABILITY_BP: i32 = 800;
 
-/// The old world ceiling `MAX_DUNGEONS = 30`.
+/// 旧的世界上限 `MAX_DUNGEONS = 30`。
 pub const MAX_DUNGEONS: usize = 30;
 
-/// The chance per season that a hero finishing a delve also reports a ruin
-/// (the old `GEOGRAPHY_RUIN_PROBABILITY = 0.3`).
+/// 每个季节，完成一次深入的英雄还报告一处遗迹的几率
+/// （旧的 `GEOGRAPHY_RUIN_PROBABILITY = 0.3`）。
 pub const RUIN_REPORT_PROBABILITY_BP: i32 = 3_000;
 
-/// The chance per month that a mission is posted (the old `QUEST_POST_PROBABILITY = 0.05`).
+/// 每月发布一个任务的几率（旧的 `QUEST_POST_PROBABILITY = 0.05`）。
 pub const QUEST_POST_PROBABILITY_BP: i32 = 500;
 
-/// The old world ceiling `MAX_QUESTS = 50`.
+/// 旧的世界上限 `MAX_QUESTS = 50`。
 pub const MAX_QUESTS: usize = 50;
 
-/// The chance that a breakthrough closes a mission already aimed at that being
-/// (the old `BREAKTHROUGH_COMPLETE_PROBABILITY = 0.2`).
+/// 一次突破结单一个已指派给该 being 的任务的几率
+/// （旧的 `BREAKTHROUGH_COMPLETE_PROBABILITY = 0.2`）。
 pub const QUEST_CLOSE_PROBABILITY_BP: i32 = 2_000;
 
-/// The chance per event that signing a treaty opens a sea route
-/// (the old `TREATY_ROUTE_PROBABILITY = 0.4`).
+/// 每次事件中，签署条约开辟一条海上航线的几率
+/// （旧的 `TREATY_ROUTE_PROBABILITY = 0.4`）。
 pub const ROUTE_DISCOVER_PROBABILITY_BP: i32 = 4_000;
 
-/// The old world ceiling `MAX_ROUTES = 50`.
+/// 旧的世界上限 `MAX_ROUTES = 50`。
 pub const MAX_ROUTES: usize = 50;
 
-/// The chance per year that a colony is founded (the old `COLONY_FOUND_PROBABILITY = 0.04`).
+/// 每年建立一块殖民地的几率（旧的 `COLONY_FOUND_PROBABILITY = 0.04`）。
 pub const COLONY_FOUND_PROBABILITY_BP: i32 = 400;
 
-/// The old world ceiling `MAX_COLONIES = 20`.
+/// 旧的世界上限 `MAX_COLONIES = 20`。
 pub const MAX_COLONIES: usize = 20;
 
-/// The chance per year that an expedition departs (the old `EXPEDITION_PROBABILITY = 0.05`).
+/// 每年一支远征出发的几率（旧的 `EXPEDITION_PROBABILITY = 0.05`）。
 pub const EXPEDITION_PROBABILITY_BP: i32 = 500;
 
-/// The old world ceiling `MAX_EXPEDITIONS = 25`.
+/// 旧的世界上限 `MAX_EXPEDITIONS = 25`。
 pub const MAX_EXPEDITIONS: usize = 25;
 
-/// The chance per year that first contact happens (the old `FIRST_CONTACT_PROBABILITY = 0.03`).
+/// 每年发生首次接触的几率（旧的 `FIRST_CONTACT_PROBABILITY = 0.03`）。
 pub const FIRST_CONTACT_PROBABILITY_BP: i32 = 300;
 
-/// The old world ceiling `MAX_ALIEN_RACES = 15`.
+/// 旧的世界上限 `MAX_ALIEN_RACES = 15`。
 pub const MAX_ALIEN_RACES: usize = 15;
 
-/// At most this many dungeons may be discovered in one tick.
+/// 一个 tick 内至多可发现这么多座地下城。
 pub const MAX_DISCOVERIES_PER_TICK: usize = 1;
 
-/// At most this many quests may be posted in one tick.
+/// 一个 tick 内至多可发布这么多任务。
 pub const MAX_QUESTS_PER_TICK: usize = 1;
 
-/// At most this many routes, colonies, contacts and expeditions may each land in one tick.
+/// 一个 tick 内航线、殖民地、接触与远征各自至多落定这么多。
 pub const MAX_FRONTIER_PER_TICK: usize = 1;
 
-/// How deep a dungeon may be rated. Tier 0 is the shallowest.
+/// 地下城评级的最大深度。tier 0 最浅。
 pub const MAX_DUNGEON_TIER: u8 = 5;
 
-/// How safe a sea route may be rated. Safety 0 is the most dangerous.
+/// 海上航线评级的最大安全度。安全度 0 最危险。
 pub const MAX_ROUTE_SAFETY: u8 = 5;
 
-/// How high an alien species' technology may be rated.
+/// 外星物种科技等级的最高评级。
 pub const MAX_TECH_LEVEL: u8 = 5;
 
-/// The fewest living beings a world needs before anybody goes exploring.
+/// 一个世界至少要有这么多活着的 being，才会有人去探索。
 pub const MIN_BEINGS_TO_EXPLORE: u32 = 2;
 
-/// The fewest locations a world needs before a sea route between two of them makes sense.
+/// 一个世界至少要有这么多地点，两地之间的海上航线才说得通。
 pub const MIN_LOCATIONS_FOR_ROUTES: u32 = 2;
 
-/// A stable identifier for a discovered thing.
+/// 为已发现之物生成稳定标识符。
 ///
-/// The old engines used `` `dungeon_${generateId()}` `` — opaque, unmatchable across a replay.
-/// Here the identifier is a fold of the day it was found and the subject that found it, so the
-/// same world replayed twice reaches the same identifier, and two different days never collide.
+/// 旧引擎用 `` `dungeon_${generateId()}` ``——不透明，跨重放无法匹配。
+/// 这里标识符是发现之日与发现者主体的 fold，因此
+/// 同一个世界重放两次会得到同一标识符，而两个不同的日期绝不碰撞。
 #[must_use]
 pub fn artifact_id(kind: u8, day: u32, subject: EntityId) -> u64 {
     let mut hash = u64::from(kind) << 56;
@@ -150,7 +150,7 @@ pub fn artifact_id(kind: u8, day: u32, subject: EntityId) -> u64 {
     hash
 }
 
-/// The number of whole years a day counter has accumulated, given a day length.
+/// 给定一天的长度，日计数器累计了多少个整年。
 #[must_use]
 pub const fn year_of_day(day: u32, days_per_year: u32) -> u32 {
     if days_per_year == 0 {
@@ -159,7 +159,7 @@ pub const fn year_of_day(day: u32, days_per_year: u32) -> u32 {
     day / days_per_year
 }
 
-/// The number of whole seasons (four per year) a day counter has accumulated.
+/// 日计数器累计了多少个整季（每年四季）。
 #[must_use]
 pub const fn season_of_day(day: u32, days_per_year: u32) -> u32 {
     if days_per_year < 4 {
@@ -168,7 +168,7 @@ pub const fn season_of_day(day: u32, days_per_year: u32) -> u32 {
     day / (days_per_year / 4)
 }
 
-/// The number of whole months (twelve per year) a day counter has accumulated.
+/// 日计数器累计了多少个整月（每年十二月）。
 #[must_use]
 pub const fn month_of_day(day: u32, days_per_year: u32) -> u32 {
     if days_per_year < 12 {
@@ -177,7 +177,7 @@ pub const fn month_of_day(day: u32, days_per_year: u32) -> u32 {
     day / (days_per_year / 12)
 }
 
-/// Clamp a rating into `1..=`[`MAX_DUNGEON_TIER`], refusing zero explicitly.
+/// 把评级钳制到 `1..=`[`MAX_DUNGEON_TIER`]，并显式拒绝零。
 #[must_use]
 pub const fn tier_of(rating: u8) -> u8 {
     if rating == 0 {
@@ -189,7 +189,7 @@ pub const fn tier_of(rating: u8) -> u8 {
     rating
 }
 
-/// Clamp a rating into `0..=`[`MAX_ROUTE_SAFETY`].
+/// 把评级钳制到 `0..=`[`MAX_ROUTE_SAFETY`]。
 #[must_use]
 pub const fn safety_of(rating: u8) -> u8 {
     if rating > MAX_ROUTE_SAFETY {
@@ -198,7 +198,7 @@ pub const fn safety_of(rating: u8) -> u8 {
     rating
 }
 
-/// Clamp a rating into `0..=`[`MAX_TECH_LEVEL`].
+/// 把评级钳制到 `0..=`[`MAX_TECH_LEVEL`]。
 #[must_use]
 pub const fn tech_of(rating: u8) -> u8 {
     if rating > MAX_TECH_LEVEL {
@@ -239,7 +239,7 @@ mod tests {
         assert_eq!(year_of_day(0, DEFAULT_DAYS_PER_YEAR), 0);
         assert_eq!(year_of_day(89, DEFAULT_DAYS_PER_YEAR), 0);
         assert_eq!(year_of_day(90, DEFAULT_DAYS_PER_YEAR), 1);
-        // 90 days per year is 22 days per season and 7 days per month.
+        // 每年 90 天即每季 22 天、每月 7 天。
         assert_eq!(season_of_day(0, DEFAULT_DAYS_PER_YEAR), 0);
         assert_eq!(season_of_day(21, DEFAULT_DAYS_PER_YEAR), 0);
         assert_eq!(season_of_day(22, DEFAULT_DAYS_PER_YEAR), 1);

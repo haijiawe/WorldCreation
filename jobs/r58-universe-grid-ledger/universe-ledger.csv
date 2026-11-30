@@ -1,0 +1,109 @@
+cell_id,scale_id,scale,system_id,system,design_status,project_level,disposition,why,evidence,trigger,next_action,owner,updated_on,source_row,notes
+S0-E0,S0,宇宙背景,E0,时间,D,D1,保持 D1·目录/参数事实,R7b 只给只读目录/参数；不是状态化模拟，不写入 WorldState,crates/world-gen/src/layers/meta.rs:42;crates/world-domain/src/time.rs:28;docs/15-144-grid-audit.csv:2,用户明确立项宇宙层内容,保持 D1,dev-agent,2026-11-30,2,R58 终局台账
+S0-E1,S0,宇宙背景,E1,空间,D,D1,保持 D1·目录/参数事实,R7b 只给只读目录/参数；不是状态化模拟，不写入 WorldState,crates/world-gen/src/layers/meta.rs:55;crates/world-gen/src/seeds.rs:55;docs/15-144-grid-audit.csv:3,用户明确立项宇宙层内容,保持 D1,dev-agent,2026-11-30,3,R58 终局台账
+S0-E2,S0,宇宙背景,E2,物质/能量,D,D1,保持 D1·目录/参数事实,R7b 只给只读目录/参数；不是状态化模拟，不写入 WorldState,crates/world-gen/src/layers/meta.rs:69;crates/world-gen/src/seeds.rs:124;docs/15-144-grid-audit.csv:4,用户明确立项宇宙层内容,保持 D1,dev-agent,2026-11-30,4,R58 终局台账
+S0-E3,S0,宇宙背景,E3,气候/海洋/水文,N/A,N/A,N/A·本尺度无该域,没有行星、生命、社会；宇宙背景只有物理、观测与种子选择,docs/15-144-grid-audit.csv:5,设计矩阵变更才重判,不做,dev-agent,2026-11-30,5,R58 终局台账
+S0-E4,S0,宇宙背景,E4,地质/地貌,N/A,N/A,N/A·本尺度无该域,没有行星、生命、社会；宇宙背景只有物理、观测与种子选择,docs/15-144-grid-audit.csv:6,设计矩阵变更才重判,不做,dev-agent,2026-11-30,6,R58 终局台账
+S0-E5,S0,宇宙背景,E5,生态/演化,N/A,N/A,N/A·本尺度无该域,没有行星、生命、社会；宇宙背景只有物理、观测与种子选择,docs/15-144-grid-audit.csv:7,设计矩阵变更才重判,不做,dev-agent,2026-11-30,7,R58 终局台账
+S0-E6,S0,宇宙背景,E6,生命/感知/认知,N/A,N/A,N/A·本尺度无该域,没有行星、生命、社会；宇宙背景只有物理、观测与种子选择,docs/15-144-grid-audit.csv:8,设计矩阵变更才重判,不做,dev-agent,2026-11-30,8,R58 终局台账
+S0-E7,S0,宇宙背景,E7,社会/人口/健康,N/A,N/A,N/A·本尺度无该域,没有行星、生命、社会；宇宙背景只有物理、观测与种子选择,docs/15-144-grid-audit.csv:9,设计矩阵变更才重判,不做,dev-agent,2026-11-30,9,R58 终局台账
+S0-E8,S0,宇宙背景,E8,经济/技术,N/A,N/A,N/A·本尺度无该域,没有行星、生命、社会；宇宙背景只有物理、观测与种子选择,docs/15-144-grid-audit.csv:10,设计矩阵变更才重判,不做,dev-agent,2026-11-30,10,R58 终局台账
+S0-E9,S0,宇宙背景,E9,基础设施/能源/物流,N/A,N/A,N/A·本尺度无该域,没有行星、生命、社会；宇宙背景只有物理、观测与种子选择,docs/15-144-grid-audit.csv:11,设计矩阵变更才重判,不做,dev-agent,2026-11-30,11,R58 终局台账
+S0-E10,S0,宇宙背景,E10,制度/治理/冲突,N/A,N/A,N/A·本尺度无该域,没有行星、生命、社会；宇宙背景只有物理、观测与种子选择,docs/15-144-grid-audit.csv:12,设计矩阵变更才重判,不做,dev-agent,2026-11-30,12,R58 终局台账
+S0-E11,S0,宇宙背景,E11,信息/文化/叙事,N/A,N/A,N/A·本尺度无该域,没有行星、生命、社会；宇宙背景只有物理、观测与种子选择,docs/15-144-grid-audit.csv:13,设计矩阵变更才重判,不做,dev-agent,2026-11-30,13,R58 终局台账
+S0-E12,S0,宇宙背景,E12,交互/玩法,P,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/app-api/src/api.rs:22;crates/world-sim/src/projection.rs:59;docs/15-144-grid-audit.csv:14,产品侧明确立项,保持 D1,dev-agent,2026-11-30,14,R58 终局台账
+S0-E13,S0,宇宙背景,E13,运行/存档/网络,D,D2,保持 D2·跨尺度能力,运行/存档/网络是跨尺度通用能力；证据是全局验证，本尺度未单独复验；无语义回放与参数包冻结,crates/world-sim/src/tick.rs:60;crates/world-store/src/snapshot.rs:101;docs/15-144-grid-audit.csv:15,无；该能力本身变更才重评,保持 D2,dev-agent,2026-11-30,15,R58 终局台账
+S0-E14,S0,宇宙背景,E14,内容/素材/表现,P,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/world-content/src/pack.rs:83;crates/world-content/tests/embedded.rs:14;docs/15-144-grid-audit.csv:16,产品侧明确立项,保持 D1,dev-agent,2026-11-30,16,R58 终局台账
+S0-E15,S0,宇宙背景,E15,验证/校准/不确定性,D,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/world-math/src/transcendental.rs:29;crates/world-math/src/fixed.rs:95;docs/15-144-grid-audit.csv:17,产品侧明确立项,保持 D1,dev-agent,2026-11-30,17,R58 终局台账
+S0-E16,S0,宇宙背景,E16,创作/模组/编辑器,P,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/world-gen/src/config.rs:40;docs/15-144-grid-audit.csv:18,产品侧明确立项,保持 D1,dev-agent,2026-11-30,18,R58 终局台账
+S0-E17,S0,宇宙背景,E17,伦理/法律/安全,N/A,N/A,N/A·本尺度无该域,没有行星、生命、社会；宇宙背景只有物理、观测与种子选择,docs/15-144-grid-audit.csv:19,设计矩阵变更才重判,不做,dev-agent,2026-11-30,19,R58 终局台账
+S1-E0,S1,大尺度结构,E0,时间,D,D1,保持 D1·目录/参数事实,R7b 只给只读目录/参数；不是状态化模拟，不写入 WorldState,crates/world-domain/src/time.rs:28;docs/15-144-grid-audit.csv:20,用户明确立项宇宙层内容,保持 D1,dev-agent,2026-11-30,20,R58 终局台账
+S1-E1,S1,大尺度结构,E1,空间,D,D1,保持 D1·目录/参数事实,R7b 只给只读目录/参数；不是状态化模拟，不写入 WorldState,crates/world-gen/src/seeds.rs:57;crates/world-gen/src/seeds.rs:130;docs/15-144-grid-audit.csv:21,用户明确立项宇宙层内容,保持 D1,dev-agent,2026-11-30,21,R58 终局台账
+S1-E2,S1,大尺度结构,E2,物质/能量,D,D1,保持 D1·目录/参数事实,R7b 只给只读目录/参数；不是状态化模拟，不写入 WorldState,crates/world-gen/src/seeds.rs:57;crates/world-gen/src/seeds.rs:130;docs/15-144-grid-audit.csv:22,用户明确立项宇宙层内容,保持 D1,dev-agent,2026-11-30,22,R58 终局台账
+S1-E3,S1,大尺度结构,E3,气候/海洋/水文,N/A,N/A,N/A·本尺度无该域,没有行星/生命/社会；结构形成不产生气候或制度,docs/15-144-grid-audit.csv:23,设计矩阵变更才重判,不做,dev-agent,2026-11-30,23,R58 终局台账
+S1-E4,S1,大尺度结构,E4,地质/地貌,N/A,N/A,N/A·本尺度无该域,没有行星/生命/社会；结构形成不产生气候或制度,docs/15-144-grid-audit.csv:24,设计矩阵变更才重判,不做,dev-agent,2026-11-30,24,R58 终局台账
+S1-E5,S1,大尺度结构,E5,生态/演化,N/A,N/A,N/A·本尺度无该域,没有行星/生命/社会；结构形成不产生气候或制度,docs/15-144-grid-audit.csv:25,设计矩阵变更才重判,不做,dev-agent,2026-11-30,25,R58 终局台账
+S1-E6,S1,大尺度结构,E6,生命/感知/认知,N/A,N/A,N/A·本尺度无该域,没有行星/生命/社会；结构形成不产生气候或制度,docs/15-144-grid-audit.csv:26,设计矩阵变更才重判,不做,dev-agent,2026-11-30,26,R58 终局台账
+S1-E7,S1,大尺度结构,E7,社会/人口/健康,N/A,N/A,N/A·本尺度无该域,没有行星/生命/社会；结构形成不产生气候或制度,docs/15-144-grid-audit.csv:27,设计矩阵变更才重判,不做,dev-agent,2026-11-30,27,R58 终局台账
+S1-E8,S1,大尺度结构,E8,经济/技术,N/A,N/A,N/A·本尺度无该域,没有行星/生命/社会；结构形成不产生气候或制度,docs/15-144-grid-audit.csv:28,设计矩阵变更才重判,不做,dev-agent,2026-11-30,28,R58 终局台账
+S1-E9,S1,大尺度结构,E9,基础设施/能源/物流,N/A,N/A,N/A·本尺度无该域,没有行星/生命/社会；结构形成不产生气候或制度,docs/15-144-grid-audit.csv:29,设计矩阵变更才重判,不做,dev-agent,2026-11-30,29,R58 终局台账
+S1-E10,S1,大尺度结构,E10,制度/治理/冲突,N/A,N/A,N/A·本尺度无该域,没有行星/生命/社会；结构形成不产生气候或制度,docs/15-144-grid-audit.csv:30,设计矩阵变更才重判,不做,dev-agent,2026-11-30,30,R58 终局台账
+S1-E11,S1,大尺度结构,E11,信息/文化/叙事,N/A,N/A,N/A·本尺度无该域,没有行星/生命/社会；结构形成不产生气候或制度,docs/15-144-grid-audit.csv:31,设计矩阵变更才重判,不做,dev-agent,2026-11-30,31,R58 终局台账
+S1-E12,S1,大尺度结构,E12,交互/玩法,P,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/app-api/src/api.rs:22;docs/15-144-grid-audit.csv:32,产品侧明确立项,保持 D1,dev-agent,2026-11-30,32,R58 终局台账
+S1-E13,S1,大尺度结构,E13,运行/存档/网络,D,D2,保持 D2·跨尺度能力,运行/存档/网络是跨尺度通用能力；证据是全局验证，本尺度未单独复验；无语义回放与参数包冻结,crates/world-sim/src/tick.rs:60;crates/world-store/src/snapshot.rs:101;docs/15-144-grid-audit.csv:33,无；该能力本身变更才重评,保持 D2,dev-agent,2026-11-30,33,R58 终局台账
+S1-E14,S1,大尺度结构,E14,内容/素材/表现,P,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/world-content/src/pack.rs:83;docs/15-144-grid-audit.csv:34,产品侧明确立项,保持 D1,dev-agent,2026-11-30,34,R58 终局台账
+S1-E15,S1,大尺度结构,E15,验证/校准/不确定性,P,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/world-math/src/transcendental.rs:29;crates/world-math/src/fixed.rs:95;docs/15-144-grid-audit.csv:35,产品侧明确立项,保持 D1,dev-agent,2026-11-30,35,R58 终局台账
+S1-E16,S1,大尺度结构,E16,创作/模组/编辑器,P,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/world-gen/src/config.rs:40;docs/15-144-grid-audit.csv:36,产品侧明确立项,保持 D1,dev-agent,2026-11-30,36,R58 终局台账
+S1-E17,S1,大尺度结构,E17,伦理/法律/安全,N/A,N/A,N/A·本尺度无该域,没有行星/生命/社会；结构形成不产生气候或制度,docs/15-144-grid-audit.csv:37,设计矩阵变更才重判,不做,dev-agent,2026-11-30,37,R58 终局台账
+S2-E0,S2,星系,E0,时间,D,D1,保持 D1·目录/参数事实,R7b 只给只读目录/参数；不是状态化模拟，不写入 WorldState,crates/world-gen/src/universe.rs:381;crates/world-gen/src/seeds.rs:59;docs/15-144-grid-audit.csv:38,用户明确立项宇宙层内容,保持 D1,dev-agent,2026-11-30,38,R58 终局台账
+S2-E1,S2,星系,E1,空间,D,D1,保持 D1·目录/参数事实,R7b 只给只读目录/参数；不是状态化模拟，不写入 WorldState,crates/world-gen/src/universe.rs:381;crates/world-gen/src/seeds.rs:59;docs/15-144-grid-audit.csv:39,用户明确立项宇宙层内容,保持 D1,dev-agent,2026-11-30,39,R58 终局台账
+S2-E2,S2,星系,E2,物质/能量,D,D1,保持 D1·目录/参数事实,R7b 只给只读目录/参数；不是状态化模拟，不写入 WorldState,crates/world-gen/src/universe.rs:366;crates/world-gen/src/seeds.rs:136;docs/15-144-grid-audit.csv:40,用户明确立项宇宙层内容,保持 D1,dev-agent,2026-11-30,40,R58 终局台账
+S2-E3,S2,星系,E3,气候/海洋/水文,N/A,N/A,N/A·本尺度无该域,星系尺度没有行星气候、地质、个体/社会；只有恒星形成与宜居性统计,docs/15-144-grid-audit.csv:41,设计矩阵变更才重判,不做,dev-agent,2026-11-30,41,R58 终局台账
+S2-E4,S2,星系,E4,地质/地貌,N/A,N/A,N/A·本尺度无该域,星系尺度没有行星气候、地质、个体/社会；只有恒星形成与宜居性统计,docs/15-144-grid-audit.csv:42,设计矩阵变更才重判,不做,dev-agent,2026-11-30,42,R58 终局台账
+S2-E5,S2,星系,E5,生态/演化,P,D1,保持 D1·明确不做,设计上已明确不做；理由见 docs/15 的 gap（无数据/无载体/会破坏确定性）,docs/15-144-grid-audit.csv;docs/15-144-grid-audit.csv:43,设计变更才重评,不做,dev-agent,2026-11-30,43,R58 终局台账
+S2-E6,S2,星系,E6,生命/感知/认知,N/A,N/A,N/A·本尺度无该域,星系尺度没有行星气候、地质、个体/社会；只有恒星形成与宜居性统计,docs/15-144-grid-audit.csv:44,设计矩阵变更才重判,不做,dev-agent,2026-11-30,44,R58 终局台账
+S2-E7,S2,星系,E7,社会/人口/健康,N/A,N/A,N/A·本尺度无该域,星系尺度没有行星气候、地质、个体/社会；只有恒星形成与宜居性统计,docs/15-144-grid-audit.csv:45,设计矩阵变更才重判,不做,dev-agent,2026-11-30,45,R58 终局台账
+S2-E8,S2,星系,E8,经济/技术,N/A,N/A,N/A·本尺度无该域,星系尺度没有行星气候、地质、个体/社会；只有恒星形成与宜居性统计,docs/15-144-grid-audit.csv:46,设计矩阵变更才重判,不做,dev-agent,2026-11-30,46,R58 终局台账
+S2-E9,S2,星系,E9,基础设施/能源/物流,N/A,N/A,N/A·本尺度无该域,星系尺度没有行星气候、地质、个体/社会；只有恒星形成与宜居性统计,docs/15-144-grid-audit.csv:47,设计矩阵变更才重判,不做,dev-agent,2026-11-30,47,R58 终局台账
+S2-E10,S2,星系,E10,制度/治理/冲突,N/A,N/A,N/A·本尺度无该域,星系尺度没有行星气候、地质、个体/社会；只有恒星形成与宜居性统计,docs/15-144-grid-audit.csv:48,设计矩阵变更才重判,不做,dev-agent,2026-11-30,48,R58 终局台账
+S2-E11,S2,星系,E11,信息/文化/叙事,N/A,N/A,N/A·本尺度无该域,星系尺度没有行星气候、地质、个体/社会；只有恒星形成与宜居性统计,docs/15-144-grid-audit.csv:49,设计矩阵变更才重判,不做,dev-agent,2026-11-30,49,R58 终局台账
+S2-E12,S2,星系,E12,交互/玩法,P,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/app-api/src/api.rs:22;docs/15-144-grid-audit.csv:50,产品侧明确立项,保持 D1,dev-agent,2026-11-30,50,R58 终局台账
+S2-E13,S2,星系,E13,运行/存档/网络,D,D2,保持 D2·跨尺度能力,运行/存档/网络是跨尺度通用能力；证据是全局验证，本尺度未单独复验；无语义回放与参数包冻结,crates/world-sim/src/tick.rs:60;crates/world-store/src/snapshot.rs:101;docs/15-144-grid-audit.csv:51,无；该能力本身变更才重评,保持 D2,dev-agent,2026-11-30,51,R58 终局台账
+S2-E14,S2,星系,E14,内容/素材/表现,P,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/world-content/src/pack.rs:83;docs/15-144-grid-audit.csv:52,产品侧明确立项,保持 D1,dev-agent,2026-11-30,52,R58 终局台账
+S2-E15,S2,星系,E15,验证/校准/不确定性,P,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/world-math/src/transcendental.rs:29;crates/world-math/src/fixed.rs:95;docs/15-144-grid-audit.csv:53,产品侧明确立项,保持 D1,dev-agent,2026-11-30,53,R58 终局台账
+S2-E16,S2,星系,E16,创作/模组/编辑器,P,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/world-gen/src/config.rs:40;docs/15-144-grid-audit.csv:54,产品侧明确立项,保持 D1,dev-agent,2026-11-30,54,R58 终局台账
+S2-E17,S2,星系,E17,伦理/法律/安全,N/A,N/A,N/A·本尺度无该域,星系尺度没有行星气候、地质、个体/社会；只有恒星形成与宜居性统计,docs/15-144-grid-audit.csv:55,设计矩阵变更才重判,不做,dev-agent,2026-11-30,55,R58 终局台账
+S3-E0,S3,恒星,E0,时间,D,D1,保持 D1·目录/参数事实,R7b 只给只读目录/参数；不是状态化模拟，不写入 WorldState,crates/world-gen/src/universe.rs:366;docs/15-144-grid-audit.csv:56,用户明确立项宇宙层内容,保持 D1,dev-agent,2026-11-30,56,R58 终局台账
+S3-E1,S3,恒星,E1,空间,D,D1,保持 D1·目录/参数事实,R7b 只给只读目录/参数；不是状态化模拟，不写入 WorldState,crates/world-gen/src/universe.rs:381;docs/15-144-grid-audit.csv:57,用户明确立项宇宙层内容,保持 D1,dev-agent,2026-11-30,57,R58 终局台账
+S3-E2,S3,恒星,E2,物质/能量,D,D1,保持 D1·目录/参数事实,R7b 只给只读目录/参数；不是状态化模拟，不写入 WorldState,crates/world-gen/src/layers/celestial.rs:89;docs/15-144-grid-audit.csv:58,用户明确立项宇宙层内容,保持 D1,dev-agent,2026-11-30,58,R58 终局台账
+S3-E3,S3,恒星,E3,气候/海洋/水文,P,D1,保持 D1·目录/参数事实,R7b 只给只读目录/参数；不是状态化模拟，不写入 WorldState,crates/world-gen/src/layers/celestial.rs:116;crates/world-gen/src/layers/celestial.rs:122;docs/15-144-grid-audit.csv:59,用户明确立项宇宙层内容,保持 D1,dev-agent,2026-11-30,59,R58 终局台账
+S3-E4,S3,恒星,E4,地质/地貌,N/A,N/A,N/A·本尺度无该域,恒星尺度没有地质/生态/社会；只有辐射、演化与行星系统接口,docs/15-144-grid-audit.csv:60,设计矩阵变更才重判,不做,dev-agent,2026-11-30,60,R58 终局台账
+S3-E5,S3,恒星,E5,生态/演化,P,D1,保持 D1·目录/参数事实,R7b 只给只读目录/参数；不是状态化模拟，不写入 WorldState,crates/world-gen/src/layers/celestial.rs:97;docs/15-144-grid-audit.csv:61,用户明确立项宇宙层内容,保持 D1,dev-agent,2026-11-30,61,R58 终局台账
+S3-E6,S3,恒星,E6,生命/感知/认知,N/A,N/A,N/A·本尺度无该域,恒星尺度没有地质/生态/社会；只有辐射、演化与行星系统接口,docs/15-144-grid-audit.csv:62,设计矩阵变更才重判,不做,dev-agent,2026-11-30,62,R58 终局台账
+S3-E7,S3,恒星,E7,社会/人口/健康,N/A,N/A,N/A·本尺度无该域,恒星尺度没有地质/生态/社会；只有辐射、演化与行星系统接口,docs/15-144-grid-audit.csv:63,设计矩阵变更才重判,不做,dev-agent,2026-11-30,63,R58 终局台账
+S3-E8,S3,恒星,E8,经济/技术,N/A,N/A,N/A·本尺度无该域,恒星尺度没有地质/生态/社会；只有辐射、演化与行星系统接口,docs/15-144-grid-audit.csv:64,设计矩阵变更才重判,不做,dev-agent,2026-11-30,64,R58 终局台账
+S3-E9,S3,恒星,E9,基础设施/能源/物流,N/A,N/A,N/A·本尺度无该域,恒星尺度没有地质/生态/社会；只有辐射、演化与行星系统接口,docs/15-144-grid-audit.csv:65,设计矩阵变更才重判,不做,dev-agent,2026-11-30,65,R58 终局台账
+S3-E10,S3,恒星,E10,制度/治理/冲突,N/A,N/A,N/A·本尺度无该域,恒星尺度没有地质/生态/社会；只有辐射、演化与行星系统接口,docs/15-144-grid-audit.csv:66,设计矩阵变更才重判,不做,dev-agent,2026-11-30,66,R58 终局台账
+S3-E11,S3,恒星,E11,信息/文化/叙事,N/A,N/A,N/A·本尺度无该域,恒星尺度没有地质/生态/社会；只有辐射、演化与行星系统接口,docs/15-144-grid-audit.csv:67,设计矩阵变更才重判,不做,dev-agent,2026-11-30,67,R58 终局台账
+S3-E12,S3,恒星,E12,交互/玩法,P,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/app-api/src/api.rs:22;docs/15-144-grid-audit.csv:68,产品侧明确立项,保持 D1,dev-agent,2026-11-30,68,R58 终局台账
+S3-E13,S3,恒星,E13,运行/存档/网络,D,D2,保持 D2·跨尺度能力,运行/存档/网络是跨尺度通用能力；证据是全局验证，本尺度未单独复验；无语义回放与参数包冻结,crates/world-sim/src/tick.rs:60;crates/world-store/src/snapshot.rs:101;docs/15-144-grid-audit.csv:69,无；该能力本身变更才重评,保持 D2,dev-agent,2026-11-30,69,R58 终局台账
+S3-E14,S3,恒星,E14,内容/素材/表现,P,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/world-content/src/pack.rs:83;docs/15-144-grid-audit.csv:70,产品侧明确立项,保持 D1,dev-agent,2026-11-30,70,R58 终局台账
+S3-E15,S3,恒星,E15,验证/校准/不确定性,D,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/world-math/src/transcendental.rs:29;crates/world-math/src/fixed.rs:95;docs/15-144-grid-audit.csv:71,产品侧明确立项,保持 D1,dev-agent,2026-11-30,71,R58 终局台账
+S3-E16,S3,恒星,E16,创作/模组/编辑器,P,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/world-gen/src/config.rs:40;docs/15-144-grid-audit.csv:72,产品侧明确立项,保持 D1,dev-agent,2026-11-30,72,R58 终局台账
+S3-E17,S3,恒星,E17,伦理/法律/安全,N/A,N/A,N/A·本尺度无该域,恒星尺度没有地质/生态/社会；只有辐射、演化与行星系统接口,docs/15-144-grid-audit.csv:73,设计矩阵变更才重判,不做,dev-agent,2026-11-30,73,R58 终局台账
+S4-E0,S4,行星系统,E0,时间,D,D1,保持 D1·目录/参数事实,R7b 只给只读目录/参数；不是状态化模拟，不写入 WorldState,crates/world-gen/src/universe.rs:381;docs/15-144-grid-audit.csv:74,用户明确立项宇宙层内容,保持 D1,dev-agent,2026-11-30,74,R58 终局台账
+S4-E1,S4,行星系统,E1,空间,D,D1,保持 D1·目录/参数事实,R7b 只给只读目录/参数；不是状态化模拟，不写入 WorldState,crates/world-gen/src/universe.rs:381;crates/world-gen/src/layers/planet.rs:211;docs/15-144-grid-audit.csv:75,用户明确立项宇宙层内容,保持 D1,dev-agent,2026-11-30,75,R58 终局台账
+S4-E2,S4,行星系统,E2,物质/能量,D,D1,保持 D1·目录/参数事实,R7b 只给只读目录/参数；不是状态化模拟，不写入 WorldState,crates/world-gen/src/layers/planet.rs:211;docs/15-144-grid-audit.csv:76,用户明确立项宇宙层内容,保持 D1,dev-agent,2026-11-30,76,R58 终局台账
+S4-E3,S4,行星系统,E3,气候/海洋/水文,P,D1,保持 D1·目录/参数事实,R7b 只给只读目录/参数；不是状态化模拟，不写入 WorldState,docs/15-144-grid-audit.csv;docs/15-144-grid-audit.csv:77,用户明确立项宇宙层内容,保持 D1,dev-agent,2026-11-30,77,R58 终局台账
+S4-E4,S4,行星系统,E4,地质/地貌,P,D1,保持 D1·目录/参数事实,R7b 只给只读目录/参数；不是状态化模拟，不写入 WorldState,docs/15-144-grid-audit.csv;docs/15-144-grid-audit.csv:78,用户明确立项宇宙层内容,保持 D1,dev-agent,2026-11-30,78,R58 终局台账
+S4-E5,S4,行星系统,E5,生态/演化,P,D1,保持 D1·目录/参数事实,R7b 只给只读目录/参数；不是状态化模拟，不写入 WorldState,crates/world-gen/src/layers/celestial.rs:271;docs/15-144-grid-audit.csv:79,用户明确立项宇宙层内容,保持 D1,dev-agent,2026-11-30,79,R58 终局台账
+S4-E6,S4,行星系统,E6,生命/感知/认知,N/A,N/A,N/A·本尺度无该域,系统尺度没有生物圈/文明；只有轨道、碰撞与行星环境接口,docs/15-144-grid-audit.csv:80,设计矩阵变更才重判,不做,dev-agent,2026-11-30,80,R58 终局台账
+S4-E7,S4,行星系统,E7,社会/人口/健康,N/A,N/A,N/A·本尺度无该域,系统尺度没有生物圈/文明；只有轨道、碰撞与行星环境接口,docs/15-144-grid-audit.csv:81,设计矩阵变更才重判,不做,dev-agent,2026-11-30,81,R58 终局台账
+S4-E8,S4,行星系统,E8,经济/技术,N/A,N/A,N/A·本尺度无该域,系统尺度没有生物圈/文明；只有轨道、碰撞与行星环境接口,docs/15-144-grid-audit.csv:82,设计矩阵变更才重判,不做,dev-agent,2026-11-30,82,R58 终局台账
+S4-E9,S4,行星系统,E9,基础设施/能源/物流,N/A,N/A,N/A·本尺度无该域,系统尺度没有生物圈/文明；只有轨道、碰撞与行星环境接口,docs/15-144-grid-audit.csv:83,设计矩阵变更才重判,不做,dev-agent,2026-11-30,83,R58 终局台账
+S4-E10,S4,行星系统,E10,制度/治理/冲突,N/A,N/A,N/A·本尺度无该域,系统尺度没有生物圈/文明；只有轨道、碰撞与行星环境接口,docs/15-144-grid-audit.csv:84,设计矩阵变更才重判,不做,dev-agent,2026-11-30,84,R58 终局台账
+S4-E11,S4,行星系统,E11,信息/文化/叙事,N/A,N/A,N/A·本尺度无该域,系统尺度没有生物圈/文明；只有轨道、碰撞与行星环境接口,docs/15-144-grid-audit.csv:85,设计矩阵变更才重判,不做,dev-agent,2026-11-30,85,R58 终局台账
+S4-E12,S4,行星系统,E12,交互/玩法,P,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/app-api/src/api.rs:22;crates/app-api/tests/universe_map.rs:1;docs/15-144-grid-audit.csv:86,产品侧明确立项,保持 D1,dev-agent,2026-11-30,86,R58 终局台账
+S4-E13,S4,行星系统,E13,运行/存档/网络,D,D2,保持 D2·跨尺度能力,运行/存档/网络是跨尺度通用能力；证据是全局验证，本尺度未单独复验；无语义回放与参数包冻结,crates/world-sim/src/tick.rs:60;crates/world-store/src/snapshot.rs:101;docs/15-144-grid-audit.csv:87,无；该能力本身变更才重评,保持 D2,dev-agent,2026-11-30,87,R58 终局台账
+S4-E14,S4,行星系统,E14,内容/素材/表现,P,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/world-content/src/pack.rs:83;docs/15-144-grid-audit.csv:88,产品侧明确立项,保持 D1,dev-agent,2026-11-30,88,R58 终局台账
+S4-E15,S4,行星系统,E15,验证/校准/不确定性,D,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/world-math/src/transcendental.rs:29;crates/world-math/src/fixed.rs:95;docs/15-144-grid-audit.csv:89,产品侧明确立项,保持 D1,dev-agent,2026-11-30,89,R58 终局台账
+S4-E16,S4,行星系统,E16,创作/模组/编辑器,P,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/world-gen/src/config.rs:40;docs/15-144-grid-audit.csv:90,产品侧明确立项,保持 D1,dev-agent,2026-11-30,90,R58 终局台账
+S4-E17,S4,行星系统,E17,伦理/法律/安全,N/A,N/A,N/A·本尺度无该域,系统尺度没有生物圈/文明；只有轨道、碰撞与行星环境接口,docs/15-144-grid-audit.csv:91,设计矩阵变更才重判,不做,dev-agent,2026-11-30,91,R58 终局台账
+S5-E0,S5,行星,E0,时间,D,D1,保持 D1·行星机制,行星级机制未做；需要世界层状态与系统，R7b 目录与只读投影补不了,crates/world-gen/src/layers/climate.rs:357;docs/15-144-grid-audit.csv:92,世界层对应格先有需求,保持 D1,dev-agent,2026-11-30,92,R58 终局台账
+S5-E1,S5,行星,E1,空间,D,D1,保持 D1·行星机制,行星级机制未做；需要世界层状态与系统，R7b 目录与只读投影补不了,crates/world-gen/src/layers/planet.rs:211;docs/15-144-grid-audit.csv:93,世界层对应格先有需求,保持 D1,dev-agent,2026-11-30,93,R58 终局台账
+S5-E2,S5,行星,E2,物质/能量,D,D1,保持 D1·行星机制,行星级机制未做；需要世界层状态与系统，R7b 目录与只读投影补不了,crates/world-gen/src/layers/geology.rs:132;crates/world-gen/src/layers/biosphere.rs:324;docs/15-144-grid-audit.csv:94,世界层对应格先有需求,保持 D1,dev-agent,2026-11-30,94,R58 终局台账
+S5-E3,S5,行星,E3,气候/海洋/水文,D,D1,保持 D1·行星机制,行星级机制未做；需要世界层状态与系统，R7b 目录与只读投影补不了,crates/world-gen/src/layers/climate.rs:357;docs/15-144-grid-audit.csv:95,世界层对应格先有需求,保持 D1,dev-agent,2026-11-30,95,R58 终局台账
+S5-E4,S5,行星,E4,地质/地貌,D,D1,保持 D1·行星机制,行星级机制未做；需要世界层状态与系统，R7b 目录与只读投影补不了,crates/world-gen/src/layers/geology.rs:132;docs/15-144-grid-audit.csv:96,世界层对应格先有需求,保持 D1,dev-agent,2026-11-30,96,R58 终局台账
+S5-E5,S5,行星,E5,生态/演化,D,D1,保持 D1·明确不做,设计上已明确不做；理由见 docs/15 的 gap（无数据/无载体/会破坏确定性）,crates/world-gen/src/layers/biosphere.rs:324;docs/15-144-grid-audit.csv:97,设计变更才重评,不做,dev-agent,2026-11-30,97,R58 终局台账
+S5-E6,S5,行星,E6,生命/感知/认知,P,D1,保持 D1·行星机制,行星级机制未做；需要世界层状态与系统，R7b 目录与只读投影补不了,crates/world-sim/src/cognition.rs:225;crates/world-sim/src/systems/cognition_system.rs:93;docs/15-144-grid-audit.csv:98,世界层对应格先有需求,保持 D1,dev-agent,2026-11-30,98,R58 终局台账
+S5-E7,S5,行星,E7,社会/人口/健康,P,D1,保持 D1·行星机制,行星级机制未做；需要世界层状态与系统，R7b 目录与只读投影补不了,crates/world-sim/src/systems/population_system.rs:174;crates/world-sim/src/society.rs:419;docs/15-144-grid-audit.csv:99,世界层对应格先有需求,保持 D1,dev-agent,2026-11-30,99,R58 终局台账
+S5-E8,S5,行星,E8,经济/技术,P,D1,保持 D1·明确不做,设计上已明确不做；理由见 docs/15 的 gap（无数据/无载体/会破坏确定性）,crates/world-sim/src/systems/market_system.rs:80;crates/world-sim/src/economy.rs:74;docs/15-144-grid-audit.csv:100,设计变更才重评,不做,dev-agent,2026-11-30,100,R58 终局台账
+S5-E9,S5,行星,E9,基础设施/能源/物流,P,D2,保持 D2·行星水账,已有取水/供水/漏损/缺口/进河道行星口径；缺行星聚合报表与电网；管径/压力/节点水头/拓扑明确不做,crates/world-sim/src/water.rs:233;crates/world-sim/src/systems/hydrology_system.rs:137;docs/15-144-grid-audit.csv:101,无；水账口径变更才重评,保持 D2,dev-agent,2026-11-30,101,R58 终局台账
+S5-E10,S5,行星,E10,制度/治理/冲突,P,D1,保持 D1·行星机制,行星级机制未做；需要世界层状态与系统，R7b 目录与只读投影补不了,crates/world-sim/src/law.rs:245;crates/world-sim/src/politics/bureaucracy.rs:233;docs/15-144-grid-audit.csv:102,世界层对应格先有需求,保持 D1,dev-agent,2026-11-30,102,R58 终局台账
+S5-E11,S5,行星,E11,信息/文化/叙事,P,D1,保持 D1·行星机制,行星级机制未做；需要世界层状态与系统，R7b 目录与只读投影补不了,crates/world-sim/src/information.rs:169;crates/world-sim/src/culture.rs:358;docs/15-144-grid-audit.csv:103,世界层对应格先有需求,保持 D1,dev-agent,2026-11-30,103,R58 终局台账
+S5-E12,S5,行星,E12,交互/玩法,P,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/world-sim/src/projection.rs:59;docs/15-144-grid-audit.csv:104,产品侧明确立项,保持 D1,dev-agent,2026-11-30,104,R58 终局台账
+S5-E13,S5,行星,E13,运行/存档/网络,D,D2,保持 D2·跨尺度能力,运行/存档/网络是跨尺度通用能力；证据是全局验证，本尺度未单独复验；无语义回放与参数包冻结,crates/world-sim/src/tick.rs:60;crates/world-store/src/snapshot.rs:101;docs/15-144-grid-audit.csv:105,无；该能力本身变更才重评,保持 D2,dev-agent,2026-11-30,105,R58 终局台账
+S5-E14,S5,行星,E14,内容/素材/表现,P,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/world-content/src/pack.rs:83;docs/15-144-grid-audit.csv:106,产品侧明确立项,保持 D1,dev-agent,2026-11-30,106,R58 终局台账
+S5-E15,S5,行星,E15,验证/校准/不确定性,D,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/world-math/src/transcendental.rs:29;crates/world-math/src/fixed.rs:95;docs/15-144-grid-audit.csv:107,产品侧明确立项,保持 D1,dev-agent,2026-11-30,107,R58 终局台账
+S5-E16,S5,行星,E16,创作/模组/编辑器,P,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/world-gen/src/config.rs:40;docs/15-144-grid-audit.csv:108,产品侧明确立项,保持 D1,dev-agent,2026-11-30,108,R58 终局台账
+S5-E17,S5,行星,E17,伦理/法律/安全,P,D1,保持 D1·产品层,交互/表现/验证/模组/合规属于产品与横切层；不是模拟系统，不因有卡片或字段升 D2,crates/agent-runtime/src/lib.rs:70;crates/agent-runtime/tests/capability.rs:16;docs/15-144-grid-audit.csv:109,产品侧明确立项,保持 D1,dev-agent,2026-11-30,109,R58 终局台账

@@ -1,44 +1,38 @@
-//! Frozen `libm` output vectors.
+//! 冻结的 `libm` 输出向量。
 //!
-//! The unit tests compare each wrapper against `libm` *live*, which catches a
-//! wrapper drifting to `std`. They cannot catch the other drift: the `libm` crate
-//! itself changing its results after a version bump. This file freezes the exact
-//! output bits for a small, fixed input set so such a change fails loudly instead
-//! of silently changing world state.
+//! 单元测试把每个包装与 `libm` **现场**比对，能抓住“包装漂到 `std`”。但抓不住另一种漂移：
+//! `libm` crate 自己在版本升级后改变结果。本文件为一小批固定输入冻结确切的输出位型，
+//! 好让这种变化大声失败，而不是悄悄改变世界状态。
 //!
-//! # Regeneration policy
+//! # 重新生成策略
 //!
-//! The table below was generated from `libm` 0.2.16 on Windows x86-64. **Do not
-//! regenerate it to make a failing test pass.** A mismatch means either:
+//! 下面的表是在 Windows x86-64 上用 `libm` 0.2.16 生成的。**不要为了让失败的测试通过而
+//! 重新生成它。** 对不上意味着两种情况之一：
 //!
-//! 1. the `libm` dependency moved without a deliberate decision — pin it back, or
-//! 2. the bump was deliberate — then the table is regenerated as part of that
-//!    change, the change is recorded alongside the vector file, and any persisted
-//!    snapshot/state derived from these values is invalidated.
+//! 1. `libm` 依赖在没有明确决定的情况下变了 —— 把它钉回去，或者
+//! 2. 这次升级是刻意的 —— 那么表要作为那次变更的一部分重新生成，变更记录与向量文件放在一起，
+//!    并且任何由这些值派生出的持久化快照/状态都作废。
 //!
-//! To regenerate deliberately (release the change with, not before, a libm bump):
+//! 刻意重新生成时（与 libm 升级一起发布，不得提前）：
 //!
 //! ```text
 //! cargo test -p world-math --test frozen_vectors -- --ignored --nocapture
 //! ```
 //!
-//! then paste the printed `EXPECTED_*` arrays below.
+//! 然后把打印出的 `EXPECTED_*` 数组粘到下面。
 //!
-//! # What is not frozen
+//! # 什么不冻结
 //!
-//! NaN *payload* bits are not frozen: a `None` entry means "the result is a NaN
-//! and any NaN bit pattern is accepted". Hardware NaN propagation can pick a
-//! different payload on a different CPU, so freezing it would create false
-//! failures without protecting determinism (all NaNs compare equal here, and no
-//! NaN may reach persisted state — see `world_math::quantise`).
+//! NaN 的**载荷**位不冻结：`None` 条目表示“结果是 NaN，任何 NaN 位型都接受”。硬件的 NaN
+//! 传播在不同 CPU 上可能选不同载荷，冻结它会制造假失败，却保护不了确定性（这里所有 NaN
+//! 都算相等，而且任何 NaN 都不得进入持久化状态 —— 见 `world_math::quantise`）。
 
 #![forbid(unsafe_code)]
 
-/// Unary sanctioned calls and their fixed inputs.
+/// 一元经批准调用及其固定输入。
 ///
-/// The π-based inputs are written with `core::f64::consts` so they are exactly
-/// `FRAC_PI_2`, `PI` and `FRAC_PI_4`; `2.2250738585072014e-308` is
-/// `f64::MIN_POSITIVE` and `5.0e-324` is the smallest positive denormal.
+/// 基于 π 的输入用 `core::f64::consts` 写出，因此正好是 `FRAC_PI_2`、`PI` 与 `FRAC_PI_4`；
+/// `2.2250738585072014e-308` 是 `f64::MIN_POSITIVE`，`5.0e-324` 是最小的正非规格化数。
 const UNARY_INPUTS: &[(&str, f64)] = &[
     ("sin", 0.0),
     ("sin", 1.0),
@@ -98,7 +92,7 @@ const UNARY_INPUTS: &[(&str, f64)] = &[
     ("sqrt", 5.0e-324),
 ];
 
-/// Binary sanctioned calls and their fixed inputs.
+/// 二元经批准调用及其固定输入。
 const BINARY_INPUTS: &[(&str, f64, f64)] = &[
     ("atan2", 1.0, 1.0),
     ("atan2", -1.0, 1.0),
@@ -112,7 +106,7 @@ const BINARY_INPUTS: &[(&str, f64, f64)] = &[
     ("powf", 1.0000001, 1.0e9),
 ];
 
-/// Frozen output bits for [`UNARY_INPUTS`], index-aligned. `None` = NaN result.
+/// [`UNARY_INPUTS`] 对应的冻结输出位型，按下标对齐。`None` = NaN 结果。
 const EXPECTED_UNARY: &[Option<u64>] = &[
     Some(0x0000000000000000), // sin(0.0) -> 0.0
     Some(0x3feaed548f090cee), // sin(1.0) -> 0.8414709848078965
@@ -172,7 +166,7 @@ const EXPECTED_UNARY: &[Option<u64>] = &[
     Some(0x1e60000000000000), // sqrt(5e-324) -> 2.2227587494850775e-162
 ];
 
-/// Frozen output bits for [`BINARY_INPUTS`], index-aligned. `None` = NaN result.
+/// [`BINARY_INPUTS`] 对应的冻结输出位型，按下标对齐。`None` = NaN 结果。
 const EXPECTED_BINARY: &[Option<u64>] = &[
     Some(0x3fe921fb54442d18), // atan2(1.0, 1.0) -> 0.7853981633974483
     Some(0xbfe921fb54442d18), // atan2(-1.0, 1.0) -> -0.7853981633974483
@@ -186,7 +180,7 @@ const EXPECTED_BINARY: &[Option<u64>] = &[
     Some(0x48f349445c228792), // powf(1.0000001, 1000000000.0) -> 2.6881038582144647e43
 ];
 
-/// Calls the wrapper the table names, so this test freezes the *public* API.
+/// 调用表里点名的那个包装，因此本测试冻结的是**公开** API。
 fn call_unary(name: &str, x: f64) -> f64 {
     match name {
         "sin" => world_math::sin(x),
@@ -203,7 +197,7 @@ fn call_unary(name: &str, x: f64) -> f64 {
     }
 }
 
-/// Calls the binary wrapper the table names.
+/// 调用表里点名的二元包装。
 fn call_binary(name: &str, a: f64, b: f64) -> f64 {
     match name {
         "atan2" => world_math::atan2(a, b),
@@ -260,7 +254,7 @@ fn sanctioned_functions_match_frozen_vectors() {
     }
 }
 
-/// Prints the tables to paste above. Ignored by default; see the module docs.
+/// 打印要粘到上面的表。默认被忽略；见模块文档。
 #[test]
 #[ignore = "regeneration tool, run with --ignored --nocapture after a deliberate libm bump"]
 fn regenerate_vectors() {

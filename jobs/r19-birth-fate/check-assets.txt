@@ -1,0 +1,4 @@
+boundary-check: OK modules=0 modules_present=0 packages=0 dependency_edges=0 npm_edges=0 files_scanned=0 violations=0
+note: assets-only run: --rules was not given, so docs/dependency-rules.json was NOT enforced (the assets check is an extension of the rules run, not a replacement)
+note: assets check: assets/content dataset_version=1 listed_files=15 json_files=15 bytes_verified=117280 violations=0
+note: assets check verifies the manifest shape, per-file bytes/sha256, files[] completeness against assets/content, equality of every data file's dataset_version with the manifest, and the templates/ + rules/ no-float rule; it does NOT run JSON Schema validation against schema/dataset.schema.json

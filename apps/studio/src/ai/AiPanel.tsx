@@ -1,31 +1,31 @@
 /**
- * The AI sidecar panel on the world page (JOB-0005 §4.7).
+ * 世界页面上的 AI sidecar 面板（JOB-0005 §4.7）。
  *
- * What it shows, and where each fact comes from:
+ * 它显示什么，以及每条事实来自哪里：
  *
- * - mode badge + model name + health      <- `AiStatusDto.mode` / `model_id`
- * - queue depth / in flight               <- `queued` / `in_flight` (u32)
- * - accepted / rejected / expired counts  <- the three u64 decimal strings
- * - dropped requests                      <- `requests_dropped` (u64)
- * - last error + last latency             <- `last_error` / `last_latency_ms`
+ * - 模式徽标 + 模型名 + 健康状态      <- `AiStatusDto.mode` / `model_id`
+ * - 队列深度 / 在飞请求               <- `queued` / `in_flight`（u32）
+ * - 已接受 / 已拒绝 / 已过期计数  <- 三个 u64 十进制字符串
+ * - 被丢弃的请求                      <- `requests_dropped`（u64）
+ * - 最近一次错误 + 最近一次延迟             <- `last_error` / `last_latency_ms`
  * - "本 tick 请求数"                       <- NOT in the frozen DTO (see the note)
- * - recently rejected proposals           <- `event_feed`'s `proposal.*` events
- * - the switch                            <- `set_ai_enabled`
+ * - 最近被拒绝的 proposal           <- `event_feed` 的 `proposal.*` 事件
+ * - 开关                            <- `set_ai_enabled`
  *
- * It is a read-only view of the sidecar plus one settings switch: it never
- * touches world state, and the `ui-world-state-writes` boundary rule stays
- * satisfied because the only commands it can reach are the two §4.6 ones.
+ * 它是对 sidecar 的只读视图，外加一个设置开关：它从不
+ * 触碰世界状态，`ui-world-state-writes` 边界规则也
+ * 保持满足，因为它能触达的命令只有 §4.6 里的那两条。
  *
- * Failure isolation (§4.7 + the page's five-state rule): every state here is
- * local. A failed `ai_status` renders a failure card INSIDE this panel; the
- * world overview / being list / event feed keep their own state and stay
- * operable. A failed switch does not even change the panel's state — it rolls
- * back and shows the code inline.
+ * 失败隔离（§4.7 + 页面的五状态规则）：这里每个状态都是
+ * 局部的。`ai_status` 失败只会在本面板内部渲染一张失败卡片；
+ * 世界总览 / being 列表 / 事件流保持各自的状态，并且仍然
+ * 可操作。开关失败甚至不改变面板的状态——它会回滚
+ * 并就地显示错误码。
  *
- * Degradation is honest rather than a spinner: when the status says the model is
- * unavailable (`no_model` / `degraded` / `failing`), the ready state carries an
- * explicit "AI 不可用，世界仍在推进" banner — the world keeps ticking, AI
- * proposals are simply absent. It is a banner on top of ready, not a sixth state.
+ * 降级是诚实的，而不是一个转圈：当状态说模型
+ * 不可用（`no_model` / `degraded` / `failing`）时，ready 状态会带一条
+ * explicit "AI 不可用，世界仍在推进" banner — the 世界 keeps ticking, AI
+ * proposal 则干脆不存在。它是叠在 ready 之上的一条横幅，而不是第六个状态。
  */
 import type { AiStatusClient } from './client';
 import type { AiStatus } from './status';
@@ -40,11 +40,11 @@ import { BackpressureCard, FailureCard } from '../pages/panelStates';
 export interface AiPanelProps {
   readonly client: AiStatusClient;
   /**
-   * Read-only source of the rejection rows. `null`/omitted renders the list as
-   * empty (nothing is claimed) instead of falling back to invented data.
+   * 拒绝行的只读来源。`null`/省略时把该列表渲染为
+   * 空（不声称任何东西），而不是退回去用编造的数据。
    */
   readonly rejections?: AiRejectionSource | null;
-  /** How many rejected proposals to show; contract-independent display cap. */
+  /** 最多展示多少条被拒绝的 proposal；展示用上限，与 contract 无关。 */
   readonly rejectionLimit?: number;
 }
 
@@ -52,10 +52,10 @@ export function AiPanel({ client, rejections = null, rejectionLimit = 5 }: AiPan
   const { state, pendingEnabled, isToggling, toggleFailure, reload, toggle } = useAiPanel({
     client,
   });
-  // The rejection rows are only rendered in the ready state, so the feed is only
-  // read then: a switched-off or still-loading sidecar must not cost a
-  // `projection_query`, and the empty state must stay empty rather than showing a
-  // list the user cannot act on.
+  // 拒绝行只在 ready 状态下渲染，因此也只在此时
+  // 读取该 feed：一个已关闭或仍在加载的 sidecar 不得花费一次
+  // `projection_query`，空状态也必须保持为空，而不是显示一份
+  // 用户无法操作的列表。
   const rejectionFeed = useAiRejections(
     state.status === 'ready' ? rejections : null,
     rejectionLimit,
@@ -284,11 +284,11 @@ function AiStatusBody({
           </dl>
 
           {/*
-           * Honest gap, stated where the number would be: the frozen §4.6 DTO
-           * has no per-tick request counter. The only place such a number exists
-           * in Rust is `AiPumpReport.submitted`, and §4.6 defines no wire command
-           * for it — so the panel shows "contract doesn't provide it" instead of
-           * inventing, deriving, or mislabelling `in_flight` as a tick count.
+           * 在数字本应出现之处陈述诚实的缺口：冻结的 §4.6 DTO
+           * 没有每 tick 请求计数器。这样的数字在 Rust 中唯一存在的
+           * 地方是 `AiPumpReport.submitted`，而 §4.6 没有为它定义线格式命令
+           * ——所以面板显示“契约没有提供它”，而不是编造、推导，
+           * 或把 `in_flight` 误标为 tick 计数。
            */}
           <p className="hint" data-testid="ai-panel-tick-requests-note">
             「本 tick 请求数」不在冻结的 <code>AiStatusDto</code>（§4.6）字段里：它只存在于 Rust
@@ -437,7 +437,7 @@ function RejectionList({
   );
 }
 
-/** Badge colouring per mode; purely visual, the mode text is always the truth. */
+/** * 按模式着色徽标；纯视觉，模式文本始终是真相。 */
 /**
  * 一条仪表：标签 + 精确数字 + 条。
  *
@@ -526,7 +526,7 @@ function modeBadgeClass(mode: AiStatus['mode']): string {
   }
 }
 
-/** One-line health copy; keeps "unavailable" distinct from "switched off". */
+/** * 一行健康状态描述；把“不可用”与“已关闭”区分开。 */
 function healthLabel(ai: AiStatus): string {
   switch (ai.mode) {
     case 'ready':

@@ -1,16 +1,16 @@
 /**
- * The one five-state renderer shared by the world page's panels and its world
+ * 世界页面的各面板与其世界共用的唯一五状态渲染器。
  * selector.
  *
- * `docs/07-studio-ui-and-projection.md` §3 freezes five states per page —
- * loading / empty / ready / error / backpressure — and JOB-0004 §5.3 adds a
- * second thing that needs them: listing worlds (`list_worlds`). Rather than
- * inventing a world-list flavour of the same cards, both consume this module, so
- * a world list cannot drift into a sixth state shape or different retry copy.
+ * `docs/07-studio-ui-and-projection.md` §3 为每个页面冻结了五个状态——
+ * loading / empty / ready / error / backpressure——而 JOB-0004 §5.3 又添了
+ * 第二个需要它们的对象：列出世界（`list_worlds`）。与其
+ * 为同样的卡片另造一种世界列表风味，不如两者都消费本模块，这样
+ * 世界列表不会漂移成第六种状态形状或另一套重试文案。
  *
- * `StatusView` is the narrow structural interface those two consumers share: a
- * panel's `PanelState<T>` carries rows, the world list carries world summaries,
- * but only status + failure matter for rendering.
+ * `StatusView` 是这两个消费方共享的窄结构接口：
+ * 面板的 `PanelState<T>` 携带行，世界列表携带世界摘要，
+ * 但渲染只关心 status 与 failure。
  */
 import type { ProjectionFailure, ProjectionFailureKind } from '../projection/errors';
 
@@ -53,11 +53,11 @@ export interface FailureCardProps {
 }
 
 /**
- * The status shape this module renders.
+ * 本模块渲染的状态形状。
  *
- * Deliberately structural: `PanelState<T>` (rows) and the world-list state both
- * satisfy it, so neither has to be converted first, and a caller cannot render
- * a status this module has no copy for.
+ * 刻意做成结构式：`PanelState<T>`（行）与世界列表状态都
+ * 满足它，于是两者都无需先转换，调用方也无法渲染
+ * 一个本模块没有文案的状态。
  */
 export type StatusView =
   | { readonly status: 'loading' }
@@ -67,7 +67,7 @@ export type StatusView =
   | { readonly status: 'backpressure'; readonly failure: ProjectionFailure };
 
 export interface PanelStatusProps {
-  /** Test-id prefix and copy namespace, e.g. `being-list` or `world-list`. */
+  /** 测试 id 前缀与文案命名空间，例如 `being-list` 或 `world-list`。 */
   readonly panel: string;
   readonly state: StatusView;
   readonly loadingText: string;
@@ -76,9 +76,9 @@ export interface PanelStatusProps {
 }
 
 /**
- * Renders the non-ready states of one panel; returns nothing when data is
- * ready. Keeping this in one place means every panel gets the same five-state
- * contract and the same retry/refresh policy.
+ * 渲染单个面板的非 ready 状态；数据已 ready 时
+ * 返回空。把它放在一处，意味着每个面板都拿到同样的五状态
+ * 契约和同样的重试/刷新策略。
  */
 export function PanelStatus({ panel, state, loadingText, emptyText, onReload }: PanelStatusProps) {
   switch (state.status) {

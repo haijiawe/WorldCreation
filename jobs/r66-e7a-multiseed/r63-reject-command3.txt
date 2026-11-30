@@ -1,0 +1,1 @@
+{"accepted":false,"code":"UNKNOWN_BEING","command_id":"r63-reject-3","command_kind":"order_being","commands_applied":"0","commands_rejected":"1","detail":"no being AEAAAAAAAAAAAAAAAAAAAAAAAZ","kind":"command","revision":"0","tick":"0"}

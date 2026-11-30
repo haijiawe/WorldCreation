@@ -2,7 +2,7 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
-// Tauri expects a fixed dev-server port so its `devUrl` can point at it.
+// Tauri 需要一个固定的开发服务器端口，好让它的 `devUrl` 指向它。
 export default defineConfig({
   plugins: [react()],
   clearScreen: false,
@@ -12,7 +12,7 @@ export default defineConfig({
     strictPort: true,
   },
   build: {
-    // The window is the only consumer; sourcemaps stay on for support reports.
+    // 窗口是唯一的消费者；为了支持报告，sourcemap 保持开启。
     sourcemap: true,
   },
   test: {

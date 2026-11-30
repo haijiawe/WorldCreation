@@ -1,0 +1,32 @@
+{
+  "through": 262221,
+  "records": 49625,
+  "byKind": {
+    "being.died": {
+      "count": 1,
+      "rows": [
+        {
+          "sequence": 109303,
+          "tick": 17520,
+          "kind": "being.died",
+          "actor": "46",
+          "subject": "0c000000000000000000000000000004",
+          "payload": "704400000000000096000000"
+        }
+      ]
+    },
+    "being.death_cause": {
+      "count": 1,
+      "rows": [
+        {
+          "sequence": 109304,
+          "tick": 17520,
+          "kind": "being.death_cause",
+          "actor": "46",
+          "subject": "0c000000000000000000000000000004",
+          "payload": "07"
+        }
+      ]
+    }
+  }
+}

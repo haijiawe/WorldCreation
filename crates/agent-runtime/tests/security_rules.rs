@@ -1,8 +1,8 @@
-//! The contract's six non-negotiable rules, plus one test per reachable [`DenyCode`].
+//! 契约的六条不可协商规则，外加每个可达 [`DenyCode`] 一个测试。
 //!
-//! Every test here asserts three things at once: the outcome, the refusal code, and the fact that
-//! the attempt left exactly one audit record. A denial that is not traced is a bug, so the trace
-//! assertion is part of every refusal test rather than a separate concern.
+//! 这里每个测试同时断言三件事：结果、拒绝码，以及
+//! 该次尝试恰好留下一条审计记录这一事实。未被追踪的拒绝是 bug，所以追踪
+//! 断言是每个拒绝测试的一部分，而不是单独的关注点。
 
 mod common;
 
@@ -15,7 +15,7 @@ use common::{
     runtime_with, session, tick, write_approval,
 };
 
-/// Assert the outcome is a denial with the given code, and that it was traced exactly once.
+/// 断言结果是带有给定码的拒绝，且它被恰好追踪一次。
 fn assert_denied(outcome: &ToolOutcome, expected: DenyCode) -> String {
     match outcome {
         ToolOutcome::Denied { code, reason } => {
@@ -36,7 +36,7 @@ fn assert_denied(outcome: &ToolOutcome, expected: DenyCode) -> String {
     }
 }
 
-/// Assert one more `ToolDenied` event than before, and return its detail.
+/// 断言比之前多一个 `ToolDenied` 事件，并返回它的 detail。
 fn assert_one_more_denial(runtime: &agent_runtime::AgentRuntime, before: usize) -> String {
     let denials: Vec<_> = runtime
         .trace()
@@ -60,7 +60,7 @@ fn assert_one_more_denial(runtime: &agent_runtime::AgentRuntime, before: usize) 
     detail
 }
 
-/// Count the refusals recorded so far.
+/// 统计到目前为止记录的拒绝数。
 fn denials(runtime: &agent_runtime::AgentRuntime) -> usize {
     runtime
         .trace()
@@ -651,7 +651,7 @@ fn a_session_that_was_never_opened_refuses_calls_without_inventing_a_transcript(
 #[test]
 fn rule5_the_permission_surface_is_read_only() {
     // Rule 5: this slice ships no self-improvement, and the shape of `Acl`/`Budget` is what keeps
-    // a future one honest. There is no `&mut` accessor to widen either, so the only way to change
+    // 让未来的诚实。也没有 `&mut` 访问器可以放宽任何一边，所以改变
     // policy is to build a *new* value — which cannot be installed into a running runtime.
     let mut runtime = runtime_with(deny_all_acl(), 2, 1);
     let id = session("r5-a");
@@ -674,7 +674,7 @@ fn rule5_the_permission_surface_is_read_only() {
         "the limits are a template, not a running tally"
     );
 
-    // A tool sees only `ToolContext`; it holds no handle to the ACL, the budget or the trace.
+    // 工具只看到 `ToolContext`；它不持有 ACL、预算或追踪的句柄。
     let outcome = runtime.call_tool(&id, ToolRequest::new("echo", ECHO_INPUT), tick(1));
     assert_denied(&outcome, DenyCode::AclDenied);
     assert!(
@@ -724,10 +724,10 @@ fn a_budget_built_from_limits_starts_with_nothing_spent() {
     assert_eq!(budget.used_writes, 0);
     assert!(!budget.would_exceed(false));
     assert!(!budget.would_exceed(true));
-    // An empty budget is not "unlimited": the very first call, read-only or writing, is refused.
+    // 空预算不是“无限”：第一次调用，无论只读还是写入，都会被拒绝。
     assert!(Budget::new(0, 0).would_exceed(false));
     assert!(Budget::new(0, 0).would_exceed(true));
-    // A call allowance with no write allowance lets reads through and stops the first write.
+    // 有调用配额而没有写入配额，会让读取通过，并在第一次写入处停下。
     assert!(!Budget::new(1, 0).would_exceed(false));
     assert!(Budget::new(1, 0).would_exceed(true));
 }

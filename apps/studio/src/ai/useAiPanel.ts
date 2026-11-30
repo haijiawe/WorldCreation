@@ -1,26 +1,26 @@
 /**
- * Panel-local state for the AI sidecar (JOB-0005 §4.7).
+ * AI sidecar 的面板局部状态（JOB-0005 §4.7）。
  *
- * IMPORTANT: this hook is NOT a world-state store, and the AI panel is not a
- * world-write path. It holds exactly one decoded `AiStatus` plus the UI status of
- * the panel; the only mutation it can request is the frozen `set_ai_enabled`
- * boolean, and the authoritative answer to that is whatever the backend returns
- * (never the optimistic value).
+ * 重要：这个 hook 不是世界状态 store，AI 面板也不是
+ * 世界写入路径。它只持有恰好一个解码后的 `AiStatus`，外加
+ * 面板的 UI 状态；它能请求的唯一变更就是冻结的 `set_ai_enabled`
+ * 布尔值，而它的权威答案就是后端返回的结果
+ * （绝不是乐观值）。
  *
- * Five states, the same set as the world panels (`docs/07` §3):
+ * 五个状态，与世界面板一致（`docs/07` §3）：
  *
- *   loading       first `ai_status` pending
- *   empty         the status arrived and AI is switched OFF (enabled === false)
- *   ready         the status arrived and AI is on — even when the model is
- *                 unavailable, in which case the panel adds the explicit
+ *   loading      首个 `ai_status` 仍在等待
+ *   empty        状态已到，AI 处于关闭（enabled === false）
+ *   ready        状态已到且 AI 已开——即使模型处于
+ *                 不可用状态，此时面板再加上那条明确的
  *                 degradation banner ON TOP of ready (§4.7: "不是第六态")
- *   error         the status call failed with anything but BACKPRESSURE
- *   backpressure  the status call failed with BACKPRESSURE
+ *   error        状态调用失败，且错误不是 BACKPRESSURE
+ *   backpressure  状态调用以 BACKPRESSURE 失败
  *
- * The toggle is optimistic with rollback, and a failed toggle does NOT move the
- * panel into `error`: the last known status stays on screen (it is still true),
- * the button rolls back, and the failure code is shown inline. A failed switch
- * must never blank the panel or touch the other three panels.
+ * 开关采用带回滚的乐观更新，一次失败的切换不会把
+ * 面板推进 `error`：最后已知状态仍留在屏幕上（它仍然为真），
+ * 按钮回滚，失败码就地显示。一次失败的切换
+ * 绝不能刷白本面板，也不能碰其余三个面板。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -38,26 +38,26 @@ export type AiPanelState =
 export interface AiPanelController {
   readonly state: AiPanelState;
   /**
-   * The switch value the user just asked for, while `set_ai_enabled` is in
-   * flight. `null` means "no optimistic value"; the panel renders
-   * `pendingEnabled ?? ai.enabled` so a failed toggle can roll back by clearing
-   * it, without inventing a fake `mode` for the optimistic state.
+   * 用户在 `set_ai_enabled` 尚未返回时刚刚请求的开关值。
+   * `null` 表示“没有乐观值”；面板渲染
+   * `pendingEnabled ?? ai.enabled`，因此失败的切换可以通过清空它来
+   * 回滚，而不必为乐观状态编造一个假的 `mode`。
    */
   readonly pendingEnabled: boolean | null;
   readonly isToggling: boolean;
-  /** The failed switch, already explained; `null` when the last toggle worked. */
+  /** 失败的切换，已做过说明；上一次切换成功时为 `null`。 */
   readonly toggleFailure: AiFailure | null;
-  /** Re-read `ai_status` from scratch. */
+  /** * 从头重读 `ai_status`。 */
   readonly reload: () => void;
-  /** Flip the AI switch; no-op unless the panel is showing a loaded status. */
+  /** * 翻转 AI 开关；除非面板正显示已加载的状态，否则不做任何事。 */
   readonly toggle: () => void;
 }
 
 /**
- * Reads the sidecar status and owns the optimistic switch.
+ * 读取 sidecar 状态并持有乐观开关。
  *
- * `client` is part of the mount effect's identity: a new injected client (a test
- * swapping the stub) re-reads instead of keeping the previous status.
+ * `client` 是挂载 effect 身份的一部分：注入的新客户端（例如测试
+ * 换掉桩）会重新读取，而不是沿用先前的状态。
  */
 export function useAiPanel({ client }: { readonly client: AiStatusClient }): AiPanelController {
   const [state, setState] = useState<AiPanelState>({ status: 'loading' });
@@ -65,7 +65,7 @@ export function useAiPanel({ client }: { readonly client: AiStatusClient }): AiP
   const [pendingEnabled, setPendingEnabled] = useState<boolean | null>(null);
   const [isToggling, setIsToggling] = useState(false);
   const [toggleFailure, setToggleFailure] = useState<AiFailure | null>(null);
-  /** Monotonic token: a status response is applied only if it is still newest. */
+  /** 单调令牌：只有仍是最新的状态响应才会被应用。 */
   const statusTokenRef = useRef(0);
   const togglingRef = useRef(false);
 
@@ -104,7 +104,7 @@ export function useAiPanel({ client }: { readonly client: AiStatusClient }): AiP
   useEffect(() => {
     void run();
     return () => {
-      // Invalidate any in-flight read so an unmounted panel never commits.
+      // 作废任何在途读取，使已卸载的面板绝不提交。
       statusTokenRef.current += 1;
     };
   }, [run]);
@@ -131,12 +131,12 @@ export function useAiPanel({ client }: { readonly client: AiStatusClient }): AiP
     void (async () => {
       try {
         const ai = await client.setEnabled(next);
-        // The backend's answer is authoritative: it may reflect a provider that
-        // came back, a model that failed to load, or a switch that was clamped.
+        // 后端的答案是权威的：它可能反映一个恢复过来的
+        // 提供方、一个加载失败的模型，或一个被夹紧的开关。
         commit(classify(ai));
       } catch (error: unknown) {
-        // Rollback: dropping `pendingEnabled` restores the last known status,
-        // which is still the truth. The panel stays in ready/empty.
+        // 回滚：丢掉 `pendingEnabled` 即恢复最后已知状态，
+        // 它仍然是真相。面板留在 ready/empty。
         setToggleFailure(explainAiError(error));
       } finally {
         togglingRef.current = false;
@@ -149,7 +149,7 @@ export function useAiPanel({ client }: { readonly client: AiStatusClient }): AiP
   return { state, pendingEnabled, isToggling, toggleFailure, reload, toggle };
 }
 
-/** Pure: an enabled sidecar is ready; a disabled one is the empty state. */
+/** * 纯函数：已启用的 sidecar 为 ready；已禁用的为空状态。 */
 export function classify(ai: AiStatus): AiPanelState {
   return ai.enabled ? { status: 'ready', ai } : { status: 'empty', ai };
 }

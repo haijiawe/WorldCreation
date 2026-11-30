@@ -1,24 +1,24 @@
-//! Import of a `.wcexport/` directory into the local data directory (JOB-0013 §4.2).
+//! 把一个 `.wcexport/` 目录导入本地数据目录（JOB-0013 §4.2）。
 //!
-//! The order of operations *is* the security property:
+//! 操作顺序*本身*就是安全属性：
 //!
 //! 1. the artifact root must be a real directory (not a link);
-//! 2. `manifest.json` is read through the same path audit as any payload file, parsed
-//!    strictly, and fully validated — schema, kind, world id, snapshot description, every
-//!    `files[]` path, case-insensitive collisions, per-file and total size budgets, and the
-//!    `content_hash` binding;
-//! 3. only then is each listed path opened, in listed order, and streamed through SHA-256
-//!    against the declared digest and byte count. Nothing outside `files[]` is ever opened,
-//!    and the directory is never scanned;
-//! 4. the snapshot container is decoded and its header is cross-checked against
-//!    `manifest.snapshot` before the payload is trusted;
-//! 5. `world.json` is *compared*, never trusted: the snapshot wins and a disagreement is
-//!    reported as `json_mismatch = true`;
-//! 6. the world is installed through the ordinary save sink into a fresh world directory,
-//!    re-opened from disk, and the state that actually reloads is what the report describes.
+//! 2. `manifest.json` 与任何 payload 文件一样经由同一套路径审计读取，严格
+//!    解析，并做完整校验 —— schema、kind、世界 id、快照描述、每一个
+//!    `files[]` 路径、大小写不敏感的重名冲突、单文件与总大小的预算，以及
+//!    `content_hash` 绑定；
+//! 3. 只有到那时才按列出的顺序打开每个列出路径，让内容流经 SHA-256
+//!    与声明的摘要和字节数比对。`files[]` 之外的任何东西都从不打开，
+//!    目录也从不被扫描；
+//! 4. 快照容器被解码，其头部在 payload 被信任之前与
+//!    `manifest.snapshot` 交叉核对；
+//! 5. `world.json` 只被*比对*，从不被信任：快照胜出，不一致会
+//!    被报告为 `json_mismatch = true`；
+//! 6. 世界通过常规的 save sink 安装到一个全新的世界目录，
+//!    再从磁盘重新打开，报告所描述的是实际重新加载出来的状态。
 //!
-//! Steps 3–6 run against a world directory that is deleted again if anything fails, so a
-//! failed import never leaves a half-installed world behind.
+//! 步骤 3–6 针对一个世界目录运行，任何失败都会再次删除该目录，因此
+//! 失败的导入绝不会留下半安装的世界。
 
 use std::fs;
 use std::path::Path;
@@ -36,25 +36,25 @@ use super::paths;
 use super::report::ImportReport;
 use super::{audit_error, decode_snapshot, decode_world_state, manifest_error};
 
-/// Imports the artifact at `source` and installs it as a world under `data_dir`.
+/// 导入 `source` 处的产物，并将其作为世界安装到 `data_dir` 下。
 ///
 /// # Errors
 ///
-/// * [`ErrorCode::InvalidArgument`] for anything wrong with the artifact or the request: not
-///   a directory, an unreadable `manifest.json`, an unsupported manifest schema, a payload
-///   file that fails its digest or length check, a snapshot that disagrees with the manifest,
-///   a snapshot holding a different world than the manifest names, a path-safety violation
-///   (with `details.reason`), or an already-installed world id.
-/// * [`ErrorCode::SnapshotVersionUnsupported`] when the snapshot schema is newer than this
-///   build understands.
-/// * [`ErrorCode::SnapshotCorrupt`] when the container or its payload cannot be decoded.
-/// * [`ErrorCode::Internal`] for IO failures while writing into the data directory.
+/// * 产物或请求有任何问题时用 [`ErrorCode::InvalidArgument`]：不是
+///   目录、`manifest.json` 不可读、manifest schema 不受支持、某个 payload
+///   文件未通过摘要或长度校验、快照与 manifest 不一致、
+///   快照所持的世界与 manifest 所指不同、路径安全违规
+///   （附 `details.reason`），或世界 id 已安装。
+/// * [`ErrorCode::SnapshotVersionUnsupported`]：当快照 schema 比本
+///   构建所理解的更新时。
+/// * 当容器或其 payload 无法解码时用 [`ErrorCode::SnapshotCorrupt`]。
+/// * 写入数据目录期间的 IO 失败用 [`ErrorCode::Internal`]。
 pub fn import_world(
     data_dir: &Path,
     source: &Path,
     correlation_id: &str,
 ) -> Result<ImportReport, ApiError> {
-    // Counting seam: an attempt, for the same reason `export_world` counts attempts.
+    // 计数接缝：记录一次尝试，理由与 `export_world` 统计尝试次数相同。
     let outcome = import_world_inner(data_dir, source, correlation_id);
     crate::diagnostics::record_op(crate::diagnostics::DiagnosticsOp::WorldImport);
     if let Err(error) = &outcome {
@@ -63,7 +63,7 @@ pub fn import_world(
     outcome
 }
 
-/// The body of [`import_world`], without the counting seam.
+/// [`import_world`] 的主体，不含计数接缝。
 fn import_world_inner(
     data_dir: &Path,
     source: &Path,
@@ -100,7 +100,7 @@ fn import_world_inner(
     let document =
         Manifest::parse(&manifest_bytes).map_err(|error| manifest_error(error, correlation_id))?;
 
-    // Only listed paths are ever opened, and each is verified before its bytes are used.
+    // 只会打开列出的路径，且每个都在其字节被使用前校验。
     let mut total: u64 = 0;
     let mut snapshot_bytes: Option<Vec<u8>> = None;
     let mut world_json_bytes: Option<Vec<u8>> = None;
@@ -206,7 +206,7 @@ fn import_world_inner(
         ));
     }
 
-    // The snapshot wins; a stale or edited world.json is reported, never repaired silently.
+    // 快照胜出；过期或被改动的世界.json 会被报告，绝不静默修复。
     let json_mismatch = match &world_json_bytes {
         None => true,
         Some(bytes) => match serde_json::from_slice::<serde_json::Value>(bytes) {
@@ -244,7 +244,7 @@ fn import_world_inner(
         )
     })?;
 
-    // From here on, any failure removes the world directory again.
+    // 从这里开始，任何失败都会再次移除世界目录。
     let mut install = WorldInstall::arm(world_paths.root().to_path_buf());
 
     let mut sink =
@@ -272,7 +272,7 @@ fn import_world_inner(
         tick,
         revision,
         snapshot: reference,
-        // `0` asks the sink for the next generation of a fresh world (this is its first save).
+        // `0` 向 sink 请求一个新世界的下一个 generation（这是它的第一次保存）。
         generation: 0,
     })
     .map_err(|error| {
@@ -327,11 +327,11 @@ fn import_world_inner(
     })
 }
 
-/// Removes a world directory again unless the import completed.
+/// 除非导入已完成，否则再次移除世界目录。
 ///
-/// The guard is armed as soon as the directory is created, so every early return below it —
-/// including a panic-free error path — cleans up instead of leaving a world that the index
-/// cannot load.
+/// 守卫在目录一被创建时就武装起来，因此它下面的每个提前返回 ——
+/// 包括无 panic 的错误路径 —— 都会清理，而不是留下一个索引
+/// 无法加载的世界。
 pub(crate) struct WorldInstall {
     root: std::path::PathBuf,
     armed: bool,
@@ -343,7 +343,7 @@ impl WorldInstall {
         Self { root, armed: true }
     }
 
-    /// Keeps the directory (the import succeeded).
+    /// 保留该目录（导入成功）。
     pub(crate) fn disarm(&mut self) {
         self.armed = false;
     }

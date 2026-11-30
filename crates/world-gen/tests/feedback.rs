@@ -1,12 +1,12 @@
 //! L0..L6 couplings (`CrossLayerFeedback`), including the boundaries.
 //!
-//! The six couplings mirror `deriveCrossLayerFeedback` in the old engine
+//! 这六条耦合镜像旧引擎中的 `deriveCrossLayerFeedback`
 //! (`D:\NPC\packages\fate-core\src\world\virtual\VirtualWorldEngine.ts:98-141`). The old
-//! code was verified against these same six conditions; what changed is that each edge
-//! now carries a Q20 `trigger` value instead of only a human-readable string, and the
-//! edge list is ordered by [`FeedbackKind::ALL`] rather than by insertion accident.
+//! 代码已针对同样这六个条件验证过；变化在于每条边
+//! 现在携带 Q20 `trigger` 值，而不只是一段人类可读字符串，且
+//! 边列表按 [`FeedbackKind::ALL`] 排序，而不是按插入的偶然顺序。
 //!
-//! L2..L6 are placeholders that always fail, so these tests build the layer values by
+//! L2..L6 是永远失败的占位，因此这些测试通过
 //! hand — the point is the coupling logic, not the (not yet existing) generators.
 
 mod common;
@@ -63,7 +63,7 @@ fn industrial(population: u64, steam: bool) -> Civilization {
     }
 }
 
-/// A world where nothing couples to anything.
+/// 一个什么都不与任何东西耦合的世界。
 fn quiet() -> (MetaPhysics, Geology, Climate, Biosphere, Civilization) {
     (
         MetaPhysics::default(),
@@ -118,7 +118,7 @@ fn all_six_couplings_fire_in_the_frozen_order() {
     assert_eq!(feedback.len(), 6);
     assert!(feedback.narrative_highlights.is_empty());
 
-    // Each edge reports the value that triggered it, so later layers can read it back.
+    // 每条边都报告触发它的值，因此后续层可以回读它。
     let trigger = |kind: FeedbackKind| {
         feedback
             .edges
@@ -150,7 +150,7 @@ fn all_six_couplings_fire_in_the_frozen_order() {
         "both industrial edges carry the same population trigger"
     );
 
-    // Endpoints are declared by the kind itself.
+    // 端点由 kind 自身声明。
     assert_eq!(
         FeedbackKind::PhysicsToBiology.from_layer(),
         world_gen::types::Layer::MetaPhysics
@@ -206,13 +206,13 @@ fn rainforest_needs_both_the_zone_and_the_rain() {
     let (mut meta, geology, _, biosphere, civilization) = quiet();
     meta.matter.has_magic_essence = false;
 
-    // Right rainfall, wrong zone.
+    // 降雨对，地带错。
     let wrong_zone = mono(ClimateKind::Oceanic, 2500);
     let feedback =
         derive_cross_layer_feedback(&meta, &geology, &wrong_zone, &biosphere, &civilization);
     assert!(!feedback.contains(FeedbackKind::ClimateToBiology));
 
-    // Right zone, rainfall exactly at the 2000 mm boundary.
+    // 地带对，降雨恰好落在 2000 mm 边界上。
     let at_boundary = mono(ClimateKind::TropicalRainforest, 2000);
     let feedback =
         derive_cross_layer_feedback(&meta, &geology, &at_boundary, &biosphere, &civilization);
@@ -246,7 +246,7 @@ fn a_sapient_without_fire_or_hands_does_not_found_a_civilisation() {
         derive_cross_layer_feedback(&meta, &geology, &climate, &hands_only, &civilization);
     assert!(feedback.contains(FeedbackKind::BiologyToCivilization));
 
-    // No sapient species at all: nothing to found a civilisation.
+    // 完全没有智慧物种：没有东西可以用来建立文明。
     let lifeless = Biosphere::default();
     let feedback = derive_cross_layer_feedback(&meta, &geology, &climate, &lifeless, &civilization);
     assert!(!feedback.contains(FeedbackKind::BiologyToCivilization));
@@ -257,7 +257,7 @@ fn industrialisation_needs_population_and_steam() {
     let (mut meta, geology, climate, biosphere, _) = quiet();
     meta.matter.has_magic_essence = false;
 
-    // Population below the threshold.
+    // 人口低于阈值。
     let small = industrial(999_999, true);
     let feedback = derive_cross_layer_feedback(&meta, &geology, &climate, &biosphere, &small);
     assert!(!feedback.contains(FeedbackKind::CivilizationToClimate));
@@ -270,20 +270,20 @@ fn industrialisation_needs_population_and_steam() {
         "exactly 1,000,000 does not fire"
     );
 
-    // Large enough but no steam power.
+    // 足够大但没有蒸汽动力。
     let pre_industrial = industrial(2_000_000, false);
     let feedback =
         derive_cross_layer_feedback(&meta, &geology, &climate, &biosphere, &pre_industrial);
     assert!(!feedback.contains(FeedbackKind::CivilizationToClimate));
     assert!(!feedback.contains(FeedbackKind::CivilizationToGeology));
 
-    // No society at all.
+    // 完全没有社会。
     let empty = Civilization::default();
     let feedback = derive_cross_layer_feedback(&meta, &geology, &climate, &biosphere, &empty);
     assert!(!feedback.contains(FeedbackKind::CivilizationToClimate));
     assert_eq!(empty.population(), 0);
 
-    // Both conditions met: both edges appear together.
+    // 两个条件都满足：两条边同时出现。
     let big = industrial(2_000_001, true);
     let feedback = derive_cross_layer_feedback(&meta, &geology, &climate, &biosphere, &big);
     assert!(feedback.contains(FeedbackKind::CivilizationToClimate));
@@ -321,12 +321,12 @@ fn feedback_is_deterministic_and_repeatable() {
 #[test]
 fn backfill_uses_the_species_table_not_the_civilisation() {
     // The old bug (`VirtualWorldEngine.ts:288-293`): `lifeExists` was set from a
-    // separate flag instead of the species table. Guard the fixed direction here.
+    // 用一个单独的标志而不是物种表。在此处守住固定方向。
     let resolved = common::recipe(world_gen::config::Archetype::RealisticEarth, 7);
     let meta = MetaPhysics::build(&resolved).expect("L0 never fails");
     let mut celestial = CelestialSystem::build(&resolved, &meta).expect("L1 never fails");
 
-    // A civilisation with a population but an empty species table is not life.
+    // 有文明、有人口但物种表为空的不是生命。
     let mut celestial_with_people = celestial.clone();
     backfill_life_exists(&mut celestial_with_people, &Biosphere::default())
         .expect("primary planet");
@@ -338,7 +338,7 @@ fn backfill_uses_the_species_table_not_the_civilisation() {
         "civilisation data alone must not imply life"
     );
 
-    // Species without a civilisation is life.
+    // 有物种但没有文明的是生命。
     backfill_life_exists(
         &mut celestial,
         &Biosphere {

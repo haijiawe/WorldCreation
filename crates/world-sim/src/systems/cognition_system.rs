@@ -1,50 +1,50 @@
-//! The system that lets a being act without a model.
+//! 让 being 在没有模型时也能行动的系统。
 //!
-//! [`CognitionSystem`] runs in [`Stage::DecideLocal`], right after
-//! [`crate::systems::movement_system`], and writes an intent for every living being that does
-//! not already have one *for this tick*. It is the reason a world keeps moving when
-//! `world-ai` is offline, rate-limited or simply not configured for the run.
+//! [`CognitionSystem`] 运行在 [`Stage::DecideLocal`]，紧接
+//! [`crate::systems::movement_system`] 之后，并为每个尚未为*本 tick*
+//! 持有 intent 的活着的 being 写入 intent。这就是 `world-ai` 离线、被限流或
+//! 根本没有为本次运行配置时世界仍在前进的原因。
 //!
-//! # The one rule that matters
+//! # 唯一要紧的规则
 //!
 //! ```text
 //! if society.intents_decided_at[being] == Some(current_tick) { skip }
 //! ```
 //!
-//! [`crate::state::Society::intents_decided_at`] is written by
-//! [`crate::change::Mutation::SetBeingIntent`] whichever channel landed it, so this single
-//! comparison covers both failure modes the batch exists to prevent:
+//! [`crate::state::Society::intents_decided_at`] 由
+//! [`crate::change::Mutation::SetBeingIntent`] 写入，无论哪个通道落地它，所以这一处
+//! 比较覆盖了本批次要防止的两种失效模式：
 //!
-//! * **A model proposal earlier in the same tick.** [`crate::proposal::SYSTEM_PROPOSAL_INTAKE`]
-//!   lands an intent and stamps the tick; cognition then skips that being, so the model's
-//!   choice survives the tick it was made for. Deciding unconditionally would overwrite it.
-//! * **An intent left over from an earlier tick.** The stamp says `N - 1`, not `N`, so
-//!   cognition decides again and the stale intent is replaced. Skipping whenever an intent
-//!   merely *exists* would leave the being frozen on its first decision forever, because the
-//!   map is never cleared.
+//! * **同一 tick 中更早的模型 proposal。** [`crate::proposal::SYSTEM_PROPOSAL_INTAKE`]
+//!   落地一个 intent 并盖上 tick 戳；cognition 随即跳过该 being，使模型的选择
+//!   在它被作出那个 tick 存活下来。无条件决策会覆盖它。
+//! * **更早 tick 遗留的 intent。** 戳记说的是 `N - 1` 而不是 `N`，所以
+//!   cognition 再次决策，过期的 intent 被替换。仅因 intent *存在*
+//!   就跳过，会让 being 永远冻结在它的第一次决策上，因为
+//!   这张 map 从不清理。
 //!
-//! # What one visit writes
+//! # 一次访问写什么
 //!
-//! Per being, at most four mutations, each with its own reason:
+//! 每个 being 至多四个 mutation，各有自己的理由：
 //!
-//! * [`crate::change::Mutation::SetBeingIntent`] — the decision itself, from
+//! * [`crate::change::Mutation::SetBeingIntent`] —— 决策本身，来自
 //!   [`crate::cognition::decide_intent`];
-//! * [`crate::change::Mutation::SetMindGoal`] — only when the derived goal differs from the
-//!   stored one, from [`crate::cognition::derive_goal`]. Goals are coarser than intents; they
-//!   make [`crate::cognition::Goal::Belong`] reachable without an author, which is what turns
-//!   a crowd into a society;
-//! * [`crate::change::Mutation::PushMemory`] — at most one recollection per being per tick,
-//!   from [`crate::cognition::observe_memory`];
-//! * no mood write: the applier refreshes [`crate::cognition::Mind::mood`] whenever a mind
-//!   write lands (see [`crate::cognition`] for why mood has no mutation of its own).
+//! * [`crate::change::Mutation::SetMindGoal`] —— 仅当派生目标与
+//!   已存目标不同时，来自 [`crate::cognition::derive_goal`]。目标比 intent 粗；
+//!   它们使 [`crate::cognition::Goal::Belong`] 无需作者即可到达，这正是把
+//!   一群人变成社会的东西；
+//! * [`crate::change::Mutation::PushMemory`] —— 每个 being 每 tick 至多一条回忆，
+//!   来自 [`crate::cognition::observe_memory`]；
+//! * 不写 mood：每当心智写入落地，applier 就刷新 [`crate::cognition::Mind::mood`]
+//!   （mood 为何没有自己的 mutation，见 [`crate::cognition`]）。
 //!
-//! # Why it is serial
+//! # 为什么它是串行的
 //!
-//! `parallel_safe: false`. It reads four lenses and writes two of them, and it deliberately
-//! conflicts with [`crate::systems::movement_system`] on [`StateLens::Society`] in the same
-//! stage: movement reads the intent cognition may write, and pretending otherwise would hide
-//! a real serial dependency behind a declaration. [`crate::registry::SystemRegistry`] rejects
-//! that pair if either side claims to be parallel safe, which is exactly the guard wanted.
+//! `parallel_safe: false`。它读四个 lens、写其中两个，并刻意
+//! 在同一阶段的 [`StateLens::Society`] 上与 [`crate::systems::movement_system`]
+//! 冲突：movement 读取 cognition 可能写入的 intent，假装不是就会把一个
+//! 真实的串行依赖藏到声明背后。只要任一方声称并行安全，
+//! [`crate::registry::SystemRegistry`] 就拒绝该对，这正是想要的那道守卫。
 
 use world_domain::{Stage, StateLens, SystemId, SystemMetaDescriptor, Tick};
 
@@ -56,13 +56,13 @@ use crate::error::SystemError;
 use crate::system::System;
 use crate::system::SystemContext;
 
-/// The id of this system: `15`.
+/// 本 system 的 id：`15`。
 ///
-/// It lives in [`crate::cognition::SYSTEM_COGNITION`] because [`crate::applier`] needs the
-/// number to authorise `SetBeingIntent` without depending on the system type.
+/// 它住在 [`crate::cognition::SYSTEM_COGNITION`]，因为 [`crate::applier`] 需要这个
+/// 数字来授权 `SetBeingIntent`，而不必依赖 system 类型。
 pub const SYSTEM_ID: SystemId = SYSTEM_COGNITION;
 
-/// Declares what this system reads, writes and how often it runs.
+/// 声明本 system 读什么、写什么，以及多久运行一次。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::DecideLocal,
@@ -78,12 +78,12 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// Decides an intent for every being the model did not speak for this tick.
+/// 为模型本 tick 没有代言的每个 being 决定一个 intent。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CognitionSystem;
 
 impl CognitionSystem {
-    /// Creates the system. It holds no state; the world state carries everything.
+    /// 创建该 system。它不持有状态；一切都在世界状态里。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -95,27 +95,27 @@ impl System for CognitionSystem {
         &META
     }
 
-    /// Decides for `cx.state`, appending the mutations to `out`.
+    /// 为 `cx.state` 决策，把 mutation 追加到 `out`。
     ///
     /// # Errors
     ///
-    /// Never, today: every decision is total and every write it proposes is a value the
-    /// applier accepts. The signature stays fallible because [`System`] requires it and
-    /// because a future rule (a resource cap, a cooldown) may need to refuse.
+    /// 目前永不失败：每个决策都是全函数，它提出的每次写入都是
+    /// applier 接受的值。签名保持可失败，因为 [`System`] 要求如此，也
+    /// 因为未来的规则（资源上限、冷却）可能拒绝。
     fn run(&self, cx: &SystemContext<'_>, out: &mut ChangeSet) -> Result<(), SystemError> {
-        // `cx.tick` and `state.meta.tick` are equal by construction — the applier refuses a
-        // change set whose tick disagrees with the state. Reading the context's tick keeps
-        // the "this tick" comparison explicit rather than implying the state is the clock.
+        // `cx.tick` 与 `state.meta.tick` 按构造相等 —— applier 拒绝 tick 与状态
+        // 不一致的 change set。读上下文的 tick 让"本 tick"的比较保持
+        // 显式，而不是暗示状态就是时钟。
         let tick = cx.tick;
-        // `alive_count_at`/`neighbours_alive` are O(beings) scans, so asking them once per
-        // being made this system O(beings x beings) per tick. The counts cannot change while
-        // `run` is on the stack — the applier lands the change set after it returns — so one
-        // index serves the whole loop and every decision is unchanged bit for bit.
+        // `alive_count_at`/`neighbours_alive` 是 O(beings) 扫描，所以每个 being 问一次
+        // 会让本 system 每 tick 变成 O(beings x beings)。`run` 在栈上时这些计数
+        // 不可能变 —— applier 在它返回之后才落地 change set —— 所以一个
+        // 索引服务整个循环，每个决策都逐位不变。
         let crowd = Crowd::of(cx.state);
         for record in cx.state.society.beings.values() {
-            // A dead being does not act, and stamping an intent on it would make the
-            // alive/dead distinction invisible in the intent map. Its mind is left alone:
-            // memories are not deleted when its owner dies.
+            // 死去的 being 不行动，给它盖上 intent 会
+            // 让活着/死去的区分在 intent map 中不可见。它的心智不被触碰：
+            // 其所有者死去时记忆不会被删除。
             if !record.alive {
                 continue;
             }
@@ -154,10 +154,10 @@ impl System for CognitionSystem {
     }
 }
 
-/// The tick a being's intent was decided on, for diagnostics and tests.
+/// 一个 being 的 intent 被决定的 tick，用于诊断和测试。
 ///
-/// Lives here rather than on the state so readers do not have to remember which map holds the
-/// stamp; it is a plain projection of [`crate::state::Society::intents_decided_at`].
+/// 在这里而不是在状态上，读者就不必记住哪个 map 持有该戳记；
+/// 它只是 [`crate::state::Society::intents_decided_at`] 的普通投影。
 #[must_use]
 pub fn decided_at(state: &crate::state::WorldState, being: world_domain::EntityId) -> Option<Tick> {
     state.society.intent_decided_at(being)
@@ -249,9 +249,9 @@ mod tests {
     #[test]
     fn a_stale_intent_is_replaced() {
         let mut state = state();
-        // A tick strictly greater than zero, so "stamped on the previous tick" is
-        // distinguishable from "stamped this tick": at tick 0 `saturating_sub(1)` is still 0
-        // and the two cases would coincide.
+        // 严格大于零的 tick，使"在上一 tick 盖章"可与"本 tick 盖章"
+        // 区分：在 tick 0 时 `saturating_sub(1)` 仍是 0，
+        // 两种情况便会重合。
         state.meta.tick = Tick::new(5);
         state.society.intents.insert(being(1), BeingIntent::Idle);
         state

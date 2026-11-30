@@ -1,0 +1,2 @@
+{"accepted":true,"code":"ACCEPTED","command_id":"r63-e2e-1","command_kind":"order_being","commands_applied":"0","commands_rejected":"0","detail":"","kind":"command","revision":"1","tick":"1"}
+{"command_id":"r63-e2e-1","from_tick":"1","generation":"3","kind":"command_summary","revision":"2","state_hash":"f43644c677e61805755504ca2bc1e154ee776dd29116ee531d1b426a8df6bf5d","ticks_applied":1,"to_tick":"2"}

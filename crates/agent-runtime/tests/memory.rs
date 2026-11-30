@@ -1,8 +1,8 @@
 //! Batch-2 acceptance tests for `agent-runtime::memory` (contract `JOB-0011` §8.5 proofs 5-7).
 //!
-//! The memory is a bounded log with a content digest: bounded so a long session cannot grow it
-//! without limit, digests so a planner can be handed "what the agent remembers" as one stable
-//! value. There is no clock here — every record carries the `Tick` it was told.
+//! 记忆是一个有容量上限的日志，带内容摘要：有上限，所以长会话不能无限制地
+//! 增长它；带摘要，所以规划器可以把“agent 记得什么”当作一个稳定的
+//! 值拿到手。这里没有时钟——每条记录都携带被告知的 `Tick`。
 
 mod common;
 
@@ -12,14 +12,14 @@ fn hex(digest: [u8; 32]) -> String {
     use std::fmt::Write as _;
     let mut out = String::with_capacity(64);
     for byte in digest {
-        // Writing to a String cannot fail.
+        // 写入 String 不会失败。
         let _ = write!(out, "{byte:02x}");
     }
     out
 }
 
-/// The digest of an empty store is the hash of zero bytes — distinguishable from "a record that
-/// happens to be blank". BLAKE3's digest of the empty input is a published constant.
+/// 空 store 的摘要是零字节的哈希——与“一条恰好为空的记录”
+/// 可以区分开。BLAKE3 对空输入的摘要是已发布的常数。
 #[test]
 fn an_empty_store_has_the_empty_digest_and_no_records() {
     let store = MemoryStore::new();
@@ -36,8 +36,8 @@ fn an_empty_store_has_the_empty_digest_and_no_records() {
     assert_eq!(MemoryStore::new().digest(), store.digest());
 }
 
-/// Proof 5: pushing more than the capacity evicts the oldest records, never the newest, and the
-/// sequence numbers keep counting without gaps or reuse.
+/// 证明 5：压入超过容量的记录会淘汰最旧的、而不是最新的，而
+/// 序号继续计数，没有空缺也没有重用。
 #[test]
 fn the_oldest_records_are_evicted_at_capacity() {
     let mut store = MemoryStore::new();
@@ -80,7 +80,7 @@ fn the_oldest_records_are_evicted_at_capacity() {
     assert!(!sequences.contains(&10), "record 10 must have been evicted");
     assert!(sequences.contains(&11), "record 11 is the new oldest");
 
-    // Newest first, and the newest one is the last thing pushed.
+    // 最新在前，而最新的那条是最后压入的。
     assert_eq!(store.recent(None, 1)[0].sequence, total as u64);
     assert_eq!(
         store.recent(None, 1)[0].tick,
@@ -88,7 +88,7 @@ fn the_oldest_records_are_evicted_at_capacity() {
     );
 }
 
-/// `push` returns exactly what it stored, including a truncated body.
+/// `push` 返回的正是它存储的东西，包括被截断的正文。
 #[test]
 fn push_returns_the_stored_record() {
     let mut store = MemoryStore::new();
@@ -114,7 +114,7 @@ fn push_returns_the_stored_record() {
     );
 }
 
-/// Proof 6, ASCII half: over-long text is cut to the byte limit, exactly.
+/// 证明 6，ASCII 一半：过长的文本被精确切到字节上限。
 #[test]
 fn ascii_text_is_truncated_to_the_byte_limit() {
     let mut store = MemoryStore::new();
@@ -127,8 +127,8 @@ fn ascii_text_is_truncated_to_the_byte_limit() {
     assert_eq!(returned.text, "a".repeat(MEMORY_TEXT_MAX_BYTES));
 }
 
-/// Proof 6, multi-byte half: a cut that would split a character walks back to the previous
-/// boundary. 200 CJK characters are 600 bytes; a naive 512-byte slice would end inside a
+/// 证明 6，多字节一半：会切开字符的截断会回退到前一个
+/// 边界。200 个 CJK 字符是 600 字节；朴素的 512 字节切片会结束在一个
 /// character, so the correct answer is 510 bytes / 170 characters.
 #[test]
 fn multi_byte_text_is_truncated_on_a_character_boundary() {
@@ -144,7 +144,7 @@ fn multi_byte_text_is_truncated_on_a_character_boundary() {
 
     let returned = store.push(common::tick(2), MemoryKind::Observation, &original);
 
-    // Printed evidence for the acceptance report: run with `--nocapture` to see it.
+    // 为验收报告打印的证据：用 `--nocapture` 运行即可看到。
     println!(
         "CJK truncation: original {} bytes / {} chars -> stored {} bytes / {} chars",
         original.len(),
@@ -176,8 +176,8 @@ fn multi_byte_text_is_truncated_on_a_character_boundary() {
     );
 }
 
-/// Proof 6, mixed half: an ASCII prefix plus one wide character. A naive slice at the limit would
-/// split the wide character; the walk-back leaves the prefix untouched.
+/// 证明 6，混合一半：一个 ASCII 前缀加一个宽字符。在上限处的朴素切片会
+/// 切开宽字符；回退让前缀保持不动。
 #[test]
 fn a_truncation_that_would_split_a_trailing_wide_character_walks_back() {
     let mut store = MemoryStore::new();
@@ -194,7 +194,7 @@ fn a_truncation_that_would_split_a_trailing_wide_character_walks_back() {
     );
 }
 
-/// Exactly at the limit is kept whole; one byte over is cut. The boundary is inclusive.
+/// 恰好在上限处保持完整；超出哪怕一个字节就被切。边界是包含的。
 #[test]
 fn text_at_the_limit_is_kept_whole() {
     let mut store = MemoryStore::new();
@@ -208,8 +208,8 @@ fn text_at_the_limit_is_kept_whole() {
     assert_eq!(cut.text, "c".repeat(MEMORY_TEXT_MAX_BYTES));
 }
 
-/// Proof 7: the digest is stable across identical stores and changes when text, kind or tick
-/// changes. Each of the three changes is asserted separately.
+/// 证明 7：摘要跨相同的 store 稳定，并在 text、kind 或 tick
+/// 改变时改变。三种改变各自被单独断言。
 #[test]
 fn the_digest_is_stable_and_covers_text_kind_and_tick() {
     let mut first = MemoryStore::new();
@@ -244,7 +244,7 @@ fn the_digest_is_stable_and_covers_text_kind_and_tick() {
     );
     assert_eq!(digest, second.digest(), "equal stores digest equally");
 
-    // 1. Changing a text changes the digest.
+    // 1. 改变 text 会改变摘要。
     let mut text_changed = MemoryStore::new();
     text_changed.push(
         common::tick(10),
@@ -292,7 +292,7 @@ fn the_digest_is_stable_and_covers_text_kind_and_tick() {
     assert_ne!(before, evicted.digest(), "eviction must change the digest");
 }
 
-/// Record order and filtering: newest first, filtered by kind when asked, and `limit` is honest.
+/// 记录顺序与过滤：最新在前，被要求时按 kind 过滤，而 `limit` 是诚实的。
 #[test]
 fn recent_is_newest_first_and_filters_by_kind() {
     let mut store = MemoryStore::new();
@@ -328,7 +328,7 @@ fn recent_is_newest_first_and_filters_by_kind() {
     assert!(store.recent(Some(MemoryKind::Advice), 10).is_empty());
 }
 
-/// The five kinds are distinct bytes, so the digest cannot confuse them, and `as_str` is stable.
+/// 五种 kind 是不同的字节，所以摘要不会把它们混淆，而 `as_str` 稳定。
 #[test]
 fn kinds_have_distinct_codes_and_names() {
     let kinds = MemoryKind::ALL;

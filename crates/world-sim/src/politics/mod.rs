@@ -1,59 +1,65 @@
-//! The political layer: bureaucracy, diplomacy and the dynasty cycle (CAP-065/066/067).
+//! 政治层：官僚制、外交与王朝循环（CAP-065/066/067）。
 //!
-//! This module is the fact layer behind three systems in [`crate::systems`]:
+//! 本模块是 [`crate::systems`] 中三个系统背后的事实层：
 //!
-//! * [`bureaucracy`] — offices, the examination, annual reviews, embezzlement and party strife
+//! * [`bureaucracy`]——官职、科举、年度考绩、贪墨与党派之争
 //!   ([`crate::systems::bureaucracy_system`], id 28);
-//! * [`diplomacy`] — envoys, marriage alliances and treaties between factions
+//! * [`diplomacy`]——使节、联姻盟约与阵营之间的条约
 //!   ([`crate::systems::diplomacy_system`], id 29);
-//! * [`dynasty`] — the four-phase cycle, the mandate of heaven, civil war and the change of
-//!   dynasty ([`crate::systems::dynasty_system`], id 30).
+//! * [`dynasty`]——四阶段循环、天命、内战与
+//!   改朝换代（[`crate::systems::dynasty_system`]，id 30）。
 //!
-//! # Why facts, not fields
+//! # 为何用事实而非字段
 //!
-//! [`crate::state::Polity`] carries a schema version and a treasury, and nothing else. A being has
-//! no rank, no office and no party; a faction has no power score and there is no relation table.
-//! Adding any of those is a `WorldState` layout change, which moves
-//! [`world_domain::SchemaVersion`] and forces every snapshot, kernel vector and world golden to
-//! be regenerated.
+//! 直到 R50，[`crate::state::Polity`] 只带一个 schema 版本与一个国库，别无其他。being 没有
+//! 品级、没有官职、没有党派；阵营没有实力分数，也没有关系表。
 //!
-//! So the political layer follows the same discipline as the social layer (JOB-0032, JOB-0036):
-//! **a status is a record in the event log, and every question about it is a fold over that
-//! log.** The old TypeScript engines kept `officials`, `relations`, `power` and `mandateScore` as
-//! mutable maps; here those become queries, and the fold has two properties the tests lean on —
-//! a replay reaches the same answer, and an illegal transition cannot be smuggled in by a
+//! R51 给 [`crate::state::Polity`] 加了四个**政权自己的**标量——合法性、税收遵从、
+//! 动荡度与上一世界日税入——并把它们做成一条真正的闭环：饥饿压低合法性
+//! （[`legitimacy::next_legitimacy_bp`]），合法性派生遵从率，遵从率乘进每一次抽税
+//! （[`crate::systems::consumption_system`]），合法性跌破 2,000 时记一条危机事实
+//! （[`crate::systems::polity_system`]，id 54）。官职、党派、使节、天命仍然只是事实，
+//! 因为给它们加字段会改变 `WorldState` 布局，而这一次的四个标量只让
+//! [`world_domain::SchemaVersion`] 从 36 走到 37，不为它们各开一张表。
+//!
+//! 政治层其余部分继续遵循与社会层相同的纪律（JOB-0032、JOB-0036）：
+//! **地位是事件日志中的一条记录，关于它的一切问题都是对该日志的一次
+//! fold。** 旧的 TypeScript 引擎把 `officials`、`relations`、`power` 与 `mandateScore` 当作
+//! 可变映射；这里它们变成查询，而这个 fold 有两个测试所依赖的性质——
+//! 回放到达同一个答案，且非法转移无法被偷偷
 //! restart.
 //!
-//! # What this layer inherits, and what it loses
+//! # 本层继承了什么，又失去了什么
 //!
-//! The old engines described a court: nine grades, an examination every third year, an annual
-//! review, embezzlement that drained the treasury, party strife inside a faction, envoys between
-//! factions, marriage alliances, a four-phase dynastic cycle with a mandate score, civil war and
-//! a change of dynasty. Most of it survives as a derivation from what the state actually
+//! 旧引擎描述了一座宫廷：九品、每三年一次科举、每年一次
+//! 考绩、侵蚀国库的贪墨、阵营内部的党争、阵营间的
+//! 使节、联姻盟约、带天命分数的四阶段王朝循环、内战与
+//! 改朝换代。其中大部分以对状态实际携带之物推导的形式存活下来
 //! measures:
 //!
-//! * **literacy has no field**, so candidacy is derived from vigour
+//! * **识字没有字段**，因此资格由精力推导而来
 //!   ([`crate::life::EDUCATION_MIN_ENERGY_BP`], reused as a scholarship proxy);
-//! * **power has no field**, so a faction's standing is its derived member strength
+//! * **实力没有字段**，因此阵营的实力地位是其推导出的成员力量
 //!   ([`power_score`]);
-//! * **relations have no table**, so they are a fold over envoy results with a documented drift
+//! * **关系没有表**，因此它们是对使节结果的一次 fold，并带有已记录在案的漂移
 //!   toward neutral ([`diplomacy::NEUTRAL_DRIFT_PER_SEASON`]);
-//! * **the mandate has no field**, so it is the latest [`dynasty::Mandate`] fact, grown by the
-//!   yearly rule and spent by a lavish court.
+//! * **天命没有字段**，因此它就是最新的 [`dynasty::Mandate`] 事实，由年度规则增长、
+//!   被奢靡的宫廷消耗。
 //!
-//! Each substitution is documented in the module that owns it; each one is a semantic downgrade
-//! relative to the old engine, and none of them is silent.
+//! 每种替代都在拥有它的模块中记录在案；每一种相对旧引擎都是语义上的降级，
+//! 而没有一种是静默的。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no [`std::collections::HashMap`]. Beings, factions and regions are visited
-//! in [`std::collections::BTreeMap`] order, every loop is capped by a `MAX_*` constant, and the
-//! only randomness is the owning system's `world_rng` stream keyed by the entity the decision is
+//! 没有时钟、没有浮点、没有 [`std::collections::HashMap`]。being、阵营与区域都按
+//! [`std::collections::BTreeMap`] 顺序遍历，每个循环都由 `MAX_*` 常量封顶，
+//! 唯一的随机性来自所属系统的 `world_rng` 流，以做出决定所针对的实体为键。
 //! about.
 
 pub mod bureaucracy;
 pub mod diplomacy;
 pub mod dynasty;
+pub mod legitimacy;
 
 pub use bureaucracy::{
     Appointment, BureaucracyLedger, Corruption, Dismissal, Exam, Factionalism, OfficePath, Removal,
@@ -70,58 +76,58 @@ use world_domain::{EntityId, EntityKind, EventEnvelope};
 
 use crate::state::WorldState;
 
-/// One full basis-point scale, for rolls compared against a `*_BP` constant.
+/// 一个完整的 basis point 标尺，用于与 `*_BP` 常量比较的掷骰。
 pub(crate) const BP_SCALE: u32 = 10_000;
 
-/// How many local years of flow facts a ledger reads.
+/// 账本读取多少本地年的流动事实。
 ///
-/// Permanent facts — an office that has not been vacated, a treaty, a dynasty turn — are read for
-/// the whole log. Flow facts are capped so the fold stays bounded on a long world.
+/// 永久事实——一个尚未空出的官职、一项条约、一次王朝轮转——读取
+/// 整份日志。流动事实设有上限，使 fold 在长期运行的世界上仍保持有界。
 pub const LEDGER_WINDOW_YEARS: u64 = 12;
 
-/// The lowest office grade; grade one is the highest office.
+/// 最低的官职品级；一品是最高官职。
 pub const GRADE_MIN: u8 = 1;
 
-/// The highest office grade.
+/// 最高的官职品级。
 pub const GRADE_MAX: u8 = 9;
 
-/// The grade an examination seats: a clerk, not a minister.
+/// 科举所授予的品级：一名书吏，而非大臣。
 pub const EXAM_ENTRY_GRADE: u8 = GRADE_MAX;
 
-/// Read one 8-byte little-endian word out of a payload.
+/// 从 payload 中读取一个 8 字节小端字。
 pub(crate) fn word(payload: &[u8], offset: usize) -> [u8; 8] {
     let mut out = [0u8; 8];
     out.copy_from_slice(&payload[offset..offset + 8]);
     out
 }
 
-/// Read one 4-byte little-endian word out of a payload.
+/// 从 payload 中读取一个 4 字节小端字。
 pub(crate) fn word4(payload: &[u8], offset: usize) -> [u8; 4] {
     let mut out = [0u8; 4];
     out.copy_from_slice(&payload[offset..offset + 4]);
     out
 }
 
-/// Read one 2-byte little-endian half-word out of a payload.
+/// 从 payload 中读取一个 2 字节小端半字。
 pub(crate) fn half(payload: &[u8], offset: usize) -> [u8; 2] {
     let mut out = [0u8; 2];
     out.copy_from_slice(&payload[offset..offset + 2]);
     out
 }
 
-/// Read one 16-byte identifier block out of a payload.
+/// 从 payload 中读取一个 16 字节的标识符块。
 pub(crate) fn block(payload: &[u8], offset: usize) -> [u8; 16] {
     let mut out = [0u8; 16];
     out.copy_from_slice(&payload[offset..offset + 16]);
     out
 }
 
-/// Decode an entity identifier from a 16-byte block, or `None` when it is not a legal id.
+/// 从 16 字节块解码实体标识符；不是合法 id 时返回 `None`。
 pub(crate) fn id_at(payload: &[u8], offset: usize) -> Option<EntityId> {
     EntityId::from_raw(u128::from_le_bytes(block(payload, offset))).ok()
 }
 
-/// Decode a faction identifier from a 16-byte block, or `None` when it is not a faction.
+/// 从 16 字节块解码阵营标识符；不是阵营时返回 `None`。
 pub(crate) fn faction_at(payload: &[u8], offset: usize) -> Option<EntityId> {
     let id = id_at(payload, offset)?;
     if id.kind() != EntityKind::Faction {
@@ -130,39 +136,39 @@ pub(crate) fn faction_at(payload: &[u8], offset: usize) -> Option<EntityId> {
     Some(id)
 }
 
-/// Whether `event` carries `kind` and exactly `len` payload bytes.
+/// `event` 是否携带 `kind` 且 payload 恰好 `len` 字节。
 pub(crate) fn event_matches(event: &EventEnvelope, kind: &str, len: usize) -> bool {
     event.kind().as_str() == kind && event.payload().as_bytes().len() == len
 }
 
-/// The entity a world-wide political fact is filed under: the lowest region.
+/// 世界级政治事实所归档的实体：最低的区域。
 ///
-/// Every aggregate here — a dynasty turn, an envoy between two factions, the mandate — is about
-/// the world rather than about one site, and an event subject must name an entity that exists in
-/// the state. The lowest region is the same anchor the religion and information layers use, so a
-/// reader looking at one region's history sees the world's politics too.
+/// 这里的一切聚合——一次王朝轮转、两个阵营间的使节、天命——都关乎
+/// 整个世界而非某处地点，而事件主体必须指名一个状态中
+/// 存在的实体。最低区域与宗教层、信息层所用的锚点是同一个，因此
+/// 查看某个区域历史的读者也能看到这个世界的政治。
 pub fn world_subject(state: &WorldState) -> Option<EntityId> {
     state.physical.regions.keys().next().copied()
 }
 
-/// The region a being lives in, or `None` when the being or its location is gone.
+/// 一个 being 居住的区域；该 being 或其地点已不存在时返回 `None`。
 pub fn region_of_being(state: &WorldState, being: EntityId) -> Option<EntityId> {
     let entry = state.society.beings.get(&being)?;
     let location = state.physical.locations.get(&entry.location)?;
     Some(location.region)
 }
 
-/// Every faction in the world, ascending by identifier.
+/// 世界中的每个阵营，按标识符升序排列。
 pub fn factions(state: &WorldState) -> Vec<EntityId> {
     state.society.factions.keys().copied().collect()
 }
 
-/// The derived standing of one faction, `0..=100`.
+/// 某个阵营的推导实力地位，`0..=100`。
 ///
-/// The old engines carried `faction.power` as a number everything else adjusted. The port has no
-/// such field: standing is the faction's member count converted by
-/// [`crate::society::strength_for_members`] and scaled onto a hundred-point axis, which is a pure
-/// function of the census.
+/// 旧引擎把 `faction.power` 当作一个由其他一切调整的数字。本移植没有
+/// 这样的字段：实力地位是阵营成员数经
+/// [`crate::society::strength_for_members`] 转换后缩放到的百分制坐标，它是人口普查的纯
+/// 函数。
 pub fn power_score(state: &WorldState, faction: EntityId) -> u8 {
     let members = crate::society::faction_members(state, faction);
     let strength = i64::from(crate::society::strength_for_members(members).get().max(0));
@@ -171,7 +177,7 @@ pub fn power_score(state: &WorldState, faction: EntityId) -> u8 {
     u8::try_from(scaled.clamp(0, 100)).unwrap_or(100)
 }
 
-/// The faction with the largest membership, ties broken by the lower identifier.
+/// 成员最多的阵营，并列时取较小标识符。
 pub fn strongest_faction(state: &WorldState) -> Option<EntityId> {
     state
         .society
@@ -181,7 +187,7 @@ pub fn strongest_faction(state: &WorldState) -> Option<EntityId> {
         .max_by_key(|faction| (crate::society::faction_members(state, *faction), *faction))
 }
 
-/// The world-wide standing of every faction, summed and clamped onto a hundred-point score.
+/// 每个阵营的世界级实力地位，求和并夹紧到百分制分数。
 pub fn total_power_score(state: &WorldState) -> u8 {
     let sum: u32 = factions(state)
         .into_iter()
@@ -190,7 +196,7 @@ pub fn total_power_score(state: &WorldState) -> u8 {
     u8::try_from(sum.min(100)).unwrap_or(100)
 }
 
-/// Whether any being holds an office today, given the bureaucracy ledger.
+/// 给定官僚账本，今天是否有任何 being 担任官职。
 pub fn has_court(ledger: &BureaucracyLedger) -> bool {
     ledger.official_count() > 0
 }

@@ -1,0 +1,12 @@
+
+> studio@0.1.0 test E:\GitHub\我的项目\WorldCreation-main\apps\studio
+> vitest run "--shard=1/2"
+
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+[RangeError: WebAssembly.instantiate(): Out of memory: Cannot allocate Wasm memory for new instance]
+
+Node.js v22.23.2
+ ELIFECYCLE  Test failed. See above for more details.

@@ -1,14 +1,14 @@
 /**
- * Card export and import, beside the card it belongs to (JOB-0053).
+ * 卡片导出与导入，紧挨着它所属的那张卡片（JOB-0053）。
  *
- * The card panel already tracks `selectedCardId`, so this form does not ask for one: exporting the
- * card you are looking at is the whole point, and a second id field would be a second source of
- * truth for the same answer. The card id is a *prop*, which is why this component cannot export
- * "some card": without a selection there is nothing to export and the block is not rendered.
+ * 卡片面板已经在跟踪 `selectedCardId`，所以这个表单不再另外索取：导出你正
+ * 看着的那张卡片本身就是全部意义所在，再加一个 id 字段会让同一个答案有第二个
+ * 真值来源。卡片 id 是一个 *prop*，所以这个组件无法导出
+ * 「某张卡片」：没有选中就没有可导出的东西，这个块也不会渲染。
  *
- * Import is different — it does not involve a selection at all — so it renders regardless and takes
- * a directory path. As with the world transfer panel there is no native file picker (no `dialog`
- * plugin in this app), so the field is a path and says so.
+ * 导入不一样——它完全不涉及选择——所以它总会渲染，并且接受
+ * 一个目录路径。与世界迁移面板一样，这里没有原生文件选择器（本应用没有 `dialog`
+ * 插件），所以这个字段就是个路径，并且它自己也是这么说的。
  */
 import { useState } from 'react';
 
@@ -20,9 +20,9 @@ import { explainCardCreateError } from './errors';
 export interface CardTransferFormProps {
   readonly client: CardsClient;
   readonly worldId: string;
-  /** The selected card, when there is one. Export is hidden without it. */
+  /** 选中的卡片（如果有）。没有选中时导出按钮隐藏。 */
   readonly cardId?: string;
-  /** Called after a successful import, so the panel can re-read the list. */
+  /** 导入成功后调用，好让面板重新读取列表。 */
   readonly onImported: (report: CharacterCardReport) => void;
 }
 
@@ -175,5 +175,5 @@ export function CardTransferForm({ client, worldId, cardId, onImported }: CardTr
   );
 }
 
-/** The `ErrorCode` this module refuses with, re-exported so tests name it once. */
+/** 本模块拒绝时使用的 `ErrorCode`，重新导出，让测试只在一处命名它。 */
 export const INVALID_ARGUMENT = ErrorCode.InvalidArgument;

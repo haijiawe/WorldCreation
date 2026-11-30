@@ -1,12 +1,12 @@
 /**
- * Synthetic layer views for the tests.
+ * 供测试使用的合成 layer 视图。
  *
- * Only envelopes and top-level view objects are written out by hand and checked
- * with `satisfies` (so a renamed or removed vector stops this file compiling).
- * Row records go through `rows<T>()`, an explicit cast: the row shapes are
- * already enforced where they matter — in each layer component's column
- * renderers, which are typed against the contracts package. A fixture only has
- * to be plausible, not to duplicate the wire type.
+ * 只有信封与顶层视图对象是手写的，并借助
+ * `satisfies` 校验（这样改名或删除的向量会让本文件编译不过）。
+ * 行记录经由 `rows<T>()`，一次显式转换：行的形状
+ * 已经在要紧的地方被约束 —— 即在每个 layer 组件的列
+ * 渲染器里，它们按 contracts 包定型。夹具只需要
+ * 看起来合理，不需要重复 wire 类型。
  */
 import type {
   AmbianceRow,
@@ -65,7 +65,7 @@ export const WORLD_ID = '2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b';
 /** 26-character uppercase base32, the shape of a being/location id. */
 export const BEING_ID = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 export const OTHER_BEING_ID = 'ZYXWVUTSRQPONMLKJIHGFEDCBA';
-/** Opaque faction ids are not hex; the UI must not assume a shape. */
+/*不透明的 faction id 不是十六进制；UI 不得假定某种形状。 */
 export const FACTION_ID = 'faction:house-a';
 export const DYNASTY_ID = 'dynasty:house-a';
 
@@ -453,7 +453,7 @@ const VIEWS: Readonly<Record<LayerName, () => LayerView>> = {
   culture: cultureView,
 };
 
-/** One envelope for `layer`, at a fixed tick, with a fresh complete coverage. */
+/*一个给 `layer` 的信封，落在固定的 tick 上，覆盖完整且新鲜。 */
 export function layerViewDto(layer: LayerName, worldId: string = WORLD_ID): WorldLayerViewDto {
   return {
     layer,
@@ -465,9 +465,9 @@ export function layerViewDto(layer: LayerName, worldId: string = WORLD_ID): Worl
 }
 
 /**
- * A stub client holding one fixture per layer, for any test that mounts the panel
- * (the app shell does, and its production client would otherwise be a real IPC
- * call). Overrides replace a single layer's answer.
+ * 一个按 layer 各持一条夹具的桩客户端，供任何挂载面板的测试使用
+ * （应用外壳会挂载，否则它的生产客户端就会是一次真实的 IPC
+ * 调用）。覆盖项会替换单个 layer 的回答。
  */
 export function fixtureLayerViewClient(
   worldId: string,

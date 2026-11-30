@@ -1,22 +1,22 @@
-//! Workshops: where a settlement keeps its engines (CAP-046).
+//! 工坊：聚落存放其机械之处（CAP-046）。
 //!
-//! The old engine kept `steamWorkshops: SteamWorkshop[]` with
-//! `{ id, locationId, ownerBeingId, scale 1..5, specialty, powerLevel }`, expanded one of them on a
-//! 10% yearly roll, and founded a new one on a 50% roll when a city appeared. Here a workshop is
-//! two facts — it was founded, and later it got bigger — and every question about it is a fold.
+//! 旧引擎持有 `steamWorkshops: SteamWorkshop[]`，元素为
+//! `{ id, locationId, ownerBeingId, scale 1..5, specialty, powerLevel }`，每年以 10% 的概率
+//! 扩建其中一座，并在城市出现时以 50% 的概率新建一座。这里，一座工坊是
+//! 两条事实——它被建立、以及它后来变大了——而关于它的一切问题都是一次 fold。
 //!
-//! The consequence is stated rather than hidden: **a workshop is not an entity.** Nothing can be
-//! sent to it, and [`crate::state::WorldState::has_entity`] does not know it exists, so a workshop
-//! can never be an event subject. Its facts are filed under the *location* it stands on, which
-//! does exist, and the workshop carries its own stable `u64` so the two facts can be paired.
+//! 后果是明说而非隐藏的：**工坊不是实体。** 没有什么能
+//! 被送往它，[`crate::state::WorldState::has_entity`] 也不知道它存在，因此工坊
+//! 永远不能作为事件主体。它的事实归档在它所处的*地点*之下，而地点
+//! 是存在的，同时工坊自带稳定的 `u64`，使两条事实可以配对。
 //!
-//! # The resource gate
+//! # 资源门槛
 //!
-//! The old engine founded workshops purely on a coin flip: a city of ten people with an empty
-//! larder got a workshop at the same odds as a rich one. CAP-046's acceptance asks for a resource
-//! constraint, so [`has_materials`] requires a location to hold at least
-//! [`crate::industry::MIN_FOOD_FOR_WORKSHOP`] grams before a workshop may be founded there. A roll
-//! that lands on a starving town files nothing, and the next year tries again.
+//! 旧引擎纯粹凭抛硬币建立工坊：十个人、粮库空空的
+//! 城市与富庶城市获得工坊的概率相同。CAP-046 的验收要求资源
+//! 约束，因此 [`has_materials`] 要求地点至少持有
+//! [`crate::industry::MIN_FOOD_FOR_WORKSHOP`] 克粮食，才可在该处建立工坊。
+//! 掷骰落在饥饿的小镇上便什么也不归档，来年再试。
 
 use std::collections::BTreeMap;
 
@@ -24,60 +24,60 @@ use world_domain::{EntityId, EntityKind, EventEnvelope};
 
 use crate::state::WorldState;
 
-/// Fact kind: a workshop was founded at a location.
+/// 事实类型：某地点建立了一座工坊。
 pub const EVENT_KIND_WORKSHOP_FOUNDED: &str = "industry.workshop_founded";
-/// Fact kind: an existing workshop grew by one scale step.
+/// 事实类型：现有工坊提升了一档规模。
 pub const EVENT_KIND_WORKSHOP_EXPANDED: &str = "industry.workshop_expanded";
 
-/// Payload length of a founding: id(8) + location(16) + founder(16) + scale(1) + specialty(1)
-/// + day(4) = 46 bytes.
+/// 建立事实的 payload 长度：id(8) + location(16) + founder(16) + scale(1) + specialty(1)
+/// + day(4) = 46 字节。
 pub const WORKSHOP_LEN: usize = 8 + 16 + 16 + 1 + 1 + 4;
 
-/// Payload length of an expansion: id(8) + location(16) + scale(1) + day(4) = 29 bytes.
+/// 扩建事实的 payload 长度：id(8) + location(16) + scale(1) + day(4) = 29 字节。
 pub const EXPANSION_LEN: usize = 8 + 16 + 1 + 4;
 
-/// The fact kind of a founding.
+/// 建立事实的事实类型。
 ///
 /// # Errors
 ///
-/// Returns a [`world_domain::DomainError`] when the kind string is not a valid
+/// 当类型字符串不是有效字面量时返回 [`world_domain::DomainError`]。
 /// [`world_domain::KindId`].
 pub fn founded_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_WORKSHOP_FOUNDED)
 }
 
-/// The fact kind of an expansion.
+/// 扩建事实的事实类型。
 ///
 /// # Errors
 ///
-/// See [`founded_kind`].
+/// 参见 [`founded_kind`]。
 pub fn expanded_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_WORKSHOP_EXPANDED)
 }
 
-/// How big a workshop is, `1..=5`. The old `scale 1..5` as a closed set.
+/// 工坊有多大，`1..=5`。旧的 `scale 1..5` 作为封闭集合。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum WorkshopScale {
-    /// A single bench.
+    /// 单台工作台。
     Bench = 1,
     /// A shed.
     Shed = 2,
     /// A works.
     Works = 3,
-    /// A manufactory.
+    /// 一座制造工场。
     Manufactory = 4,
     /// A complex.
     Complex = 5,
 }
 
 impl WorkshopScale {
-    /// The lowest scale a founding may carry.
+    /// 建立时可携带的最低规模。
     pub const LOWEST: Self = Self::Bench;
 
-    /// The highest scale a workshop can reach.
+    /// 工坊可达到的最高规模。
     pub const HIGHEST: Self = Self::Complex;
 
-    /// Every scale, smallest first.
+    /// 全部规模，由小到大。
     pub const ALL: [Self; 5] = [
         Self::Bench,
         Self::Shed,
@@ -86,13 +86,13 @@ impl WorkshopScale {
         Self::Complex,
     ];
 
-    /// The wire code, `1..=5`.
+    /// wire code 取值，`1..=5`。
     #[must_use]
     pub const fn code(self) -> u8 {
         self as u8
     }
 
-    /// Decode a wire code, or `None` outside `1..=5`.
+    /// 解码 wire code；超出 `1..=5` 时返回 `None`。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -105,7 +105,7 @@ impl WorkshopScale {
         }
     }
 
-    /// The stable English name.
+    /// 稳定的英文名。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -117,7 +117,7 @@ impl WorkshopScale {
         }
     }
 
-    /// One step up, or `None` at [`Self::HIGHEST`].
+    /// 上升一步；已在 [`Self::HIGHEST`] 时返回 `None`。
     #[must_use]
     pub const fn next(self) -> Option<Self> {
         if self.code() >= Self::HIGHEST.code() {
@@ -126,11 +126,11 @@ impl WorkshopScale {
         Self::from_code(self.code() + 1)
     }
 
-    /// How many beings a workshop of this scale can occupy.
+    /// 该规模的工坊可容纳多少 being。
     ///
-    /// The old engine had no such reading; it used `scale` only as a display number. Deriving a
-    /// workforce makes the scale load-bearing instead of decorative, and it is the number a
-    /// projection would draw.
+    /// 旧引擎没有这种读数；它只把 `scale` 当显示数字用。推导出
+    /// 劳动力让规模成为承重结构而非装饰，这也正是投影会取用的
+    /// 数字。
     #[must_use]
     pub const fn workforce(self) -> u32 {
         match self {
@@ -143,23 +143,23 @@ impl WorkshopScale {
     }
 }
 
-/// What a workshop specialises in — the old `WORKSHOP_SPECIALTIES`, closed.
+/// 工坊专精于什么——旧的 `WORKSHOP_SPECIALTIES`，封闭集合。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Specialty {
-    /// Machine building.
+    /// 机械制造。
     Mechanical = 0,
-    /// Steam power.
+    /// 蒸汽动力。
     SteamPower = 1,
-    /// Gear cutting.
+    /// 齿轮切削。
     Gearcraft = 2,
-    /// Bronze forging.
+    /// 青铜锻造。
     BronzeForging = 3,
-    /// Precision instruments.
+    /// 精密仪器。
     PrecisionInstruments = 4,
 }
 
 impl Specialty {
-    /// Every speciality, in wire-code order.
+    /// 全部专精，按 wire code 顺序。
     pub const ALL: [Self; 5] = [
         Self::Mechanical,
         Self::SteamPower,
@@ -168,7 +168,7 @@ impl Specialty {
         Self::PrecisionInstruments,
     ];
 
-    /// The wire code. Never reassign an existing number.
+    /// wire code。已有编号永不重新分配。
     #[must_use]
     pub const fn code(self) -> u8 {
         match self {
@@ -180,7 +180,7 @@ impl Specialty {
         }
     }
 
-    /// Inverse of [`Self::code`].
+    /// [`Self::code`] 的逆运算。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -193,7 +193,7 @@ impl Specialty {
         }
     }
 
-    /// The stable English name.
+    /// 稳定的英文名。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -205,7 +205,7 @@ impl Specialty {
         }
     }
 
-    /// Choose a speciality from a bounded roll, so the choice is a pure function of the roll.
+    /// 从有界掷骰中选择专精，因此选择是掷骰的纯函数。
     #[must_use]
     pub const fn for_roll(roll: u32) -> Self {
         match roll % 5 {
@@ -218,25 +218,25 @@ impl Specialty {
     }
 }
 
-/// A workshop that was founded at a location by a being on a day.
+/// 由某个 being 在某日于某地点建立的一座工坊。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Workshop {
-    /// Stable identifier, [`crate::industry::workshop_id`]`(day, location)`.
+    /// 稳定标识符，[`crate::industry::workshop_id`]`(day, location)`。
     pub workshop_id: u64,
-    /// The location it stands on.
+    /// 它所处的地点。
     pub location: EntityId,
-    /// The being who put it up.
+    /// 把它建起来的 being。
     pub founder: EntityId,
-    /// How big it started.
+    /// 初始规模。
     pub scale: WorkshopScale,
-    /// What it makes.
+    /// 它生产什么。
     pub specialty: Specialty,
-    /// The local day it was founded.
+    /// 建立的本地日。
     pub day: u32,
 }
 
 impl Workshop {
-    /// Encode this fact as payload bytes.
+    /// 把该事实编码为 payload 字节。
     #[must_use]
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(WORKSHOP_LEN);
@@ -249,7 +249,7 @@ impl Workshop {
         payload
     }
 
-    /// Decode a founding fact, or `None` when the kind, length or a value is wrong.
+    /// 解码建立事实；类型、长度或某个值不对时返回 `None`。
     #[must_use]
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_WORKSHOP_FOUNDED {
@@ -278,21 +278,21 @@ impl Workshop {
     }
 }
 
-/// A workshop that grew by one scale step on a day.
+/// 某日提升了一档规模的工坊。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Expansion {
-    /// The workshop that grew.
+    /// 变大的那座工坊。
     pub workshop_id: u64,
-    /// The location it stands on, repeated so the fact stands alone.
+    /// 它所处的地点，重复在此以便该事实自足。
     pub location: EntityId,
-    /// The scale it reached.
+    /// 它达到的规模。
     pub scale: WorkshopScale,
-    /// The local day it happened.
+    /// 此事发生的本地日。
     pub day: u32,
 }
 
 impl Expansion {
-    /// Encode this fact as payload bytes.
+    /// 把该事实编码为 payload 字节。
     #[must_use]
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(EXPANSION_LEN);
@@ -303,7 +303,7 @@ impl Expansion {
         payload
     }
 
-    /// Decode an expansion fact, or `None` when the kind, length or a value is wrong.
+    /// 解码扩建事实；类型、长度或某个值不对时返回 `None`。
     #[must_use]
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_WORKSHOP_EXPANDED {
@@ -326,26 +326,26 @@ impl Expansion {
     }
 }
 
-/// Every workshop a world has built, with the scale each has reached.
+/// 一个世界建过的全部工坊，以及各自达到的规模。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct WorkshopLedger {
     workshops: BTreeMap<u64, Workshop>,
 }
 
 impl WorkshopLedger {
-    /// Fold the ledger from a committed log.
+    /// 从已提交日志 fold 出该账本。
     ///
-    /// Foundings come first in the log by construction (a workshop cannot be expanded before it
-    /// exists), so one pass is enough; an expansion naming an unknown workshop is ignored rather
-    /// than inventing a founding for it.
+    /// 按构造，建立事实在日志中先出现（工坊不可能在存在之前被扩建），
+    /// 因此一趟即可；扩建指名未知工坊时予以忽略，
+    /// 而不是为它凭空造一条建立事实。
     #[must_use]
     pub fn fold(state: &WorldState) -> Self {
-        Self::from_events(&state.narrative.events)
+        Self::from_events(state.narrative.folded_events())
     }
 
-    /// Fold the ledger from an explicit event slice.
+    /// 从显式的事件切片 fold 出该账本。
     #[must_use]
-    pub fn from_events(events: &[EventEnvelope]) -> Self {
+    pub fn from_events<'a>(events: impl IntoIterator<Item = &'a EventEnvelope>) -> Self {
         let mut ledger = Self::default();
         for event in events {
             if let Some(workshop) = Workshop::from_event(event) {
@@ -357,8 +357,8 @@ impl WorkshopLedger {
         ledger
     }
 
-    /// Record a founding. Refused once the world is at [`crate::industry::MAX_WORKSHOPS`],
-    /// unless the identifier is already known (a re-fold must not lose it).
+    /// 记录一次建立。世界达到 [`crate::industry::MAX_WORKSHOPS`] 后拒绝，
+    /// 除非该标识符已知（重新 fold 不能丢失它）。
     pub fn found(&mut self, workshop: Workshop) -> bool {
         if self.workshops.len() >= crate::industry::MAX_WORKSHOPS
             && !self.workshops.contains_key(&workshop.workshop_id)
@@ -369,7 +369,7 @@ impl WorkshopLedger {
         true
     }
 
-    /// Record an expansion. Refused when the workshop is unknown or the scale does not rise.
+    /// 记录一次扩建。工坊未知或规模未上升时拒绝。
     pub fn expand(&mut self, expansion: Expansion) -> bool {
         let Some(workshop) = self.workshops.get_mut(&expansion.workshop_id) else {
             return false;
@@ -381,31 +381,31 @@ impl WorkshopLedger {
         true
     }
 
-    /// The workshops, in identifier order.
+    /// 全部工坊，按标识符顺序排列。
     #[must_use]
     pub fn workshops(&self) -> Vec<Workshop> {
         self.workshops.values().copied().collect()
     }
 
-    /// How many workshops exist.
+    /// 存在多少座工坊。
     #[must_use]
     pub fn count(&self) -> usize {
         self.workshops.len()
     }
 
-    /// Whether the world is at its workshop ceiling.
+    /// 世界是否已达到工坊上限。
     #[must_use]
     pub fn is_full(&self) -> bool {
         self.workshops.len() >= crate::industry::MAX_WORKSHOPS
     }
 
-    /// The workshop with that identifier, if it exists.
+    /// 该标识符对应的工坊（若存在）。
     #[must_use]
     pub fn workshop(&self, workshop_id: u64) -> Option<Workshop> {
         self.workshops.get(&workshop_id).copied()
     }
 
-    /// The workshops standing at one location, in identifier order.
+    /// 位于某地点的全部工坊，按标识符顺序排列。
     #[must_use]
     pub fn of_location(&self, location: EntityId) -> Vec<Workshop> {
         self.workshops
@@ -415,7 +415,7 @@ impl WorkshopLedger {
             .collect()
     }
 
-    /// Whether a location already holds a workshop.
+    /// 某地点是否已持有工坊。
     #[must_use]
     pub fn has_one_at(&self, location: EntityId) -> bool {
         self.workshops
@@ -423,7 +423,7 @@ impl WorkshopLedger {
             .any(|workshop| workshop.location == location)
     }
 
-    /// The biggest workshop, ties broken by the smaller identifier so the answer is unique.
+    /// 最大的工坊，并列时取较小标识符，使答案唯一。
     #[must_use]
     pub fn largest(&self) -> Option<Workshop> {
         self.workshops
@@ -432,11 +432,11 @@ impl WorkshopLedger {
             .copied()
     }
 
-    /// The smallest workshop that can still grow, ties broken by the smaller identifier.
+    /// 仍可成长的最小工坊，并列时取较小标识符。
     ///
-    /// Expansion picks the *smallest* rather than the largest: a world with one manufactory and
-    /// one bench should grow the bench, or the ceiling is reached by the first workshop and the
-    /// rest never move.
+    /// 扩建取*最小*而非最大者：一个世界若有一座制造工场和
+    /// 一台工作台，应当先让工作台成长，否则第一座工坊就触到上限，
+    /// 其余再不动弹。
     #[must_use]
     pub fn smallest_growable(&self) -> Option<Workshop> {
         self.workshops
@@ -446,7 +446,7 @@ impl WorkshopLedger {
             .copied()
     }
 
-    /// The specialities in use, ascending.
+    /// 在用专精，按升序排列。
     #[must_use]
     pub fn specialities(&self) -> Vec<Specialty> {
         let mut seen: Vec<Specialty> = self
@@ -460,11 +460,11 @@ impl WorkshopLedger {
     }
 }
 
-/// Whether a location has the surplus to support a workshop.
+/// 某地点是否有余量支撑一座工坊。
 ///
-/// Two readings, both from the state rather than from a store: the location must hold at least
-/// [`crate::industry::MIN_FOOD_FOR_WORKSHOP`] grams, and there must be enough people there to
-/// staff it. The old engine checked neither.
+/// 两种读法都来自状态而非某个存储：该地点须至少持有
+/// [`crate::industry::MIN_FOOD_FOR_WORKSHOP`] 克粮食，且那里必须有足够的人
+/// 来支撑它。旧引擎两者都没有检查。
 #[must_use]
 pub fn has_materials(state: &WorldState, location: EntityId) -> bool {
     let Some(entry) = state.physical.locations.get(&location) else {
@@ -537,7 +537,7 @@ mod tests {
             assert!(!specialty.as_str().is_empty());
         }
         assert_eq!(Specialty::from_code(5), None);
-        // Every roll lands inside the closed set, and all five are reachable.
+        // 每次掷骰都落在封闭集合内，且五种皆可到达。
         let mut seen = std::collections::BTreeSet::new();
         for roll in 0..25 {
             seen.insert(Specialty::for_roll(roll));
@@ -568,7 +568,7 @@ mod tests {
             )),
             Some(built)
         );
-        // The other kind is not this fact.
+        // 另一种类型不是该事实。
         assert_eq!(
             Workshop::from_event(&envelope(
                 EVENT_KIND_WORKSHOP_EXPANDED,
@@ -600,7 +600,7 @@ mod tests {
             )),
             None
         );
-        // A founder that is not a being is refused: only beings build.
+        // 创建者不是 being 时被拒绝：只有 being 才能建造。
         let mut bad_founder = built.to_payload();
         bad_founder[24..40].copy_from_slice(&location(9).raw().to_le_bytes());
         assert_eq!(
@@ -653,14 +653,14 @@ mod tests {
         assert!(ledger.has_one_at(location(3)));
         assert!(!ledger.has_one_at(location(4)));
 
-        // An expansion naming an unknown workshop is refused rather than invented.
+        // 扩建指名未知工坊时被拒绝，而非凭空编造。
         assert!(!ledger.expand(Expansion {
             workshop_id: 999,
             location: location(3),
             scale: WorkshopScale::Shed,
             day: 41,
         }));
-        // A rise lands; the same size or a smaller one does not.
+        // 上升生效；同等或更小的规模不生效。
         assert!(ledger.expand(Expansion {
             workshop_id: built.workshop_id,
             location: location(3),
@@ -713,6 +713,7 @@ mod tests {
         let region = EntityId::from_parts(EntityKind::Region, 1).expect("region");
         let at = location(1);
         state.physical = Physical {
+            celestial: Default::default(),
             primary_planet: None,
             regions: [(
                 region,
@@ -740,6 +741,7 @@ mod tests {
             )]
             .into_iter()
             .collect(),
+            cities: std::collections::BTreeMap::new(),
         };
         for counter in 1..=crate::industry::MIN_BEINGS_FOR_WORKSHOP as u128 {
             let id = being(counter);
@@ -755,14 +757,14 @@ mod tests {
                 },
             );
         }
-        // Enough people, too little food.
+        // 人够多，粮食太少。
         assert!(!has_materials(&state, at));
-        // Fill the larder and the same place qualifies.
+        // 填满粮库，同一个地方就合格了。
         if let Some(entry) = state.physical.locations.get_mut(&at) {
             entry.food_stock = Grams::new(crate::industry::MIN_FOOD_FOR_WORKSHOP);
         }
         assert!(has_materials(&state, at));
-        // Empty the town and the food alone is not enough.
+        // 清空小镇，单有粮食还不够。
         for counter in 1..=crate::industry::MIN_BEINGS_FOR_WORKSHOP as u128 {
             if let Some(entry) = state.society.beings.get_mut(&being(counter)) {
                 entry.alive = false;

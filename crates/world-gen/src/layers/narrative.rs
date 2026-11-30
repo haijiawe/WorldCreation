@@ -1,28 +1,26 @@
-//! L6 — narrative: historical beats and fate anchors, never prose.
+//! L6 —— 叙事：历史节拍与命运锚点，从不产出散文。
 //!
-//! ### Interface contract (do not rename)
+//! ### 接口契约（请勿改名）
 //!
-//! [`Narrative`] carries counts only. L6 is the layer allowed to *talk about*
-//! stories, but the story text does not belong in simulation state (see
-//! `docs/05-domain-runtime-contracts.md` §2.3 on what may enter `WorldState`), so
-//! this layer emits two integers and nothing else. The only strings anywhere near
-//! L6 are society names, and those are minted by [`crate::layers::civilization`],
-//! not here.
+//! [`Narrative`] 只承载计数。L6 是唯一被允许*谈论*故事的一层，但故事文本
+//! 不属于模拟状态（关于什么可以进入 `WorldState`，见
+//! `docs/05-domain-runtime-contracts.md` §2.3），因此本层只输出两个整数，
+//! 别无其他。L6 附近唯一的字符串是社会名称，而它们由
+//! [`crate::layers::civilization`] 铸造，不在这里。
 //!
-//! # What this layer decides, and how
+//! # 本层决定什么，以及如何决定
 //!
-//! L6 is a **pure derivation**: it opens no RNG stream and reads no clock, so a
-//! world's narrative skeleton is a function of L0..L5 and the recipe. Two runs of
-//! the same seed therefore produce byte-identical [`Narrative`] bytes.
+//! L6 是一次**纯推导**：它不开启 RNG 流，也不读取时钟，因此一个世界的叙事骨架
+//! 是 L0..L5 与配方的函数。于是同一随机种子的两次运行会产生逐字节相同的
+//! [`Narrative`] 字节。
 //!
-//! ## 1. `event_count` — derived historical beats
+//! ## 1. `event_count` —— 推导出的历史节拍
 //!
-//! A world without an organised society has no history to speak of, so
-//! `event_count = 0` whenever [`Civilization::society`] is [`None`]. Note that such
-//! a world may still have sapients (see the L5 predicate) — it simply has no
-//! polities to record.
+//! 没有组织化社会的世界谈不上有历史，因此只要 [`Civilization::society`] 为
+//! [`None`]，`event_count = 0`。注意这样的世界仍可能有智慧生物（见 L5 谓词）——
+//! 它只是没有可记录的政体。
 //!
-//! Otherwise the count is a sum of independent, documented beats:
+//! 否则，计数是一组相互独立、有据可查的节拍之和：
 //!
 //! ```text
 //! event_count = FOUNDING_BEAT                                  1
@@ -34,33 +32,30 @@
 //!             + INDUSTRY_BEAT (L5→L3/L2 feedback edge)        0 .. 2
 //! ```
 //!
-//! * **Founding.** Any society has an origin beat.
-//! * **Technology beats** — one per discovered technology, straight from L5: a
-//!   society that writes, smelts and builds engines has more milestones.
-//! * **Population scale beats** — one per full order of magnitude above
-//!   [`POPULATION_BEATS_FLOOR`] (100 people), capped at
-//!   [`POPULATION_BEATS_CAP`] six beats (a hundred million). Growth produces
-//!   history; past that point the extra digits are not extra story.
-//! * **Environment beats** — one per climate zone, capped at
-//!   [`MAX_CLIMATE_BEATS`]: a world with fifteen climates has more frontiers than
-//!   a one-climate iceball. This is a statement about the world's variety, not
-//!   about its people.
-//! * **Sapient beats** — one per sapient species, capped at
-//!   [`MAX_SAPIENT_BEATS`]: several peoples means contact, trade and conflict.
-//! * **`MIND_BEAT`** — the L4→L5 feedback edge from
-//!   [`crate::pipeline::derive_cross_layer_feedback`]: a mind with fire use or
-//!   manipulators can *change* its world, which is itself a beat. L6 re-derives
-//!   the predicate locally rather than reading the feedback, because
-//!   `derive_cross_layer_feedback` runs after L6 in [`crate::pipeline::generate`].
-//! * **`INDUSTRY_BEAT`** — the L5→L3/L2 feedback edge: a society above
-//!   [`INDUSTRIAL_POPULATION_THRESHOLD`] that has discovered
-//!   [`TechId::SteamPower`] gets two extra beats (industrialisation, and the
-//!   landscape change it causes). Same re-derivation note as above.
+//! * **奠基。** 任何社会都有一个起源节拍。
+//! * **技术节拍** —— 每项已发现的技术一个，直接来自 L5：
+//!   会书写、冶炼、制造引擎的社会拥有更多里程碑。
+//! * **人口规模节拍** —— 每超过 [`POPULATION_BEATS_FLOOR`]（100 人）一个完整
+//!   数量级一个，上限为 [`POPULATION_BEATS_CAP`] 六个节拍（一亿人）。增长造就
+//!   历史；越过该点之后，多出的位数不再是额外的故事。
+//! * **环境节拍** —— 每个气候带一个，上限为 [`MAX_CLIMATE_BEATS`]：
+//!   拥有十五种气候的世界，比单一气候的冰球拥有更多边疆。这是关于世界
+//!   多样性的一种陈述，而非关于其上的人民。
+//! * **智慧生物节拍** —— 每个智慧生物物种一个，上限为
+//!   [`MAX_SAPIENT_BEATS`]：多个族群意味着接触、贸易与冲突。
+//! * **`MIND_BEAT`** —— 来自 [`crate::pipeline::derive_cross_layer_feedback`]
+//!   的 L4→L5 反馈边：会使用火或拥有操作肢体的心智能够*改变*它的世界，这本
+//!   身就是一个节拍。L6 在本地重新推导该谓词，而不是读取反馈，因为在
+//!   [`crate::pipeline::generate`] 中 `derive_cross_layer_feedback` 在 L6 之后运行。
+//! * **`INDUSTRY_BEAT`** —— L5→L3/L2 反馈边：人口超过
+//!   [`INDUSTRIAL_POPULATION_THRESHOLD`] 且已发现 [`TechId::SteamPower`]
+//!   的社会会获得两个额外节拍（工业化，以及它所导致的地貌变迁）。重新推导
+//!   的说明同上。
 //!
-//! All additions are saturating, so the count cannot wrap; it is a `u32` and the
-//! theoretical maximum is far below `u32::MAX`.
+//! 所有加法都是饱和的，因此计数不会回绕；它是一个 `u32`，理论上限远低于
+//! `u32::MAX`。
 //!
-//! ## 2. `fate_anchor_count` — causal, not demographic
+//! ## 2. `fate_anchor_count` —— 因果决定，而非人口
 //!
 //! ```text
 //! fate_anchor_count = recipe.fate_anchors_count
@@ -69,34 +64,30 @@
 //!                     else 0
 //! ```
 //!
-//! Fate anchors are a property of the *world's causality*, not of whether a
-//! society happens to exist, so this half of [`Narrative`] is deliberately
-//! independent of L5: a fate-anchored world with no society still gets its
-//! anchors, and a statistically-determined world gets none even with a thriving
-//! civilisation. Both flags are required: `determinism` names the *kind* of
-//! causality, and `fate_anchors` says whether that causality actually placed
-//! anchors. The two agree in every archetype today (L0 sets them together), and
-//! requiring both means a future archetype that wants fateful *statistics* cannot
-//! silently mint anchors.
+//! 命运锚点是*世界因果性*的属性，而非取决于社会是否恰好存在，因此
+//! [`Narrative`] 的这一半刻意与 L5 无关：一个以命运为锚、却没有社会的世界
+//! 仍会得到它的锚点，而一个由统计决定的世界即便拥有繁荣的文明也会一无所获。
+//! 两个标志都必须满足：`determinism` 指明因果性的*种类*，而 `fate_anchors`
+//! 说明该因果性是否真的放置了锚点。如今在所有原型中二者都一致（L0 将它们
+//! 一同设置），而要求二者同时成立，意味着未来某个想要命运式*统计*的原型无法
+//! 悄悄铸造锚点。
 //!
-//! The count is copied, never exceeded, so `fate_anchor_count <=
-//! recipe.fate_anchors_count` holds by construction.
+//! 计数是直接复制的，从不超出，因此 `fate_anchor_count <=
+//! recipe.fate_anchors_count` 在构造上恒成立。
 //!
-//! ## 3. Errors
+//! ## 3. 错误
 //!
-//! Exactly one, and it is an inconsistency, not a judgement about the world:
-//! [`GenError::Invariant`] when [`Civilization::society`] is `Some` but its
-//! population is `0`. L5 guarantees at least [`MIN_SOCIETY_POPULATION`], so this
-//! can only fire for a hand-built [`Civilization`]; emitting `event_count > 0` for
-//! a polity of nobody would be the alternative, and that would be a lie.
+//! 仅有一个，且它是一种不一致，而非对世界的评判：当 [`Civilization::society`]
+//! 为 `Some` 但其人口为 `0` 时，抛出 [`GenError::Invariant`]。L5 保证至少
+//! [`MIN_SOCIETY_POPULATION`]，因此这只会对手工构造的 [`Civilization`] 触发；
+//! 另一种做法是为一个空无一人的政体输出 `event_count > 0`，而那将是谎言。
 //!
-//! ## 4. What L6 does not read
+//! ## 4. L6 不读取什么
 //!
-//! `celestial` and `geology` are in the signature because the frozen call site
-//! passes them, but the narrative is about people: stars and volcanoes are
-//! already priced into L3's [`Climate`] and L4's [`Biosphere`], and re-counting
-//! them here would double-book the same world. They are underscore-bound and
-//! documented rather than removed, because the signature is frozen.
+//! `celestial` 与 `geology` 出现在签名中，是因为冻结的调用点会传入它们，但叙事
+//! 关乎人：恒星与火山已被计入 L3 的 [`Climate`] 与 L4 的 [`Biosphere`]，在这里
+//! 重新计数会对同一个世界重复记账。它们以下划线绑定并加以说明，而非移除，
+//! 因为签名已冻结。
 //!
 //! [`MIN_SOCIETY_POPULATION`]: crate::layers::civilization::MIN_SOCIETY_POPULATION
 //! [`TechId::SteamPower`]: crate::layers::civilization::TechId::SteamPower
@@ -113,52 +104,50 @@ use crate::layers::geology::Geology;
 use crate::layers::meta::MetaPhysics;
 use crate::types::Layer;
 
-/// L6 output: the world's narrative skeleton.
+/// L6 输出：世界的叙事骨架。
 ///
-/// Field order is the encoding order: append, never reorder.
+/// 字段顺序即编码顺序：只追加，从不重排。
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Narrative {
-    /// Number of historical events.
+    /// 历史事件的数量。
     pub event_count: u32,
-    /// How many fate anchors were placed. Never exceeds the recipe's
-    /// `fate_anchors_count`.
+    /// 放置了多少个命运锚点。永不超过配方的
+    /// `fate_anchors_count`。
     pub fate_anchor_count: u16,
 }
 
-/// The beat every society gets for existing.
+/// 每个社会因存在而获得的那个节拍。
 pub const FOUNDING_BEAT: u32 = 1;
 
-/// Population must reach `10^POPULATION_BEATS_FLOOR` = 100 before size alone
-/// contributes a beat.
+/// 人口必须达到 `10^POPULATION_BEATS_FLOOR` = 100，单凭规模才开始贡献节拍。
 pub const POPULATION_BEATS_FLOOR: u32 = 2;
 
-/// At most six population-scale beats, i.e. up to `10^8` people.
+/// 至多六个人口规模节拍，即最多 `10^8` 人。
 pub const POPULATION_BEATS_CAP: u32 = 6;
 
-/// At most eight climate-zone beats.
+/// 至多八个气候带节拍。
 pub const MAX_CLIMATE_BEATS: u32 = 8;
 
-/// At most four sapient-species beats.
+/// 至多四个智慧生物物种节拍。
 pub const MAX_SAPIENT_BEATS: u32 = 4;
 
-/// The beat awarded when the first sapient can change its world (fire use or
-/// manipulators) — the L4→L5 feedback edge.
+/// 当首个智慧生物能够改变其世界（使用火或拥有操作肢体）时授予的节拍 ——
+/// L4→L5 反馈边。
 pub const MIND_BEAT: u32 = 1;
 
-/// The beats awarded for industrialisation — the L5→L3/L2 feedback edge.
+/// 因工业化而授予的节拍 —— L5→L3/L2 反馈边。
 pub const INDUSTRY_BEAT: u32 = 2;
 
-/// Population above which the industrialisation edge can fire; identical to the
-/// threshold in [`crate::pipeline::derive_cross_layer_feedback`].
+/// 高于此人口数时工业化边才可能触发；与
+/// [`crate::pipeline::derive_cross_layer_feedback`] 中的阈值完全一致。
 pub const INDUSTRIAL_POPULATION_THRESHOLD: u64 = 1_000_000;
 
-/// Builds L6.
+/// 构建 L6。
 ///
-/// # Errors
+/// # 错误
 ///
-/// [`GenError::Invariant`] when a society exists with zero population — see the
-/// module documentation. A harsh or society-less world is never an error: it
-/// simply has fewer (or no) beats.
+/// 当存在一个人口为零的社会时，抛出 [`GenError::Invariant`] —— 见模块文档。
+/// 一个严酷的或没有社会的世界永远不是错误：它只是拥有更少（或没有）节拍。
 pub fn build(
     recipe: &ResolvedRecipe,
     meta: &MetaPhysics,
@@ -185,7 +174,7 @@ pub fn build(
     })
 }
 
-/// The beat-count formula from the module docs.
+/// 来自模块文档的节拍计数公式。
 fn event_count_for(
     population: u64,
     climate: &Climate,
@@ -205,14 +194,14 @@ fn event_count_for(
         .saturating_add(industry_beat(population, civilization))
 }
 
-/// `min(value, cap)` as a `u32`, saturating an absurd length instead of wrapping.
+/// 以 `u32` 表示的 `min(value, cap)`，对荒谬的长度做饱和处理而非回绕。
 fn count_beats(value: usize, cap: u32) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX).min(cap)
 }
 
-/// One beat per full order of magnitude above [`POPULATION_BEATS_FLOOR`], capped.
+/// 每超过 [`POPULATION_BEATS_FLOOR`] 一个完整数量级一个节拍，带上限。
 ///
-/// `population` is at least 1 here, so `ilog10` is defined.
+/// 此处 `population` 至少为 1，因此 `ilog10` 有定义。
 fn population_scale_beats(population: u64) -> u32 {
     population
         .ilog10()
@@ -220,7 +209,7 @@ fn population_scale_beats(population: u64) -> u32 {
         .min(POPULATION_BEATS_CAP)
 }
 
-/// The L4→L5 feedback edge: a sapient that can act on its world makes history.
+/// L4→L5 反馈边：能够作用于其世界的智慧生物会创造历史。
 fn mind_beat(biosphere: &Biosphere) -> u32 {
     if biosphere
         .first_sapient()
@@ -232,7 +221,7 @@ fn mind_beat(biosphere: &Biosphere) -> u32 {
     }
 }
 
-/// The L5→L3/L2 feedback edge: industry above the population threshold.
+/// L5→L3/L2 反馈边：超过人口阈值的工业。
 fn industry_beat(population: u64, civilization: &Civilization) -> u32 {
     if population > INDUSTRIAL_POPULATION_THRESHOLD
         && civilization.has_technology(TechId::SteamPower)
@@ -243,7 +232,7 @@ fn industry_beat(population: u64, civilization: &Civilization) -> u32 {
     }
 }
 
-/// The fate-anchor rule from the module docs: causality decides, not demography.
+/// 来自模块文档的命运锚点规则：由因果性决定，而非人口。
 fn fate_anchor_budget(recipe: &ResolvedRecipe, meta: &MetaPhysics) -> u16 {
     let causality = &meta.causality;
     if causality.determinism == Determinism::FateAnchored && causality.fate_anchors {

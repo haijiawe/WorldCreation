@@ -30,7 +30,7 @@
 
 ### 2.1 编码器选择
 
-- **已冻结（JOB-0002）：`postcard`**，`schema_version` 当前为 `23`（完整升级链见 `crates/world-domain/src/version.rs`；§2.4 只记录到第 5 档，是历史片段）。这是决定，不再是“待定”。
+- **已冻结（JOB-0002）：`postcard`**，`schema_version` 当前为 `31`（R29 在 `WorldState` 末尾追加 `health`；完整升级链见 `crates/world-domain/src/version.rs`；§2.4 只记录到第 5 档，是历史片段）。这是决定，不再是“待定”。
 - 体积实测（三次运行，每次字节完全相同）：bincode/postcard 比值为 **1.057x**（1 KiB 对象，1176 个）、**1.117x**（单个 1 MiB 对象）、**1.129x**（84 个 1 MiB 对象：66.59 MiB 对 75.20 MiB payload）。postcard 更小是确定性事实。
 - 计时**不能**作为证据：区间互相重叠且赢家在不同轮次之间翻转（机器同时在编译），此前宣称的 **27% / 74%** 速度优势已撤回；计时结论按“中性”处理。
 - 选择理由：payload 更小、计时中性、配置面更小；`bincode 3.0.0` 上游是 tombstone 发布，只剩 `compile_error!` 且没有 serde feature，因此只有 **2.0.1** 可用且必须精确 pin。未选中的 `bincode` 只保留 debug/测量路径。
@@ -60,7 +60,7 @@ magic("WCSNAP\0\0") | format_version(u16) | codec(u8) | schema_version(u32)
 ### 2.4 版本与迁移
 
 - `schema_version` 单调递增；未知版本返回 `SNAPSHOT_VERSION_UNSUPPORTED`，不猜测字段。
-- **早期四条升级记录（不是全部：当前已到 `21`，见 `crates/world-domain/src/version.rs`）**：JOB-0005 给 `world-sim` 的 `Society` 加了 `intents` 映射（`1 → 2`）；JOB-0007 给 `Economy` 加了 `markets`/`recipes`、给 `Polity` 加了 `treasury`（`2 → 3`）；JOB-0008 给 `Society` 加了 `factions`、给 `Civilization` 加了 `stage`/`stage_since`/`discovered`（`3 → 4`）；JOB-0009 给 `Society` 加了 `intents_decided_at`、给 `Narrative` 加了 `minds`/`anchors`（`4 → 5`）。四次都是 postcard 布局变化，故 `schema_version` 必须升。**旧版本被拒绝而不是尝试读**——新读者会把旧字节解成貌似合法但错位的数据，那是静默错误，比拒绝更糟。没有 migrator；这些存档在本仓从未发布过，不需要迁移。表结构版本（SQLite `schema_migrations`）是另一个数字，仍是 `1`，两者不可混用。
+- **早期四条升级记录（不是全部：当前已到 `31`，见 `crates/world-domain/src/version.rs`）**：JOB-0005 给 `world-sim` 的 `Society` 加了 `intents` 映射（`1 → 2`）；JOB-0007 给 `Economy` 加了 `markets`/`recipes`、给 `Polity` 加了 `treasury`（`2 → 3`）；JOB-0008 给 `Society` 加了 `factions`、给 `Civilization` 加了 `stage`/`stage_since`/`discovered`（`3 → 4`）；JOB-0009 给 `Society` 加了 `intents_decided_at`、给 `Narrative` 加了 `minds`/`anchors`（`4 → 5`）。四次都是 postcard 布局变化，故 `schema_version` 必须升。**R28 第 30 档**：`Physical` 末尾追加 `cities`（城市实体），29 及更旧被拒绝；**R29 第 31 档**：`WorldState` 末尾追加 `health`（空的免疫到期表），30 及更旧被拒绝。**旧版本被拒绝而不是尝试读**——新读者会把旧字节解成貌似合法但错位的数据，那是静默错误，比拒绝更糟。没有 migrator；这些存档在本仓从未发布过，不需要迁移。表结构版本（SQLite `schema_migrations`）是另一个数字，仍是 `1`，两者不可混用。
 - **写测试时不要钉死版本字面量**：`crates/world-store/src/snapshot.rs` 的测试用 `fn schema() -> u32 { SUPPORTED_SCHEMA_VERSIONS[0] }`，"拒绝不认识的版本"的用例用 `schema() + 1`。只有**故意冻结 wire 字节**的测试（`crates/world-domain` 的信封 JSON、`tests/kernel-vectors`）才允许写数字，而且它们红了必须当决策看，不能当噪声改。
 - 迁移器 `N → N+1` 必须有往返测试：旧快照 → 新格式 → 关键字段等价，且迁移后 hash 稳定。
 - canonical JSON 导出由 `worldctl dump --format json` 提供，永不作为输入路径。
@@ -134,8 +134,21 @@ magic("WCSNAP\0\0") | format_version(u16) | codec(u8) | schema_version(u32)
   （`census` 的注册表是手写的 15 系统列表，不含它们，所以今天全仓没有一条自然层的性能证据）；
   ③C1 的真实场景与稳态人口（1,000 being 且全开臂会挤到 2,318 人一个点，见 JOB-0023 的缺陷）。
 
-## 5. 指标修订与新增
+### 4.2 十年端到端与归档成本（R30，2026-11-29）
 
+R30 第一次跑满十年，口径是**端到端进程墙钟**（含启动、加载、归档重建、保存），与 §4.1 的进程内每 tick 探针不可直接比较。
+
+| 场景（28 being，seed 1，release） | 墙钟 | 峰值工作集 | 归档 | 结果 |
+| --- | ---: | ---: | --- | --- |
+| 10 段 × 8,760 tick（每段新进程） | **1,175.30 s** | 48.5 MB（第 7 年） | 100,835 条 / 9,131,407 B | `05cc9d7a…` |
+| 1 次进程 × 87,600 tick（只保存一次） | **2,567.62 s** | 146.7 MB | 同上 | `05cc9d7a…` |
+
+- 两档 `state_hash`、`events=544,485`、`mutations=17,529,356` 与归档字节**逐位相同**；只有 `generation` 不同（11 vs 2）。
+- 分块的单段墙钟 29.4–177.3 秒，随年份上升但无平方爆炸；主因是每段都要重读归档、重建 `Narrative.history`、逐条校验链（未做 profile，不拆占比）。
+- 一次进程的逐批 CPU 从约 100 秒/10,000 tick 涨到约 290 秒/10,000 tick：不保存时全部事件留在活日志，折叠读取者的成本随事件数上升。**每年保存一次**是当前规模下最省时的跑法。
+- 归档读取有显式护栏：`MAX_ARCHIVE_RECORDS=1_000_000`（约 90 MB），超限在分配前返回 `ArchiveError::TooManyRecords`，不截断历史。分层归档与账本物化见 `docs/09` OPEN-47。
+
+## 5. 指标修订与新增
 数值口径：所有百分位报样本量、分位数算法（nearest-rank 或 t-digest）与预热轮数；只报 P99 不报样本量视为无效声明。
 
 | 指标 | 场景 | 门禁 | 样本量 |

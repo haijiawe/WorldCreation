@@ -1,29 +1,29 @@
-//! Consumption: hungry beings eat out of the market they are standing in.
+//! 消费：饥饿的 being 从其所处的市场中进食。
 //!
-//! Every tick, each living being whose hunger is above
-//! [`economy::EAT_THRESHOLD`] buys food from the market at its
-//! location. Meal is eaten before grain, because meal is worth more hunger relief per gram; if
-//! the market has no meal the being falls back to raw grain. A being stops when it reaches
-//! [`economy::SATIATED`], and never eats more than
-//! [`economy::MAX_EAT_GRAMS`] of one good in one tick.
+//! 每个 tick，每个 hunger 高于
+//! [`economy::EAT_THRESHOLD`] 的存活 being 会从位于其
+//! location 的市场购买食物。meal 先于 grain 被吃掉，因为每克 meal 的饥饿缓解价值更高；
+//! 若市场没有 meal，该 being 退而食用生 grain。being 达到
+//! [`economy::SATIATED`] 即停止，且一个 tick 内单个货物绝不多于
+//! [`economy::MAX_EAT_GRAMS`] 的单种货物。
 //!
-//! # Why hunger and stock move together
+//! # 为何 hunger 与库存一同变化
 //!
-//! Eating is the one place where the two halves of the world meet: the physical channel
-//! ([`crate::systems::resource_system`], which regenerates `Location::food_stock`) and the
-//! market channel (this system, which spends `GoodLedger::stock`). Both lower hunger, and both
-//! are capped by what is actually there — a being with an empty market in front of it stays
-//! hungry however much relief a gram *would* have given. That is what keeps the food supply
-//! load-bearing for the population curve instead of decorative.
+//! 进食是世界两半相遇的唯一之处：物理通道
+//! （[`crate::systems::resource_system`]，它再生 `Location::food_stock`）与
+//! 市场通道（本系统，它花费 `GoodLedger::stock`）。两者都降低 hunger，且两者
+//! 都受制于实际存在的量——面对空市场的 being 依然饥饿，
+//! 无论一克食物*本可*提供多少缓解。这正是让食物供给
+//! 对人口曲线具有承重作用、而非装饰的原因。
 //!
-//! # What it writes
+//! # 它写入什么
 //!
-//! One [`Mutation::SetBeingHunger`] per being whose hunger changed, one
-//! [`Mutation::SetGoodStock`] per ledger that lost grams, and — since CAP-044 — one
-//! [`Mutation::SetBeingPurse`] per being that paid for its meal plus one
-//! [`Mutation::AddPolityTreasury`] for the money the meal cost. `produced_last` and `price` are
-//! passed through untouched; `consumed_last` accumulates, and
-//! [`crate::systems::market_system`] settles it after pricing.
+//! 对每个 hunger 发生变化的 being 一个 [`Mutation::SetBeingHunger`]，对
+//! 每个失去克数的账本一个 [`Mutation::SetGoodStock`]，并且——自 CAP-044 起——
+//! 对每个为其 meal 付费的 being 一个 [`Mutation::SetBeingPurse`]，外加一个
+//! 为这顿 meal 的花费而计的 [`Mutation::AddPolityTreasury`]。`produced_last` 与 `price`
+//! 原样透传；`consumed_last` 会累加，
+//! 并由 [`crate::systems::market_system`] 在定价后结算。
 //!
 //! # 付款为什么要这样设计（CAP-044）
 //!
@@ -49,7 +49,7 @@ use crate::error::SystemError;
 use crate::state::{GoodId, GoodLedger, WorldState};
 use crate::system::{System, SystemContext};
 
-/// Identifier of the consumption system.
+/// 消费系统的标识符。
 pub const SYSTEM_ID: SystemId = SystemId::new(9);
 
 /// 「有人想吃但没吃够」的事件类型（R6）。
@@ -96,7 +96,7 @@ pub fn decode_market_shortfall(
     Some((world_domain::Tick::new(tick), code, Grams::new(shortfall)))
 }
 
-/// Cadence of the consumption system: beings eat whenever they are hungry.
+/// 消费系统的运行节奏：being 只要饥饿就进食。
 pub const CADENCE: Cadence = Cadence::EVERY_TICK;
 
 /// 一个人找吃的顺序：可食的内置货，按「每克营养降序、同营养按 id 升序」。
@@ -112,10 +112,10 @@ pub fn preference() -> &'static [GoodId] {
         .as_slice()
 }
 
-/// Static description of the consumption system.
+/// 消费系统的静态描述。
 ///
-/// It reads the markets and the beings, and writes both back: hunger lives in
-/// [`StateLens::Society`] and the grams it spends live in [`StateLens::Economy`].
+/// 它读取市场与 being，并把两者都写回：hunger 位于
+/// [`StateLens::Society`]，它花费的克数位于 [`StateLens::Economy`]。
 ///
 /// 写面在 CAP-044 之后多了 [`StateLens::Polity`]：饭吃下去，钱从钱包转进国库（见模块文档的
 /// 「付款为什么要这样设计」）。钱是真的进了 [`crate::state::Polity::treasury`]，所以必须声明。
@@ -134,12 +134,12 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// Feeds the hungry out of the markets they stand in.
+/// 从饥饿者所在的市场为其提供食物。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ConsumptionSystem;
 
 impl ConsumptionSystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -152,7 +152,7 @@ impl System for ConsumptionSystem {
     }
 
     fn run(&self, cx: &SystemContext<'_>, out: &mut ChangeSet) -> Result<(), SystemError> {
-        // Plan phase: intended ledgers keyed by (location, good), and intended hunger per being.
+        // 计划阶段：以 (location, good) 为键的意向账本，以及每个 being 的意向 hunger。
         let mut ledgers: BTreeMap<(EntityId, GoodId), GoodLedger> = BTreeMap::new();
         let mut hunger: BTreeMap<EntityId, BasisPoints> = BTreeMap::new();
         // 钱包：`deltas` 记这一 tick 每个人净变动的钱（买饭为负、分到货款为正），结束时一次
@@ -296,7 +296,7 @@ impl System for ConsumptionSystem {
             }
         }
 
-        // Emit phase.
+        // 产出阶段。
         for (id, value) in hunger {
             out.push(Mutation::SetBeingHunger { id, value });
         }
@@ -379,6 +379,12 @@ impl System for ConsumptionSystem {
                 .get(&location)
                 .map_or(BasisPoints::ZERO, |market| market.tax_bp);
             let tax = economy::tax_on(revenue, tax_bp);
+            // R51：抽税要过一遍政权的税收遵从率——合法性低的地方收不上来全额。
+            // 遵从率满格（10,000）时这一个乘法是恒等，逐位等于 R50。
+            let tax = crate::politics::legitimacy::tax_with_compliance(
+                tax,
+                cx.state.polity.tax_compliance_bp,
+            );
             let pool = revenue.checked_sub(tax).unwrap_or(Money::ZERO);
             to_treasury = to_treasury.checked_add(tax).unwrap_or(to_treasury);
             // 谁算「本地劳动者」沿用原先发工资的规矩：分过工的地点只付在职者，没分过工的
@@ -456,7 +462,7 @@ impl System for ConsumptionSystem {
     }
 }
 
-/// The ledger `good` at `location` will have after the writes planned so far.
+/// 在目前已计划的写入之后，`location` 处 `good` 将拥有的账本。
 /// 从本地已落成的粮仓里取 `grams` 克某种货，返回真取到的克数（JOB-0110）。
 ///
 /// 遍历 `structures` 是 `BTreeMap` 的 id 升序，装到取够为止：结果只由状态决定，
@@ -541,9 +547,11 @@ mod tests {
     fn state(hunger: i32, meal: i64, grain: i64) -> WorldState {
         let mut state = WorldState {
             physical: Physical {
+                celestial: Default::default(),
                 primary_planet: None,
                 regions: BTreeMap::new(),
                 locations: BTreeMap::new(),
+                cities: std::collections::BTreeMap::new(),
             },
             ..WorldState::default()
         };
@@ -814,6 +822,8 @@ mod tests {
     #[test]
     fn a_meal_pays_tax_to_the_treasury_and_wages_to_the_local_workers() {
         let mut state = state(9_000, 0, 200);
+        // 这条只测「税基是真实付出去的饭钱」，把遵从率钉在满格让乘法成为恒等。
+        state.polity.tax_compliance_bp = 10_000;
         let market = state.economy.markets.get_mut(&location()).expect("market");
         market.tax_bp = BasisPoints::new(500);
         market.goods.get_mut(&GoodId::GRAIN).expect("grain").price = Money::new(20);
@@ -855,6 +865,35 @@ mod tests {
             1_000 - tax,
             "货款扣掉税之后回到本地劳动者手里，不再整笔归国库"
         );
+    }
+
+    /// 一场变更里进了国库多少钱。
+    fn treasury_of(changes: &[Mutation]) -> i64 {
+        changes
+            .iter()
+            .filter_map(|mutation| match mutation {
+                Mutation::AddPolityTreasury { delta } => Some(delta.get()),
+                _ => None,
+            })
+            .sum()
+    }
+
+    #[test]
+    fn a_low_compliance_world_collects_only_part_of_the_tax() {
+        let mut state = state(9_000, 0, 200);
+        let market = state.economy.markets.get_mut(&location()).expect("market");
+        // 税率与遵从率都取「一半」，好让两边都算得出整文钱：5% 的税、50% 的遵从。
+        market.tax_bp = BasisPoints::new(5_000);
+        market.goods.get_mut(&GoodId::GRAIN).expect("grain").price = Money::new(20);
+        let eater = id(EntityKind::Being, 1);
+        state.economy.purses.insert(eater, Money::new(1_000));
+
+        state.polity.tax_compliance_bp = 10_000;
+        let full = treasury_of(&run(&state));
+        assert!(full > 0, "满格遵从率必须先收到税");
+        state.polity.tax_compliance_bp = 5_000;
+        let half = treasury_of(&run(&state));
+        assert_eq!(half, full * 5_000 / 10_000, "半格遵从率只收上来一半税");
     }
 
     #[test]

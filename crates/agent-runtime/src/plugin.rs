@@ -1,14 +1,13 @@
-//! Plugin manifests: bounded, pure parsing of an untrusted document, plus the registry that holds
-//! a manifest only when the host grant already permits what it declares (CAP-095).
+//! 插件清单（manifest）：对不可信文档做有界、纯粹的解析，外加一个注册表，
+//! 只有在宿主授权本就许可清单所声明内容时才接纳该清单（CAP-095）。
 //!
-//! A plugin is described by a JSON document — a *manifest* — that names the plugin and lists the
-//! capabilities it wants. This module parses that document and nothing else: it opens no file,
-//! reads no directory, and starts no process. [`PluginManifest::parse`] takes bytes and returns a
-//! value or a [`ManifestError`]; that purity is what makes the parser testable against hostile
-//! input without a filesystem, and it is enforced by the crate's `io_free` boundary rule rather
-//! than by good intentions.
+//! 插件由一个 JSON 文档描述——即 *manifest*（清单）——它标明插件名称并列出所需的
+//! 能力。本模块只解析该文档，别的一概不做：不打开文件、不读取目录、不启动进程。
+//! [`PluginManifest::parse`] 接收字节，返回一个值或一个 [`ManifestError`]；正是这份纯粹性
+//! 让解析器无需文件系统即可针对恶意输入进行测试，而这一点由 crate 的 `io_free` 边界规则
+//! 强制保证，而非仅凭善意。
 //!
-//! # The document
+//! # 文档结构
 //!
 //! ```json
 //! {
@@ -24,35 +23,32 @@
 //! }
 //! ```
 //!
-//! `schema_version`, `id`, `name` and `version` are required; `permissions` is optional and
-//! defaults to empty. Every other key is refused — a typo such as `permission` must not silently
-//! produce a plugin with no permissions, and an unknown key must not be ignored on the theory that
-//! it is harmless.
+//! `schema_version`、`id`、`name` 和 `version` 为必填；`permissions` 可选，默认为空。其它任何
+//! 键都会被拒绝——像 `permission` 这样的拼写错误绝不能悄悄产出一个没有任何权限的插件，
+//! 未知键也不能以"它无害"为由被忽略。
 //!
-//! # Bounds, and what each one stops
+//! # 各项上限及其拦截的对象
 //!
-//! | bound | stops |
+//! | 上限 | 拦截对象 |
 //! | --- | --- |
-//! | [`MAX_MANIFEST_BYTES`] | a document large enough to exhaust memory before a verdict |
-//! | [`crate::untrusted::MAX_NESTING_DEPTH`] | a deeply nested document that would recurse |
-//! | [`MAX_PERMISSION_HOSTS`] | a host list long enough to make adjudication expensive |
-//! | [`MAX_MANIFEST_PERMISSIONS`] | a permission list longer than a tool may declare |
-//! | [`MAX_PLUGIN_ID_BYTES`] etc. | a name, id or version long enough to obscure a log line |
+//! | [`MAX_MANIFEST_BYTES`] | 大到足以在裁决前耗尽内存的文档 |
+//! | [`crate::untrusted::MAX_NESTING_DEPTH`] | 会触发递归的深层嵌套文档 |
+//! | [`MAX_PERMISSION_HOSTS`] | 长到让裁决变得昂贵的 host 列表 |
+//! | [`MAX_MANIFEST_PERMISSIONS`] | 超过一个工具可声明数量的权限列表 |
+//! | [`MAX_PLUGIN_ID_BYTES`] etc. | 长到足以模糊日志行的名称、id 或版本号 |
 //!
-//! Nesting is checked twice on purpose: `serde_json` refuses beyond its own recursion limit, and
-//! [`crate::untrusted::check_value`] refuses beyond the crate's shallower one. Cyclic *structures*
-//! cannot be expressed in a JSON byte string, so "depth" is the shape of that attack reachable
-//! here; the analogous duplicate is a repeated plugin id, which the registry refuses.
+//! 嵌套深度刻意检查两次：`serde_json` 在其自身的递归上限之外会拒绝，
+//! [`crate::untrusted::check_value`] 则在 crate 更浅的上限之外拒绝。循环 *结构* 无法用
+//! JSON 字节串表达，因此"深度"是此处可触发的该攻击形态；与之对应的重复项是重复的
+//! 插件 id，注册表会拒绝它。
 //!
-//! # Declared is not granted
+//! # 声明不等于授权
 //!
-//! Parsing says what a plugin *wants*. [`PluginRegistry::register`] then checks the declaration
-//! against the grant the host installed and refuses the whole plugin if any request is outside it
-//! — there is no partial registration, because a plugin that got half its permissions and then
-//! failed would leave a state nobody decided on. Registration never widens the grant: the grant
-//! is shared and immutable through the registry (there is no accessor that returns a `&mut`), so
-//! one plugin's manifest cannot change what another plugin may do, and a refused plugin leaves
-//! the registry exactly as it was.
+//! 解析只表达插件 *想要* 什么。[`PluginRegistry::register`] 随后将声明与宿主机安装的
+//! 授权进行核对，只要有任何请求超出授权就拒绝整个插件——不存在部分注册，因为一个拿到
+//! 一半权限随后失败的插件会留下无人决定过的状态。注册永不扩大授权：授权在注册表内
+//! 共享且不可变（没有任何返回 `&mut` 的访问器），因此一个插件的清单无法改变另一个插件
+//! 可做的事，被拒绝的插件也不会让注册表发生任何改变。
 
 use core::fmt;
 use std::collections::BTreeMap;
@@ -66,79 +62,78 @@ use crate::capability::{
 use crate::tool::is_snake_case;
 use crate::untrusted::{self, UntrustedKind};
 
-/// The only manifest schema version this crate understands.
+/// 本 crate 唯一理解的清单 schema 版本。
 pub const MANIFEST_SCHEMA_VERSION: u32 = 1;
 
-/// Longest manifest document accepted, in bytes.
+/// 可接受的最长清单文档，单位为字节。
 pub const MAX_MANIFEST_BYTES: usize = 64 * 1024;
 
-/// Longest plugin id accepted, in bytes.
+/// 可接受的最长插件 id，单位为字节。
 pub const MAX_PLUGIN_ID_BYTES: usize = 64;
 
-/// Longest plugin display name accepted, in bytes.
+/// 可接受的最长插件显示名称，单位为字节。
 pub const MAX_PLUGIN_NAME_BYTES: usize = 128;
 
-/// Longest plugin version string accepted, in bytes.
+/// 可接受的最长插件版本字符串，单位为字节。
 pub const MAX_PLUGIN_VERSION_BYTES: usize = 32;
 
-/// How many entries the `permissions` array may hold.
+/// `permissions` 数组最多可容纳的条目数。
 ///
-/// Deliberately the same number as [`MAX_CAPABILITIES_PER_TOOL`]: a manifest lists one entry per
-/// capability, so a longer list would be refused by the capability set anyway and reporting it
-/// here names the document's own field instead of a downstream limit.
+/// 刻意与 [`MAX_CAPABILITIES_PER_TOOL`] 取同一数值：清单为每个能力列一条，更长的列表
+/// 反正也会被能力集拒绝，而在此处报告则指向文档自身的字段，而非某个下游上限。
 pub const MAX_MANIFEST_PERMISSIONS: usize = MAX_CAPABILITIES_PER_TOOL;
 
-/// How many hosts one `network` permission may list.
+/// 一条 `network` 权限最多可列出的 host 数量。
 pub const MAX_PERMISSION_HOSTS: usize = MAX_CAPABILITY_HOSTS;
 
-/// The closed set of reasons a manifest is refused.
+/// 清单被拒绝原因的封闭集合。
 ///
-/// The spelling is part of the contract: an upper layer branches on the code, never on the
-/// detail text. Codes are append-only — a code never changes meaning and is never reused.
+/// 拼写是契约的一部分：上层依据 code 分支，绝不依赖 detail 文本。code 只增不改——
+/// 一个 code 的含义永不改变，也永不复用。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ManifestErrorCode {
-    /// The document exceeded [`MAX_MANIFEST_BYTES`].
+    /// 文档超过了 [`MAX_MANIFEST_BYTES`]。
     TooLarge,
-    /// The document is not UTF-8.
+    /// 文档不是 UTF-8。
     NotUtf8,
-    /// The document is not JSON, or a field has the wrong JSON type.
+    /// 文档不是 JSON，或某个字段的 JSON 类型不对。
     Malformed,
-    /// The document nests deeper than [`crate::untrusted::MAX_NESTING_DEPTH`].
+    /// 文档嵌套深度超过 [`crate::untrusted::MAX_NESTING_DEPTH`]。
     TooDeep,
-    /// A string in the document is longer than [`crate::untrusted::MAX_STRING_BYTES`].
+    /// 文档中某个字符串长度超过 [`crate::untrusted::MAX_STRING_BYTES`]。
     StringTooLong,
-    /// A key this schema does not define appeared.
+    /// 出现了本 schema 未定义的键。
     UnknownField,
-    /// A required key is absent.
+    /// 缺少一个必填键。
     MissingField,
-    /// `id` is not a short snake_case name.
+    /// `id` 不是简短的 snake_case 名称。
     InvalidId,
-    /// `name` is empty, too long, or contains a control character.
+    /// `name` 为空、过长，或包含控制字符。
     InvalidName,
-    /// `version` is not `MAJOR.MINOR.PATCH` with numeric parts.
+    /// `version` 不是各段均为数字的 `MAJOR.MINOR.PATCH`。
     InvalidVersion,
-    /// `schema_version` is a number, but not the one this crate reads.
+    /// `schema_version` 是数字，但不是本 crate 所读取的那个。
     UnsupportedSchemaVersion,
-    /// More than [`MAX_MANIFEST_PERMISSIONS`] permission entries.
+    /// 权限条目多于 [`MAX_MANIFEST_PERMISSIONS`] 个。
     TooManyPermissions,
-    /// A `capability` value that is not `network`, `filesystem` or `process`.
+    /// `capability` 值不是 `network`、`filesystem` 或 `process`。
     UnknownPermission,
-    /// A `filesystem` permission whose `scope` is not a known scope.
+    /// `filesystem` 权限的 `scope` 不是已知的范围。
     InvalidScope,
-    /// A `network` permission listing more than [`MAX_PERMISSION_HOSTS`] hosts.
+    /// `network` 权限列出的 host 数量超过 [`MAX_PERMISSION_HOSTS`] 个。
     TooManyHosts,
-    /// A host the network layer refuses (IP literal, local name, wildcard, non-ASCII, malformed).
+    /// 网络层拒绝的 host（IP 字面量、本机名、通配符、非 ASCII、格式错误）。
     InvalidHost,
-    /// The same capability (or the same filesystem scope) appeared twice.
+    /// 同一能力（或同一 filesystem 范围）出现了两次。
     DuplicatePermission,
-    /// A declared permission the host grant does not permit.
+    /// 声明了一项宿主授权并不许可的权限。
     PermissionNotGranted,
-    /// A plugin with this id is already registered.
+    /// 该 id 的插件已注册。
     DuplicatePluginId,
 }
 
 impl ManifestErrorCode {
-    /// Every code, in declaration order.
+    /// 全部 code，按声明顺序。
     pub const ALL: [Self; 19] = [
         Self::TooLarge,
         Self::NotUtf8,
@@ -161,7 +156,7 @@ impl ManifestErrorCode {
         Self::DuplicatePluginId,
     ];
 
-    /// The stable lowercase name used in audit text and by callers.
+    /// 用于审计文本及供调用方使用的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -194,11 +189,10 @@ impl fmt::Display for ManifestErrorCode {
     }
 }
 
-/// A manifest refusal: a closed [`ManifestErrorCode`] plus, optionally, bounded context.
+/// 一次清单拒绝：一个封闭的 [`ManifestErrorCode`]，外加（可选的）有界上下文。
 ///
-/// The shape follows the crate's existing `ToolError`: the code is stable and matchable, the
-/// detail is for humans and is truncated to keep a bad document from writing an unbounded line
-/// into a log.
+/// 形态沿用 crate 既有的 `ToolError`：code 稳定且可匹配，detail 供人阅读，并会被截断，
+/// 以免一份坏文档往日志里写入无界的一行。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ManifestError {
     code: ManifestErrorCode,
@@ -206,18 +200,18 @@ pub struct ManifestError {
 }
 
 impl ManifestError {
-    /// A refusal with no context.
+    /// 不带上下文的拒绝。
     #[must_use]
     pub const fn new(code: ManifestErrorCode) -> Self {
         Self { code, detail: None }
     }
 
-    /// A refusal with bounded context.
+    /// 带上下文的拒绝。
     #[must_use]
     pub fn with_detail(code: ManifestErrorCode, detail: impl Into<String>) -> Self {
         let detail: String = detail.into();
         let detail = if detail.len() > MAX_ERROR_DETAIL_BYTES {
-            // Cut on a character boundary so the message stays valid text.
+            // 在字符边界处截断，以保证消息仍是合法文本。
             let mut end = MAX_ERROR_DETAIL_BYTES;
             while end > 0 && !detail.is_char_boundary(end) {
                 end -= 1;
@@ -232,20 +226,20 @@ impl ManifestError {
         }
     }
 
-    /// The closed code.
+    /// 封闭的 code。
     #[must_use]
     pub const fn code(&self) -> ManifestErrorCode {
         self.code
     }
 
-    /// The bounded human context, when there is any.
+    /// 有界的人类可读上下文（若存在）。
     #[must_use]
     pub fn detail(&self) -> Option<&str> {
         self.detail.as_deref()
     }
 }
 
-/// Longest context appended to a [`ManifestError`], in bytes.
+/// 追加到 [`ManifestError`] 的最长上下文，单位为字节。
 pub const MAX_ERROR_DETAIL_BYTES: usize = 160;
 
 impl fmt::Display for ManifestError {
@@ -259,10 +253,10 @@ impl fmt::Display for ManifestError {
 
 impl std::error::Error for ManifestError {}
 
-/// A parsed plugin manifest: the plugin's identity and what it declares it needs.
+/// 一份解析完成的插件清单：插件的身份及其声明所需的内容。
 ///
-/// There is no way to build one that skipped validation: the fields are private and the only
-/// constructors are [`Self::parse`] and [`Self::parse_str`].
+/// 无法构造一个跳过校验的实例：字段是私有的，唯一的构造入口是 [`Self::parse`] 和
+/// [`Self::parse_str`]。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginManifest {
     id: String,
@@ -272,12 +266,12 @@ pub struct PluginManifest {
 }
 
 impl PluginManifest {
-    /// Parse a manifest from bytes, purely.
+    /// 从字节纯粹地解析一份清单。
     ///
     /// # Errors
     ///
-    /// A [`ManifestError`]. The order of checks is fixed: size, UTF-8, JSON, depth and string
-    /// bounds, schema, then the permission list. Each failure names the field responsible.
+    /// 返回一个 [`ManifestError`]。检查顺序固定：大小、UTF-8、JSON、深度与字符串上限、
+    /// schema，然后是权限列表。每一处失败都会指明相应字段。
     pub fn parse(bytes: &[u8]) -> Result<Self, ManifestError> {
         if bytes.len() > MAX_MANIFEST_BYTES {
             return Err(ManifestError::with_detail(
@@ -294,11 +288,11 @@ impl PluginManifest {
         Self::parse_str(text)
     }
 
-    /// Parse a manifest from text, purely.
+    /// 从文本纯粹地解析一份清单。
     ///
     /// # Errors
     ///
-    /// As [`Self::parse`].
+    /// 同 [`Self::parse`]。
     pub fn parse_str(text: &str) -> Result<Self, ManifestError> {
         if text.len() > MAX_MANIFEST_BYTES {
             return Err(ManifestError::with_detail(
@@ -360,41 +354,41 @@ impl PluginManifest {
         })
     }
 
-    /// The schema version of the document this was parsed from. Always
-    /// [`MANIFEST_SCHEMA_VERSION`], since any other value is refused.
+    /// 解析来源文档的 schema 版本。恒为 [`MANIFEST_SCHEMA_VERSION`]，
+    /// 因为任何其它值都会被拒绝。
     #[must_use]
     pub const fn schema_version(&self) -> u32 {
         MANIFEST_SCHEMA_VERSION
     }
 
-    /// The plugin id: short, snake_case, unique in a registry.
+    /// 插件 id：简短、snake_case，在注册表内唯一。
     #[must_use]
     pub fn id(&self) -> &str {
         &self.id
     }
 
-    /// The display name.
+    /// 显示名称。
     #[must_use]
     pub fn name(&self) -> &str {
         &self.name
     }
 
-    /// The `MAJOR.MINOR.PATCH` version string, as written.
+    /// 按原样书写的 `MAJOR.MINOR.PATCH` 版本字符串。
     #[must_use]
     pub fn version(&self) -> &str {
         &self.version
     }
 
-    /// What the plugin declares it needs. Not permission: see [`PluginRegistry::register`].
+    /// 插件声明其所需的内容。这不是授权：见 [`PluginRegistry::register`]。
     #[must_use]
     pub fn capabilities(&self) -> &CapabilitySet {
         &self.capabilities
     }
 
-    /// Emit the canonical document for this manifest.
+    /// 输出本清单的规范文档。
     ///
-    /// Parsing the result yields an equal manifest, which is tested; the emitter exists so a
-    /// round-trip is a property of the type rather than a thing a caller has to hope for.
+    /// 解析其输出会得到相等的清单，这一点有测试覆盖；提供该输出函数，是为了让往返
+    /// （round-trip）成为类型本身的属性，而非调用方只能寄希望的事。
     #[must_use]
     pub fn to_json_string(&self) -> String {
         let mut object = Map::new();
@@ -438,10 +432,10 @@ impl PluginManifest {
     }
 }
 
-/// The keys the schema defines. Anything else is [`ManifestErrorCode::UnknownField`].
+/// schema 定义的键。其它任何键都视为 [`ManifestErrorCode::UnknownField`]。
 const KNOWN_MANIFEST_KEYS: [&str; 5] = ["schema_version", "id", "name", "version", "permissions"];
 
-/// Refuse any key the schema does not define.
+/// 拒绝 schema 未定义的任何键。
 fn check_known_keys(object: &Map<String, Value>) -> Result<(), ManifestError> {
     for key in object.keys() {
         if !KNOWN_MANIFEST_KEYS.contains(&key.as_str()) {
@@ -454,7 +448,7 @@ fn check_known_keys(object: &Map<String, Value>) -> Result<(), ManifestError> {
     Ok(())
 }
 
-/// Read a required unsigned integer field.
+/// 读取一个必填的无符号整数字段。
 fn required_u64(object: &Map<String, Value>, field: &str) -> Result<u64, ManifestError> {
     match object.get(field) {
         None => Err(ManifestError::with_detail(
@@ -470,7 +464,7 @@ fn required_u64(object: &Map<String, Value>, field: &str) -> Result<u64, Manifes
     }
 }
 
-/// Read a required string field.
+/// 读取一个必填的字符串字段。
 fn required_str<'a>(object: &'a Map<String, Value>, field: &str) -> Result<&'a str, ManifestError> {
     match object.get(field) {
         None => Err(ManifestError::with_detail(
@@ -485,11 +479,10 @@ fn required_str<'a>(object: &'a Map<String, Value>, field: &str) -> Result<&'a s
     }
 }
 
-/// Check `MAJOR.MINOR.PATCH` with numeric parts only.
+/// 校验仅含数字部分的 `MAJOR.MINOR.PATCH`。
 ///
-/// Pre-release and build metadata are refused rather than parsed: `1.0.0-beta` and `1.0.0+build`
-/// would each need a rule for what they mean for compatibility, and a plugin runtime that guesses
-/// is worse than one that says no.
+/// 预发布和构建元数据一律拒绝而非解析：`1.0.0-beta` 与 `1.0.0+build` 各自都需要
+/// 一条规则来说明它们对兼容性意味着什么，而一个靠猜的插件运行时比一个直接说不的更糟。
 fn parse_version(version: &str) -> Result<(), ManifestError> {
     if version.is_empty() || version.len() > MAX_PLUGIN_VERSION_BYTES {
         return Err(ManifestError::with_detail(
@@ -518,7 +511,7 @@ fn parse_version(version: &str) -> Result<(), ManifestError> {
     Ok(())
 }
 
-/// Parse the `permissions` array into a validated [`CapabilitySet`].
+/// 将 `permissions` 数组解析为经过校验的 [`CapabilitySet`]。
 fn parse_permissions(value: &Value) -> Result<CapabilitySet, ManifestError> {
     let Value::Array(entries) = value else {
         return Err(ManifestError::with_detail(
@@ -624,7 +617,7 @@ fn parse_permissions(value: &Value) -> Result<CapabilitySet, ManifestError> {
     CapabilitySet::try_new(capabilities).map_err(map_capability_error)
 }
 
-/// Read and validate the `hosts` array of a `network` permission.
+/// 读取并校验 `network` 权限的 `hosts` 数组。
 fn parse_hosts(entry: &Map<String, Value>, index: usize) -> Result<Vec<String>, ManifestError> {
     let Some(value) = entry.get("hosts") else {
         return Err(ManifestError::with_detail(
@@ -660,7 +653,7 @@ fn parse_hosts(entry: &Map<String, Value>, index: usize) -> Result<Vec<String>, 
     Ok(parsed)
 }
 
-/// Map an untrusted-input refusal onto the manifest vocabulary.
+/// 将不可信输入拒绝映射为清单的术语体系。
 fn map_untrusted(refusal: untrusted::UntrustedInput) -> ManifestError {
     let code = match refusal.kind {
         UntrustedKind::TooDeep => ManifestErrorCode::TooDeep,
@@ -670,7 +663,7 @@ fn map_untrusted(refusal: untrusted::UntrustedInput) -> ManifestError {
     ManifestError::with_detail(code, refusal.summary())
 }
 
-/// Map a capability-set refusal onto the manifest vocabulary.
+/// 将能力集拒绝映射为清单的术语体系。
 fn map_capability_error(error: CapabilityError) -> ManifestError {
     match error {
         CapabilityError::TooManyCapabilities => ManifestError::with_detail(
@@ -695,12 +688,11 @@ fn map_capability_error(error: CapabilityError) -> ManifestError {
     }
 }
 
-/// Plugins whose manifest the host grant already permits.
+/// 持有宿主授权本就许可其清单的插件。
 ///
-/// The registry holds one shared [`CapabilityGrant`] and, per plugin, the declaration that grant
-/// was checked against. It has no method that takes a `&mut CapabilityGrant` or returns one, so a
-/// plugin cannot widen the ceiling for itself or for anyone else; the only way the ceiling moves
-/// is [`Self::new`] at construction.
+/// 注册表持有一份共享的 [`CapabilityGrant`]，并为每个插件保存授权被核对时所依据的声明。
+/// 它没有任何接收或返回 `&mut CapabilityGrant` 的方法，因此插件无法为自己或他人抬高上限；
+/// 上限唯一的变动途径是在构造时调用 [`Self::new`]。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PluginRegistry {
     grant: CapabilityGrant,
@@ -708,7 +700,7 @@ pub struct PluginRegistry {
 }
 
 impl PluginRegistry {
-    /// A registry over `grant`, with no plugins.
+    /// 基于 `grant`、不含任何插件的注册表。
     #[must_use]
     pub fn new(grant: CapabilityGrant) -> Self {
         Self {
@@ -717,20 +709,20 @@ impl PluginRegistry {
         }
     }
 
-    /// The grant every manifest is measured against.
+    /// 所有清单据此衡量的授权。
     #[must_use]
     pub fn grant(&self) -> &CapabilityGrant {
         &self.grant
     }
 
-    /// Register a parsed manifest.
+    /// 注册一份已解析的清单。
     ///
     /// # Errors
     ///
-    /// - [`ManifestErrorCode::DuplicatePluginId`] if the id is already registered;
-    /// - [`ManifestErrorCode::PermissionNotGranted`] if any declared request is outside the
-    ///   grant. The whole plugin is refused: nothing is registered, so a failed registration
-    ///   leaves the registry exactly as it was and cannot half-apply a permission set.
+    /// - 若 id 已注册，返回 [`ManifestErrorCode::DuplicatePluginId`]；
+    /// - 若有任何声明的请求超出授权，返回 [`ManifestErrorCode::PermissionNotGranted`]。
+    ///   整个插件会被拒绝：什么都不注册，因此失败的注册不会改变注册表，也不会半途应用
+    ///   一套权限。
     pub fn register(&mut self, manifest: PluginManifest) -> Result<(), ManifestError> {
         if self.plugins.contains_key(manifest.id()) {
             return Err(ManifestError::with_detail(
@@ -752,51 +744,50 @@ impl PluginRegistry {
         Ok(())
     }
 
-    /// Parse and register in one step, purely.
+    /// 一步完成解析与注册，纯粹进行。
     ///
     /// # Errors
     ///
-    /// Whatever [`PluginManifest::parse`] or [`Self::register`] refuses.
+    /// 由 [`PluginManifest::parse`] 或 [`Self::register`] 拒绝的任何原因。
     pub fn register_bytes(&mut self, bytes: &[u8]) -> Result<(), ManifestError> {
         let manifest = PluginManifest::parse(bytes)?;
         self.register(manifest)
     }
 
-    /// The registered manifest for `id`.
+    /// `id` 对应的已注册清单。
     #[must_use]
     pub fn get(&self, id: &str) -> Option<&PluginManifest> {
         self.plugins.get(id)
     }
 
-    /// Whether `id` is registered.
+    /// `id` 是否已注册。
     #[must_use]
     pub fn is_registered(&self, id: &str) -> bool {
         self.plugins.contains_key(id)
     }
 
-    /// The permissions in force for `id`: exactly what its manifest declared, which registration
-    /// proved is no wider than the grant.
+    /// `id` 当前生效的权限：恰好是其清单所声明的内容，注册已证明它不超过授权。
     ///
-    /// `None` for an unregistered id — there is no fallback to another plugin's permissions and no
-    /// fallback to the grant, because both would hand a plugin something nobody declared.
+    /// 对于未注册的 id 返回 `None`——不会回退到另一个插件的权限，也不会回退到授权，
+    /// 因为两者都会给插件一些无人声明过的东西。
     #[must_use]
     pub fn effective_permissions(&self, id: &str) -> Option<&CapabilitySet> {
         self.plugins.get(id).map(PluginManifest::capabilities)
     }
 
-    /// How many plugins are registered.
+    /// 已注册插件的数量。
     #[must_use]
     pub fn len(&self) -> usize {
         self.plugins.len()
     }
 
-    /// Whether no plugin is registered.
+    /// 是否没有任何插件注册。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.plugins.is_empty()
     }
 
-    /// The registered ids, sorted.
+    /// 已注册的 id，已排序。
     pub fn ids(&self) -> impl Iterator<Item = &str> {
         self.plugins.keys().map(String::as_str)
     }
@@ -1004,8 +995,7 @@ mod tests {
             .expect("registered")
             .clone();
 
-        // A second plugin asking for something the grant does not hold is refused, and the first
-        // plugin's permissions are untouched.
+        // 第二个插件请求授权未持有的东西会被拒绝，第一个插件的权限不受影响。
         let second = r#"{
             "schema_version": 1,
             "id": "second",
@@ -1028,7 +1018,7 @@ mod tests {
         assert!(!registry.is_registered("second"));
         assert!(registry.effective_permissions("second").is_none());
 
-        // The second plugin, scoped to what it may actually have, registers alongside.
+        // 第二个插件按其实际可拥有的范围限定后，也一并注册。
         let second_ok = r#"{
             "schema_version": 1,
             "id": "second",

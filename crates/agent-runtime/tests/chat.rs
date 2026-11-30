@@ -1,9 +1,9 @@
-//! CAP-100: conversation state, streamed deltas, resume-after-drop and reconnect backoff.
+//! CAP-100：对话状态、流式增量、断流后续接与重连退避。
 //!
-//! The acceptance column for CAP-100 is "reconnect, cancel, resume after a broken stream". All
-//! three are exercised here against pure state: no clock is read, no socket is opened, and the
-//! reconnect policy hands the host a delay in ticks instead of sleeping. The gap this crate cannot
-//! close — carrying the bytes — is named in `verification.md`.
+//! CAP-100 的验收列是「重连、取消、断流后续接」。这
+//! 三者在纯状态上被演练：不读时钟、不开套接字，而
+//! 重连策略交给宿主一个以 tick 计的延迟而不是睡眠。本 crate 无法
+//! 闭合的缺口——承载字节——在 `verification.md` 中点名。
 
 use std::collections::BTreeSet;
 
@@ -14,14 +14,14 @@ use agent_runtime::{
     MAX_RECONNECT_ATTEMPTS, MessageLog, Part, ReconnectPolicy, ResumeRange,
 };
 
-/// A conversation that has been started and is ready to receive deltas.
+/// 一个已启动、准备好接收增量的对话。
 fn running() -> Conversation {
     let mut conversation = Conversation::new();
     conversation.start().expect("a fresh conversation starts");
     conversation
 }
 
-/// Build a conversation in the given state.
+/// 在给定状态下构建一个对话。
 fn in_state(state: ConversationState) -> Conversation {
     let mut conversation = Conversation::new();
     match state {
@@ -53,7 +53,7 @@ fn in_state(state: ConversationState) -> Conversation {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The state machine
+// 状态机
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -245,7 +245,7 @@ fn a_finished_conversation_is_terminal_and_holds_its_stream() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Streamed deltas: ordering, duplication, gaps
+// 流式增量：顺序、重复、缺口
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -311,10 +311,10 @@ fn a_repeated_sequence_is_a_duplicate_and_not_a_second_copy() {
 
 #[test]
 fn a_lower_sequence_is_reported_as_a_duplicate_because_stored_sequences_are_contiguous() {
-    // The accepted set is contiguous by construction, so any sequence below the expected one is
-    // necessarily already stored. The duplicate check therefore fires first and
-    // `ChatErrorCode::DeltaOutOfOrder` is a defensive code, exactly like `ImportErrorCode::
-    // InvalidUtf8`: it exists so the code is total, not because a caller can reach it.
+    // 被接受的集合按构造是连续的，因此任何低于期望值的序列号
+    // 必定已经存过。因此重复检查先触发，而
+    // `ChatErrorCode::DeltaOutOfOrder` 是一个防御性 code，正如 `ImportErrorCode::`
+    // `InvalidUtf8`：它存在是为了让 code 覆盖完整，而不是因为调用方能够到达它。
     let mut conversation = running();
     for (seq, text) in [(0u64, "a"), (1, "b"), (2, "c")] {
         conversation.append_delta(seq, text).expect("contiguous");
@@ -409,7 +409,7 @@ fn the_partial_text_is_rebuildable_from_the_stored_deltas() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Resume after a broken stream
+// 断流之后续接
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -524,7 +524,7 @@ fn a_clean_stream_and_a_flaky_stream_converge_on_the_same_conversation() {
         clean.append_delta(seq, text).expect("contiguous");
     }
 
-    // The flaky transport re-sends sequence 1 twice and only then moves on.
+    // 不稳定的传输把序列号 1 重发了两次，然后才继续。
     flaky.deliver(0, "一").expect("new");
     flaky.deliver(1, "二").expect("new");
     flaky.deliver(1, "二").expect("repeat is ignored");
@@ -691,7 +691,7 @@ fn the_chat_error_codes_are_closed_and_stable() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Messages, parts and replay
+// 消息、部件与回放
 // ---------------------------------------------------------------------------------------------
 
 #[test]

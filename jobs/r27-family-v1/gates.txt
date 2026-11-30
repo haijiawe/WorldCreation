@@ -1,0 +1,24 @@
+# R27 门禁记录（2026-11-29）
+
+工作目录：`E:\GitHub\我的项目\WorldCreation-main`
+构建：`cargo build --release -p worldctl --bin worldctl --jobs 2`，exit 0，1m 22s。
+
+| # | 命令 | 结果 |
+|---|---|---|
+| 1 | `cargo fmt --all --check` | exit 0 |
+| 2 | `cargo clippy --all-targets --all-features --jobs 2 -- -D warnings` | exit 0 |
+| 3 | `cargo test --workspace --all-targets --jobs 2 -- --skip the_child_receives_only_the_variables_the_spec_names --test-threads=2` | exit 0；201 段 / 3,914 passed / 0 failed / 9 ignored / 1 filtered |
+| 4 | `just check-generated` | exit 0；`check-generated: OK` |
+| 5 | `just check-boundaries` | exit 0；853 files，0 violations |
+| 6 | `just check-assets` | exit 0；15 JSON / 117,280 bytes，0 violations |
+| 7 | `cargo run --quiet -p kernel-vectors -- --check` | exit 0；50 vectors / 4,086 bytes / schema 29 |
+| 8 | `just world-golden` | exit 0；234 vectors / 33 worlds |
+| 9 | `just repo-map` + `just check-repo-map` | exit 0；`docs/agent-map.md` 159 行，字节一致 |
+| 10 | `node jobs/grid-audit-v2/verify-grid-audit.mjs` | PASS 15 / FAIL 0；466 处文件:行存在；D3=0 |
+| 11 | `just test-population` | exit 0；170.7 s；六臂计数/逐地点/粮食/运输逐位未变，六条 hash 重钉 |
+| 12 | `worldctl replay --to 8760`（28 人） | exit 0；`ticks_compared=8760`，`first_divergence=null` |
+| 13 | `worldctl replay --to 1000`（1000 人） | exit 0；`ticks_compared=1000`，`first_divergence=null` |
+
+未跑：`just verify`（本机 ruff/pnpm 环境阻塞，见 `AGENTS.md` §4.1）；R27 未改 UI/线缆，Studio 测试未在本批复跑。
+
+原始输出见本目录：`fmt.txt`、`clippy.txt`、`test-all.txt`、`check-generated.txt`、`check-boundaries.txt`、`check-assets.txt`、`kernel-vectors.txt`、`world-golden.txt`、`check-repo-map.txt`、`grid-audit.txt`、`test-population.txt`、`replay-28-year1.txt`、`replay-1000.txt`。

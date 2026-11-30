@@ -1,0 +1,14 @@
+# 旧 schema 快照拒绝（2026-11-30，R45）
+
+本批构建 `SUPPORTED_SCHEMA_VERSIONS = &[33]`，`SchemaVersion::CURRENT = 33`。
+
+R32 遗留世界 `jobs/r32-thousand-desktop/world-1000/` 是 schema 31 快照（`666e6d89…`），用当前 release 二进制打开：
+
+```text
+$ target\release\worldctl.exe info --world-dir jobs\r32-thousand-desktop\world-1000
+worldctl: could not open the world: snapshot schema 31 is not supported (supported: up to 33)
+exit=1
+```
+
+结论：旧 schema 被加载器在解码前拒绝，报错里带「支持到 33」，不是静默降级或误读。
+与 R32 当时对 schema 30/26 的拒绝（`migration-rejection.txt`）同一条路径，只是门槛从 31 抬到 33。

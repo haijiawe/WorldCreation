@@ -1,44 +1,44 @@
-//! Life-cycle facts: education, psychology, medical care and death cascades (CAP-053).
+//! 生命周期事实：教育、心理、医疗照护与死亡连锁（CAP-053）。
 //!
-//! # What this module is, and what it is not
+//! # 本模块是什么，以及不是什么
 //!
-//! This is the fact layer behind [`crate::systems::life_cycle_system`]. There is no
-//! `education`, `trauma`, `illness` or `health` field in [`crate::state::WorldState`], and
-//! adding one would change the postcard layout of every snapshot and force the kernel
-//! vectors and the golden worlds to be regenerated. Instead, every life-cycle fact is an
-//! event in [`crate::state::Narrative`], exactly the way [`crate::law`] records a verdict and
-//! [`crate::information`] records a message. The state schema stays at version 5, and both
-//! capabilities remain replayable and auditable: the log *is* the record.
+//! 这是 [`crate::systems::life_cycle_system`] 背后的事实层。它里面没有
+//! `education`、`trauma`、`illness` 或 `health` 字段在 [`crate::state::WorldState`] 中，而
+//! 新增一个会改变每份快照的 postcard 布局，并迫使内核向量
+//! 与基准（golden）世界重新生成。取而代之，每条生命周期事实都是
+//! [`crate::state::Narrative`] 里的一条事件，正如 [`crate::law`] 记录一次裁决、
+//! [`crate::information`] 记录一条消息。状态 schema 仍停留在版本 5，两项
+//! 能力也都保持可回放、可审计：日志*就是*记录。
 //!
-//! The module owns the payload codecs, the numeric rules ported from the old TypeScript
-//! engines (`life/EducationEngine.ts`, `life/PsychologyEngine.ts`, `life/medicalLogic.ts`,
-//! `life/DeathCascadeEngine.ts`) and the [`LifeLedger`] that reads the facts back. It owns no
-//! scheduling and no [`crate::change::ChangeSet`]; that is the system's job.
+//! 本模块拥有载荷编解码、从旧 TypeScript 引擎移植过来的数值规则
+//! （`life/EducationEngine.ts`、`life/PsychologyEngine.ts`、`life/medicalLogic.ts`、
+//! `life/DeathCascadeEngine.ts`），以及把事实读回来的 [`LifeLedger`]。它不拥有
+//! 调度，也不拥有 [`crate::change::ChangeSet`]；那是系统的职责。
 //!
-//! # The chain these facts describe
+//! # 这些事实描述的链条
 //!
-//! One tick can only ever record a link, never a jump: a death is recorded by
-//! [`crate::systems::needs_system`] as `being.died`; the cascade here reads that fact and
-//! records bereavement, a bereaved being may then carry a trauma, a being that carries a
-//! trauma or is exhausted is in low mood, a being in low mood may fall ill, and an ill being
-//! may be treated. That gives CAP-053's "lifecycle monotone" a checkable meaning:
+//! 一个 tick 只能记录一环，绝不能跳跃：一次死亡由
+//! [`crate::systems::needs_system`] 记为 `being.died`；此处的连锁读取这条事实，并
+//! 记录丧亲，丧亲的 being 之后可能携带创伤，携带创伤或已疲惫的
+//! being 处于低情绪，低情绪中的 being 可能患病，患病的 being
+//! 可能得到治疗。这使 CAP-053 的「生命周期单调」有了可检验的含义：
 //!
-//! * education is a **ladder**: a being's ladder value never decreases, and at most one
-//!   attempt is recorded per school window;
-//! * a trauma or an illness is **opened once and closed once**, and a close always follows its
-//!   open;
-//! * death is **terminal**: no fact in this module resurrects anybody, and a cascade fact is
-//!   only ever written for a being that already has a `being.died` fact;
-//! * a medical record **chains**: every visit names the patient's previous visit, the chain is
-//!   acyclic and strictly ordered in time, so "医疗记录可追溯" is a walk over the log.
+//! 教育是一条**阶梯**：being 的阶梯值永不下降，且每个学年窗口
+//!   最多只记录一次尝试；
+//! 创伤或疾病**只开一次、只关一次**，并且关闭总是在其
+//!   开启之后；
+//! 死亡是**终局**：本模块没有任何事实会让谁复活，连锁事实也
+//!   只会为已经有 `being.died` 事实的 being 写入；
+//! 医疗记录**成链**：每次就诊都写明病人上一次就诊，链无环、
+//!   且严格按时间排序，于是「医疗记录可追溯」就是对日志的一次遍历。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no [`std::collections::HashMap`]. Beings are visited in
-//! [`std::collections::BTreeMap`] order, facts are visited in ascending
-//! [`world_domain::EventSequence`] order, every cap is a `const`, and all draws come from a
-//! [`crate::system::RngScope`] stream keyed by `(world seed, system id, being, purpose, tick)`
-//! — never from an ambient random source.
+//! 没有时钟、没有浮点、没有 [`std::collections::HashMap`]。being 按
+//! [`std::collections::BTreeMap`] 顺序遍历，事实按升序的
+//! [`world_domain::EventSequence`] 遍历，每个上限都是 `const`，所有抽样都取自
+//! [`crate::system::RngScope`] 流，其键为 `(world seed, system id, being, purpose, tick)`
+//! ——而非任何环境随机源。
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -46,143 +46,146 @@ use world_domain::{BasisPoints, EntityId, EventActor, KindId, Tick};
 
 use crate::state::WorldState;
 
-/// Fact kind: a being attended a school window. Payload: [`EducationRecord`].
+/// 事实种类：一个 being 在一个学年窗口入学。载荷：[`EducationRecord`]。
 pub const EVENT_KIND_EDUCATION: &str = "life.education";
-/// Fact kind: a trauma opened. Payload: [`Trauma`].
+/// 事实种类：一次创伤被开启。载荷：[`Trauma`]。
 pub const EVENT_KIND_TRAUMA: &str = "life.trauma";
-/// Fact kind: a trauma closed. Payload: [`Recovery`].
+/// 事实种类：一次创伤被关闭。载荷：[`Recovery`]。
 pub const EVENT_KIND_TRAUMA_RECOVERED: &str = "life.trauma_recovered";
-/// Fact kind: an illness opened. Payload: [`Illness`].
+/// 事实种类：一次疾病被开启。载荷：[`Illness`]。
 pub const EVENT_KIND_ILLNESS: &str = "life.illness";
-/// Fact kind: an illness closed. Payload: [`Recovery`].
+/// 事实种类：一次疾病被关闭。载荷：[`Recovery`]。
 pub const EVENT_KIND_ILLNESS_HEALED: &str = "life.illness_healed";
-/// Fact kind: a medical visit. Payload: [`MedicalVisit`].
+/// 事实种类：一次就诊。载荷：[`MedicalVisit`]。
 pub const EVENT_KIND_MEDICAL: &str = "life.medical";
-/// Fact kind: a death cascade. Payload: [`Cascade`].
+/// 事实种类：一次死亡连锁。载荷：[`Cascade`]。
 pub const EVENT_KIND_CASCADE: &str = "life.cascade";
 
-/// The `being.died` fact this module reacts to (published by the needs system).
+/// 本模块响应的 `being.died` 事实（由需求（needs）系统发布）。
 pub const EVENT_KIND_DEATH: &str = "being.died";
 
-/// Local days per school window: one local year, so a being is schooled at most once a year.
-pub const DAYS_PER_SCHOOL_WINDOW: u32 = 360;
+/// 每个学年窗口的本地天数：一个本地年，所以一个 being 每年最多入学一次。
+pub const DAYS_PER_SCHOOL_WINDOW: u32 = 365;
 
-/// Local days per season, the window a season-scoped judgement dedupes on.
-pub const DAYS_PER_SEASON: u32 = 90;
+/// 每个季节的本地天数，即按季节去重的判断所用的窗口。
+pub const DAYS_PER_SEASON: u32 = 91;
 
-/// How far back the ledger reads the log, in local years.
+/// 账本回读日志的时间跨度，单位本地年。
 ///
-/// A fact log grows without bound, and a system that walked all of it every tick would make
-/// the tick cost quadratic in the length of the world's history. Twelve local years is longer
-/// than any trauma ([`TRAUMA_MAX_DAYS`]), the manumission term and the education ladder a being
-/// can still be attending, and it is the same kind of bounded window
-/// [`crate::information`] uses for a message's lifetime.
+/// 事实日志会无界增长，若某个系统每个 tick 都全量遍历，每个 tick 的开销
+/// 就会与世界历史的长度成平方关系。十二个本地年比任何创伤
+/// （[`TRAUMA_MAX_DAYS`]）、赎身期限以及一个 being 仍可能就读的教育阶梯都长，
+/// 它与 [`crate::information`] 为一条消息的寿命所用的
+/// 是同一种有界窗口。
 pub const LEDGER_WINDOW_YEARS: u64 = 12;
 
-/// Chance (basis points) that an eligible being attends school in one window.
+/// 一个符合条件的 being 在一个学年窗口入学的概率（基点）。
 pub const EDUCATION_PROBABILITY_BP: i64 = 3_000;
-/// Chance (basis points) that an attendance ends in failure rather than promotion.
+/// 一次入学以失败而非升级收场的概率（基点）。
 ///
-/// The old engine folded fate modifiers into this number; this tree has no fate channel that a
-/// fact-only system may read, so the base rate stands on its own.
+/// 旧引擎把命运修正折进了这个数值；本仓没有可供事实系统读取的命运通道，
+/// 因此只保留基础概率。
 pub const EDUCATION_DROP_OUT_BP: i64 = 1_500;
-/// The highest rung of the education ladder.
+/// 教育阶梯的最高一级。
 pub const EDUCATION_LADDER_MAX: u8 = 5;
-/// Energy (basis points) a being needs before it is well enough to attend school.
+/// 一个 being 要能上学所需的最低精力（基点）。
 pub const EDUCATION_MIN_ENERGY_BP: i64 = 2_000;
 
-/// Chance (basis points) that a bereaved being carries a trauma home.
+/// 一个丧亲的 being 把创伤带回家的概率（基点）。
 pub const DEATH_TRAUMA_BP: i64 = 3_000;
-/// Shortest trauma, in local days (`TRAUMA_MIN_DAYS` in the old engine).
+/// 最短的创伤，单位本地天（旧引擎中的 `TRAUMA_MIN_DAYS`）。
 pub const TRAUMA_MIN_DAYS: u32 = 30;
-/// Longest trauma, in local days (`TRAUMA_MAX_DAYS` in the old engine).
-pub const TRAUMA_MAX_DAYS: u32 = 360;
+/// 最长的创伤，单位本地天（旧引擎中的 `TRAUMA_MAX_DAYS`）。
+pub const TRAUMA_MAX_DAYS: u32 = 365;
 
-/// Chance (basis points) that a being in low mood falls ill.
+/// 处于低情绪的 being 患病的概率（基点）。
 pub const ILLNESS_PROBABILITY_BP: i64 = 3_000;
-/// Local days an illness must last before self-healing is even considered.
+/// 疾病要持续多少个本地天才开始考虑自愈。
 pub const ILLNESS_MIN_DURATION_DAYS: u32 = 60;
-/// Chance (basis points) that a being ill for long enough and no longer in low mood self-heals.
+/// 患病足够久且不再处于低情绪的 being 自愈的概率（基点）。
 pub const ILLNESS_SELF_HEAL_BP: i64 = 1_000;
-/// Energy (basis points) below which a being counts as being in low mood.
+/// 低于此精力值（基点）的 being 就算处于低情绪。
 pub const LOW_MOOD_ENERGY_BP: i64 = 3_000;
 
-/// Base failure rate of a medical visit, in basis points.
+/// 一次就诊的基础失败率，单位基点。
 pub const MEDICAL_FAIL_BASE_BP: i64 = 6_000;
-/// Failure rate removed per point of facility level, in basis points.
+/// 每提升一点设施档位所降低的失败率，单位基点。
 pub const MEDICAL_FAIL_PER_LEVEL_BP: i64 = 1_000;
-/// Basis points of health one point of facility level restores.
+/// 每一点设施档位恢复的健康值，单位基点。
 pub const MEDICAL_RESTORE_PER_LEVEL: i64 = 4;
-/// Extra health restored by a lucky visit, in health points (`0..=2`).
+/// 一次幸运就诊额外恢复的健康值，单位健康点（`0..=2`）。
 pub const MEDICAL_JITTER: u32 = 3;
-/// Local days before the same patient may be seen again.
+/// 同一病人可以再次就诊之前的本地天数。
 pub const MEDICAL_COOLDOWN_DAYS: u32 = 7;
-/// The lowest facility level a settlement can have.
+/// 一个聚落可有的最低设施档位。
 pub const MEDICAL_LEVEL_MIN: u8 = 1;
-/// The highest facility level a settlement can have.
+/// 一个聚落可有的最高设施档位。
 pub const MEDICAL_LEVEL_MAX: u8 = 5;
-/// Food capacity (grams) that buys one point of facility level.
-pub const MEDICAL_LEVEL_GRAIN_STEP: i64 = 20_000;
+/// 多少公斤年产量买一级医疗设施档位。
+///
+/// 旧值 20,000 属于 `food_capacity` 还叫「两天产量」的年代；R10 把字段改成**一年产量**
+/// 之后乘 365（20,000 × 365 = 7,300,000），同一个地点的档位与重标前逐点相同。
+pub const MEDICAL_LEVEL_GRAIN_STEP: i64 = 7_300_000;
 
-/// The most beings one death cascade names as bereaved.
+/// 一次死亡连锁最多点名多少个丧亲的 being。
 pub const MAX_MOURNERS: usize = 8;
 
-/// The most facts of each family one tick may append.
+/// 一个 tick 对每一族事实最多可追加的条数。
 pub const MAX_EDUCATION_PER_TICK: usize = 2;
-/// The most trauma facts one tick may append.
+/// 一个 tick 最多可追加的创伤事实条数。
 pub const MAX_TRAUMA_PER_TICK: usize = 2;
-/// The most recovery facts one tick may append.
+/// 一个 tick 最多可追加的康复事实条数。
 pub const MAX_RECOVERY_PER_TICK: usize = 2;
-/// The most illness facts one tick may append.
+/// 一个 tick 最多可追加的疾病事实条数。
 pub const MAX_ILLNESS_PER_TICK: usize = 2;
-/// The most medical visits one tick may append.
+/// 一个 tick 最多可追加的就诊事实条数。
 pub const MAX_MEDICAL_PER_TICK: usize = 2;
-/// The most cascade facts one tick may append.
+/// 一个 tick 最多可追加的连锁事实条数。
 pub const MAX_CASCADE_PER_TICK: usize = 2;
 
-/// Header length of an [`EducationRecord`] payload.
+/// [`EducationRecord`] 载荷的头部长度。
 pub const EDUCATION_LEN: usize = 16 + 4 + 1 + 1 + 1;
-/// Largest [`EducationRecord`] payload.
+/// [`EducationRecord`] 载荷的最大长度。
 pub const MAX_EDUCATION_PAYLOAD_LEN: usize = EDUCATION_LEN;
-/// Header length of a [`Trauma`] payload.
+/// [`Trauma`] 载荷的头部长度。
 pub const TRAUMA_LEN: usize = 16 + 1 + 4 + 4;
-/// Largest [`Trauma`] payload.
+/// [`Trauma`] 载荷的最大长度。
 pub const MAX_TRAUMA_PAYLOAD_LEN: usize = TRAUMA_LEN;
-/// Header length of a [`Recovery`] payload.
+/// [`Recovery`] 载荷的头部长度。
 pub const RECOVERY_LEN: usize = 16 + 1 + 1 + 4;
-/// Largest [`Recovery`] payload.
+/// [`Recovery`] 载荷的最大长度。
 pub const MAX_RECOVERY_PAYLOAD_LEN: usize = RECOVERY_LEN;
-/// Header length of an [`Illness`] payload.
+/// [`Illness`] 载荷的头部长度。
 pub const ILLNESS_LEN: usize = 16 + 1 + 1 + 4;
-/// Largest [`Illness`] payload.
+/// [`Illness`] 载荷的最大长度。
 pub const MAX_ILLNESS_PAYLOAD_LEN: usize = ILLNESS_LEN;
-/// Header length of a [`MedicalVisit`] payload.
+/// [`MedicalVisit`] 载荷的头部长度。
 pub const MEDICAL_LEN: usize = 8 + 16 + 1 + 1 + 1 + 4 + 8;
-/// Largest [`MedicalVisit`] payload.
+/// [`MedicalVisit`] 载荷的最大长度。
 pub const MAX_MEDICAL_PAYLOAD_LEN: usize = MEDICAL_LEN;
-/// Header length of a [`Cascade`] payload.
+/// [`Cascade`] 载荷的头部长度。
 pub const CASCADE_HEADER_LEN: usize = 16 + 2;
-/// Largest [`Cascade`] payload.
+/// [`Cascade`] 载荷的最大长度。
 pub const MAX_CASCADE_PAYLOAD_LEN: usize = CASCADE_HEADER_LEN + 16 * MAX_MOURNERS;
 
-/// Why a life-cycle record was written.
+/// 一条生命周期记录为什么被写入。
 ///
-/// The variants are a closed set on purpose: a payload code that is not one of these is a
-/// corrupt fact, and the decoder says so by refusing it.
+/// 这些变体是刻意封闭的集合：不属于其中之一的载荷代码就是一条
+/// 损坏的事实，解码器通过拒绝它来说明这一点。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Cause {
-    /// The being grieved somebody who died where it lives.
+    /// 该 being 为住在它所在之地死去的某个人悲伤。
     Bereavement,
-    /// The being was already carrying an open trauma.
+    /// 该 being 身上已经带着未闭合的创伤。
     PriorTrauma,
-    /// The being was exhausted rather than grieving.
+    /// 该 being 是疲惫不堪，而不是在哀悼。
     Exhaustion,
-    /// A bereavement cascade was opened for a death.
+    /// 为一次死亡开启了丧亲连锁。
     Death,
 }
 
 impl Cause {
-    /// The stable byte code of the variant.
+    /// 该变体的稳定字节码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Bereavement => 0,
@@ -192,7 +195,7 @@ impl Cause {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码一个字节码；不在封闭集合里时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Bereavement),
@@ -203,7 +206,7 @@ impl Cause {
         }
     }
 
-    /// The stable text form, for logs and error messages.
+    /// 稳定的文本形式，用于日志与错误消息。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Bereavement => "bereavement",
@@ -214,19 +217,19 @@ impl Cause {
     }
 }
 
-/// What kind of trauma a being carries.
+/// 一个 being 携带的是哪一种创伤。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum TraumaKind {
-    /// Grief that will not settle.
+    /// 无法平息的悲伤。
     Grief,
-    /// Fear that outlives the danger.
+    /// 比危险活得更久的恐惧。
     Fear,
-    /// Rage that has nowhere to go.
+    /// 无处可去的愤怒。
     Rage,
 }
 
 impl TraumaKind {
-    /// The stable byte code of the variant.
+    /// 该变体的稳定字节码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Grief => 0,
@@ -235,7 +238,7 @@ impl TraumaKind {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码一个字节码；不在封闭集合里时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Grief),
@@ -245,7 +248,7 @@ impl TraumaKind {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Grief => "grief",
@@ -255,19 +258,19 @@ impl TraumaKind {
     }
 }
 
-/// What kind of illness a being carries.
+/// 一个 being 携带的是哪一种疾病。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum IllnessKind {
-    /// Frenzy.
+    /// 狂乱。
     Frenzy,
-    /// Dullness.
+    /// 迟钝。
     Dullness,
-    /// Fixed suspicion.
+    /// 固着的猜疑。
     Obsession,
 }
 
 impl IllnessKind {
-    /// The stable byte code of the variant.
+    /// 该变体的稳定字节码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Frenzy => 0,
@@ -276,7 +279,7 @@ impl IllnessKind {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码一个字节码；不在封闭集合里时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Frenzy),
@@ -286,7 +289,7 @@ impl IllnessKind {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Frenzy => "frenzy",
@@ -296,17 +299,17 @@ impl IllnessKind {
     }
 }
 
-/// What became of a medical visit.
+/// 一次就诊的结果。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum VisitOutcome {
-    /// The illness closed.
+    /// 疾病闭合了。
     Cured,
-    /// The illness stayed open.
+    /// 疾病仍未闭合。
     Failed,
 }
 
 impl VisitOutcome {
-    /// The stable byte code of the variant.
+    /// 该变体的稳定字节码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Cured => 0,
@@ -314,7 +317,7 @@ impl VisitOutcome {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码一个字节码；不在封闭集合里时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Cured),
@@ -323,7 +326,7 @@ impl VisitOutcome {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Cured => "cured",
@@ -332,50 +335,50 @@ impl VisitOutcome {
     }
 }
 
-/// One school attendance.
+/// 一次入学。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EducationRecord {
-    /// The being that attended.
+    /// 入学的 being。
     pub being: EntityId,
-    /// The school window, counted in local years since the epoch.
+    /// 学年窗口，按自纪元起的本地年计数。
     pub window: u32,
-    /// The rung reached after this attendance; never lower than the previous rung.
+    /// 这次入学之后达到的等级；绝不会低于上一级。
     pub ladder: u8,
-    /// Whether the attendance promoted the being (`true`) or ended in failure (`false`).
+    /// 这次入学使 being 升级（`true`）还是以失败告终（`false`）。
     pub promoted: bool,
-    /// The subject taught, as a small code (`0..=4`).
+    /// 所教的科目，用小代码表示（`0..=4`）。
     pub subject: u8,
 }
 
-/// One trauma.
+/// 一次创伤。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Trauma {
-    /// The being that carries it.
+    /// 携带它的 being。
     pub being: EntityId,
-    /// What kind of trauma it is.
+    /// 它是哪一种创伤。
     pub kind: TraumaKind,
-    /// The local day the trauma opened.
+    /// 创伤开启的本地日。
     pub start_day: u32,
-    /// The local day the trauma closes.
+    /// 创伤关闭的本地日。
     pub end_day: u32,
 }
 
-/// Which family a [`Recovery`] closes.
+/// 一条 [`Recovery`] 闭合的是哪一族。
 ///
-/// Trauma kinds and illness kinds are both numbered from zero, so a recovery has to say which
-/// numbering it is speaking if a closed trauma is not to silently close an unrelated illness of
-/// the same code. The fact kind already distinguishes the two; this code makes the payload say it
-/// too, and [`Recovery::from_event`] refuses a payload that disagrees with its own fact kind.
+/// 创伤种类与疾病种类都从零开始编号，所以一条康复记录必须说清它说的是
+/// 哪一套编号，否则被关闭的创伤会静默地关掉同代码的另一种无关疾病。
+/// 事实种类 已经把两者区分开；这个代码让载荷自己也说出来，
+/// 而 [`Recovery::from_event`] 会拒绝与自身事实种类 不一致的载荷。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum RecoveryFamily {
-    /// A trauma closed.
+    /// 一次创伤闭合。
     Trauma,
-    /// An illness closed.
+    /// 一次疾病闭合。
     Illness,
 }
 
 impl RecoveryFamily {
-    /// The stable byte code of the family.
+    /// 该族的稳定字节码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Trauma => 0,
@@ -383,7 +386,7 @@ impl RecoveryFamily {
         }
     }
 
-    /// Decode a byte code, or `None` when it is not in the closed set.
+    /// 解码一个字节码；不在封闭集合里时返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Trauma),
@@ -392,7 +395,7 @@ impl RecoveryFamily {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Trauma => "trauma",
@@ -401,62 +404,62 @@ impl RecoveryFamily {
     }
 }
 
-/// One closure of a trauma or an illness.
+/// 一次创伤或疾病的闭合。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Recovery {
-    /// The being that recovered.
+    /// 康复的 being。
     pub being: EntityId,
-    /// Which family of record closed.
+    /// 闭合的是哪一族记录。
     pub family: RecoveryFamily,
-    /// Kind code within [`Recovery::family`].
+    /// [`Recovery::family`] 之内的种类代码。
     pub kind: u8,
-    /// The local day the record closed.
+    /// 该记录闭合的本地日。
     pub day: u32,
 }
 
-/// One illness.
+/// 一次疾病。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Illness {
-    /// The being that carries it.
+    /// 它是哪一种疾病。
     pub being: EntityId,
-    /// What kind of illness it is.
+    /// 严重度，`1..=4`。
     pub kind: IllnessKind,
-    /// Severity, `1..=4`.
+    /// 疾病开启的本地日。
     pub severity: u8,
-    /// The local day the illness opened.
+    /// 疾病开始的那一天（本地日）。
     pub onset_day: u32,
 }
 
-/// One medical visit.
+/// 一次就诊。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct MedicalVisit {
-    /// The visit's identifier, derived from the fact sequence that committed it.
+    /// 这次就诊的标识符，由提交它的事实序号推导而来。
     pub visit_id: u64,
-    /// The being that was seen.
+    /// 被接诊的 being。
     pub patient: EntityId,
-    /// The facility level of the settlement the visit happened in, `1..=5`.
+    /// 就诊所在聚落的设施档位，`1..=5`。
     pub level: u8,
-    /// What the visit achieved.
+    /// 这次就诊取得了什么结果。
     pub outcome: VisitOutcome,
-    /// The severity of the illness that was seen, `1..=4`.
+    /// 被诊治疾病的严重度，`1..=4`。
     pub severity: u8,
-    /// The local day of the visit.
+    /// 就诊的本地日。
     pub day: u32,
-    /// The patient's previous visit, or `0` when this is the first one in the ledger window.
+    /// 病人上一次就诊；当这是账本窗口内的第一次时是 `0`。
     pub prev_visit: u64,
 }
 
-/// One death cascade: who died and who grieves at the place it died.
+/// 一次死亡连锁：谁死了，以及它死去之处谁在哀悼。
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Cascade {
-    /// The being that died.
+    /// 死去的 being。
     pub deceased: EntityId,
-    /// The living beings at the same location, ascending, capped at [`MAX_MOURNERS`].
+    /// 同一地点活着的 being，升序，上限为 [`MAX_MOURNERS`]。
     pub mourners: Vec<EntityId>,
 }
 
 impl EducationRecord {
-    /// Encode this record as fact payload bytes.
+    /// 把该记录编码为事实载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(EDUCATION_LEN);
         payload.extend_from_slice(&self.being.raw().to_le_bytes());
@@ -467,7 +470,7 @@ impl EducationRecord {
         payload
     }
 
-    /// Decode a fact, or `None` when the kind, length or a code is wrong.
+    /// 解码一条事实；种类、长度或某个代码不对时返回 `None`。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_EDUCATION {
             return None;
@@ -487,7 +490,7 @@ impl EducationRecord {
 }
 
 impl Trauma {
-    /// Encode this record as fact payload bytes.
+    /// 把该记录编码为事实载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(TRAUMA_LEN);
         payload.extend_from_slice(&self.being.raw().to_le_bytes());
@@ -497,7 +500,7 @@ impl Trauma {
         payload
     }
 
-    /// Decode a fact, or `None` when the kind, length or a code is wrong.
+    /// 解码一条事实；种类、长度或某个代码不对时返回 `None`。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_TRAUMA {
             return None;
@@ -519,14 +522,14 @@ impl Trauma {
         })
     }
 
-    /// Whether the trauma is still open at `day`.
+    /// 该创伤在 `day` 当天是否仍未闭合。
     pub const fn is_open_at(&self, day: u32) -> bool {
         day < self.end_day
     }
 }
 
 impl Recovery {
-    /// Encode this record as fact payload bytes.
+    /// 把该记录编码为事实载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(RECOVERY_LEN);
         payload.extend_from_slice(&self.being.raw().to_le_bytes());
@@ -536,7 +539,7 @@ impl Recovery {
         payload
     }
 
-    /// Decode a fact of either recovery kind, or `None` when the kind or length is wrong.
+    /// 解码两种康复种类之一的事实；种类或长度不对时返回 `None`。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         let family = match event.kind().as_str() {
             EVENT_KIND_TRAUMA_RECOVERED => RecoveryFamily::Trauma,
@@ -560,7 +563,7 @@ impl Recovery {
 }
 
 impl Illness {
-    /// Encode this record as fact payload bytes.
+    /// 把该记录编码为事实载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(ILLNESS_LEN);
         payload.extend_from_slice(&self.being.raw().to_le_bytes());
@@ -570,7 +573,7 @@ impl Illness {
         payload
     }
 
-    /// Decode a fact, or `None` when the kind, length or a code is wrong.
+    /// 解码一条事实；种类、长度或某个代码不对时返回 `None`。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_ILLNESS {
             return None;
@@ -593,7 +596,7 @@ impl Illness {
 }
 
 impl MedicalVisit {
-    /// Encode this record as fact payload bytes.
+    /// 把该记录编码为事实载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(MEDICAL_LEN);
         payload.extend_from_slice(&self.visit_id.to_le_bytes());
@@ -606,7 +609,7 @@ impl MedicalVisit {
         payload
     }
 
-    /// Decode a fact, or `None` when the kind, length or a code is wrong.
+    /// 解码一条事实；种类、长度或某个代码不对时返回 `None`。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_MEDICAL {
             return None;
@@ -636,7 +639,7 @@ impl MedicalVisit {
 }
 
 impl Cascade {
-    /// Encode this record as fact payload bytes.
+    /// 把该记录编码为事实载荷字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mourners: Vec<EntityId> = self.mourners.iter().copied().take(MAX_MOURNERS).collect();
         let mut payload = Vec::with_capacity(CASCADE_HEADER_LEN + 16 * mourners.len());
@@ -648,7 +651,7 @@ impl Cascade {
         payload
     }
 
-    /// Decode a fact, or `None` when the kind, length or count is wrong.
+    /// 解码一条事实；种类、长度或计数不对时返回 `None`。
     pub fn from_event(event: &world_domain::EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_CASCADE {
             return None;
@@ -673,75 +676,75 @@ impl Cascade {
     }
 }
 
-/// The fact kind of an education record.
+/// 教育记录的事实种类。
 ///
-/// # Errors
+/// # 错误
 ///
-/// Returns a [`world_domain::DomainError`] when the kind string is empty or too long; the
-/// string is a `const`, so this is a contract check, not a runtime condition.
+/// 种类字符串为空或过长时返回 [`world_domain::DomainError`]；该字符串是
+/// 一个 `const`，所以这是契约检查，而不是运行期条件。
 pub fn education_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_EDUCATION)
 }
 
-/// The fact kind of a trauma.
+/// 创伤的事实种类。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`education_kind`].
+/// 见 [`education_kind`]。
 pub fn trauma_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_TRAUMA)
 }
 
-/// The fact kind of a trauma closure.
+/// 创伤闭合的事实种类。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`education_kind`].
+/// 见 [`education_kind`]。
 pub fn trauma_recovered_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_TRAUMA_RECOVERED)
 }
 
-/// The fact kind of an illness.
+/// 疾病的事实种类。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`education_kind`].
+/// 见 [`education_kind`]。
 pub fn illness_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_ILLNESS)
 }
 
-/// The fact kind of an illness closure.
+/// 疾病闭合的事实种类。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`education_kind`].
+/// 见 [`education_kind`]。
 pub fn illness_healed_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_ILLNESS_HEALED)
 }
 
-/// The fact kind of a medical visit.
+/// 就诊的事实种类。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`education_kind`].
+/// 见 [`education_kind`]。
 pub fn medical_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_MEDICAL)
 }
 
-/// The fact kind of a death cascade.
+/// 死亡连锁的事实种类。
 ///
-/// # Errors
+/// # 错误
 ///
-/// See [`education_kind`].
+/// 见 [`education_kind`]。
 pub fn cascade_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_CASCADE)
 }
 
-/// How many ticks one local day lasts, from the world clock.
+/// 一个本地日持续多少个 tick，取自世界时钟。
 ///
-/// A clock with a zero day length is a corrupt state, and it would make every division here
-/// undefined, so the world's own rule day length is substituted rather than panicking in a
-/// system (JOB-0114: the rule, not the compile-time constant).
+/// 日长为零的时钟是损坏状态，会让这里的所有除法都失去定义，
+/// 所以改用世界自己的规则日长，而不是在系统里恐慌
+/// （JOB-0114：用规则值，而不是编译期常量）。
 pub fn ticks_per_day(state: &WorldState) -> u64 {
     let day = u64::from(state.meta.clock.day_length_ticks);
     if day == 0 {
@@ -750,7 +753,7 @@ pub fn ticks_per_day(state: &WorldState) -> u64 {
     day
 }
 
-/// How many ticks one local year lasts, from the world clock.
+/// 一个本地年持续多少个 tick，取自世界时钟。
 pub fn ticks_per_year(state: &WorldState) -> u64 {
     let days = u64::from(state.meta.clock.days_per_year);
     let days = if days == 0 {
@@ -761,58 +764,67 @@ pub fn ticks_per_year(state: &WorldState) -> u64 {
     ticks_per_day(state).saturating_mul(days)
 }
 
-/// The local day a tick falls on.
+/// 一个 tick 落在哪一个本地日。
 pub fn day_of(state: &WorldState, tick: Tick) -> u32 {
     let day = tick.get() / ticks_per_day(state);
     u32::try_from(day).unwrap_or(u32::MAX)
 }
 
-/// The school window (one local year) a tick falls in.
+/// 一个 tick 落在哪一个学年窗口（一个本地年）。
 pub fn school_window_of(state: &WorldState, tick: Tick) -> u32 {
     let window = tick.get() / ticks_per_year(state);
     u32::try_from(window).unwrap_or(u32::MAX)
 }
 
-/// The season (one quarter of a local year) a tick falls in.
+/// 一个 tick 落在哪一个季节（一个本地年的四分之一）。
 pub fn season_of(state: &WorldState, tick: Tick) -> u32 {
-    let season_days = u64::from(DAYS_PER_SEASON);
-    let days = u64::from(day_of(state, tick));
-    u32::try_from(days / season_days).unwrap_or(u32::MAX)
+    let days = u64::from(crate::culture::day_of_year(state, tick));
+    let year = crate::culture::days_per_year(state);
+    if year == 0 {
+        return 0;
+    }
+    u32::try_from((days.saturating_mul(4) / year).min(3)).unwrap_or(0)
 }
 
-/// The school window a record was written in, in local years.
+/// 一条记录写在哪个学年窗口，单位本地年。
 pub fn education_window(state: &WorldState, event: &world_domain::EventEnvelope) -> Option<u32> {
     let _ = state;
     EducationRecord::from_event(event).map(|record| record.window)
 }
 
-/// The duration a trauma drawn from `roll` lasts, in local days.
+/// 由 `roll` 抽出的创伤持续多久，单位本地天。
 ///
-/// The `+ 1` is load-bearing: without it the maximum is unreachable and the top end of the
-/// range is empty, exactly the trap the old engine's `rollInRange` warns about.
+/// 这个 `+ 1` 是承重的：没有它，最大值就取不到，区间顶端
+/// 会是空的，这正是旧引擎 `rollInRange` 警告的那种陷阱。
 pub fn roll_trauma_days(roll: u32) -> u32 {
     let span = TRAUMA_MAX_DAYS - TRAUMA_MIN_DAYS + 1;
     TRAUMA_MIN_DAYS + (roll % span)
 }
 
-/// The severity an illness drawn from `roll` has, `1..=4`.
+/// 由 `roll` 抽出的疾病严重度，`1..=4`。
 pub fn roll_illness_severity(roll: u32) -> u8 {
     let severity = 1 + (roll % 4);
     u8::try_from(severity).unwrap_or(4)
 }
 
-/// Whether a roll in basis points triggers at `probability`.
+/// 以基点为单位的抽样在 `probability` 处是否会触发。
 ///
-/// Strictly below: at exactly the threshold nothing happens, so a 30% chance stays 30%.
+/// 严格低于：正好等于阈值时什么也不会发生，所以 30% 的概率仍是 30%。
 pub const fn triggers(roll: i64, probability_bp: i64) -> bool {
     roll < probability_bp
 }
 
-/// The facility level of a settlement, from its food capacity.
+/// 一个聚落的医疗设施档位，由它的食物容量推出。
 ///
-/// The old engine read the location *type*; this tree's [`crate::state::Location`] has no type
-/// field, so capacity stands in for "how big a settlement this is": a bigger place can keep a
-/// better healer. The result is clamped to [`MEDICAL_LEVEL_MIN`]`..=`[`MEDICAL_LEVEL_MAX`].
+/// 旧引擎读的是地点*类型*；本仓的 [`crate::state::Location`] 没有类型字段，所以由容量代表
+/// 「这个地方有多大」：越大的地方越养得起好一点的大夫。结果钳在
+/// [`MEDICAL_LEVEL_MIN`]`..=`[`MEDICAL_LEVEL_MAX`]。
+///
+/// # 1:1 重标（R10）
+///
+/// [`crate::state::Location::food_capacity`] 的含义从「两天产量」改成「一年产量」，
+/// [`MEDICAL_LEVEL_GRAIN_STEP`] 同步乘 365（20,000 → 7,300,000 公斤），于是同一个地点
+/// 的医疗档位与重标前逐点相同。
 pub fn medical_level(food_capacity: world_domain::Grams) -> u8 {
     let capacity = food_capacity.get().max(0);
     let step = MEDICAL_LEVEL_GRAIN_STEP.max(1);
@@ -821,44 +833,44 @@ pub fn medical_level(food_capacity: world_domain::Grams) -> u8 {
     u8::try_from(level).unwrap_or(MEDICAL_LEVEL_MIN)
 }
 
-/// The failure rate of a visit, in basis points: `(fail_base - level) * per_level`, clamped.
+/// 一次就诊的失败率，单位基点：`(fail_base - level) * per_level`，并做钳制。
 ///
-/// The clamp is double-sided on purpose. A high level makes failure *less* likely, and a level
-/// past the base rate must floor at zero rather than wrap into a probability above one.
+/// 这个钳制是刻意双向的。档位越高失败越*不可能*，而超出基础率的档位
+/// 必须在零处取底，而不是回绕成大于一的概率。
 pub fn medical_fail_bp(level: u8) -> i64 {
     let raw = (MEDICAL_FAIL_BASE_BP - i64::from(level) * MEDICAL_FAIL_PER_LEVEL_BP).max(0);
     raw.min(BasisPoints::SCALE)
 }
 
-/// The health a successful visit restores, in health points.
+/// 一次成功就诊恢复的健康值，单位健康点。
 pub fn medical_restore(level: u8, jitter: u32) -> i64 {
     i64::from(level) * MEDICAL_RESTORE_PER_LEVEL + i64::from(jitter % MEDICAL_JITTER)
 }
 
-/// Health points a [`BasisPoints`] energy reading corresponds to, `0..=100`.
+/// 一份 [`BasisPoints`] 精力读数对应的健康点，`0..=100`。
 pub fn energy_health(energy: BasisPoints) -> i64 {
     i64::from(energy.get() / 100).clamp(0, 100)
 }
 
-/// Whether a being is in low mood: exhausted, or carrying an open trauma.
+/// 一个 being 是否处于低情绪：疲惫，或携带未闭合的创伤。
 pub fn in_low_mood(energy: BasisPoints, open_traumas: usize) -> bool {
     open_traumas > 0 || i64::from(energy.get()) < LOW_MOOD_ENERGY_BP
 }
 
-/// Whether a being is eligible to attend school in `window`.
+/// 一个 being 是否有资格在 `window` 入学。
 ///
-/// The old engine gated on age, life stage and mortality; this tree's
-/// [`crate::state::Being`] has none of those, so the gate is "alive and not exhausted".
+/// 旧引擎按年龄、生命阶段和死亡率设门槛；本仓的
+/// [`crate::state::Being`] 没有这些字段，所以门槛是「活着且不疲惫」。
 pub fn education_eligible(being: &crate::state::Being, energy_floor: i64) -> bool {
     being.alive && i64::from(being.energy.get()) >= energy_floor
 }
 
-/// The subject code a being studies, from a draw in `0..5`.
+/// 一个 being 所学的科目代码，来自 `0..5` 的抽样。
 pub fn subject_of(roll: u32) -> u8 {
     u8::try_from(roll % 5).unwrap_or(0)
 }
 
-/// The rung a promotion reaches: never below the rung the being already holds.
+/// 一次升级达到的等级：不会低于 being 已经持有的等级。
 pub const fn promote_ladder(current: u8, roll: u32) -> u8 {
     let candidate = 1 + (roll % (EDUCATION_LADDER_MAX as u32)) as u8;
     if candidate > current {
@@ -868,11 +880,11 @@ pub const fn promote_ladder(current: u8, roll: u32) -> u8 {
     }
 }
 
-/// The stable, order-independent identifier of a medical visit.
+/// 一次就诊的稳定、与顺序无关的标识符。
 ///
-/// This is the same shape [`crate::information::message_id_for`] uses: a deterministic hash of
-/// the committing sequence and a family tag, so a visit is identified by the fact that wrote
-/// it and two different facts can never collide by construction of the sequence.
+/// 它的形状与 [`crate::information::message_id_for`] 相同：对提交序号和一个族标签做
+/// 确定性哈希，于是一次就诊由写下它的事实来标识，而两条不同的事实
+/// 在构造上永远不可能因序号而碰撞。
 pub const fn visit_id_for(sequence: world_domain::EventSequence, patient: EntityId) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
     hash ^= sequence.get() as u64;
@@ -883,28 +895,28 @@ pub const fn visit_id_for(sequence: world_domain::EventSequence, patient: Entity
     hash.wrapping_mul(0x0000_0100_0000_01b3)
 }
 
-/// The life-cycle facts visible at `now`.
+/// 在 `now` 可见的生命周期事实。
 ///
-/// Reading is bounded to [`LEDGER_WINDOW_YEARS`] local years, and every collection is ordered:
-/// beings and kinds by [`EntityId`], records by the sequence of the fact that wrote them.
+/// 读取被限制在 [`LEDGER_WINDOW_YEARS`] 个本地年之内，且每个集合都有序：
+/// being 与种类按 [`EntityId`]，记录按写下它们的事实的序号。
 #[derive(Debug, Clone, Default)]
 pub struct LifeLedger {
-    /// Education attempts per being, in committed order.
+    /// 每个 being 的入学尝试，按提交顺序。
     pub education: BTreeMap<EntityId, Vec<EducationRecord>>,
-    /// Every trauma per being, in committed order, closed or not.
+    /// 每个 being 的每一次创伤，按提交顺序，无论是否闭合。
     pub traumas: BTreeMap<EntityId, Vec<Trauma>>,
-    /// Every illness per being, in committed order, closed or not.
+    /// 每个 being 的每一次疾病，按提交顺序，无论是否闭合。
     pub illnesses: BTreeMap<EntityId, Vec<Illness>>,
-    /// Medical visits per patient, in committed order.
+    /// 每个病人的就诊记录，按提交顺序。
     pub visits: BTreeMap<EntityId, Vec<MedicalVisit>>,
-    /// Which trauma/illness opens have been closed, keyed by `(being, family, kind)`.
+    /// 哪些创伤/疾病的开启已被关闭，键为 `(being, family, kind)`。
     pub closed: BTreeSet<(EntityId, u8, u8)>,
-    /// Which deaths already have a cascade fact.
+    /// 哪些死亡已经有连锁事实。
     pub cascaded: BTreeSet<EntityId>,
 }
 
 impl LifeLedger {
-    /// The rung a being has reached, or `0` when it never attended school.
+    /// 一个 being 已达到的等级；从未入学时为 `0`。
     pub fn ladder(&self, being: EntityId) -> u8 {
         self.education
             .get(&being)
@@ -912,14 +924,14 @@ impl LifeLedger {
             .map_or(0, |record| record.ladder)
     }
 
-    /// Whether the being already attended school in `window`.
+    /// 该 being 是否已在 `window` 学年窗口入学。
     pub fn attended_in(&self, being: EntityId, window: u32) -> bool {
         self.education
             .get(&being)
             .is_some_and(|records| records.iter().any(|record| record.window == window))
     }
 
-    /// The traumas of a being that are still open at `day`, in committed order.
+    /// 一个 being 在 `day` 当天仍未闭合的创伤，按提交顺序。
     pub fn open_traumas(&self, being: EntityId, day: u32) -> Vec<Trauma> {
         self.traumas
             .get(&being)
@@ -940,7 +952,7 @@ impl LifeLedger {
             .unwrap_or_default()
     }
 
-    /// The illnesses of a being that are still open at `day`, in committed order.
+    /// 一个 being 在 `day` 当天仍未闭合的疾病，按提交顺序。
     pub fn open_illnesses(&self, being: EntityId, day: u32) -> Vec<Illness> {
         self.illnesses
             .get(&being)
@@ -961,7 +973,7 @@ impl LifeLedger {
             .unwrap_or_default()
     }
 
-    /// The patient's latest visit, or `None` when it has never been seen in the window.
+    /// 病人最近一次就诊；若在窗口内从未被接诊，则为 `None`。
     pub fn last_visit(&self, patient: EntityId) -> Option<MedicalVisit> {
         self.visits
             .get(&patient)
@@ -969,31 +981,31 @@ impl LifeLedger {
             .copied()
     }
 
-    /// Whether the being already has a cascade fact.
+    /// 该 being 是否已有连锁事实。
     pub fn has_cascade(&self, deceased: EntityId) -> bool {
         self.cascaded.contains(&deceased)
     }
 
-    /// The number of education attempts the ledger holds, for tests.
+    /// 账本持有的入学尝试数，供测试使用。
     pub fn education_count(&self) -> usize {
         self.education.values().map(Vec::len).sum()
     }
 }
 
-/// Rebuild the ledger from the facts in the narrative log.
+/// 从叙事日志中的事实重建账本。
 ///
-/// The window starts [`LEDGER_WINDOW_YEARS`] local years before `now`; facts older than that are
-/// outside the ledger's view, which is the trade-off that keeps a tick's cost bounded.
+/// 窗口从 `now` 往前 [`LEDGER_WINDOW_YEARS`] 个本地年开始；更早的事实
+/// 在账本视野之外，这个取舍让每个 tick 的开销保持有界。
 pub fn ledger(state: &WorldState, now: Tick) -> LifeLedger {
     let mut ledger = LifeLedger::default();
     let window_start = now
         .get()
         .saturating_sub(LEDGER_WINDOW_YEARS.saturating_mul(ticks_per_year(state)));
-    let start = state
+    for event in state
         .narrative
-        .events
-        .partition_point(|event| event.tick().get() < window_start);
-    for event in &state.narrative.events[start..] {
+        .folded_events()
+        .filter(|event| event.tick().get() >= window_start)
+    {
         if let Some(record) = EducationRecord::from_event(event) {
             ledger
                 .education
@@ -1021,10 +1033,10 @@ pub fn ledger(state: &WorldState, now: Tick) -> LifeLedger {
     ledger
 }
 
-/// The living beings that share a location with `subject`, ascending.
+/// 与 `subject` 同处一个地点的活着的 being，升序。
 ///
-/// This is the mourner set of a death cascade and the audience of a festival. It is capped at
-/// `cap` so one crowded place cannot make a tick's change set unbounded.
+/// 这是死亡连锁的哀悼者集合，也是庆典的观众。它被限制在
+/// `cap` 以内，这样一个拥挤的地方就不会让某个 tick 的变更集无界。
 pub fn co_located_living(state: &WorldState, subject: EntityId, cap: usize) -> Vec<EntityId> {
     let Some(being) = state.society.beings.get(&subject) else {
         return Vec::new();
@@ -1040,10 +1052,10 @@ pub fn co_located_living(state: &WorldState, subject: EntityId, cap: usize) -> V
         .collect()
 }
 
-/// The death events of the current tick, in committed order.
+/// 当前 tick 的死亡事件，按提交顺序。
 ///
-/// A death is a fact the needs system already committed this tick; this module reacts to it
-/// rather than inventing one.
+/// 死亡是需求（needs）系统本 tick 已经提交的事实；本模块对它作出反应，
+/// 而不是凭空造一个。
 pub fn deaths_this_tick(
     events: &[world_domain::EventEnvelope],
 ) -> Vec<&world_domain::EventEnvelope> {
@@ -1053,7 +1065,7 @@ pub fn deaths_this_tick(
         .collect()
 }
 
-/// The payload a cascade writes, given the deceased and its mourners.
+/// 给定死者和它的哀悼者，一次连锁写入的载荷。
 pub fn cascade_for(state: &WorldState, deceased: EntityId) -> Cascade {
     Cascade {
         deceased,
@@ -1061,41 +1073,41 @@ pub fn cascade_for(state: &WorldState, deceased: EntityId) -> Cascade {
     }
 }
 
-/// Read a 8-byte little-endian word out of a payload.
+/// 从载荷中读出一个 8 字节小端字。
 fn word(payload: &[u8], offset: usize) -> [u8; 8] {
     let mut out = [0u8; 8];
     out.copy_from_slice(&payload[offset..offset + 8]);
     out
 }
 
-/// Read a 4-byte little-endian word out of a payload.
+/// 从载荷中读出一个 4 字节小端字。
 fn word4(payload: &[u8], offset: usize) -> [u8; 4] {
     let mut out = [0u8; 4];
     out.copy_from_slice(&payload[offset..offset + 4]);
     out
 }
 
-/// Read a 2-byte little-endian word out of a payload.
+/// 从载荷中读出一个 2 字节小端字。
 fn word2(payload: &[u8], offset: usize) -> [u8; 2] {
     let mut out = [0u8; 2];
     out.copy_from_slice(&payload[offset..offset + 2]);
     out
 }
 
-/// Read a 16-byte identifier out of a payload.
+/// 从载荷中读出一个 16 字节标识符。
 fn block(payload: &[u8], offset: usize) -> [u8; 16] {
     let mut out = [0u8; 16];
     out.copy_from_slice(&payload[offset..offset + 16]);
     out
 }
 
-/// The actor a fact of this module is committed under. Kept here so tests build the same
-/// envelope the applier would.
+/// 本模块的事实以哪个行为者（actor）身份提交。放在这里是为了让测试构造出
+/// 与应用方相同的事件信封（envelope）。
 pub const fn actor(system: world_domain::SystemId) -> EventActor {
     EventActor::System(system)
 }
 
-/// Silence an unused-import warning while keeping the re-export honest for downstream modules.
+/// 压下一个未使用导入的警告，同时让这个再导出（re-export）对下游模块保持诚实。
 const _: fn(EntityId) -> u128 = EntityId::raw;
 
 #[cfg(test)]
@@ -1200,7 +1212,7 @@ mod tests {
             kind: TraumaKind::Fear.code(),
             day: 40,
         };
-        // The payload claims a trauma, the fact kind claims an illness: neither may win silently.
+        // 载荷声称是创伤，事实种类 声称是疾病：两者谁都不能静默胜出。
         let event = envelope(EVENT_KIND_ILLNESS_HEALED, 1, being, recovery.to_payload());
         assert_eq!(Recovery::from_event(&event), None);
 
@@ -1232,14 +1244,14 @@ mod tests {
                 onset_day: 5,
             }],
         );
-        // Both kinds carry code 0. Closing the trauma must leave the illness open.
+        // 两种种类携带的代码都是 0。关闭创伤必须让疾病保持开启。
         ledger
             .closed
             .insert((being, RecoveryFamily::Trauma.code(), 0));
         assert!(ledger.open_traumas(being, 10).is_empty());
         assert_eq!(ledger.open_illnesses(being, 10).len(), 1);
 
-        // And the other way around.
+        // 反过来也一样。
         let mut ledger = LifeLedger::default();
         ledger.traumas.insert(
             being,

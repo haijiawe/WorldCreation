@@ -1,55 +1,55 @@
-//! Law: which facts are crimes, what the local court decides, and what a prison term costs.
+//! 法律：哪些事实构成犯罪、地方法庭如何裁决，以及服刑的代价。
 //!
-//! This module is the *derivation* half of CAP-052 (law, crime, imprisonment, enforcement).
-//! [`crate::systems::law_system`] is the half that turns a derivation into a committed fact;
-//! everything here is a pure function of [`WorldState`] and a [`Tick`], so it can be unit
-//! tested without a registry, an applier or a running world.
+//! 本模块是 CAP-052（法律、犯罪、监禁、执法）的*推导*部分。
+//! [`crate::systems::law_system`] 是把推导变成已提交事实的另一半；
+//! 这里的一切都是 [`WorldState`] 与 [`Tick`] 的纯函数，因此可以单独做单元
+//! 测试，不需要 registry、applier 或运行中的世界。
 //!
-//! # No new state
+//! # 不新增状态
 //!
-//! A verdict is a **fact**, not a counter. [`WorldState`] carries no `crimes`, no `verdicts`
-//! and no `prisoners` field: the whole capability lives in the narrative event log, where each
-//! committed `law.verdict` names the being that was judged, the crime, the sentence and the
-//! tick of the crime. Everything a caller wants to know — who is in prison, whether a case was
-//! already decided, how long a sentence still has to run — is *derived* by scanning that log.
+//! 裁决是一条**事实**，不是计数器。[`WorldState`] 中没有 `crimes`、没有 `verdicts`
+//! 也没有 `prisoners` 字段：整个能力都存在于叙事事件日志里，其中每条
+//! 已提交的 `law.verdict` 都指明受审的 being、罪名、判决以及
+//! 犯罪发生的 tick。调用方想知道的一切——谁在服刑、某个案件是否
+//! 已经裁决、刑期还剩多久——都是通过扫描该日志*推导*出来的。
 //!
-//! That is a deliberate trade. Adding a field to [`WorldState`] would change the postcard
-//! layout of every snapshot, which invalidates the kernel vectors, the golden worlds and the
-//! population baselines; a fact log keeps the schema at version 5 and still makes the decision
-//! replayable, auditable and idempotent. The price is that every read is a scan, so every scan
-//! is windowed — see [`verdicts_within`] and [`LAW_LOOKBACK_TICKS`].
+//! 这是刻意的权衡。给 [`WorldState`] 增加字段会改变每份快照的 postcard
+//! 布局，从而使内核向量、golden 世界和
+//! 人口基线失效；而事实日志让 schema 保持在版本 5，同时仍使裁决
+//! 可回放、可审计且幂等。代价是每次读取都是一次扫描，因此每次扫描
+//! 都有时间窗——参见 [`verdicts_within`] 与 [`LAW_LOOKBACK_TICKS`]。
 //!
-//! # The crime table
+//! # 犯罪表
 //!
-//! Crimes are *derived from state that already exists*, never from hidden rolls:
+//! 犯罪是*从已有状态推导出来的*，绝不来自隐藏的掷骰：
 //!
-//! | crime | cause | sign | default verdict |
+//! | 犯罪 | 成因 | 征兆 | 默认裁决 |
 //! |-------|-------|------|-----------------|
-//! | [`Crime::Theft`] | [`Being::hunger`](crate::state::Being::hunger) at or above [`THEFT_HUNGER_BP`], with grain in the market the being stands on | hunger is high, the larder is full | [`VerdictKind::Fine`] |
-//! | [`Crime::Assault`] | two beings on one location, the hungrier one at or above [`ASSAULT_HUNGER_BP`] | hunger plus a neighbour | [`VerdictKind::Prison`] |
-//! | [`Crime::TaxEvasion`] | [`Polity::treasury`](crate::state::Polity::treasury) below [`TAX_TREASURY_FLOOR`] at a taxed market | the levy did not arrive | [`VerdictKind::Fine`] |
+//! | [`Crime::Theft`] | [`Being::hunger`](crate::state::Being::hunger) 达到或高于 [`THEFT_HUNGER_BP`]，且该 being 所在市场有粮食 | 饥饿值高企，粮库却是满的 | [`VerdictKind::Fine`] |
+//! | [`Crime::Assault`] | 同一地点上有两个 being，更饥饿者达到或高于 [`ASSAULT_HUNGER_BP`] | 饥饿加上有邻居 | [`VerdictKind::Prison`] |
+//! | [`Crime::TaxEvasion`] | 在征税市场上 [`Polity::treasury`](crate::state::Polity::treasury) 低于 [`TAX_TREASURY_FLOOR`] | 税款没有到达 | [`VerdictKind::Fine`] |
 //!
-//! The court is a rule table, not a model call: a theft committed out of desperation
-//! (hunger at or above [`DESPERATION_HUNGER_BP`]) is excused as [`VerdictKind::Innocent`],
-//! because punishing a starving person for eating is not a verdict this world can defend. The
-//! same case is a fine when the thief was not starving, and an assault is a prison term. That
-//! is the whole of the "local verdict is available" acceptance criterion for CAP-052: no
-//! model, no proposal, no I/O, same answer on every machine.
+//! 法庭是一张规则表，而不是一次模型调用：因走投无路而犯下的盗窃
+//! （饥饿值达到或高于 [`DESPERATION_HUNGER_BP`]）会以 [`VerdictKind::Innocent`] 免责，
+//! 因为因进食而惩罚一个挨饿的人，不是这个世界能为之一辩的裁决。
+//! 同样情形下，若窃贼并不饥饿则是罚款，而斗殴则是监禁刑期。这
+//! 就是 CAP-052“地方法庭裁决可用”这一验收标准的全部：没有
+//! 模型、没有 proposal、没有 I/O，每台机器上答案都相同。
 //!
-//! # The idempotence contract (CAP-052's second half)
+//! # 幂等契约（CAP-052 的后半部分）
 //!
-//! A case is identified by `(being, crime_tick, crime_id)`, where `crime_id` is
-//! [`crime_id_for`] — a deterministic mix of exactly those two values, so the identity cannot
+//! 一个案件由 `(being, crime_tick, crime_id)` 标识，其中 `crime_id` 即
+//! [`crime_id_for`] —— 恰好由这两个值确定性混成，因此身份不可能
 //! be forged or lost. [`review`] is the structured entry point a model复核 would call: it
-//! takes a [`LawReview`] as **pure input** and either returns the verdict the court would now
-//! commit, or [`ReviewOutcome::AlreadyAdjudicated`] carrying the verdict that is already in the
-//! log. The second answer is the contract: a review of a decided case must not punish twice.
+//! 被伪造。复核
+//! 以 [`LawReview`] 作为**纯输入**，要么返回法庭此刻会提交的裁决，要么
+//! 返回携带日志中既有裁决的 [`ReviewOutcome::AlreadyAdjudicated`]。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No hashing of pointers, no iteration over a [`std::collections::HashMap`], no float in the
-//! state, no clock and no RNG. Money arithmetic is integer [`Money`]; hunger arithmetic is
-//! integer [`BasisPoints`].
+//! 不做指针哈希，不遍历 [`std::collections::HashMap`]，状态中没有浮点，
+//! 没有时钟也没有 RNG。金钱运算是整数 [`Money`]；饥饿运算则是
+//! 整数 [`BasisPoints`]。
 
 use std::collections::BTreeMap;
 
@@ -57,114 +57,114 @@ use world_domain::{BasisPoints, EntityId, EventEnvelope, Grams, KindId, Money, T
 
 use crate::state::{GoodId, GoodLedger, WorldState};
 
-/// Event kind of a committed verdict.
+/// 已提交裁决的事件类型。
 pub const EVENT_KIND_VERDICT: &str = "law.verdict";
 
-/// Event kind of a review request waiting for the court.
+/// 等待法庭处理的复核请求的事件类型。
 ///
-/// The kernel never writes this kind itself: it is the structured entry point a model-side
-/// reviewer (or an operator) uses to ask the court to look at a case again. See [`LawReview`].
+/// 内核自身从不写入这种事件：它是模型侧
+/// 复核者（或操作员）用来请求法庭重新审视某个案件的结构化入口。参见 [`LawReview`]。
 pub const EVENT_KIND_REVIEW: &str = "law.review";
 
-/// Event kind of a prison ration drawn for one prisoner.
+/// 为一名囚犯发放监狱配给的事件类型。
 pub const EVENT_KIND_RATION: &str = "law.ration";
 
-/// Length in bytes of a `law.verdict` payload.
+/// `law.verdict` payload 的字节长度。
 ///
 /// `crime_id (u64) | crime (u8) | verdict (u8) | fine (i64) | sentence (u64) | crime_tick (u64)`
 pub const VERDICT_PAYLOAD_LEN: usize = 8 + 1 + 1 + 8 + 8 + 8;
 
-/// Length in bytes of a `law.review` payload.
+/// `law.review` payload 的字节长度。
 ///
-/// `crime (u8) | crime_tick (u64)`. The judged being is the event's subject.
+/// `crime (u8) | crime_tick (u64)`。受审的 being 是事件的主体。
 pub const REVIEW_PAYLOAD_LEN: usize = 1 + 8;
 
-/// Length in bytes of a `law.ration` payload.
+/// `law.ration` payload 的字节长度。
 ///
 /// `grams (i64) | sentence_until (u64)`.
 pub const RATION_PAYLOAD_LEN: usize = 8 + 8;
 
-/// Code of [`Crime::Theft`].
+/// [`Crime::Theft`] 的编码。
 pub const CRIME_THEFT: u8 = 0;
 
-/// Code of [`Crime::Assault`].
+/// [`Crime::Assault`] 的编码。
 pub const CRIME_ASSAULT: u8 = 1;
 
-/// Code of [`Crime::TaxEvasion`].
+/// [`Crime::TaxEvasion`] 的编码。
 pub const CRIME_TAX_EVASION: u8 = 2;
 
-/// Code of [`VerdictKind::Innocent`].
+/// [`VerdictKind::Innocent`] 的编码。
 pub const VERDICT_INNOCENT: u8 = 0;
 
-/// Code of [`VerdictKind::Fine`].
+/// [`VerdictKind::Fine`] 的编码。
 pub const VERDICT_FINE: u8 = 1;
 
-/// Code of [`VerdictKind::Prison`].
+/// [`VerdictKind::Prison`] 的编码。
 pub const VERDICT_PRISON: u8 = 2;
 
-/// Hunger at or above which a being with a stocked market beside it is charged with theft.
+/// 饥饿值达到或高于此值时，身旁有囤满粮食的市场的 being 会被指控盗窃。
 pub const THEFT_HUNGER_BP: BasisPoints = BasisPoints::new(6_000);
 
-/// Hunger at or above which theft is excused as necessity rather than punished.
+/// 饥饿值达到或高于此值时，盗窃会作为紧急避险而免责，而非受罚。
 pub const DESPERATION_HUNGER_BP: BasisPoints = BasisPoints::new(9_000);
 
-/// Hunger at or above which a being in company is charged with assault.
+/// 饥饿值达到或高于此值时，有他人在场的 being 会被指控斗殴。
 pub const ASSAULT_HUNGER_BP: BasisPoints = BasisPoints::new(8_000);
 
-/// Grain the market must hold before a theft is worth adjudicating.
+/// 市场必须持有的粮食量，达到后才值得对一次盗窃作出裁决。
 pub const THEFT_MIN_GRAIN: Grams = Grams::new(50);
 
-/// Treasury level below which a taxed market is charged with tax evasion.
+/// 国库水平低于此值时，被征税的市场会被指控逃税。
 pub const TAX_TREASURY_FLOOR: Money = Money::new(100);
 
-/// Restitution a non-desperate thief pays into the treasury.
+/// 并非走投无路的窃贼向国库缴纳的赔偿。
 pub const THEFT_FINE: Money = Money::new(10);
 
-/// Restitution a delinquent market pays into the treasury.
+/// 欠税市场向国库缴纳的赔偿。
 pub const TAX_EVASION_FINE: Money = Money::new(25);
 
-/// Ticks an assault sentence runs.
+/// 斗殴刑期持续的 tick 数。
 pub const PRISON_SENTENCE_TICKS: u64 = 48;
 
-/// Longest sentence the court can hand down; bounds the prison window scan.
+/// 法庭可判处的最长刑期；用于界定监狱扫描窗口。
 pub const MAX_SENTENCE_TICKS: u64 = 96;
 
-/// Grain issued to one prisoner on one ration day.
+/// 一个配给日向一名囚犯发放的粮食。
 pub const PRISON_RATION_GRAMS: Grams = Grams::new(12);
 
-/// Hunger a fed prisoner is held at or below.
+/// 已获配给的囚犯被压到或低于的饥饿值。
 pub const PRISON_RATION_HUNGER_BP: BasisPoints = BasisPoints::new(4_000);
 
-/// How far back [`verdicts_within`] looks when the caller has no better cursor.
+/// 调用方没有更好的游标时，[`verdicts_within`] 向前回溯的范围。
 ///
-/// A prison term can never exceed [`MAX_SENTENCE_TICKS`], so a verdict older than
-/// `MAX_SENTENCE_TICKS + 1` ticks cannot keep anybody imprisoned and is not needed to answer
-/// "who is in prison now". Dedupe deliberately does *not* use this window: it scans forward
-/// from the tick of the crime, so it stays exact however late a review arrives.
+/// 刑期永远不会超过 [`MAX_SENTENCE_TICKS`]，因此早于
+/// `MAX_SENTENCE_TICKS + 1` 个 tick 的裁决不可能让任何人仍在服刑，回答
+/// “现在谁在服刑”时也不需要它。去重刻意*不*使用这个窗口：它从
+/// 犯罪发生的那个 tick 起向前扫描，因此无论复核来得多晚都保持精确。
 pub const LAW_LOOKBACK_TICKS: u64 = MAX_SENTENCE_TICKS + 1;
 
-/// Most cases one tick may open.
+/// 一个 tick 最多可开启的案件数。
 pub const MAX_CRIMES_PER_TICK: usize = 4;
 
-/// Ticks a being is left alone after a conviction before the same crime can be charged again.
+/// 一次定罪后、同一罪名可再次被指控之前，being 被搁置的 tick 数。
 ///
-/// Without it a starving thief would be charged every single tick and the log would drown in
-/// verdicts. The cooldown is derived from the log, so it costs no state.
+/// 没有它，一个挨饿的窃贼每个 tick 都会被指控，日志会被
+/// 裁决淹没。冷却时间从日志推导，因此不占用状态。
 pub const CASE_COOLDOWN_TICKS: u64 = 96;
 
-/// A crime the court knows how to adjudicate.
+/// 法庭知道如何裁决的犯罪。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Crime {
-    /// Taking food that is not yours: hunger beside a stocked market.
+    /// 拿走不属于自己的食物：饥饿，且身旁有囤满粮食的市场。
     Theft,
-    /// Violence against a neighbour: two beings, one of them hungry.
+    /// 对邻居的暴力：两个 being，其中一个饥饿。
     Assault,
-    /// Failing to deliver the levy: a taxed market while the treasury is short.
+    /// 未能上缴税款：国库空虚时的被征税市场。
     TaxEvasion,
 }
 
 impl Crime {
-    /// The stable numeric code written into a verdict payload.
+    /// 写入裁决 payload 的稳定数字编码。
     #[must_use]
     pub const fn code(self) -> u8 {
         match self {
@@ -174,7 +174,7 @@ impl Crime {
         }
     }
 
-    /// The crime for a numeric code, or `None` when the code is not one of ours.
+    /// 数字编码对应的犯罪；若该编码不属于本模块则返回 `None`。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -185,7 +185,7 @@ impl Crime {
         }
     }
 
-    /// The crime's stable text name, used in diagnostics and documentation.
+    /// 犯罪的稳定文本名，用于诊断与文档。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -196,19 +196,19 @@ impl Crime {
     }
 }
 
-/// What the court decided.
+/// 法庭的裁决结果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum VerdictKind {
-    /// No penalty: the act was lawful, or excused.
+    /// 不予处罚：该行为合法，或被免责。
     Innocent,
-    /// A restitution paid into [`crate::state::Polity::treasury`].
+    /// 缴入 [`crate::state::Polity::treasury`] 的赔偿金。
     Fine,
-    /// A prison term: production and migration are cut for its duration.
+    /// 监禁刑期：期间生产与迁徙被中断。
     Prison,
 }
 
 impl VerdictKind {
-    /// The stable numeric code written into a verdict payload.
+    /// 写入裁决 payload 的稳定数字编码。
     #[must_use]
     pub const fn code(self) -> u8 {
         match self {
@@ -218,7 +218,7 @@ impl VerdictKind {
         }
     }
 
-    /// The verdict for a numeric code, or `None` when the code is not one of ours.
+    /// 数字编码对应的裁决；若该编码不属于本模块则返回 `None`。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -229,7 +229,7 @@ impl VerdictKind {
         }
     }
 
-    /// The verdict's stable text name.
+    /// 裁决的稳定文本名。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -240,48 +240,48 @@ impl VerdictKind {
     }
 }
 
-/// One case the court has opened: who did what, and how badly.
+/// 法庭开启的一个案件：谁做了什么，情节有多重。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CrimeCause {
-    /// The being charged.
+    /// 被指控的 being。
     pub being: EntityId,
-    /// The crime charged.
+    /// 被指控的犯罪。
     pub crime: Crime,
-    /// The tick the crime happened on.
+    /// 犯罪发生所在的 tick。
     pub at: Tick,
-    /// How bad the circumstances were, in basis points of hunger or shortfall.
+    /// 情节的严重程度，以饥饿值或缺口的 basis points 表示。
     pub severity_bp: BasisPoints,
 }
 
 impl CrimeCause {
-    /// The identity of this case.
+    /// 本案件的身份标识。
     #[must_use]
     pub const fn crime_id(&self) -> u64 {
         crime_id_for(self.being, self.crime, self.at)
     }
 }
 
-/// A case the court has decided, as it is written into the log.
+/// 法庭已裁决的案件，即写入日志的形态。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Verdict {
-    /// The being judged.
+    /// 受审的 being。
     pub being: EntityId,
-    /// The crime.
+    /// 犯罪。
     pub crime: Crime,
-    /// The identity of the case: `(being, crime, at)` mixed into one word.
+    /// 案件身份：把 `(being, crime, at)` 混成一个字。
     pub crime_id: u64,
-    /// The tick the crime happened on.
+    /// 犯罪发生所在的 tick。
     pub crime_tick: Tick,
-    /// What the court decided.
+    /// 法庭的裁决结果。
     pub kind: VerdictKind,
-    /// Restitution owed to the treasury.
+    /// 应向国库缴纳的赔偿。
     pub fine: Money,
-    /// Ticks the prison term runs, counting from `crime_tick`.
+    /// 刑期持续的 tick 数，从 `crime_tick` 起算。
     pub sentence_ticks: u64,
 }
 
 impl Verdict {
-    /// The tick the sentence ends on, or `None` when there is no prison term.
+    /// 刑期结束的 tick；没有监禁刑期时为 `None`。
     #[must_use]
     pub const fn released_at(&self) -> Option<Tick> {
         match self.crime_tick.checked_add(self.sentence_ticks) {
@@ -290,7 +290,7 @@ impl Verdict {
         }
     }
 
-    /// The payload this verdict is committed with.
+    /// 提交本裁决所用的 payload。
     #[must_use]
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(VERDICT_PAYLOAD_LEN);
@@ -303,7 +303,7 @@ impl Verdict {
         payload
     }
 
-    /// Decodes a verdict from an event, or `None` when the event is not a well-formed verdict.
+    /// 从事件解码裁决；事件不是格式良好的裁决时返回 `None`。
     #[must_use]
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_VERDICT {
@@ -331,48 +331,48 @@ impl Verdict {
     }
 }
 
-/// A prison term that is still running.
+/// 仍在执行中的监禁刑期。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PrisonTerm {
-    /// The prisoner.
+    /// 囚犯。
     pub being: EntityId,
-    /// The tick the sentence started:
+    /// 服刑开始的 tick：
     pub since: Tick,
-    /// The tick the sentence ends.
+    /// 服刑结束的 tick。
     pub until: Tick,
-    /// The identity of the case.
+    /// 案件的身份标识。
     pub crime_id: u64,
-    /// The crime that earned the term.
+    /// 招致该刑期的犯罪。
     pub crime: Crime,
 }
 
-/// A model-side request that the court look at one case.
+/// 模型侧请求法庭重新审视某个案件。
 ///
-/// This is CAP-052's structured entry point for AI review: it is **pure input** — no proposal
-/// id, no text, no wall clock — and the court answers with [`ReviewOutcome`]. The review
-/// deliberately does not carry a `crime_id`: the identity is derived from
-/// `(being, crime, at)`, so a reviewer cannot conjure a fresh identity for a case that was
-/// already decided.
+/// 这是 CAP-052 为 AI 复核提供的结构化入口：它是**纯输入**——没有 proposal
+/// id、没有文本、没有墙钟——法庭以 [`ReviewOutcome`] 作答。该复核
+/// 刻意不携带 `crime_id`：身份由
+/// `(being, crime, at)` 推导，因此复核者无法为某个
+/// 已决案件捏造出一个新的身份。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LawReview {
-    /// The being under review.
+    /// 被复核的 being。
     pub being: EntityId,
-    /// The crime under review.
+    /// 被复核的犯罪。
     pub crime: Crime,
-    /// The tick the crime happened on.
+    /// 犯罪发生所在的 tick。
     pub at: Tick,
-    /// How sure the reviewer is, in basis points; recorded for diagnostics only.
+    /// 复核者的确信程度，以 basis points 计；仅用于诊断记录。
     pub confidence_bp: BasisPoints,
 }
 
 impl LawReview {
-    /// The identity of the case this review names.
+    /// 本复核所指案件的身份标识。
     #[must_use]
     pub const fn crime_id(&self) -> u64 {
         crime_id_for(self.being, self.crime, self.at)
     }
 
-    /// The payload this review request is written with.
+    /// 写入本复核请求所用的 payload。
     #[must_use]
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(REVIEW_PAYLOAD_LEN);
@@ -381,7 +381,7 @@ impl LawReview {
         payload
     }
 
-    /// Decodes a review request from an event.
+    /// 从事件解码复核请求。
     #[must_use]
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_REVIEW {
@@ -400,18 +400,18 @@ impl LawReview {
     }
 }
 
-/// What the court answered to a [`LawReview`].
+/// 法庭对 [`LawReview`] 的答复。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReviewOutcome {
-    /// The case was open; this verdict is new and the system must commit it.
+    /// 案件是开放的；该裁决是新的，系统必须提交它。
     Adjudicated(Verdict),
-    /// The case was already decided; this is the standing verdict and it must not be
-    /// punished a second time.
+    /// 案件已经裁决；这是现行裁决，不得
+    /// 再次惩罚。
     AlreadyAdjudicated(Verdict),
 }
 
 impl ReviewOutcome {
-    /// The verdict, whichever arm this is.
+    /// 裁决，无论属于哪个分支。
     #[must_use]
     pub const fn verdict(&self) -> Verdict {
         match self {
@@ -419,17 +419,17 @@ impl ReviewOutcome {
         }
     }
 
-    /// Whether committing this outcome would open a new case.
+    /// 提交该结果是否会开启新案件。
     #[must_use]
     pub const fn is_new(&self) -> bool {
         matches!(self, Self::Adjudicated(_))
     }
 }
 
-/// The identity of the case `(being, crime, at)`.
+/// 案件身份 `(being, crime, at)`。
 ///
-/// A 64-bit mix of the being's raw id, the crime code and the tick. It is stable across
-/// machines and runs because every input is an integer from the world state.
+/// 由 being 的原始 id、犯罪编码与 tick 混合而成的 64 位值。它在不同
+/// 机器与不同运行间稳定，因为每个输入都是来自世界状态的整数。
 #[must_use]
 pub const fn crime_id_for(being: EntityId, crime: Crime, at: Tick) -> u64 {
     let raw = being.raw();
@@ -451,41 +451,38 @@ pub const fn crime_id_for(being: EntityId, crime: Crime, at: Tick) -> u64 {
     hash.wrapping_mul(0x0000_0100_0000_01b3)
 }
 
-/// Reads the last eight bytes of `payload` starting at `offset` as one word.
+/// 从 `offset` 起读取 `payload` 最后八个字节，作为一个字。
 fn word(payload: &[u8], offset: usize) -> [u8; 8] {
     let mut bytes = [0_u8; 8];
     bytes.copy_from_slice(&payload[offset..offset + 8]);
     bytes
 }
 
-/// Every verdict committed at or after `since`, in log order.
+/// 在 `since` 及之后提交的全部裁决，按日志顺序排列。
 ///
-/// The scan starts at `since` rather than at the beginning of history: narrative events are
-/// appended in non-decreasing tick order, so a binary search finds the window edge without
-/// touching the older log.
+/// 扫描从 `since` 开始而非历史起点：叙事事件按
+/// 非递减的 tick 顺序追加，因此二分查找即可找到窗口边界，而无需
+/// 触碰更早的日志。
 #[must_use]
 pub fn verdicts_since(state: &WorldState, since: Tick) -> Vec<Verdict> {
-    let start = state
+    state
         .narrative
-        .events
-        .partition_point(|event| event.tick() < since);
-    state.narrative.events[start..]
-        .iter()
+        .folded_events_since(since)
         .filter_map(Verdict::from_event)
         .collect()
 }
 
-/// Every verdict still relevant at `now`, in log order.
+/// 在 `now` 时仍然相关的全部裁决，按日志顺序排列。
 #[must_use]
 pub fn verdicts_within(state: &WorldState, now: Tick) -> Vec<Verdict> {
     let since = Tick::new(now.get().saturating_sub(LAW_LOOKBACK_TICKS));
     verdicts_since(state, since)
 }
 
-/// The verdict already standing for `(being, crime, at)`, if any.
+/// `(being, crime, at)` 已存在的现行裁决（若有）。
 ///
-/// The scan starts at the crime's own tick, so a review that arrives arbitrarily late still
-/// finds the original decision. That is what makes [`review`] idempotent without a state
+/// 扫描从犯罪自身的 tick 开始，因此任意晚到的复核仍能
+/// 找到最初的裁决。这正是 [`review`] 无需状态即可幂等的原因。
 /// field.
 #[must_use]
 pub fn standing_verdict(
@@ -500,16 +497,16 @@ pub fn standing_verdict(
         .find(|verdict| verdict.crime_id == wanted && verdict.being == being)
 }
 
-/// Whether the court has already decided `(being, crime, at)`.
+/// 法庭是否已经裁决过 `(being, crime, at)`。
 #[must_use]
 pub fn is_adjudicated(state: &WorldState, being: EntityId, crime: Crime, at: Tick) -> bool {
     standing_verdict(state, being, crime, at).is_some()
 }
 
-/// Every prison term still running at `now`, keyed by prisoner.
+/// 在 `now` 时仍在执行的全部刑期，以囚犯为键。
 ///
-/// When one being has several overlapping terms the longest-running one wins, so a second
-/// conviction can never shorten a sentence already being served.
+/// 当一个 being 有多个重叠刑期时，剩余时间最长者为准，因此第二次
+/// 定罪永远不能缩短正在执行的刑期。
 #[must_use]
 pub fn prison_terms(state: &WorldState, now: Tick) -> BTreeMap<EntityId, PrisonTerm> {
     let mut terms: BTreeMap<EntityId, PrisonTerm> = BTreeMap::new();
@@ -540,30 +537,30 @@ pub fn prison_terms(state: &WorldState, now: Tick) -> BTreeMap<EntityId, PrisonT
     terms
 }
 
-/// Whether `being` is serving a prison term at `now`.
+/// `being` 在 `now` 时是否正在服刑。
 #[must_use]
 pub fn is_imprisoned(state: &WorldState, now: Tick, being: EntityId) -> bool {
     prison_terms(state, now).contains_key(&being)
 }
 
-/// Whether `now` is a ration day on this world's clock.
+/// 就本世界的时钟而言，`now` 是否是配给日。
 #[must_use]
 pub fn is_ration_day(state: &WorldState, now: Tick) -> bool {
     let day = u64::from(state.meta.clock.day_length_ticks);
     day != 0 && now.get().is_multiple_of(day)
 }
 
-/// The crimes the world state commits at `now`, in a stable order.
+/// 世界状态在 `now` 时提交的犯罪，按稳定顺序排列。
 ///
-/// At most [`MAX_CRIMES_PER_TICK`] cases are opened, and a being is left alone for
-/// [`CASE_COOLDOWN_TICKS`] after a conviction of the same crime, so a standing situation
-/// cannot flood the log with one verdict per tick.
+/// 最多开启 [`MAX_CRIMES_PER_TICK`] 个案件，且一个 being 在
+/// 同一罪名定罪后会被搁置 [`CASE_COOLDOWN_TICKS`]，因此持续存在的情形
+/// 不会每 tick 一条裁决地淹没日志。
 #[must_use]
 pub fn detect_crimes(state: &WorldState, now: Tick) -> Vec<CrimeCause> {
     let mut causes: Vec<CrimeCause> = Vec::new();
 
-    // Assault and theft are charged per being, in ascending id order, so the fixture's shape
-    // rather than a hash decides who is charged first.
+    // 斗殴与盗窃按 being 逐一指控，id 升序，因此决定谁先被指控的是测试数据的形态，
+    // 而不是哈希。
     for being in state.society.beings.values() {
         if causes.len() >= MAX_CRIMES_PER_TICK {
             break;
@@ -574,9 +571,9 @@ pub fn detect_crimes(state: &WorldState, now: Tick) -> Vec<CrimeCause> {
         if charged_recently(state, now, being.id, Crime::Theft) {
             continue;
         }
-        // Theft needs something to take: hunger plus grain on the market the being stands on.
-        // If the grain is there, the hungry being steals rather than fights, so the two crimes
-        // are alternatives and never charged for the same being on the same tick.
+        // 盗窃需要可拿之物：饥饿，加上该 being 所在市场的粮食。
+        // 如果粮食在，饥饿的 being 会去偷而不是去打，因此这两种犯罪
+        // 互为替代，同一 being 在同一 tick 绝不会同时被指控两者。
         let grain = market_grain(state, being.location);
         if !charged_recently(state, now, being.id, Crime::Theft)
             && being.hunger >= THEFT_HUNGER_BP
@@ -590,9 +587,9 @@ pub fn detect_crimes(state: &WorldState, now: Tick) -> Vec<CrimeCause> {
             });
             continue;
         }
-        // Assault needs hunger with no food to take and somebody in reach who still has
-        // something worth taking. A crowd where everybody is starving has no victim: the
-        // hungry rob the fed, they do not brawl with each other.
+        // 斗殴需要饥饿、无物可取，以及伸手可及处有人仍
+        // 拥有值得抢的东西。全员挨饿的人群没有受害者：
+        // 饥饿者抢掠饱食者，彼此之间不会互殴。
         if being.hunger < ASSAULT_HUNGER_BP {
             continue;
         }
@@ -615,8 +612,8 @@ pub fn detect_crimes(state: &WorldState, now: Tick) -> Vec<CrimeCause> {
         }
     }
 
-    // Tax evasion is charged against the lowest-id taxed market with stock to seize, and only
-    // while the treasury is short. One case per tick is enough to make the levy visible.
+    // 逃税针对 id 最低且有存货可扣押的被征税市场提出指控，且仅
+    // 在国库亏空时。每 tick 一桩案件足以让税赋显现。
     if causes.len() < MAX_CRIMES_PER_TICK && state.polity.treasury < TAX_TREASURY_FLOOR {
         for (location, market) in &state.economy.markets {
             if market.tax_bp == BasisPoints::ZERO {
@@ -648,7 +645,7 @@ pub fn detect_crimes(state: &WorldState, now: Tick) -> Vec<CrimeCause> {
     causes
 }
 
-/// Whether `being` was convicted of `crime` recently enough to be left alone.
+/// `being` 是否在足够近的时间内因 `crime` 被定罪而应被搁置。
 fn charged_recently(state: &WorldState, now: Tick, being: EntityId, crime: Crime) -> bool {
     let since = Tick::new(now.get().saturating_sub(CASE_COOLDOWN_TICKS));
     verdicts_since(state, since)
@@ -656,7 +653,7 @@ fn charged_recently(state: &WorldState, now: Tick, being: EntityId, crime: Crime
         .any(|verdict| verdict.being == being && verdict.crime == crime)
 }
 
-/// The grain a market holds, or zero when there is no market there.
+/// 市场持有的粮食量；该处没有市场时为零。
 fn market_grain(state: &WorldState, location: EntityId) -> i64 {
     state
         .economy
@@ -666,7 +663,7 @@ fn market_grain(state: &WorldState, location: EntityId) -> i64 {
         .map_or(0, |ledger| ledger.stock.get())
 }
 
-/// The lowest-id living being standing on `location`.
+/// 站在 `location` 上、id 最小的存活 being。
 fn lowest_alive_at(state: &WorldState, location: EntityId) -> Option<EntityId> {
     state
         .society
@@ -676,18 +673,18 @@ fn lowest_alive_at(state: &WorldState, location: EntityId) -> Option<EntityId> {
         .map(|being| being.id)
 }
 
-/// The verdict the local rule table hands down for `cause`.
+/// 本地规则表针对 `cause` 给出的裁决。
 #[must_use]
 pub fn adjudicate(cause: &CrimeCause) -> Verdict {
     let (kind, fine, sentence_ticks) = match cause.crime {
-        // A starving person taking food is excused; a fed person doing it pays it back.
+        // 挨饿者取食可获免责；饱食者这样做则须赔偿。
         Crime::Theft if cause.severity_bp >= DESPERATION_HUNGER_BP => {
             (VerdictKind::Innocent, Money::ZERO, 0)
         }
         Crime::Theft => (VerdictKind::Fine, THEFT_FINE, 0),
-        // Violence against a neighbour costs liberty, not money.
+        // 对邻居施暴付出的是自由，而非金钱。
         Crime::Assault => (VerdictKind::Prison, Money::ZERO, PRISON_SENTENCE_TICKS),
-        // A levy that did not arrive is collected with a penalty.
+        // 未到达的税款会连同罚金一并追缴。
         Crime::TaxEvasion => (VerdictKind::Fine, TAX_EVASION_FINE, 0),
     };
     Verdict {
@@ -701,11 +698,11 @@ pub fn adjudicate(cause: &CrimeCause) -> Verdict {
     }
 }
 
-/// The court's answer to a review request.
+/// 法庭对复核请求的答复。
 ///
-/// This is the whole idempotence contract in one function: if a verdict for
-/// `(review.being, review.crime, review.at)` is already in the log, the standing verdict is
-/// returned as [`ReviewOutcome::AlreadyAdjudicated`] and nothing may be punished again.
+/// 整个幂等契约就在这一个函数里：如果针对
+/// `(review.being, review.crime, review.at)` 的裁决已在日志中，则返回现行裁决
+/// 即 [`ReviewOutcome::AlreadyAdjudicated`]，不得再次惩罚。
 #[must_use]
 pub fn review(state: &WorldState, request: &LawReview) -> ReviewOutcome {
     if let Some(standing) = standing_verdict(state, request.being, request.crime, request.at) {
@@ -720,10 +717,10 @@ pub fn review(state: &WorldState, request: &LawReview) -> ReviewOutcome {
     ReviewOutcome::Adjudicated(adjudicate(&cause))
 }
 
-/// Every review request in the recent log that names a still-running case.
+/// 近期日志中所有指名仍在进行中的案件的复核请求。
 ///
-/// Requests are deduplicated by case identity, so a reviewer that repeats itself costs one
-/// lookup rather than one verdict.
+/// 请求按案件身份去重，因此自我重复的复核者只花一次
+/// 查询，而不是一次裁决。
 #[must_use]
 pub fn pending_reviews(state: &WorldState, now: Tick) -> Vec<LawReview> {
     let mut seen = std::collections::BTreeSet::new();
@@ -739,20 +736,16 @@ pub fn pending_reviews(state: &WorldState, now: Tick) -> Vec<LawReview> {
     reviews
 }
 
-/// The event log window a verdict or a review can still matter in, in log order.
-fn recent_events(state: &WorldState, now: Tick) -> &[EventEnvelope] {
+/// 裁决或复核仍可能起作用的事件日志窗口，按日志顺序。
+fn recent_events(state: &WorldState, now: Tick) -> impl Iterator<Item = &EventEnvelope> {
     let since = Tick::new(now.get().saturating_sub(LAW_LOOKBACK_TICKS));
-    let start = state
-        .narrative
-        .events
-        .partition_point(|event| event.tick() < since);
-    &state.narrative.events[start..]
+    state.narrative.folded_events_since(since)
 }
 
-/// The grain a prison draws from the market a prisoner stands on, and the ledger to write.
+/// 监狱从囚犯所在市场抽取的粮食，以及要写入的账目。
 ///
-/// Returns `None` when there is no market there or it holds less than one ration: a prison
-/// that cannot feed its inmates does not feed them, and the prisoner starves like anybody else.
+/// 该处没有市场或存量不足一份配给时返回 `None`：
+/// 养不起犯人的监狱就不供养他们，囚犯会像任何人一样挨饿。
 #[must_use]
 pub fn draw_ration(ledger: Option<&GoodLedger>, grams: Grams) -> Option<GoodLedger> {
     let ledger = *ledger?;
@@ -767,30 +760,30 @@ pub fn draw_ration(ledger: Option<&GoodLedger>, grams: Grams) -> Option<GoodLedg
     })
 }
 
-/// The kind id of a verdict event.
+/// 裁决事件的 kind id。
 ///
 /// # Errors
 ///
-/// Returns the [`world_domain::DomainError`] when the constant stops being a valid [`KindId`],
-/// which would be a programming error in this crate.
+/// 常量不再是有效的 [`KindId`] 时返回 [`world_domain::DomainError`]，
+/// 那将是本 crate 中的编程错误。
 pub fn verdict_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_VERDICT)
 }
 
-/// The kind id of a review event.
+/// 复核事件的 kind id。
 ///
 /// # Errors
 ///
-/// Returns the [`world_domain::DomainError`] when the constant stops being a valid [`KindId`].
+/// 常量不再是有效的 [`KindId`] 时返回 [`world_domain::DomainError`]。
 pub fn review_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_REVIEW)
 }
 
-/// The kind id of a ration event.
+/// 配给事件的 kind id。
 ///
 /// # Errors
 ///
-/// Returns the [`world_domain::DomainError`] when the constant stops being a valid [`KindId`].
+/// 常量不再是有效的 [`KindId`] 时返回 [`world_domain::DomainError`]。
 pub fn ration_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_RATION)
 }
@@ -821,12 +814,13 @@ mod tests {
         }
     }
 
-    /// A world with one location, one stocked market and the beings given.
+    /// 一个世界，只有一处地点、一个囤满粮食的市场，以及给定的这些 being。
     fn world(beings: &[Being], grain: i64, treasury: Money) -> WorldState {
         let mut state = WorldState::default();
         state.meta.tick = Tick::ZERO;
         let region = id(EntityKind::Region, 1);
         state.physical = Physical {
+            celestial: Default::default(),
             primary_planet: None,
             regions: BTreeMap::from([(
                 region,
@@ -850,6 +844,7 @@ mod tests {
                     regen_per_tick: Grams::new(1),
                 },
             )]),
+            cities: std::collections::BTreeMap::new(),
         };
         let mut market = Market::new(location());
         market.goods.insert(
@@ -863,6 +858,7 @@ mod tests {
         state.polity = Polity {
             schema_version: world_domain::SchemaVersion::CURRENT,
             treasury,
+            ..Polity::default()
         };
         for record in beings {
             state.society.beings.insert(record.id, record.clone());
@@ -894,8 +890,8 @@ mod tests {
 
     #[test]
     fn a_hungry_being_with_a_neighbour_is_imprisoned() {
-        // No grain at the market: there is nothing to steal, so the hunger turns on the
-        // neighbour instead.
+        // 市场没有粮食：无物可偷，于是饥饿转向
+        // 邻居。
         let state = world(&[being(1, 8_500), being(2, 100)], 0, Money::new(500));
         let causes = detect_crimes(&state, Tick::ZERO);
         let assault = causes
@@ -1003,7 +999,7 @@ mod tests {
         let being = id(EntityKind::Being, 1);
         let at = Tick::new(2);
         let mut state = world(&[being_clone(being)], 1_000, Money::new(500));
-        // Commit the local verdict for the case, exactly as the system would.
+        // 为该案件提交地方法庭裁决，做法与系统完全一致。
         let cause = CrimeCause {
             being,
             crime: Crime::Assault,
@@ -1047,7 +1043,7 @@ mod tests {
             Tick::new(PRISON_SENTENCE_TICKS - 1),
             being
         ));
-        // The scan window is bounded, so ask from inside it.
+        // 扫描窗口是有界的，因此要在其内部发起查询。
         let terms = prison_terms(&state, Tick::new(PRISON_SENTENCE_TICKS - 1));
         assert_eq!(
             terms.get(&being).expect("still serving").until,
@@ -1110,8 +1106,8 @@ mod tests {
         envelope_at(kind, Tick::ZERO, subject, payload)
     }
 
-    /// Files a verdict into the log the way the driver would: stamped at the tick it was
-    /// decided, which is never earlier than the crime it answers.
+    /// 按驱动的方式把裁决归档进日志：以裁决作出的 tick 打戳，
+    /// 该 tick 绝不早于它所回应的犯罪。
     fn commit(state: &mut WorldState, verdict: &Verdict) {
         let event = envelope_at(
             EVENT_KIND_VERDICT,

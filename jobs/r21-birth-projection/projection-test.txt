@@ -1,0 +1,32 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.27s
+     Running tests\projection.rs (target\debug\deps\projection-200fea417a95d4a5.exe)
+
+running 25 tests
+test empty_catalog_lists_no_worlds ... ok
+test default_limit_is_the_contract_default ... ok
+test a_broken_archive_is_an_error_not_an_early_end_of_history ... ok
+test backpressure_keeps_the_cursor_valid ... ok
+test being_list_projects_the_birth_ledger_without_inventing_records ... ok
+test event_feed_paging_follows_the_same_order_without_duplicates ... ok
+test being_list_reports_no_cursor_once_the_list_is_exhausted ... ok
+test event_feed_reports_the_place_the_envelope_recorded ... ok
+test event_feed_is_ordered_by_tick_desc_then_sequence_desc ... ok
+test being_list_paging_walks_the_whole_list_without_duplicates_or_gaps ... ok
+test cursor_is_bound_to_its_world_and_view ... ok
+test list_worlds_rejects_a_corrupt_catalog_entry ... ok
+test invalid_arguments_name_the_offending_value ... ok
+test every_u64_field_is_a_decimal_string_on_the_wire ... ok
+test list_worlds_sorts_catalog_entries_by_world_id ... ok
+test malformed_cursor_is_rejected ... ok
+test event_feed_ascending_fast_path_returns_the_same_rows_as_sorting ... ok
+test reset_is_false_for_the_first_page_and_for_a_cursor_page ... ok
+test world_overview_ignores_a_larger_limit_and_never_pages ... ok
+test world_overview_returns_one_row_with_fixture_counts_and_calendar ... ok
+test stale_revision_invalidates_the_cursor ... ok
+test world_overview_is_also_checked_against_the_payload_budget ... ok
+test event_feed_pages_past_the_live_log_into_the_archive ... ok
+test an_archived_row_renders_the_same_fields_as_a_live_one ... ok
+test oversized_page_is_rejected_with_a_smaller_limit_suggestion ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

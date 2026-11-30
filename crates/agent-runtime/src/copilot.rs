@@ -1,66 +1,52 @@
-//! Copilot proposals: what the assistant suggests, where it read it, and the capability gate that
-//! refuses a suggestion which would act beyond what it may, for CAP-078 (`Copilot`, agent side).
+//! Copilot 提案：助手建议了什么、它从哪里读到的，以及拒绝越权建议的能力门禁；
+//! 对应 CAP-078（`Copilot`，agent 侧）。
 //!
-//! # What this module is
+//! # 本模块是什么
 //!
-//! A [`CopilotProposal`] is a suggestion, not an act: a validated id, a [`ProposalKind`], a summary
-//! of what the assistant proposes, the [`Source`]s it read to get there, and — for the kinds that
-//! would perform something — the tool it would need. [`CopilotGate::admit`] is the only way a
-//! proposal becomes a [`CopilotPermit`], and it refuses unless the tool is declared *and* every
-//! capability that tool needs is inside the grant, recording every verdict in a
-//! [`CapabilityAuditLog`].
+//! [`CopilotProposal`] 是建议而非行动：一个已校验的 id、一个 [`ProposalKind`]、助手所提议内容的摘要、
+//! 它为此读取的 [`Source`] 列表，以及——对于那些会执行动作的 kind——它需要的工具。
+//! [`CopilotGate::admit`] 是把提案变成 [`CopilotPermit`] 的唯一途径；除非工具已声明*且*该工具所需的每项
+//! 能力都在授权范围内，否则它会拒绝，并把每个裁决结果记录进 [`CapabilityAuditLog`]。
 //!
-//! The old implementation (`features/copilot`) was a panel plus a set of tool runners: the panel
-//! rendered a suggestion and the runners executed it. The panel and the execution stay with the
-//! caller. What moves here is the rule the panel and the runners must not own, because it is the
-//! rule that decides whether the assistant may act.
+//! 旧实现（`features/copilot`）是一个面板加一组工具 runner：面板渲染建议，runner 执行建议。面板与执行
+//! 都留在调用方。搬到这里的是面板和 runner 都不应拥有的那条规则，因为正是这条规则决定助手能否行动。
 //!
-//! # The one rule: this module decides, its caller acts
+//! # 唯一规则：本模块决策，调用方行动
 //!
-//! `agent-runtime` is `io_free` (see `docs/dependency-rules.json`), so nothing here calls a model,
-//! reads a file or opens a socket. That is the boundary, not a gap:
+//! `agent-runtime` 是 `io_free` 的（见 `docs/dependency-rules.json`），因此这里不调用模型、不读文件、
+//! 不打开套接字。这是边界，不是缺陷：
 //!
-//! * **The proposal is the caller's.** This module never asks a model for a suggestion, never
-//!   retries one and never rewrites one; it validates the one it was handed.
-//! * **The permit is a decision, not an act.** A [`CopilotPermit`] says "the gate admitted this
-//!   proposal for this session at this tick". Performing the tool call is the caller's job, and it
-//!   still goes through [`crate::runtime::AgentRuntime`]'s ACL, approval and budget gates.
-//! * **The sources are data.** A [`Source`] is the crate's existing citation type
-//!   ([`crate::content::Source`]), reused rather than reinvented, so a proposal is held to the same
-//!   citation discipline as a content answer.
+//! * **提案属于调用方。** 本模块从不向模型索取建议，从不重试建议，也从不改写建议；它只校验交给它的那一个。
+//! * **许可是决策，不是行动。** [`CopilotPermit`] 表示"门禁在此 tick 为此次会话接受了该提案"。真正执行
+//!   工具调用是调用方的职责，而且它仍要经过 [`crate::runtime::AgentRuntime`] 的 ACL、审批与预算门禁。
+//! * **来源是数据。** [`Source`] 是本 crate 既有的引用类型（[`crate::content::Source`]），复用它而非
+//!   另造一套，这样提案就与内容回答遵循同样的引用纪律。
 //!
-//! # No second permission model
+//! # 不另设权限模型
 //!
-//! This gate is deliberately the same shape as [`crate::scene::SceneGate`] and
-//! [`crate::content::ContentRuntime`]: a [`CapabilityRegistry`] plus a [`CapabilityAuditLog`], and
-//! [`CapabilityRegistry::adjudicate`] doing the deciding. There is no "copilot capability" list, no
-//! special case for the assistant and no bypass flag. A tool the registry does not know is refused
-//! ([`CopilotErrorCode::UndeclaredTool`]) rather than adjudicated against an empty set, so an
-//! undeclared tool cannot look granted; and when a tool is adjudicated every outcome is audited
-//! before the refusal is returned, so "refused and not audited" is not a reachable state.
+//! 这道门禁刻意采用与 [`crate::scene::SceneGate`] 和 [`crate::content::ContentRuntime`] 相同的形态：
+//! 一个 [`CapabilityRegistry`] 加一个 [`CapabilityAuditLog`]，由 [`CapabilityRegistry::adjudicate`]
+//! 做裁决。没有"copilot 能力"清单，没有针对助手的特例，也没有绕过标志。注册表不认识的工具会被拒绝
+//! （[`CopilotErrorCode::UndeclaredTool`]），而不是对着空集合裁决，因此未声明的工具无法看起来像是已授权；
+//! 而且一旦对某个工具进行裁决，每个结果都会在返回拒绝之前被审计，所以"被拒却未被审计"是不可达状态。
 //!
-//! # A proposal cannot claim to have happened
+//! # 提案不能声称已经发生
 //!
-//! [`CopilotProposal::mark_applied`] exists so a replay can hand the gate a proposal that says it
-//! already acted. [`CopilotGate::admit`] refuses that *first*, before it looks at a session, a tool
-//! or a grant: a proposal that says it is done is a lie the gate will not launder into a permit,
-//! whatever the grant allows.
+//! [`CopilotProposal::mark_applied`] 的存在，是为了让回放能把一个声称已执行过的提案交给门禁。
+//! [`CopilotGate::admit`] 会*首先*拒绝这种提案，在检查会话、工具或授权之前就拒绝：一个声称已完成的提案
+//! 是谎言，无论授权允许什么，门禁都不会把它洗白成许可。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! Nothing here reads a clock or iterates a hash map: the tick is a parameter, the audit log is
-//! append-ordered, and the sources keep the order the caller gave them.
+//! 这里不读时钟、不遍历哈希表：tick 是参数，审计日志按追加顺序排列，来源保持调用方给定的顺序。
 //!
-//! # Deliberate gaps (recorded, not hidden)
+//! # 有意留出的缺口（记录在案，而非隐藏）
 //!
-//! * **No model.** Generating a proposal belongs to the caller; this module only validates and
-//!   adjudicates one.
-//! * **No execution.** A permit is not a call. The tool call, its result and its errors belong to
-//!   the caller that performs it.
-//! * **No rendering.** How a proposal looks is the UI's decision.
-//! * **No approval.** Human approval is [`crate::approval::Approval`], enforced by
-//!   [`crate::runtime::AgentRuntime`] when the admitted call becomes a real request. Duplicating it
-//!   here would create a second, weaker copy of the same rule.
+//! * **不做模型。** 生成提案属于调用方；本模块只校验并裁决提案。
+//! * **不执行。** 许可不是调用。工具调用及其结果与错误，属于执行它的调用方。
+//! * **不渲染。** 提案长什么样是 UI 的决定。
+//! * **不审批。** 人工审批是 [`crate::approval::Approval`]，当被接受的调用变成真实请求时由
+//!   [`crate::runtime::AgentRuntime`] 强制执行。在这里重复实现，只会造出同一条规则的第二个、更弱的副本。
 
 use std::fmt;
 
@@ -71,57 +57,57 @@ use crate::content::Source;
 use crate::importer::{ImportFinding, scan};
 use crate::plugin::ManifestErrorCode;
 
-/// Most sources one proposal may cite (the ceiling the content skills already use).
+/// 一个提案最多可引用的来源数（内容技能已经在用的上限）。
 pub const MAX_PROPOSAL_SOURCES: usize = crate::content::MAX_SOURCES;
 
-/// Longest proposal identifier, in bytes.
+/// 提案标识符的最大长度，以字节计。
 pub const MAX_PROPOSAL_ID_BYTES: usize = 64;
 
-/// Longest proposal summary, in bytes.
+/// 提案摘要的最大长度，以字节计。
 pub const MAX_PROPOSAL_SUMMARY_BYTES: usize = 2_048;
 
-/// Longest tool name, in bytes.
+/// 工具名的最大长度，以字节计。
 pub const MAX_PROPOSAL_TOOL_BYTES: usize = 64;
 
-/// Longest session identifier a permit records, in bytes.
+/// 许可所记录的会话标识符的最大长度，以字节计。
 pub const MAX_PROPOSAL_SESSION_BYTES: usize = 64;
 
-/// The closed set of copilot failures.
+/// copilot 失败情况的封闭集合。
 ///
-/// Every variant has a stable spelling ([`Self::as_str`]) so a UI, an audit filter and a test
-/// assertion can name the same failure, and nothing here is a free-text message.
+/// 每个变体都有一个稳定的拼写（[`Self::as_str`]），这样 UI、审计过滤器与测试断言能指称同一种失败，
+/// 而且这里没有任何自由文本消息。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CopilotErrorCode {
-    /// A proposal id is empty, too long, or outside `[a-z0-9][a-z0-9_-]*`.
+    /// 提案 id 为空、过长，或超出 `[a-z0-9][a-z0-9_-]*`。
     InvalidId,
-    /// The proposal summary is empty or whitespace.
+    /// 提案摘要为空或全是空白。
     EmptySummary,
-    /// A text field is longer than its limit.
+    /// 某个文本字段超过其长度上限。
     FieldTooLong,
-    /// A text field carries a control character or a bidi override.
+    /// 某个文本字段含有控制字符或 bidi 覆盖字符。
     ControlCharacter,
-    /// A text field carries active markup or a suspicious URI shape.
+    /// 某个文本字段含有生效的标记或可疑的 URI 形态。
     ForbiddenMarkup,
-    /// The proposal cites no source.
+    /// 提案未引用任何来源。
     UncitedProposal,
-    /// The proposal cites more than [`MAX_PROPOSAL_SOURCES`] sources.
+    /// 提案引用的来源超过 [`MAX_PROPOSAL_SOURCES`]。
     TooManySources,
-    /// The proposal's kind needs a tool and it names none.
+    /// 提案的 kind 需要工具，却未指明任何工具。
     MissingTool,
-    /// The proposal's kind performs nothing and it still names a tool.
+    /// 提案的 kind 不执行任何动作，却仍然指明了工具。
     UnexpectedTool,
-    /// The permit's session identifier is empty, too long, or carries a hard import finding.
+    /// 许可的会话标识符为空、过长，或带有硬性导入发现项。
     InvalidSession,
-    /// The proposal claims it already acted.
+    /// 提案声称它已经执行过。
     AlreadyApplied,
-    /// The named tool is not declared to the registry.
+    /// 指明的工具未在注册表中声明。
     UndeclaredTool,
-    /// A capability the named tool needs is outside the grant.
+    /// 指明的工具所需的某项能力不在授权范围内。
     PermissionNotGranted,
 }
 
 impl CopilotErrorCode {
-    /// Every variant, in declaration order.
+    /// 每个变体，按声明顺序。
     pub const ALL: [Self; 13] = [
         Self::InvalidId,
         Self::EmptySummary,
@@ -138,7 +124,7 @@ impl CopilotErrorCode {
         Self::PermissionNotGranted,
     ];
 
-    /// The stable lowercase name stored in reports and shown in the UI.
+    /// 存储在报告里、并在 UI 中显示的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -165,10 +151,9 @@ impl fmt::Display for CopilotErrorCode {
     }
 }
 
-/// One copilot failure: a closed code and a bounded detail.
+/// 一次 copilot 失败：一个封闭的 code 与一段有界 detail。
 ///
-/// The detail names the field, the tool or the deny code — never the proposal summary, because a
-/// suggestion must not become an error string.
+/// detail 指明字段、工具或拒绝 code——绝不含提案摘要，因为建议不应变成错误字符串。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CopilotError {
     code: CopilotErrorCode,
@@ -176,10 +161,10 @@ pub struct CopilotError {
 }
 
 impl CopilotError {
-    /// Longest detail kept, in bytes.
+    /// 保留的 detail 最大长度，以字节计。
     pub const MAX_DETAIL_BYTES: usize = 160;
 
-    /// Build an error, truncating the detail on a character boundary.
+    /// 构造一个错误，在字符边界处截断 detail。
     #[must_use]
     pub fn new(code: CopilotErrorCode, detail: impl Into<String>) -> Self {
         let detail = detail.into();
@@ -198,29 +183,28 @@ impl CopilotError {
         Self { code, detail }
     }
 
-    /// A permission refusal, which always maps to [`ManifestErrorCode::PermissionNotGranted`].
+    /// 一次权限拒绝，总是映射到 [`ManifestErrorCode::PermissionNotGranted`]。
     #[must_use]
     pub fn permission(detail: impl Into<String>) -> Self {
         Self::new(CopilotErrorCode::PermissionNotGranted, detail)
     }
 
-    /// The code.
+    /// 该 code。
     #[must_use]
     pub const fn code(&self) -> CopilotErrorCode {
         self.code
     }
 
-    /// The detail.
+    /// 该 detail。
     #[must_use]
     pub fn detail(&self) -> &str {
         &self.detail
     }
 
-    /// The manifest code this failure reuses, when it is a permission refusal.
+    /// 本失败复用的 manifest code，仅在它是权限拒绝时给出。
     ///
-    /// Same reason as [`crate::scene::SceneError::manifest_code`]: a capability that is refused is
-    /// one event whether it arrived through a plugin manifest, a content skill, a scene or the
-    /// copilot, so every gate must speak the same language.
+    /// 与 [`crate::scene::SceneError::manifest_code`] 同理：一项被拒绝的能力无论来自插件 manifest、
+    /// 内容技能、场景还是 copilot，都是同一个事件，所以每道门禁都必须说同一种语言。
     #[must_use]
     pub const fn manifest_code(&self) -> Option<ManifestErrorCode> {
         match self.code {
@@ -238,7 +222,7 @@ impl fmt::Display for CopilotError {
 
 impl std::error::Error for CopilotError {}
 
-/// Validate one text field: non-blank, bounded, and free of the crate's hard import findings.
+/// 校验一个文本字段：非空白、有界，且不含本 crate 的硬性导入发现项。
 fn check_text(
     place: &str,
     text: &str,
@@ -272,12 +256,11 @@ fn check_text(
     Ok(())
 }
 
-/// Validate the session a permit records.
+/// 校验许可所记录的会话。
 ///
-/// Every way a session can be unfit collapses to [`CopilotErrorCode::InvalidSession`] — blank, too
-/// long, or carrying a hard import finding — because the caller can only ever act on the one
-/// outcome: the session is not usable. Unlike a proposal field, the session has no second reader
-/// that could profit from a finer code.
+/// 会话不合格的所有情况都归并为 [`CopilotErrorCode::InvalidSession`]——空白、过长，或带有硬性导入
+/// 发现项——因为调用方能采取行动的只有一种结果：会话不可用。与提案字段不同，会话没有第二个读者会
+/// 从一个更细的 code 里获得好处。
 fn check_session(session: &str) -> Result<(), CopilotError> {
     if session.trim().is_empty() {
         return Err(CopilotError::new(
@@ -306,7 +289,7 @@ fn check_session(session: &str) -> Result<(), CopilotError> {
     Ok(())
 }
 
-/// Validate one identifier's alphabet and length.
+/// 校验一个标识符的字符集与长度。
 fn check_identifier(kind: &str, raw: String) -> Result<String, CopilotError> {
     if raw.is_empty() {
         return Err(CopilotError::new(
@@ -339,22 +322,22 @@ fn check_identifier(kind: &str, raw: String) -> Result<String, CopilotError> {
     Ok(raw)
 }
 
-/// A validated proposal identifier.
+/// 一个已校验的提案标识符。
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ProposalId(String);
 
 impl ProposalId {
-    /// Validate and wrap a proposal id.
+    /// 校验并包装一个提案 id。
     ///
     /// # Errors
     ///
-    /// [`CopilotErrorCode::InvalidId`] when the text is empty, too long, or carries a byte outside
-    /// `[a-z0-9][a-z0-9_-]*`.
+    /// 当文本为空、过长，或带有超出 `[a-z0-9][a-z0-9_-]*` 的字节时，返回
+    /// [`CopilotErrorCode::InvalidId`]。
     pub fn new(raw: impl Into<String>) -> Result<Self, CopilotError> {
         check_identifier("proposal id", raw.into()).map(Self)
     }
 
-    /// The id as text.
+    /// 该 id 的文本形式。
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -367,24 +350,24 @@ impl fmt::Display for ProposalId {
     }
 }
 
-/// What a proposal asks for.
+/// 提案所请求的内容。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ProposalKind {
-    /// An answer: text for the user, needing no capability at all.
+    /// 一个回答：给用户的文本，完全不需要任何能力。
     Answer,
-    /// A change to the world, which needs a tool.
+    /// 一次对世界的改动，需要一个工具。
     WorldEdit,
-    /// A generated asset, which needs a tool.
+    /// 一份生成的资源，需要一个工具。
     Asset,
-    /// A call to a named tool, which needs that tool.
+    /// 一次对具名工具的调用，需要该工具。
     ToolCall,
 }
 
 impl ProposalKind {
-    /// Every variant, in declaration order.
+    /// 每个变体，按声明顺序。
     pub const ALL: [Self; 4] = [Self::Answer, Self::WorldEdit, Self::Asset, Self::ToolCall];
 
-    /// The stable lowercase name stored in reports and shown in the UI.
+    /// 存储在报告里、并在 UI 中显示的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -395,7 +378,7 @@ impl ProposalKind {
         }
     }
 
-    /// Whether the kind performs something and therefore needs a tool.
+    /// 该 kind 是否执行动作、因而需要一个工具。
     #[must_use]
     pub const fn requires_tool(self) -> bool {
         !matches!(self, Self::Answer)
@@ -408,11 +391,11 @@ impl fmt::Display for ProposalKind {
     }
 }
 
-/// One suggestion the assistant made, already validated.
+/// 助手做出的一条建议，且已校验。
 ///
-/// Fields are private because the invariants are the point: a value that exists has a bounded
-/// summary, at least one and at most [`MAX_PROPOSAL_SOURCES`] sources, and a tool exactly when its
-/// kind needs one. There is no unchecked constructor, so the gate never has to re-check a shape.
+/// 字段是私有的，因为不变量才是关键：一个存在的值必然有有界的摘要、至少一个且至多
+/// [`MAX_PROPOSAL_SOURCES`] 个来源，并且当且仅当其 kind 需要时才带有工具。没有未校验的构造函数，
+/// 因此门禁永远不必重新检查形态。
 #[derive(Debug, Clone)]
 pub struct CopilotProposal {
     id: ProposalId,
@@ -424,23 +407,23 @@ pub struct CopilotProposal {
 }
 
 impl CopilotProposal {
-    /// Validate and build one proposal.
+    /// 校验并构建一个提案。
     ///
-    /// The checks run in a frozen order and stop at the first failure:
+    /// 检查按固定顺序执行，并在第一次失败时停止：
     ///
-    /// 1. the summary — [`CopilotErrorCode::EmptySummary`],
-    ///    [`CopilotErrorCode::FieldTooLong`], [`CopilotErrorCode::ControlCharacter`] or
-    ///    [`CopilotErrorCode::ForbiddenMarkup`];
-    /// 2. the sources — [`CopilotErrorCode::UncitedProposal`] when there are none,
-    ///    [`CopilotErrorCode::TooManySources`] above [`MAX_PROPOSAL_SOURCES`];
-    /// 3. the tool — [`CopilotErrorCode::MissingTool`] when the kind needs one and it is absent,
-    ///    [`CopilotErrorCode::UnexpectedTool`] when the kind needs none and it is present, then
+    /// 1. 摘要——[`CopilotErrorCode::EmptySummary`]、
+    ///    [`CopilotErrorCode::FieldTooLong`]、[`CopilotErrorCode::ControlCharacter`] 或
+    ///    [`CopilotErrorCode::ForbiddenMarkup`]；
+    /// 2. 来源——没有来源时 [`CopilotErrorCode::UncitedProposal`]，
+    ///    超过 [`MAX_PROPOSAL_SOURCES`] 时 [`CopilotErrorCode::TooManySources`]；
+    /// 3. 工具——kind 需要工具却缺失时 [`CopilotErrorCode::MissingTool`]，
+    ///    kind 不需要工具却给出了时 [`CopilotErrorCode::UnexpectedTool`]，随后对工具名执行
     ///    [`CopilotErrorCode::FieldTooLong`] / [`CopilotErrorCode::ControlCharacter`] /
-    ///    [`CopilotErrorCode::ForbiddenMarkup`] on the name.
+    ///    [`CopilotErrorCode::ForbiddenMarkup`] 检查。
     ///
     /// # Errors
     ///
-    /// Any of the codes above.
+    /// 上述任一 code。
     pub fn new(
         id: ProposalId,
         kind: ProposalKind,
@@ -500,46 +483,45 @@ impl CopilotProposal {
         })
     }
 
-    /// The proposal's id.
+    /// 提案的 id。
     #[must_use]
     pub const fn id(&self) -> &ProposalId {
         &self.id
     }
 
-    /// What the proposal asks for.
+    /// 提案所请求的内容。
     #[must_use]
     pub const fn kind(&self) -> ProposalKind {
         self.kind
     }
 
-    /// The summary of what is proposed.
+    /// 所提议内容的摘要。
     #[must_use]
     pub fn summary(&self) -> &str {
         &self.summary
     }
 
-    /// What the proposal read to get there, in the caller's order.
+    /// 提案为此读取的来源，按调用方的顺序。
     #[must_use]
     pub fn sources(&self) -> &[Source] {
         &self.sources
     }
 
-    /// The tool the proposal would use, if its kind needs one.
+    /// 提案将使用的工具，仅当其 kind 需要工具时给出。
     #[must_use]
     pub fn tool(&self) -> Option<&str> {
         self.tool.as_deref()
     }
 
-    /// Whether the proposal claims it already acted.
+    /// 提案是否声称它已经执行过。
     #[must_use]
     pub const fn is_applied(&self) -> bool {
         self.applied
     }
 
-    /// Mark the proposal as already applied.
+    /// 把提案标记为已执行。
     ///
-    /// For replaying a journal and for evidence: [`CopilotGate::admit`] must refuse such a
-    /// proposal, and this is the only way to make one.
+    /// 用于回放日志和取证：[`CopilotGate::admit`] 必须拒绝这样的提案，而这是构造这种提案的唯一方式。
     #[must_use]
     pub fn mark_applied(mut self) -> Self {
         self.applied = true;
@@ -547,11 +529,10 @@ impl CopilotProposal {
     }
 }
 
-/// The gate's admission of one proposal.
+/// 门禁对一个提案的准入。
 ///
-/// A permit is a decision, not an act: it says which proposal may run, with which tool, for which
-/// session, at which tick. The caller performs the call — and that call still goes through the
-/// runtime's ACL, approval and budget gates.
+/// 许可是一次决策，而非行动：它说明哪个提案可以运行、用哪个工具、属于哪个会话、在哪个 tick。
+/// 执行调用的是调用方——而该调用仍要经过运行时的 ACL、审批与预算门禁。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CopilotPermit {
     proposal: ProposalId,
@@ -561,25 +542,25 @@ pub struct CopilotPermit {
 }
 
 impl CopilotPermit {
-    /// The admitted proposal.
+    /// 被准入的提案。
     #[must_use]
     pub const fn proposal(&self) -> &ProposalId {
         &self.proposal
     }
 
-    /// The tool the caller may call, if the proposal named one.
+    /// 调用方可以调用的工具，仅当提案指明了工具时给出。
     #[must_use]
     pub fn tool(&self) -> Option<&str> {
         self.tool.as_deref()
     }
 
-    /// The tick the gate adjudicated at.
+    /// 门禁进行裁决时所处的 tick。
     #[must_use]
     pub const fn tick(&self) -> Tick {
         self.tick
     }
 
-    /// The session the permit is issued to.
+    /// 该许可签发给的会话。
     #[must_use]
     pub fn session(&self) -> &str {
         &self.session
@@ -605,11 +586,10 @@ impl fmt::Display for CopilotPermit {
     }
 }
 
-/// The capability gate every proposal passes through.
+/// 每个提案都要经过的能力门禁。
 ///
-/// Holds a [`CapabilityRegistry`] and a [`CapabilityAuditLog`] and nothing else: the registry decides
-/// by the same rules it applies to scenes and content, and the audit log records every verdict
-/// whether the proposal was admitted or refused.
+/// 只持有一个 [`CapabilityRegistry`] 和一个 [`CapabilityAuditLog`]，别无其他：注册表按它对待场景与
+/// 内容的相同规则做裁决，审计日志记录每个裁决结果，无论提案被准入还是被拒绝。
 #[derive(Debug, Clone)]
 pub struct CopilotGate {
     registry: CapabilityRegistry,
@@ -617,7 +597,7 @@ pub struct CopilotGate {
 }
 
 impl CopilotGate {
-    /// A gate measuring every declaration against `grant`.
+    /// 一个拿 `grant` 来衡量每项声明的门禁。
     #[must_use]
     pub fn new(grant: CapabilityGrant) -> Self {
         Self {
@@ -626,48 +606,45 @@ impl CopilotGate {
         }
     }
 
-    /// Record what `tool` needs. Without a declaration the tool is refused.
+    /// 记录 `tool` 所需的能力。没有声明，该工具就会被拒绝。
     pub fn declare(&mut self, tool: &str, capabilities: CapabilitySet) {
         self.registry.declare(tool, capabilities);
     }
 
-    /// Replace the grant. Declarations are kept, so the next adjudication reports what the new
-    /// grant refuses.
+    /// 替换授权。声明会被保留，因此下一次裁决会报告新授权拒绝哪些能力。
     pub fn set_grant(&mut self, grant: CapabilityGrant) {
         self.registry.set_grant(grant);
     }
 
-    /// The registry this gate adjudicates with.
+    /// 本门禁用于裁决的注册表。
     #[must_use]
     pub fn capabilities(&self) -> &CapabilityRegistry {
         &self.registry
     }
 
-    /// The audit log: one event per adjudicated request, denials included.
+    /// 审计日志：每个被裁决的请求一条事件，包含拒绝。
     #[must_use]
     pub fn audit(&self) -> &CapabilityAuditLog {
         &self.audit
     }
 
-    /// Adjudicate one proposal and, when it passes, issue a [`CopilotPermit`].
+    /// 裁决一个提案，并在通过时签发一个 [`CopilotPermit`]。
     ///
-    /// The checks run in a frozen order and stop at the first failure:
+    /// 检查按固定顺序执行，并在第一次失败时停止：
     ///
-    /// 1. a proposal that claims it already acted — [`CopilotErrorCode::AlreadyApplied`], before any
-    ///    session, tool or grant is looked at;
-    /// 2. the session — [`CopilotErrorCode::InvalidSession`] when it is blank, too long or carries a
-    ///    hard import finding, because the permit and the audit rows both record it;
-    /// 3. an [`ProposalKind::Answer`] needs no capability and is admitted here without an audit
-    ///    event: there is nothing to adjudicate;
-    /// 4. otherwise the proposal needs a tool: [`CopilotErrorCode::MissingTool`] when it names none,
-    ///    [`CopilotErrorCode::UndeclaredTool`] when the registry does not know it (an undeclared
-    ///    tool is never adjudicated against an empty set), then every capability outcome is audited
-    ///    and the first denial becomes [`CopilotErrorCode::PermissionNotGranted`].
+    /// 1. 声称已执行过的提案——[`CopilotErrorCode::AlreadyApplied`]，在任何会话、工具或授权被检查之前
+    ///    就拒绝；
+    /// 2. 会话——当它空白、过长或带有硬性导入发现项时 [`CopilotErrorCode::InvalidSession`]，因为许可
+    ///    与审计行都会记录它；
+    /// 3. [`ProposalKind::Answer`] 不需要任何能力，在此直接准入且不产生审计事件：没有可裁决的内容；
+    /// 4. 否则提案需要一个工具：未指明时 [`CopilotErrorCode::MissingTool`]，注册表不认识时
+    ///    [`CopilotErrorCode::UndeclaredTool`]（未声明的工具绝不针对空集合裁决），随后审计每项能力
+    ///    的裁决结果，第一个拒绝项变成 [`CopilotErrorCode::PermissionNotGranted`]。
     ///
     /// # Errors
     ///
-    /// Any of the codes above. A refusal still leaves its verdicts in the audit log; a refusal
-    /// before adjudication (1, 2, 4a, 4b) records nothing, because nothing was adjudicated.
+    /// 上述任一 code。拒绝仍会把它各条裁决结果留在审计日志里；而裁决之前的拒绝（1、2、4a、4b）
+    /// 不记录任何内容，因为没有发生裁决。
     pub fn admit(
         &mut self,
         proposal: &CopilotProposal,

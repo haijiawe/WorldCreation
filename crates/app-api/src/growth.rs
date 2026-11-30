@@ -1,39 +1,39 @@
-//! The growth journal: a projection of the prose a world already holds.
+//! 成长日志：对世界已经持有的散文所做的一份投影。
 //!
-//! `world-sim` records what happened; `narrative.sqlite` records how a model *said* it. The
-//! training pipeline consumes those sentences as a growth corpus, one record per line, under a
-//! wire format defined by `services/training/worldcreation_training/growth.py` — that Python
-//! module is the contract, and this module is the only producer of what it reads.
+//! `world-sim` 记录发生了什么；`narrative.sqlite` 记录模型是*如何述说*的。训练
+//! 流水线把这些句子当作成长语料消费，每行一条记录，遵循
+//! `services/training/worldcreation_training/growth.py` 所定义的线格式——那个 Python
+//! 模块就是契约，而本模块是它所读取内容的唯一生产者。
 //!
-//! Nothing here invents prose. A record is:
+//! 这里不虚构任何散文。一条记录是：
 //!
-//! | field | source |
+//! | 字段 | 来源 |
 //! |---|---|
-//! | `assistant` | `NarrativeRow::text`, byte for byte |
+//! | `assistant` | `NarrativeRow::text`，逐字节 |
 //! | `tick`, `sequence` | `NarrativeRow::tick` / `NarrativeRow::sequence` |
-//! | `being_id` | the entity the row's `subject` names, as 32 lowercase hex |
-//! | `kind` | the constant `"being_growth"` |
-//! | `event` | the constant `"conversation"` |
-//! | `payload.system` | [`SYSTEM_INSTRUCTION`], one constant line |
-//! | `payload.user` | rendered from the row's `kind`, the being's name and the tick |
-//! | `payload.quality` | [`QUALITY_UNASSESSED`], a named placeholder (see its docs) |
-//! | `identifiers.being_names` | the being's display name |
+//! | `being_id` | 该行 `subject` 所指的实体，以 32 位小写十六进制表示 |
+//! | `kind` | 常量 `"being_growth"` |
+//! | `event` | 常量 `"conversation"` |
+//! | `payload.system` | [`SYSTEM_INSTRUCTION`]，一行常量 |
+//! | `payload.user` | 由该行的 `kind`、存在者名称与 tick 渲染而来 |
+//! | `payload.quality` | [`QUALITY_UNASSESSED`]，一个有名字的占位值（见其文档） |
+//! | `identifiers.being_names` | 存在者的显示名 |
 //!
-//! Two consequences of "projection, not generation" are load-bearing:
+//! 「投影而非生成」有两条承重的后果：
 //!
-//! * A row whose subject is **not** an existing being is not exportable — `being_id` must encode
-//!   the being kind code and a non-zero counter, or the consumer rejects the whole line. Those
-//!   rows are counted in [`GrowthSkipped`] rather than dropped silently.
-//! * A world that never narrated has no `narrative.sqlite`, and that is not an error: the export
-//!   is an empty journal plus a name index, with [`REASON_NARRATIVE_STORE_MISSING`] on the report.
-//!   Note that [`NarrativeStore::open`] *creates* a missing database, so the absence has to be
-//!   tested with `Path::is_file` before anything opens it.
+//! * 主体**不是**既有存在者的行不可导出——`being_id` 必须编码
+//!   存在者类型码与非零计数器，否则消费方会拒绝整行。这些
+//!   行会被计入 [`GrowthSkipped`]，而不是被静默丢弃。
+//! * 从未叙述过的世界没有 `narrative.sqlite`，这不算错误：导出
+//!   会是一份空日志加一个名称索引，并在报告上带 [`REASON_NARRATIVE_STORE_MISSING`]。
+//!   注意 [`NarrativeStore::open`] 会*创建*缺失的数据库，因此缺失必须在
+//!   任何打开动作之前用 `Path::is_file` 判断。
 //!
-//! Output is deterministic and atomic. Determinism makes two exports of one world byte-identical
-//! (the consumer's own promise is "two exports of the same archive with the same salt are
-//! byte-identical", and a producer that reshuffles would break it); atomicity means a reader never
-//! sees a half-written journal, because each file is written to a sibling temp name and renamed
-//! over the target.
+//! 输出是确定且原子的。确定性让同一世界的两次导出逐字节一致
+//! （消费方自己的承诺是「同一档案、同一 salt 的两次导出
+//! 逐字节一致」，而会重新打乱的生产者会破坏这一点）；原子性意味着读者永远不会
+//! 看到写了一半的日志，因为每个文件都先写到一个同级的临时名，再重命名
+//! 覆盖目标文件。
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -47,128 +47,128 @@ use world_store::{NarrativeRow, NarrativeStore};
 use crate::catalog::world_paths;
 use crate::error::ApiError;
 
-/// Subdirectory holding the export, relative to the world directory.
+/// 存放导出的子目录，相对于世界目录。
 pub const GROWTH_DIR: &str = world_store::GROWTH_DIR;
 
-/// The journal's file name, relative to [`growth_dir_of`].
+/// 日志的文件名，相对于 [`growth_dir_of`]。
 pub const JOURNAL_FILE: &str = world_store::GROWTH_JOURNAL_FILE;
 
-/// The name index's file name, beside [`JOURNAL_FILE`].
+/// 名称索引的文件名，位于 [`JOURNAL_FILE`] 旁边。
 pub const NAMES_FILE: &str = world_store::GROWTH_NAMES_FILE;
 
-/// `schema_version` of [`NAMES_FILE`]; the consumer accepts exactly `1`.
+/// [`NAMES_FILE`] 的 `schema_version`；消费方只接受 `1`。
 pub const NAMES_SCHEMA_VERSION: u32 = 1;
 
-/// `details.reason` when the world has no prose side channel yet.
+/// 世界尚无散文侧信道时的 `details.reason`。
 pub const REASON_NARRATIVE_STORE_MISSING: &str = "narrative-store-missing";
 
-/// `details.reason` family for a row whose subject is not an existing being.
+/// 主体不是既有存在者的行所用的 `details.reason` 族。
 pub const REASON_SUBJECT_IS_NOT_A_BEING: &str = "subject-is-not-a-being";
 
-/// `details.reason` when the export directory or one of its files cannot be written.
+/// 导出目录或其某个文件无法写入时的 `details.reason`。
 pub const REASON_GROWTH_DIR_UNWRITABLE: &str = "growth-dir-unwritable";
 
-/// A neutral stand-in for a quality signal this producer does not have.
+/// 对本生产者并不拥有的质量信号的中性替代。
 ///
-/// **We have no quality signal.** The row was accepted as narration for an approved proposal;
-/// that is evidence it was *used*, not evidence of how good it is. Emitting `1.0` would claim a
-/// measurement we never made, and `0.0` would get the sample filtered by the consumer's `0.3`
-/// floor. So this constant is a neutral placeholder standing in for a signal the producer does not
-/// have, chosen so the consumer's floor does not silently discard real prose, and recorded as a
-/// known gap rather than computed from text length or anything else — a fake formula would be
-/// worse than a named constant.
+/// **我们没有质量信号。** 该行是作为已批准提案的叙述被接受的；
+/// 那是它被*使用*过的证据，而不是它有多好的证据。输出 `1.0` 会声称一项
+/// 我们从未做过的测量，而 `0.0` 会让样本被消费方 `0.3` 的
+/// 下限过滤掉。所以这个常量是一个中性占位值，替代生产者并不
+/// 拥有的信号，其取值是为了不让消费方的下限静默丢弃真实散文，并且作为一项
+/// 已知缺口被记录下来，而不是根据文本长度或别的什么计算——伪造的公式会
+/// 比一个具名常量更糟。
 ///
-/// Replacing it is a data-quality task with its own instrument (a judge, a human rating, a
-/// downstream loss); until then every exported record carries this one honest value.
+/// 替换它是一项数据质量任务，需要各自的工具（一个评判器、一个人工评级、一个
+/// 下游损失）；在那之前，每一条导出记录都携带这一个诚实的值。
 pub const QUALITY_UNASSESSED: f64 = 0.5;
 
-/// The one instruction line the corpus will be conditioned on.
+/// 语料将以其为条件的唯一一行指令。
 ///
-/// It is a constant on purpose: the model that learned from the corpus is asked the same question
-/// at inference time, so a per-record paraphrase would train on a prompt nobody ever sends.
+/// 它被刻意设成常量：从语料中学到的模型在推理时会被问同一个问题，
+/// 因此按记录改写的措辞会让模型在一个没人真正发送过的提示上训练。
 pub const SYSTEM_INSTRUCTION: &str =
     "Narrate one moment of this being's life in a simulated world.";
 
-/// The consumer's `GROWTH_KIND`: a line without it is skipped, not converted.
+/// 消费方的 `GROWTH_KIND`：缺少它的行会被跳过，而不是被转换。
 const RECORD_KIND: &str = "being_growth";
 
-/// The consumer's event name for a being's own moment. A narrative row is always prose about one
-/// being, so it is always a `conversation`; `reflection` is reserved for a later producer that has
-/// something to say about the being's interior in the being's own voice.
+/// 消费方用于存在者自身时刻的事件名。叙述行永远是关于某一个
+/// 存在者的散文，所以它总是 `conversation`；`reflection` 留给以后某个生产者，
+/// 它要关于存在者的内心、用存在者自己的声音说点什么。
 const EVENT_CONVERSATION: &str = "conversation";
 
-/// Stamped on errors raised by the pure entry point, which has no caller to take an id from.
+/// 加盖在纯入口点抛出的错误上，因为该入口没有可供取用 id 的调用者。
 ///
-/// [`crate::Workspace::growth_export`] re-stamps its own correlation id on the way out, so this
-/// value is only ever seen by a direct [`growth_export`] caller.
+/// [`crate::Workspace::growth_export`] 在返回途中会重新加盖它自己的关联 id，因此这个
+/// 值只会被直接的 [`growth_export`] 调用者看到。
 const UNBOUND_CORRELATION_ID: &str = "growth_export";
 
-/// Suffix of the sibling file an atomic write goes through.
+/// 原子写入所经由的同级文件的文件名后缀。
 const TEMP_SUFFIX: &str = ".tmp";
 
-/// Rows a world holds that the journal cannot state truthfully.
+/// 世界所持有的、日志无法如实陈述的那些行。
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GrowthSkipped {
-    /// Rows whose subject is not a being in the world state (a location, a region, or text that
-    /// is not an entity id at all). `being_id` must encode the being kind code, so such a row has
-    /// no honest record.
+    /// 主体不是世界状态中某个存在者的行（一个地点、一个区域，或根本
+    /// 不是实体 id 的文本）。`being_id` 必须编码存在者类型码，所以这样的行
+    /// 没有诚实的记录。
     pub subject_is_not_a_being: u64,
-    /// Rows skipped because the narrative `kind` is not one this producer renders.
+    /// 因叙述 `kind` 不是本生产者所渲染的类型而被跳过的行。
     ///
-    /// A reserved counter, honestly reported: every kind a being's intent can currently produce
-    /// (`idle`, `forage`, `rest`, `move`, `socialize`) renders as a `conversation`, so this is `0`
-    /// today. It exists so that adding a kind the producer *cannot* render is a visible number in
-    /// a report rather than a quietly shorter journal.
+    /// 一个如实上报的预留计数器：存在者意图当前能产生的每一种 kind
+    /// （`idle`、`forage`、`rest`、`move`、`socialize`）都渲染为 `conversation`，所以今天它是 `0`。
+    /// 它存在的意义是：将来加入一个本生产者*无法*渲染的 kind 时，这会成为报告里一个可见的数字，
+    /// 而不是一份悄悄变短的日志。
     pub other_kind: u64,
 }
 
-/// What one export produced, and where.
+/// 一次导出产生了什么，以及产在哪里。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GrowthExportReport {
-    /// 32 lowercase hex, the world the export belongs to.
+    /// 32 位小写十六进制，导出所属的世界。
     pub world_id: String,
-    /// The world's display name, as the name index spells it.
+    /// 世界的显示名，与名称索引中的拼写一致。
     pub world_name: String,
-    /// Absolute path of the journal that was written.
+    /// 已写入日志的绝对路径。
     pub journal_path: String,
-    /// Absolute path of the name index that was written.
+    /// 已写入名称索引的绝对路径。
     pub names_path: String,
-    /// Journal lines written: one per exportable narrative row.
+    /// 已写入的日志行数：每条可导出的叙述行对应一行。
     pub records_written: u64,
-    /// Narrative rows the store returned, including the skipped ones.
+    /// 存储返回的叙述行数，包含被跳过的那些。
     pub narrative_rows: u64,
-    /// What was left out, by reason.
+    /// 被略去的内容，按原因分类。
     pub skipped: GrowthSkipped,
-    /// [`REASON_NARRATIVE_STORE_MISSING`] when the world never narrated; otherwise `None`.
+    /// 世界从未叙述时为 [`REASON_NARRATIVE_STORE_MISSING`]；否则为 `None`。
     pub reason: Option<String>,
 }
 
-/// Which world to export. `None` means the world on screen, like every other read command.
+/// 导出哪个世界。`None` 表示当前屏幕上的世界，与其他所有读取命令一致。
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GrowthExportRequest {
-    /// Optional 32-hex world id.
+    /// 可选的 32 位十六进制世界 id。
     pub world_id: Option<String>,
 }
 
-/// `<data_dir>/worlds/<world_id>/growth`.
+/// `<data_dir>/worlds/<world_id>/growth`。
 ///
-/// Mirrors `cards_dir_of`: the layout owns the path, so an exporter cannot drift from the
-/// directory the reader looks in.
+/// 与 `cards_dir_of` 一致：路径归布局所有，因此导出器不会与
+/// 读取器所查找的目录发生漂移。
 #[must_use]
 pub fn growth_dir_of(data_dir: &Path, world_id: WorldId) -> PathBuf {
     world_paths(data_dir, world_id).growth_dir()
 }
 
-/// One journal line, without its trailing newline.
+/// 一行日志，不含结尾换行符。
 ///
-/// Pure and deterministic: the same row and name always produce the same bytes, which is what
-/// makes two exports of one world byte-identical.
+/// 纯粹且确定：同样的行与名称永远产生同样的字节，这正是
+/// 同一世界的两次导出逐字节一致的原因。
 ///
-/// # Panics
+/// # 恐慌
 ///
-/// When `row.subject` is not an entity id. [`growth_export`] establishes that precondition before
-/// calling this function, and a caller that skips it would otherwise get a `being_id` that is not
-/// the being the row is about — a wrong record is worse than a loud failure.
+/// 当 `row.subject` 不是实体 id 时。[`growth_export`] 会在
+/// 调用本函数之前确立该前置条件，跳过它的调用者否则会得到一个 `being_id`，它并非
+/// 该行所关于的存在者——错误的记录比响亮的失败更糟。
 #[must_use]
 pub fn journal_line(row: &NarrativeRow, being_name: &str) -> String {
     let being = EntityId::from_base32(&row.subject)
@@ -176,22 +176,22 @@ pub fn journal_line(row: &NarrativeRow, being_name: &str) -> String {
     record_json(row, being, being_name)
 }
 
-/// Exports one world's prose side channel into its growth journal.
+/// 把一个世界的散文侧信道导出到它的成长日志中。
 ///
-/// Reads `narrative.sqlite`, writes `<world dir>/growth/journal.jsonl` and
-/// `<world dir>/growth/names.json`, and reports what it did. Both files are replaced atomically,
-/// so a failed export leaves the previous export intact and never a truncated journal.
+/// 读取 `narrative.sqlite`，写入 `<world dir>/growth/journal.jsonl` 与
+/// `<world dir>/growth/names.json`，并报告它做了什么。两个文件都以原子方式替换，
+/// 因此一次失败的导出会让先前的导出保持完好，绝不会留下被截断的日志。
 ///
-/// `state` is the world's current state: it supplies the display names and answers "is this
-/// subject a being", which is the only question the consumer's `being_id` check asks (`kind` code
-/// `4` and a non-zero counter). A world with no side channel is exported as an empty journal with
-/// [`REASON_NARRATIVE_STORE_MISSING`], not an error.
+/// `state` 是世界的当前状态：它提供显示名，并回答「这个主体
+/// 是不是一个存在者」，这是消费方的 `being_id` 校验唯一会问的问题（`kind` 码
+/// `4` 且计数器非零）。没有侧信道的世界会被导出成一份空日志，并带
+/// [`REASON_NARRATIVE_STORE_MISSING`]，而不是报错。
 ///
-/// # Errors
+/// # 错误
 ///
-/// [`crate::ErrorCode::Internal`] with `details.reason = REASON_GROWTH_DIR_UNWRITABLE` when the
-/// directory or a file cannot be written (the temp file is removed, so nothing is left half
-/// written), or [`crate::ErrorCode::Internal`] when the side channel exists but cannot be read.
+/// 当目录或某个文件无法写入时，返回 [`crate::ErrorCode::Internal`]，其 `details.reason = REASON_GROWTH_DIR_UNWRITABLE`
+/// （临时文件会被删除，因此不会留下写了一半的东西）；当侧信道存在却无法读取时，
+/// 返回 [`crate::ErrorCode::Internal`]。
 pub fn growth_export(
     data_dir: &Path,
     state: &WorldState,
@@ -201,8 +201,8 @@ pub fn growth_export(
     let journal_path = dir.join(JOURNAL_FILE);
     let names_path = dir.join(NAMES_FILE);
 
-    // Read before writing: an unreadable side channel must fail without touching the export
-    // directory, so a broken read never replaces a good export with a worse one.
+    // 先读后写：不可读的侧信道必须在不触碰导出目录的情况下失败，
+    // 这样一次损坏的读取绝不会用更差的导出替换掉好的导出。
     let (rows, reason) = narrative_rows(data_dir, world_id)?;
 
     let mut journal = String::new();
@@ -235,11 +235,11 @@ pub fn growth_export(
     })
 }
 
-/// The stored prose rows for `world_id`, plus the reason there are none when the file is absent.
+/// 存储中 `world_id` 的散文行，以及文件缺失时「没有」的原因。
 ///
-/// `NarrativeStore::open` creates a missing database, so the absence has to be decided here: a
-/// first export of a world that never narrated must report `narrative-store-missing`, not leave an
-/// empty `narrative.sqlite` behind as if the world had spoken and said nothing.
+/// `NarrativeStore::open` 会创建缺失的数据库，所以缺失必须在这里判定：
+/// 一个从未叙述过的世界的首次导出必须报告 `narrative-store-missing`，而不是留下一个
+/// 空的 `narrative.sqlite`，仿佛这个世界开过口却什么都没说。
 fn narrative_rows(
     data_dir: &Path,
     world_id: WorldId,
@@ -259,8 +259,8 @@ fn narrative_rows(
         )
     })?;
 
-    // `rows_for_world` already orders by (tick, sequence), which is the order the journal must be
-    // in: the consumer's own determinism check compares the file it reads with the order it sorts.
+    // `rows_for_world` 已按 (tick, sequence) 排序，这正是日志必须采用的顺序：
+    // 消费方自己的确定性校验会拿它读取的文件与它排序后的顺序作比较。
     let rows = store.rows_for_world(world_id).map_err(|error| {
         ApiError::internal(
             format!(
@@ -274,13 +274,13 @@ fn narrative_rows(
     Ok((rows, None))
 }
 
-/// The display name of the being a row is about, or `None` when its subject is not a being.
+/// 某行所关于的存在者的显示名；当其主体不是存在者时为 `None`。
 fn being_name_of<'a>(state: &'a WorldState, row: &NarrativeRow) -> Option<&'a str> {
     let id = EntityId::from_base32(&row.subject).ok()?;
     state.being(id).map(|being| being.name.as_str())
 }
 
-/// The record itself. Field order is the wire order: append only.
+/// 记录本身。字段顺序即线格式顺序：只许追加。
 #[derive(Serialize)]
 struct GrowthRecord<'a> {
     event_id: String,
@@ -294,7 +294,7 @@ struct GrowthRecord<'a> {
     identifiers: GrowthIdentifiers<'a>,
 }
 
-/// The bytes a trainer conditions on. Field order is the wire order: append only.
+/// 训练器作为条件的那些字节。字段顺序即线格式顺序：只许追加。
 #[derive(Serialize)]
 struct GrowthPayload<'a> {
     system: &'static str,
@@ -303,34 +303,34 @@ struct GrowthPayload<'a> {
     quality: f64,
 }
 
-/// Names the consumer may redact; the record itself never spells them twice.
+/// 消费方可以脱敏的名称；记录本身从不把它们拼写两次。
 #[derive(Serialize)]
 struct GrowthIdentifiers<'a> {
     being_names: [&'a str; 1],
 }
 
-/// Serialises one record for a subject already proven to be an entity id.
+/// 为已证明是实体 id 的主体序列化一条记录。
 fn record_json(row: &NarrativeRow, being: EntityId, being_name: &str) -> String {
     let tick = row.tick.get();
     let sequence = row.sequence;
     let record = GrowthRecord {
-        // Digits and hyphens only: the consumer's event-id pattern is
-        // `^[A-Za-z0-9._\-]{1,128}$`, and (tick, sequence) is unique per world by the store's
-        // primary key, so this id is unique without a random suffix.
+        // 仅数字和连字符：消费方的事件 id 模式是
+        // `^[A-Za-z0-9._\-]{1,128}$`，而按存储的主键，(tick, sequence) 在每个世界内唯一，
+        // 因此这个 id 无需随机后缀即唯一。
         event_id: format!("growth-{tick}-{sequence}"),
         world_id: row.world_id.to_hex(),
         kind: RECORD_KIND,
         tick,
         sequence,
-        // 32 lowercase hex of the raw 128 bits: kind code in the top eight bits, counter below —
-        // exactly the shape `growth.py::_being_id` re-derives and validates.
+        // 原始 128 位的 32 位小写十六进制：类型码在高八位，计数器在下——
+        // 正是 `growth.py::_being_id` 重新推导并校验的形状。
         being_id: format!("{:032x}", being.raw()),
         event: EVENT_CONVERSATION,
         payload: GrowthPayload {
             system: SYSTEM_INSTRUCTION,
             user: user_instruction(row, being_name),
-            // Verbatim. Rewording here would make the corpus a paraphrase of a world that never
-            // said it, and the whole point of the export is that the prose is the stored prose.
+            // 逐字照搬。在此改写会让语料变成一个从未说过它的世界的转述，
+            // 而导出的全部要点就在于：散文就是存储的散文。
             assistant: &row.text,
             quality: QUALITY_UNASSESSED,
         },
@@ -339,25 +339,25 @@ fn record_json(row: &NarrativeRow, being: EntityId, being_name: &str) -> String 
         },
     };
 
-    // Plain owned data with no map keys and no non-finite floats: serialisation cannot fail.
+    // 纯粹的自有数据，没有 map 键、没有非有限浮点数：序列化不可能失败。
     serde_json::to_string(&record).expect("a growth record always serialises")
 }
 
-/// The deterministic user line: every word is a fact about the row, none is invented.
+/// 确定性的 user 行：每个词都是关于该行的事实，没有一个是被编造的。
 fn user_instruction(row: &NarrativeRow, being_name: &str) -> String {
     let tick = row.tick.get();
     let kind = row.kind.as_str();
     format!("At tick {tick}, {being_name} acted with the intent \"{kind}\". Narrate that moment.")
 }
 
-/// The `<world dir>/growth/names.json` document.
+/// `<world dir>/growth/names.json` 文档。
 #[derive(Serialize)]
 struct NamesDocument {
     schema_version: u32,
     worlds: BTreeMap<String, WorldNames>,
 }
 
-/// One world's names, keyed by world id in [`NamesDocument::worlds`].
+/// 一个世界的名称，在 [`NamesDocument::worlds`] 中以世界 id 为键。
 #[derive(Serialize)]
 struct WorldNames {
     being_names: Vec<String>,
@@ -365,10 +365,10 @@ struct WorldNames {
     world_name: String,
 }
 
-/// Every name this world's journal might have to be redacted against.
+/// 这个世界日志可能需要据以脱敏的每一个名称。
 ///
-/// Ordered by entity id (the state's maps are `BTreeMap`s), so the file is deterministic without
-/// a sort of its own — and sorted order means a reader can diff two exports line by line.
+/// 按实体 id 排序（状态里的映射是 `BTreeMap`），因此文件无需自身再做一次
+/// 排序即具确定性——而有序也意味着读者可以逐行地比较两次导出。
 fn names_document(world_id: WorldId, state: &WorldState) -> String {
     let mut worlds = BTreeMap::new();
     worlds.insert(
@@ -400,11 +400,11 @@ fn names_document(world_id: WorldId, state: &WorldState) -> String {
     text
 }
 
-/// Replaces `dir/file_name` with `contents` through a sibling temp file.
+/// 经由一个同级临时文件，用 `contents` 替换 `dir/file_name`。
 ///
-/// The rename is the commit point: a reader either sees the previous file or the new one. A
-/// failure before the rename removes the temp file, so a failed export leaves nothing behind that
-/// a later reader could mistake for a partial journal.
+/// 重命名就是提交点：读者要么看到旧文件，要么看到新文件。在重命名之前
+/// 失败会删除临时文件，因此一次失败的导出不会留下任何东西，
+/// 让后来的读者误以为是残缺的日志。
 fn write_atomic(dir: &Path, file_name: &str, contents: &str) -> Result<(), ApiError> {
     fs::create_dir_all(dir).map_err(|error| unwritable(dir, &error))?;
 
@@ -417,10 +417,10 @@ fn write_atomic(dir: &Path, file_name: &str, contents: &str) -> Result<(), ApiEr
     Ok(())
 }
 
-/// `INTERNAL` + `growth-dir-unwritable` for any write failure under the export directory.
+/// 导出目录下任何写入失败都返回 `INTERNAL` + `growth-dir-unwritable`。
 ///
-/// The export is derived data: a full disk or a read-only directory costs the user a re-run, not a
-/// world, so the code stays `INTERNAL` and the reason names the one thing that can be fixed.
+/// 导出是派生数据：磁盘写满或目录只读只让用户多跑一次，而不至于
+/// 失去一个世界，所以错误码保持 `INTERNAL`，原因则点出唯一可修复之处。
 fn unwritable(path: &Path, error: &std::io::Error) -> ApiError {
     let message = format!("cannot write the growth export {}: {error}", path.display());
     ApiError::internal(message, UNBOUND_CORRELATION_ID)
@@ -433,8 +433,8 @@ mod tests {
 
     use world_domain::{EntityKind, Tick};
 
-    /// `AEAAAAAAAAAAAAAAAAAAAAAAAB`: kind code 4 (being), counter 1 — the same subject
-    /// `tests/narrative_read.rs` stores its prose under.
+    /// `AEAAAAAAAAAAAAAAAAAAAAAAAB`：类型码 4（存在者），计数器 1——正是
+    /// `tests/narrative_read.rs` 存放其散文时所用的主体。
     const BEING_SUBJECT: &str = "AEAAAAAAAAAAAAAAAAAAAAAAAB";
 
     fn world_id() -> WorldId {
@@ -457,7 +457,7 @@ mod tests {
         )
     }
 
-    /// The index of a top-level key, so field order can be asserted without a schema.
+    /// 某个顶层键的位置索引，这样无需 schema 就能断言字段顺序。
     fn at(line: &str, needle: &str) -> usize {
         line.find(needle)
             .unwrap_or_else(|| panic!("{needle} must appear in {line}"))
@@ -468,8 +468,8 @@ mod tests {
         let text = "I am simply waiting for the hunger to drop.";
         let line = journal_line(&row(BEING_SUBJECT, "socialize", text), "Mira");
 
-        // One line of JSON, no trailing newline: the writer adds it, so a caller that joins lines
-        // cannot accidentally produce a blank one.
+        // 一行 JSON，无结尾换行：由写入器添加，这样拼接多行的调用者
+        // 就不会意外多出一个空行。
         assert!(!line.contains('\n'), "a record is one line: {line}");
         assert!(line.starts_with('{') && line.ends_with('}'));
 
@@ -498,8 +498,8 @@ mod tests {
             "Mira",
         );
 
-        // Top level: the consumer reads objects by name, but the order is what makes two exports
-        // byte-identical, so it is pinned here rather than left to the struct's evolution.
+        // 顶层：消费方按名读取对象，但真正让两次导出逐字节一致的正是顺序，
+        // 所以它被在此钉死，而不是任由结构体自行演进。
         let order = [
             "\"event_id\"",
             "\"world_id\"",
@@ -518,9 +518,9 @@ mod tests {
             previous = index;
         }
 
-        // The payload's own order, and the fact that it is a nested object rather than spilled.
-        // The needle starts at the key, not at a brace: `payload` is never the first key of the
-        // record, so a `{"payload"` prefix would only ever match by accident.
+        // payload 自身的顺序，以及它是嵌套对象而非被摊平的事实。
+        // 探针从键开始而非从花括号开始：`payload` 从不是记录的第一个键，
+        // 所以 `{"payload"}` 前缀只会偶然匹配。
         assert!(line.contains("\"payload\":{\"system\":"));
         let payload = at(&line, "\"payload\"");
         let system = at(&line, "\"system\"");
@@ -536,7 +536,7 @@ mod tests {
         let value: serde_json::Value = serde_json::from_str(&line).expect("parse the record");
         let event_id = value["event_id"].as_str().expect("event_id is a string");
 
-        // `^[A-Za-z0-9._\-]{1,128}$`, spelled out because this crate takes no regex dependency.
+        // `^[A-Za-z0-9._\-]{1,128}$`，因其本 crate 不引入正则依赖而写全。
         assert!(!event_id.is_empty() && event_id.len() <= 128);
         assert!(
             event_id
@@ -602,8 +602,8 @@ mod tests {
     #[test]
     #[should_panic(expected = "must be an entity id")]
     fn journal_line_refuses_a_subject_that_is_not_an_entity_id() {
-        // The precondition is documented and loud: exporting this would need a `being_id` for a
-        // subject that names no entity, and any value this function could write would be a lie.
+        // 前置条件是成文且响亮的：导出它需要一个为「不指向任何实体」的主体
+        // 准备的 `being_id`，而本函数能写出的任何值都会是谎言。
         let _ = journal_line(&row("not-an-entity-id", "idle", "Nothing moved."), "Mira");
     }
 }

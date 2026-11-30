@@ -1,0 +1,32 @@
+   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.88s
+     Running unittests src\lib.rs (target\debug\deps\world_sim-486f1c4f1550b9d4.exe)
+
+running 25 tests
+test birth::tests::inherited_virtue_uses_parent_mean_and_deeds ... ok
+test birth::tests::pure_yang_reverses_to_female ... ok
+test birth::tests::nine_nine_tie_uses_parent_year_stems_and_virtue ... ok
+test birth::tests::pure_yin_reverses_to_male ... ok
+test birth::tests::virtue_shifts_the_majority ... ok
+test birth::tests::yang_count_counts_stems_and_branches ... ok
+test nature::ecology::tests::birth_splits_without_creating_or_losing_a_gram ... ok
+test fate_lifespan::tests::birth_time_is_deterministic ... ok
+test birth::tests::founders_are_split_by_the_household_size_cycle ... ok
+test birth::tests::newborn_inherits_mothers_household_then_fathers ... ok
+test birth::tests::household_size_counts_only_the_living ... ok
+test fate_lifespan::tests::a_birth_record_supplies_the_birth_time_and_bazi ... ok
+test systems::narrative_system::tests::a_birth_and_a_death_reach_the_digest ... ok
+test systems::aging_system::tests::a_newborn_with_a_birth_record_is_registered_at_zero ... ok
+test systems::population_system::tests::a_birth_keeps_the_ledger_flows_and_price_of_the_market ... ok
+test systems::population_system::tests::births_never_kill_anyone ... ok
+test systems::information_system::tests::a_death_births_one_message_with_its_witnesses ... ok
+test systems::population_system::tests::a_birth_carries_a_birth_record_with_both_parents ... ok
+test systems::population_system::tests::a_birth_is_paid_at_the_location_the_child_is_born_into ... ok
+test systems::population_system::tests::births_take_consecutive_ids_after_the_highest_existing_one ... ok
+test systems::population_system::tests::no_grain_means_no_birth_and_no_write ... ok
+test systems::population_system::tests::a_birth_deducts_its_grain_cost ... ok
+test systems::population_system::tests::every_birth_emits_a_birth_event_at_the_location ... ok
+test systems::population_system::tests::the_rate_limit_caps_births ... ok
+test systems::population_system::tests::the_carrying_capacity_caps_births ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 862 filtered out; finished in 0.00s

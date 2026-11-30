@@ -128,16 +128,16 @@ fn every_archetype_declares_a_matching_preset() {
         assert_eq!(preset.fate_anchors_count, *anchors);
         assert_eq!(preset.requires_habitable_planet, *habitable);
         assert!(preset.allow_sapient, "every old preset allowed sapients");
-        // The table above already pins the exact name; this adds the invariant
-        // every preset name must satisfy so a blank or over-long name is caught
-        // even if the table were edited carelessly.
+        // 上面的表已经钉住了确切名字；这里补上那条不变量，
+        // 每个预设名都必须满足它，这样空白或过长的名字即便
+        // 表被粗心改过也能被抓到。
         assert!(
             !preset.name.trim().is_empty() && preset.name.len() <= MAX_NAME_BYTES,
             "preset name must be a non-blank name inside the byte cap"
         );
     }
 
-    // The archetype list is closed and ordered as in the old table.
+    // 原型列表是封闭的，顺序与旧表一致。
     assert_eq!(
         Archetype::ALL.map(Archetype::as_str),
         [
@@ -178,7 +178,7 @@ fn presets_fill_only_unspecified_fields() {
 #[test]
 fn explicit_fields_override_the_preset() {
     // The old `applyArchetypePresets` was `{...presets, ...config}`: every field the
-    // caller set wins, every field left unset comes from the preset.
+    // 调用方设置的胜出，每个未设置的字段都来自预设。
     let mut recipe = WorldRecipe::new(seed(11));
     recipe.archetype = Archetype::HighFantasy;
     recipe.name = Some("自定义世界名".to_owned());
@@ -204,7 +204,7 @@ fn explicit_fields_override_the_preset() {
     assert_eq!(resolved.tech_level, 8.0);
     assert_eq!(resolved.tectonic_activity, 0.25);
     assert!(!resolved.allow_sapient);
-    // Not overridden, so still from the preset.
+    // 没有被覆盖，所以仍来自预设。
     assert!(resolved.requires_habitable_planet);
     assert_eq!(resolved.archetype, Archetype::HighFantasy);
 }
@@ -231,7 +231,7 @@ fn defaults_apply_when_neither_preset_nor_recipe_sets_a_field() {
 #[test]
 fn species_cap_below_sapient_count_is_rejected() {
     let mut recipe = WorldRecipe::new(seed(5));
-    // High fantasy wants 2 sapient species; a cap of 1 cannot hold them.
+    // 高奇幻要 2 个智慧物种；上限 1 装不下它们。
     recipe.archetype = Archetype::HighFantasy;
     recipe.species_cap = Some(1);
 
@@ -280,7 +280,7 @@ fn out_of_range_values_are_rejected() {
         }
     }
 
-    // Not-a-number is refused by the quantiser rather than silently clamped.
+    // 非数会被量化器拒绝，而不是被悄悄夹紧。
     let mut recipe = WorldRecipe::new(seed(7));
     recipe.tech_level = Some(f64::NAN);
     assert!(matches!(
@@ -373,8 +373,8 @@ fn recipe_round_trips_through_json() {
     assert_eq!(decoded, recipe);
     assert_eq!(decoded.seed, seed(1234));
     assert_eq!(decoded.archetype, Archetype::OceanWorld);
-    // Unset fields stay absent instead of becoming `null`, so the JSON stays small
-    // and a missing field keeps meaning "use the preset".
+    // 未设置的字段保持缺席而不会变成 `null`，这样 JSON 保持小巧，
+    // 缺失的字段也一直意味着“用预设”。
     assert!(!json.contains("null"));
     assert!(!json.contains("civilization_name"));
 }
@@ -405,7 +405,7 @@ fn archetype_serde_uses_the_old_string_ids() {
         assert_eq!(back, *archetype);
     }
 
-    // The default archetype is the one the old `recipeToConfig` used.
+    // 默认原型就是旧 `recipeToConfig` 用的那个。
     assert_eq!(Archetype::default(), Archetype::RealisticEarth);
     let decoded: WorldRecipe = serde_json::from_str(r#"{"seed":7}"#).expect("archetype defaults");
     assert_eq!(decoded.archetype, Archetype::RealisticEarth);

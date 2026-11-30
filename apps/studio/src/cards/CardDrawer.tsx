@@ -1,29 +1,29 @@
 /**
  * The detail drawer: the right-hand half of the gallery (本轮：画廊 + 详情抽屉).
  *
- * Why a drawer and not a second page: the gallery is where a reader compares cards, so opening one
- * must not hide the others. The drawer therefore sits beside the list, keeps the selection visible,
- * and can be collapsed back to the list without a navigation.
+ * 为什么用抽屉而不是第二页：卡片库里读者要对卡片做比较，所以打开一张
+ * 不能把其余的藏起来。因此抽屉就放在列表旁边，保持选中项可见，
+ * 并且能就地收起回到列表，不必跳转页面。
  *
- * What this component owns, and what it does not: it owns *open/closed* and the chrome (heading,
- * collapse control, the sentence that says the drawer is closed). The card's text belongs to
- * `CardDetail`, so this file never renders a field of its own — a second place that printed `name`
- * would be a second place that could disagree with the verbatim rule in `CardDetail.tsx`.
+ * 本组件负责什么、不负责什么：它负责*开/关*与外壳（标题、
+ * 收起控件、说明抽屉已关闭的那句话）。卡片正文属于
+ * `CardDetail`，所以本文件从不自行渲染任何字段 —— 再多一处打印 `name`
+ * 就会再多一处可能与 `CardDetail.tsx` 里逐字照搬的规则相冲突的地方。
  *
- * Closing is not "clearing a hint": the panel maps `open === false` to a `null` selection, which is
- * what makes the detail read go back to `idle` instead of leaving one card's text under the heading
- * of another.
+ * 关闭不是“清掉一个提示”：面板把 `open === false` 映射为 `null` 选中项，
+ * 这才让详情读取回到 `idle`，而不会把某张卡片的正文留在标题下面。
+ * 另一个的。
  */
 import type { ReactNode } from 'react';
 
 import './cards.css';
 
 export interface CardDrawerProps {
-  /** True when a card is selected; the drawer is the visual form of that selection. */
+  /** 选中卡片时为 true；抽屉就是这一选中状态的视觉形态。 */
   readonly open: boolean;
-  /** Collapses the drawer. The panel clears the selection here, so the detail read goes idle. */
+  /*收起抽屉。面板在此清空选中项，于是详情读取回到 idle。 */
   readonly onClose: () => void;
-  /** The card body — always `CardDetail`, which owns its own five states. */
+  /*卡片主体 —— 始终是 `CardDetail`，它自己拥有五种状态。 */
   readonly children: ReactNode;
 }
 
@@ -42,8 +42,8 @@ export function CardDrawer({ open, onClose, children }: CardDrawerProps) {
           className="cards__drawer-close"
           data-testid="cards-drawer-close"
           onClick={onClose}
-          // Disabled rather than hidden: a control that disappears is a control whose absence has
-          // to be explained. Disabled with the hint below says what closed means.
+          // 设为禁用而不是隐藏：消失的控件，其缺席还得另行解释。
+          // 禁用并配上下方提示，才能说明“已关闭”是什么意思。
           disabled={!open}
           aria-label="收起卡片详情"
         >

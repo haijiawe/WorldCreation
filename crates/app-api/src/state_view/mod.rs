@@ -39,14 +39,16 @@ pub mod civilization;
 pub mod ecology;
 pub mod economy;
 pub mod geography;
+pub mod health;
 pub mod material;
 
 pub use civilization::{CivilizationView, NextTechRow, TechRow};
 pub use ecology::{EcologyView, SpeciesRow, TrophicRow};
 pub use economy::{EconomyView, GoodDefRow, GoodRow, MAX_PURSE_ROWS, MarketRow, PurseRow};
 pub use geography::{
-    FLOW_WINDOW_TICKS, GeographyView, LocationRow, MAX_FLOWS, RegionFlowRow, RegionRow,
+    CityRow, FLOW_WINDOW_TICKS, GeographyView, LocationRow, MAX_FLOWS, RegionFlowRow, RegionRow,
 };
+pub use health::{ClinicRow, HealthView};
 pub use material::{
     DepositGoodRow, FieldCropRow, HerdBreedRow, LocationMaterialRow, MaterialEntityRow,
     MaterialView, ParcelKindRow, RegionMaterialRow, StructureWorkRow, VehicleWorkRow,

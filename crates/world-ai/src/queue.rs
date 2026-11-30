@@ -1,37 +1,34 @@
-//! The bounded, deterministic gate in front of the sidecar.
+//! 位于 sidecar 之前的有界、确定性闸门。
 //!
-//! # Why this module exists
+//! # 本模块为何存在
 //!
-//! The simulation ticks far faster than a model answers, so "a being wants a
-//! decision" and "a request is sent" cannot be the same event. Without one owner of
-//! that difference the process either floods the backend or silently stops asking
-//! questions after the first slow tick. This module is that owner: it decides which
-//! requests are admitted, which are dropped and *why*, and it keeps the counters an
-//! operator needs to see that decision.
+//! 模拟推进 tick 的速度远快于模型作答，因此「某个 being 想要一个
+//! 决策」与「一条请求被发出」不可能是同一个事件。若没有唯一的角色掌管
+//! 这个差异，进程要么淹没后端，要么在第一个缓慢的 tick 之后
+//! 悄悄不再提问。本模块就是那个角色：它决定哪些请求被准入、哪些被丢弃以及
+//! *为什么*，并保留运维者查看该决策所需的计数器。
+//! # 边界
+//! * 只管准入。队列不调用模型、不解析应答、也不构造
+//!   proposal；`app-api` 用
+//!   [`ContextView::to_request`](crate::context::ContextView::to_request) 与
+//!   [`crate::proposal`] 驱动它，然后通过
+//!   [`AiQueue::on_started`]、[`AiQueue::record_model_response`] 与
+//!   [`AiQueue::on_failed`] 把结果报回来。
+//! * 无时钟、无线程、无定时器。`plan_tick` 由调用方传入
+//!   tick 与世界日来推进；这使一次会话的重放产生相同的
+//!   准入决策与相同的标识符。
+//! * `last_latency_ms` 由后端在
+//!   [`model_client::ModelResponse::latency`] 中*报告*，并原样复制到这里。本 crate
+//!   从不测量流逝时间，因此该数字不会变成第二个、未言明的
+//!   时钟。
 //!
-//! # Boundary
+//! # 去重
 //!
-//! * Admission only. The queue does not call the model, does not parse replies and
-//!   does not build proposals; `app-api` drives it with
-//!   [`ContextView::to_request`](crate::context::ContextView::to_request) and
-//!   [`crate::proposal`], then reports the outcome back through
-//!   [`AiQueue::on_started`], [`AiQueue::record_model_response`] and
-//!   [`AiQueue::on_failed`].
-//! * No clock, no thread, no timer. `plan_tick` is advanced by the caller passing
-//!   the tick and the world day; that makes a replay of a session produce the same
-//!   admission decisions and the same identifiers.
-//! * `last_latency_ms` is *reported* by the backend in
-//!   [`model_client::ModelResponse::latency`] and copied here verbatim. This crate
-//!   never measures elapsed time, so the number cannot become a second, unstated
-//!   clock.
-//!
-//! # Deduplication
-//!
-//! A key is `(world, subject, kind)`. A key already planned this tick, already
-//! queued, or already in flight is dropped as
-//! [`QueueDropReason::DuplicateInFlight`]: one being gets at most one pending
-//! decision, so a late reply cannot overwrite a newer intention and a burst of
-//! ticks cannot multiply a subject's request budget.
+//! 一个键是 `(world, subject, kind)`。本 tick 已计划过、已
+//! 入队、或已在飞行中的键，会以
+//! [`QueueDropReason::DuplicateInFlight`] 丢弃：一个 being 至多只有一条待决
+//! 决策，因此迟到的应答无法覆盖更新的意图，tick 的突发
+//! 也无法让某个对象的请求预算翻倍。
 
 use std::collections::BTreeMap;
 
@@ -42,30 +39,30 @@ use world_domain::{EntityId, PROPOSAL_KIND_BEING_ACTION, Tick, WorldId};
 use crate::context::ContextView;
 use crate::status::AiStatusSnapshot;
 
-/// How many queue events are retained when the caller never drains them.
+/// 调用方从不排空时，保留多少条队列事件。
 ///
-/// A generous bound rather than unbounded growth: a host that forgets to drain
-/// loses the oldest events instead of growing without limit, and the counters —
-/// which are what decisions are audited by — remain exact.
+/// 慷慨的上界，而不是无界增长：忘记排空的宿主
+/// 丢弃最旧的事件而不是无限增长，而计数器 ——
+/// 审计决策所依据的正是它们 —— 仍然精确。
 pub const MAX_RECORDED_EVENTS: usize = 4096;
 
-/// The identity a request is deduplicated by.
+/// 请求据以去重的身份。
 ///
-/// `kind` is a plain string so the queue never has to depend on the proposal
-/// vocabulary; the only kind this crate ever plans is
-/// [`PROPOSAL_KIND_BEING_ACTION`], which callers should pass.
+/// `kind` 是普通字符串，好让队列永远不必依赖 proposal
+/// 词汇表；本 crate 唯一会计划的种类是
+/// [`PROPOSAL_KIND_BEING_ACTION`]，调用方应当传它。
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RequestKey {
-    /// The world the request is about.
+    /// 该请求所涉及的世界。
     pub world_id: WorldId,
-    /// The subject the request decides for.
+    /// 该请求为其作决策的对象。
     pub subject_id: EntityId,
-    /// What is being asked for. Proposal kind identifier, never free text.
+    /// 请求的是什么。proposal 种类标识符，绝不是自由文本。
     pub kind: String,
 }
 
 impl RequestKey {
-    /// Build a deduplication key.
+    /// 构造一个去重键。
     #[must_use]
     pub fn new(world_id: WorldId, subject_id: EntityId, kind: impl Into<String>) -> Self {
         Self {
@@ -75,69 +72,69 @@ impl RequestKey {
         }
     }
 
-    /// The proposal kind this crate plans, as the conventional key value.
+    /// 本 crate 所计划的 proposal 种类，作为约定俗成的键取值。
     #[must_use]
     pub fn being_action(world_id: WorldId, subject_id: EntityId) -> Self {
         Self::new(world_id, subject_id, PROPOSAL_KIND_BEING_ACTION)
     }
 }
 
-/// A request the queue admitted, ready for `app-api` to send.
+/// 队列已准入、可供 `app-api` 发送的一条请求。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlannedRequest {
-    /// What the request is for, and the key later deduplication uses.
+    /// 该请求的用途，也是之后去重所用的键。
     pub key: RequestKey,
-    /// The correlation id to put on the [`model_client::ModelRequest`].
+    /// 要放进 [`model_client::ModelRequest`] 的关联 id。
     ///
-    /// Deterministic from the key, the tick and how many requests this queue has
-    /// issued, so a replay of the same plan produces the same ids.
+    /// 由键、tick 以及本队列已发出的请求数确定，因此
+    /// 重放同一份计划会产生相同的 id。
     pub request_id: String,
 }
 
-/// Something that happened to a request.
+/// 发生在一条请求身上的某个事件。
 ///
-/// Reported in order through [`AiQueue::drain_events`]. `Accepted`, `Rejected` and
-/// `Expired` are *proposal* outcomes and are counted in
-/// [`AiCounters`] rather than repeated as events: a proposal intake already logs
-/// them, and duplicating a per-proposal event here would double the volume of the
-/// busiest channel for no new information.
+/// 通过 [`AiQueue::drain_events`] 按顺序上报。`Accepted`、`Rejected` 与
+/// `Expired` 是 *proposal* 的结果，计入
+/// [`AiCounters`] 而不是重复作为事件上报：proposal 入口已经记录了
+/// 它们，在这里重复一条逐 proposal 的事件只会让最繁忙的通道
+/// 流量翻倍，却不带来任何新信息。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AiQueueEvent {
-    /// A request was admitted and is now queued.
+    /// 一条请求被准入，现已入队。
     Submitted {
-        /// What was submitted.
+        /// 提交的内容。
         key: RequestKey,
-        /// The admitted request's correlation id.
+        /// 被准入请求的关联 id。
         request_id: String,
     },
-    /// A request was not admitted.
+    /// 一条请求未被准入。
     Dropped {
-        /// What was refused.
+        /// 被拒绝的内容。
         key: RequestKey,
-        /// Why.
+        /// 原因。
         reason: QueueDropReason,
     },
-    /// A queued request was handed to the transport.
+    /// 一条已入队的请求被交给传输层。
     Started {
-        /// The request's correlation id.
+        /// 该请求的关联 id。
         request_id: String,
     },
-    /// A request's round trip finished, successfully or not.
+    /// 一条请求的往返结束，无论成功与否。
     Completed {
-        /// The request's correlation id.
+        /// 该请求的关联 id。
         request_id: String,
     },
-    /// A request failed before a proposal could be built.
+    /// 一条请求在 proposal 被构造之前就失败了。
     Failed {
-        /// The request's correlation id.
+        /// 该请求的关联 id。
         request_id: String,
-        /// Stable failure code, as reported by the caller.
+        /// 由调用方上报的稳定失败代码。
         code: String,
     },
 }
 
 impl AiQueueEvent {
-    /// A stable, greppable code for logs.
+    /// 供日志使用的稳定、可 grep 的代码。
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
@@ -149,10 +146,10 @@ impl AiQueueEvent {
         }
     }
 
-    /// The request id the event concerns, when it has one.
+    /// 该事件涉及的请求 id（若有）。
     ///
-    /// `Dropped` reports the key instead: there is no request id, because the
-    /// request was never admitted.
+    /// `Dropped` 上报的是键：没有请求 id，因为该
+    /// 请求从未被准入。
     #[must_use]
     pub fn request_id(&self) -> Option<&str> {
         match self {
@@ -165,27 +162,27 @@ impl AiQueueEvent {
     }
 }
 
-/// Why a request was not admitted.
+/// 一条请求为何未被准入。
 ///
-/// Five reasons, each independently reachable, each with its own counter meaning.
-/// They are the whole vocabulary of "we chose not to ask"; a caller that cannot say
-/// which one applies has not finished deciding.
+/// 五个原因，各自独立可达，各有自己的计数器含义。
+/// 它们就是「我们选择不去问」的全部词汇；说不出
+/// 适用哪一个的调用方，还没有把决策做完。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum QueueDropReason {
-    /// This subject already has a request pending for this kind.
+    /// 该对象已经有一条同种类的请求待决。
     DuplicateInFlight,
-    /// This tick's request budget is spent.
+    /// 本 tick 的请求预算已用完。
     PerTickBudgetExhausted,
-    /// This world day's request budget is spent.
+    /// 本世界日的请求预算已用完。
     WorldDayBudgetExhausted,
-    /// The outstanding queue (queued plus in flight) is at its depth bound.
+    /// 未完成的队列（已入队加飞行中）已达其深度上界。
     QueueFull,
-    /// AI is switched off.
+    /// AI 已关闭。
     NotEnabled,
 }
 
 impl QueueDropReason {
-    /// Every reason, in the order they are checked for a fresh request.
+    /// 每个原因，按其对新请求的检查顺序排列。
     pub const ALL: [Self; 5] = [
         Self::NotEnabled,
         Self::DuplicateInFlight,
@@ -194,7 +191,7 @@ impl QueueDropReason {
         Self::WorldDayBudgetExhausted,
     ];
 
-    /// Stable snake_case name for logs and counters.
+    /// 供日志与计数器使用的稳定 snake_case 名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -207,30 +204,30 @@ impl QueueDropReason {
     }
 }
 
-/// The admission limits.
+/// 准入限制。
 ///
-/// Defaults are the contract's: two requests in flight, eight a tick, 240 a world
-/// day, a depth of 64, a twenty-second transport timeout and a sixty-tick proposal
-/// life. `enabled` defaults to `false` so a host must opt in explicitly.
+/// 默认值取自契约：两条请求在飞行中、每 tick 八条、每世界
+/// 日 240 条、深度 64、二十秒传输超时、六十 tick 的 proposal
+/// 存活期。`enabled` 默认为 `false`，因此宿主必须显式开启。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub struct AiQueueSettings {
-    /// Whether AI planning is switched on at all.
+    /// AI 规划是否开启。
     pub enabled: bool,
-    /// How many requests the transport may hold outstanding at once.
+    /// 传输层可以同时挂起多少条请求。
     ///
-    /// Not an admission budget: it is exposed through [`AiQueue::can_start`] so
-    /// the runner stops pulling from the queue instead of dropping work the
-    /// budgets already paid for.
+    /// 不是准入预算：它通过 [`AiQueue::can_start`] 暴露，好让
+    /// 运行器停止从队列拉取，而不是丢弃预算已经
+    /// 付过的工作。
     pub max_in_flight: u32,
-    /// How many requests may be admitted per tick.
+    /// 每 tick 可准入多少条请求。
     pub max_requests_per_tick: u32,
-    /// How many requests may be admitted per world day.
+    /// 每世界日可准入多少条请求。
     pub max_requests_per_world_day: u32,
-    /// How many requests may be queued or in flight at once.
+    /// 同时可以有多少条请求处于入队或飞行状态。
     pub max_queue_depth: u32,
-    /// Transport timeout to put on each request, in milliseconds.
+    /// 加在每条请求上的传输超时，单位为毫秒。
     pub request_timeout_ms: u64,
-    /// How long a proposal stays valid, in ticks.
+    /// 一个 proposal 保持有效的时长，单位为 tick。
     pub expiry_ticks: u32,
 }
 
@@ -249,12 +246,12 @@ impl Default for AiQueueSettings {
 }
 
 impl AiQueueSettings {
-    /// Reject settings that cannot express at least one request.
+    /// 拒绝无法表达至少一条请求的设置。
     ///
-    /// A zero depth, budget or timeout is not a policy, it is a misconfiguration
-    /// that would look exactly like "the model is down". Failing here — when AI is
-    /// switched on — turns that into one named error at startup instead of a
-    /// silently dead channel later.
+    /// 深度、预算或超时为零不是策略，而是配置错误，
+    /// 它看起来会与「模型挂了」一模一样。在这里失败 —— 即 AI 开启时 ——
+    /// 把这个错误变成启动时一个具名的错误，而不是之后一条悄悄
+    /// 死掉的通道。
     pub fn validate(&self) -> Result<(), AiQueueError> {
         let counters = [
             ("max_in_flight", self.max_in_flight),
@@ -284,44 +281,44 @@ impl AiQueueSettings {
     }
 }
 
-/// A snapshot of the counters a host reports on.
+/// 宿主上报的计数器快照。
 ///
-/// `queued` and `in_flight` are live gauges; the rest are monotonic since the
-/// queue was created.
+/// `queued` 与 `in_flight` 是实时度量；其余自队列创建
+/// 以来单调递增。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct AiCounters {
-    /// Requests admitted but not yet handed to the transport.
+    /// 已准入但尚未交给传输层的请求。
     pub queued: u32,
-    /// Requests handed to the transport and not yet finished.
+    /// 已交给传输层但尚未完成的请求。
     pub in_flight: u32,
-    /// Model proposals the simulation accepted.
+    /// 模拟已接受的模型 proposal。
     pub accepted: u64,
-    /// Model proposals the simulation rejected.
+    /// 模拟已拒绝的模型 proposal。
     pub rejected: u64,
-    /// Model proposals that arrived stale.
+    /// 到达时已经过期的模型 proposal。
     pub expired: u64,
-    /// Requests this queue refused to admit.
+    /// 本队列拒绝准入的请求数。
     pub dropped: u64,
-    /// The backend-reported total latency of the most recent response, in
-    /// milliseconds. `None` until a response has been recorded.
+    /// 最近一次响应由后端上报的总延迟，单位为
+    /// 毫秒。在记录过响应之前为 `None`。
     pub last_latency_ms: Option<u32>,
 }
 
-/// Why the queue configuration was refused.
+/// 队列配置为何被拒绝。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub enum AiQueueError {
-    /// A limit that must be positive was zero.
+    /// 某个必须为正的限制为零。
     #[error("`{field}` must be greater than zero")]
     ZeroLimit {
-        /// The offending field.
+        /// 违规的字段。
         field: &'static str,
     },
 }
 
-/// The admission queue.
+/// 准入队列。
 ///
-/// Construction cannot fail — a disabled queue with default settings is valid — but
-/// enabling one validates its limits; see [`AiQueue::set_enabled`].
+/// 构造不会失败 —— 一个禁用状态、默认配置的队列是合法的 —— 但
+/// 启用一个队列会校验它的限制；见 [`AiQueue::set_enabled`]。
 #[derive(Debug, Clone)]
 pub struct AiQueue {
     settings: AiQueueSettings,
@@ -339,7 +336,7 @@ pub struct AiQueue {
 }
 
 impl AiQueue {
-    /// A queue at [`Tick::ZERO`] with the given settings.
+    /// 一个处于 [`Tick::ZERO`]、使用给定设置的队列。
     #[must_use]
     pub fn new(settings: AiQueueSettings) -> Self {
         Self {
@@ -358,18 +355,18 @@ impl AiQueue {
         }
     }
 
-    /// The active settings.
+    /// 当前生效的设置。
     #[must_use]
     pub fn settings(&self) -> &AiQueueSettings {
         &self.settings
     }
 
-    /// Switch planning on or off.
+    /// 打开或关闭规划。
     ///
-    /// Enabling validates the settings: a queue that cannot ever admit a request is
-    /// a configuration error, not a working queue that happens to be idle.
-    /// Disabling always succeeds and keeps counters, so an operator can see the
-    /// history across a switch.
+    /// 启用会校验设置：一个永远无法准入任何请求的队列是
+    /// 配置错误，而不是一个恰好空闲但能工作的队列。
+    /// 停用总是成功并保留计数器，因此运维者可以看到跨越开关的
+    /// 历史。
     pub fn set_enabled(&mut self, enabled: bool) -> Result<(), AiQueueError> {
         if enabled && !self.settings.enabled {
             self.settings.validate()?;
@@ -378,27 +375,27 @@ impl AiQueue {
         Ok(())
     }
 
-    /// Whether the transport should pull another request right now.
+    /// 传输层此刻是否应当再拉取一条请求。
     ///
-    /// `max_in_flight` lives here rather than in [`Self::plan_tick`]: exceeding it
-    /// is a reason to wait, not a reason to refuse work the budgets already paid
-    /// for.
+    /// `max_in_flight` 放在这里而不是 [`Self::plan_tick`]：超过它
+    /// 是等待的理由，而不是拒绝预算已经付过的
+    /// 工作的理由。
     #[must_use]
     pub fn can_start(&self) -> bool {
         self.settings.enabled && (self.in_flight.len() as u32) < self.settings.max_in_flight
     }
 
-    /// Decide whether this context becomes a request this tick.
+    /// 判定该上下文在本 tick 是否成为一条请求。
     ///
-    /// Returns at most one request: one being is asked one question per tick. The
-    /// `Vec` is there so a host can collect plans for several subjects into one
-    /// stream without an `Option` dance.
+    /// 至多返回一条请求：一个 being 每 tick 只被问一个问题。
+    /// 这里的 `Vec` 是为了让宿主能把多个对象的计划收集进一条
+    /// 流，而不必玩 `Option` 的把戏。
     ///
-    /// Refusal order is fixed — disabled, duplicate, depth, per-tick budget,
-    /// per-day budget — so the same inputs always report the same reason. The
-    /// world day is advanced here: a day change resets only the daily budget, and a
-    /// tick change resets only the per-tick budget, so a replay that skips days
-    /// cannot silently refill the tick budget.
+    /// 拒绝顺序是固定的 —— 已禁用、重复、深度、每 tick 预算、
+    /// 每日预算 —— 因此相同输入总是报告相同的原因。世界日在
+    /// 这里推进：跨日只重置每日预算，跨 tick 只重置
+    /// 每 tick 预算，因此一个跳过若干天的重放
+    /// 无法悄悄把 tick 预算重新充满。
     pub fn plan_tick(
         &mut self,
         ctx: &ContextView,
@@ -441,10 +438,10 @@ impl AiQueue {
         vec![PlannedRequest { key, request_id }]
     }
 
-    /// Mark a planned request as handed to the transport.
+    /// 把一条已计划的请求标记为已交给传输层。
     ///
-    /// Unknown ids are ignored: a duplicate start must not invent a request or
-    /// inflate `in_flight`.
+    /// 未知 id 被忽略：一次重复的启动不得凭空造出请求或
+    /// 抬高 `in_flight`。
     pub fn on_started(&mut self, request_id: &str) {
         if let Some(key) = self.queued.remove(request_id) {
             self.in_flight.insert(request_id.to_owned(), key);
@@ -454,10 +451,10 @@ impl AiQueue {
         }
     }
 
-    /// Mark a request as no longer outstanding, whatever its outcome.
+    /// 把一条请求标记为不再未完成，无论其结果如何。
     ///
-    /// Clears the failure streak: the streak counts *consecutive* failures, and a
-    /// finished round trip is evidence the sidecar is talking again.
+    /// 清除失败连击：连击计的是*连续*失败，而一次
+    /// 完成的往返正是 sidecar 又在说话的证据。
     pub fn on_finished(&mut self, request_id: &str) {
         let from_flight = self.in_flight.remove(request_id).is_some();
         let from_queue = self.queued.remove(request_id).is_some();
@@ -469,23 +466,22 @@ impl AiQueue {
         }
     }
 
-    /// Finish a request and record the latency the backend reported.
+    /// 结束一条请求，并记录后端上报的延迟。
     ///
-    /// The latency is copied from [`model_client::Latency::total_ms`] verbatim and
-    /// is the only way `last_latency_ms` is ever set — this crate has no clock to
-    /// measure its own, and a locally measured number would quietly disagree with
-    /// the backend's.
+    /// 该延迟从 [`model_client::Latency::total_ms`] 原样复制，
+    /// 也是 `last_latency_ms` 被设置的唯一途径 —— 本 crate 没有时钟可以
+    /// 测量自己的延迟，而本地测得的数字会悄悄与后端的数字不符。
     pub fn record_model_response(&mut self, request_id: &str, response: &ModelResponse) {
         self.counters.last_latency_ms =
             Some(u32::try_from(response.latency.total_ms).unwrap_or(u32::MAX));
         self.on_finished(request_id);
     }
 
-    /// Mark a request as failed.
+    /// 把一条请求标记为失败。
     ///
-    /// Recorded even for unknown ids: a failure arriving after a timeout sweep is
-    /// still a fact about the sidecar, and the error text is what an operator needs
-    /// to see. `code` is a stable string from the caller, never a formatted message.
+    /// 未知 id 也要记录：超时清扫之后到达的失败
+    /// 仍是一个关于 sidecar 的事实，而错误文本正是运维者需要
+    /// 看到的东西。`code` 是调用方给出的稳定字符串，绝不是格式化消息。
     pub fn on_failed(&mut self, request_id: &str, code: &str) {
         let _ = self.in_flight.remove(request_id);
         let _ = self.queued.remove(request_id);
@@ -497,22 +493,22 @@ impl AiQueue {
         });
     }
 
-    /// Count a model proposal the simulation accepted.
+    /// 计数一次模拟已接受的模型 proposal。
     pub fn record_accepted(&mut self) {
         self.counters.accepted = self.counters.accepted.saturating_add(1);
     }
 
-    /// Count a model proposal the simulation rejected.
+    /// 计数一次模拟已拒绝的模型 proposal。
     pub fn record_rejected(&mut self) {
         self.counters.rejected = self.counters.rejected.saturating_add(1);
     }
 
-    /// Count a model proposal that arrived stale.
+    /// 计数一次到达时已过期的模型 proposal。
     pub fn record_expired(&mut self) {
         self.counters.expired = self.counters.expired.saturating_add(1);
     }
 
-    /// The current counters.
+    /// 当前计数器。
     #[must_use]
     pub fn counters(&self) -> AiCounters {
         let mut counters = self.counters;
@@ -521,30 +517,30 @@ impl AiQueue {
         counters
     }
 
-    /// The most recent failure code, if there has been one.
+    /// 最近的失败代码（若发生过）。
     #[must_use]
     pub fn last_error(&self) -> Option<&str> {
         self.last_error.as_deref()
     }
 
-    /// How many failures have happened since the last successful round trip.
+    /// 自上次成功往返以来发生了多少次失败。
     #[must_use]
     pub fn consecutive_failures(&self) -> u32 {
         self.consecutive_failures
     }
 
-    /// The events recorded so far, oldest first.
+    /// 至今记录的事件，最旧的在前。
     #[must_use]
     pub fn events(&self) -> &[AiQueueEvent] {
         &self.events
     }
 
-    /// Take the recorded events, leaving the buffer empty.
+    /// 取走已记录的事件，留下空缓冲区。
     pub fn drain_events(&mut self) -> Vec<AiQueueEvent> {
         std::mem::take(&mut self.events)
     }
 
-    /// The status view a host publishes.
+    /// 宿主发布的 status 视图。
     #[must_use]
     pub fn snapshot(&self, model_id: Option<&str>) -> AiStatusSnapshot {
         AiStatusSnapshot::from_queue(
@@ -556,7 +552,7 @@ impl AiQueue {
         )
     }
 
-    /// Advance the logical tick and world day the budgets are counted against.
+    /// 推进预算所依据的逻辑 tick 与世界日。
     fn observe_tick(&mut self, tick: Tick, world_day: u32) {
         if tick != self.tick {
             self.tick = tick;
@@ -568,19 +564,19 @@ impl AiQueue {
         }
     }
 
-    /// Whether `key` is already pending, queued or in flight.
+    /// `key` 是否已经待决、已入队或已在飞行中。
     fn contains_key(&self, key: &RequestKey) -> bool {
         self.queued.values().any(|pending| pending == key)
             || self.in_flight.values().any(|pending| pending == key)
     }
 
-    /// Refuse a request and record why.
+    /// 拒绝一条请求并记录原因。
     fn deny(&mut self, key: RequestKey, reason: QueueDropReason) {
         self.counters.dropped = self.counters.dropped.saturating_add(1);
         self.push_event(AiQueueEvent::Dropped { key, reason });
     }
 
-    /// Record an event, dropping the oldest if the buffer is full.
+    /// 记录一个事件，缓冲区满时丢弃最旧的一条。
     fn push_event(&mut self, event: AiQueueEvent) {
         if self.events.len() >= MAX_RECORDED_EVENTS {
             self.events.remove(0);
@@ -588,7 +584,7 @@ impl AiQueue {
         self.events.push(event);
     }
 
-    /// Mint the correlation id for a freshly admitted request.
+    /// 为一条刚准入的请求铸造关联 id。
     fn next_request_id(&mut self, key: &RequestKey, tick: Tick) -> String {
         let mut hasher = blake3::Hasher::new();
         hasher.update(b"world-ai.request.v1");

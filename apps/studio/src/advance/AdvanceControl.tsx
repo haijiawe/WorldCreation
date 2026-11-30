@@ -1,32 +1,32 @@
 /**
- * The advance control (JOB-0064): run ticks on the open world and report where it landed.
+ * 推进控件（JOB-0064）：在打开的世界运行 tick，并报告它走到了哪里。
  *
- * # Why this panel exists at all
+ * # 这个面板为什么存在
  *
- * Every other panel in Studio reads. Before this one there was no way to make a world *move* from
- * the UI, so a fresh save sat at tick 0 forever and everything downstream (projection, growth,
- * narrative) described a still life. `advance_world` is the only command that writes a world, and
- * this is its only control.
+ * Studio 中的其他每个面板都是读取。在它之前，没有办法从
+ * UI 让世界*动起来*，因此一份新存档永远停在 tick 0，而下游一切（投影、成长、
+ * 叙事）都在描述一幅静物。`advance_world` 是唯一写世界的命令，
+ * 而这是它唯一的控件。
  *
- * # The one outcome that is neither success nor failure
+ * # 一种既非成功也非失败的结果
  *
- * `advance_world` stops at its own deadline and answers with whatever it completed. Asking for
- * 1,000 ticks on a machine that needs 30 ms per tick gets a report whose `to_tick` is below
- * `from_tick + 1000`. That is **not** an error: ticks that committed are history, and the save
- * after them succeeded. Collapsing it into "done" would overstate what happened; collapsing it
- * into "failed" would invite a retry that advances the world again. So it gets its own verdict,
- * `partial`, and the panel prints both numbers.
+ * `advance_world` 在自己的截止时间停下，并报告它完成了什么。在一台每 tick 需要
+ * 30 ms 的机器上请求 1,000 ticks，得到的报告其 `to_tick` 低于
+ * `from_tick + 1000`。这**不是**错误：已提交的 tick 就是历史，而它们之后的
+ * 存档成功了。把它归并为「完成」会夸大实际发生的事；把它归并为
+ * 「失败」会招来一次重试，让世界再次推进。因此它得到自己的判定
+ * `partial`，而面板把两个数字都打印出来。
  *
- * # Why nothing happens on mount
+ * # 为什么挂载时什么都不发生
  *
- * Advancing writes: it moves the clock, appends events and commits a snapshot. It must never run
- * because a panel scrolled into view, so it runs only on a click.
+ * 推进是写入：它移动时钟、追加事件并提交快照。它绝不应因为
+ * 一个面板被滚动到视口内而运行，因此它只在点击时运行。
  *
- * # Why the buttons are not a number input
+ * # 为什么按钮不是数字输入框
  *
- * A free-form tick count invites `100000` (refused) and `1.5` (refused) and `-1` (refused), each a
- * round trip that ends in an error the user could not have predicted. The four steps below are the
- * ones the host is measured to answer inside its budget; each is a single click.
+ * 自由形式的 tick 数会招来 `100000`（被拒绝）与 `1.5`（被拒绝）以及 `-1`（被拒绝），每一次
+ * 都是一趟以用户无法预见的错误告终的往返。下面四个步进
+ * 是宿主经实测能在自身预算内作答的那些；每一个都是一次点击。
  */
 import { useState } from 'react';
 
@@ -39,10 +39,10 @@ import {
 import { explainAdvanceError, type AdvanceFailure } from './errors';
 
 /**
- * The offered steps.
+ * 所提供的步进。
  *
- * `1000` equals `ADVANCE_MAX_TICKS` on purpose: the largest step the UI offers is exactly the
- * largest the host accepts, so no button can produce `advance_too_many_ticks`.
+ * `1000` 刻意等于 `ADVANCE_MAX_TICKS`：UI 提供的最大步进恰好就是
+ * 宿主接受的最大值，因此没有任何按钮能产生 `advance_too_many_ticks`。
  */
 const STEPS: readonly number[] = [1, 10, 100, 1000];
 
@@ -55,15 +55,15 @@ type Outcome =
 const IDLE: Outcome = { kind: 'idle' };
 
 export interface AdvanceControlProps {
-  /** Injected transport; production passes the Tauri client, tests pass a stub. */
+  /** 注入的传输；生产环境传 Tauri 客户端，测试传 stub。 */
   readonly client: AdvanceClient;
-  /** The world to advance. `null` disables every button rather than guessing. */
+  /** 要推进的世界。`null` 会禁用每个按钮，而不是去猜。 */
   readonly worldId: string | null;
   /**
-   * Called after a successful advance with the world's new tick, as the host's decimal string.
+   * 在成功推进之后以世界新的 tick 调用，形式为宿主的十进制字符串。
    *
-   * The string, not a number, because that is the currency every projection row uses for ticks:
-   * a caller that wants to refetch something gets an id it can compare without converting.
+   * 用字符串而不是数字，因为这是每条投影行对 tick 所用的
+   * 表示：想重新取某个东西的调用方拿到一个无需转换就能比较的 id。
    */
   readonly onAdvanced?: (tick: string) => void;
 }
@@ -84,8 +84,8 @@ export function AdvanceControl({ client, worldId, onAdvanced }: AdvanceControlPr
     try {
       const report = await client.advance(worldId, ticks);
       setOutcome({ kind: 'done', report, requested: ticks });
-      // Only after the report decoded: a callback fired on a report that failed its own contract
-      // would hand the caller a tick that never existed.
+      // 只在报告解码之后：在一份违反自身契约的报告上触发回调，
+      // 会把一个从未存在过的 tick 交给调用方。
       onAdvanced?.(report.to_tick);
     } catch (error) {
       setOutcome({ kind: 'failed', failure: explainAdvanceError(error), requested: ticks });
@@ -154,13 +154,13 @@ export function AdvanceControl({ client, worldId, onAdvanced }: AdvanceControlPr
 }
 
 /**
- * How much of the request actually ran, as a story a test can pin.
+ * 这次请求实际跑了多少，以测试可以钉住的故事描述。
  *
- * `complete` — every requested tick committed.
- * `partial` — the host's deadline stopped the loop; `to_tick - from_tick` is what committed.
- * `nothing` — the report says the clock did not move at all. The host does not answer 0 ticks
- * (it refuses them), so this only happens if a world's tick failed inside a slice and the host
- * still reported; it is worth its own badge rather than being folded into `partial`.
+ * `complete`——每一个被请求的 tick 都已提交。
+ * `partial`——宿主的截止时间停止了循环；`to_tick - from_tick` 是已提交的量。
+ * `nothing`——报告称时钟根本没有移动。宿主不会回答 0 ticks
+ * （它会拒绝），因此这只会发生在一个世界的 tick 在某个切片内失败、而宿主
+ * 仍然报告时；它值得拥有自己的徽标，而不是被折进 `partial`。
  */
 type Verdict = 'complete' | 'partial' | 'nothing';
 
@@ -255,10 +255,10 @@ function Report({ report, requested }: { report: AdvanceReport; requested: numbe
 }
 
 /**
- * One failed advance, with the reason word kept visible.
+ * 一次失败的推进，并让原因词保持可见。
  *
- * The reason word is printed verbatim next to the prose because it is the stable half of the
- * answer: the sentences here are editorial, `advance_too_many_ticks` is a contract.
+ * 原因词与散文并排逐字打印，因为它是答案中稳定的那一半：
+ * 这里的句子是编辑性的，而 `advance_too_many_ticks` 是契约。
  */
 function AdvanceErrorCard({ failure }: { failure: AdvanceFailure }) {
   return (

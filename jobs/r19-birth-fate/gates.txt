@@ -1,0 +1,38 @@
+# r19-birth-fate 门禁记录
+
+- 日期：2026-11-29
+- 环境：Windows 11 / PowerShell 7 / Rust 1.96 / Node v22
+- 前置：`$env:TMP = Join-Path $env:LOCALAPPDATA "wc-test-temp"`、`$env:TEMP = $env:TMP`（见 `AGENTS.md` §4.1）
+- 仓库根：`E:\GitHub\我的项目\WorldCreation-main`
+
+| # | 命令 | 退出码 | 结果 | 日志 |
+|---|---|---|---|---|
+| 1 | `cargo test --workspace --all-targets` | 0 | **201 段 / 3,887 passed / 9 ignored / 0 filtered** | `test-all.txt` |
+| 2 | `cargo clippy --workspace --all-targets -- -D warnings` | 0 | 无 warning | `clippy.txt` |
+| 3 | `cargo fmt --all -- --check` | 0 | 无 diff | `fmt.txt` |
+| 4 | `cargo run -p boundary-check -- --rules docs/dependency-rules.json` | 0 | 0 violations；io-free 339 文件 / 0 IO；UI 251 文件 / 0 世界写 | `boundary-check.txt` |
+| 5 | `cargo run -p world-golden -- --check` | 0 | 234 向量 / 33 archetype-seed 世界 | `golden-check.txt` |
+| 6 | `node jobs/grid-audit-v2/verify-grid-audit.mjs` | 0 | **PASS 15 / FAIL 0**；D1 79 / D2 21 / N/A 44 / D3 0；416 处证据指针全存在 | `grid-audit.txt` |
+| 7 | `cargo test --manifest-path tests/population/Cargo.toml -- --nocapture` | 0 | 六臂 + 阶段 + 货币门禁全过 | `population-tests.txt` |
+| 8 | `worldctl replay --world-dir world-one-year --to 8760` | 0 | `ticks_compared=8760`、`first_divergence=null`、保存哈希 `e3d41350…` | `replay-8760.json` |
+| 9 | `node jobs/r18-fate-lifespan/compare-year1.mjs world-one-year/narrative-archive.bin world-chunk-year1/narrative-archive.bin` | 0 | 8,680 vs 8,680 条、`mismatches=0` | `compare-year1.txt` |
+| 10 | `just check-generated` | 0 | `check-generated: OK` | `check-generated.txt` |
+| 11 | `just check-repo-map` | 0 | `check-repo-map: OK (158 行, 与生成器字节一致)`；已先 `just repo-map` 重生成 | `check-repo-map.txt` |
+| 12 | `cargo run --quiet -p boundary-check -- --check-assets` | 0 | 15 个文件 / 117,280 B / 0 violations | `check-assets.txt` |
+| 13 | `cargo run --quiet -p kernel-vectors -- --check` | 0 | 50 向量 / 4,086 B | `kernel-vectors.txt` |
+
+## 实测读数
+
+- 初始：`8356c4135b7b4da9df658fdf5f6740476e1f002c8d06e750720c3e13943d7894`（`new.json`）。
+- 默认年 one-shot：8,760 tick / 23.22 秒 / `e3d413501e81fb75b617b4abd49c8ef9039ad14801fdd69a0aac12cd5e82957f` / 28 alive / 28 being / 0 出生 / 0 死 / 4,069 实时事件 / 8,680 档案。
+- 12×730：12 段全部 exit 0；`e3d41350…` / 28 alive / tick 8,760（`info-chunked-year1.json`）。
+- 第二年：17,520 tick / 35.29 秒 / `d8fe8d623508d20643f0c99ef3c3f0368bff55c771e909e3e8704044fda8be8e` / 28 alive（`info-year2.json`）。
+- 五年：43,800 tick，10k + 10k + 6,280 三段 / 362.53 秒 / `f9a635c13ed85c7b260ec011f853d4465165cc65089380c6dc58d7f13ab445ab` / 27 alive / 1 死（`info-year5.json`）。
+- 六臂：`trade_off=746/0/254`；其余五臂 `988/0/12`；哈希见 `verification.md` §3.1。
+- kernel-vectors：50 向量 / 4,086 B，schema 26。
+- world-golden：234 向量 / 33 世界，schema 26。
+
+## 说明
+
+- 第一次人口基线重钉只改了 `--nature`，没有按 baseline 的六臂开关设置 `--trade/--movement/--forage`，导致门禁 `measured` 与 `arm-*.json` 不一致；按开关逐臂重跑后 `repin-baseline.mjs` 重钉，门禁转绿。这是证据采集错误，不是代码差异。
+- 临时诊断 example `tools/dev/worldctl/examples/dump_world.rs` 已删除；删除后重跑全工作区测试，段数从 202 降为 201，passed 不变。

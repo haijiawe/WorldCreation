@@ -1,7 +1,7 @@
 /**
- * The wire-code → Chinese-copy mapping is the page's only source of failure
- * text, so these tests pin the retry policy (retryable vs not, stale vs
- * backpressure) instead of asserting full sentences.
+ * wire 代码 → 中文文案的映射是页面唯一的失败文案来源，
+ * 所以这些测试钉住的是重试策略（可重试与否、stale 与
+ * backpressure），而不是断言完整句子。
  */
 import { describe, expect, it } from 'vitest';
 
@@ -64,8 +64,8 @@ describe('explainProjectionError', () => {
       new ProjectionRequestError('projection_query called without world_id'),
     );
 
-    // Contract §5.3 item 1: a missing world_id is INVALID_ARGUMENT, and a
-    // caller bug is not retryable with the same request.
+    // 契约 §5.3 第 1 条：缺失 world_id 是 INVALID_ARGUMENT，而
+    // 调用方 bug 无法用同一请求重试。
     expect(failure.code).toBe('INVALID_ARGUMENT');
     expect(failure.kind).toBe('not_retryable');
     expect(failure.retryable).toBe(false);

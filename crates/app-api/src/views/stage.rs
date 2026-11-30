@@ -1,18 +1,18 @@
-//! Read model for the stage layer — systems 35/36.
+//! stage 层的读取模型 —— 系统 35/36。
 //!
-//! Two ledgers make up this layer: [`AmbianceLedger`] (the mood facts that colour a stretch of
-//! days) and [`AnchorLedger`] (fate anchors: a being's story is due to turn, and then it either
-//! resolves or it lapses). Both fold with a `now`, because both are *windowed*: an ambiance
-//! fact survives [`AMBIANCE_WINDOW_DAYS`], an anchor survives [`ANCHOR_WINDOW_DAYS`]. The view
-//! therefore reports the day it was folded for, along with the two windows' effect, so a caller
-//! never has to guess why a fact it expected is absent.
+//! 本层由两本账组成：[`AmbianceLedger`]（为一段时日的情绪上色的事实）
+//! 与 [`AnchorLedger`]（命运锚点：一个 being 的故事注定要转折，随后要么
+//! 了结、要么失效）。两者都按 `now` 折账，因为两者都是*窗口化*的：一条 ambiance
+//! 事实只存活 [`AMBIANCE_WINDOW_DAYS`] 天，一个 anchor 只存活 [`ANCHOR_WINDOW_DAYS`] 天。视图
+//! 因此报告它所折的日期，以及两个窗口的作用，这样调用方
+//! 永远不必猜它预期中的事实为何缺席。
 //!
-//! # Anchors are the one place a code beats a name
+//! # anchor 是代码胜过名称的唯一处
 //!
-//! [`AnchorKind`] is a cognition type with a stable wire code and no string form. Rather than
-//! invent a mapping here — a second source of truth that would drift the moment the crate adds
-//! a kind — the view exposes `kind_code` and lets the crate stay the only place that decides
-//! what a kind is called. The *cause* does have a string form, and that is what the UI shows.
+//! [`AnchorKind`] 是一种带稳定线上代码、没有字符串形式的认知类型。与其
+//! 在这里发明一套映射 —— 那会成为第二真相来源，一旦 crate 新增
+//! 某种 kind 就会漂移 —— 视图暴露 `kind_code`，让 crate 成为唯一决定
+//! 某种 kind 叫什么的地方。*cause* 确实有字符串形式，那才是 UI 显示的内容。
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -28,84 +28,84 @@ use world_sim::state::WorldState;
 use super::coverage::{Coverage, FactDecoder, coverage_of};
 use super::display_name;
 
-/// One ambiance fact, as the UI shows it.
+/// 一条 ambiance 事实，如同 UI 所显示的那样。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct AmbianceRow {
-    /// Kind wire name.
+    /// kind 的线上名称。
     pub kind: String,
-    /// Kind wire code.
+    /// kind 的线上代码。
     pub kind_code: u8,
-    /// The lighting this kind implies, for a renderer that wants it.
+    /// 该 kind 所蕴含的照明，供需要它的渲染器使用。
     pub lighting: String,
-    /// Weight in basis points.
+    /// 以基点表示的权重。
     pub weight_bp: u16,
-    /// Intensity in basis points, as the crate scales it.
+    /// 以基点表示的强度，按 crate 的换算方式。
     pub intensity_bp: i32,
-    /// Reason wire name.
+    /// reason 的线上名称。
     pub reason: String,
-    /// Day it was filed.
+    /// 登记它的那一天。
     pub day: u32,
-    /// Day it stops covering.
+    /// 它不再覆盖的那一天。
     pub expire_day: u32,
-    /// Whether it still colours the day the view was folded for.
+    /// 它是否仍在为视图所折的那一天上色。
     pub covers_today: bool,
 }
 
-/// One fate anchor, as the UI shows it.
+/// 一个命运锚点，如同 UI 所显示的那样。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct AnchorRow {
-    /// The being the anchor is about.
+    /// 该锚点所指向的 being。
     pub subject: String,
-    /// That being's name, when the world knows it.
+    /// 该 being 的名字（当世界知道它时）。
     pub subject_name: Option<String>,
-    /// Anchor kind wire code; the crate owns the code-to-kind mapping.
+    /// anchor kind 的线上代码；代码与 kind 的映射由 crate 持有。
     pub kind_code: u8,
-    /// Cause wire name.
+    /// cause 的线上名称。
     pub cause: String,
-    /// Cause label, as the crate words it.
+    /// cause 的标签，按 crate 的措辞。
     pub cause_label: String,
-    /// Day it was filed.
+    /// 登记它的那一天。
     pub day: u32,
-    /// Day it is due.
+    /// 它到期的那一天。
     pub due_day: u32,
-    /// Last day it may still resolve.
+    /// 它仍可了结的最后一天。
     pub grace_day: u32,
-    /// Whether it resolved.
+    /// 它是否已了结。
     pub resolved: bool,
-    /// Whether it lapsed unresolved.
+    /// 它是否未了结而失效。
     pub missed: bool,
-    /// Years left before it lapses, from the folded day.
+    /// 距失效还剩几年，从所折的那一天算起。
     pub years_left: u32,
 }
 
-/// Everything the stage layer has staged, folded out of the fact log.
+/// stage 层所上演的全部内容，从事实日志中折出。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct StageView {
-    /// What the log held and what could be read of it.
+    /// 日志持有什么，以及其中可读到什么。
     pub coverage: Coverage,
-    /// The day this view was folded for.
+    /// 本视图所折的日期。
     pub day: u32,
-    /// Ambiance facts inside the window, oldest first.
+    /// 窗口之内的 ambiance 事实，最旧的在前。
     pub ambiance: Vec<AmbianceRow>,
-    /// Ambiance facts still covering the folded day.
+    /// 仍覆盖所折日期的 ambiance 事实。
     pub ambiance_active: u32,
-    /// Fate anchors inside the window, oldest first.
+    /// 窗口之内的命运锚点，最旧的在前。
     pub anchors: Vec<AnchorRow>,
-    /// Anchors due on the folded day and still open.
+    /// 在所折日期到期且仍开放的那些 anchor。
     pub anchors_fireable: u32,
-    /// Anchors whose grace ran out on the folded day.
+    /// 在所折日期上宽限期用完的那些 anchor。
     pub anchors_lapsed: u32,
-    /// How many days of ambiance facts this view keeps.
+    /// 本视图保留多少天的 ambiance 事实。
     ///
-    /// The ledger drops anything older before it is shown, so `coverage.facts_matched` can
-    /// legitimately exceed the number of rows below. This field says by how much, instead of
-    /// leaving the caller to guess why the log and the view disagree.
+    /// 这本账在展示之前会丢掉更旧的内容，所以 `coverage.facts_matched` 完全
+    /// 可能超过下面行数。本字段说明超出多少，而不是
+    /// 让调用方去猜日志与视图为何不一致。
     pub ambiance_window_days: u32,
-    /// How many days of fate anchors this view keeps, with the same caveat.
+    /// 本视图保留多少天的命运锚点，同样有上述注意事项。
     pub anchor_window_days: u32,
 }
 
-/// The kinds this view folds, each with the crate's own decoder.
+/// 本视图所折的各类 kind，各自带有 crate 自己的解码器。
 const STAGE_KINDS: &[(&str, FactDecoder)] = &[
     (EVENT_KIND_AMBIANCE, decodes_ambiance),
     (EVENT_KIND_ANCHOR_DUE, decodes_anchor),
@@ -121,10 +121,10 @@ fn decodes_anchor(event: &EventEnvelope) -> bool {
     AnchorFact::from_event(event).is_some()
 }
 
-/// Folds the stage layer out of `state`'s fact log, as of `now`.
+/// 从 `state` 的事实日志折出 stage 层，截至 `now`。
 ///
-/// Both ledgers are windowed from `now`, so the same log read at two ticks legitimately
-/// disagrees about what is still worth showing.
+/// 两本账都从 `now` 起窗口化，因此同一份日志在两个 tick 读取时完全
+/// 可能对什么仍值得显示给出不同答案。
 #[must_use]
 pub fn stage_view(state: &WorldState, now: Tick) -> StageView {
     let day = culture::day_of(state, now);

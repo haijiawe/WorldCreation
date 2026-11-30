@@ -1,0 +1,11 @@
+   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.90s
+     Running tests\command_replay.rs (target\debug\deps\command_replay-4c5177ebb8d0a2aa.exe)
+
+running 3 tests
+test a_reopened_session_refuses_a_command_id_that_is_already_in_its_history ... ok
+test injecting_the_persisted_history_reproduces_the_recorded_state ... ok
+test without_the_history_the_same_save_diverges ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

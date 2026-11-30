@@ -73,14 +73,20 @@ pub struct SchemaVersion(pub u32);
 ```text
 WorldState
 ├─ meta          : 世界身份、seed、tick、revision、规则集版本
-├─ physical      : 行星/地质/气候/区域/地点
+├─ physical      : 行星/地质/气候/区域/地点/城市
 ├─ ecology       : 物种、生物量、个体、养分、环境
 ├─ economy       : 资源、库存、市场、价格、生产、财政
 ├─ society       : 人口、being、家族、派系、法律、关系
 ├─ civilization  : 文化、宗教、科技、建筑、语言、艺术
 ├─ polity        : 政体、官僚、外交、战争、军事
 ├─ narrative     : 事件、编年史、命运锚点、剧情线
-└─ system_state  : 每个领域的显式持久状态，不用隐式全局变量
+├─ system_state  : 每个领域的显式持久状态，不用隐式全局变量
+├─ material      : 目录、地块、建筑、矿脉、载具
+├─ rules         : 可数据化的世界规则
+├─ world_ruleset : 规则集身份
+├─ hydro         : 流域网格、产流系数、土壤含水量
+├─ water         : 供水网账本与蓄水
+└─ health        : 免疫到期表（R29）
 ```
 
 规则：
@@ -90,6 +96,13 @@ WorldState
 - 派生量不落盘，除非它是昂贵缓存且带版本/失效规则；缓存缺失必须能重建。
 - 所有持久字段必须有单位、范围和默认/迁移语义。
 - 每个领域只能通过公开访问器读取其他领域；不能把整个 `WorldState` 交给系统任意修改。
+
+**健康段（R29）**：
+
+- `health.immunity_until: BTreeMap<EntityId, u32>` 只存免疫到期日；`u32` 是本地日，`day < until` 免疫、到期当天起可再感染。没有 `health` 标量、慢性病、伤残或心情。
+- 唯一写者是 `Mutation::SetImmunity { id, until_day: Option<u32> }`；applier 只接受仍活着的 being，`until_day` 必须大于今天（`culture::day_of(state, tick)`），清除用 `None`。
+- 疾病死亡仍由 `AgingSystem` 从 `seir.died` 收口为 `being.died` + `DeathCause::Disease(6)`；R29 追加 `Maternal=8`、`Infant=9`，`being.died` 载荷不变。
+- 投影是模块级 `app_api::state_view::health::{HealthView, ClinicRow}`，由 `worldctl info.health` 输出；**不是** `StateLayerKind` 第六层，也不要求 Studio 新面板。
 
 ## 4. 系统与调度
 
@@ -223,6 +236,18 @@ CommandEnvelope {
 5. 记录到输入段，在下一 tick 的开始应用。
 6. 返回 `accepted`（带实际应用 tick）；保存是另一用例。
 
+`command_id` 的幂等分三层（R31/R43/R59/R60/R63）：同一会话由 `decided_commands` 返回第一次的结果；新进程打开世界时先读 `inputs/commands.decisions`（R63），按 `command_id` 还原第一次的 `CommandOutcome`（`Accepted` 带 kind 与原 `decided_at_tick`，`Rejected` 带 code 与 detail），再注入 `inputs/commands.wcin`，同一 id 再提交只返回原裁决、不重新裁决、不排队、不写事实；只有内存裁决与持久裁决都没有、但历史里已有同 id 时才落到 `DUPLICATE_COMMAND`。重复 id 的 CLI 语义因此是“返回原 `ACCEPTED`、`commands_applied=0`，但仍推进请求的 `ticks`”，与 R60 的“拒绝且不推进”不同。
+
+命令日志的写入顺序是「追加日志 → 推进 tick → 保存快照」（R62）。日志写失败时世界不推进；日志写成功而推进/保存失败时，日志尾部会领先快照。快照 tick 是提交水位：打开世界只注入 `issued_at_tick < 快照 tick` 的记录（`CommandLog::load_committed`），达到或晚于水位的记录视为未提交，不进入会话。这个规则不往快照里加字段，也不改单条记录格式。
+
+活动段是 `inputs/commands.wcin`；超过 `COMMAND_LOG_MAX_BYTES = 1 MiB` 时改名为 `inputs/commands.NNNNNN.wcin`，再新建活动段。`load()` 按段号升序读归档段、最后读活动段，对调用方仍是同一条有序输入历史；`worldctl replay` 从更早基线重放时读全部段（包括基线 tick 上尚未落地的那一条）。单条记录仍是 `len(u32) + postcard(CommandEnvelope)`，版本仍为 1。
+
+命令日志的只读诊断走 `worldctl info.command_log`（R61/R62）：`status` 是 `missing` / `ok` / `truncated` / `invalid`，并给出所有段的合计 `bytes`、合计 `records`、`unique_command_ids`、`duplicate_command_id_count`、首末 `issued_at_tick` 与 `unparsed_bytes`。`truncated` 表示头部可读、末尾记录不完整，`invalid` 表示头部或某条记录无法解析；两者都**不会**让 `worldctl info` 失败，也**不会**改变 `CommandLog::load` 的严格拒绝：`worldctl command` / Studio 打开世界仍会拒绝这份日志。诊断不修复、不截断、不合并段，只把现状变可见。
+
+裁决台账是 `inputs/commands.decisions`（R63）：magic `WCDECSN\0`、版本 1，逐条 `len(u32) + postcard(CommandDecisionRecord)`；每条记录原样保存命令信封，裁决只记 `Accepted{kind, decided_at_tick}` / `Rejected{code, detail}`，不复制 `ChangeSet`。`load_committed(baseline)` 对已接受记录只保留 `issued_at_tick < 快照 tick`，拒绝记录不受水位限制（拒绝不改变世界，是同一 `command_id` 的幂等墓碑）；写入按 `command_id` 去重，坏记录/截断/重复 id 均报错。推进顺序因此是「裁决台账 → 命令日志 → 推进 → 保存」，已接受记录用快照 tick 过滤水位。
+
+访问角色是进程级的（R63）：环境变量 `WORLD_ACCESS_ROLE` 未设时是 Operator；显式 `observer` / `readonly` / `read-only` 是 Observer，`operator` / `owner` / `write` 是 Operator，无法识别时按 Observer 处理。Observer 在解析请求前拒绝命令，并拒绝 `Workspace::create_world` / `advance_world`。这不是用户目录、认证或每用户策略，也不记录“谁提交了什么”。
+
 规则命令不允许携带任意表达式或脚本。配置类能力用封闭枚举，未知 kind 拒绝。
 
 ### 6.2 Proposal
@@ -279,6 +304,11 @@ EventEnvelope {
 - 纪元之前的 tick 返回 `CalendarError::TickOutOfRange`，不回绕；超出 `LocalDateTime` 可表示范围返回 `NotRepresentable`；`Tick::MAX` 不得 panic。
 - `days_between(a, b) -> Result<i64, CalendarError>`：跨纪元前 tick 用负日号，符号按本地日边界向下取整。
 - **首版没有"月"的概念**（只有 `year / day_of_year / hour / minute / second`）。月与季节命名**尚未实现**：L6 目前只输出 `event_count`/`fate_anchor_count` 两个计数，不做任何命名。把"月与季节命名"留给叙事层是有意的分层取舍，但它是待办而不是已交付能力，归属后续叙事批次（JOB-0009），不要据此认为历法层缺了东西。
+- **R33 起增加真实公历投影（只读，不改上面的 `WorldClock`）**：`crates/world-domain/src/civil.rs` 以 **1978-01-01** 为纪元（Alptal 校准数据起点），把 `(clock, tick)` 展开成 Gregorian `年-月-日`、ISO 星期与年内日序。闰年按 4/100/400 规则（2000 闰、2100 不闰），月长 28/29/30/31。它与 `WorldClock.year` 并存但语义不同：`WorldClock.year` 是世界内固定 365 天的年编号（RNG 与年窗口用），`CivilDate` 是现实参照坐标（展示与校准用）；两者都从 tick 派生，tick 仍是唯一权威。不改 schema、不改 `state_hash`；多世界各自配纪元要动 `WorldMeta`，留给后续。入口是 `worldctl info` 的 `civil_date`/`civil_weekday`/`civil_day_of_year`。
+- **R34 起增加太阳时间投影（只读，纯函数）**：`crates/world-sim/src/astro.rs` 给定 `CivilDate` + `GeoPoint`（经纬度）+ UTC 偏移分钟，用 NOAA 简化式（太阳赤纬 + 均时差 + 时角）算日出、日落、太阳正午、昼长与指定时刻太阳高度；日出阈值 `90.833°`（含 34′ 折射 + 16′ 日面半径）。极昼/极夜返回 `PolarState::PolarDay`/`PolarNight`，日出日落为 `None`，不编造时间。三角函数走 `world_math`，不用平台 `libm`；浮点只用于展示投影，不进入裁决。不写状态、不改 schema/`WorldClock`/`state_hash`。入口是 `worldctl astro --lat --lon --date [--tz-minutes] [--minute]`。**经纬度不是世界坐标**——v1 由调用方给，或取自 `geo.rs` 的 15 个气候代表城市。极圈边缘日（太阳午夜/正午高度距阈值 <2°）误差可达十几分钟，见 `jobs/r34-solar-time/verification.md` §4。
+- **R35 起城市带坐标与时区（schema 31→32）**：`CityReference` 末尾追加 `utc_offset_minutes: i16`（标准时固定偏移，不含夏令时）；`City.reference` 从“只展示”升级为“太阳投影的坐标与时区来源”，仍是 SEEDED 的作者参照（15 个气候代表城市，不是导航坐标）。`world_sim::astro::city_solar(clock, tick, city)` 给出该城在给定 tick 的 `CivilDate` + `Daylight`；城市无 `reference` 返回 `NoReference`。入口 `worldctl astro --world-dir <dir> --city <name|id>`。`SUPPORTED_SCHEMA_VERSIONS` 同步为 `&[32]`，31 及更旧快照拒绝。
+- **R36 起增加节气与月相投影（只读，纯函数）**：`fate-engine::almanac` 复用八字月柱的定点太阳视黄经求 24 节气（交节二分到分钟）与平均朔望周期月相；`world-domain::civil::civil_time_at` 给出公历日期 + 本地时分秒；`world-sim::almanac::sky_watch(clock, tick)` 把三者合成 `SkyWatch`。只支持 24 小时本地日，其它日长返回 `NonStandardDay`。不写状态、不改 schema/`state_hash`；入口 `worldctl almanac --world-dir <dir> [--tick N]`。月相是近似（平均周期），不是星历。
+- **“首版没有月”仍是 `WorldClock` 的事实**：`LocalDateTime` 仍只有 `year/day_of_year`；月与星期只出现在 `civil` 投影里。季节命名仍未实现。
 - 全部为整数运算（`i128`/`u64` + `checked_*`），禁止浮点，禁止 `Instant::now`/`SystemTime`（边界检查器同时强制）。
 
 ### 7.2 原型预设与文明/智人语义（JOB-0003 冻结）
@@ -361,7 +391,7 @@ marker 是显式开关，不以“目录是否可写”猜测便携模式：安�
 
 ### 9.2 快照
 
-容器格式已由 JOB-0002 冻结；**payload schema 当前为 23**，老版本一律拒绝，没有 migrator。下表的早期条目只保留到 9，`10 → 21` 的完整清单以 `crates/world-domain/src/version.rs` 的 `SchemaVersion::CURRENT` 文档注释为唯一权威，不在本文件复制：
+容器格式已由 JOB-0002 冻结；**payload schema 当前为 31（R29）**，老版本一律拒绝，没有 migrator。下表的早期条目只保留到 9，`10 → 31` 的完整清单以 `crates/world-domain/src/version.rs` 的 `SchemaVersion::CURRENT` 文档注释为唯一权威，不在本文件复制：
 
 - `1 → 2`（JOB-0005）：`world-sim` 的 `Society` 加了 `intents` 映射。
 - `2 → 3`（JOB-0007）：`Economy` 加了 `markets`/`recipes`，`Polity` 加了 `treasury`。
@@ -374,7 +404,7 @@ marker 是显式开关，不以“目录是否可写”猜测便携模式：安�
 
 postcard 是位置编码：老字节在新布局下**不会报错，会解成貌似合法但错位的值**，所以布局一变就必须升版本号并拒绝旧版本。
 
-- payload：**确定性二进制编码**，codec 为 `postcard`，`schema_version = 23`（`SchemaVersion::CURRENT` 是唯一权威，快照头与领域 wire 同源，`world-sim` 的 `STATE_SCHEMA_VERSION` 由它派生而不是另写一个数字）；canonical JSON 只用于 debug dump、导出与人工 diff，不进入提交路径，也不作为快照的内容身份。
+- payload：**确定性二进制编码**，codec 为 `postcard`，`schema_version = 31`（`SchemaVersion::CURRENT` 是唯一权威，快照头与领域 wire 同源，`world-sim` 的 `STATE_SCHEMA_VERSION` 由它派生而不是另写一个数字）；canonical JSON 只用于 debug dump、导出与人工 diff，不进入提交路径，也不作为快照的内容身份。
 - 文件头恰好 **55 字节**：
 
 ```text
@@ -438,7 +468,7 @@ schema_migrations(version, applied_at, checksum)
 
 **状态与序列化**
 
-- `WorldState { meta, physical, ecology, economy, society, civilization, polity, narrative, system_state, material, rules, world_ruleset }` 十二字段，字段只能追加：`postcard` 按声明顺序编码，改顺序、删字段、换类型都等于换快照格式。后批次只能追加字段并同步 `SchemaVersion`；`economy`/`civilization`/`polity` 先建空壳，由 JOB-0007/0008 填充；`material` 由 JOB-0095 追加，装的是这个世界的目录（`Catalog`）——定义从此是状态的一部分，不再读编译期常量表；JOB-0096 又在同一段里放了地块（`Parcel`）与建筑（`Structure`），所以物质层的东西全部落在这一段，顶层不新增段。
+- `WorldState { meta, physical, ecology, economy, society, civilization, polity, narrative, system_state, material, rules, world_ruleset, hydro, water, health }` 十五字段，字段只能追加：`postcard` 按声明顺序编码，改顺序、删字段、换类型都等于换快照格式。后批次只能追加字段并同步 `SchemaVersion`；`hydro` 由 R4 追加（流域网格与土壤含水量），`water` 由 R6 追加（供水网与蓄水），`health` 由 R29 追加（`Health { immunity_until }`，本地日免疫到期）；三者都在末尾，`health` 是当前第十五字段。
 - 序列化顺序即 `postcard` 声明顺序，`state_hash` 只由这一份字节决定，不经过 canonical JSON。
 
 **系统**
@@ -465,7 +495,7 @@ pub struct SystemContext<'a> {
 - **`stage_timings` 本批不是真实耗时。**确定性红线禁止 tick 路径读时钟，所以它只能装操作计数（每 stage 的系统数、mutation 数、事件数）。真实耗时不进 `TickOutcome`，只在 `benches/` 里量并写进 verification 的性能基线：把 `Instant::now()` 塞进 tick 既会被 deterministic-scan 判红，也会让回放结果依赖机器速度。
 - `state_hash(state) -> [u8; 32]` = `blake3(postcard(WorldState))`，是回放比对的唯一指纹；存档的 `payload_hash` 由同一份字节算出。
 
-**出货系统集（46 个 + 1 个非注册通道）**
+**出货系统集（50 个 + 1 个非注册通道；R27 接入 `family_system`，R29 不加系统但扩展 `seir_system`）**
 
 | 系统 | id | stage | cadence | reads | writes | 职责 |
 |---|---|---|---|---|---|---|
@@ -537,6 +567,8 @@ pub struct SystemContext<'a> {
 
 `Derived` 仍然是被**丢弃**而不是被归档：它们能从当前状态重算，搬进文件只是让文件变大。
 
+**归档镜像的读取上限（R30）**：`Narrative::history` 是归档的内存镜像（`#[serde(skip)]`，不进快照、不进哈希），加载时由 `WorldSession` 从 `narrative-archive.bin` 全量重建。`world_store::archive::MAX_ARCHIVE_RECORDS = 1_000_000` 是**读取护栏**：`ArchiveFile::read_all_limited` 先看头部 `records` 再决定是否读文件，超限返回 `ArchiveError::TooManyRecords { found, limit }`；`read_all()` 用默认上限，传更大的值仍按默认执行。实测 28 人十年 100,835 条 / 9.13 MB（约 90 字节/条），100 万条约 90 MB、约 100 年；1000 人 1,000 tick 为 801 条（约 126 字节/条）。它不改变写入格式与 `FORMAT_VERSION`，也不截断任何历史——30 多个折叠读取者（`culture`/`law`/`life`/`underworld`/`exploration`/`industry`/`military`/`politics`/`stage`/`seir`/`aging` 等）都依赖 `folded_events()` 的全历史，截断会让同一世界的 one-shot 与分块跑法得到不同人口。分层归档与折叠账本物化登记在 `docs/09` OPEN-47。
+
 `worldctl::census`（走 `advance_once`）在 JOB-0058 之前完全拿不到这套预算，日志按 tick 线性增长；JOB-0058 给了它按游戏日的同样预算，JOB-0073 又给了它同一套归档。所以人口基线**受这两个策略影响的部分只有哈希**：六臂的 `alive`/`births`/`deaths` 在 JOB-0058、JOB-0073 两次重钉里**逐字段未变**，只有 `state_hash` 因为 `Narrative` 多了两个字段而变。这是实测，不是推断。
 
 **agent 场（`agentfield`，CAP-058）是一个模块，不是一个系统**：
@@ -560,7 +592,7 @@ pub struct SystemContext<'a> {
 **注意状态门与注册表门不同步的后果**：任何「把 18、19 加进 census」的改动都会一次性改变三份已绑定提交的人口证据（691/18/327、706/18/312、759/18/259），必须先立项重定基线，不得顺手改。
 
 
-**系统 id 与通道 id 是两个编号空间。** 注册系统（进 `SystemRegistry` 的那些）用 `1..=999`；不进注册表、只作为"作者身份"存在的通道用 `>= 1000`——目前只有两个：`SYSTEM_PROPOSAL_INTAKE = 1000`（提案落地，`world-sim`）与 `SYSTEM_WORLD_AI = 1001`（AI 侧 RNG 派生，`world-ai`）。这条约定是有代价换来的：`SYSTEM_PROPOSAL_INTAKE` 最初是 `7`，而 `agriculture_system` 也选了 `7`，两个不同作者共用一个 `(system_id, entity, tick, purpose)` 命名空间，一旦哪个真去抽随机数就会串流。编号检查由 `tests/registry_validation.rs` 的 `the_shipped_registry_pins_its_exact_conflict_set` 与两个 crate 各自的断言分担。
+**系统 id 与通道 id 是两个编号空间。** 注册系统（进 `SystemRegistry` 的那些）用 `1..=999`；不进注册表、只作为"作者身份"存在的通道用 `>= 1000`——目前有三个：`SYSTEM_PROPOSAL_INTAKE = 1000`（提案落地，`world-sim`）、`SYSTEM_WORLD_AI = 1001`（AI 侧 RNG 派生，`world-ai`）与 `SYSTEM_PLAYER_COMMAND = 1002`（玩家命令落地，`world-sim`，R31）。这条约定是有代价换来的：`SYSTEM_PROPOSAL_INTAKE` 最初是 `7`，而 `agriculture_system` 也选了 `7`，两个不同作者共用一个 `(system_id, entity, tick, purpose)` 命名空间，一旦哪个真去抽随机数就会串流。编号检查由 `tests/registry_validation.rs` 的 `the_shipped_registry_pins_its_exact_conflict_set` 与两个 crate 各自的断言分担。
 
 `marks`: 上下两段之间不要插空行以外的内容。
 `reads`/`writes` 是**按 `run()` 实际访问的段**声明的，不是按"这个系统主题上属于哪一段"。`calendar_system` 与 `narrative_system` 的读列表比直觉宽，因为两者都要挑一个具体主体挂事件——早期版本把它们写成只读一段，等于在声明里撒谎。同 stage 的 `calendar_system`(1) 与 `narrative_system`(6) 在 `Narrative` 上有 `WriteWrite` 冲突，两者 `parallel_safe: false`，故串行且被 `parallel_conflicts()` 记录。

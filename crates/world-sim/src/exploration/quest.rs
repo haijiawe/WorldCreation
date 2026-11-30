@@ -1,25 +1,25 @@
-//! The quest board: missions posted, aimed at a being, and closed (CAP-069).
+//! 任务板：发布、指派给某个 being、并结单的任务（CAP-069）。
 //!
-//! The old `QuestMissionEngine` kept a `quests: QuestRecord[]` with a generated string id, a title
-//! drawn from one of three literal pools, a free-form `reward`, a free-form `difficulty` and a
-//! `"open" | "completed"` status. Here a quest is two facts — it was posted, and it was closed —
-//! and the fold answers the questions the old array answered.
+//! 旧 `QuestMissionEngine` 维护一个 `quests: QuestRecord[]`，含生成的字符串 id、从三个
+//! 字面池之一取出的标题、自由形式的 `reward`、自由形式的 `difficulty`，以及
+//! `"open" | "completed"` 状态。这里一个任务就是两条事实——已发布、已结单——
+//! 而 fold 回答了旧数组回答的那组问题。
 //!
-//! # What is deliberately missing
+//! # 刻意缺失的部分
 //!
-//! **Titles.** The old engine picked from `GENERIC_QUEST_TITLES`, `ALLIANCE_QUEST_TITLES` and
-//! `DESTINY_QUEST_TITLES`, all Chinese string literals. Prose belongs to the narrative bypass
-//! (D-NARR-1) and a second naming scheme inside a fold layer would put unversioned text into the
-//! event log. A quest carries a [`QuestKind`] instead, which is what a fold can validate.
+//! **标题。** 旧引擎从 `GENERIC_QUEST_TITLES`、`ALLIANCE_QUEST_TITLES` 与
+//! `DESTINY_QUEST_TITLES` 中挑，都是中文字符串字面量。散文属于叙事旁路
+//! （D-NARR-1），而 fold 层里的第二套命名方案会把未版本化的文本塞进
+//! 事件日志。任务改而携带 [`QuestKind`]，那才是 fold 能校验的东西。
 //!
-//! **The poster's choice of target.** The old engine filtered candidates by life-sim state that
-//! this crate does not model; here a quest either has a target being or does not, and the system
-//! decides whether to aim one.
+//! **发布者对目标的挑选。** 旧引擎按生命模拟状态筛选候选者，而那份状态
+//! 本 crate 并不建模；这里任务要么有目标 being，要么没有，由系统
+//! 决定是否要指派一个。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no `HashMap`. A quest's identifier is a fold of its posting day, its poster
-//! and its kind, so the same world replayed twice reaches the same quest.
+//! 无时钟、无浮点、无 `HashMap`。任务的标识符是其发布日、发布者
+//! 与类型的 fold，因此同一个世界重放两次会得到同一个任务。
 
 use std::collections::BTreeMap;
 
@@ -27,66 +27,66 @@ use world_domain::{EntityId, EntityKind, EventEnvelope, KindId, Tick};
 
 use crate::state::WorldState;
 
-/// Fact kind: a mission was posted.
+/// 事实类型：一个任务被发布。
 pub const EVENT_KIND_POSTED: &str = "exploration.quest_posted";
-/// Fact kind: a mission was closed.
+/// 事实类型：一个任务被结单。
 pub const EVENT_KIND_CLOSED: &str = "exploration.quest_closed";
 
-/// Payload length of a posting: id(8) + poster(16) + target(16) + reward(4) + kind(1) + day(4).
+/// 发布事实的 payload 长度：id(8) + poster(16) + target(16) + reward(4) + kind(1) + day(4)。
 pub const QUEST_LEN: usize = 8 + 16 + 16 + 4 + 1 + 4;
-/// Payload length of a closing: id(8) + closer(16) + outcome(1) + day(4).
+/// 结单事实的 payload 长度：id(8) + closer(16) + outcome(1) + day(4)。
 pub const CLOSE_LEN: usize = 8 + 16 + 1 + 4;
 
-/// Alias kept for symmetry with the other fact modules.
+/// 为与其他事实模块对称而保留的别名。
 pub const MAX_QUEST_PAYLOAD_LEN: usize = QUEST_LEN;
-/// Alias kept for symmetry with the other fact modules.
+/// 为与其他事实模块对称而保留的别名。
 pub const MAX_QUEST_CLOSE_PAYLOAD_LEN: usize = CLOSE_LEN;
 
-/// The fact kind of a posting.
+/// 发布事实的事实类型。
 ///
 /// # Errors
 ///
-/// Returns a [`world_domain::DomainError`] when the kind string is not a valid
+/// 当类型字符串不是合法的 [`world_domain::KindId`] 时，返回 [`world_domain::DomainError`]。
 /// [`world_domain::KindId`].
 pub fn posted_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_POSTED)
 }
 
-/// The fact kind of a closing.
+/// 结单事实的事实类型。
 ///
 /// # Errors
 ///
-/// See [`posted_kind`].
+/// 见 [`posted_kind`]。
 pub fn closed_kind() -> Result<KindId, world_domain::DomainError> {
     KindId::new(EVENT_KIND_CLOSED)
 }
 
-/// Which pool the old engine would have drawn the title from.
+/// 旧引擎会从哪个池取标题。
 ///
-/// This is the only thing that survives of the three title pools: the *kind* of mission, not the
-/// words. `Generic` is the everyday board, `Alliance` is posted after two factions agree, and
-/// `Destiny` is the once-in-a-world errand.
+/// 这是三个标题池中唯一留存的东西：任务的*类型*，而不是
+/// 措辞。`Generic` 是日常板，`Alliance` 在两大派系达成一致后发布，
+/// `Destiny` 则是一个世界只有一次的差事。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum QuestKind {
-    /// The everyday board: put down bandits, gather herbs, escort a caravan.
+    /// 日常板：剿灭强盗、采集草药、护送商队。
     Generic = 0,
-    /// A joint errand between two factions.
+    /// 两个派系之间的联合差事。
     Alliance = 1,
-    /// A once-in-a-world errand.
+    /// 一个世界只有一次的差事。
     Destiny = 2,
 }
 
 impl QuestKind {
-    /// Every kind.
+    /// 所有类型。
     pub const ALL: [Self; 3] = [Self::Generic, Self::Alliance, Self::Destiny];
 
-    /// The wire code, `0..=2`.
+    /// wire code 取值范围为 `0..=2`。
     #[must_use]
     pub const fn code(self) -> u8 {
         self as u8
     }
 
-    /// Decode a wire code, or `None` outside `0..=2`.
+    /// 解码一个 wire code，超出 `0..=2` 则返回 `None`。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -97,7 +97,7 @@ impl QuestKind {
         }
     }
 
-    /// The stable English name.
+    /// 稳定的英文名。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -107,7 +107,7 @@ impl QuestKind {
         }
     }
 
-    /// The reward a mission of this kind pays, in grams of grain.
+    /// 该类型任务支付的报酬，以克谷物计。
     #[must_use]
     pub const fn reward(self) -> u32 {
         match self {
@@ -117,7 +117,7 @@ impl QuestKind {
         }
     }
 
-    /// The chance (basis points) that an aimed mission is closed by the target's breakthrough.
+    /// 被指派的任务因目标取得突破而结单的几率（以 basis points 计）。
     #[must_use]
     pub const fn close_bp(self) -> i32 {
         match self {
@@ -128,28 +128,28 @@ impl QuestKind {
     }
 }
 
-/// How a mission ended.
+/// 任务如何结束。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum QuestOutcome {
-    /// Somebody finished it.
+    /// 有人完成了它。
     Completed = 0,
-    /// Nobody finished it and the board gave up.
+    /// 无人完成，任务板放弃。
     Abandoned = 1,
-    /// The target died before the mission could be finished.
+    /// 任务尚未完成，目标已死亡。
     Mourned = 2,
 }
 
 impl QuestOutcome {
-    /// Every outcome.
+    /// 所有结果。
     pub const ALL: [Self; 3] = [Self::Completed, Self::Abandoned, Self::Mourned];
 
-    /// The wire code, `0..=2`.
+    /// wire code 取值范围为 `0..=2`。
     #[must_use]
     pub const fn code(self) -> u8 {
         self as u8
     }
 
-    /// Decode a wire code, or `None` outside `0..=2`.
+    /// 解码一个 wire code，超出 `0..=2` 则返回 `None`。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -160,7 +160,7 @@ impl QuestOutcome {
         }
     }
 
-    /// The stable English name.
+    /// 稳定的英文名。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -170,32 +170,32 @@ impl QuestOutcome {
         }
     }
 
-    /// Whether the mission paid out.
+    /// 该任务是否付出报酬。
     #[must_use]
     pub const fn pays(self) -> bool {
         matches!(self, Self::Completed)
     }
 }
 
-/// A mission posted by `poster` on `day`, optionally aimed at `target`.
+/// 由 `poster` 在 `day` 发布、可选指定 `target` 的任务。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Quest {
-    /// The stable identifier ([`crate::exploration::artifact_id`] of the day, poster and kind).
+    /// 稳定标识符（对日期、发布者与类型调用 [`crate::exploration::artifact_id`]）。
     pub quest_id: u64,
-    /// The being that posted it.
+    /// 发布它的 being。
     pub poster: EntityId,
-    /// The being it is aimed at, if any.
+    /// 它所指的 being，如果有的话。
     pub target: Option<EntityId>,
-    /// What it pays, in grams of grain.
+    /// 它支付什么，以克谷物计。
     pub reward: u32,
-    /// Which pool the old engine would have named it from.
+    /// 旧引擎会从哪个池为它命名。
     pub kind: QuestKind,
-    /// The local day it was posted.
+    /// 它被发布时的本地日期。
     pub day: u32,
 }
 
 impl Quest {
-    /// Encode this fact as payload bytes. A missing target is written as sixteen zero bytes.
+    /// 把该事实编码为 payload 字节。缺失的 target 会写成十六个零字节。
     #[must_use]
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(QUEST_LEN);
@@ -213,7 +213,7 @@ impl Quest {
         payload
     }
 
-    /// Decode a posting fact, or `None` when the kind, length or a value is wrong.
+    /// 解码一条发布事实，当类型、长度或某个值不对时返回 `None`。
     #[must_use]
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_POSTED {
@@ -247,28 +247,28 @@ impl Quest {
         })
     }
 
-    /// Whether this mission is aimed at `being`.
+    /// 该任务是否指派给 `being`。
     #[must_use]
     pub fn aims_at(&self, being: EntityId) -> bool {
         self.target == Some(being)
     }
 }
 
-/// A mission closed by `closer` on `day`, with `outcome`.
+/// 由 `closer` 在 `day` 结单、结果为 `outcome` 的任务。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct QuestClose {
-    /// The mission that was closed.
+    /// 被结单的那个任务。
     pub quest_id: u64,
-    /// The being that closed it.
+    /// 结单的那个 being。
     pub closer: EntityId,
-    /// How it ended.
+    /// 它如何结束。
     pub outcome: QuestOutcome,
-    /// The local day it was closed.
+    /// 它被结单时的本地日期。
     pub day: u32,
 }
 
 impl QuestClose {
-    /// Encode this fact as payload bytes.
+    /// 把该事实编码为 payload 字节。
     #[must_use]
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(CLOSE_LEN);
@@ -279,7 +279,7 @@ impl QuestClose {
         payload
     }
 
-    /// Decode a closing fact, or `None` when the kind, length or a value is wrong.
+    /// 解码一条结单事实，当类型、长度或某个值不对时返回 `None`。
     #[must_use]
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_CLOSED {
@@ -302,7 +302,7 @@ impl QuestClose {
     }
 }
 
-/// Every mission a world has posted, and how each one ended.
+/// 一个世界发布过的所有任务，以及每一个如何结束。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct QuestLedger {
     quests: BTreeMap<u64, Quest>,
@@ -310,20 +310,20 @@ pub struct QuestLedger {
 }
 
 impl QuestLedger {
-    /// Fold the ledger from a committed log.
+    /// 从已提交日志折叠出账本。
     ///
-    /// Both fact kinds are permanent, so the fold reads the whole log. A mission posted beyond the
-    /// [`crate::exploration::MAX_QUESTS`] ceiling was never written by this crate, so a log that
-    /// holds more is merged as-is rather than silently truncated — the ceiling is enforced at the
-    /// write side.
+    /// 两种事实都是持久的，因此 fold 读取整份日志。超出
+    /// [`crate::exploration::MAX_QUESTS`] 上限的任务从未由本 crate 写入，因此保存更多
+    /// 条目的日志会按原样合并而不是被悄悄截断——上限在
+    /// 写入侧强制。
     #[must_use]
     pub fn fold(state: &WorldState) -> Self {
-        Self::from_events(&state.narrative.events)
+        Self::from_events(state.narrative.folded_events())
     }
 
-    /// Fold the ledger from an explicit event slice.
+    /// 从显式事件切片折叠出账本。
     #[must_use]
-    pub fn from_events(events: &[EventEnvelope]) -> Self {
+    pub fn from_events<'a>(events: impl IntoIterator<Item = &'a EventEnvelope>) -> Self {
         let mut ledger = Self::default();
         for event in events {
             if let Some(quest) = Quest::from_event(event) {
@@ -338,7 +338,7 @@ impl QuestLedger {
         ledger
     }
 
-    /// Post a mission. Returns `false` when the world is already at its ceiling.
+    /// 发布一个任务。当世界已达上限时返回 `false`。
     pub fn post(&mut self, quest: Quest) -> bool {
         if self.quests.len() >= crate::exploration::MAX_QUESTS
             && !self.quests.contains_key(&quest.quest_id)
@@ -349,7 +349,7 @@ impl QuestLedger {
         true
     }
 
-    /// Close a mission. Returns `false` when the mission was never posted, or was already closed.
+    /// 结单一个任务。当该任务从未发布、或已结单时返回 `false`。
     pub fn close(&mut self, close: QuestClose) -> bool {
         if !self.quests.contains_key(&close.quest_id) {
             return false;
@@ -361,43 +361,43 @@ impl QuestLedger {
         true
     }
 
-    /// Every mission, in identifier order.
+    /// 所有任务，按标识符顺序。
     #[must_use]
     pub fn quests(&self) -> Vec<Quest> {
         self.quests.values().copied().collect()
     }
 
-    /// How many missions were posted.
+    /// 发布了多少任务。
     #[must_use]
     pub fn count(&self) -> usize {
         self.quests.len()
     }
 
-    /// Whether the board is full.
+    /// 任务板是否已满。
     #[must_use]
     pub fn is_full(&self) -> bool {
         self.quests.len() >= crate::exploration::MAX_QUESTS
     }
 
-    /// The mission with that identifier, if it was posted.
+    /// 该标识符对应的任务，如果它被发布过。
     #[must_use]
     pub fn quest(&self, quest_id: u64) -> Option<Quest> {
         self.quests.get(&quest_id).copied()
     }
 
-    /// How a mission ended, or `None` while it is still open.
+    /// 任务如何结束，仍在进行中时为 `None`。
     #[must_use]
     pub fn close_of(&self, quest_id: u64) -> Option<QuestClose> {
         self.closes.get(&quest_id).copied()
     }
 
-    /// Whether a mission is still open.
+    /// 任务是否仍在进行。
     #[must_use]
     pub fn is_open(&self, quest_id: u64) -> bool {
         self.quests.contains_key(&quest_id) && !self.closes.contains_key(&quest_id)
     }
 
-    /// The missions still open, in identifier order.
+    /// 仍进行中的任务，按标识符顺序。
     #[must_use]
     pub fn open(&self) -> Vec<Quest> {
         self.quests
@@ -407,7 +407,7 @@ impl QuestLedger {
             .collect()
     }
 
-    /// The missions aimed at one being that are still open.
+    /// 指派给某个 being 且仍在进行中的任务。
     #[must_use]
     pub fn aimed_at(&self, being: EntityId) -> Vec<Quest> {
         self.open()
@@ -416,7 +416,7 @@ impl QuestLedger {
             .collect()
     }
 
-    /// The missions one being posted, in identifier order.
+    /// 某个 being 发布的任务，按标识符顺序。
     #[must_use]
     pub fn posted_by(&self, being: EntityId) -> Vec<Quest> {
         self.quests
@@ -426,7 +426,7 @@ impl QuestLedger {
             .collect()
     }
 
-    /// The missions one being closed, in identifier order.
+    /// 某个 being 结单的任务，按标识符顺序。
     #[must_use]
     pub fn closed_by(&self, being: EntityId) -> Vec<QuestClose> {
         self.closes
@@ -436,10 +436,10 @@ impl QuestLedger {
             .collect()
     }
 
-    /// What one being has earned from missions, in grams of grain.
+    /// 某个 being 从任务中赚得多少，以克谷物计。
     ///
-    /// Only a `Completed` close pays, and it pays the posted reward — so the number is a fold over
-    /// two facts rather than a counter the old engine mutated.
+    /// 只有 `Completed` 结单才付款，且按发布时的报酬付——因此这个数字是两条事实
+    /// 上的 fold，而不是旧引擎会改动的计数器。
     #[must_use]
     pub fn earned_by(&self, being: EntityId) -> u32 {
         self.closes
@@ -449,7 +449,7 @@ impl QuestLedger {
             .fold(0u32, |total, quest| total.saturating_add(quest.reward))
     }
 
-    /// How many missions of each kind were posted, as `(kind, count)` pairs in kind order.
+    /// 每种类型各发布多少任务，以 `(kind, count)` 对按类型顺序给出。
     #[must_use]
     pub fn by_kind(&self) -> Vec<(QuestKind, usize)> {
         QuestKind::ALL
@@ -466,7 +466,7 @@ impl QuestLedger {
             .collect()
     }
 
-    /// How many missions were posted in a given local year, given a year length in days.
+    /// 给定一年的天数，某一本地年度内发布了多少任务。
     #[must_use]
     pub fn posted_in_year(&self, year: u32, days_per_year: u32) -> usize {
         self.quests
@@ -476,7 +476,7 @@ impl QuestLedger {
     }
 }
 
-/// The tick a fact was committed at, for callers that need to bucket by day.
+/// 某条事实被提交时的 tick，供需要按日分桶的调用方使用。
 #[must_use]
 pub fn day_of(state: &WorldState, now: Tick) -> u32 {
     crate::culture::day_of(state, now)

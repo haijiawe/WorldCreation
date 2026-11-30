@@ -1,15 +1,15 @@
 //! CAP-014: seed derivation across three levels (universe → star → planet).
 //!
-//! The properties that matter here are the ones the old `seeds.ts` was written to
+//! 这里要紧的性质，正是当年写旧 `seeds.ts` 想要
 //! defend (see its header, `D:\NPC\packages\fate-core\src\world\universe\seeds.ts:5-22`):
 //!
 //! * never `parent + index` — that aliases streams between far-apart indices;
 //! * derivation must not depend on generation order or process state, so a
-//!   half-explored galaxy can be resumed and generated in parallel;
+//!   半探索的星系可以续跑并并行生成；
 //! * growing the requested `count` must not move the seeds already handed out.
 //!
 //! Every level is a pure function of `(parent, index)`, which gives all three
-//! properties for free — the tests below pin that rather than trust it.
+//! 性质——下面的测试钉住它们，而不是信任它。
 
 mod common;
 
@@ -24,7 +24,7 @@ fn world(raw: u64) -> WorldSeed {
 fn universe_seeds_are_pinned_for_the_root_world_seed_one() {
     // Derived from `RngKey::from_parts(world_seed, SYSTEM_WORLD_SEEDS, seed_entity(0, i), 0,
     // Purpose::Fate, 0).u64()`. Pinned so a change to the derivation is a visible failure,
-    // not a silent world-wide reshuffle.
+    // 而不是一次静默的全局重洗。
     let root = world(1);
     let expected = [
         15_815_476_449_933_230_765,
@@ -75,7 +75,7 @@ fn star_and_planet_seeds_are_pinned_and_chained() {
         );
     }
 
-    // Shortcut forms agree with the explicit chain.
+    // 快捷形式与显式链一致。
     assert_eq!(
         seeds::derive_planet_seed_at(universe, 0, 0),
         star_planet_0()
@@ -93,7 +93,7 @@ fn star_and_planet_seeds_are_pinned_and_chained() {
 #[test]
 fn growing_the_count_keeps_the_prefix() {
     // The property CAP-014 calls "count 变化时前缀不变": asking for fewer seeds must not
-    // give different seeds.
+    // 给出不同的种子。
     let root = world(7);
 
     let five = seeds::derive_universe_seeds(root, 5);
@@ -107,7 +107,7 @@ fn growing_the_count_keeps_the_prefix() {
     assert_eq!(one.len(), 1);
     assert_eq!(one[0], fifty[0]);
 
-    // Same for the lower levels, which take a different parent.
+    // 更低层级同理，它们取的是另一个父级。
     let universe = seeds::derive_universe_seed(root, 0);
     let stars_three = seeds::derive_star_seeds(universe, 3);
     let stars_nine = seeds::derive_star_seeds(universe, 9);
@@ -118,7 +118,7 @@ fn growing_the_count_keeps_the_prefix() {
     let planets_twelve = seeds::derive_planet_seeds(star, 12);
     assert_eq!(planets_four.as_slice(), &planets_twelve[..4]);
 
-    // And the batch is exactly the per-index function applied element-wise.
+    // 而批量恰好是按元素施加的按索引函数。
     for (index, seed) in planets_twelve.iter().enumerate() {
         assert_eq!(*seed, seeds::derive_planet_seed(star, index as u64));
     }
@@ -126,8 +126,8 @@ fn growing_the_count_keeps_the_prefix() {
 
 #[test]
 fn derivation_is_order_independent() {
-    // Computing backwards, forwards, or from the middle must agree: nothing carries
-    // state between derivations.
+    // 倒着算、顺着算或从中间算都必须一致：推导之间
+    // 不携带任何状态。
     let root = world(99);
     let forward = seeds::derive_universe_seeds(root, 64);
     let mut backward = vec![WorldSeed::new(u64::MAX).expect("non-zero"); 64];
@@ -136,7 +136,7 @@ fn derivation_is_order_independent() {
     }
     assert_eq!(forward, backward);
 
-    // Interleaving two parents does not contaminate either sequence.
+    // 交错两个父级不会污染任一序列。
     let other = world(100);
     let mut interleaved = Vec::with_capacity(8);
     for index in 0..4u64 {
@@ -154,7 +154,7 @@ fn derivation_is_order_independent() {
 
 #[test]
 fn a_thousand_children_are_distinct_and_never_zero() {
-    // Collisions here would silently share a whole generation stream.
+    // 这里若碰撞，会静默共享整条 generation 流。
     let root = world(1);
     let children = seeds::derive_universe_seeds(root, 1_000);
     assert_eq!(children.len(), 1_000);
@@ -166,7 +166,7 @@ fn a_thousand_children_are_distinct_and_never_zero() {
     }
     assert_eq!(seen.len(), 1_000);
 
-    // Also across the lower levels: 100 stars × 100 planets must not collide.
+    // 在更低层级也一样：100 颗恒星 × 100 颗行星不得碰撞。
     let universe = seeds::derive_universe_seed(root, 0);
     let mut planets = std::collections::BTreeSet::new();
     for star_index in 0..100u64 {
@@ -190,13 +190,13 @@ fn different_parents_give_different_children() {
     let b = children_of(2);
     assert_ne!(a, b);
 
-    // Not just the first element differing: the sets are disjoint.
+    // 不只是第一个元素不同：两个集合是不相交的。
     let a_set: std::collections::BTreeSet<u64> = a.iter().map(|seed| seed.get()).collect();
     for seed in &b {
         assert!(!a_set.contains(&seed.get()), "shared child {seed}");
     }
 
-    // Adjacent parents are the interesting case for naive `parent + index` schemes.
+    // 相邻父级是朴素 `parent + index` 方案的有趣情形。
     for raw in 1..16u64 {
         let left = seeds::derive_universe_seed(world(raw), 0);
         let right = seeds::derive_universe_seed(world(raw + 1), 0);
@@ -206,7 +206,7 @@ fn different_parents_give_different_children() {
 
 #[test]
 fn a_child_never_equals_its_parent() {
-    // A fixed point would mean level N and level N+1 share a stream.
+    // 不动点会意味着第 N 层与第 N+1 层共享一条流。
     let root = world(1);
     for index in 0..64u64 {
         let universe = seeds::derive_universe_seed(root, index);
@@ -222,7 +222,7 @@ fn a_child_never_equals_its_parent() {
 fn seed_entity_is_tagged_and_cannot_collide_with_a_real_entity_id() {
     // The old code salted with `g:`/`s:`/`p:` strings. We tag the high byte of the
     // 128-bit entity slot instead: real `EntityKind` codes are 0..=10, so 0xFF can never
-    // alias one.
+    // 别名成其中之一。
     let universe = seeds::seed_entity(0, 0);
     let planet = seeds::seed_entity(2, 7);
     assert_eq!(
@@ -242,7 +242,7 @@ fn seed_entity_is_tagged_and_cannot_collide_with_a_real_entity_id() {
                 "level {level} is recoverable"
             );
             assert_eq!(raw & ((1u128 << 64) - 1), u128::from(index));
-            // No real entity id has a kind code above 10.
+            // 没有真实实体 id 的种类代码高于 10。
             assert!(raw >> TAG_SHIFT > 10);
         }
     }
@@ -261,7 +261,7 @@ fn seed_entity_is_tagged_and_cannot_collide_with_a_real_entity_id() {
 
 #[test]
 fn every_level_is_stable_across_repeated_calls() {
-    // Nothing memoises, nothing reads the clock: calling twice gives the same answer.
+    // 没有记忆化，没有读时钟：调用两次给出同一答案。
     let root = world(2024);
     for index in 0..16u64 {
         assert_eq!(
@@ -274,7 +274,7 @@ fn every_level_is_stable_across_repeated_calls() {
         seeds::derive_planet_seed_at(universe, 2, 5),
         seeds::derive_planet_seed(seeds::derive_star_seed(universe, 2), 5)
     );
-    // The root seed itself is never handed out as a child of level 0.
+    // 根种子本身绝不会作为第 0 层的子级被发放出去。
     assert!(
         (0..256u64).all(|index| seeds::derive_universe_seed(root, index) != root),
         "a derived seed must not echo the root"

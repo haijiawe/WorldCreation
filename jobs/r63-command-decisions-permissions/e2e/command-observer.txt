@@ -1,0 +1,1 @@
+worldctl: could not submit the player command: PERMISSION_DENIED [worldctl.command]: role observer is not allowed to submit a player command; start the process with WORLD_ACCESS_ROLE=operator

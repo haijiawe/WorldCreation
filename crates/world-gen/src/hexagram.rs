@@ -458,7 +458,7 @@ pub fn hexagram_index_of(upper: u8, lower: u8) -> Option<u8> {
 /// 动爻非空时，之卦按模块文档的「主从 + 插值」规则参与推导；六爻全静时
 /// 结果与本卦单卦推导**逐位相同**。
 ///
-/// # Errors
+/// # 错误
 ///
 /// * [`ConfigError::ZeroSeed`] —— `seed == 0`（`WorldSeed` 不接受 0）。
 /// * [`ConfigError::OutOfRange`] —— `primary_index` 不在 `1..=64`。

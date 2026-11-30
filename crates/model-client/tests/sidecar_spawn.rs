@@ -1,22 +1,20 @@
-//! Real `llama-server` child processes: spawn, argv fidelity, health timeout, stop.
+//! 真实的 `llama-server` 子进程：启动、argv 保真、健康检查超时、停止。
 //!
-//! Everything here starts an actual operating-system process. The one test that
-//! needs the real `llama-server` binary is `#[ignore]`d rather than skipped: a
-//! normal run does not count it, and running it explicitly without the
-//! environment variables exits with a failure (contract §4.8 forbids reporting a
-//! skipped check as a result).
+//! 这里的一切都会启动一个真正的操作系统进程。唯一需要真实 `llama-server`
+//! 二进制的那条测试用 `#[ignore]` 标记而不是跳过：常规运行不会计入它，而在
+//! 未设置环境变量时显式运行它会以失败退出（契约 §4.8 禁止把跳过的检查当作
+//! 结果上报）。
 //!
-//! The other stand-ins exist because `llama.cpp`'s argument parser is not the
-//! thing under test — the *child process plumbing* is:
+//! 其余替身的作用在于：被测对象并非 `llama.cpp` 的参数解析器，而是
+//! *子进程管道*：
 //!
-//! * a recorder compiled on the fly with `rustc` proves that a model path with a
-//!   space arrives as exactly one argument (no shell, no re-splitting);
-//! * `pwsh` is the briefed stand-in for "a server that never answers `/health`";
-//!   it refuses llama.cpp's flags and dies, which exercises the early-exit arm;
-//! * a renamed `cmd.exe` that ignores those flags, writes a marker to stderr and
-//!   then sleeps exercises the genuine polling timeout, where the child stays
-//!   alive and silent on the network, so the timeout diagnostic can be checked
-//!   for the child's own words.
+//! * 用 `rustc` 即时编译的录制器证明：带空格的模型路径会作为恰好一个参数
+//!   到达（没有 shell，不会被重新拆分）；
+//! * `pwsh` 是"永远不应答 `/health` 的服务器"的指定替身；它会拒绝 llama.cpp
+//!   的开关并退出，从而覆盖提前退出分支；
+//! * 一个改名后忽略这些开关的 `cmd.exe` 会向 stderr 写入标记后进入睡眠，
+//!   用以覆盖真正的轮询超时场景：子进程保持存活且对网络保持沉默，因此可以
+//!   通过子进程自己的话来检查超时诊断。
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -31,11 +29,11 @@ use model_client::sidecar::{
     ENV_MODEL_PATH, ENV_SERVER_PATH, SidecarConfig, SidecarError, SidecarHandle,
 };
 
-/// Written by the `cmd.exe` stand-in to its stderr, so a timeout can be checked
-/// for quoting the child's own last words instead of a generic sentence.
+/// 由 `cmd.exe` 替身写入其 stderr，这样就能检查超时是否引用了子进程自己的
+/// 最后几句话，而不是一句笼统的套话。
 const STDERR_MARKER: &str = "SIDECAR-STDERR-MARKER";
 
-/// A unique directory under the system temp dir, removed when the test ends.
+/// 系统临时目录下的一个唯一目录，测试结束时删除。
 struct Scratch {
     path: PathBuf,
 }
@@ -60,10 +58,9 @@ impl Scratch {
 
 impl Drop for Scratch {
     fn drop(&mut self) {
-        // A child that was just killed can keep its working directory locked for
-        // a moment, and the sleeper tests use the scratch directory as exactly
-        // that directory. Retry briefly so a test run does not litter the temp
-        // directory with directories it cannot delete; never panic from a drop.
+        // 刚被终止的子进程可能短暂占用其工作目录，而几个 sleeper 测试正好把
+        // 这个 scratch 目录当作工作目录。这里短暂重试，避免一次测试运行在临时
+        // 目录里留下删不掉的目录；绝不在 drop 中 panic。
         for _ in 0..5 {
             if std::fs::remove_dir_all(&self.path).is_ok() {
                 return;
@@ -73,7 +70,7 @@ impl Drop for Scratch {
     }
 }
 
-/// Finds an executable on `PATH`, so tests can name a program rather than hardcode a drive.
+/// 在 `PATH` 上查找可执行文件，这样测试可以按程序名指定，而不必硬编码盘符。
 fn find_on_path(exe: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     std::env::split_paths(&path)
@@ -81,11 +78,10 @@ fn find_on_path(exe: &str) -> Option<PathBuf> {
         .find(|candidate| candidate.is_file())
 }
 
-/// Waits until `path` can be read and contains `needle`.
+/// 等待直到 `path` 可读取且包含 `needle`。
 ///
-/// Used to make "the child wrote something to stderr" deterministic: the wait
-/// has a generous ceiling and only proves liveness, so no assertion downstream
-/// depends on how quickly a process starts on a loaded machine.
+/// 用于让"子进程向 stderr 写入了内容"变得确定：这个等待有一个宽松的上限，
+/// 只证明进程仍然存活，因此下游断言不依赖进程在繁忙机器上的启动速度。
 fn wait_until_log_contains(path: &Path, needle: &str) {
     let deadline = Instant::now() + Duration::from_secs(60);
     loop {
@@ -103,12 +99,11 @@ fn wait_until_log_contains(path: &Path, needle: &str) {
     }
 }
 
-/// A port nothing is listening on right now.
+/// 当前没有进程监听的端口。
 ///
-/// Binding port 0 and asking the operating system which port it handed out is
-/// the only honest way to pick a free port; there is an unavoidable race between
-/// closing the listener and the server binding it, so the caller retries nothing
-/// and the test would simply fail loudly if that race were ever lost.
+/// 绑定端口 0 再向操作系统询问它分配了哪个端口，是挑选空闲端口的唯一可靠方式；
+/// 关闭监听器与服务器绑定该端口之间不可避免地存在竞态，所以调用方不做重试，
+/// 一旦竞态真的发生，测试就直接明确失败。
 fn unused_loopback_port() -> u16 {
     let listener =
         std::net::TcpListener::bind(("127.0.0.1", 0)).expect("bind an ephemeral loopback port");
@@ -120,12 +115,12 @@ fn unused_loopback_port() -> u16 {
     port
 }
 
-/// A small program that writes its own argument vector to the file named by its
-/// last argument, atomically, then stays alive so spawn and stop are observable.
+/// 一个小程序：把自己的参数向量原子地写入其最后一个参数所指的文件，然后保持
+/// 存活，以便观察 spawn 和 stop。
 ///
-/// It is compiled at test time with `rustc` instead of being added to the crate:
-/// the workspace builds `-D warnings` with clippy, and a helper binary whose only
-/// job is to echo argv does not belong in a model client's public surface.
+/// 它在测试时用 `rustc` 编译，而不是加进 crate：工作区使用 clippy 以
+/// `-D warnings` 构建，而一个只负责回显 argv 的辅助二进制不该出现在模型客户端的
+/// 公开面上。
 const RECORDER_SOURCE: &str = r#"
 use std::io::Write;
 
@@ -147,7 +142,7 @@ fn main() {
 }
 "#;
 
-/// Compiles [`RECORDER_SOURCE`] inside `directory` and returns the executable path.
+/// 在 `directory` 内编译 [`RECORDER_SOURCE`] 并返回可执行文件路径。
 fn build_recorder(directory: &Path) -> PathBuf {
     std::fs::create_dir_all(directory).expect("create the recorder directory");
     let source = directory.join("arg_recorder.rs");
@@ -168,10 +163,10 @@ fn build_recorder(directory: &Path) -> PathBuf {
     exe
 }
 
-/// Waits until the recorder published its argument file, then returns one argument per line.
+/// 等待录制器发布其参数文件，然后按每行一个参数返回。
 ///
-/// The recorder publishes with a rename, so a present file is always complete;
-/// there is no partially-written state to parse.
+/// 录制器通过重命名来发布，因此文件一旦存在就是完整的；不存在需要解析的
+/// 半写状态。
 fn wait_for_arguments(path: &Path, timeout: Duration) -> Vec<String> {
     let started = Instant::now();
     loop {
@@ -193,11 +188,10 @@ fn wait_for_arguments(path: &Path, timeout: Duration) -> Vec<String> {
     }
 }
 
-/// Whether the operating system still has a process with this id.
+/// 操作系统是否仍持有该 id 对应的进程。
 ///
-/// Windows-only, and only used to prove that `Drop` really reaped the child: the
-/// standard library has no portable way to ask, and spawning `tasklist` is
-/// cheaper than adding a dependency for one assertion.
+/// 仅限 Windows，只用于证明 `Drop` 确实回收了子进程：标准库没有可移植的查询
+/// 方式，而启动 `tasklist` 比为一个断言引入依赖更便宜。
 #[cfg(windows)]
 fn process_is_alive(pid: u32) -> bool {
     let output = Command::new("tasklist")
@@ -210,8 +204,8 @@ fn process_is_alive(pid: u32) -> bool {
 #[test]
 fn spawn_passes_a_model_path_with_a_space_as_one_argument() {
     let scratch = Scratch::new("spaced model");
-    // Both the executable's directory and the model's directory contain spaces,
-    // which is the combination that breaks naive quoting.
+    // 可执行文件所在目录和模型所在目录都包含空格，这正是会让朴素引用处理
+    // 出错的组合。
     let recorder = build_recorder(&scratch.child("recorder directory"));
     let model = scratch
         .child("model files")
@@ -222,13 +216,12 @@ fn spawn_passes_a_model_path_with_a_space_as_one_argument() {
 
     let arguments_out = scratch.child("recorded arguments.txt");
     let mut config = SidecarConfig::new(&recorder, &model);
-    // The recorder writes to the file named by its last argument. Carrying that
-    // path in extra_args keeps the assertion exact: the recorded vector must
-    // equal to_args() element for element, including the spaced model path.
+    // 录制器写入其最后一个参数所指的文件。把这个路径放在 extra_args 里能让断言
+    // 精确：录下的向量必须逐元素等于 to_args()，包括带空格的模型路径。
     config.extra_args = vec![arguments_out.display().to_string()];
-    // A verified-free port, never the default 18080: another unit may have a real
-    // llama-server listening there, and spawn refuses a port it cannot own, so the
-    // test would fail for a reason that has nothing to do with argument quoting.
+    // 经过验证的空闲端口，绝不用默认的 18080：别的单元可能在那里监听着真实的
+    // llama-server，而 spawn 会拒绝它无法独占的端口，这样测试就会因与参数引用
+    // 毫无关系的原因失败。
     config.port = unused_loopback_port();
     let expected = config.to_args();
 
@@ -319,9 +312,9 @@ fn wait_until_ready_reports_a_stand_in_that_rejects_the_llama_flags() {
         "Start-Sleep -Seconds 30".to_owned(),
     ];
     config.startup_timeout_ms = 1500;
-    // Not the default 18080: another workspace unit may run a real server on the
-    // contract's default port, and an ambient `/health` answering 200 would turn
-    // this "child dies before answering" test green for the wrong reason.
+    // 不用默认的 18080：别的 workspace 单元可能在该契约默认端口上运行真实的
+    // 服务器，而环境里有个 `/health` 返回 200 会让这个"子进程在应答前就死掉"的
+    // 测试因错误的原因变绿。
     config.port = unused_loopback_port();
 
     let mut handle = SidecarHandle::spawn(&config, &scratch.child("logs")).expect("pwsh exists");
@@ -345,12 +338,10 @@ fn wait_until_ready_reports_a_stand_in_that_rejects_the_llama_flags() {
                 detail.contains("/health"),
                 "the detail must name the endpoint that was polled: {detail}"
             );
-            // Whether pwsh has *already* died when the timeout fires depends on
-            // how fast the machine starts a process, so the early-exit wording is
-            // deliberately not asserted here: `wait_until_ready_reports_an_
-            // immediate_exit_with_its_stderr` covers that branch with a stand-in
-            // that cannot win a race against the timeout. What is asserted here is
-            // that the diagnostic was built, not that the child lost the race.
+            // 超时触发时 pwsh 是否*已经*死掉，取决于机器启动进程的快慢，所以这里
+            // 故意不断言提前退出的措辞：`wait_until_ready_reports_an_
+            // immediate_exit_with_its_stderr` 用一个不可能赢过超时的替身覆盖了
+            // 那个分支。这里断言的是诊断信息已被构建，而不是子进程输掉了竞态。
             assert!(
                 !detail.contains("could not be opened"),
                 "the server's own stderr must be quoted in the detail: {detail}"
@@ -382,8 +373,8 @@ fn wait_until_ready_times_out_against_a_live_silent_child() {
         );
     };
     let scratch = Scratch::new("silent child");
-    // A copy, not the system binary: the child's working directory becomes this
-    // directory, and a test should not run a process out of System32.
+    // 用副本而不是系统二进制：子进程的工作目录会变成这个目录，而测试不该从
+    // System32 里运行进程。
     let sleeper = scratch.child("silent directory").join("cmd.exe");
     std::fs::create_dir_all(sleeper.parent().expect("the copy has a directory"))
         .expect("create the stand-in directory");
@@ -392,28 +383,25 @@ fn wait_until_ready_times_out_against_a_live_silent_child() {
     std::fs::write(&model, b"unused").expect("write the stand-in model");
 
     let mut config = SidecarConfig::new(&sleeper, &model);
-    // cmd ignores the unknown llama.cpp switches, then writes one marker line to
-    // stderr and spins in a builtin loop that outlives the timeout, without ever
-    // opening a listening socket: a live child that is silent on the network but
-    // loud on stderr, so the timeout diagnostic can be checked for the child's
-    // own words.
+    // cmd 忽略未知的 llama.cpp 开关，向 stderr 写入一行标记，然后在内建循环里
+    // 空转，其存活时间超过超时时间，且从不打开监听套接字：这是一个在网络层面
+    // 沉默、但在 stderr 上喧闹的存活子进程，因此可以通过子进程自己的话来检查
+    // 超时诊断。
     //
-    // A builtin loop rather than `ping -n 30`: `ping` would be a *grandchild*, and
-    // killing cmd would leave it running for 30 s, holding the stand-in directory
-    // as its working directory (and littering the temp dir). Nothing here outlives
-    // the one process the handle owns.
+    // 用内建循环而不是 `ping -n 30`：`ping` 会成为一个*孙进程*，杀掉 cmd 会让
+    // 它继续运行 30 秒，并把这个替身目录当作工作目录（还会弄脏临时目录）。这里
+    // 没有任何东西会比 handle 所拥有的那一个进程活得更久。
     config.extra_args = vec![
         "/c".to_owned(),
         format!("echo {STDERR_MARKER} 1>&2 & for /l %i in (1,1,10000000) do @rem"),
     ];
-    // A short timeout, on purpose: the assertions below are about *reaching* the
-    // timeout branch, and a small number keeps the test's runtime away from any
-    // machine-speed assumption. The upper bound is a hang guard, not a latency
-    // budget, because a loaded machine may stretch any wall clock.
+    // 故意用一个很短的超时：下面的断言针对的是*抵达*超时分支，这个很小的数值
+    // 让测试运行时长与任何机器速度假设脱钩。上层的时间上限是防挂死保护，而不是
+    // 延迟预算，因为繁忙的机器可能拉长任何墙钟时间。
     config.startup_timeout_ms = 400;
-    // A verified-free port, never the default 18080: another unit may have a real
-    // llama-server listening there, and its `/health` 200 would end the wait in
-    // milliseconds and make this test assert against a server we never started.
+    // 经过验证的空闲端口，绝不用默认的 18080：别的单元可能在那里监听着真实的
+    // llama-server，其 `/health` 返回 200 会在几毫秒内结束等待，让这个测试对着
+    // 一个我们从没启动过的服务器做断言。
     config.port = unused_loopback_port();
 
     let logs = scratch.child("logs");
@@ -422,10 +410,9 @@ fn wait_until_ready_times_out_against_a_live_silent_child() {
         handle.is_running(),
         "the sleeper must be alive before the wait starts"
     );
-    // Wait until the stand-in has actually written its marker, so the assertion
-    // further down cannot fail just because a loaded machine started cmd.exe
-    // slowly: this is a liveness wait with a generous ceiling, not a latency
-    // budget, and it makes the rest of the test deterministic.
+    // 等到替身真正写入了标记，这样后面的断言就不会仅因为繁忙机器启动 cmd.exe
+    // 缓慢而失败：这是一个带有宽松上限的存活等待，不是延迟预算，它让测试的其余
+    // 部分变得确定。
     wait_until_log_contains(handle.stderr_log(), STDERR_MARKER);
 
     let started = Instant::now();
@@ -434,10 +421,9 @@ fn wait_until_ready_times_out_against_a_live_silent_child() {
         .expect_err("a live process that never listens cannot become ready");
     let observed = started.elapsed();
 
-    // The reported wait is asserted, not the outer clock: `wait_until_ready`
-    // measures its own deadline, and only that number claims the startup timeout
-    // was honoured. The outer clock covers the stderr tail read that builds the
-    // diagnostic, which is bounded in bytes rather than in time.
+    // 断言的是上报的等待时长，而不是外层时钟：`wait_until_ready` 自己测量其
+    // 截止时间，只有那个数字能声称启动超时被遵守。外层时钟涵盖的是为构建诊断而
+    // 读取 stderr 尾部的耗时，它受字节数而非时间限制。
     let SidecarError::NotReady { waited_ms, detail } = &error else {
         panic!("expected NotReady, got {error:?}");
     };
@@ -445,10 +431,9 @@ fn wait_until_ready_times_out_against_a_live_silent_child() {
         *waited_ms >= 300,
         "the 400 ms startup timeout must actually be waited out, but only {waited_ms} ms elapsed"
     );
-    // The upper bound is the point of this assertion: a probe whose own connect
-    // and read timeouts are not capped by the time left before the deadline can
-    // overshoot the configured timeout by its full probe budget (measured 570 ms
-    // for a 400 ms timeout before the cap was added).
+    // 上限正是这条断言的关键：如果探测自身的连接和读取超时没有被截止时间前剩余的
+    // 时间所封顶，它就会超出配置的超时一整个探测预算（在加上封顶之前，400 ms 的
+    // 超时实测为 570 ms）。
     assert!(
         *waited_ms <= 450,
         "a 400 ms startup timeout must not be overshot by the probe budget, but the \
@@ -498,17 +483,16 @@ fn wait_until_ready_reports_an_immediate_exit_with_its_stderr() {
     std::fs::write(&model, b"unused").expect("write the stand-in model");
 
     let mut config = SidecarConfig::new(&exiter, &model);
-    // The stand-in writes one line to stderr and leaves with a known status, so
-    // the handle has to notice the death and quote the child's own words. No
-    // race against the deadline: a child that exits immediately cannot outrun a
-    // 60 s startup timeout on any machine speed.
+    // 替身向 stderr 写入一行并以一个已知状态退出，因此 handle 必须察觉到死亡并
+    // 引用子进程自己的话。没有与截止时间的竞态：一个立即退出的子进程在任何机器
+    // 速度下都跑不赢 60 秒的启动超时。
     config.extra_args = vec![
         "/c".to_owned(),
         format!("echo {STDERR_MARKER} 1>&2 & exit /b 3"),
     ];
     config.startup_timeout_ms = 60_000;
-    // A verified-free port, never the default 18080: an ambient real server on
-    // that port could answer `/health` before the death is noticed.
+    // 经过验证的空闲端口，绝不用默认的 18080：该端口上若有环境中的真实服务器，
+    // 可能在察觉到死亡之前就应答了 `/health`。
     config.port = unused_loopback_port();
 
     let mut handle =
@@ -556,9 +540,9 @@ fn drop_stops_the_child_without_a_panic() {
     std::fs::write(&model, b"not really a model").expect("write the stand-in model");
     let mut config = SidecarConfig::new(&recorder, &model);
     config.extra_args = vec![scratch.child("drop arguments.txt").display().to_string()];
-    // A verified-free port, never the default 18080: another unit may have a real
-    // llama-server listening there, and spawn refuses a port it cannot own, so the
-    // test would fail before it ever reached the Drop assertion it exists to make.
+    // 经过验证的空闲端口，绝不用默认的 18080：别的单元可能在那里监听着真实的
+    // llama-server，而 spawn 会拒绝它无法独占的端口，这样测试还没来得及做它存在
+    // 意义的 Drop 断言就先失败了。
     config.port = unused_loopback_port();
 
     let handle =
@@ -584,11 +568,10 @@ fn drop_stops_the_child_without_a_panic() {
 #[ignore = "requires WORLDCREATION_LLAMA_SERVER and WORLDCREATION_MODEL_GGUF"]
 #[test]
 fn real_sidecar_answers_health_and_stops_when_the_environment_provides_one() {
-    // A missing environment is not a pass: contract §4.8 forbids reporting a
-    // skipped check as a result. The test is `#[ignore]`d, so a normal run does
-    // not count it at all; run it explicitly with `--ignored` and the variables
-    // set. If somebody runs it explicitly without the variables, that is a
-    // configuration error and the process exits 3 rather than pretending.
+    // 缺少环境变量不算通过：契约 §4.8 禁止把跳过的检查当作结果上报。这条测试被
+    // `#[ignore]` 标记，所以常规运行根本不计算它；请用 `--ignored` 并在设置好
+    // 变量的前提下显式运行它。如果有人不带变量显式运行，那就是配置错误，进程会
+    // 以退出码 3 退出，而不是假装通过。
     let (Some(server), Some(model)) = (
         std::env::var_os(ENV_SERVER_PATH).map(PathBuf::from),
         std::env::var_os(ENV_MODEL_PATH).map(PathBuf::from),
@@ -614,9 +597,8 @@ fn real_sidecar_answers_health_and_stops_when_the_environment_provides_one() {
     let port = unused_loopback_port();
     let mut config = SidecarConfig::new(&server, &model);
     config.port = port;
-    // CPU-only, the configuration this machine was measured in: no CUDA device
-    // is assumed, and a wrong layer count would be a llama.cpp problem, not this
-    // module's.
+    // 仅用 CPU，这是本机测量时所用的配置：不假定存在 CUDA 设备，而错误的层数
+    // 属于 llama.cpp 的问题，不是本模块的问题。
     config.gpu_layers = Some(0);
     config.startup_timeout_ms = 60_000;
 
@@ -642,7 +624,7 @@ fn real_sidecar_answers_health_and_stops_when_the_environment_provides_one() {
         "stop must leave no live llama-server behind"
     );
 
-    // A stopped listener must really be gone, not merely unreferenced.
+    // 已停止的监听器必须真正消失，而不只是没有引用了。
     std::thread::sleep(Duration::from_millis(100));
     assert!(
         std::net::TcpStream::connect(("127.0.0.1", port)).is_err(),
@@ -657,10 +639,9 @@ fn spawn_refuses_a_port_that_somebody_else_already_serves() {
     let model = scratch.child("stand-in.gguf");
     std::fs::write(&model, b"unused").expect("write the stand-in model");
 
-    // Stand in for "somebody else's llama-server": a socket that answers every
-    // request with 200. Before the port check existed, the sidecar adopted that
-    // answer as its own child's, so a live-but-silent stand-in was reported ready
-    // in under a millisecond.
+    // 充当"别人的 llama-server"：一个对每个请求都以 200 应答的套接字。在端口
+    // 检查出现之前，sidecar 会把那个应答当作自己子进程的，于是一个存活但沉默的
+    // 替身会在不到一毫秒内被报告为就绪。
     let listener = TcpListener::bind(("127.0.0.1", 0)).expect("bind the squatter port");
     let port = listener
         .local_addr()
@@ -675,9 +656,8 @@ fn spawn_refuses_a_port_that_somebody_else_already_serves() {
         while !squatter_stop.load(Ordering::Relaxed) {
             match listener.accept() {
                 Ok((mut stream, _peer)) => {
-                    // Drain the request before answering: closing a socket with
-                    // unread input makes Windows answer with RST, and the client
-                    // would then see a reset instead of the 200 under test.
+                    // 应答前先读完请求：关闭一个还有未读输入的套接字会让 Windows
+                    // 以 RST 应答，客户端于是看到的是重置而不是被测的 200。
                     let mut request = [0_u8; 512];
                     let _ = stream.read(&mut request);
                     let _ = stream.write_all(
@@ -689,8 +669,7 @@ fn spawn_refuses_a_port_that_somebody_else_already_serves() {
         }
     });
 
-    // The squatter really does answer 200. Without this the test would prove
-    // nothing about a stranger's 200 being refused.
+    // 占位者确实应答 200。没有这一步，测试就无法证明陌生人的 200 会被拒绝。
     let mut probe = TcpStream::connect(("127.0.0.1", port)).expect("connect to the squatter");
     probe
         .write_all(b"GET /health HTTP/1.1\r\nHost: squatter\r\nConnection: close\r\n\r\n")
@@ -733,8 +712,8 @@ fn spawn_refuses_a_non_loopback_host() {
     std::fs::write(&model, b"unused").expect("write the stand-in model");
 
     let mut config = SidecarConfig::new(&recorder, &model);
-    // `--host 0.0.0.0` would publish the model to the whole network, which
-    // `sidecars/llama/manifest.json` promises never happens.
+    // `--host 0.0.0.0` 会把模型发布到整个网络，而 `sidecars/llama/manifest.json`
+    // 承诺这永远不会发生。
     config.host = "0.0.0.0".to_owned();
     config.port = unused_loopback_port();
 
@@ -776,7 +755,7 @@ fn a_child_that_dies_while_the_probe_is_in_flight_is_not_ready() {
     std::fs::write(&model, b"unused").expect("write the stand-in model");
 
     let mut config = SidecarConfig::new(&sleeper, &model);
-    // A long builtin spin, so the child is certainly alive when the probe starts.
+    // 一个长时间的内建空转，确保探测开始时子进程一定还活着。
     config.extra_args = vec![
         "/c".to_owned(),
         "for /l %i in (1,1,10000000) do @rem".to_owned(),
@@ -792,25 +771,18 @@ fn a_child_that_dies_while_the_probe_is_in_flight_is_not_ready() {
         "the sleeper must be alive when the probe starts"
     );
 
-    // A "server" that takes its time before saying 200: the probe is still
-    // waiting for an answer when the child dies, which is exactly the window in
-    // which a 200 must not be trusted. The accept is reported on a channel so the
-    // kill is ordered after the probe has connected - otherwise the death can
-    // land between two probes and take the other, equally correct, diagnostic
-    // branch.
+    // 一个"服务器"，它慢慢来才说 200：子进程死亡时探测仍在等待应答，这恰好是
+    // 绝不能信任 200 的窗口。accept 通过一个 channel 上报，从而让 kill 排在探测
+    // 连接之后——否则死亡可能落在两次探测之间，走到另一条同样正确的诊断分支。
     //
-    // The request is drained before the 200 is written, and that is not
-    // decoration. Windows closes a socket that still has unread bytes in its
-    // receive buffer *abortively*: it sends RST instead of FIN, and a reset
-    // discards whatever the peer has already received but not yet read. A fake
-    // server that answered and then dropped the socket without reading the GET
-    // therefore raced the probe: the probe reads the status line a byte at a
-    // time, and when the reset arrived before the last byte had been read, the
-    // kernel threw away the `HTTP/1.1 200 OK` it had already handed over. The
-    // probe then correctly reported "no HTTP status line" and the test failed
-    // against the not-ready message it asserts on, roughly one run in eight.
-    // Reading the request first makes this a well-behaved HTTP server and the
-    // close a graceful FIN, so the response arrives whole every time.
+    // 在写出 200 之前先把请求读完，这不是多余的装饰。Windows 关闭一个接收缓冲区
+    // 里仍有未读字节的套接字时是*中止式*关闭：它发送 RST 而不是 FIN，而重置会
+    // 丢弃对端已经收到但尚未读取的一切。所以一个应答后不读取 GET 就丢弃套接字的
+    // 假服务器会和探测发生竞态：探测逐字节读取状态行，当重置在最后一个字节被读取
+    // 之前到达时，内核会丢弃它已经交付的 `HTTP/1.1 200 OK`。探测于是正确地报告
+    // "no HTTP status line"，测试就针对它所断言的未就绪消息失败了，大约每八次运行
+    // 出现一次。先读取请求让这成为一个行为良好的 HTTP 服务器，关闭也成为优雅的
+    // FIN，于是响应每次都能完整到达。
     let listener = TcpListener::bind(("127.0.0.1", config.port)).expect("bind the slow server");
     let (accepted_tx, accepted_rx) = mpsc::channel::<()>();
     let slow = std::thread::spawn(move || {
@@ -833,9 +805,8 @@ fn a_child_that_dies_while_the_probe_is_in_flight_is_not_ready() {
             .expect("the probe is still reading, so the 200 reaches the kernel");
     });
 
-    // Kill the child while the probe is in flight: the probe has connected and is
-    // blocked reading, and the 200 it is waiting for arrives 1500 ms later, well
-    // inside the 2000 ms read timeout.
+    // 在探测进行中杀掉子进程：探测已连接并阻塞在读取上，而它等待的 200 会在
+    // 1500 ms 后到达，仍远在 2000 ms 的读取超时之内。
     let killer = std::thread::spawn(move || {
         let _ = accepted_rx.recv_timeout(Duration::from_secs(20));
         let _ = Command::new("taskkill")
@@ -870,18 +841,17 @@ fn a_child_that_dies_while_the_probe_is_in_flight_is_not_ready() {
     assert!(!handle.is_running(), "no child may survive the stop");
 }
 
-/// A stand-in server that reports which console it is attached to.
+/// 一个报告自己附着在哪个控制台的替身服务器。
 ///
-/// `CREATE_NO_WINDOW` has no getter — `creation_flags` assigns the flag word and
-/// nothing reads it back — so the flag can only be checked by what the kernel
-/// did with it. What the kernel did is visible through the console: a child
-/// created with `CREATE_NO_WINDOW` gets a console of its own, while a child
-/// created without it inherits the console of whoever created it. `cmd.exe` is
-/// the only program that can report which console it is on without calling into
-/// the Win32 API, so this stand-in asks `chcp` and republishes the answer.
+/// `CREATE_NO_WINDOW` 没有 getter——`creation_flags` 直接赋值标志字，没有任何
+/// 地方把它读回来——所以只能通过内核用它做了什么来检查这个标志。内核做了什么
+/// 可以从控制台看出来：用 `CREATE_NO_WINDOW` 创建的子进程会获得自己的控制台，
+/// 而不带该标志创建的子进程会继承创建者的控制台。`cmd.exe` 是唯一不需要调用
+/// Win32 API 就能报告自己在哪个控制台上的程序，所以这个替身调用 `chcp` 并把
+/// 答案重新发布出来。
 ///
-/// It publishes to the file named by its last argument with the same
-/// write-then-rename as [`RECORDER_SOURCE`]: a file that exists is complete.
+/// 它把结果发布到其最后一个参数所指的文件，采用与 [`RECORDER_SOURCE`] 相同的
+/// 先写后重命名方式：文件一旦存在就是完整的。
 const CONSOLE_PROBE_SOURCE: &str = r#"
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -892,9 +862,8 @@ fn main() {
         .last()
         .cloned()
         .expect("the last argument must name the file to write");
-    // `chcp` answers for the console this program is attached to, and children
-    // inherit the console of their parent, so the answer describes the whole
-    // tree. Its own stdout is a pipe, so the answer travels back through us.
+    // `chcp` 回答的是本程序所附着的控制台，而子进程继承父进程的控制台，所以
+    // 这个答案描述了整棵树。它自己的 stdout 是一个管道，因此答案会经由我们传回。
     let answer = match Command::new("cmd.exe")
         .args(["/c", "chcp"])
         .stdin(Stdio::null())
@@ -922,7 +891,7 @@ fn main() {
 }
 "#;
 
-/// Compiles [`CONSOLE_PROBE_SOURCE`] inside `directory` and returns its path.
+/// 在 `directory` 内编译 [`CONSOLE_PROBE_SOURCE`] 并返回其路径。
 #[cfg(windows)]
 fn build_console_probe(directory: &Path) -> PathBuf {
     std::fs::create_dir_all(directory).expect("create the console probe directory");
@@ -944,18 +913,17 @@ fn build_console_probe(directory: &Path) -> PathBuf {
     exe
 }
 
-/// The code page of the console a plainly spawned child of this process sees.
+/// 本进程以普通方式启动的子进程所见到的控制台代码页。
 ///
-/// A child with no `CREATE_NO_WINDOW` inherits this process's console, so this is
-/// the value this process's own console currently reports. `None` when `chcp`
-/// cannot be run or its answer cannot be parsed.
+/// 不带 `CREATE_NO_WINDOW` 的子进程会继承本进程的控制台，所以这就是本进程自己
+/// 的控制台当前报告的值。当 `chcp` 无法运行或其答案无法解析时为 `None`。
 #[cfg(windows)]
 fn inherited_console_code_page() -> Option<u16> {
     let output = Command::new("cmd.exe").args(["/c", "chcp"]).output().ok()?;
     parse_console_code_page(&String::from_utf8_lossy(&output.stdout)).ok()
 }
 
-/// Sets this process's console code page, returning whether that worked.
+/// 设置本进程的控制台代码页，返回是否成功。
 #[cfg(windows)]
 fn set_console_code_page(code_page: u16) -> bool {
     Command::new("cmd.exe")
@@ -966,10 +934,10 @@ fn set_console_code_page(code_page: u16) -> bool {
         .is_ok_and(|status| status.success())
 }
 
-/// Puts this process's console code page back when the test ends, panic or not.
+/// 测试结束时把本进程的控制台代码页恢复原状，无论是否发生 panic。
 ///
-/// The console is shared with the terminal that started the test run, so a test
-/// that changes it and fails halfway through must not leave it changed.
+/// 这个控制台与启动测试运行的终端共享，所以一个改了它又中途失败的测试绝不能把
+/// 改动留在那里。
 #[cfg(windows)]
 struct ConsoleCodePage(u16);
 
@@ -980,12 +948,12 @@ impl Drop for ConsoleCodePage {
     }
 }
 
-/// Reads the code page out of `chcp` output or the probe's published answer.
+/// 从 `chcp` 输出或探测发布的结果中读出代码页。
 ///
-/// Both carry the number as the last run of ASCII digits — `chcp` prints
-/// "Active code page: 936" (localised, hence no prefix match), and the probe
-/// prints `CONSOLE-CODE-PAGE:936` — so one parser reads both, and neither can
-/// accidentally match the other's text.
+/// 两者都把数字作为最后一段连续的 ASCII 数字携带——`chcp` 打印
+/// "Active code page: 936"（会被本地化，所以不做前缀匹配），探测打印
+/// `CONSOLE-CODE-PAGE:936`——因此同一个解析器能读这两者，而它们都不会意外匹配
+/// 到对方的文本。
 #[cfg(windows)]
 fn parse_console_code_page(text: &str) -> Result<u16, String> {
     let digits = text
@@ -997,8 +965,7 @@ fn parse_console_code_page(text: &str) -> Result<u16, String> {
         .map_err(|_| format!("{digits:?} is not a code page number in {text:?}"))
 }
 
-/// Spawns the console probe through the production path and returns the code
-/// page of the console the resulting tree runs on.
+/// 通过生产路径启动控制台探测，并返回结果进程树运行所在控制台的代码页。
 #[cfg(windows)]
 fn sidecar_console_code_page(scratch: &Scratch, probe: &Path, label: &str) -> u16 {
     let model = scratch.child(&format!("model-{label}.gguf"));
@@ -1007,8 +974,8 @@ fn sidecar_console_code_page(scratch: &Scratch, probe: &Path, label: &str) -> u1
 
     let mut config = SidecarConfig::new(probe, &model);
     config.port = unused_loopback_port();
-    // The probe writes to the file named by its last argument, exactly like the
-    // recorder, so the answer arrives atomically instead of as a log tail.
+    // 探测写入其最后一个参数所指的文件，和录制器完全一样，因此答案是以原子方式
+    // 到达的，而不是作为日志尾部。
     config.extra_args = vec![answer_out.display().to_string()];
 
     let mut handle = SidecarHandle::spawn(&config, &scratch.child(&format!("logs-{label}")))
@@ -1026,20 +993,17 @@ fn sidecar_console_code_page(scratch: &Scratch, probe: &Path, label: &str) -> u1
     code_page
 }
 
-/// Proves `CREATE_NO_WINDOW` still reaches the process creator.
+/// 证明 `CREATE_NO_WINDOW` 仍然传到了进程创建者。
 ///
-/// There is no way to read the flag back, so this checks what the kernel did with
-/// it: a child created with `CREATE_NO_WINDOW` runs on a console of its own, and
-/// a console nobody touched reports the system default, while *this* process's
-/// console can be set to anything. Setting ours and finding that the sidecar's
-/// console did not follow is therefore a positive observation that the sidecar is
-/// not attached to our console — the exact property the console window is the
-/// visible face of. If the flag were lost, the sidecar would sit on our console
-/// and report the value this test just set.
+/// 无法把标志读回来，所以这里检查内核用它做了什么：用 `CREATE_NO_WINDOW` 创建
+/// 的子进程运行在自己的控制台上，而没人动过的控制台报告系统默认值，而*本*进程
+/// 的控制台可以被设成任何值。于是，改好我们自己的之后发现 sidecar 的控制台没有
+/// 跟着变，就是一个正面观察：sidecar 没有附着在我们的控制台上——这正是控制台
+/// 窗口作为其可见门面的那个属性。如果标志丢了，sidecar 就会待在我们的控制台上
+/// 并报告这个测试刚设置的值。
 ///
-/// The control matters as much as the subject: a plainly spawned child must
-/// report the changed value, otherwise "the sidecar differs" could just mean the
-/// code page change never happened.
+/// 对照组与对象同样重要：普通启动的子进程必须报告被改过的值，否则"sidecar 不
+/// 一样"也可能只是意味着代码页改动根本没生效。
 #[cfg(windows)]
 #[test]
 fn a_spawned_sidecar_runs_on_its_own_console_not_on_ours() {
@@ -1047,8 +1011,7 @@ fn a_spawned_sidecar_runs_on_its_own_console_not_on_ours() {
     let scratch = Scratch::new("console");
     let probe = build_console_probe(&scratch.child("console probe"));
 
-    // What a console this test never touched reports, measured through the same
-    // spawn path the assertion below uses.
+    // 一个本测试从未动过的控制台所报告的值，通过与下面断言相同的 spawn 路径测量。
     let fresh = sidecar_console_code_page(&scratch, &probe, "first");
 
     let Some(probe_code_page) = [437_u16, 65001, 936, 866, 1252, 20127]
@@ -1061,16 +1024,15 @@ fn a_spawned_sidecar_runs_on_its_own_console_not_on_ours() {
         println!("skipping: this process's console code page cannot be set");
         return;
     }
-    // From here on every exit path, including a panic, puts the console back.
+    // 从这里开始，包括 panic 在内的每条退出路径都会把控制台恢复原状。
     let _restore = ConsoleCodePage(ours);
 
     let control = inherited_console_code_page();
     let subject = sidecar_console_code_page(&scratch, &probe, "under test");
 
     if control != Some(probe_code_page) {
-        // A plain child did not see the value this process just set, so this
-        // process has no console of its own (its console died with the `chcp`
-        // child) — the difference this test looks for cannot exist here.
+        // 普通子进程没看到本进程刚设置的值，说明本进程没有自己的控制台（它的
+        // 控制台随 `chcp` 子进程一起消失了）——本测试要找的差异在这里不可能存在。
         println!(
             "skipping: this process has no console to inherit (a plainly spawned child reported \
              {control:?} instead of {probe_code_page})"
@@ -1086,11 +1048,11 @@ fn a_spawned_sidecar_runs_on_its_own_console_not_on_ours() {
     );
 }
 
-/// Second belt only — the behavioural test above is the proof.
+/// 只是第二道保险——上面那个行为测试才是证明。
 ///
-/// `creation_flags` overwrites the whole flag word and has no getter, so the flag
-/// must be handed to `spawn_with_flags` and must not be set on the command that
-/// call is given: a flag set beforehand is silently erased.
+/// `creation_flags` 会覆盖整个标志字且没有 getter，所以标志必须交给
+/// `spawn_with_flags`，而不能设在传给该调用的 command 上：事先设置好的标志会
+/// 被静默抹掉。
 #[test]
 fn the_sidecar_hands_the_window_flag_to_the_job_object_spawn() {
     let source = include_str!("../src/sidecar/handle.rs");

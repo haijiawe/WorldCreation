@@ -1,0 +1,2 @@
+{"accepted":true,"code":"ACCEPTED","command_id":"cli-500-set_market_tax-500","command_kind":"set_market_tax","commands_applied":"1","commands_rejected":"0","detail":"","kind":"command","revision":"500","tick":"500"}
+{"command_id":"cli-500-set_market_tax-500","from_tick":"500","generation":"3","kind":"command_summary","revision":"501","state_hash":"0d097defa75454b2175765ccf816cb98e4083ec151508f274682d7aff805bc1c","ticks_applied":1,"to_tick":"501"}

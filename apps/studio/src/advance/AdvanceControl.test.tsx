@@ -1,19 +1,19 @@
 /**
- * Panel tests for the advance control.
+ * 推进控件的面板测试。
  *
- * The centre of gravity is the three-way distinction between a complete advance, a
- * deadline-truncated one and a refusal. All three end with the same button press, and confusing
- * any two produces a specific bad outcome:
+ * 重心在于区分三种情况：完整推进、
+ * 被截止时间截断的推进、以及拒绝。三种都以同一次按钮按下收尾，而把
+ * 任意两者混为一谈都会导致特定的坏结果：
  *
- *   * calling a truncated advance "done" overstates what happened;
- *   * calling it "failed" invites a retry that advances the world again;
- *   * calling a refusal "partial" would claim the world moved when it did not.
+ *   * 把被截断的推进称作“完成”，夸大了实际发生的事；
+ *   * 把它称作“失败”，会招来一次重试，让世界又往前走一步；
+ *   * 把拒绝称作“部分完成”，等于声称世界动了，而它并没有。
  *
- * Each outcome carries its own `data-verdict`, so these assertions name the story that was told
- * rather than matching Chinese prose.
+ * 每个结果都带自己的 `data-verdict`，因此这些断言指的是所讲述的那个故事，
+ * 而不是去匹配中文散文。
  *
- * Nothing here ever expects a mount-time advance: the command writes a world, so it must not run
- * because a panel appeared on screen.
+ * 这里从不期待挂载即推进：该命令会写入世界，因此它绝不能因为
+ * 一个面板出现在屏幕上就运行。
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -31,7 +31,7 @@ import {
 } from './fixtures';
 import { AdvanceControl } from './AdvanceControl';
 
-/** A recording client over the stub, so both the answers and the call log are available. */
+/** 在 stub 之上加记录的客户端，使应答与调用日志都可用。 */
 function stub(reports: readonly AdvanceReport[], error?: unknown) {
   const stubClient = createStubAdvanceClient({ reports, error });
   const client: AdvanceClient = {
@@ -40,7 +40,7 @@ function stub(reports: readonly AdvanceReport[], error?: unknown) {
   return { client, calls: stubClient.calls, advanceSpy: vi.mocked(client.advance) };
 }
 
-/** Render the panel, press one step button, and return the harness for assertions. */
+/** 渲染面板，按下一个步进按钮，并返回可供断言的 harness。 */
 function advanceOnce(
   reports: readonly AdvanceReport[],
   step: number,
@@ -67,7 +67,7 @@ describe('AdvanceControl / it writes, so it waits for a click', () => {
 
     expect(screen.getByTestId('advance-idle')).toBeTruthy();
     expect(screen.getByTestId('advance-not-reading').textContent).toContain('推进不是查询');
-    // The decisive assertion: mounting a panel must not advance a world.
+    // 决定性的断言：挂载面板绝不能推进世界。
     expect(harness.advanceSpy).not.toHaveBeenCalled();
   });
 
@@ -80,7 +80,7 @@ describe('AdvanceControl / it writes, so it waits for a click', () => {
       const button = screen.getByTestId(`advance-${step}`) as HTMLButtonElement;
       expect(button.disabled).toBe(false);
     }
-    // A button that offered more than the cap would produce a refusal the user could have avoided.
+    // 提供超过上限的按钮会产生一个用户本可避免的拒绝。
     expect(screen.getByTestId('advance-cap').textContent).toContain(String(ADVANCE_MAX_TICKS));
   });
 
@@ -102,12 +102,12 @@ describe('AdvanceControl / it writes, so it waits for a click', () => {
 describe('AdvanceControl / what a completed advance reports', () => {
   it('sends the pressed step and reports the new tick, then hands it to onAdvanced', async () => {
     const onAdvanced = vi.fn();
-    // Ten ticks asked for, ten ticks reported: the one case where "complete" is the honest word.
+    // 请求十 tick、报告十 tick：这是“完成”一词唯一诚实的场景。
     const harness = advanceOnce([advanceReport({ from_tick: '32', to_tick: '42' })], 10, {
       onAdvanced,
     });
 
-    // The panel asks for the step that was pressed, not for the ticks that ended up running.
+    // 面板请求的是被按下的那个步进，而不是最终跑掉的 tick 数。
     expect(harness.calls).toEqual([{ worldId: ADVANCE_WORLD_ID, ticks: 10 }]);
 
     await waitFor(() => {
@@ -134,7 +134,7 @@ describe('AdvanceControl / what a completed advance reports', () => {
     await waitFor(() => {
       expect(screen.getByTestId('advance-error')).toBeTruthy();
     });
-    // A callback fired on a failure would hand the caller a tick that never existed.
+    // 在失败时触发回调会把一个从未存在过的 tick 交给调用方。
     expect(onAdvanced).not.toHaveBeenCalled();
   });
 });
@@ -147,12 +147,12 @@ describe('AdvanceControl / a truncated advance is neither done nor failed', () =
       expect(screen.getByTestId('advance-report')).toBeTruthy();
     });
     const report = screen.getByTestId('advance-report');
-    // The one verdict a two-way done/failed model cannot express.
+    // 这是二分的 完成/失败 模型无法表达的那一个判定。
     expect(report.getAttribute('data-verdict')).toBe('partial');
     expect(screen.getByTestId('advance-ran').textContent).toBe('61 / 1000 tick');
     expect(screen.getByTestId('advance-from-tick').textContent).toBe('100');
     expect(screen.getByTestId('advance-to-tick').textContent).toBe('161');
-    // It is a success: the committed ticks were saved, so this is not an error card.
+    // 这是成功：已提交的 tick 都已保存，所以它不是错误卡片。
     expect(screen.queryByTestId('advance-error')).toBeNull();
   });
 
@@ -166,7 +166,7 @@ describe('AdvanceControl / a truncated advance is neither done nor failed', () =
   });
 
   it('refuses to call a same-tick report complete: the clock did not move', async () => {
-    // Not producible by the host for a normal request, but the panel must not paper over it.
+    // 宿主对常规请求不会产生这种情况，但面板不能把它遮掩过去。
     advanceOnce([advanceReport({ from_tick: '7', to_tick: '7', events: 0 })], 10);
 
     await waitFor(() => {
@@ -230,7 +230,7 @@ describe('AdvanceControl / failures show the reason word', () => {
     await waitFor(() => {
       expect(screen.getByTestId('advance-error')).toBeTruthy();
     });
-    // A timeout carries no code from a catalog search, only the host's message.
+    // 超时不会从目录搜索里带出错误码，只有宿主的消息。
     expect(screen.getByTestId('advance-failure-detail').textContent).toContain('did not answer');
     expect(harness.advanceSpy).not.toHaveBeenCalled();
   });
@@ -238,8 +238,8 @@ describe('AdvanceControl / failures show the reason word', () => {
 
 describe('AdvanceControl / one advance at a time', () => {
   it('disables every step while an advance is in flight', async () => {
-    // A holder rather than a bare `let`: the assignment happens inside the promise executor, so
-    // control-flow analysis cannot see it and would type the variable as `never` at the call site.
+    // 用一个 holder 而不是裸 `let`：赋值发生在 promise 执行器内部，因此
+    // 控制流分析看不到它，并会在调用点把该变量推断成 `never`。
     const gate: { release: ((report: AdvanceReport) => void) | null } = { release: null };
     const pending = new Promise<AdvanceReport>((resolve) => {
       gate.release = resolve;
@@ -254,7 +254,7 @@ describe('AdvanceControl / one advance at a time', () => {
       const button = screen.getByTestId(`advance-${step}`) as HTMLButtonElement;
       expect(button.disabled).toBe(true);
     }
-    // Clicking again while busy must not queue a second write.
+    // 忙碌时再次点击绝不能排入第二次写入。
     fireEvent.click(screen.getByTestId('advance-1'));
     expect(vi.mocked(client.advance)).toHaveBeenCalledTimes(1);
 

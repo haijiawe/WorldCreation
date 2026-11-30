@@ -37,7 +37,7 @@ struct Vector {
 }
 
 const VECTORS: [Vector; 80] = [
-    // seed 1 / yarrow
+    // 种子 1 / 蓍草
     Vector {
         seed: 1,
         method: Method::Yarrow,
@@ -48,7 +48,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 2,
         primary_element: 2,
     },
-    // seed 1 / coins
+    // 种子 1 / 铜钱
     Vector {
         seed: 1,
         method: Method::Coins,
@@ -59,7 +59,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 0,
         primary_element: 0,
     },
-    // seed 2 / yarrow
+    // 种子 2 / 蓍草
     Vector {
         seed: 2,
         method: Method::Yarrow,
@@ -70,7 +70,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 6,
         primary_element: 2,
     },
-    // seed 2 / coins
+    // 种子 2 / 铜钱
     Vector {
         seed: 2,
         method: Method::Coins,
@@ -81,7 +81,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 7,
         primary_element: 1,
     },
-    // seed 3 / yarrow
+    // 种子 3 / 蓍草
     Vector {
         seed: 3,
         method: Method::Yarrow,
@@ -92,7 +92,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 6,
         primary_element: 1,
     },
-    // seed 3 / coins
+    // 种子 3 / 铜钱
     Vector {
         seed: 3,
         method: Method::Coins,
@@ -103,7 +103,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 3,
         primary_element: 0,
     },
-    // seed 4 / yarrow
+    // 种子 4 / 蓍草
     Vector {
         seed: 4,
         method: Method::Yarrow,
@@ -114,7 +114,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 6,
         primary_element: 3,
     },
-    // seed 4 / coins
+    // 种子 4 / 铜钱
     Vector {
         seed: 4,
         method: Method::Coins,
@@ -125,7 +125,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 3,
         primary_element: 0,
     },
-    // seed 5 / yarrow
+    // 种子 5 / 蓍草
     Vector {
         seed: 5,
         method: Method::Yarrow,
@@ -136,7 +136,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 4,
         primary_element: 4,
     },
-    // seed 5 / coins
+    // 种子 5 / 铜钱
     Vector {
         seed: 5,
         method: Method::Coins,
@@ -147,7 +147,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 0,
         primary_element: 0,
     },
-    // seed 6 / yarrow
+    // 种子 6 / 蓍草
     Vector {
         seed: 6,
         method: Method::Yarrow,
@@ -158,7 +158,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 2,
         primary_element: 1,
     },
-    // seed 6 / coins
+    // 种子 6 / 铜钱
     Vector {
         seed: 6,
         method: Method::Coins,
@@ -169,7 +169,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 2,
         primary_element: 0,
     },
-    // seed 7 / yarrow
+    // 种子 7 / 蓍草
     Vector {
         seed: 7,
         method: Method::Yarrow,
@@ -180,7 +180,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 3,
         primary_element: 2,
     },
-    // seed 7 / coins
+    // 种子 7 / 铜钱
     Vector {
         seed: 7,
         method: Method::Coins,
@@ -191,7 +191,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 5,
         primary_element: 1,
     },
-    // seed 8 / yarrow
+    // 种子 8 / 蓍草
     Vector {
         seed: 8,
         method: Method::Yarrow,
@@ -202,7 +202,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 5,
         primary_element: 2,
     },
-    // seed 8 / coins
+    // 种子 8 / 铜钱
     Vector {
         seed: 8,
         method: Method::Coins,
@@ -213,7 +213,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 1,
         primary_element: 3,
     },
-    // seed 9 / yarrow
+    // 种子 9 / 蓍草
     Vector {
         seed: 9,
         method: Method::Yarrow,
@@ -224,7 +224,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 5,
         primary_element: 2,
     },
-    // seed 9 / coins
+    // 种子 9 / 铜钱
     Vector {
         seed: 9,
         method: Method::Coins,
@@ -235,7 +235,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 7,
         primary_element: 3,
     },
-    // seed 10 / yarrow
+    // 种子 10 / 蓍草
     Vector {
         seed: 10,
         method: Method::Yarrow,
@@ -246,7 +246,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 0,
         primary_element: 0,
     },
-    // seed 10 / coins
+    // 种子 10 / 铜钱
     Vector {
         seed: 10,
         method: Method::Coins,
@@ -257,7 +257,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 3,
         primary_element: 2,
     },
-    // seed 11 / yarrow
+    // 种子 11 / 蓍草
     Vector {
         seed: 11,
         method: Method::Yarrow,
@@ -268,7 +268,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 0,
         primary_element: 2,
     },
-    // seed 11 / coins
+    // 种子 11 / 铜钱
     Vector {
         seed: 11,
         method: Method::Coins,
@@ -279,7 +279,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 3,
         primary_element: 0,
     },
-    // seed 12 / yarrow
+    // 种子 12 / 蓍草
     Vector {
         seed: 12,
         method: Method::Yarrow,
@@ -290,7 +290,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 3,
         primary_element: 0,
     },
-    // seed 12 / coins
+    // 种子 12 / 铜钱
     Vector {
         seed: 12,
         method: Method::Coins,
@@ -301,7 +301,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 7,
         primary_element: 2,
     },
-    // seed 13 / yarrow
+    // 种子 13 / 蓍草
     Vector {
         seed: 13,
         method: Method::Yarrow,
@@ -312,7 +312,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 6,
         primary_element: 3,
     },
-    // seed 13 / coins
+    // 种子 13 / 铜钱
     Vector {
         seed: 13,
         method: Method::Coins,
@@ -323,7 +323,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 5,
         primary_element: 3,
     },
-    // seed 14 / yarrow
+    // 种子 14 / 蓍草
     Vector {
         seed: 14,
         method: Method::Yarrow,
@@ -334,7 +334,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 3,
         primary_element: 3,
     },
-    // seed 14 / coins
+    // 种子 14 / 铜钱
     Vector {
         seed: 14,
         method: Method::Coins,
@@ -345,7 +345,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 1,
         primary_element: 3,
     },
-    // seed 15 / yarrow
+    // 种子 15 / 蓍草
     Vector {
         seed: 15,
         method: Method::Yarrow,
@@ -356,7 +356,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 7,
         primary_element: 3,
     },
-    // seed 15 / coins
+    // 种子 15 / 铜钱
     Vector {
         seed: 15,
         method: Method::Coins,
@@ -367,7 +367,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 6,
         primary_element: 0,
     },
-    // seed 16 / yarrow
+    // 种子 16 / 蓍草
     Vector {
         seed: 16,
         method: Method::Yarrow,
@@ -378,7 +378,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 2,
         primary_element: 3,
     },
-    // seed 16 / coins
+    // 种子 16 / 铜钱
     Vector {
         seed: 16,
         method: Method::Coins,
@@ -389,7 +389,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 0,
         primary_element: 3,
     },
-    // seed 17 / yarrow
+    // 种子 17 / 蓍草
     Vector {
         seed: 17,
         method: Method::Yarrow,
@@ -400,7 +400,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 2,
         primary_element: 3,
     },
-    // seed 17 / coins
+    // 种子 17 / 铜钱
     Vector {
         seed: 17,
         method: Method::Coins,
@@ -411,7 +411,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 6,
         primary_element: 0,
     },
-    // seed 18 / yarrow
+    // 种子 18 / 蓍草
     Vector {
         seed: 18,
         method: Method::Yarrow,
@@ -422,7 +422,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 1,
         primary_element: 0,
     },
-    // seed 18 / coins
+    // 种子 18 / 铜钱
     Vector {
         seed: 18,
         method: Method::Coins,
@@ -433,7 +433,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 4,
         primary_element: 4,
     },
-    // seed 19 / yarrow
+    // 种子 19 / 蓍草
     Vector {
         seed: 19,
         method: Method::Yarrow,
@@ -444,7 +444,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 7,
         primary_element: 2,
     },
-    // seed 19 / coins
+    // 种子 19 / 铜钱
     Vector {
         seed: 19,
         method: Method::Coins,
@@ -455,7 +455,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 4,
         primary_element: 1,
     },
-    // seed 20 / yarrow
+    // 种子 20 / 蓍草
     Vector {
         seed: 20,
         method: Method::Yarrow,
@@ -466,7 +466,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 2,
         primary_element: 3,
     },
-    // seed 20 / coins
+    // 种子 20 / 铜钱
     Vector {
         seed: 20,
         method: Method::Coins,
@@ -477,7 +477,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 0,
         primary_element: 3,
     },
-    // seed 21 / yarrow
+    // 种子 21 / 蓍草
     Vector {
         seed: 21,
         method: Method::Yarrow,
@@ -488,7 +488,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 7,
         primary_element: 3,
     },
-    // seed 21 / coins
+    // 种子 21 / 铜钱
     Vector {
         seed: 21,
         method: Method::Coins,
@@ -499,7 +499,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 6,
         primary_element: 3,
     },
-    // seed 22 / yarrow
+    // 种子 22 / 蓍草
     Vector {
         seed: 22,
         method: Method::Yarrow,
@@ -510,7 +510,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 6,
         primary_element: 3,
     },
-    // seed 22 / coins
+    // 种子 22 / 铜钱
     Vector {
         seed: 22,
         method: Method::Coins,
@@ -521,7 +521,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 3,
         primary_element: 2,
     },
-    // seed 23 / yarrow
+    // 种子 23 / 蓍草
     Vector {
         seed: 23,
         method: Method::Yarrow,
@@ -532,7 +532,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 3,
         primary_element: 3,
     },
-    // seed 23 / coins
+    // 种子 23 / 铜钱
     Vector {
         seed: 23,
         method: Method::Coins,
@@ -543,7 +543,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 5,
         primary_element: 1,
     },
-    // seed 24 / yarrow
+    // 种子 24 / 蓍草
     Vector {
         seed: 24,
         method: Method::Yarrow,
@@ -554,7 +554,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 5,
         primary_element: 1,
     },
-    // seed 24 / coins
+    // 种子 24 / 铜钱
     Vector {
         seed: 24,
         method: Method::Coins,
@@ -565,7 +565,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 7,
         primary_element: 4,
     },
-    // seed 25 / yarrow
+    // 种子 25 / 蓍草
     Vector {
         seed: 25,
         method: Method::Yarrow,
@@ -576,7 +576,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 0,
         primary_element: 0,
     },
-    // seed 25 / coins
+    // 种子 25 / 铜钱
     Vector {
         seed: 25,
         method: Method::Coins,
@@ -587,7 +587,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 3,
         primary_element: 2,
     },
-    // seed 26 / yarrow
+    // 种子 26 / 蓍草
     Vector {
         seed: 26,
         method: Method::Yarrow,
@@ -598,7 +598,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 0,
         primary_element: 0,
     },
-    // seed 26 / coins
+    // 种子 26 / 铜钱
     Vector {
         seed: 26,
         method: Method::Coins,
@@ -609,7 +609,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 5,
         primary_element: 3,
     },
-    // seed 27 / yarrow
+    // 种子 27 / 蓍草
     Vector {
         seed: 27,
         method: Method::Yarrow,
@@ -620,7 +620,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 7,
         primary_element: 1,
     },
-    // seed 27 / coins
+    // 种子 27 / 铜钱
     Vector {
         seed: 27,
         method: Method::Coins,
@@ -631,7 +631,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 2,
         primary_element: 2,
     },
-    // seed 28 / yarrow
+    // 种子 28 / 蓍草
     Vector {
         seed: 28,
         method: Method::Yarrow,
@@ -642,7 +642,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 1,
         primary_element: 0,
     },
-    // seed 28 / coins
+    // 种子 28 / 铜钱
     Vector {
         seed: 28,
         method: Method::Coins,
@@ -653,7 +653,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 6,
         primary_element: 4,
     },
-    // seed 29 / yarrow
+    // 种子 29 / 蓍草
     Vector {
         seed: 29,
         method: Method::Yarrow,
@@ -664,7 +664,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 7,
         primary_element: 3,
     },
-    // seed 29 / coins
+    // 种子 29 / 铜钱
     Vector {
         seed: 29,
         method: Method::Coins,
@@ -675,7 +675,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 0,
         primary_element: 3,
     },
-    // seed 30 / yarrow
+    // 种子 30 / 蓍草
     Vector {
         seed: 30,
         method: Method::Yarrow,
@@ -686,7 +686,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 4,
         primary_element: 3,
     },
-    // seed 30 / coins
+    // 种子 30 / 铜钱
     Vector {
         seed: 30,
         method: Method::Coins,
@@ -697,7 +697,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 0,
         primary_element: 3,
     },
-    // seed 31 / yarrow
+    // 种子 31 / 蓍草
     Vector {
         seed: 31,
         method: Method::Yarrow,
@@ -708,7 +708,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 0,
         primary_element: 3,
     },
-    // seed 31 / coins
+    // 种子 31 / 铜钱
     Vector {
         seed: 31,
         method: Method::Coins,
@@ -719,7 +719,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 1,
         primary_element: 2,
     },
-    // seed 32 / yarrow
+    // 种子 32 / 蓍草
     Vector {
         seed: 32,
         method: Method::Yarrow,
@@ -730,7 +730,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 5,
         primary_element: 2,
     },
-    // seed 32 / coins
+    // 种子 32 / 铜钱
     Vector {
         seed: 32,
         method: Method::Coins,
@@ -741,7 +741,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 1,
         primary_element: 0,
     },
-    // seed 33 / yarrow
+    // 种子 33 / 蓍草
     Vector {
         seed: 33,
         method: Method::Yarrow,
@@ -752,7 +752,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 0,
         primary_element: 3,
     },
-    // seed 33 / coins
+    // 种子 33 / 铜钱
     Vector {
         seed: 33,
         method: Method::Coins,
@@ -763,7 +763,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 3,
         primary_element: 2,
     },
-    // seed 34 / yarrow
+    // 种子 34 / 蓍草
     Vector {
         seed: 34,
         method: Method::Yarrow,
@@ -774,7 +774,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 4,
         primary_element: 3,
     },
-    // seed 34 / coins
+    // 种子 34 / 铜钱
     Vector {
         seed: 34,
         method: Method::Coins,
@@ -785,7 +785,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 6,
         primary_element: 0,
     },
-    // seed 35 / yarrow
+    // 种子 35 / 蓍草
     Vector {
         seed: 35,
         method: Method::Yarrow,
@@ -796,7 +796,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 1,
         primary_element: 0,
     },
-    // seed 35 / coins
+    // 种子 35 / 铜钱
     Vector {
         seed: 35,
         method: Method::Coins,
@@ -807,7 +807,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 2,
         primary_element: 2,
     },
-    // seed 36 / yarrow
+    // 种子 36 / 蓍草
     Vector {
         seed: 36,
         method: Method::Yarrow,
@@ -818,7 +818,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 4,
         primary_element: 0,
     },
-    // seed 36 / coins
+    // 种子 36 / 铜钱
     Vector {
         seed: 36,
         method: Method::Coins,
@@ -829,7 +829,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 4,
         primary_element: 3,
     },
-    // seed 37 / yarrow
+    // 种子 37 / 蓍草
     Vector {
         seed: 37,
         method: Method::Yarrow,
@@ -840,7 +840,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 4,
         primary_element: 4,
     },
-    // seed 37 / coins
+    // 种子 37 / 铜钱
     Vector {
         seed: 37,
         method: Method::Coins,
@@ -851,7 +851,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 0,
         primary_element: 2,
     },
-    // seed 38 / yarrow
+    // 种子 38 / 蓍草
     Vector {
         seed: 38,
         method: Method::Yarrow,
@@ -862,7 +862,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 4,
         primary_element: 2,
     },
-    // seed 38 / coins
+    // 种子 38 / 铜钱
     Vector {
         seed: 38,
         method: Method::Coins,
@@ -873,7 +873,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 4,
         primary_element: 3,
     },
-    // seed 39 / yarrow
+    // 种子 39 / 蓍草
     Vector {
         seed: 39,
         method: Method::Yarrow,
@@ -884,7 +884,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 1,
         primary_element: 0,
     },
-    // seed 39 / coins
+    // 种子 39 / 铜钱
     Vector {
         seed: 39,
         method: Method::Coins,
@@ -895,7 +895,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 4,
         primary_element: 0,
     },
-    // seed 40 / yarrow
+    // 种子 40 / 蓍草
     Vector {
         seed: 40,
         method: Method::Yarrow,
@@ -906,7 +906,7 @@ const VECTORS: [Vector; 80] = [
         lower_trigram: 4,
         primary_element: 4,
     },
-    // seed 40 / coins
+    // 种子 40 / 铜钱
     Vector {
         seed: 40,
         method: Method::Coins,

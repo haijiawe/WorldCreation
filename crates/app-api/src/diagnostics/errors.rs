@@ -1,20 +1,20 @@
-//! The recent-error ring behind the error panel (CAP-115, §4.4).
+//! 错误面板背后的最近错误环形队列（CAP-115，§4.4）。
 //!
-//! # One source of errors
+//! # 单一错误来源
 //!
-//! §4.4 rules that the error panel must not invent a second error source: it reads the
-//! counters plus the last N errors *that were actually surfaced*, and nothing else.
-//! [`record_error`] is therefore called from the host's single `log_failure` seam (every
-//! command failure) and from [`crate::ai`] when a model call fails, so the ring cannot
-//! disagree with what the user saw and what the log line says.
+//! §4.4 规定错误面板不得另造第二个错误来源：它读取的是
+//! 计数器，加上最近 N 条*真正被呈现过的*错误，别的一概不读。
+//! 因此 [`record_error`] 只从宿主唯一的 `log_failure` 接缝（每一次
+//! 命令失败）以及模型调用失败时的 [`crate::ai`] 被调用，这样环形队列就不会
+//! 与用户看到的、日志行写的东西对不上。
 //!
-//! # What is stored, and what is not
+//! # 存什么，不存什么
 //!
-//! The ring stores the error *as the caller saw it*: code, correlation id, the source
-//! that produced it, and a bounded message. It stores no clock reading (a diagnostic
-//! record must not become a time source) and it redacts nothing at insertion time:
-//! redaction happens once, at export, over every outbound byte (see [`super::redact`]).
-//! Inserting the raw text keeps one authority for redaction instead of two.
+//! 环形队列存的是*调用方当时看到的*那个错误：错误码、correlation id、产生它的
+//! 来源，以及一条有长度上限的消息。它不存时钟读数（一条诊断
+//! 记录不得变成时间来源），也不在插入时做任何脱敏：
+//! 脱敏只在导出时对每一个出站字节做一次（见 [`super::redact`]）。
+//! 插入原文，可以让脱敏只有一处权威而不是两处。
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -23,32 +23,32 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::ApiError;
 
-/// How many errors the panel keeps. §4.4 says "the last N"; `20` is the frozen N.
+/// 面板保留多少条错误。§4.4 说的是「最近 N 条」；`20` 就是这个冻结的 N。
 pub const MAX_RECENT_ERRORS: usize = 20;
 
-/// A message longer than this is cut: the ring is a support aid, not a log sink.
+/// 超过这个长度的消息会被截断：环形队列是支持辅助，不是日志 sink。
 pub const MAX_ERROR_MESSAGE_CHARS: usize = 512;
 
-/// The suffix appended when a message had to be cut.
+/// 消息不得不被截断时追加的后缀。
 const TRUNCATION_SUFFIX: &str = "...";
 
-/// One error as the panel sees it.
+/// 错误面板看到的一条错误。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RecentErrorDto {
-    /// Stable `SCREAMING_SNAKE_CASE` code (`PROJECTION_PAYLOAD_TOO_LARGE`, ...).
+    /// 稳定的 `SCREAMING_SNAKE_CASE` 错误码（`PROJECTION_PAYLOAD_TOO_LARGE` 等）。
     pub code: String,
-    /// The correlation id the caller got in its envelope.
+    /// 调用方在其信封里拿到的 correlation id。
     pub correlation_id: String,
-    /// The command or layer that reported it (`projection_query`, `ai.drain`, ...).
+    /// 上报它的命令或层（`projection_query`、`ai.drain` 等）。
     pub source: String,
-    /// The message, bounded to [`MAX_ERROR_MESSAGE_CHARS`] characters.
+    /// 消息内容，长度限制在 [`MAX_ERROR_MESSAGE_CHARS`] 个字符以内。
     pub message: String,
 }
 
 static RECENT: Mutex<VecDeque<RecentErrorDto>> = Mutex::new(VecDeque::new());
 
-/// Records one error for the panel, evicting the oldest when full.
+/// 为面板记录一条错误，满了就淘汰最旧的一条。
 pub fn record_error(error: &ApiError, source: &str) {
     record_error_fields(
         error.code.as_str(),
@@ -58,10 +58,10 @@ pub fn record_error(error: &ApiError, source: &str) {
     );
 }
 
-/// Records one error from its parts.
+/// 按各组成部分记录一条错误。
 ///
-/// [`record_error`] is the normal entry point; this exists for the AI layer, whose
-/// failure is a `ModelError` first and an `ApiError` only if it reaches the seam.
+/// [`record_error`] 是常规入口；这个函数留给 AI 层用，它的
+/// 失败首先是 `ModelError`，只有抵达接缝时才变成 `ApiError`。
 pub fn record_error_fields(code: &str, message: &str, correlation_id: &str, source: &str) {
     let entry = RecentErrorDto {
         code: code.to_owned(),
@@ -77,16 +77,16 @@ pub fn record_error_fields(code: &str, message: &str, correlation_id: &str, sour
     ring.push_back(entry);
 }
 
-/// The ring in arrival order, oldest first.
+/// 按到达顺序排列的环形队列，最旧的在前。
 #[must_use]
 pub fn recent_errors() -> Vec<RecentErrorDto> {
     lock().iter().cloned().collect()
 }
 
-/// Empties the ring.
+/// 清空环形队列。
 ///
-/// The host clears it when the user starts a fresh diagnostic session; the tests clear
-/// it so a delta assertion cannot be polluted by an earlier test in the same binary.
+/// 用户开始新的诊断会话时宿主会清空它；测试清空它，
+/// 是为了让增量断言不被同一个二进制里更早的测试污染。
 pub fn reset_recent_errors() {
     lock().clear();
 }
@@ -100,8 +100,8 @@ fn truncate_message(message: &str) -> String {
     cut
 }
 
-/// A poisoned lock must not turn a diagnostic write into a panic: the ring is
-/// best-effort telemetry, so the data is recovered instead of unwrapped.
+/// 中毒的锁不能让一次诊断写入变成 panic：环形队列是
+/// 尽力而为的遥测，所以数据是被恢复出来的，而不是 unwrap 出来的。
 fn lock() -> std::sync::MutexGuard<'static, VecDeque<RecentErrorDto>> {
     RECENT.lock().unwrap_or_else(|poison| poison.into_inner())
 }
@@ -110,9 +110,9 @@ fn lock() -> std::sync::MutexGuard<'static, VecDeque<RecentErrorDto>> {
 mod tests {
     use super::*;
 
-    /// The ring is process-wide, and Rust runs a binary's tests on parallel threads:
-    /// each test here takes this lock so a reset/observe pair cannot interleave with
-    /// the next test's writes.
+    /// 环形队列是进程级的，而 Rust 在并行线程上跑同一个二进制的测试：
+    /// 这里的每个测试都持有这把锁，这样一对重置/观察不会与
+    /// 下一个测试的写入交错。
     static RING_LOCK: Mutex<()> = Mutex::new(());
 
     fn ring() -> std::sync::MutexGuard<'static, ()> {

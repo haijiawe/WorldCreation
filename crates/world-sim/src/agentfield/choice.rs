@@ -1,86 +1,86 @@
-//! Choosing: which of the forty-two possible deeds an actor actually considers, and which one it
-//! picks (CAP-058).
+//! 选择：一个行动者实际会考虑的四十二种行为中的哪些，以及它最终
+//! 挑中哪一个（CAP-058）。
 //!
-//! The old engine's `generateActions` walked `objects × operations`, computed an affordability from
-//! the capability the operation's primitive needs, dropped everything below a floor, scored the
-//! rest from the actor's drives and the operation's risk, and `chooseAction` took the maximum. All
-//! of that is here, in integers.
+//! 旧引擎的 `generateActions` 遍历 `objects × operations`，依据操作原语所需的能力
+//! 计算可负担度，丢弃低于下限的一切，再按行动者的驱力
+//! 与操作的风险对其余的评分，最后由 `chooseAction` 取最大值。这一切
+//! 都在这里，且以整数实现。
 //!
-//! # Why no noise
+//! # 为何没有噪声
 //!
-//! The old `chooseAction` added `noise(rng, w, eps)` to every score before sorting, so that two
-//! equally-placed actors did not move in lockstep. Here there is no `rng` parameter at all: the
-//! caller supplies the drives and the capabilities, and two actors with the same drives and
-//! capabilities choose the same thing. That is a **deliberate difference** and it is the property
-//! this module is worth having for — "the same world reaches the same choice" is the replay
-//! guarantee, and a fetch of the system's `world_rng` stream would have to be keyed to something
-//! outside this pure function to be replayable. A caller that *does* have a keyed stream (a system
-//! running with a `SystemContext`) can add its own variation by varying the drives, which is where
-//! the old engine put most of its variation too.
+//! 旧的 `chooseAction` 在排序前给每个分数加上 `noise(rng, w, eps)`，以免
+//! 两个处境相同的行动者步调一致地行动。这里根本没有 `rng` 参数：
+//! 调用方提供驱力与能力，而驱力与能力相同的两个行动者会做出相同的选择。
+//! 这是**刻意的差异**，也正是本模块值得存在的属性——“同一个世界到达同一个
+//! 选择”就是回放保证；若要去取系统的 `world_rng` 流，就必须以本纯函数之外的
+//! 某个东西为键，才可能可回放。而*确实*拥有带键流的调用方（一个
+//! 在 `SystemContext` 下运行的系统）可以通过改变驱力来加入自己的变化，
+//! 旧引擎的大部分变化也正是放在那里。
+//! 在那里。
 //!
-//! # The tie-break
+//! # 并列决胜
 //!
-//! Equal scores are broken by declaration order: object first, then operation, both in wire-code
+//! 相同分数按声明顺序决胜：先对象，后操作，两者都按 wire-code
 //! order. The old engine's `sort` was stable and its comment says plainly that "并列保持生成序"
-//! (ties keep generation order), and generation order was exactly this nested loop, so the
-//! tie-break here is the old one rather than a new invention.
+//! （并列保留生成顺序），而生成顺序正是这个嵌套循环，因此
+//! 这里的决胜规则是旧的，而非新发明的。
 
 use world_domain::BeingIntent;
 
 use super::field::{Caps, Drive, Drives, ObjKey, OpKey, derive_intent};
 use super::{ACTION_BASELINE_BP, BP_SCALE, MAX_ACTIONS, MIN_AFFORD_BP};
 
-/// One deed an actor could perform right now.
+/// 一个行动者此刻可以执行的一种行为。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Action {
-    /// What it would be done to.
+    /// 它作用的对象。
     pub object: ObjKey,
-    /// What would be done.
+    /// 将要执行的操作。
     pub op: OpKey,
-    /// The kernel intent this deed becomes.
+    /// 该行为所变成的内核 intent。
     pub intent: BeingIntent,
-    /// How able the actor is to do it, in basis points.
+    /// 行动者执行它的能力，以 basis points 计。
     pub afford_bp: i32,
-    /// How much the actor wants what it serves, in basis points.
+    /// 行动者对其所服务之物的渴望程度，以 basis points 计。
     pub appeal_bp: i32,
-    /// The deterministic score it was ranked by.
+    /// 它据此排序的确定性分数。
     pub score: i64,
 }
 
 impl Action {
-    /// The stable text form, for logs and tests: `"seize/throne"`.
+    /// 供日志与测试使用的稳定文本形式：`"seize/throne"`。
     #[must_use]
     pub fn label(&self) -> String {
         format!("{}/{}", self.op.as_str(), self.object.as_str())
     }
 }
 
-/// The score of a deed, from its affordability, its appeal and the risk of the operation.
+/// 一种行为的分数，由可负担度、吸引力与操作的风险得出。
 ///
-/// The formula is the old
-/// `aff * (appeal + 0.3) - (1 - aff) * risk * 0.5`, multiplied through by `BP_SCALE` so the
-/// result is an integer. An actor that cannot do a thing weighs its risk against it twice over;
-/// an actor that can do it easily does not.
+/// 公式即旧的
+/// `aff * (appeal + 0.3) - (1 - aff) * risk * 0.5`，整体乘以 `BP_SCALE`，
+/// 使结果为整数。做不到一件事的行动者会把风险反复双重计入，
+/// 而轻易能做到的行动者则不会。
 #[must_use]
 pub fn score_of(afford_bp: i32, appeal_bp: i32, risk_bp: i32) -> i64 {
     let afford = i64::from(afford_bp);
     let appeal = i64::from(appeal_bp) + i64::from(ACTION_BASELINE_BP);
     let risk = i64::from(risk_bp);
     let scale = i64::from(BP_SCALE);
-    // afford * appeal is at most 1e4 * 1.3e4; the risk term is at most 1e4 * 0.45e4 / 2. Both fit
-    // in i64 with room to spare, and neither division truncates a value that could reach zero by
-    // accident: the risk term is `/ 2` on an even product only when risk is even, and truncation
-    // toward zero is the same thing the old float arithmetic did for a non-negative product.
+    // afford * appeal 至多为 1e4 * 1.3e4；风险项至多为 1e4 * 0.45e4 / 2。两者都
+    // 能宽裕地放进 i64，且两个除法都不会截断一个可能意外归零的值：
+    // 风险项只会在风险为偶数时对偶数乘积做 `/ 2`，而向零截断
+    // 与旧的浮点运算对非负乘积所做的正是同一件事。
     afford * appeal - (scale - afford) * risk / 2
 }
 
-/// The affordability of doing `op` to `object`, in basis points.
+/// 对 `object` 执行 `op` 的可负担度，以 basis points 计。
 ///
-/// Affordance is the product of two readings: how able the actor is at the primitive the operation
-/// needs, and how open the object is to being acted on at all. The old engine carried the second
-/// number as a live function of the world (`OBJECTS[].open`); here it is
-/// [`Self::openness`], a closed table, because this module has no world to read — the caller who
-/// has one can scale the result.
+/// 可负担度是两个读数的乘积：行动者在操作所需原语上的能力，
+/// 以及对象对施加操作本身的开放程度。旧引擎把第二个
+/// 数字当作世界的实时函数（`OBJECTS[].open`）；这里是
+/// [`Self::openness`]，一张封闭表，因为本模块没有世界可读——
+/// 拥有世界的调用方可以按比例缩放结果。
 #[must_use]
 pub fn afford_bp(caps: &Caps, op: OpKey, object: ObjKey) -> i32 {
     let mean = i64::from(caps.mean(op.primitive().need()));
@@ -90,11 +90,11 @@ pub fn afford_bp(caps: &Caps, op: OpKey, object: ObjKey) -> i32 {
     i32::try_from(product.clamp(0, scale)).unwrap_or(BP_SCALE)
 }
 
-/// How open an object is to being acted on, in basis points — the old `OBJECTS[].open`, frozen.
+/// 对象对施加操作的开放程度，以 basis points 计——旧的 `OBJECTS[].open`，冻结。
 ///
 /// The old values were functions of the world (the throne is as open as the sovereign is weak);
-/// this is the value those functions return in a world at rest. Keeping a constant here is what
-/// makes the module pure; a caller with a real world passes its own number.
+/// 这就是那些函数在一个静止的世界中所返回的值。在此保留一个常量，
+/// 正是本模块保持纯粹的原因；拥有真实世界的调用方传入自己的数字。
 #[must_use]
 pub const fn openness(object: ObjKey) -> i32 {
     match object {
@@ -108,11 +108,11 @@ pub const fn openness(object: ObjKey) -> i32 {
     }
 }
 
-/// Every deed worth considering, best first.
+/// 所有值得考虑的行为，最优者在前。
 ///
 /// Deeds below [`MIN_AFFORD_BP`] are not generated at all — the old engine's "做不到的不会去想"
-/// (what cannot be done is not thought of). The list is truncated to [`MAX_ACTIONS`] *after*
-/// ranking, so the cap cannot hide the best deed.
+/// （做不到的事不会被想到）。列表在排序*之后*才截断到 [`MAX_ACTIONS`]，
+/// 因此上限不会藏起最优行为。
 #[must_use]
 pub fn generate_actions(drives: &Drives, caps: &Caps) -> Vec<Action> {
     let mut actions: Vec<Action> = Vec::new();
@@ -133,35 +133,35 @@ pub fn generate_actions(drives: &Drives, caps: &Caps) -> Vec<Action> {
             });
         }
     }
-    // Best first, ties by generation order: `sort_by_key` is a stable sort, and the generation
-    // order above is object-major then operation-minor, which is the old nested loop.
+    // 最优者在前，并列按生成顺序：`sort_by_key` 是稳定排序，
+    // 而上文的生成顺序以对象为外层、操作为内层，也就是旧的嵌套循环。
     actions.sort_by_key(|action| std::cmp::Reverse(action.score));
     actions.truncate(MAX_ACTIONS);
     actions
 }
 
-/// The single deed the actor picks, or `None` when nothing is affordable.
+/// 行动者挑中的那一种行为，或在什么都负担不起时为 `None`。
 #[must_use]
 pub fn best_action(drives: &Drives, caps: &Caps) -> Option<Action> {
     generate_actions(drives, caps).into_iter().next()
 }
 
-/// The intent the actor would choose, or `None` when it can afford nothing.
+/// 行动者会选择的内核 intent，或在它什么都负担不起时为 `None`。
 ///
-/// `None` is not `Idle`: an actor that can do nothing is not the same as an actor that chooses to
-/// do nothing, and the old engine distinguished them too (its fallback was a made-up
-/// `{obj: 'self', op: 'hold'}` with `afford: 0.5`, which here would be a fabricated capable
-/// actor). The caller decides what an actor with no options does.
+/// `None` 不是 `Idle`：什么也做不了的行动者，与选择
+/// 什么都不做的行动者并不相同，旧引擎也做了区分（它的兜底是一个编造的
+/// `{obj: 'self', op: 'hold'}`，`afford: 0.5`，在此那将是一个被捏造出来的
+/// 有能力的行动者）。没有可选项的行动者该做什么，由调用方决定。
 #[must_use]
 pub fn best_intent(drives: &Drives, caps: &Caps) -> Option<BeingIntent> {
     best_action(drives, caps).map(|action| action.intent)
 }
 
-/// A drive table and a capability table that an actor of the old engine's shape would have.
+/// 一张驱力表与一张能力表，与旧引擎形态的行动者会拥有的相符。
 ///
-/// The old `viewOfClan` / `viewOfGeneral` / `viewOfAggregate` built these from live world numbers.
-/// This constructor is the at-rest version, used by tests and by any caller that has an actor but
-/// not a world: one drive at the given weight, everything else zero.
+/// 旧的 `viewOfClan` / `viewOfGeneral` / `viewOfAggregate` 用实时的世界数字构建它们。
+/// 本构造函数是静止版本，供测试以及那些有行动者但
+/// 没有世界的调用方使用：一个驱力取给定权重，其余全为零。
 #[must_use]
 pub const fn focused(drive: Drive, weight_bp: i32) -> Drives {
     Drives::only(drive, weight_bp)
@@ -184,11 +184,11 @@ mod tests {
         let capable = generate_actions(&driven, &all_round());
         assert!(!capable.is_empty());
         assert!(capable.len() <= MAX_ACTIONS);
-        // Best first.
+        // 最优者在前。
         for pair in capable.windows(2) {
             assert!(pair[0].score >= pair[1].score, "the list is not sorted");
         }
-        // An actor with no capabilities can do nothing at all.
+        // 没有任何能力的行动者什么也做不了。
         assert!(generate_actions(&driven, &Caps::none()).is_empty());
         assert!(best_action(&driven, &Caps::none()).is_none());
         assert!(best_intent(&driven, &Caps::none()).is_none());
@@ -196,8 +196,8 @@ mod tests {
 
     #[test]
     fn the_cap_is_applied_after_ranking_so_the_best_deed_survives() {
-        // The full cross product is forty-two deeds; a capable driven actor sees more than the
-        // cap, and the best one is still first.
+        // 完整交叉积是四十二种行为；一个有驱力的能干行动者看到的超过
+        // 上限，而最优的那一个仍在首位。
         let driven = focused(Drive::Security, BP_SCALE);
         let capable = all_round();
         let mut counted = 0;
@@ -219,8 +219,8 @@ mod tests {
 
     #[test]
     fn what_an_actor_wants_changes_what_it_picks() {
-        // The same capabilities, four different drives: four different first choices. This is the
-        // whole reason the drive table exists, so it is asserted rather than assumed.
+        // 同样的能力、四种不同的驱力：四种不同的首选。这正是
+        // 驱力表存在的全部理由，因此要断言而非假设。
         let capable = all_round();
         let mut chosen = std::collections::BTreeSet::new();
         for drive in Drive::ALL {
@@ -235,12 +235,12 @@ mod tests {
 
     #[test]
     fn a_wealthy_actor_can_afford_what_a_penniless_one_cannot() {
-        // `shift` needs wealth and influence, so a rich actor can grow and a poor one cannot.
+        // `shift` 需要财富与影响力，因此富有的行动者能成长，贫穷的不能。
         let rich = Caps::only(Capability::Wealth, BP_SCALE);
         let poor = Caps::only(Capability::Force, BP_SCALE);
         assert!(afford_bp(&rich, OpKey::Grow, ObjKey::Treasury) >= MIN_AFFORD_BP);
         assert!(afford_bp(&poor, OpKey::Grow, ObjKey::Treasury) < MIN_AFFORD_BP);
-        // Force alone opens `seize`, which needs force and influence.
+        // 单凭暴力即可打开 `seize`，它需要暴力与影响力。
         assert!(afford_bp(&poor, OpKey::Seize, ObjKey::Rivals) >= MIN_AFFORD_BP);
     }
 
@@ -256,8 +256,8 @@ mod tests {
             score_of(8_000, 3_000, 0) > base,
             "more affordable did not help"
         );
-        // An actor who can afford nothing scores negative on any risky deed and zero on a safe
-        // one: the risk term is the whole cost, and `avoid` has none.
+        // 什么都负担不起的行动者，对任何有风险的行为都得负分，对无风险的
+        // 行为得零分：风险项就是全部成本，而 `avoid` 没有风险。
         assert!(score_of(0, 3_000, 4_500) < 0);
         assert_eq!(score_of(0, 3_000, 0), 0);
         assert_eq!(score_of(0, 0, 0), 0);
@@ -265,9 +265,9 @@ mod tests {
 
     #[test]
     fn ties_are_broken_by_declaration_order() {
-        // Two objects with the same openness and the same tags would tie; the earlier one in
-        // wire-code order must come first. `self` (0) and `retainers` (6) differ in tags, so the
-        // tie is checked on the generation order directly.
+        // 两个开放度相同、标签也相同的对象会并列；wire-code 顺序中
+        // 较早者必须在前。`self`（0）与 `retainers`（6）标签不同，因此
+        // 并列直接在生成顺序上检查。
         let driven = Drives::none();
         let capable = all_round();
         let listed = generate_actions(&driven, &capable);

@@ -1,33 +1,30 @@
-//! Canonical float encoding: `f32`/`f64` travel as their IEEE-754 bits.
+//! 规范化浮点编码：`f32`/`f64` 以 IEEE-754 位模式传输。
 //!
-//! `docs/10-performance-budgets-and-transport.md` §2.2 rule 4 forbids textual float round-trips and
-//! any encoding that depends on the platform's decimal formatting. Authoritative state therefore
-//! stores the IEEE-754 bit pattern, which is why these newtypes exist:
+//! `docs/10-performance-budgets-and-transport.md` §2.2 规则 4 禁止文本形式的浮点往返，
+//! 也禁止任何依赖平台十进制格式化的编码。因此权威状态保存 IEEE-754 位模式，
+//! 这就是这些 newtype 存在的原因：
 //!
-//! * NaN and infinity are rejected at construction (they may never enter authoritative state,
-//!   `docs/05` §2.3);
-//! * `-0.0` is canonicalised to `+0.0`, because two bit patterns that compare equal would otherwise
-//!   produce two different snapshot hashes for the same world.
+//! * NaN 与无穷在构造时被拒绝（它们绝不能进入权威状态，`docs/05` §2.3）；
+//! * `-0.0` 被规范化为 `+0.0`，因为若非如此，两个比较相等的位模式会对同一个世界
+//!   产生两个不同的快照哈希。
 //!
-//! # Why fixed-width bytes rather than `u32`/`u64`
+//! # 为何用定宽字节而非 `u32`/`u64`
 //!
-//! Both codecs encode integers with varint compression. A float bit pattern is uniformly
-//! distributed, so its high bits are usually set and varint costs *more* than the raw width
-//! (measured: 5 bytes for an `f32`, 9 for an `f64`, versus 4 and 8). Storing the pattern as
-//! `[u8; 4]` / `[u8; 8]` makes serde emit the bytes verbatim: exactly 4/8 bytes under either codec,
-//! no tag, no length prefix, no varint. That also removes any dependence on a codec's varint
-//! implementation from the float encoding.
+//! 两个编解码器都用 varint 压缩整数。浮点位模式分布均匀，高位通常非零，
+//! 因此 varint 的开销比原始宽度*更大*（实测：`f32` 5 字节、`f64` 9 字节，而原始是 4 和 8）。
+//! 把位模式存为 `[u8; 4]` / `[u8; 8]` 会让 serde 原样输出字节：在任一编解码器下恰好 4/8 字节，
+//! 无标签、无长度前缀、无 varint。这也让浮点编码完全不依赖具体编解码器的 varint 实现。
 
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-/// A float that may not enter authoritative state.
+/// 不允许进入权威状态的浮点数。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FloatError {
-    /// The value was NaN.
+    /// 该值是 NaN。
     NotANumber,
-    /// The value was `+∞` or `-∞`.
+    /// 该值是 `+∞` 或 `-∞`。
     Infinite,
 }
 
@@ -42,21 +39,21 @@ impl fmt::Display for FloatError {
 
 impl std::error::Error for FloatError {}
 
-/// An `f32` stored as its IEEE-754 bit pattern, little-endian, four bytes.
+/// 以 IEEE-754 位模式保存的 `f32`，小端，四字节。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct F32Bits([u8; 4]);
 
-/// An `f64` stored as its IEEE-754 bit pattern, little-endian, eight bytes.
+/// 以 IEEE-754 位模式保存的 `f64`，小端，八字节。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct F64Bits([u8; 8]);
 
 impl F32Bits {
-    /// Zero, in canonical `+0.0` form.
+    /// 零，采用规范化的 `+0.0` 形式。
     pub const ZERO: Self = Self([0; 4]);
 
-    /// Canonicalise a float into its bits, rejecting non-finite values.
+    /// 把浮点数规范化为位模式，拒绝非有限值。
     pub fn from_f32(value: f32) -> Result<Self, FloatError> {
         if value.is_nan() {
             return Err(FloatError::NotANumber);
@@ -64,32 +61,32 @@ impl F32Bits {
         if value.is_infinite() {
             return Err(FloatError::Infinite);
         }
-        // `-0.0 == 0.0` but their bit patterns differ; canonicalise so equal states hash equally.
+        // `-0.0 == 0.0` 但位模式不同；规范化以保证相等的状态得到相同的哈希。
         let value = if value == 0.0 { 0.0 } else { value };
         Ok(Self(value.to_bits().to_le_bytes()))
     }
 
-    /// The raw bit pattern as an integer.
+    /// 以整数表示的原始位模式。
     #[must_use]
     pub fn bits(self) -> u32 {
         u32::from_le_bytes(self.0)
     }
 
-    /// The stored little-endian bytes.
+    /// 保存的小端字节。
     #[must_use]
     pub fn to_le_bytes(self) -> [u8; 4] {
         self.0
     }
 
-    /// Reconstruct the float from its bit pattern.
+    /// 从位模式重建浮点数。
     #[must_use]
     pub fn to_f32(self) -> f32 {
         f32::from_bits(self.bits())
     }
 
-    /// Build from a raw bit pattern without validation (tests and forensics only).
+    /// 从原始位模式构造，不做校验（仅供测试与取证）。
     ///
-    /// Prefer [`F32Bits::from_f32`] on any path that writes authoritative state.
+    /// 任何写入权威状态的路径都应优先使用 [`F32Bits::from_f32`]。
     #[must_use]
     pub fn from_raw_bits(bits: u32) -> Self {
         Self(bits.to_le_bytes())
@@ -97,10 +94,10 @@ impl F32Bits {
 }
 
 impl F64Bits {
-    /// Zero, in canonical `+0.0` form.
+    /// 零，采用规范化的 `+0.0` 形式。
     pub const ZERO: Self = Self([0; 8]);
 
-    /// Canonicalise a float into its bits, rejecting non-finite values.
+    /// 把浮点数规范化为位模式，拒绝非有限值。
     pub fn from_f64(value: f64) -> Result<Self, FloatError> {
         if value.is_nan() {
             return Err(FloatError::NotANumber);
@@ -112,25 +109,25 @@ impl F64Bits {
         Ok(Self(value.to_bits().to_le_bytes()))
     }
 
-    /// The raw bit pattern as an integer.
+    /// 以整数表示的原始位模式。
     #[must_use]
     pub fn bits(self) -> u64 {
         u64::from_le_bytes(self.0)
     }
 
-    /// The stored little-endian bytes.
+    /// 保存的小端字节。
     #[must_use]
     pub fn to_le_bytes(self) -> [u8; 8] {
         self.0
     }
 
-    /// Reconstruct the float from its bit pattern.
+    /// 从位模式重建浮点数。
     #[must_use]
     pub fn to_f64(self) -> f64 {
         f64::from_bits(self.bits())
     }
 
-    /// Build from a raw bit pattern without validation (tests and forensics only).
+    /// 从原始位模式构造，不做校验（仅供测试与取证）。
     #[must_use]
     pub fn from_raw_bits(bits: u64) -> Self {
         Self(bits.to_le_bytes())
@@ -186,7 +183,7 @@ mod tests {
         }
     }
 
-    /// Locks the encoding: verbatim little-endian bytes, no tag, no length prefix, no varint.
+    /// 锁定编码：原样的小端字节，无标签、无长度前缀、无 varint。
     #[test]
     fn bits_are_encoded_as_fixed_width_little_endian_bytes() {
         let f32_bits = F32Bits::from_f32(1.5).expect("finite");

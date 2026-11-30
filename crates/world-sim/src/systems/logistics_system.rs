@@ -669,6 +669,7 @@ mod tests {
             .insert(GoodId::GRAIN, ledger(grain_there));
         let mut state = WorldState {
             physical: Physical {
+                celestial: Default::default(),
                 primary_planet: None,
                 regions: BTreeMap::from([(
                     region,
@@ -705,6 +706,7 @@ mod tests {
                         },
                     ),
                 ]),
+                cities: std::collections::BTreeMap::new(),
             },
             ..WorldState::default()
         };

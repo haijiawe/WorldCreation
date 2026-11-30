@@ -5,7 +5,7 @@ mod common;
 use world_domain::{SystemId, Tick};
 use world_sim::advance_once;
 
-/// The resource system is the only batch-1 system with a cadence other than 1.
+/// 资源系统是第 1 批中唯一节奏不为 1 的系统。
 const RESOURCE_ID: SystemId = SystemId::new(4);
 
 #[test]
@@ -32,7 +32,7 @@ fn cadence_runs_every_nth_tick() {
         "a cadence-6 system runs at tick 0 and tick 6 only"
     );
 
-    // Everything else runs every tick: eleven further ticks by tick 11.
+    // 其余一切每个 tick 都运行：到第 11 个 tick 又跑了十一次。
     let calendar = state
         .system_state
         .last_run(SystemId::new(1))
@@ -42,8 +42,8 @@ fn cadence_runs_every_nth_tick() {
 
 #[test]
 fn stage_order_is_respected() {
-    // Register the later stage first on purpose: order must come from `Stage`, not from the
-    // order the caller happened to box the systems in.
+    // 故意先注册较晚的阶段：顺序必须来自 `Stage`，而不是来自
+    // 调用方碰巧把系统装箱的顺序。
     let log = common::CallLog::default();
     let early = common::RecorderSystem::with_log(
         SystemId::new(50),
@@ -69,7 +69,7 @@ fn stage_order_is_respected() {
         "Sense must run before DecideLocal regardless of registration order"
     );
 
-    // Within one stage, ascending `SystemId` decides.
+    // 同一阶段内，按 `SystemId` 升序决定。
     log.borrow_mut().clear();
     let first = common::RecorderSystem::with_log(
         SystemId::new(7),
@@ -108,17 +108,17 @@ fn a_cadence_six_system_skips_the_ticks_in_between() {
     );
 
     advance_once(&mut state, &registry).expect("tick 6");
-    // Exactly tick 6, not merely "some tick other than 0": a run record that says 1, 3 or 7
+    // 恰好是第 6 个 tick，而不只是「某个非 0 的 tick」：一条写着 1、3 或 7 的运行记录
     // would mean the cadence is not being honoured, and `assert_ne!(.., Tick(0))` cannot
-    // tell those apart.
+    // 才能把它们区分开。
     assert_eq!(
         state.system_state.last_run(RESOURCE_ID),
         Some(Tick::new(6)),
         "the resource system must record exactly its tick-6 run"
     );
 
-    // A cadence is not a one-off. Tick 7 is inside the next six-tick window, so the system
-    // must not run again there...
+    // 节奏不是一次性的。第 7 个 tick 落在下一个六 tick 窗口内，因此系统
+    // 在那里不得再次运行……
     advance_once(&mut state, &registry).expect("tick 7");
     assert_eq!(state.meta.tick, Tick::new(8));
     assert_eq!(
@@ -138,8 +138,8 @@ fn a_cadence_six_system_skips_the_ticks_in_between() {
         "a cadence-6 system must not run between ticks 7 and 11"
     );
 
-    // Tick 12 is the next due tick, so the run record moves — proving the system repeats
-    // rather than having run once.
+    // 第 12 个 tick 是下一个到期 tick，因此运行记录会移动——证明系统是重复运行
+    // 而不是只跑过一次。
     advance_once(&mut state, &registry).expect("tick 12");
     assert_eq!(state.meta.tick, Tick::new(13));
     assert_eq!(

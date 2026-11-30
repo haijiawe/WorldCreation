@@ -1,18 +1,18 @@
 /**
- * Contract guard for the projection adapter.
+ * 投影适配器的契约守卫。
  *
- * The wire arguments must stay the frozen `{ world_id, view, cursor, limit }`
- * shape (contract §5.3 rule 1), a request without `world_id` must never reach
- * the transport, every u64 must arrive as a decimal string (precision is already
- * lost once it is a JS number), `next_cursor`/`projection_hash` must be present
- * and nullable (§5.3 rules 5/10), a successful page must carry `reset: false`
- * (§5.3 rules 6/7), and the mock client must page deterministically so component
- * tests are reproducible.
+ * 线上参数必须保持冻结的 `{ world_id, view, cursor, limit }`
+ * 形状（contract §5.3 规则 1），不带 `world_id` 的请求绝不能到达
+ * 传输层，每个 u64 都必须以十进制字符串到达（一旦变成
+ * JS number，精度就已经丢了），`next_cursor`/`projection_hash` 必须存在
+ * 且可为空（§5.3 规则 5/10），成功的一页必须带 `reset: false`
+ * （§5.3 规则 6/7），并且 mock 客户端必须确定性分页，使组件
+ * 测试可复现。
  *
- * The row/envelope fixtures are built from the generated DTOs
- * (`@worldcreation/contracts`), never from a hand-written copy: entity ids are
- * realistic 26-char uppercase base32 and world ids are 32-char lowercase hex, so
- * a test that accidentally treated an id as a number would fail here.
+ * 行与信封的 fixture 由生成的 DTO 构造
+ * （`@worldcreation/contracts`），绝不用手写副本：实体 id 是
+ * 贴近真实的 26 字符大写 base32，世界 id 是 32 字符小写十六进制，因此
+ * 把 id 误当成数字的测试会在这里失败。
  */
 import { invoke } from '@tauri-apps/api/core';
 import { ErrorCode } from '@worldcreation/contracts';
@@ -32,10 +32,10 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
 const invokeMock = vi.mocked(invoke);
 
-/** 32-char lowercase hex, the wire format of a world id. */
+/** 32 字符小写十六进制，世界 id 的 wire 格式。 */
 const WORLD_ID = '0123456789abcdef0123456789abcdef';
 const OTHER_WORLD_ID = 'fedcba9876543210fedcba9876543210';
-/** 26-char uppercase base32, the wire format of entity ids. */
+/** * 26 字符大写 base32，即实体 id 的线上格式。 */
 const BEING_A = 'CPTAAAAAAAAAAAAAAAAAAAAAAA';
 const BEING_B = 'CPTBBBBBBBBBBBBBBBBBBBBBBB';
 const BEING_C = 'CPTCCCCCCCCCCCCCCCCCCCCCCC';
@@ -63,6 +63,7 @@ const BEINGS: BeingRow[] = [
     hunger_bp: 1200,
     energy_bp: 8800,
     alive: true,
+    birth: null,
   },
   {
     being_id: BEING_B,
@@ -72,6 +73,7 @@ const BEINGS: BeingRow[] = [
     hunger_bp: 4400,
     energy_bp: 6100,
     alive: true,
+    birth: null,
   },
   {
     being_id: BEING_C,
@@ -81,6 +83,7 @@ const BEINGS: BeingRow[] = [
     hunger_bp: 9900,
     energy_bp: 200,
     alive: false,
+    birth: null,
   },
 ];
 
@@ -102,10 +105,10 @@ const WORLDS: WorldSummary[] = [
 ];
 
 /**
- * A complete, contract-shaped `ProjectionPage` envelope.
+ * 一个完整、符合契约形状的 `ProjectionPage` 信封。
  *
- * Defaults are a valid first page, so a test overrides exactly the field it wants
- * to prove strict about.
+ * 默认值即一个合法的首页，因此测试只覆盖它想要
+ * 严格校验的那个字段。
  */
 function envelope(
   view: 'world_overview' | 'being_list' | 'event_feed',
@@ -144,7 +147,7 @@ describe('createTauriClient / projection_query', () => {
       cursor: null,
       limit: 25,
     });
-    // Every u64 stays a decimal string (contract §5.3 rule 3).
+    // 每个 u64 都保持为十进制字符串（contract §5.3 规则 3）。
     expect(result.revision).toBe('7');
     expect(result.rows[0]?.tick).toBe('9007199254740993');
     expect(result.rows[0]?.revision).toBe('9007199254740995');
@@ -195,7 +198,7 @@ describe('createTauriClient / projection_query', () => {
 
     await expect(failure).rejects.toBeInstanceOf(ProjectionRequestError);
     await expect(failure).rejects.toMatchObject({ code: ErrorCode.InvalidArgument });
-    // The whole point of the guard: a bad request must never be sent.
+    // 守卫的全部意义：坏请求绝不能发出。
     expect(invokeMock).not.toHaveBeenCalled();
   });
 
@@ -240,7 +243,7 @@ describe('createTauriClient / projection_query', () => {
     const events = await client.queryEvents({ worldId: WORLD_ID, limit: 10 });
 
     expect(beings.rows).toEqual(BEINGS);
-    // 26-char base32 ids survive verbatim; a numeric conversion would destroy them.
+    // 26 字符的 base32 id 原样保留；数值转换会毁掉它们。
     expect(beings.rows[0]?.being_id).toBe(BEING_A);
     expect(beings.rows[0]?.location_id).toBe(LOCATION_A);
     expect(events.rows).toEqual(EVENTS);
@@ -250,6 +253,109 @@ describe('createTauriClient / projection_query', () => {
     // 地点（JOB-0087）：id 原样保留，名字是给人看的；不在这里判定它是地点还是区域。
     expect(events.rows[0]?.place_id).toBe(LOCATION_A);
     expect(events.rows[0]?.place_name).toBe('渡口');
+  });
+
+  it('decodes a birth ledger without turning a missing one into a fake person', async () => {
+    const birth = {
+      birth_day: -11896,
+      birth_hour: 3,
+      birth_minute: 51,
+      sex: 'male' as const,
+      father_id: null,
+      mother_id: null,
+      ancestral_virtue: 0,
+      pillars: ['甲子', '乙丑', '丙寅', '丁卯'] as [string, string, string, string],
+      element_counts: [2, 2, 2, 1, 1] as [number, number, number, number, number],
+      age_days: 12000,
+      age_years: 32,
+      household_id: 7,
+      household_size: 2,
+      household: {
+        head_id: BEING_A,
+        head_name: '阿灰',
+        head_age_years: 32,
+        member_count: 2,
+        alive_count: 2,
+        current_location_id: LOCATION_A,
+        current_location_name: '河湾',
+      },
+    };
+    invokeMock.mockResolvedValue(
+      envelope('being_list', [{ ...BEINGS[0], birth }]),
+    );
+
+    const page = await createTauriClient().queryBeings({ worldId: WORLD_ID, limit: 10 });
+
+    expect(page.rows[0]?.birth).toEqual(birth);
+    expect(page.rows[0]?.birth?.sex).toBe('male');
+    expect(page.rows[0]?.birth?.pillars).toEqual(['甲子', '乙丑', '丙寅', '丁卯']);
+    expect(page.rows[0]?.birth?.household?.head_name).toBe('阿灰');
+  });
+
+  it('rejects a row that omits birth rather than silently calling it unregistered', async () => {
+    const { birth: _birth, ...withoutBirth } = BEINGS[0] ?? {};
+    invokeMock.mockResolvedValue(envelope('being_list', [withoutBirth]));
+
+    await expect(
+      createTauriClient().queryBeings({ worldId: WORLD_ID, limit: 10 }),
+    ).rejects.toThrow(/birth/);
+  });
+
+  it('rejects a birth row without household fields instead of showing a fake household', async () => {
+    invokeMock.mockResolvedValue(
+      envelope('being_list', [
+        {
+          ...BEINGS[0],
+          birth: {
+            birth_day: -11896,
+            birth_hour: 3,
+            birth_minute: 51,
+            sex: 'male',
+            father_id: null,
+            mother_id: null,
+            ancestral_virtue: 0,
+            pillars: ['甲子', '乙丑', '丙寅', '丁卯'],
+            element_counts: [2, 2, 2, 1, 1],
+            age_days: 12000,
+            age_years: 32,
+            household_id: 7,
+          },
+        },
+      ]),
+    );
+
+    await expect(
+      createTauriClient().queryBeings({ worldId: WORLD_ID, limit: 10 }),
+    ).rejects.toThrow(/household_size/);
+  });
+
+  it('rejects a birth row with the wrong pillar count instead of rendering a partial chart', async () => {
+    invokeMock.mockResolvedValue(
+      envelope('being_list', [
+        {
+          ...BEINGS[0],
+          birth: {
+            birth_day: -11896,
+            birth_hour: 3,
+            birth_minute: 51,
+            sex: 'male',
+            father_id: null,
+            mother_id: null,
+            ancestral_virtue: 0,
+            pillars: ['甲子', '乙丑', '丙寅'],
+            element_counts: [2, 2, 2, 1, 1],
+            age_days: 12000,
+            age_years: 32,
+            household_id: 7,
+            household_size: 2,
+          },
+        },
+      ]),
+    );
+
+    await expect(
+      createTauriClient().queryBeings({ worldId: WORLD_ID, limit: 10 }),
+    ).rejects.toThrow(/pillars/);
   });
 
   it('keeps a placeless event placeless instead of inventing a place', async () => {
@@ -274,7 +380,7 @@ describe('createTauriClient / projection_query', () => {
 
   it('rejects a u64 tick that arrived as a number instead of a decimal string', async () => {
     invokeMock.mockResolvedValue(
-      // Simulates a payload that already lost precision above 2^53.
+      // 模拟一个在 2^53 之上已丢失精度的 payload。
       envelope('world_overview', [{ ...OVERVIEW, tick: 9007199254740992 }]),
     );
 
@@ -289,10 +395,10 @@ describe('createTauriClient / projection_query', () => {
   });
 
   it('rejects an envelope revision that arrived as a number (strict, no coercion)', async () => {
-    // CONTRACT DECISION (§5.3 rule 3): the envelope `revision` is a u64 decimal
-    // STRING, like every other u64 on the wire. A number is rejected here instead
-    // of being stringified: coercing would hide a sender that already lost
-    // precision above 2^53 and launder it into a "valid" page.
+    // 契约决定（§5.3 规则 3）：信封的 `revision` 是 u64 十进制
+    // 字符串，如同 wire 上其他每个 u64。此处拒绝数字而不是
+    // 把它转成字符串：强制转换会掩盖一个在 2^53 之上已经丢失
+    // 精度的发送方，并把它洗成“合法”页面。
     invokeMock.mockResolvedValue(
       envelope('world_overview', [OVERVIEW], { revision: 9007199254740995 }),
     );
@@ -315,7 +421,7 @@ describe('createTauriClient / projection_query', () => {
     const page = await client.queryEvents({ worldId: WORLD_ID, cursor: null, limit: 10 });
 
     expect(page.revision).toBe('9007199254740995');
-    // Guard: going through `number` would already have changed the value.
+    // 守卫：经由 `number` 转换早已改变了该值。
     expect(String(Number(page.revision))).not.toBe(page.revision);
   });
 
@@ -330,9 +436,9 @@ describe('createTauriClient / projection_query', () => {
   });
 
   it('rejects a page that omits next_cursor instead of serializing it as null (§5.3 rule 5)', async () => {
-    // The generated contract makes both nullables plain `Option`s without
-    // `skip_serializing_if`, so "absent" is a contract mismatch, not an alias
-    // for null. This is the strict reading and it is pinned here on purpose.
+    // 生成的契约让两个可空字段都是裸 `Option`，没有
+    // `skip_serializing_if`，因此“缺失”是契约不匹配，而不是 null 的
+    // 别名。这是严格的读法，此处刻意钉住。
     const payload = envelope('world_overview', [OVERVIEW]);
     delete payload['next_cursor'];
     invokeMock.mockResolvedValue(payload);
@@ -355,17 +461,17 @@ describe('createTauriClient / projection_query', () => {
     await expect(client.queryEvents({ worldId: WORLD_ID, limit: 10 })).rejects.toThrow(
       /projection_hash/,
     );
-    // Rule 10 says the field is always null in this batch; accepting a string now
-    // means the fingerprint can land without a client rewrite.
+    // 规则 10 说本批次中该字段恒为 null；现在就接受字符串
+    // 意味着指纹可在不改写客户端的情况下落地。
     await expect(client.queryEvents({ worldId: WORLD_ID, limit: 10 })).resolves.toMatchObject({
       projection_hash: 'sha256:abc',
     });
   });
 
   it('rejects a successful page that claims reset: true (§5.3 rules 6/7)', async () => {
-    // A reset page is delivered inside a STALE_REVISION error's details.page, not
-    // as a successful envelope, so accepting it here would trust a page that
-    // contradicts the contract.
+    // 重置页是在 STALE_REVISION 错误的 details.page 中送达的，而不是
+    // 作为成功的信封，因此在这里接受它会信任一个与
+    // 契约相矛盾的页面。
     invokeMock.mockResolvedValue(envelope('event_feed', EVENTS, { reset: true }));
 
     const client = createTauriClient();
@@ -378,7 +484,7 @@ describe('createTauriClient / projection_query', () => {
 
     const client = createTauriClient();
 
-    // The being_list parser must not decode an event_feed page.
+    // being_list 解析器不得解码 event_feed 页面。
     await expect(client.queryBeings({ worldId: WORLD_ID, limit: 10 })).rejects.toThrow(/view/);
   });
 
@@ -437,7 +543,7 @@ describe('createTauriClient / list_worlds', () => {
 
     expect(invokeMock).toHaveBeenCalledWith(LIST_WORLDS_COMMAND);
     expect(worlds).toEqual(WORLDS);
-    // u64 fields stay decimal strings, never numbers.
+    // u64 字段保持十进制字符串，绝不是数字。
     expect(worlds[1]?.tick).toBe('9007199254740993');
     expect(worlds[1]?.revision).toBe('9007199254740995');
   });

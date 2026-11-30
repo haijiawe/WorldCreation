@@ -1,13 +1,13 @@
-//! Read model for the exploration layer — systems 33/34.
+//! 探索层的读取模型 —— 系统 33/34。
 //!
-//! Three ledgers back this layer: [`DungeonLedger`] (dungeons discovered, delves taken),
-//! [`FrontierLedger`] (routes, colonies, first contacts, expeditions) and [`QuestLedger`]
-//! (quests posted, quests closed). [`ExplorationView`] folds all three over the same log.
+//! 这一层由三本账本支撑：[`DungeonLedger`]（发现的地牢、进行的探洞）、
+//! [`FrontierLedger`]（路线、殖民地、首次接触、远征）以及 [`QuestLedger`]
+//! （发布的任务、完成的任务）。[`ExplorationView`] 在同一份日志上折叠这三本账。
 //!
-//! One honest limitation: the dungeon ledger exposes delve *tallies*, not the individual
-//! [`Delve`] records, so this view reports `delve_count` rather than a list of delvers. That
-//! is the crate's published surface, and the view says so instead of reconstructing delvers
-//! from payloads behind the ledger's back.
+//! 一处如实的局限：地牢账本只暴露探洞*计数*，而不暴露单条
+//! [`Delve`] 记录，因此本视图报告 `delve_count` 而非探洞者列表。这
+//! 正是该 crate 对外发布的接口，视图如实说明这一点，而不是绕过账本
+//! 从载荷里重建探洞者。
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -26,167 +26,167 @@ use world_sim::state::WorldState;
 use super::coverage::{Coverage, FactDecoder, coverage_of};
 use super::display_name;
 
-/// One dungeon, as the UI shows it.
+/// 一个地牢，按 UI 展示的样子。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct DungeonRow {
-    /// Decimal dungeon id assigned by the layer.
+    /// 十进制地牢 id，由该层分配。
     pub dungeon_id: String,
-    /// The region it sits in.
+    /// 它所在的区域。
     pub region: String,
-    /// That region's name, when the world knows it.
+    /// 那个区域的名称，世界已知时给出。
     pub region_name: Option<String>,
-    /// Tier wire name.
+    /// 层级网络名。
     pub tier: String,
-    /// Tier wire code, `0..=5`.
+    /// 层级网络码，`0..=5`。
     pub tier_code: u8,
-    /// Day it was discovered.
+    /// 被发现的日子。
     pub day: u32,
 }
 
-/// One charted route, as the UI shows it.
+/// 一条已测绘的路线，按 UI 展示的样子。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct RouteRow {
-    /// Decimal route id assigned by the layer.
+    /// 十进制路线 id，由该层分配。
     pub route_id: String,
-    /// One end.
+    /// 一端。
     pub from: String,
-    /// That end's name, when the world knows it.
+    /// 那一端的名称，世界已知时给出。
     pub from_name: Option<String>,
-    /// The other end.
+    /// 另一端。
     pub to: String,
-    /// That end's name, when the world knows it.
+    /// 那一端的名称，世界已知时给出。
     pub to_name: Option<String>,
-    /// Safety rung, `0..=5`.
+    /// 安全等级，`0..=5`。
     pub safety: u8,
-    /// Route kind wire name.
+    /// 路线类型网络名。
     pub kind: String,
-    /// Day it was charted.
+    /// 被测绘的日子。
     pub day: u32,
 }
 
-/// One colony, as the UI shows it.
+/// 一个殖民地，按 UI 展示的样子。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ColonyRow {
-    /// Decimal colony id assigned by the layer.
+    /// 十进制殖民地 id，由该层分配。
     pub colony_id: String,
-    /// The settlement it was founded from.
+    /// 它由之建立的定居点。
     pub mother: String,
-    /// That settlement's name, when the world knows it.
+    /// 那个定居点的名称，世界已知时给出。
     pub mother_name: Option<String>,
-    /// The resource it works.
+    /// 它开采的资源。
     pub resource: String,
-    /// Population it supports.
+    /// 它承载的人口。
     pub population: u32,
-    /// Day it was founded.
+    /// 被建立的日子。
     pub day: u32,
 }
 
-/// One first contact, as the UI shows it.
+/// 一次首次接触，按 UI 展示的样子。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ContactRow {
-    /// Decimal alien race id assigned by the layer.
+    /// 十进制异族种族 id，由该层分配。
     pub race_id: String,
-    /// Their technology level, `0..=5`.
+    /// 他们的技术水平，`0..=5`。
     pub tech_level: u8,
-    /// Stance wire name.
+    /// 态度网络名。
     pub stance: String,
-    /// Whether that stance is amicable.
+    /// 该态度是否友善。
     pub amicable: bool,
-    /// Day of first contact.
+    /// 首次接触的日子。
     pub day: u32,
 }
 
-/// One expedition, as the UI shows it.
+/// 一次远征，按 UI 展示的样子。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ExpeditionRow {
-    /// Decimal expedition id assigned by the layer.
+    /// 十进制远征 id，由该层分配。
     pub expedition_id: String,
-    /// Who leads it.
+    /// 谁领导它。
     pub leader: String,
-    /// That leader's name, when the world knows it.
+    /// 那位领导者的名称，世界已知时给出。
     pub leader_name: Option<String>,
-    /// Where it went.
+    /// 它去了哪里。
     pub destination: String,
-    /// That destination's name, when the world knows it.
+    /// 那个目的地的名称，世界已知时给出。
     pub destination_name: Option<String>,
-    /// Day it launched.
+    /// 它出发的日子。
     pub day: u32,
 }
 
-/// A quest's closure, when it closed.
+/// 一个任务的结案，在其结案时。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct QuestCloseRow {
-    /// Who closed it.
+    /// 谁将其结案。
     pub closer: String,
-    /// That closer's name, when the world knows it.
+    /// 那位结案者的名称，世界已知时给出。
     pub closer_name: Option<String>,
-    /// Outcome wire name.
+    /// 结果网络名。
     pub outcome: String,
-    /// Whether that outcome pays out.
+    /// 该结果是否有回报。
     pub pays: bool,
-    /// Day it closed.
+    /// 结案的日子。
     pub day: u32,
 }
 
-/// One quest, as the UI shows it, with its closure if it has one.
+/// 一个任务，按 UI 展示的样子，若有结案则附带其结案。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct QuestRow {
-    /// Decimal quest id assigned by the layer.
+    /// 十进制任务 id，由该层分配。
     pub quest_id: String,
-    /// Who posted it.
+    /// 谁发布了它。
     pub poster: String,
-    /// That poster's name, when the world knows it.
+    /// 那位发布者的名称，世界已知时给出。
     pub poster_name: Option<String>,
-    /// Who it is aimed at, when it names someone.
+    /// 它针对的对象，指名某人时给出。
     pub target: Option<String>,
-    /// Reward in the layer's own units.
+    /// 以该层自身单位计的报酬。
     pub reward: u32,
-    /// Quest kind wire name.
+    /// 任务类型网络名。
     pub kind: String,
-    /// Day it was posted.
+    /// 被发布的日子。
     pub day: u32,
-    /// Its closure, when it closed.
+    /// 它的结案，在其结案时。
     pub closed: Option<QuestCloseRow>,
 }
 
-/// Everything the exploration layer has found, folded out of the fact log.
+/// 探索层所发现的一切，从事实日志中折叠而出。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ExplorationView {
-    /// What the log held and what could be read of it.
+    /// 日志中曾有什么，以及其中能读出什么。
     pub coverage: Coverage,
-    /// Dungeons in discovery order.
+    /// 按发现顺序排列的地牢。
     pub dungeons: Vec<DungeonRow>,
-    /// Whether the dungeon ceiling is reached.
+    /// 是否达到地牢上限。
     pub dungeons_full: bool,
-    /// How many delves the log records, across all dungeons.
+    /// 日志记录了多少次探洞，跨所有地牢。
     pub delve_count: u32,
-    /// Charted routes in charting order.
+    /// 按测绘顺序排列的已测绘路线。
     pub routes: Vec<RouteRow>,
-    /// Whether the route ceiling is reached.
+    /// 是否达到路线上限。
     pub routes_full: bool,
-    /// Colonies in foundation order.
+    /// 按建立顺序排列的殖民地。
     pub colonies: Vec<ColonyRow>,
-    /// Whether the colony ceiling is reached.
+    /// 是否达到殖民地上限。
     pub colonies_full: bool,
-    /// First contacts in contact order.
+    /// 按接触顺序排列的首次接触。
     pub contacts: Vec<ContactRow>,
-    /// Whether the alien-race ceiling is reached.
+    /// 是否达到异族种族上限。
     pub contacts_full: bool,
-    /// Expeditions in launch order.
+    /// 按出发顺序排列的远征。
     pub expeditions: Vec<ExpeditionRow>,
-    /// Whether the expedition ceiling is reached.
+    /// 是否达到远征上限。
     pub expeditions_full: bool,
-    /// Quests in posting order, each carrying its closure when it has one.
+    /// 按发布顺序排列的任务，每个任务若有结案则附带其结案。
     pub quests: Vec<QuestRow>,
-    /// Whether the quest ceiling is reached.
+    /// 是否达到任务上限。
     pub quests_full: bool,
-    /// Quests still open.
+    /// 仍然开放的任务。
     pub quests_open: u32,
-    /// Population living in colonies.
+    /// 居住在殖民地中的人口。
     pub colonial_population: u32,
 }
 
-/// The kinds this view folds, each with the crate's own decoder.
+/// 本视图折叠的事件种类，每种都配该 crate 自己的解码器。
 const EXPLORATION_KINDS: &[(&str, FactDecoder)] = &[
     (EVENT_KIND_DISCOVERED, decodes_dungeon),
     (EVENT_KIND_DELVED, decodes_delve),
@@ -230,7 +230,7 @@ fn decodes_quest_close(event: &EventEnvelope) -> bool {
     QuestClose::from_event(event).is_some()
 }
 
-/// Folds the exploration layer out of `state`'s fact log.
+/// 从 `state` 的事实日志中折叠出探索层。
 #[must_use]
 pub fn exploration_view(state: &WorldState) -> ExplorationView {
     let events = &state.narrative.events;

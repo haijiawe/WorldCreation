@@ -1,0 +1,794 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.13s
+     Running unittests src\lib.rs (target\debug\deps\app_api-6a3a10b83b4adb3b.exe)
+
+running 345 tests
+test advance::tests::a_deadline_that_does_not_expire_runs_every_requested_tick ... ok
+test advance::tests::a_deadline_that_expires_early_reports_the_slice_it_ran_and_saves_it ... ok
+test ai::pump::tests::a_context_carries_the_fingerprint_the_simulation_will_compare ... ok
+test ai::pump::tests::a_context_reports_its_seed_for_the_fallback ... ok
+test ai::pump::tests::a_fallback_proposal_lands_against_the_state_it_was_planned_from ... ok
+test ai::pump::tests::contexts_are_deterministic_and_bounded_by_the_limit ... ok
+test ai::pump::tests::contexts_cover_live_beings_in_id_order_and_skip_the_dead ... ok
+test ai::tests::a_backend_latency_reading_reaches_the_dto_as_a_u64 ... ok
+test ai::tests::a_fresh_pump_is_disabled_with_no_model ... ok
+test ai::tests::a_model_id_only_appears_once_a_model_is_installed ... ok
+test ai::tests::an_empty_world_has_no_subjects_to_plan_for ... ok
+test ai::tests::counters_cross_the_wire_as_decimal_strings ... ok
+test ai::tests::dispatch_does_nothing_when_disabled ... ok
+test ai::tests::enabling_without_a_model_reports_no_model ... ok
+test api::tests::rejects_empty_data_dir ... ok
+test api::tests::rejects_unknown_view_mode_with_stable_code ... ok
+test api::tests::returns_info_for_studio ... ok
+test approval::tests::a_batch_never_hides_how_much_waits ... ok
+test approval::tests::a_resubmitted_approval_is_idempotent_and_does_not_flood_the_queue ... ok
+test approval::tests::a_submitted_request_carries_its_approval_and_totals ... ok
+test approval::tests::a_world_writing_tool_is_the_one_that_is_worth_approving ... ok
+test approval::tests::an_empty_window_is_refused ... ok
+test approval::tests::an_unknown_tool_is_refused_rather_than_guessed ... ok
+test approval::tests::approving_records_the_answer_and_hands_out_the_approval ... ok
+test approval::tests::denying_needs_a_reason_and_a_approval_must_not_carry_one ... ok
+test approval::tests::expiring_a_window_stops_it_from_being_approvable ... ok
+test approval::tests::the_decision_words_round_trip ... ok
+test approval::tests::the_denial_codes_round_trip_through_the_frozen_names ... ok
+test approval::tests::the_limit_clamps_instead_of_refusing ... ok
+test approval::tests::the_scope_words_round_trip_through_the_frozen_names ... ok
+test approval::tests::the_tool_table_only_resolves_names_in_it ... ok
+test approval_host::tests::a_fresh_attach_opens_nothing ... ok
+test approval_host::tests::the_row_carries_the_window_and_the_note_across ... ok
+test catalog::tests::a_world_lives_under_the_data_dir_named_by_its_hex_id ... ok
+test catalog::tests::corrupt_index_record_is_internal ... ok
+test catalog::tests::directory_that_is_not_a_world_id_is_internal ... ok
+test catalog::tests::empty_index_root_lists_no_worlds ... ok
+test catalog::tests::every_world_in_the_index_is_listed_once_sorted_by_world_id ... ok
+test catalog::tests::one_world_is_listed_with_its_decoded_name_and_clock ... ok
+test catalog::tests::world_without_a_save_index_is_internal ... ok
+test content::documents::tests::a_path_that_escapes_the_pack_is_rejected ... ok
+test content::documents::tests::editing_the_manifest_directly_is_rejected ... ok
+test content::documents::tests::reading_a_binary_file_reports_not_text ... ok
+test content::documents::tests::reading_a_document_returns_the_exact_text_and_digest ... ok
+test content::documents::tests::reading_a_missing_document_reports_unknown_pack_file ... ok
+test content::documents::tests::writing_a_missing_document_is_rejected ... ok
+test content::documents::tests::writing_a_valid_document_rewrites_the_manifest_digest ... ok
+test content::documents::tests::writing_content_that_fails_structure_validation_is_rejected ... ok
+test content::documents::tests::writing_invalid_json_is_rejected_and_leaves_the_file_alone ... ok
+test content::documents::tests::writing_with_the_digest_from_open_is_rejected_after_someone_else_edits ... ok
+test content::documents::tests::writing_with_the_matching_digest_still_succeeds ... ok
+test content::migrate::tests::a_manifest_without_a_format_version_reads_as_version_one ... ok
+test content::migrate::tests::a_manifest_without_capabilities_grants_both ... ok
+test content::migrate::tests::a_newer_format_is_refused_instead_of_being_downgraded ... ok
+test content::migrate::tests::a_pack_that_declares_rules_needs_the_rules_capability ... ok
+test content::migrate::tests::a_pack_without_a_manifest_or_with_bad_json_is_named ... ok
+test content::migrate::tests::migrating_a_version_one_pack_writes_the_two_keys_and_keeps_everything_else ... ok
+test content::migrate::tests::migrating_twice_is_a_no_op ... ok
+test content::migrate::tests::the_embedded_pack_is_already_at_the_current_format ... ok
+test content::migrate::tests::unknown_or_empty_capabilities_are_refused ... ok
+test content::rules::tests::an_empty_layer_list_is_an_error_only_in_strict_mode ... ok
+test content::rules::tests::compiled_rules_match_the_plain_overlay ... ok
+test content::rules::tests::every_covered_field_can_be_observed ... ok
+test content::rules::tests::every_covered_field_is_listed_even_when_nobody_wrote_it ... ok
+test content::rules::tests::strict_compilation_accepts_the_same_value_twice ... ok
+test content::rules::tests::strict_compilation_reports_a_conflict_that_plain_compilation_resolves ... ok
+test content::rules::tests::the_digest_is_stable_and_sensitive ... ok
+test content::rules::tests::the_digest_separates_two_origins_with_the_same_values ... ok
+test content::rules::tests::the_last_layer_owns_each_field ... ok
+test content::store::tests::a_blank_pack_is_the_minimal_pack_that_the_kernel_can_load ... ok
+test content::store::tests::a_deflated_entry_is_refused_instead_of_being_inflated ... ok
+test content::store::tests::a_pack_that_declares_rules_without_the_rules_capability_is_refused ... ok
+test content::store::tests::a_pack_whose_bytes_do_not_match_its_manifest_is_refused ... ok
+test content::store::tests::a_symlink_inside_a_pack_is_refused ... ok
+test content::store::tests::an_entry_that_escapes_the_pack_directory_is_refused ... ok
+test content::store::tests::an_exported_pack_imports_back_with_the_same_digest ... ok
+test content::store::tests::an_incompatible_dataset_version_is_refused_before_the_pack_is_written ... ok
+test content::store::tests::an_old_format_pack_is_migrated_on_import ... ok
+test content::store::tests::cloning_the_builtin_pack_reproduces_the_embedded_content_hash ... ok
+test content::store::tests::deleting_a_pack_removes_its_directory_and_describes_what_was_there ... ok
+test content::store::tests::exporting_refuses_to_overwrite_an_existing_archive ... ok
+test content::store::tests::listing_reports_a_broken_pack_instead_of_failing_the_call ... ok
+test content::store::tests::pack_ids_must_stay_single_safe_components ... ok
+test content::tests::a_created_world_report_round_trips ... ok
+test content::tests::byte_counts_travel_as_decimal_strings ... ok
+test content::tests::file_contents_refuse_unknown_fields ... ok
+test content::tests::file_contents_travel_as_text_with_decimal_byte_counts ... ok
+test content::tests::pack_summaries_refuse_unknown_fields ... ok
+test content::verify::tests::a_manifest_edited_without_rehashing_is_reported ... ok
+test content::verify::tests::a_missing_and_an_unlisted_file_are_both_reported ... ok
+test content::verify::tests::a_tampered_file_is_reported_even_though_the_manifest_still_looks_right ... ok
+test content::verify::tests::an_entry_set_without_a_manifest_is_refused ... ok
+test content::verify::tests::the_digest_is_independent_of_the_order_the_files_arrive_in ... ok
+test content::verify::tests::the_digest_of_the_real_manifest_reproduces_its_declared_content_hash ... ok
+test content::verify::tests::the_listing_parser_names_the_field_it_rejects ... ok
+test content::zip::tests::a_corrupted_payload_fails_the_crc_check ... ok
+test content::zip::tests::a_truncated_archive_is_refused_instead_of_panicking ... ok
+test content::zip::tests::a_written_archive_reads_back_with_the_same_entries ... ok
+test content::zip::tests::an_archive_claiming_zip64_is_refused ... ok
+test content::zip::tests::an_empty_archive_reads_back_as_no_entries ... ok
+test content::zip::tests::an_entry_that_is_not_stored_is_refused_by_name ... ok
+test content::zip::tests::duplicate_names_are_refused_even_though_zip_allows_them ... ok
+test content::zip::tests::two_writes_of_the_same_entries_are_byte_identical ... ok
+test diagnostics::errors::tests::a_long_message_is_cut_at_the_documented_bound ... ok
+test diagnostics::errors::tests::a_message_at_the_bound_is_not_marked_as_truncated ... ok
+test diagnostics::errors::tests::a_recorded_error_keeps_its_code_and_correlation_id ... ok
+test diagnostics::errors::tests::the_ring_keeps_arrival_order_and_evicts_the_oldest ... ok
+test diagnostics::metrics::tests::a_snapshot_lists_all_counters_even_when_nothing_happened ... ok
+test diagnostics::metrics::tests::every_metric_round_trips_through_its_name ... ok
+test diagnostics::metrics::tests::record_by_accumulates_and_snapshot_renders_decimal_strings ... ok
+test diagnostics::metrics::tests::the_global_registry_is_shared_and_monotonic ... ok
+test diagnostics::metrics::tests::the_metric_set_is_exactly_the_contract_set ... ok
+test diagnostics::ops::tests::a_snapshot_is_one_row_per_operation_in_name_order ... ok
+test diagnostics::ops::tests::every_name_parses_back_to_its_operation ... ok
+test diagnostics::ops::tests::recording_moves_exactly_one_counter ... ok
+test diagnostics::ops::tests::the_operation_set_is_exactly_the_contract_set ... ok
+test diagnostics::package::tests::a_manifest_listing_itself_is_rejected ... ok
+test diagnostics::package::tests::a_manifest_never_carries_a_timestamp_or_a_tick ... ok
+test diagnostics::package::tests::a_report_is_redacted_end_to_end ... ok
+test diagnostics::package::tests::a_report_reads_counters_from_both_blocks ... ok
+test diagnostics::package::tests::a_tampered_content_hash_is_rejected ... ok
+test diagnostics::package::tests::content_hash_is_a_pure_function_of_its_inputs ... ok
+test diagnostics::package::tests::file_order_does_not_change_the_content_hash ... ok
+test diagnostics::package::tests::the_reason_code_closed_set_is_exactly_the_frozen_list ... ok
+test diagnostics::redact::tests::a_base_url_userinfo_is_replaced_but_the_host_survives ... ok
+test diagnostics::redact::tests::a_configured_home_with_an_unusual_shape_is_redacted ... ok
+test diagnostics::redact::tests::a_gguf_name_without_an_absolute_path_is_not_a_model_path ... ok
+test diagnostics::redact::tests::a_model_file_under_the_home_keeps_neither_the_home_nor_its_directories ... ok
+test diagnostics::redact::tests::a_posix_model_path_is_collapsed_too ... ok
+test diagnostics::redact::tests::a_posix_user_home_collapses_to_the_placeholder ... ok
+test diagnostics::redact::tests::a_short_or_root_home_is_ignored ... ok
+test diagnostics::redact::tests::a_url_without_userinfo_is_untouched ... ok
+test diagnostics::redact::tests::a_windows_user_home_collapses_to_the_placeholder ... ok
+test diagnostics::redact::tests::an_escaped_windows_home_from_a_json_log_line_is_redacted ... ok
+test diagnostics::redact::tests::api_keys_and_bearer_tokens_are_replaced ... ok
+test diagnostics::redact::tests::multi_byte_text_around_a_match_is_preserved ... ok
+test diagnostics::redact::tests::ordinary_paths_and_url_paths_are_not_user_homes ... ok
+test diagnostics::redact::tests::prose_about_tokens_and_short_values_is_left_alone ... ok
+test diagnostics::redact::tests::redaction_is_idempotent ... ok
+test diagnostics::sample::tests::a_sample_reports_this_process_when_the_platform_supports_it ... ok
+test diagnostics::sample::tests::a_session_turns_cpu_time_into_a_percentage_without_a_wall_clock ... ok
+test diagnostics::sample::tests::a_zero_length_window_has_no_percentage_instead_of_a_division_by_zero ... ok
+test diagnostics::sampling::tests::an_unreadable_reading_is_absent_rather_than_zero ... ok
+test diagnostics::sampling::tests::the_newest_sample_is_the_last_one ... ok
+test diagnostics::sampling::tests::the_ring_is_bounded_and_keeps_the_newest_readings ... ok
+test diagnostics::sampling::tests::the_sampler_numbers_readings_in_order_and_reads_this_process ... ok
+test diagnostics::sampling::tests::the_sampling_window_starts_at_zero_and_only_grows ... ok
+test diagnostics::switch::tests::recognised_overrides_are_parsed ... ok
+test diagnostics::switch::tests::setting_the_switch_returns_the_previous_value ... ok
+test diagnostics::switch::tests::unrecognised_overrides_are_not_an_opinion ... ok
+test diagnostics::tests::every_public_type_is_reachable_from_the_module_root ... ok
+test error::tests::api_error_omits_absent_details ... ok
+test error::tests::codes_serialize_as_wire_values ... ok
+test error::tests::display_carries_code_and_correlation_id ... ok
+test error::tests::every_code_has_one_distinct_frozen_wire_string ... ok
+test error::tests::retry_classification_is_frozen ... ok
+test error::tests::wire_strings_round_trip_back_to_their_variant ... ok
+test export::cards::tests::a_broken_card_keeps_its_row_and_is_marked_unreadable ... ok
+test export::cards::tests::a_card_id_is_thirty_two_base32_characters ... ok
+test export::cards::tests::a_directory_whose_name_is_not_a_card_id_is_marked_not_skipped ... ok
+test export::cards::tests::a_document_from_a_newer_schema_says_what_this_build_supports ... ok
+test export::cards::tests::a_document_with_an_unknown_field_is_refused ... ok
+test export::cards::tests::a_file_where_the_card_root_belongs_is_refused ... ok
+test export::cards::tests::a_hand_edited_document_is_caught_by_the_id_check ... ok
+test export::cards::tests::a_malformed_being_id_is_refused_and_a_real_one_is_accepted ... ok
+test export::cards::tests::a_manifest_hash_binds_every_listed_file ... ok
+test export::cards::tests::a_manifest_with_an_unknown_field_or_bad_version_is_refused ... ok
+test export::cards::tests::a_name_longer_than_the_limit_is_refused ... ok
+test export::cards::tests::a_valid_draft_becomes_a_card_with_a_content_derived_id ... ok
+test export::cards::tests::a_world_card_needs_a_name_and_a_bounded_summary ... ok
+test export::cards::tests::a_world_card_records_the_worlds_identity_and_compares_it ... ok
+test export::cards::tests::an_absent_cards_directory_is_an_empty_list_and_is_not_created_by_listing ... ok
+test export::cards::tests::an_empty_or_whitespace_name_is_refused ... ok
+test export::cards::tests::an_epithet_or_description_over_its_limit_is_refused ... ok
+test export::cards::tests::an_unknown_world_is_refused_before_any_listing ... ok
+test export::cards::tests::canonical_number_and_hex_helpers_are_strict ... ok
+test export::cards::tests::card_ids_are_content_bound_and_stable ... ok
+test export::cards::tests::control_characters_are_refused_outside_prose_fields ... ok
+test export::cards::tests::created_by_must_be_a_known_provenance_word ... ok
+test export::cards::tests::one_world_does_not_see_another_worlds_cards ... ok
+test export::cards::tests::reason_words_are_unique_and_closed ... ok
+test export::cards::tests::the_list_is_ordered_by_card_id_whatever_order_the_cards_were_written ... ok
+test export::cards::tests::the_path_reasons_are_the_frozen_path_safety_words ... ok
+test export::cards::tests::the_tag_rules_are_each_reachable ... ok
+test export::cards::tests::the_world_card_payload_name_is_the_world_card_file ... ok
+test export::fate::tests::a_dead_being_is_refused ... ok
+test export::fate::tests::a_destination_occupied_by_a_foreign_artifact_is_refused ... ok
+test export::fate::tests::a_junction_at_the_exports_root_cannot_redirect_the_export ... ok
+test export::fate::tests::a_lowercase_being_id_lands_in_the_same_canonical_directory ... ok
+test export::fate::tests::a_manifest_that_lies_about_its_files_is_refused ... ok
+test export::fate::tests::a_tampered_artifact_fails_its_own_verification ... ok
+test export::fate::tests::a_world_id_that_is_not_a_world_id_is_refused_as_world_not_found ... ok
+test export::fate::tests::an_exports_root_that_is_a_file_is_refused ... ok
+test export::fate::tests::an_oversized_chart_is_refused_by_the_budget ... ok
+test export::fate::tests::an_unknown_being_is_refused ... ok
+test export::fate::tests::an_unknown_world_is_refused ... ok
+test export::fate::tests::exporting_twice_produces_byte_identical_artifacts ... ok
+test export::fate::tests::path_escape_attempts_are_refused_with_the_frozen_reason ... ok
+test export::fate::tests::re_exporting_over_a_complete_artifact_is_an_idempotent_no_op ... ok
+test export::fate::tests::the_chart_does_not_change_when_the_world_ticks ... ok
+test export::fate::tests::the_proxy_birth_respects_the_world_year_length_and_is_stable ... ok
+test export::fate::tests::the_report_carries_the_digests_a_log_line_needs ... ok
+test export::fate::tests::the_written_artifact_names_every_field_fate_engine_computed ... ok
+test export::fate::vocabulary_tests::the_artifact_name_is_built_from_the_parsed_id ... ok
+test export::fate::vocabulary_tests::the_path_reasons_are_the_cap_093_words_not_new_ones ... ok
+test export::fate::vocabulary_tests::the_reason_set_is_closed_and_kebab_case ... ok
+test export::hash::tests::file_digest_equals_the_in_memory_digest ... ok
+test export::hash::tests::sha256_handles_multi_block_input ... ok
+test export::hash::tests::sha256_matches_the_published_vectors ... ok
+test export::hash::tests::streaming_in_arbitrary_chunks_matches_one_shot ... ok
+test export::manifest::tests::content_hash_is_order_independent_and_binds_every_field ... ok
+test export::manifest::tests::content_hash_mismatch_is_rejected ... ok
+test export::manifest::tests::declared_sizes_are_budgeted_at_parse_time ... ok
+test export::manifest::tests::frozen_fields_are_each_validated ... ok
+test export::manifest::tests::manifest_round_trips_through_its_own_json ... ok
+test export::manifest::tests::path_escape_and_case_collision_keep_their_frozen_reasons ... ok
+test export::manifest::tests::unknown_manifest_fields_are_rejected ... ok
+test export::paths::tests::accepts_ordinary_artifact_paths ... ok
+test export::paths::tests::detects_case_collisions_in_names_and_directories ... ok
+test export::paths::tests::enforces_the_size_budgets ... ok
+test export::paths::tests::rejects_a_junction_that_redirects_a_listed_path_outside_the_artifact ... ok
+test export::paths::tests::rejects_every_escape_shape_with_path_escape ... ok
+test export::paths::tests::requires_a_real_directory_as_the_artifact_root ... ok
+test export::paths::tests::resolves_listed_files_and_rejects_missing_ones ... ok
+test export::tests::content_hash_is_stable_across_file_order ... ok
+test growth::tests::growth_dir_sits_under_the_world_directory ... ok
+test growth::tests::journal_line_escapes_quotes_and_newlines_instead_of_breaking_the_line ... ok
+test growth::tests::journal_line_keeps_the_frozen_key_order ... ok
+test growth::tests::journal_line_refuses_a_subject_that_is_not_an_entity_id - should panic ... ok
+test growth::tests::journal_line_renders_the_user_line_from_the_row_facts ... ok
+test growth::tests::journal_line_uses_an_event_id_inside_the_consumers_charset ... ok
+test growth::tests::journal_line_writes_the_record_the_consumer_parses ... ok
+test growth::tests::skipped_counters_start_at_zero ... ok
+test history::tests::a_finished_structure_yields_a_state_row_without_a_sequence ... ok
+test history::tests::a_malformed_entity_id_has_its_own_reason_code ... ok
+test history::tests::a_material_event_shows_up_in_the_subject_history ... ok
+test history::tests::a_missing_archive_is_reported_rather_than_silently_dropped ... ok
+test history::tests::a_parcel_with_no_recorded_past_says_so_in_chinese ... ok
+test history::tests::an_absent_entity_is_a_reason_code_not_an_empty_history ... ok
+test history::tests::archive_rows_are_kept_only_when_they_belong_to_the_entity ... ok
+test history::tests::events_come_back_newest_first_with_chinese_kind_names ... ok
+test history::tests::every_dto_rejects_unknown_fields ... ok
+test history::tests::limit_at_the_edges_is_rejected_and_one_row_still_reports_truncation ... ok
+test layer_view::tests::an_unknown_layer_is_invalid_argument_with_a_stable_reason ... ok
+test layer_view::tests::every_layer_answers_in_the_same_envelope_and_round_trips ... ok
+test layer_view::tests::the_six_names_round_trip_and_nothing_else_parses ... ok
+test layer_view::tests::the_tick_is_a_decimal_string_on_the_wire ... ok
+test materialise::tests::a_chosen_ruleset_layers_on_top_of_the_pack_rules ... ok
+test materialise::tests::a_named_world_carries_the_name_into_the_state ... ok
+test materialise::tests::a_pack_that_states_rules_moves_the_world_rules_and_the_clock ... ok
+test materialise::tests::a_pack_without_a_rules_section_materialises_the_default_rules ... ok
+test materialise::tests::a_zero_seed_is_refused_as_a_bad_argument ... ok
+test materialise::tests::an_800_mm_location_yields_107_tonnes_a_year_and_seats_about_1468 ... ok
+test materialise::tests::an_unknown_archetype_lists_the_legal_set ... ok
+test materialise::tests::an_unknown_ruleset_is_refused_with_the_available_ids ... ok
+test materialise::tests::every_archetype_name_round_trips_through_the_parser ... ok
+test materialise::tests::every_founder_carries_a_birth_record_without_parents ... ok
+test materialise::tests::generation_is_deterministic_for_a_seed_and_archetype ... ok
+test materialise::tests::materialised_state_has_regions_locations_and_a_clock ... ok
+test materialise::tests::start_population_defaults_to_the_r19_twenty_eight ... ok
+test materialise::tests::start_population_places_the_requested_number_in_the_chosen_region ... ok
+test materialise::tests::start_population_rejects_zero_unknown_region_and_over_cap ... ok
+test materialise::tests::start_population_scales_to_one_thousand_with_birth_records ... ok
+test materialise::tests::the_climate_code_is_the_documented_order ... ok
+test materialise::tests::the_materialised_world_keeps_the_cli_recorded_state_hash ... ok
+test materialise::tests::the_reasons_are_distinct_and_kebab_case ... ok
+test materialise::tests::the_standard_ruleset_materialises_the_same_world_as_no_ruleset ... ok
+test materialise::tests::the_world_id_is_the_first_sixteen_digest_bytes ... ok
+test materialise::tests::whole_truncates_toward_zero ... ok
+test media::asset::tests::a_file_without_a_record_is_not_trusted ... ok
+test media::asset::tests::a_new_prompt_is_a_new_file_and_leaves_the_old_one_alone ... ok
+test media::asset::tests::a_prompt_that_looks_like_a_field_cannot_forge_one ... ok
+test media::asset::tests::a_tampered_file_is_mismatched_rather_than_fresh ... ok
+test media::asset::tests::an_untouched_request_is_missing_not_fresh ... ok
+test media::asset::tests::assets_live_below_the_directory_the_layout_owns ... ok
+test media::asset::tests::the_file_and_the_record_keep_the_shape_the_url_promises ... ok
+test media::asset::tests::the_same_request_maps_to_the_same_file_and_the_same_digest ... ok
+test media::asset::tests::the_url_carries_the_world_and_the_digest_and_no_absolute_path ... ok
+test media::asset::tests::writing_the_same_asset_twice_produces_byte_identical_files ... ok
+test media::tests::a_bad_world_id_is_refused ... ok
+test media::tests::a_server_fault_is_retryable_but_a_client_fault_is_not ... ok
+test media::tests::a_speech_request_carries_voice_and_speed ... ok
+test media::tests::a_speed_outside_the_range_is_refused ... ok
+test media::tests::a_timeout_is_mapped_to_backpressure_with_its_own_reason ... ok
+test media::tests::an_empty_prompt_is_refused_before_any_call ... ok
+test media::tests::an_image_request_carries_its_size ... ok
+test media::tests::an_oversized_payload_is_refused_with_its_limit ... ok
+test media::tests::an_unconfigured_endpoint_keeps_the_shared_reason_word ... ok
+test media::tests::an_unknown_kind_is_refused ... ok
+test media::tests::every_media_failure_lands_inside_the_frozen_ten ... ok
+test model::download::tests::a_done_file_reads_as_complete_even_without_an_expectation ... ok
+test model::download::tests::a_failure_carries_the_backends_own_code ... ok
+test model::download::tests::a_second_start_is_refused_while_one_runs ... ok
+test model::download::tests::an_untouched_slot_reports_idle_with_zeros_not_missing_fields ... ok
+test model::download::tests::cancelling_when_nothing_runs_does_not_invent_a_state ... ok
+test model::download::tests::finishing_frees_the_slot_so_a_new_transfer_can_start ... ok
+test model::download::tests::progress_arriving_after_a_cancel_does_not_resurrect_running ... ok
+test model::download::tests::progress_is_recorded_as_decimal_strings_and_thousandths ... ok
+test model::download::tests::the_state_words_are_the_ones_the_panel_switches_on ... ok
+test projection::tests::cursor_of_another_view_is_rejected ... ok
+test projection::tests::cursor_round_trips_through_its_text_form ... ok
+test projection::tests::view_names_round_trip ... ok
+test sky::tests::a_48_hour_day_is_refused_instead_of_truncated ... ok
+test sky::tests::a_city_without_reference_degrades_to_unknown ... ok
+test sky::tests::a_world_without_a_moon_projects_no_moon_row ... ok
+test sky::tests::cities_project_daylight_including_polar_night ... ok
+test sky::tests::city_rows_follow_the_clock_tick ... ok
+test sky::tests::default_world_projects_a_full_sky ... ok
+test sky::tests::polar_name_covers_all_polar_states ... ok
+test state_view::health::tests::capacity_and_treated_follow_the_medical_level ... ok
+test state_view::health::tests::death_counts_read_the_one_byte_cause_events ... ok
+test state_view::health::tests::immune_count_only_counts_living_and_unexpired ... ok
+test universe::tests::a_generated_page_keeps_systems_and_planets_in_order ... ok
+test universe::tests::brief_shortens_long_text_on_a_char_boundary ... ok
+test universe::tests::cursor_grammar_refuses_everything_it_did_not_mint ... ok
+test universe::tests::cursor_range_refuses_the_first_page_and_anything_past_the_last_system ... ok
+test universe::tests::cursor_round_trips_through_its_own_encoding ... ok
+test universe::tests::limit_defaults_to_sixteen_and_bounds_are_inclusive ... ok
+test universe::tests::seed_accepts_canonical_decimals_and_refuses_every_other_shape ... ok
+test universe::tests::seed_zero_names_the_minimum_in_its_own_message ... ok
+test workspace::tests::a_failed_world_change_leaves_no_session_open ... ok
+test workspace::tests::a_fresh_workspace_opens_the_latest_save ... ok
+test workspace::tests::a_layer_answer_does_not_carry_the_world_state_across_the_channel ... ok
+test workspace::tests::a_page_does_not_carry_the_world_state_across_the_channel ... ok
+test workspace::tests::a_page_reuses_the_open_session_and_reopens_on_a_world_change ... ok
+test workspace::tests::a_world_created_from_a_cloned_pack_records_the_user_origin ... ok
+test workspace::tests::a_world_created_from_the_builtin_pack_lands_on_disk_and_becomes_the_open_session ... ok
+test workspace::tests::a_world_created_with_a_ruleset_remembers_it_on_disk ... ok
+test workspace::tests::advance_world_records_submitted_commands_after_the_save ... ok
+test workspace::tests::advancing_a_world_without_commands_does_not_create_a_command_log ... ok
+test workspace::tests::an_unknown_layer_is_rejected_before_the_world_is_opened ... ok
+test workspace::tests::creating_a_world_with_an_unknown_pack_leaves_no_world_behind ... ok
+test workspace::tests::creating_a_world_with_an_unknown_ruleset_leaves_no_world_behind ... ok
+test workspace::tests::empty_world_id_is_invalid_argument ... ok
+test workspace::tests::layer_view_leaves_the_world_untouched ... ok
+test workspace::tests::layer_view_matches_app_api_on_the_same_state ... ok
+test workspace::tests::layer_view_reuses_a_warm_session_and_reopens_on_a_world_change ... ok
+test workspace::tests::malformed_world_id_is_invalid_argument ... ok
+test workspace::tests::projection_query_leaves_the_world_untouched ... ok
+test workspace::tests::projection_query_matches_app_api_on_the_same_state ... ok
+test workspace::tests::reopening_a_world_refuses_a_command_id_already_in_its_log ... ok
+test workspace::tests::reply_timeout_is_long_enough_to_be_a_failure_not_a_slow_page ... ok
+test workspace::tests::request_errors_keep_the_host_correlation_id ... ok
+test workspace::tests::tick_and_revision_helpers_agree_with_the_domain_types ... ok
+test workspace::tests::unknown_world_id_is_invalid_argument ... ok
+
+test result: ok. 345 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.59s
+
+     Running tests\advance.rs (target\debug\deps\advance-da99b9f63c9953d3.exe)
+
+running 8 tests
+test advancing_five_ticks_moves_the_world_exactly_five ... ok
+test an_unnamed_world_with_nothing_open_is_refused ... ok
+test the_advance_is_saved_so_a_reopened_world_starts_at_the_new_tick ... ok
+test the_cap_itself_is_accepted ... ok
+test the_same_advance_from_the_same_save_reaches_the_same_hash ... ok
+test too_many_ticks_is_refused_and_the_world_does_not_move ... ok
+test two_advances_are_continuous_and_the_second_reuses_the_open_world ... ok
+test zero_ticks_is_refused_with_its_own_reason ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.29s
+
+     Running tests\ai_isolation.rs (target\debug\deps\ai_isolation-8333bad95b7fd167.exe)
+
+running 2 tests
+test a_replay_against_a_reloaded_state_decides_nothing_new ... ok
+test saving_loading_and_replaying_never_asks_the_model ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests\ai_pump.rs (target\debug\deps\ai_pump-7416e9203a68e00d.exe)
+
+running 12 tests
+test a_disabled_pump_never_touches_the_model ... ok
+test a_forage_intent_from_the_model_reaches_the_simulation ... ok
+test a_populated_latency_crosses_the_wire_as_a_number ... ok
+test a_pump_with_no_model_never_plans_and_says_no_model ... ok
+test a_saturated_queue_counts_drops_and_sends_nothing ... ok
+test a_workspace_with_no_world_open_reports_zero_and_never_panics ... ok
+test an_intent_outside_the_legal_set_falls_back_instead_of_failing ... ok
+test an_unavailable_model_falls_back_and_keeps_the_reason ... ok
+test counters_stay_consistent_and_the_queue_drains ... ok
+test pump_ai_returns_while_the_model_never_answers ... ok
+test the_model_is_driven_from_the_dedicated_ai_thread ... ok
+test the_status_shape_is_the_frozen_one ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests\approval.rs (target\debug\deps\approval-44123c040ce220ce.exe)
+
+running 8 tests
+test a_full_audit_log_refuses_new_work ... ok
+test a_granted_approval_lets_the_world_write_through ... ok
+test a_queue_decision_never_grants_anything_by_itself ... ok
+test a_refusal_is_recorded_as_a_refusal ... ok
+test every_refusal_keeps_the_frozen_error_surface ... ok
+test the_batch_never_hides_how_much_waits ... ok
+test the_table_covers_the_writing_tool ... ok
+test the_wire_shape_round_trips ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\approval_host.rs (target\debug\deps\approval_host-4fdba3957836fb85.exe)
+
+running 8 tests
+test a_decision_is_what_the_next_list_sees ... ok
+test a_decision_survives_reopening ... ok
+test a_file_that_is_not_a_database_is_refused_and_left_alone ... ok
+test a_foreign_database_is_refused_rather_than_replaced ... ok
+test a_pending_approval_survives_reopening ... ok
+test a_queued_approval_is_not_a_grant ... ok
+test an_unknown_id_stays_inside_the_frozen_error_surface ... ok
+test the_queue_lives_beside_the_worlds_and_never_inside_one ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests\card_export.rs (target\debug\deps\card_export-ea2bf96cb055ef04.exe)
+
+running 12 tests
+test a_card_does_not_move_the_world_schema_version ... ok
+test a_hand_edited_card_document_is_refused_by_its_file_digest ... ok
+test a_manifest_from_a_newer_schema_is_refused_before_the_file_digests_are_read ... ok
+test a_manifest_whose_content_hash_does_not_bind_its_files_is_refused ... ok
+test creating_a_character_card_writes_exactly_two_files_and_a_timestamp_free_manifest ... ok
+test creating_the_same_card_twice_is_idempotent_and_leaves_the_bytes_alone ... ok
+test exporting_a_card_to_a_chosen_directory_copies_the_canonical_bytes ... ok
+test importing_a_card_from_another_world_copies_it_and_warns_about_the_origin ... ok
+test reading_a_stored_card_returns_its_document_and_its_binding ... ok
+test the_card_refusals_are_stable_reason_codes ... ok
+test the_same_draft_in_two_worlds_yields_the_same_document_and_one_card_id ... ok
+test the_world_card_is_byte_stable_and_cannot_be_imported_into_another_world ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+
+     Running tests\diagnostics.rs (target\debug\deps\diagnostics-236d14a975485975.exe)
+
+running 12 tests
+test a_process_sample_reports_this_process ... ok
+test a_process_sample_serializes_with_every_wire_field ... ok
+test a_zero_length_window_yields_no_percentage_and_does_not_panic ... ok
+test bad_input_never_panics ... ok
+test counters_are_names_and_values_only ... ok
+test every_error_code_keeps_its_wire_string ... ok
+test redaction_is_idempotent_and_leaves_ordinary_text_alone ... ok
+test redaction_removes_the_user_name_every_drive_path_and_every_credential ... ok
+test the_error_ring_evicts_the_oldest_and_truncates_long_messages ... ok
+test the_error_ring_exports_stable_codes_and_immutable_fields ... ok
+test the_raw_context_would_leak_without_redaction ... ok
+test two_samples_in_one_session_report_a_bounded_percentage ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests\diagnostics_export.rs (target\debug\deps\diagnostics_export-5dc8eff765064c6a.exe)
+
+running 9 tests
+test a_destination_whose_parent_does_not_exist_is_refused ... ok
+test a_directory_junction_at_the_destination_is_refused_as_a_symlink ... Junction created for C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-diagnostics-export-junction-5892-1\linked.wcdiag <<===>> C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-diagnostics-export-junction-5892-1\target
+ok
+test a_disabled_switch_refuses_the_export_and_writes_nothing ... ok
+test a_package_holds_one_payload_and_a_self_describing_manifest ... ok
+test a_report_built_while_disabled_says_so ... ok
+test a_second_export_to_the_same_path_is_refused ... ok
+test a_tampered_payload_is_caught_when_the_package_is_read_back ... ok
+test the_package_carries_no_user_profile_no_absolute_path_and_no_key ... ok
+test the_reason_code_closed_set_is_the_frozen_seven ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests\diagnostics_production.rs (target\debug\deps\diagnostics_production-2dcfa8b3803f0d61.exe)
+
+running 9 tests
+test a_disabled_switch_freezes_the_counters ... ok
+test a_list_worlds_call_moves_the_list_counter ... ok
+test a_narrative_query_moves_the_narrative_counter ... ok
+test a_projection_query_moves_both_projection_counters ... ok
+test a_refused_projection_query_counts_an_attempt_but_no_page ... ok
+test a_world_open_moves_the_world_open_counter ... ok
+test every_lifecycle_counter_is_non_zero_after_one_real_session ... ok
+test export_and_import_move_their_counters ... ok
+test the_default_switch_is_on_when_nothing_turned_it_off ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests\export_import_safety.rs (target\debug\deps\export_import_safety-b4d00f1e9a0ff6f0.exe)
+
+running 11 tests
+test a_source_that_is_not_a_directory_is_refused ... ok
+test a_truncated_snapshot_is_refused ... ok
+test absolute_path_is_refused ... ok
+test an_existing_world_id_is_refused ... ok
+test case_colliding_file_names_are_refused ... ok
+test declared_oversized_entries_are_refused ... ok
+test manifest_paths_are_checked_before_anything_is_hashed ... ok
+test only_listed_files_are_read ... ok
+test parent_directory_escape_is_refused ... ok
+test symlinked_entries_are_refused ... Junction created for C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-export-safety-junction-4484-9\Junction.wcexport\linked <<===>> C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-export-safety-junction-4484-9\junction-target
+ok
+test windows_drive_and_unc_paths_are_refused ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+
+     Running tests\export_round_trip.rs (target\debug\deps\export_round_trip-3174d560608499fa.exe)
+
+running 8 tests
+test edited_world_json_is_reported_and_the_snapshot_wins ... ok
+test export_covers_every_file_and_is_deterministic ... ok
+test failed_export_never_touches_an_existing_destination ... ok
+test round_trip_restores_the_same_world ... ok
+test staged_proof_export_phase ... ok
+test staged_proof_import_phase ... ok
+test tampered_human_readable_file_is_refused ... ok
+test tampered_payload_file_is_refused ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
+     Running tests\fate_chart_export.rs (target\debug\deps\fate_chart_export-2ed6d6828958a241.exe)
+
+running 5 tests
+test exporting_a_living_being_writes_a_self_describing_artifact ... ok
+test leaves_the_evidence_artifact_when_the_env_var_is_set ... ok
+test re_exporting_is_an_idempotent_no_op ... ok
+test the_refusal_codes_are_stable_and_write_nothing ... ok
+test two_exports_are_byte_identical_and_ignore_the_world_tick ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests\growth.rs (target\debug\deps\growth-8019da80d6bdbcdf.exe)
+
+running 10 tests
+test a_line_has_the_shape_the_training_side_validates ... ok
+test a_request_with_no_world_id_fails_when_nothing_is_on_screen ... ok
+test a_world_that_never_narrated_gets_an_empty_journal_and_no_new_database ... ok
+test an_unknown_world_is_refused_before_a_directory_is_created ... ok
+test the_export_writes_only_under_the_growth_directory ... ok
+test the_journal_holds_one_line_per_being_row_and_skips_the_rest ... ok
+test the_journal_is_ordered_by_tick_then_sequence ... ok
+test the_names_document_carries_every_name_the_journal_could_mention ... ok
+test the_prose_reaches_the_trainer_verbatim_under_a_deterministic_prompt ... ok
+test two_exports_of_one_world_are_byte_identical ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests\media.rs (target\debug\deps\media-ef36873061599fce.exe)
+
+running 10 tests
+test a_damaged_asset_is_generated_again_instead_of_being_reused ... ok
+test a_failed_generation_leaves_no_half_file_and_no_record ... ok
+test a_second_identical_request_is_served_from_disk ... ok
+test a_timeout_maps_to_backpressure_with_its_own_reason ... ok
+test an_oversized_payload_is_refused_before_anything_is_written ... ok
+test an_unconfigured_endpoint_uses_the_shared_reason_word ... ok
+test the_asset_lands_under_the_world_directory ... ok
+test the_dto_reports_bytes_as_a_decimal_string ... ok
+test the_status_command_reports_an_unconfigured_endpoint ... ok
+test the_url_never_contains_an_absolute_path ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests\narrative.rs (target\debug\deps\narrative-4b17c4c9bac7b856.exe)
+
+running 10 tests
+test a_model_sentence_reaches_the_side_channel_only_after_the_world_accepts ... ok
+test a_reply_outside_the_agreed_schema_is_refused_and_falls_back ... ok
+test a_second_sentence_for_the_same_proposal_is_refused_as_duplicate ... ok
+test a_sentence_is_never_submitted_as_a_proposal_payload ... ok
+test an_expired_proposal_is_refused_as_stale_and_keeps_no_sentence ... ok
+test an_oversized_sentence_is_refused_before_it_reaches_the_world ... ok
+test narrative_mode_off_stores_nothing_and_creates_no_file ... ok
+test the_four_refusal_codes_are_stable_strings ... ok
+test the_same_world_keeps_working_when_the_side_channel_is_unavailable ... ok
+test the_size_cap_is_measured_in_bytes_of_the_sentence_only ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running tests\narrative_determinism.rs (target\debug\deps\narrative_determinism-039345c8bab8e98e.exe)
+
+running 3 tests
+test a_sentence_inside_the_state_would_move_the_hash ... ok
+test the_hash_list_is_stable_across_repeated_runs ... ok
+test the_same_seed_produces_the_same_state_hash_list_with_and_without_prose ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests\narrative_read.rs (target\debug\deps\narrative_read-469d613d3c946d40.exe)
+
+running 16 tests
+test a_store_less_read_never_fakes_an_empty_page ... ok
+test by_tick_read_returns_the_stored_sentence ... ok
+test empty_side_channel_reads_as_zero_rows_for_one_tick ... ok
+test empty_side_channel_reads_as_zero_rows_without_creating_the_file ... ok
+test malformed_world_id_is_world_not_found ... ok
+test narrative_limit_clamps_instead_of_refusing ... ok
+test omitted_world_id_reads_the_open_world ... ok
+test omitted_world_id_with_no_open_world_is_world_not_found ... ok
+test reading_does_not_change_the_side_channel ... ok
+test tampered_text_is_read_back_as_not_intact ... ok
+test tick_scoped_limit_reports_the_tick_total ... ok
+test unknown_world_is_world_not_found ... ok
+test unreadable_side_channel_is_store_unavailable ... ok
+test whole_world_limit_truncates_but_keeps_the_real_total ... ok
+test whole_world_read_returns_every_tick ... ok
+test wire_shape_matches_the_contract ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests\narrative_real_model.rs (target\debug\deps\narrative_real_model-871f94078029cb2a.exe)
+
+running 1 test
+test a_real_model_sentence_lands_in_the_side_channel ... ignored, requires a real llama-server and model: set WORLDCREATION_LLAMA_SERVER, WORLDCREATION_MODEL_GGUF and WORLDCREATION_LLAMA_BASE_URL, then run with --ignored
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\projection.rs (target\debug\deps\projection-200fea417a95d4a5.exe)
+
+running 26 tests
+test a_broken_archive_is_an_error_not_an_early_end_of_history ... ok
+test an_archived_row_renders_the_same_fields_as_a_live_one ... ok
+test backpressure_keeps_the_cursor_valid ... ok
+test being_list_paging_walks_the_whole_list_without_duplicates_or_gaps ... ok
+test being_list_projects_the_birth_ledger_without_inventing_records ... ok
+test being_list_reports_no_cursor_once_the_list_is_exhausted ... ok
+test birth_household_summary_uses_the_oldest_living_member_as_head ... ok
+test cursor_is_bound_to_its_world_and_view ... ok
+test default_limit_is_the_contract_default ... ok
+test empty_catalog_lists_no_worlds ... ok
+test event_feed_ascending_fast_path_returns_the_same_rows_as_sorting ... ok
+test event_feed_is_ordered_by_tick_desc_then_sequence_desc ... ok
+test event_feed_pages_past_the_live_log_into_the_archive ... ok
+test event_feed_paging_follows_the_same_order_without_duplicates ... ok
+test event_feed_reports_the_place_the_envelope_recorded ... ok
+test every_u64_field_is_a_decimal_string_on_the_wire ... ok
+test invalid_arguments_name_the_offending_value ... ok
+test list_worlds_rejects_a_corrupt_catalog_entry ... ok
+test list_worlds_sorts_catalog_entries_by_world_id ... ok
+test malformed_cursor_is_rejected ... ok
+test oversized_page_is_rejected_with_a_smaller_limit_suggestion ... ok
+test reset_is_false_for_the_first_page_and_for_a_cursor_page ... ok
+test stale_revision_invalidates_the_cursor ... ok
+test world_overview_ignores_a_larger_limit_and_never_pages ... ok
+test world_overview_is_also_checked_against_the_payload_budget ... ok
+test world_overview_returns_one_row_with_fixture_counts_and_calendar ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests\sky_view.rs (target\debug\deps\sky_view-81df5c4ea9e649ef.exe)
+
+running 3 tests
+test a_missing_or_unknown_world_id_is_invalid_argument ... ok
+test the_command_reads_civil_time_and_three_kinds_of_daylight ... ok
+test the_wire_keeps_ids_and_counts_in_their_declared_shapes ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests\state_view.rs (target\debug\deps\state_view-30b1b97b066d79cf.exe)
+
+running 27 tests
+test a_chartered_market_reports_the_tick_it_was_chartered ... ok
+test a_code_the_catalog_does_not_know_is_named_instead_of_panicking ... ok
+test a_commit_at_the_same_tick_still_moves_the_version_stamp ... ok
+test a_fully_discovered_ladder_has_no_next_tech ... ok
+test a_market_ledger_without_a_charter_is_still_a_market ... ok
+test a_material_row_refuses_fields_it_does_not_know ... ok
+test a_move_with_an_unknown_endpoint_is_dropped ... ok
+test an_unknown_layer_is_invalid_argument_with_the_stable_reason ... ok
+test cities_are_real_entities_and_locations_echo_their_city ... ok
+test empty_world_answers_every_layer_with_empty_collections ... ok
+test every_entity_row_carries_the_group_code_of_its_own_group ... ok
+test every_piece_of_material_is_listed_under_its_location_in_a_fixed_order ... ok
+test every_step_names_the_being_so_a_path_can_be_rebuilt ... ok
+test geography_totals_sum_the_state_and_size_the_grid ... ok
+test good_rows_name_known_codes_and_number_unknown_ones ... ok
+test location_rows_carry_their_region_name_and_their_seats ... ok
+test material_rows_count_what_stands_on_each_location ... ok
+test money_supply_is_the_treasury_plus_every_purse ... ok
+test movement_outside_the_window_is_not_a_flow ... ok
+test next_tech_reports_which_gate_is_closed ... ok
+test purses_are_capped_at_fifty_rows_and_still_report_the_full_count ... ok
+test recent_moves_are_folded_into_region_flows ... ok
+test regions_count_their_locations_and_their_living_beings ... ok
+test the_catalog_lists_every_builtin_good_with_its_totals ... ok
+test the_command_reads_the_open_world_and_reports_its_layer_and_tick ... ok
+test the_envelope_carries_the_revision_of_the_state_it_read ... ok
+test trophic_levels_are_summed_separately ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests\tech_identity.rs (target\debug\deps\tech_identity-471638d78dc9ce14.exe)
+
+running 3 tests
+test a_rung_written_by_the_generator_reads_back_in_the_simulator ... ok
+test both_names_spell_every_rung_the_same_way_and_number_it_the_same_way ... ok
+test the_generator_and_the_simulator_name_the_same_type ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\universe_map.rs (target\debug\deps\universe_map-dd09716b5a736104.exe)
+
+running 21 tests
+test a_refused_request_reports_only_the_first_defect ... ok
+test correlation_id_is_stamped_on_every_error ... ok
+test cursor_from_the_previous_page_resumes_exactly_after_it ... ok
+test default_limit_is_sixteen_systems ... ok
+test default_page_lists_every_system_in_order ... ok
+test different_seeds_produce_different_stars ... ok
+test invalid_cursors_are_invalid_argument ... ok
+test invalid_seeds_are_invalid_argument_with_details ... ok
+test last_page_has_no_cursor_even_when_it_is_exactly_full ... ok
+test limits_of_zero_and_above_the_maximum_are_invalid_argument ... ok
+test lod_kind_and_spectral_strings_stay_within_the_contract_sets ... ok
+test mean_temperature_is_the_fixed_point_raw_value_not_a_float ... ok
+test page_encoding_stays_under_the_payload_budget ... ok
+test page_totals_count_the_whole_universe_not_the_page ... ok
+test paging_neither_duplicates_nor_skips_systems ... ok
+test planet_rows_carry_no_world_content ... ok
+test planet_rows_mirror_the_generator_record_field_by_field ... ok
+test same_seed_produces_identical_pages ... ok
+test truncated_planets_is_zero_because_nothing_is_dropped ... ok
+test universe_seed_is_echoed_as_a_decimal_string ... ok
+test versions_match_the_world_the_map_was_generated_with ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests\views_culture.rs (target\debug\deps\views_culture-aebbc64016a4d1ea.exe)
+
+running 6 tests
+test a_building_level_outside_one_to_five_is_reported_rather_than_shown ... ok
+test a_synthetic_log_folds_into_buildings_works_and_festivals ... ok
+test an_empty_log_is_reported_as_nothing_happened ... ok
+test culture_facts_are_durable_under_the_retention_policy ... ok
+test facts_older_than_the_ledger_window_are_counted_but_not_folded ... ok
+test festivals_are_ordered_by_year_then_index ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\views_exploration.rs (target\debug\deps\views_exploration-0578ab911963ca95.exe)
+
+running 5 tests
+test a_payload_that_decodes_to_the_wrong_entity_kind_is_reported ... ok
+test a_pruned_log_is_distinguishable_from_a_quiet_world ... ok
+test a_synthetic_log_folds_into_dungeons_routes_colonies_contacts_and_quests ... ok
+test an_empty_log_is_reported_as_nothing_happened ... ok
+test exploration_facts_are_durable_under_the_retention_policy ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\views_industry.rs (target\debug\deps\views_industry-c1eed8150a2a5339.exe)
+
+running 6 tests
+test a_log_that_lost_its_events_reports_a_prune_instead_of_a_quiet_world ... ok
+test a_sequence_skipped_inside_the_log_is_reported_as_a_gap ... ok
+test a_synthetic_log_folds_into_workshops_inventions_and_a_power_ladder ... ok
+test an_empty_log_reads_as_nothing_happened_rather_than_as_a_lost_log ... ok
+test an_unreadable_payload_is_reported_rather_than_silently_dropped ... ok
+test industry_facts_are_durable_so_retention_cannot_blind_the_view ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\views_military.rs (target\debug\deps\views_military-039d32659d3cfbfc.exe)
+
+running 5 tests
+test a_payload_that_decodes_to_an_invalid_record_is_reported ... ok
+test a_pruned_log_is_distinguishable_from_a_quiet_world ... ok
+test a_synthetic_log_folds_wars_battles_peaces_ranks_and_sieges ... ok
+test an_empty_log_is_reported_as_nothing_happened ... ok
+test military_facts_are_durable_under_the_retention_policy ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\views_politics.rs (target\debug\deps\views_politics-531ae2700d66b320.exe)
+
+running 5 tests
+test a_payload_that_decodes_to_an_invalid_record_is_reported ... ok
+test a_pruned_log_is_distinguishable_from_a_quiet_world ... ok
+test a_synthetic_log_folds_every_politics_fact_into_a_record ... ok
+test an_empty_log_is_reported_as_nothing_happened ... ok
+test politics_facts_are_durable_under_the_retention_policy ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\views_stage.rs (target\debug\deps\views_stage-537e75d9e1cb425b.exe)
+
+running 5 tests
+test a_payload_that_decodes_to_an_invalid_record_is_reported ... ok
+test a_pruned_log_is_distinguishable_from_a_quiet_world ... ok
+test a_synthetic_log_folds_ambiance_and_anchors ... ok
+test an_empty_log_is_reported_as_nothing_happened ... ok
+test stage_facts_are_durable_under_the_retention_policy ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

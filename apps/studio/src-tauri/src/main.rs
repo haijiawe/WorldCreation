@@ -1,9 +1,9 @@
-//! Process entry point.
+//! 进程入口点。
 //!
-//! All work lives in the library crate so the host stays testable and so a future
-//! mobile entry point can reuse it. This file only translates a failed startup
-//! into a clear message and a non-zero exit code: a desktop app that cannot show
-//! its window must be an explicit failure, never a silent process that hangs.
+//! 所有工作都放在 library crate 里，好让宿主保持可测，也为了让未来的
+//! 移动端入口能复用它。本文件只把启动失败
+//! 翻译成清晰的报错和非零退出码：一个无法显示
+//! 窗口的桌面应用必须是显式失败，绝不是一个静默卡住的进程。
 #![cfg_attr(
     all(windows, not(debug_assertions), not(feature = "console")),
     windows_subsystem = "windows"

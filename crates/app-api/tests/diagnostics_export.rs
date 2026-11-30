@@ -1,11 +1,11 @@
 //! The `.wcdiag` package on disk (JOB-0030 §6.2/§6.3).
 //!
-//! These tests do what a support engineer does: export a package, read the bytes, and
-//! check that nothing a user would not send lives inside it. The redaction test is the
+//! 这些测试做的事和支持工程师一样：导出包、读字节，然后
+//! 检查里面没有用户不会发送的东西。脱敏测试就是
 //! important one — it plants a real leaky error in the recent-error ring (a Windows
 //! profile path, a model path, a URL with a password and an API key) and then scans the
-//! finished `diagnostics.json` for every one of those spans, so an export that skips the
-//! redactor fails here instead of leaking in the field.
+//! 最终的 `diagnostics.json`，覆盖上述每一段，所以跳过脱敏器的
+//! 导出会在这里失败，而不是在线上泄露。
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -19,15 +19,15 @@ use app_api::diagnostics::{
 };
 use app_api::{ApiError, ErrorCode};
 
-/// Serialises the tests here: they flip the process-wide switch and plant rows in the
-/// process-wide error ring, both of which every other test in this binary can observe.
+/// 把这里的测试串行化：它们会翻动进程级开关，还会往
+/// 进程级错误环里种行，这两样本二进制里别的测试都能观察到。
 static SERIAL: Mutex<()> = Mutex::new(());
 
 fn serial() -> MutexGuard<'static, ()> {
     SERIAL.lock().unwrap_or_else(|poison| poison.into_inner())
 }
 
-/// Restores the switch even if the test panics, so one failure does not cascade.
+/// 即便测试 panic 也把开关恢复，所以一次失败不会连环。
 struct SwitchOff;
 
 impl SwitchOff {
@@ -43,7 +43,7 @@ impl Drop for SwitchOff {
     }
 }
 
-/// A unique scratch directory that deletes itself.
+/// 一个会自我删除的唯一临时目录。
 struct Scratch {
     root: PathBuf,
 }
@@ -80,7 +80,7 @@ fn reason_of(error: &ApiError) -> Option<&str> {
         .and_then(|reason| reason.as_str())
 }
 
-/// The exact text the existing diagnostics tests use as their leaky fixture: a profile
+/// 现有诊断测试用作泄漏夹具的那段确切文本：一个 profile
 /// path, a model path, a URL carrying a password, and an API key.
 const LEAKY_CONTEXT: &str = concat!(
     "cannot read C:\\Users\\alice_dev\\AppData\\Roaming\\WorldCreation\\logs\\session.log; ",
@@ -145,7 +145,7 @@ fn document_bytes(destination: &Path) -> u64 {
 #[test]
 fn the_package_carries_no_user_profile_no_absolute_path_and_no_key() {
     let _guard = serial();
-    // Plant the leaky context in the ring, as a real command would after a failure.
+    // 像真实命令在失败后那样，把泄漏上下文种进错误环。
     record_error_fields(
         "INVALID_ARGUMENT",
         LEAKY_CONTEXT,
@@ -171,7 +171,7 @@ fn the_package_carries_no_user_profile_no_absolute_path_and_no_key() {
     let payload = fs::read_to_string(destination.join(DIAGNOSTICS_FILE)).expect("read payload");
     // The model *file name* is deliberately kept: the redactor replaces the directory a
     // user chose (`%MODEL_DIR%/`), which is the identifying part, not the model's own name.
-    // What must never survive is the profile, the model directory, the password and the key.
+    // 绝不能留下的东西是 profile、模型目录、密码和密钥。
     for leak in [
         "alice_dev",
         "hunter2",
@@ -192,8 +192,8 @@ fn the_package_carries_no_user_profile_no_absolute_path_and_no_key() {
         payload.contains("%REDACTED%"),
         "the api key must be replaced by the documented placeholder"
     );
-    // A package that no longer parses is not a package; the export already proved this,
-    // but read it back so the assertion lives next to the bytes it is about.
+    // 一个不再能解析的包就不是包；导出已经证明了这一点，
+    // 但还是读回来，让断言贴着它所针对的字节。
     read_package(&destination).expect("the redacted package still parses");
 }
 
@@ -302,7 +302,7 @@ fn a_directory_junction_at_the_destination_is_refused_as_a_symlink() {
     fs::create_dir_all(&target).expect("create junction target");
     let destination = scratch.join("linked.wcdiag");
 
-    // Creating a real directory junction needs cmd.exe; where that is unavailable the test
+    // 创建真实的目录联接需要 cmd.exe；在那里不可用时，测试
     // reports it rather than passing silently (the same convention the export tests use).
     let status = std::process::Command::new("cmd")
         .args(["/C", "mklink", "/J"])

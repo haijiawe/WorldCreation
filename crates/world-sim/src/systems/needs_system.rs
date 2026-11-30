@@ -1,31 +1,31 @@
-//! Needs: hunger and energy move according to what the being intends to do.
+//! 需求：饥饿与精力按 being 打算做什么而变动。
 //!
-//! Every being carries an intent ([`world_domain::BeingIntent`], written only by the proposal
-//! intake — see [`crate::proposal`]); this system *reads* it and never writes it. The intent
-//! turns the plain decay of a being nobody steers into a choice with consequences:
+//! 每个 being 都携带一个 intent（[`world_domain::BeingIntent`]，只由 proposal
+//! 摄入写入 —— 见 [`crate::proposal`]）；本系统*读取*它，从不写它。intent
+//! 把无人引导的 being 的单纯衰减变成有后果的选择：
 //!
-//! | intent | hunger | energy |
+//! | intent | 饥饿 | 精力 |
 //! |---|---|---|
 //! | `Idle` | `+` [`HUNGER_PER_TICK`] | `-` [`ENERGY_PER_TICK`] |
 //! | `Move` | `+` [`HUNGER_PER_TICK`] | `-` [`ENERGY_PER_TICK`] |
-//! | `Forage` (food in reach) | `-` [`FORAGE_HUNGER_RELIEF`] | `-` [`FORAGE_ENERGY_COST`] |
-//! | `Forage` (no food) | `+` [`HUNGER_PER_TICK`] | `-` [`FORAGE_ENERGY_COST`] |
+//! | `Forage`（食物在近旁） | `-` [`FORAGE_HUNGER_RELIEF`] | `-` [`FORAGE_ENERGY_COST`] |
+//! | `Forage`（无食物） | `+` [`HUNGER_PER_TICK`] | `-` [`FORAGE_ENERGY_COST`] |
 //! | `Rest` | `-` [`REST_HUNGER_RELIEF`] | `+` [`REST_ENERGY_RECOVERY`] |
 //! | `Socialize` | `+` [`SOCIALIZE_HUNGER_COST`] | `-` [`SOCIALIZE_ENERGY_COST`] |
 //!
-//! `Move` keeps the plain decay on purpose: walking is not eating, and the movement system is
-//! what makes it costly in time. `Forage` is the one intent that can go either way: it relieves
-//! hunger only where the land still holds food ([`crate::cognition::has_food`] — market grain or
-//! the location's own stock). Somewhere with neither, searching costs the same energy as a
-//! successful search and returns nothing, so the being starves on schedule instead of eating
-//! out of an empty larder. Which being actually takes the food out of the stock is
-//! [`crate::systems::resource_system`]'s account; this system only decides whether the search
-//! could have found anything.
+//! `Move` 有意保留单纯衰减：走路不是在吃东西，而移动系统
+//! 才是让它在时间上昂贵的东西。`Forage` 是唯一可能走向任一方向的 intent：它只在
+//! 土地仍有食物处缓解饥饿（[`crate::cognition::has_food`] —— 市场谷物或
+//! 该地点自己的库存）。两者皆无之处，搜寻花费与
+//! 成功搜寻相同的精力，却一无所获，因此 being 按计划挨饿，而不是从
+//! 空食橱里吃出东西。究竟哪个 being 真正取走库存中的食物，是
+//! [`crate::systems::resource_system`] 的账；本系统只决定搜寻是否
+//! 本可找到东西。
 //!
-//! All arithmetic is integer basis points, clamped at both ends of the scale, so a being that
-//! is never fed eventually reaches `10_000` basis points of hunger and dies (it is marked dead,
-//! its record stays for history) while a being never runs below zero energy. No float, no
-//! platform maths, no clock.
+//! 所有算术都是整数基点，在刻度两端夹取，因此
+//! 从不被喂养的 being 最终达到 `10_000` 基点饥饿并死亡（被标记为死亡，
+//! 其记录为历史保留），而 being 的精力永不跌破零。没有浮点、没有
+//! 平台数学，也没有时钟。
 
 use world_domain::{
     BasisPoints, BeingIntent, Cadence, CausedBy, EventActor, KindId, Payload, SchemaVersion, Stage,
@@ -33,17 +33,18 @@ use world_domain::{
 };
 
 use crate::change::{ChangeSet, EventDraft, Mutation};
+use crate::death::{DeathCause, append_death_cause};
 use crate::error::SystemError;
 use crate::system::{System, SystemContext};
 use crate::systems::chronicle_system::EVENT_KIND_BEING_DIED;
 
-/// Identifier of the needs system.
+/// 需求系统的标识符。
 pub const SYSTEM_ID: SystemId = SystemId::new(2);
 
-/// The size of the `being.died` event payload in bytes: `tick(8) hunger(4)`.
+/// `being.died` 事件 payload 的字节大小：`tick(8) hunger(4)`。
 ///
-/// The subject of the event is the being itself, which makes the event readable on its own:
-/// the payload adds *when* and *how hungry* the being was, both little-endian integers.
+/// 事件的主体就是 being 本身，这让事件可以独立阅读：
+/// payload 补充 being 是*何时*、*多饿*，两者都是小端整数。
 pub const DEATH_PAYLOAD_LEN: usize = 12;
 
 /// 一个 `Idle` 或 `Move` 的人每 tick 涨多少饥饿，基点。
@@ -68,39 +69,39 @@ pub const DEATH_PAYLOAD_LEN: usize = 12;
 /// 产量，这一条留在旧量纲上，六臂 deaths 因此涨到 2–7 倍、births 归零。
 pub const HUNGER_PER_TICK: BasisPoints = BasisPoints::new(5);
 
-/// Energy lost per tick by an `Idle` or `Move` being, in basis points (`20` = 0.2 %).
+/// `Idle` 或 `Move` 的 being 每 tick 损失的精力，以基点表示（`20` = 0.2%）。
 pub const ENERGY_PER_TICK: BasisPoints = BasisPoints::new(20);
 
-/// Hunger relieved per tick by a `Forage` being, in basis points.
+/// `Forage` 的 being 每 tick 缓解的饥饿，以基点表示。
 pub const FORAGE_HUNGER_RELIEF: BasisPoints = BasisPoints::new(20);
 
-/// Energy spent per tick by a `Forage` being, in basis points.
+/// `Forage` 的 being 每 tick 花费的精力，以基点表示。
 pub const FORAGE_ENERGY_COST: BasisPoints = BasisPoints::new(30);
 
-/// Hunger a `Rest` being neither gains nor loses, in basis points.
+/// `Rest` 的 being 既不增加也不减少的饥饿，以基点表示。
 ///
-/// Zero, and deliberately so. This used to be 50 bp — exactly [`HUNGER_PER_TICK`] — which made a
-/// resting being's hunger flat while its energy refilled at 100 bp a tick. Since
-/// `decide_intent` rests whenever energy falls to 2,000 bp, that was an indefinite
-/// Forage/Rest oscillation with hunger parked under the 8,000 bp searching threshold: a being
-/// could live forever without ever eating. Rest recovers energy; it does not fill a stomach.
+/// 零，且刻意如此。这里曾是 50 bp —— 正好是 [`HUNGER_PER_TICK`] —— 这使
+/// 一个休息中的 being 饥饿持平，而精力以每 tick 100 bp 回填。由于
+/// `decide_intent` 在精力跌到 2,000 bp 时就休息，那会形成无限的
+/// Forage/Rest 振荡，饥饿停在 8,000 bp 搜寻阈值之下：being
+/// 可以永不进食而永生。休息恢复精力；它不填补胃。
 pub const REST_HUNGER_RELIEF: BasisPoints = BasisPoints::new(0);
 
-/// Energy recovered per tick by a `Rest` being, in basis points.
+/// `Rest` 的 being 每 tick 恢复的精力，以基点表示。
 pub const REST_ENERGY_RECOVERY: BasisPoints = BasisPoints::new(100);
 
-/// Hunger added per tick by a `Socialize` being, in basis points.
+/// `Socialize` 的 being 每 tick 增加的饥饿，以基点表示。
 pub const SOCIALIZE_HUNGER_COST: BasisPoints = BasisPoints::new(30);
 
-/// Energy spent per tick by a `Socialize` being, in basis points.
+/// `Socialize` 的 being 每 tick 花费的精力，以基点表示。
 pub const SOCIALIZE_ENERGY_COST: BasisPoints = BasisPoints::new(30);
 
-/// The `(hunger, energy)` deltas one intent applies for a tick, assuming a successful search.
+/// 某个 intent 在一个 tick 内施加的 `(hunger, energy)` 增量，假定搜寻成功。
 ///
-/// Returned as signed basis points so the caller adds once and clamps once; the table in the
-/// module documentation is this function, and the two are meant to be read together. `Forage`
-/// here is the version with food within reach — [`forage_deltas`] is what the run path calls,
-/// because a search that finds nothing must not feed anyone.
+/// 以带符号基点返回，使调用方只需加一次、夹取一次；模块文档里的
+/// 表格就是这个函数，两者应当一起读。这里的 `Forage`
+/// 是食物近在身旁的版本 —— 运行路径调用的是 [`forage_deltas`]，
+/// 因为一无所获的搜寻绝不能喂养任何人。
 #[must_use]
 pub const fn intent_deltas(intent: BeingIntent, rules: &crate::rules::WorldRules) -> (i32, i32) {
     match intent {
@@ -113,11 +114,11 @@ pub const fn intent_deltas(intent: BeingIntent, rules: &crate::rules::WorldRules
     }
 }
 
-/// The `(hunger, energy)` deltas a foraging tick applies, given whether the land has food.
+/// 一次觅食 tick 所施加的 `(hunger, energy)` 增量，取决于土地是否有食物。
 ///
-/// A failed search is not free: it burns [`FORAGE_ENERGY_COST`] like a successful one and leaves
-/// hunger to rise at the plain [`HUNGER_PER_TICK`] rate. That asymmetry is the point — it is what
-/// makes a crowd on barren ground die rather than live forever by foraging nothing.
+/// 失败的搜寻不是免费的：它像成功搜寻一样烧掉 [`FORAGE_ENERGY_COST`]，并让
+/// 饥饿按普通 [`HUNGER_PER_TICK`] 速率上升。这种不对称正是要点 —— 它
+/// 让荒地上的人群死掉，而不是靠搜寻虚无永生。
 #[must_use]
 pub const fn forage_deltas(has_food: bool, rules: &crate::rules::WorldRules) -> (i32, i32) {
     if has_food {
@@ -127,18 +128,18 @@ pub const fn forage_deltas(has_food: bool, rules: &crate::rules::WorldRules) -> 
     }
 }
 
-/// Static description of the needs system.
+/// 需求系统的静态描述。
 ///
-/// The system is a read-modify-write over [`StateLens::Society`]: it reads every being's
-/// hunger, energy and intent and writes hunger, energy and liveness back into the same
-/// aggregate. Declaring the same lens in both lists is what that looks like; it is not a
-/// contradiction. The intent is read here and written only by [`crate::proposal`], which is why
-/// this system cannot steer a being by itself.
+/// 本系统是对 [`StateLens::Society`] 的读-改-写：它读取每个 being 的
+/// 饥饿、精力与 intent，并把饥饿、精力与存活状态写回同一个
+/// 聚合体。在两个列表中都声明同一个 lens 正是这个样子；这并
+/// 不矛盾。intent 在此被读取，且只由 [`crate::proposal`] 写入，这就是为何
+/// 本系统无法自行引导一个 being。
 ///
-/// It also **writes** [`StateLens::Narrative`]: the tick a being starves is the tick the
-/// `being.died` event is appended, because this is the one place in the crate that flips
-/// [`crate::state::Being::alive`] to false. Declaring the lens is the honest descriptor for
-/// that write.
+/// 它也**写入** [`StateLens::Narrative`]：being 饿死的那个 tick 就是
+/// `being.died` 事件被追加的那个 tick，因为这是 crate 中唯一把
+/// [`crate::state::Being::alive`] 置为 false 的地方。声明该 lens 是对
+/// 该写入的诚实描述符。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -149,12 +150,12 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// Applies hunger and energy change according to each being's intent.
+/// 按每个 being 的 intent 施加饥饿与精力变化。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct NeedsSystem;
 
 impl NeedsSystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -174,8 +175,8 @@ impl System for NeedsSystem {
 
             let intent = cx.state.society.intent_of(being.id);
             let (hunger_delta, energy_delta) = match intent {
-                // The only intent whose outcome depends on the world: searching empty ground
-                // must not feed anyone, or the food stock stops being a constraint at all.
+                // 唯一其后果取决于世界的 intent：搜寻空地
+                // 绝不能让任何人吃饱，否则食物库存就完全不再是约束。
                 BeingIntent::Forage => forage_deltas(
                     crate::cognition::has_food(cx.state, being.location),
                     &cx.state.rules,
@@ -212,9 +213,9 @@ impl System for NeedsSystem {
                     id: being.id,
                     value: false,
                 });
-                // The death record: this is the only producer of `being.died` in the crate,
-                // and it fires exactly where the flag is flipped, so the event log and the
-                // `alive` count can never disagree.
+                // 死亡记录：这是 crate 中 `being.died` 的唯一产生者，
+                // 且它恰好在标志被翻转之处触发，因此事件日志与
+                // `alive` 计数不可能不一致。
                 let kind = KindId::new(EVENT_KIND_BEING_DIED).map_err(|source| {
                     SystemError::InvalidChange {
                         system: SYSTEM_ID,
@@ -236,6 +237,7 @@ impl System for NeedsSystem {
                     draft = draft.with_caused_by(cause);
                 }
                 out.push(Mutation::AppendEvent { draft });
+                append_death_cause(out, SYSTEM_ID, being.id, DeathCause::Hunger)?;
             }
         }
         Ok(())
@@ -261,6 +263,7 @@ mod tests {
 
         let mut state = WorldState::default();
         state.physical = Physical {
+            celestial: Default::default(),
             primary_planet: None,
             regions: [(
                 region,
@@ -288,6 +291,7 @@ mod tests {
             )]
             .into_iter()
             .collect(),
+            cities: std::collections::BTreeMap::new(),
         };
         state.society.beings.insert(
             being,
@@ -348,14 +352,16 @@ mod tests {
             .run(&context(&state), &mut changes)
             .expect("needs run");
 
-        let draft = changes
+        let events: Vec<_> = changes
             .as_slice()
             .iter()
-            .find_map(|mutation| match mutation {
+            .filter_map(|mutation| match mutation {
                 Mutation::AppendEvent { draft } => Some(draft),
                 _ => None,
             })
-            .expect("a death must be recorded as an event");
+            .collect();
+        assert_eq!(events.len(), 2, "death + cause must be filed together");
+        let draft = events[0];
         assert_eq!(draft.kind.as_str(), EVENT_KIND_BEING_DIED);
         assert_eq!(draft.subject, being, "the subject is the being that died");
         assert_eq!(
@@ -372,6 +378,14 @@ mod tests {
             i32::from_le_bytes(draft.payload.as_bytes()[8..12].try_into().expect("4")),
             10_000,
             "the payload carries the hunger the being died at"
+        );
+        let cause = events[1];
+        assert_eq!(cause.kind.as_str(), crate::death::EVENT_KIND_DEATH_CAUSE);
+        assert_eq!(cause.subject, being);
+        assert_eq!(
+            cause.payload.as_bytes(),
+            &[DeathCause::Hunger.code()],
+            "hunger death must carry the hunger cause"
         );
     }
 
@@ -401,7 +415,7 @@ mod tests {
         assert!(changes.is_empty());
     }
 
-    /// Runs the system over `state` with `being`'s intent set to `intent`.
+    /// 在 `state` 上运行该系统，并把 `being` 的 intent 设为 `intent`。
     fn run_with_intent(state: &mut WorldState, being: EntityId, intent: BeingIntent) -> ChangeSet {
         state.society.intents.insert(being, intent);
         let mut changes = ChangeSet::new();
@@ -411,13 +425,13 @@ mod tests {
         changes
     }
 
-    /// A resting being recovers energy and does not recover from hunger.
+    /// 休息中的 being 恢复精力，但不从饥饿中恢复。
     ///
-    /// The hunger delta is asserted to be exactly flat rather than merely smaller, because the
-    /// defect this replaced was `REST_HUNGER_RELIEF == HUNGER_PER_TICK`: hunger that neither rises
-    /// nor falls while energy refills, which lets a being loop Forage/Rest forever and never eat.
-    /// A test that only demanded "less hungry than before" would have passed on that defect for as
-    /// long as the two constants happened to differ, and would not notice them becoming equal.
+    /// 饥饿增量被断言为恰好持平，而不只是更小，因为
+    /// 它所替代的缺陷正是 `REST_HUNGER_RELIEF == HUNGER_PER_TICK`：饥饿既不升
+    /// 也不降，而精力在回填，这使 being 可以永远循环 Forage/Rest 而从不进食。
+    /// 一个只要求「比之前没那么饿」的测试会在该缺陷上一直通过，
+    /// 只要两个常量恰好不同，并且不会注意到它们变得相等。
     #[test]
     fn a_resting_being_recovers_energy_and_not_hunger() {
         let mut state = state_with_being(1_000, 1_000, true);
@@ -436,7 +450,7 @@ mod tests {
         );
     }
 
-    /// Puts `grams` of food on the only location of the fixture.
+    /// 在 fixture 的唯一地点放上 `grams` 克食物。
     fn feed_the_land(state: &mut WorldState, grams: i64) {
         let location = id(EntityKind::Location, 1);
         state
@@ -464,8 +478,8 @@ mod tests {
 
     #[test]
     fn foraging_on_empty_ground_makes_a_being_hungrier_not_fed() {
-        // The defect this guards: `Forage` used to relieve hunger with nothing to find, so a
-        // crowd on barren ground could live forever by searching an empty larder.
+        // 这里守卫的缺陷：`Forage` 曾经在无物可寻时也缓解饥饿，因此
+        // 荒地上的人群可以靠搜寻空食橱永生。
         let mut state = state_with_being(1_000, 1_000, true);
         let changes = run_with_intent(&mut state, id(EntityKind::Being, 1), BeingIntent::Forage);
 
@@ -483,8 +497,8 @@ mod tests {
 
     #[test]
     fn foraging_from_the_market_granary_counts_as_food_in_reach() {
-        // `has_food` accepts either the location's own stock or grain held at its market; this
-        // pins the market half so a change to one is not silently a change to the other.
+        // `has_food` 接受地点自己的库存或其市场持有的谷物；这里
+        // 钉住市场这一半，使对其中之一的改动不会静默地变成对另一者的改动。
         let mut state = state_with_being(1_000, 1_000, true);
         let location = id(EntityKind::Location, 1);
         state.economy.markets.insert(

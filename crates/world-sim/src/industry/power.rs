@@ -1,45 +1,45 @@
-//! The power rung: how far a world has pushed its engines, and what it takes to push further
+//! power 阶梯：一个世界把引擎推进了多远，以及继续推进需要付出什么。
 //! (CAP-046).
 //!
-//! The old engine held `steamPowerLevel` as a bare `number` in a store and raised it on a 4%
-//! roll, refusing the raise while `inventions.length < powerLevel * 3`. Here the rung is a
-//! **fact** — `industry.power_upgrade` — and the current rung is the last one filed, so a replay
-//! reaches the same answer and a reader can date every rung.
+//! 旧引擎把 `steamPowerLevel` 存为存储里的裸 `number`，并按 4% 概率
+//! 掷骰提升，当 `inventions.length < powerLevel * 3` 时拒绝提升。这里的阶梯是一条
+//! 一条**事实** —— `industry.power_upgrade` —— 当前阶梯就是最后登记的那条，因此回放
+//! 能得到同样的答案，读者也能为每一级标注日期。
 //!
-//! The five labels are the old `POWER_LEVEL_LABELS`, kept as stable text on the type rather than
-//! as Chinese prose in the log: the label is a *name for a rung*, and names for display belong to
-//! the narrative bypass (D-NARR-1). What lands in the event log is the integer code.
+//! 五个标签就是旧的 `POWER_LEVEL_LABELS`，作为稳定文本保留在类型上，而不是
+//! 以中文散文写进日志：标签是*某一阶梯的名称*，而面向显示的名称属于
+//! 叙事旁路（D-NARR-1）。落进事件日志的是整数代码。
 
 use world_domain::{EntityId, EventEnvelope};
 
 use crate::industry::{half_at, word4_at};
 
-/// The fact kind for "the world moved up one power rung".
+/// 「该世界向上提升了一级 power 阶梯」的事实 kind。
 pub const EVENT_KIND_POWER_UPGRADE: &str = "industry.power_upgrade";
 
-/// Payload length of a power rung: level(1) + day(4) = 5 bytes.
+/// 一级 power 阶梯的 payload 长度：level(1) + day(4) = 5 字节。
 pub const POWER_LEN: usize = 1 + 4;
 
-/// The lowest rung: hand tools and boiling water.
+/// 最低的一级：手工工具与烧水。
 pub const MIN_POWER_LEVEL: u8 = 1;
 
-/// The highest rung the old engine knew: the electric age.
+/// 旧引擎所知的最高一级：电气时代。
 pub const MAX_POWER_LEVEL: u8 = 5;
 
-/// The fact kind of a power rung, resolved.
+/// 回落好的 power 阶梯事实 kind。
 ///
 /// # Errors
 ///
-/// Returns a [`world_domain::DomainError`] when the kind string is not a valid
+/// 当 kind 字符串不合法时返回 [`world_domain::DomainError`]。
 /// [`world_domain::KindId`].
 pub fn upgraded_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_POWER_UPGRADE)
 }
 
-/// How far a world has pushed its engines.
+/// 一个世界把引擎推进了多远。
 ///
-/// The old `POWER_LEVEL_LABELS` are `as_str`: a rung is a *name* for a stage of engineering, not
-/// a free-form number, so the decoder refuses a code outside `1..=5` rather than clamping it.
+/// 旧的 `POWER_LEVEL_LABELS` 即 `as_str`：一级是某一工程阶段的*名称*，而不是
+/// 自由格式的数字，因此解码器拒绝 `1..=5` 之外的代码，而不是截断它。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PowerLevel {
     /// Rung 1 — early steam (the old "初级蒸汽").
@@ -55,13 +55,13 @@ pub enum PowerLevel {
 }
 
 impl PowerLevel {
-    /// The lowest rung.
+    /// 最低的一级。
     pub const FIRST: Self = Self::EarlySteam;
 
-    /// The highest rung.
+    /// 最高的一级。
     pub const LAST: Self = Self::ElectricAge;
 
-    /// Every rung, lowest first.
+    /// 所有阶梯，最低的在最前。
     pub const ALL: [Self; 5] = [
         Self::EarlySteam,
         Self::HighPressure,
@@ -70,13 +70,13 @@ impl PowerLevel {
         Self::ElectricAge,
     ];
 
-    /// The wire code, `1..=5`.
+    /// 线上代码，`1..=5`。
     #[must_use]
     pub const fn code(self) -> u8 {
         self as u8
     }
 
-    /// Decode a wire code, or `None` outside `1..=5`.
+    /// 解码线上代码，`1..=5` 之外为 `None`。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -89,7 +89,7 @@ impl PowerLevel {
         }
     }
 
-    /// The stable English name used in projections and tests.
+    /// 投影与测试中使用的稳定英文名。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -101,7 +101,7 @@ impl PowerLevel {
         }
     }
 
-    /// The rung above this one, or `None` at [`Self::LAST`].
+    /// 比本级更高的一级，在 [`Self::LAST`] 处为 `None`。
     #[must_use]
     pub const fn next(self) -> Option<Self> {
         if self.code() >= MAX_POWER_LEVEL {
@@ -110,7 +110,7 @@ impl PowerLevel {
         Self::from_code(self.code() + 1)
     }
 
-    /// Every rung up to and including this one. The prefix is defined once, in [`Self::ALL`].
+    /// 直到并包含本级在内的所有阶梯。这个前缀只在一处定义，即 [`Self::ALL`]。
     #[must_use]
     pub fn reached(self) -> &'static [Self] {
         let end = self.code() as usize;
@@ -118,16 +118,16 @@ impl PowerLevel {
     }
 }
 
-/// Clamp an arbitrary rating into `1..=`[`MAX_POWER_LEVEL`], refusing zero explicitly.
+/// 把任意评级夹到 `1..=`[`MAX_POWER_LEVEL`]，显式拒绝零。
 ///
-/// The old engine declared `powerLevel: 1 | 2 | 3 | 4 | 5` and then assigned it from a store
-/// typed `any`; a zero would have made `powerLevel * 3` zero and let the first upgrade through
+/// 旧引擎声明 `powerLevel: 1 | 2 | 3 | 4 | 5`，却从类型为
+/// `any` 的存储给它赋值；零会让 `powerLevel * 3` 变成零，从而放行第一次升级
 /// unconditionally.
 ///
-/// There is deliberately **no** separate `if rating == 0` branch: `0` falls through to the
-/// wildcard arm and lands on [`PowerLevel::FIRST`] anyway, so a guard for it would be a branch
-/// no assertion could distinguish from its absence — a mutation of it survives every test, which
-/// is how this was found. The rule lives in one place, the wildcard, and the test pins the rule.
+/// 这里刻意**没有**单独的 `if rating == 0` 分支：`0` 会落到
+/// 通配分支，最终仍落在 [`PowerLevel::FIRST`]，因此为它加守卫会多出一个
+/// 任何断言都无法区分其存在与否的分支 —— 对它的变异能通过所有测试，
+/// 本问题正是这样发现的。规则只存在一处，即通配分支，而测试钉住该规则。
 #[must_use]
 pub const fn level_of(rating: u8) -> PowerLevel {
     if rating >= MAX_POWER_LEVEL {
@@ -139,17 +139,17 @@ pub const fn level_of(rating: u8) -> PowerLevel {
     }
 }
 
-/// A world that moved up to `level` on `day`.
+/// 一个在 `day` 提升到 `level` 的世界。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PowerRung {
-    /// The rung reached.
+    /// 所达到的阶梯。
     pub level: PowerLevel,
-    /// The local day it was reached.
+    /// 达到它的本地日。
     pub day: u32,
 }
 
 impl PowerRung {
-    /// Encode this fact as payload bytes: level(1) + day(4).
+    /// 把本事实编码为 payload 字节：level(1) + day(4)。
     #[must_use]
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(POWER_LEN);
@@ -158,7 +158,7 @@ impl PowerRung {
         payload
     }
 
-    /// Decode a power rung, or `None` when the kind, length or a value is wrong.
+    /// 解码一级 power 阶梯，当 kind、长度或某值不对时为 `None`。
     #[must_use]
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if event.kind().as_str() != EVENT_KIND_POWER_UPGRADE {
@@ -175,22 +175,22 @@ impl PowerRung {
     }
 }
 
-/// Every power rung a world has climbed, in the order it climbed them.
+/// 一个世界攀爬过的每一级 power 阶梯，按攀爬顺序排列。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PowerLedger {
     rungs: Vec<PowerRung>,
 }
 
 impl PowerLedger {
-    /// Fold the ledger from a committed log.
+    /// 从已提交的日志折出本账。
     #[must_use]
     pub fn fold(state: &crate::state::WorldState) -> Self {
-        Self::from_events(&state.narrative.events)
+        Self::from_events(state.narrative.folded_events())
     }
 
-    /// Fold the ledger from an explicit event slice.
+    /// 从显式事件切片折出本账。
     #[must_use]
-    pub fn from_events(events: &[EventEnvelope]) -> Self {
+    pub fn from_events<'a>(events: impl IntoIterator<Item = &'a EventEnvelope>) -> Self {
         let mut ledger = Self::default();
         for event in events {
             if let Some(rung) = PowerRung::from_event(event) {
@@ -200,8 +200,8 @@ impl PowerLedger {
         ledger
     }
 
-    /// Record a rung. A rung is only accepted when it is *above* the current one: the old engine
-    /// only ever raised the level, and a log that lowers it did not come from this crate.
+    /// 记录一级。只有*高于*当前级时才被接受：旧引擎
+    /// 只提升等级，若日志降低等级，那它并非来自本 crate。
     pub fn climb(&mut self, rung: PowerRung) -> bool {
         if rung.level <= self.current() {
             return false;
@@ -210,9 +210,9 @@ impl PowerLedger {
         true
     }
 
-    /// The current rung: the last one filed, or [`PowerLevel::FIRST`] in a world that never
-    /// climbed. A world starts at the first rung rather than at nothing because the old engine's
-    /// `powerLevel` was initialised to 1 and every consumer read it as "at least one".
+    /// 当前阶梯：最后登记的那一级；从未攀爬过的世界则为 [`PowerLevel::FIRST`]。
+    /// 世界从第一级而非空无开始，因为旧引擎的
+    /// `powerLevel` 初始化为 1，且所有消费者都将其读作「至少一级」。
     #[must_use]
     pub fn current(&self) -> PowerLevel {
         self.rungs
@@ -220,19 +220,19 @@ impl PowerLedger {
             .map_or(PowerLevel::FIRST, |rung| rung.level)
     }
 
-    /// The rungs climbed, lowest first.
+    /// 已攀爬的阶梯，最低的在最前。
     #[must_use]
     pub fn rungs(&self) -> &[PowerRung] {
         &self.rungs
     }
 
-    /// Whether the world is at the top rung.
+    /// 该世界是否处在最高一级。
     #[must_use]
     pub fn is_complete(&self) -> bool {
         self.current() >= PowerLevel::LAST
     }
 
-    /// The day the world reached `level`, if it did.
+    /// 该世界达到 `level` 的那一天（如果达到过）。
     #[must_use]
     pub fn reached_on(&self, level: PowerLevel) -> Option<u32> {
         self.rungs
@@ -241,14 +241,14 @@ impl PowerLedger {
             .map(|rung| rung.day)
     }
 
-    /// The rung the world would climb next, ignoring the price of climbing it.
+    /// 该世界接下来会攀爬的阶梯，不计攀爬的代价。
     #[must_use]
     pub fn next(&self) -> Option<PowerLevel> {
         self.current().next()
     }
 }
 
-/// Read a rung out of a payload without an envelope, for callers holding raw bytes.
+/// 从没有信封的 payload 中读取一级，供持有原始字节的调用方使用。
 #[must_use]
 pub fn rung_from_bytes(payload: &[u8]) -> Option<PowerRung> {
     if payload.len() != POWER_LEN {
@@ -261,10 +261,10 @@ pub fn rung_from_bytes(payload: &[u8]) -> Option<PowerRung> {
     })
 }
 
-/// The subject a world-wide power rung is filed under.
+/// 世界级 power 阶梯登记时所用的主体。
 ///
-/// A rung is about the world, and an event subject must name an entity that exists, so the
-/// lowest region carries it — the same anchor the religion, information and politics layers use.
+/// 阶梯关乎整个世界，而事件主体必须指向一个存在的实体，因此由
+/// 最低的区域承载它 —— 与宗教、信息和政治层使用的是同一个锚点。
 #[must_use]
 pub fn world_subject(state: &crate::state::WorldState) -> Option<EntityId> {
     crate::politics::world_subject(state)
@@ -310,7 +310,7 @@ mod tests {
 
     #[test]
     fn a_zero_rating_is_the_first_rung_not_an_unpriced_upgrade() {
-        // The old engine's `powerLevel * 3` gate reads zero as "free"; clamping defeats that.
+        // 旧引擎的 `powerLevel * 3` 门禁把零读作「免费」；夹取堵住了这条路。
         assert_eq!(level_of(0), PowerLevel::FIRST);
         assert_eq!(level_of(3), PowerLevel::Compound);
         assert_eq!(level_of(200), PowerLevel::LAST);
@@ -348,7 +348,7 @@ mod tests {
             level: PowerLevel::Compound,
             day: 800
         }));
-        // Lower and equal rungs are refused outright.
+        // 更低或相等的阶梯一律拒绝。
         assert!(!ledger.climb(PowerRung {
             level: PowerLevel::Compound,
             day: 900

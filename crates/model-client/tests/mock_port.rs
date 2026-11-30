@@ -1,11 +1,11 @@
-//! Tests for [`MockModelPort`].
+//! [`MockModelPort`] 的测试。
 //!
-//! The mock is the fixture every other crate's tests will use, so its two
-//! non-obvious behaviours are pinned here: an exhausted script is a stated
+//! 这个 mock 是其他每个 crate 的测试都会用到的夹具，所以它两个
+//! 不显然的行为在这里被钉住：一段耗尽的脚本是一个声明的
 //! `Unavailable` (never a panic), and a pending step reacts to cancellation
-//! instead of the deadline.
+//! 错误，而不是等到截止时间。
 //!
-//! Run with `cargo test -p model-client --test mock_port`.
+//! 用 `cargo test -p model-client --test mock_port` 运行。
 
 use std::thread;
 use std::time::{Duration, Instant};
@@ -68,7 +68,7 @@ async fn from_texts_answers_in_order_and_records_every_call() {
     assert_eq!(calls.len(), 2);
     assert_eq!(calls[0].request_id, "req-1");
     assert_eq!(calls[1].request_id, "req-2");
-    // The request is recorded whole, so a test can assert on the schema too.
+    // 请求被完整记录，所以测试也可以对 schema 做断言。
     assert_eq!(
         calls[0].json_schema.as_ref().map(|spec| spec.name.as_str()),
         Some("being_action")
@@ -97,7 +97,7 @@ async fn an_exhausted_script_is_unavailable_with_a_reason() {
         }
         other => panic!("expected ModelError::Unavailable, got {other:?}"),
     }
-    // The failed request is still on the record: it really was asked.
+    // 失败的请求仍在记录里：它确实被问过。
     assert_eq!(port.calls().len(), 2);
     assert!(error.is_retryable());
 }
@@ -167,8 +167,8 @@ async fn an_empty_request_id_is_filled_from_the_request() {
     assert_eq!(response.request_id, "req-42");
 }
 
-/// The required cancel fixture: a model that never answers returns `Cancelled`
-/// when the token fires — not a timeout, not a hang.
+/// 必需的取消夹具：一个永不回答的模型在令牌触发时返回 `Cancelled`
+/// ——不是超时，也不是挂起。
 #[tokio::test]
 async fn with_pending_returns_cancelled_when_the_token_fires() {
     let port = MockModelPort::with_pending();
@@ -196,8 +196,8 @@ async fn with_pending_returns_cancelled_when_the_token_fires() {
     assert_eq!(port.calls().len(), 1);
 }
 
-/// A stuck model is stuck, not slow: the request deadline must not turn a
-/// pending call into a `Timeout`.
+/// 卡住的模型就是卡住，不是慢：请求截止时间绝不能把
+/// 一个待处理的调用变成 `Timeout`。
 #[tokio::test]
 async fn pending_ignores_the_request_deadline() {
     let port = MockModelPort::with_pending();
@@ -223,7 +223,7 @@ async fn pending_ignores_the_request_deadline() {
     );
 }
 
-/// `with_pending` applies to every call, not just the first.
+/// `with_pending` 适用于每一次调用，不只是第一次。
 #[tokio::test]
 async fn with_pending_parks_every_call() {
     let port = MockModelPort::with_pending();
@@ -246,7 +246,7 @@ async fn with_pending_parks_every_call() {
     assert_eq!(port.calls().len(), 3);
 }
 
-/// A single `MockStep::Pending` sits in the script like any other step and is
+/// 单个 `MockStep::Pending` 像其他任何步骤一样坐在脚本里。
 /// consumed once, so "answer, then hang, then answer" is expressible.
 #[tokio::test]
 async fn a_pending_step_in_a_script_is_consumed_once() {
@@ -299,8 +299,8 @@ async fn a_pending_step_in_a_script_is_consumed_once() {
     assert_eq!(port.remaining(), 0);
 }
 
-/// The mock is always up: app-api tests must not see a degraded model just
-/// because they are scripted.
+/// 这个 mock 永远在线：app-api 测试绝不能仅仅因为它们被脚本化
+/// 就看到一个降级的模型。
 #[tokio::test]
 async fn health_is_ready_and_names_the_mock() {
     let port = MockModelPort::from_texts(std::iter::empty::<String>());

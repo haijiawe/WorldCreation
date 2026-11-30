@@ -1,70 +1,70 @@
-//! Cross-IPC reports for `export_world` and `import_world` (JOB-0013 §4.1/§4.2).
+//! `export_world` 与 `import_world` 跨 IPC 的报告（JOB-0013 §4.1/§4.2）。
 //!
-//! These are the only world-shaped values that leave `app-api` for the studio host: the
-//! command layer hands them to the frontend and logs the correlation id. Both are flat,
-//! JSON-safe (no `u64` on the wire) and generated into `packages/contracts` by
-//! `just generate`, so a field change cannot silently drift from the TypeScript side.
+//! 这些是唯一以世界形状离开 `app-api` 交给 studio 宿主的取值：
+//! 命令层把它们交给前端，并记录 correlation id。两者都是扁平结构、
+//! JSON 安全的（线上不出现 `u64`），并且会被生成进 `packages/contracts`，靠的是
+//! `just generate`，所以字段改动不会悄悄与 TypeScript 侧脱节。
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// What `export_world` produced.
+/// `export_world` 产出了什么。
 ///
-/// The artifact itself is a directory; `directory` is where it landed and `content_hash` is
-/// the manifest's binding digest, so a caller can log something it can later verify without
-/// opening the artifact.
+/// 产物本身是一个目录；`directory` 是它落地的位置，`content_hash` 是
+/// 清单的绑定摘要，因此调用方可以记下一些之后无需
+/// 打开产物就能校验的东西。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(deny_unknown_fields)]
 pub struct ExportReport {
-    /// Manifest schema version written (`1` today).
+    /// 写入的清单 schema 版本（今天为 `1`）。
     pub schema_version: u32,
-    /// Export kind written (`"world"` for this slice).
+    /// 写入的导出种类（本切片为 `"world"`）。
     pub export_kind: String,
-    /// World identifier, 32 hex digits.
+    /// 世界标识符，32 位十六进制数字。
     pub world_id: String,
-    /// World tick the artifact was exported at, as a decimal string; never a wall clock.
+    /// 产物导出时的世界 tick，以十进制字符串表示；绝不是墙钟。
     pub exported_at_tick: Option<String>,
-    /// Absolute path of the written `.wcexport` directory.
+    /// 写出的 `.wcexport` 目录的绝对路径。
     pub directory: String,
     /// `manifest.json`'s `content_hash`.
     pub content_hash: String,
-    /// `blake3` state hash of the exported world, 64 hex digits.
+    /// 导出世界的 `blake3` 状态哈希，64 位十六进制数字。
     pub state_hash: String,
-    /// Number of payload files written (`files[]` length).
+    /// 写出的 payload 文件数（`files[]` 的长度）。
     pub file_count: u32,
-    /// Total payload bytes written, decimal string.
+    /// 写出的 payload 总字节数，十进制字符串。
     pub bytes_written: String,
-    /// Correlation id of the command that produced this report.
+    /// 产生这份报告的命令的 correlation id。
     pub correlation_id: String,
 }
 
-/// What `import_world` installed.
+/// `import_world` 装进去的东西。
 ///
-/// `json_mismatch` is reported, never hidden: the snapshot is authoritative, so a stale or
-/// hand-edited `world.json` is a fact the caller must be able to see (§4.1).
+/// `json_mismatch` 会被报告出来，绝不隐藏：快照才是权威，所以一份过期或被
+/// 手工改过的 `world.json` 是调用方必须能看到的事实（§4.1）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(deny_unknown_fields)]
 pub struct ImportReport {
-    /// Manifest schema version read (`1` today).
+    /// 读到的清单 schema 版本（今天为 `1`）。
     pub schema_version: u32,
-    /// Export kind read from the manifest.
+    /// 从清单里读到的导出种类。
     pub export_kind: String,
-    /// World identifier, 32 hex digits.
+    /// 世界标识符，32 位十六进制数字。
     pub world_id: String,
-    /// Tick of the imported world, decimal string.
+    /// 导入的世界的 tick，十进制字符串。
     pub tick: String,
-    /// Revision of the imported world, decimal string.
+    /// 导入的世界的修订号，十进制字符串。
     pub revision: String,
-    /// Snapshot schema version of the imported payload.
+    /// 导入 payload 的快照 schema 版本。
     pub snapshot_schema_version: u32,
-    /// `blake3` state hash of the world as installed and reloaded from disk.
+    /// 世界装好并从磁盘重新加载之后的 `blake3` 状态哈希。
     pub state_hash: String,
-    /// True when `world.json` was absent, unparseable, or disagreed with the snapshot.
+    /// `world.json` 缺失、无法解析或与快照不一致时为 true。
     pub json_mismatch: bool,
-    /// Number of payload files verified (`files[]` length).
+    /// 校验过的 payload 文件数（`files[]` 的长度）。
     pub file_count: u32,
-    /// Total payload bytes verified, decimal string.
+    /// 校验过的 payload 总字节数，十进制字符串。
     pub bytes_imported: String,
-    /// Correlation id of the command that produced this report.
+    /// 产生这份报告的命令的 correlation id。
     pub correlation_id: String,
 }

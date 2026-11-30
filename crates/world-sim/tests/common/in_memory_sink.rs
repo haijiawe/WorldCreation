@@ -1,19 +1,19 @@
-//! An in-memory [`SaveSink`] for the session persistence tests.
+//! 供会话持久化测试使用的内存版 [`SaveSink`]。
 //!
 //! The store lives behind `Rc<RefCell<..>>` so a test can keep a [`InMemorySinkHandle`] while the
-//! session owns the sink. That is what makes the interesting cases reachable:
+//! 会话持有 sink。正是这一点让那些有意思的情形变得可达：
 //!
 //! * inject a failure at `write_snapshot` or `commit_pointer` and watch the session react;
 //! * inspect the bytes that were written, without any file system;
 //! * commit a *forged* generation whose payload is valid postcard but contradicts history, to
-//!   prove that `WorldSession::load_generation` reports a divergence instead of adopting it.
+//!   证明 `WorldSession::load_generation` 报告分叉，而不是采纳它。
 //!
-//! It also enforces the invariants the frozen `SaveSink` contract puts on a real sink, so a
+//! 它还强制实施冻结的 `SaveSink` 契约对真实 sink 施加的不变量，因此一个
 //! session bug (a reused generation, a pointer before its bytes) fails a test here:
 //!
 //! * `write_snapshot` never touches the index;
 //! * `commit_pointer` refuses a generation that is not above every committed generation for that
-//!   world, and refuses a pointer whose snapshot was never written;
+//!   世界，并拒绝指向从未写入过快照的指针；
 //! * `read_snapshot` verifies the recorded length and `blake3` hash of the payload.
 
 #![allow(dead_code)]
@@ -25,36 +25,36 @@ use std::rc::Rc;
 use world_domain::{Revision, SchemaVersion, Tick, WorldId};
 use world_store::saves::{SaveError, SaveMeta, SaveSink, SnapshotRef};
 
-/// Everything the fake keeps, behind one `RefCell`.
+/// 这个假实现保存的一切，都在一个 `RefCell` 之后。
 #[derive(Debug, Default)]
 struct Store {
-    /// Snapshot payloads by path.
+    /// 按路径索引的快照 payload。
     snapshots: BTreeMap<String, Vec<u8>>,
     /// Committed saves in commit order (oldest first).
     index: Vec<SaveMeta>,
-    /// Fail the next and every later `write_snapshot` call.
+    /// 让下一次及之后每次 `write_snapshot` 调用失败。
     fail_write_snapshot: bool,
-    /// Fail the next and every later `commit_pointer` call.
+    /// 让下一次及之后每次 `commit_pointer` 调用失败。
     fail_commit_pointer: bool,
-    /// Fail the next and every later `read_snapshot` call.
+    /// 让下一次及之后每次 `read_snapshot` 调用失败。
     fail_read_snapshot: bool,
-    /// Fail the next and every later `archive` call.
+    /// 让下一次及之后每次 `archive` 调用失败。
     fail_archive: bool,
-    /// Archived records, in append order, with the chain digest they produced.
+    /// 归档记录，按追加顺序排列，并带上它们产生的链式摘要。
     archive: Vec<world_store::archive::ArchivedEvent>,
-    /// The chain digest of `archive`, as the state would record it.
+    /// `archive` 的链式摘要，即状态会记录的那个值。
     archive_digest: [u8; 32],
-    /// Snapshot bytes handed to `write_snapshot`, including ones never committed.
+    /// 交给 `write_snapshot` 的快照字节，包括从未提交的那些。
     writes: usize,
-    /// Successful `commit_pointer` calls.
+    /// 成功的 `commit_pointer` 调用。
     commits: usize,
-    /// `read_snapshot` calls, successful or not.
+    /// `read_snapshot` 调用，无论成功与否。
     reads: usize,
     /// `latest_save` / `previous_save` / `saves` calls.
     index_reads: usize,
 }
 
-/// A [`SaveSink`] that keeps saves in memory and can be told to fail on purpose.
+/// 一个把保存内容留在内存中、并可被要求故意失败的 [`SaveSink`]。
 ///
 /// Clone it (cheaply: the store is shared) to hand the same saves to a second session.
 #[derive(Clone, Debug, Default)]
@@ -63,13 +63,13 @@ pub struct InMemorySink {
 }
 
 impl InMemorySink {
-    /// An empty store.
+    /// 一个空的 store。
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// A handle to the same store, for a test that wants to inspect or poison it.
+    /// 指向同一 store 的句柄，供想要检查或污染它的测试使用。
     #[must_use]
     pub fn handle(&self) -> InMemorySinkHandle {
         InMemorySinkHandle {
@@ -77,8 +77,8 @@ impl InMemorySink {
         }
     }
 
-    /// How many snapshots were written, how many saves were committed, and how many snapshots
-    /// were read.
+    /// 写了多少快照、提交了多少次保存，以及读取了多少
+    /// 次快照。
     #[must_use]
     pub fn counts(&self) -> SinkCounts {
         let store = self.store.borrow();
@@ -108,7 +108,7 @@ impl SaveSink for InMemorySink {
             return Ok(store.archive_digest);
         }
         // Gaps are normal (only durable events are archived), so the rule is strictly ascending
-        // past the watermark, exactly as `ArchiveFile::append` enforces it on a real file.
+        // 越过水位线，正如 `ArchiveFile::append` 在真实文件上强制的那样。
         let mut previous = store.archive.last().map(|last| last.sequence);
         for record in records {
             if let Some(previous) = previous
@@ -278,12 +278,12 @@ impl SaveSink for InMemorySink {
     }
 }
 
-/// Call counters for a test that wants to assert what the session actually did.
+/// 调用计数器，供想要断言会话究竟做了什么的测试使用。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SinkCounts {
-    /// `write_snapshot` calls, including snapshots that were never committed.
+    /// `write_snapshot` 调用次数，包括从未提交的快照。
     pub writes: usize,
-    /// Successful `commit_pointer` calls.
+    /// 成功的 `commit_pointer` 调用次数。
     pub commits: usize,
     /// `read_snapshot` calls.
     pub reads: usize,
@@ -291,14 +291,14 @@ pub struct SinkCounts {
     pub index_reads: usize,
 }
 
-/// A test-side handle on an [`InMemorySink`]'s store.
+/// 测试侧持有的、指向 [`InMemorySink`] store 的句柄。
 #[derive(Clone, Debug)]
 pub struct InMemorySinkHandle {
     store: Rc<RefCell<Store>>,
 }
 
 impl InMemorySinkHandle {
-    /// A sink over the same store, for a second session.
+    /// 基于同一 store 的 sink，供第二个会话使用。
     #[must_use]
     pub fn sink(&self) -> InMemorySink {
         InMemorySink {
@@ -326,27 +326,27 @@ impl InMemorySinkHandle {
         self.store.borrow_mut().fail_archive = fail;
     }
 
-    /// The archived records, in append order.
+    /// 归档记录，按追加顺序排列。
     #[must_use]
     pub fn archived(&self) -> Vec<world_store::archive::ArchivedEvent> {
         self.store.borrow().archive.clone()
     }
 
-    /// The chain digest the sink's archive currently carries.
+    /// sink 的归档当前携带的链式摘要。
     #[must_use]
     pub fn archive_digest(&self) -> [u8; 32] {
         self.store.borrow().archive_digest
     }
 
-    /// Removes the archived record with `sequence`, as a lost or truncated archive would.
+    /// 移除序列号为 `sequence` 的归档记录，如同归档丢失或被截断。
     ///
-    /// The chain digest is deliberately left alone: the point of the test that uses this is that
-    /// a world claiming an archive that no longer holds the claimed records must not load, and a
-    /// silently-recomputed digest would hide exactly that.
+    /// 链式摘要被有意保持不动：使用它的测试要说明的是，
+    /// 一个声称的归档已不再持有其所声称记录的世界必须拒绝加载，而
+    /// 被静默重算的摘要会恰好掩盖这一点。
     ///
     /// # Panics
     ///
-    /// Panics when no record has that sequence, so a test cannot pass by deleting nothing.
+    /// 没有记录具有该序列号时 panic，使测试无法靠什么也没删而通过。
     pub fn drop_archived(&self, sequence: u32) {
         let mut store = self.store.borrow_mut();
         let before = store.archive.len();
@@ -364,20 +364,20 @@ impl InMemorySinkHandle {
         store.archive.clear();
     }
 
-    /// Call counters.
+    /// 调用计数器。
     #[must_use]
     pub fn counts(&self) -> SinkCounts {
         self.store.borrow().counts()
     }
 
-    /// The committed saves, newest first.
+    /// 已提交的保存，最新的在前。
     #[must_use]
     pub fn saves(&self) -> Vec<SaveMeta> {
         let store = self.store.borrow();
         store.index.iter().rev().cloned().collect()
     }
 
-    /// The committed generations, newest first.
+    /// 已提交的 generation，最新的在前。
     #[must_use]
     pub fn generations(&self) -> Vec<u64> {
         self.saves()
@@ -386,13 +386,13 @@ impl InMemorySinkHandle {
             .collect()
     }
 
-    /// The newest committed generation, if any.
+    /// 最新的已提交 generation，如果有的话。
     #[must_use]
     pub fn latest_generation(&self) -> Option<u64> {
         self.generations().first().copied()
     }
 
-    /// The committed save for `generation`, if it was committed.
+    /// `generation` 对应的已提交保存，前提是它被提交过。
     #[must_use]
     pub fn save(&self, generation: u64) -> Option<SaveMeta> {
         self.saves()
@@ -400,7 +400,7 @@ impl InMemorySinkHandle {
             .find(|meta| meta.generation == generation)
     }
 
-    /// The exact bytes committed for `generation`.
+    /// 为 `generation` 提交的确切字节。
     #[must_use]
     pub fn payload_of(&self, generation: u64) -> Option<Vec<u8>> {
         let save = self.save(generation)?;
@@ -411,18 +411,18 @@ impl InMemorySinkHandle {
             .cloned()
     }
 
-    /// Every snapshot path ever written, including orphans of a failed `commit_pointer`.
+    /// 所有曾写入过的快照路径，包括失败的 `commit_pointer` 留下的孤儿。
     #[must_use]
     pub fn snapshot_paths(&self) -> Vec<String> {
         self.store.borrow().snapshots.keys().cloned().collect()
     }
 
     /// Commits `generation` with arbitrary bytes and a *consistent* payload hash, bypassing the
-    /// failure toggles and the monotonic-generation check.
+    /// 失败开关与单调 generation 检查。
     ///
-    /// This is the "corrupted replay input" hook: the sink and the container are intact, the
-    /// payload hashes to what the pointer claims, and only the decoded world is wrong. A session
-    /// that trusts the index alone would adopt it.
+    /// 这是「回放输入已损坏」的钩子：sink 与容器都完好，
+    /// payload 的哈希与指针所声称的一致，只有解码出的世界是错的。一个
+    /// 只信任索引的会话就会采纳它。
     pub fn forge_save(
         &self,
         generation: u64,
@@ -439,8 +439,8 @@ impl InMemorySinkHandle {
         self.forge_save_for(world_id, generation, tick, revision, payload)
     }
 
-    /// Commits `generation` for `world_id` with arbitrary bytes, for a test that forges before any
-    /// real save exists.
+    /// 用任意字节为 `world_id` 提交 `generation`，供在任何真实保存
+    /// 存在之前抢先伪造的测试使用。
     pub fn forge_save_for(
         &self,
         world_id: WorldId,
@@ -473,7 +473,7 @@ impl InMemorySinkHandle {
     }
 
     /// Corrupts the stored bytes of a committed generation *without* updating the recorded hash,
-    /// so a real sink would reject them.
+    /// 因此真实 sink 会拒绝它们。
     pub fn corrupt_payload(&self, generation: u64, byte_index: usize) {
         let Some(save) = self.save(generation) else {
             return;

@@ -1,0 +1,22 @@
+{
+  "format": 3,
+  "world": "cd2a6558ef097276249197751a22a9d7",
+  "through": 96771,
+  "records": 18360,
+  "parsed": 1,
+  "rows": [
+    {
+      "sequence": 60670,
+      "tick": 9696,
+      "kind": "being.death_cause",
+      "actor": {
+        "tag": "system",
+        "id": 46
+      },
+      "subject": "17000000000000000000000000000004",
+      "place": "0c000000000000000000000000000009",
+      "payload": "03",
+      "causedBy": null
+    }
+  ]
+}

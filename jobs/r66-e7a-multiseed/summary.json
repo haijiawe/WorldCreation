@@ -1,0 +1,429 @@
+{
+  "generated_at": "2026-11-30T14:23:54.877Z",
+  "arms": [
+    {
+      "name": "small-3y",
+      "beings": 28,
+      "ticks": 26280,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "name": "thousand-1y",
+      "beings": 1000,
+      "ticks": 8760,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "arm": "small-3y",
+      "seed": 1,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r66\\small-3y-seed-1",
+      "ticks": 26280,
+      "alive": 27,
+      "beings": 28,
+      "births": 0,
+      "deaths": 1,
+      "birth_records": 28,
+      "newborns_by_sex": {
+        "female": 0,
+        "male": 0
+      },
+      "events": 4107,
+      "archive_records": 19362,
+      "archive_bytes": 1795880,
+      "state_hash": "945475d233f1bade7c5a083f8c8edcd6f8ba8200844dc100e9b903c730538a6f",
+      "seconds": 428.29
+    },
+    {
+      "arm": "small-3y",
+      "seed": 2,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r66\\small-3y-seed-2",
+      "ticks": 26280,
+      "alive": 28,
+      "beings": 28,
+      "births": 0,
+      "deaths": 0,
+      "birth_records": 28,
+      "newborns_by_sex": {
+        "female": 0,
+        "male": 0
+      },
+      "events": 4122,
+      "archive_records": 16555,
+      "archive_bytes": 1535147,
+      "state_hash": "c37c5b7e81293090fa87f919023f1b3b383f8b20a14b1723c7c36ac15bfeb752",
+      "seconds": 383.45
+    },
+    {
+      "arm": "small-3y",
+      "seed": 3,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r66\\small-3y-seed-3",
+      "ticks": 26280,
+      "alive": 25,
+      "beings": 28,
+      "births": 0,
+      "deaths": 3,
+      "birth_records": 28,
+      "newborns_by_sex": {
+        "female": 0,
+        "male": 0
+      },
+      "events": 4106,
+      "archive_records": 19558,
+      "archive_bytes": 1814248,
+      "state_hash": "ca80cb379c22b69ea920910810f3009b0a8194c698f1316f4085e806c88548a7",
+      "seconds": 429.97
+    },
+    {
+      "arm": "small-3y",
+      "seed": 4,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r66\\small-3y-seed-4",
+      "ticks": 26280,
+      "alive": 26,
+      "beings": 28,
+      "births": 0,
+      "deaths": 2,
+      "birth_records": 28,
+      "newborns_by_sex": {
+        "female": 0,
+        "male": 0
+      },
+      "events": 4139,
+      "archive_records": 15064,
+      "archive_bytes": 1394232,
+      "state_hash": "b560500ec52975390f8993ce8486c0274999fa61dec69a50598a22ded71e33c7",
+      "seconds": 364.4
+    },
+    {
+      "arm": "small-3y",
+      "seed": 5,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r66\\small-3y-seed-5",
+      "ticks": 26280,
+      "alive": 26,
+      "beings": 28,
+      "births": 0,
+      "deaths": 2,
+      "birth_records": 28,
+      "newborns_by_sex": {
+        "female": 0,
+        "male": 0
+      },
+      "events": 4025,
+      "archive_records": 52019,
+      "archive_bytes": 4572724,
+      "state_hash": "a006f5a5aebb0bed0c6627bff0132e41bc6c2e1af2235e01e5dca9b4eba7f209",
+      "seconds": 808.62
+    },
+    {
+      "arm": "small-3y",
+      "seed": 6,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r66\\small-3y-seed-6",
+      "ticks": 26280,
+      "alive": 29,
+      "beings": 29,
+      "births": 1,
+      "deaths": 0,
+      "birth_records": 29,
+      "newborns_by_sex": {
+        "female": 0,
+        "male": 1
+      },
+      "events": 4094,
+      "archive_records": 22270,
+      "archive_bytes": 2029684,
+      "state_hash": "b70064e82c517f41434a0c653c7de9bd10b5f52f88e3a6e2a94776dc4a76890c",
+      "seconds": 475.11
+    },
+    {
+      "arm": "small-3y",
+      "seed": 7,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r66\\small-3y-seed-7",
+      "ticks": 26280,
+      "alive": 26,
+      "beings": 28,
+      "births": 0,
+      "deaths": 2,
+      "birth_records": 28,
+      "newborns_by_sex": {
+        "female": 0,
+        "male": 0
+      },
+      "events": 4077,
+      "archive_records": 27244,
+      "archive_bytes": 2534506,
+      "state_hash": "40028f10088bdcd4aee7bef98fe8f0a4670552866af92ba7d93c563318bfee38",
+      "seconds": 547.73
+    },
+    {
+      "arm": "small-3y",
+      "seed": 8,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r66\\small-3y-seed-8",
+      "ticks": 26280,
+      "alive": 28,
+      "beings": 28,
+      "births": 0,
+      "deaths": 0,
+      "birth_records": 28,
+      "newborns_by_sex": {
+        "female": 0,
+        "male": 0
+      },
+      "events": 4064,
+      "archive_records": 33204,
+      "archive_bytes": 2991301,
+      "state_hash": "bbff0240383706c334f5d772a6b2d28b7e2478a69b370214996cafad66489685",
+      "seconds": 647.37
+    },
+    {
+      "arm": "thousand-1y",
+      "seed": 1,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r66\\thousand-1y-seed-1",
+      "ticks": 8760,
+      "alive": 997,
+      "beings": 1009,
+      "births": 9,
+      "deaths": 12,
+      "birth_records": 1009,
+      "newborns_by_sex": {
+        "female": 5,
+        "male": 4
+      },
+      "events": 4064,
+      "archive_records": 12644,
+      "archive_bytes": 1199385,
+      "state_hash": "924edac0ce5164d4a1563dc35bb80a71ccafb285976a273a1a8913e88ba4b245",
+      "seconds": 197.11
+    },
+    {
+      "arm": "thousand-1y",
+      "seed": 2,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r66\\thousand-1y-seed-2",
+      "ticks": 8760,
+      "alive": 996,
+      "beings": 1006,
+      "births": 6,
+      "deaths": 10,
+      "birth_records": 1006,
+      "newborns_by_sex": {
+        "female": 3,
+        "male": 3
+      },
+      "events": 4069,
+      "archive_records": 12541,
+      "archive_bytes": 1201137,
+      "state_hash": "ec60f6dedfdabdb8a4f3ddf5b784f50796b118964ed794fbc8269a1ef0128ed4",
+      "seconds": 200.88
+    },
+    {
+      "arm": "thousand-1y",
+      "seed": 3,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r66\\thousand-1y-seed-3",
+      "ticks": 8760,
+      "alive": 1004,
+      "beings": 1012,
+      "births": 12,
+      "deaths": 8,
+      "birth_records": 1012,
+      "newborns_by_sex": {
+        "female": 8,
+        "male": 4
+      },
+      "events": 4067,
+      "archive_records": 13140,
+      "archive_bytes": 1259651,
+      "state_hash": "7340c8febf941ff42d149d4fd8ba98fef71e6696ed78486004d435d923716ca8",
+      "seconds": 218.77
+    },
+    {
+      "arm": "thousand-1y",
+      "seed": 4,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r66\\thousand-1y-seed-4",
+      "ticks": 8760,
+      "alive": 991,
+      "beings": 1005,
+      "births": 5,
+      "deaths": 14,
+      "birth_records": 1005,
+      "newborns_by_sex": {
+        "female": 4,
+        "male": 1
+      },
+      "events": 4067,
+      "archive_records": 11952,
+      "archive_bytes": 1138627,
+      "state_hash": "481ee0811d161e1fcd2555169dd0b5d1ccfbef84fe7ef2cd01438b82e7ef95f9",
+      "seconds": 206.23
+    },
+    {
+      "arm": "thousand-1y",
+      "seed": 5,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r66\\thousand-1y-seed-5",
+      "ticks": 8760,
+      "alive": 999,
+      "beings": 1010,
+      "births": 10,
+      "deaths": 11,
+      "birth_records": 1010,
+      "newborns_by_sex": {
+        "female": 2,
+        "male": 8
+      },
+      "events": 3775,
+      "archive_records": 23978,
+      "archive_bytes": 2185063,
+      "state_hash": "9cc2575e6b5367db16ddafb1fd21d57a42674d71cf64f69a8ba7373a6c3e59c2",
+      "seconds": 247.1
+    },
+    {
+      "arm": "thousand-1y",
+      "seed": 6,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r66\\thousand-1y-seed-6",
+      "ticks": 8760,
+      "alive": 996,
+      "beings": 1008,
+      "births": 8,
+      "deaths": 12,
+      "birth_records": 1008,
+      "newborns_by_sex": {
+        "female": 4,
+        "male": 4
+      },
+      "events": 4058,
+      "archive_records": 13978,
+      "archive_bytes": 1312251,
+      "state_hash": "e8b6a29238ec0bd42f1eeda5c938f6454e92dd16211fbb838c1c8d95010a7854",
+      "seconds": 190.4
+    },
+    {
+      "arm": "thousand-1y",
+      "seed": 7,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r66\\thousand-1y-seed-7",
+      "ticks": 8760,
+      "alive": 995,
+      "beings": 1007,
+      "births": 7,
+      "deaths": 12,
+      "birth_records": 1007,
+      "newborns_by_sex": {
+        "female": 4,
+        "male": 3
+      },
+      "events": 4053,
+      "archive_records": 16387,
+      "archive_bytes": 1560456,
+      "state_hash": "4e5bb119a9b00d0fe3b5b18621bacc71d13f8ce68b85eebb8eea41b4fe09a2b5",
+      "seconds": 193.92
+    },
+    {
+      "arm": "thousand-1y",
+      "seed": 8,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r66\\thousand-1y-seed-8",
+      "ticks": 8760,
+      "alive": 1003,
+      "beings": 1010,
+      "births": 10,
+      "deaths": 7,
+      "birth_records": 1010,
+      "newborns_by_sex": {
+        "female": 4,
+        "male": 6
+      },
+      "events": 4047,
+      "archive_records": 17516,
+      "archive_bytes": 1638023,
+      "state_hash": "3300c691188c3d77a70c09b9781dbe4d56731b9b57ae5a45bde737bcaccf62d0",
+      "seconds": 182.17
+    }
+  ],
+  "replays": [
+    {
+      "arm": "small-3y",
+      "seed": 1,
+      "code": 0,
+      "stdout": {
+        "baseline_generation": "1",
+        "baseline_tick": "0",
+        "final_hash": "cfe55cbce071d6df96ebdedb4613b2a55f35ce7ed40fdbf1f1d1a0b6ccfd68d2",
+        "final_revision": "26280",
+        "first_divergence": null,
+        "kind": "replay",
+        "oldest_baseline_tick": "0",
+        "saves_verified": [
+          {
+            "generation": "2",
+            "state_hash": "945475d233f1bade7c5a083f8c8edcd6f8ba8200844dc100e9b903c730538a6f",
+            "tick": "26280"
+          }
+        ],
+        "state_hash": "945475d233f1bade7c5a083f8c8edcd6f8ba8200844dc100e9b903c730538a6f",
+        "target_tick": "26280",
+        "ticks_compared": 26280,
+        "world_id": "cd2a6558ef097276249197751a22a9d7"
+      },
+      "stderr": "worldctl: reconstructed the archive boundary at tick 26280 (19362 durable events)\nworldctl: replayed 26280 ticks from the save at tick 0 (cd2a6558ef097276249197751a22a9d7/a5a1d13b9925872c22ce4086b321ba45e2816ff9d2a6900f558a2491e2c7feaa.wcsnap) and matched the trace\n",
+      "seconds": 297.66
+    },
+    {
+      "arm": "thousand-1y",
+      "seed": 1,
+      "code": 0,
+      "stdout": {
+        "baseline_generation": "1",
+        "baseline_tick": "0",
+        "final_hash": "1164b9fa3f547ce0b3a24703fd8cae42f55aff3c08eb759b03cb7fd1f290a67c",
+        "final_revision": "8760",
+        "first_divergence": null,
+        "kind": "replay",
+        "oldest_baseline_tick": "0",
+        "saves_verified": [
+          {
+            "generation": "2",
+            "state_hash": "924edac0ce5164d4a1563dc35bb80a71ccafb285976a273a1a8913e88ba4b245",
+            "tick": "8760"
+          }
+        ],
+        "state_hash": "924edac0ce5164d4a1563dc35bb80a71ccafb285976a273a1a8913e88ba4b245",
+        "target_tick": "8760",
+        "ticks_compared": 8760,
+        "world_id": "cd2a6558ef097276249197751a22a9d7"
+      },
+      "stderr": "worldctl: reconstructed the archive boundary at tick 8760 (12644 durable events)\nworldctl: replayed 8760 ticks from the save at tick 0 (cd2a6558ef097276249197751a22a9d7/4f5883987719f773b8e5f8dcb2df46acf216566de59a83b8ed6db4d447935933.wcsnap) and matched the trace\n",
+      "seconds": 166.68
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "format_version": 1,
+  "world_id": "429e1c5f13a9f22d1caaaa1dce7dd381",
+  "world_seed": 20261129,
+  "archetype": "realistic_earth",
+  "world_name": "R21 出生投影",
+  "generator_version": 4,
+  "dataset_version": 1,
+  "output_blake3": "429e1c5f13a9f22d1caaaa1dce7dd3818a3670af8ec210b7b139f16f4968fa58",
+  "initial_generation": 1
+}

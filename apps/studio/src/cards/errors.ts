@@ -1,59 +1,59 @@
 /**
- * Copy and error mapping for the card panel (JOB-0027, CAP-079).
+ * 卡片面板的文案与错误映射（JOB-0027，CAP-079）。
  *
- * Two vocabularies meet on this surface and both are closed:
+ * 两套词汇在这个界面上相遇，且都是封闭的：
  *
- *   * `ErrorCode` — the ten wire codes. `projection/errors.ts` already owns one
- *     Chinese entry per code, so everything that reaches here without a card-specific
- *     meaning is delegated to it (a `BACKPRESSURE` rejection stays a backpressure
- *     panel, a `STALE_REVISION` stays a refresh prompt).
- *   * `CARD_REASONS` — the 31 frozen card reason words `app-api` puts in
- *     `ApiError.details.reason` (and in a list row's `problem` field). They are
- *     mapped here, one entry each, in the same closed-table style
- *     `projection/errors.ts` uses for the codes. The table is exhaustive by
- *     construction: `errors.test.ts` drives every word of the frozen array and fails
- *     if a row is missing, so a new reason cannot arrive with English-only wording.
+ *   * `ErrorCode` —— 十个 wire 码。`projection/errors.ts` 已为每个码
+ *     拥有一个中文条目，因此任何到这里却没有卡片专属含义的东西
+ *     都委托给它（`BACKPRESSURE` 拒绝仍是反压
+ *     面板，`STALE_REVISION` 仍是刷新提示）。
+ *   * `CARD_REASONS` —— `app-api` 放入
+ *     `ApiError.details.reason`（以及列表行 `problem` 字段）的 31 个冻结卡片原因词。它们在此
+ *     `ApiError.details.reason`（以及列表行 `problem` 字段）。它们在此按
+ *     每条一项映射，沿用 `projection/errors.ts` 对错误码所用的同样封闭表风格。
+ *     该表在构造上就是穷尽的：`errors.test.ts` 遍历冻结数组的每一个词，
+ *     缺一行就失败，因此新原因无法只带英文文案上线。
  *
- * Nothing here invents prose for a card: an unreadable row is *marked* with the reason
- * it failed, and a card's own text is never touched.
+ * 这里不为卡片虚构文案：不可读的行会被*标记*为
+ * 失败原因，而卡片自身的文本从不被触碰。
  */
 import { ErrorCode } from '@worldcreation/contracts';
 
 import { explainProjectionError, type ProjectionFailure } from '../projection/errors';
 import { CardsDecodeError, CardsRequestError } from './client';
 
-/** The provenance word `app-api` writes for a hand-written card. */
+/** `app-api` 为手写卡片写入的 provenance 词。 */
 export const CREATED_BY_MANUAL = 'manual';
 
-/** The provenance word `app-api` writes for a model-written card. */
+/** `app-api` 为模型写作的卡片写入的 provenance 词。 */
 export const CREATED_BY_AI = 'ai';
 
-/** The provenance word for a card derived from the world's own numbers. */
+/** 为从世界自身数字推导出的卡片所用的 provenance 词。 */
 export const CREATED_BY_VALUES = 'values';
 
-/** The reason `app-api` puts in `details.reason` for an unknown world. */
+/** `app-api` 为未知世界放入 `details.reason` 的原因。 */
 export const REASON_WORLD_NOT_FOUND = 'world-not-found';
 
-/** The reason `app-api` puts in `details.reason` for a card that is not stored. */
+/** `app-api` 为未存储的卡片放入 `details.reason` 的原因。 */
 export const REASON_CARD_NOT_FOUND = 'card-not-found';
 
 /**
- * The reason `app-api` puts in `details.reason` when a card describes a different world.
+ * `app-api` 在某张卡片描述的是另一个世界时放入 `details.reason` 的原因。
  *
- * Only reachable on import: a *character* card carries its origin world as a warning
- * (`card-from-another-world`), but a *world* card is the world's identity, so importing one into
- * the wrong world is a refusal with this word.
+ * 只在导入时可达：*角色*卡片把其来源世界作为警告携带
+ * （`card-from-another-world`），但*世界* 卡片就是世界的身份，因此把一张导入
+ * 错误的世界是一种以此词表示的拒绝。
  */
 export const REASON_CARD_WORLD_MISMATCH = 'card-world-mismatch';
 
-/** The reason a card root is occupied by something that is not a directory. */
+/** 卡片根目录被某个非目录的东西占据的原因。 */
 export const REASON_NOT_A_DIRECTORY = 'not-a-directory';
 
 /**
- * One Chinese line per frozen card reason word (`CARD_REASONS`, 31 entries).
+ * 每个冻结卡片原因词一条中文行（`CARD_REASONS`，31 项）。
  *
- * The keys are the wire words verbatim; `problemLabel` appends the word itself so the
- * panel can be read against a log line without a second lookup.
+ * 键就是 wire 词本身；`problemLabel` 会追加该词，因此
+ * 面板可以对着日志行阅读，无需二次查找。
  */
 export const CARD_PROBLEM_LABELS: Readonly<Record<string, string>> = {
   'world-not-found': '这个世界不存在',
@@ -89,17 +89,17 @@ export const CARD_PROBLEM_LABELS: Readonly<Record<string, string>> = {
   'not-a-directory': '卡片根路径被一个不是目录的东西占着',
 };
 
-/** The `ErrorCode` spellings, for a `problem` that had no card reason. */
+/** `ErrorCode` 的各种拼写，用于没有卡片原因的 `problem`。 */
 function isErrorCodeSpelling(problem: string): boolean {
   return /^[A-Z][A-Z_]*$/.test(problem);
 }
 
 /**
- * Chinese wording for a list row's `problem`.
+ * 列表行 `problem` 的中文文案。
  *
- * A known card reason becomes its sentence; an `ErrorCode` spelling (the only other
- * thing app-api may put there) says so explicitly instead of pretending to be a card
- * reason; anything else is reported as unrecognised rather than guessed at.
+ * 已知的卡片原因变成它的句子；`ErrorCode` 拼写（app-api 可能放在那里的唯一
+ * 其他东西）会显式说明自己是错误码，而不是假装成卡片
+ * 原因；其余一切报告为无法识别，而不是猜测。
  */
 export function problemLabel(problem: string | null): string {
   if (problem === null) {
@@ -115,15 +115,15 @@ export function problemLabel(problem: string | null): string {
   return `未收录的卡片错误（${problem}）`;
 }
 
-/** Is this problem word one of the frozen card reasons? */
+/** 这个 problem 词是否属于冻结的卡片原因之一？ */
 export function isKnownProblem(problem: string | null): boolean {
   return problem !== null && CARD_PROBLEM_LABELS[problem] !== undefined;
 }
 
 /**
- * Chinese wording for a card's `created_by` provenance.
+ * 卡片 `created_by` provenance 的中文文案。
  *
- * Unknown values are shown verbatim: the wire word is the only fact there is, and
+ * 未知值原样显示：wire 词是那时唯一的事实，
  * replacing it with "其他" would lose it.
  */
 export function createdByLabel(createdBy: string | null): string {
@@ -143,11 +143,11 @@ export function createdByLabel(createdBy: string | null): string {
 }
 
 /**
- * Reads `details.reason` out of whatever the transport rejected with.
+ * 从传输层拒绝时所带的任何东西中读取 `details.reason`。
  *
- * Tauri rejects with the serialised `ApiError` object; some transports hand the same
- * payload over as a JSON string or as an `Error` whose message is that JSON. All three
- * are read here, and anything unreadable is `null` so the shared catalog still applies.
+ * Tauri 以序列化后的 `ApiError` 对象拒绝；有些传输把同一
+ * payload 以 JSON 字符串传来，或作为一个 message 即该 JSON 的 `Error`。三者
+ * 都在此读取，无法读取时则为 `null`，以便共享目录仍然生效。
  */
 export function readReason(value: unknown): string | null {
   if (typeof value === 'string') {
@@ -173,7 +173,7 @@ function fromJson(text: string): Record<string, unknown> | null {
       return parsed as Record<string, unknown>;
     }
   } catch {
-    // Not JSON; the caller falls back to the generic catalog.
+    // 不是 JSON；调用方回退到通用目录。
   }
   return null;
 }
@@ -191,11 +191,11 @@ function reasonOfRecord(record: Record<string, unknown> | null): string | null {
 }
 
 /**
- * Maps any rejection from `CardsClient` to the copy the panel renders.
+ * 把 `CardsClient` 的任何拒绝映射为面板渲染的文案。
  *
- * Order matters: the client's own refusals first (they never reach the backend and
- * carry no correlation id), then the three card-specific reasons, then the shared
- * projection catalog for everything else.
+ * 顺序很重要：先是客户端自身的拒绝（它们从不抵达后端，
+ * 也不带关联 id），然后是三个卡片专属原因，最后是共享的
+ * projection 目录处理其余一切。
  */
 export function explainCardsError(value: unknown): ProjectionFailure {
   if (value instanceof CardsRequestError) {
@@ -275,13 +275,13 @@ export function explainCardsError(value: unknown): ProjectionFailure {
 }
 
 /**
- * Explains a failed `create_character_card`.
+ * 解释一次失败的 `create_character_card`。
  *
- * A separate entry point rather than another branch in `explainCardsError`: the two reads and the
+ * 之所以是独立入口而不是 `explainCardsError` 里的又一个分支：两次读取与
  * create fail for different reasons, and the reads' wording is actively wrong here. "卡片查询参数
  * 无效" tells a user their *query* is bad; someone who just typed a 200-byte name needs to be told
- * which field was refused, and the reason word says which one (`CARD_PROBLEM_LABELS` already has a
- * Chinese line for every frozen reason).
+ * 哪个字段被拒绝，而原因词说明是哪一个（`CARD_PROBLEM_LABELS` 已为
+ * 每个冻结原因备有一条中文行）。
  */
 export function explainCardCreateError(value: unknown): ProjectionFailure {
   if (value instanceof CardsRequestError) {
@@ -290,10 +290,10 @@ export function explainCardCreateError(value: unknown): ProjectionFailure {
       code: ErrorCode.InvalidArgument,
       detail: value.message,
       title: '这张卡还写不进去（参数）',
-      // The message carries the numbers ("129 bytes, the limit is 128") because the request error
-      // was built with them; the fixed sentence below it says the rule. A form that only said
-      // "too long" would leave the user guessing by how much, which is the whole reason to check
-      // locally instead of round-tripping.
+      // 消息携带数字（“129 字节，上限为 128”），因为请求错误
+      // 就是带着它们构造的；其下方的固定句子说明规则。只写
+      // “太长”的表单会让用户猜到底超了多少，而这正是本地校验
+      // 而非往返一趟的全部理由。
       explanation: `请求在离开页面之前就被拒绝了：${value.message}。字段长度按 UTF-8 字节计算（中文一个字通常是 3 字节），标签不能重复。`,
       recovery: '按提示改字段；这条会一直显示，直到改对为止，不需要重新加载。',
       retryable: false,
@@ -318,8 +318,8 @@ export function explainCardCreateError(value: unknown): ProjectionFailure {
   const reason = readReason(value);
   const label = typeof reason === 'string' ? CARD_PROBLEM_LABELS[reason] : undefined;
   if (typeof reason === 'string' && label !== undefined) {
-    // A frozen card reason word: show the Chinese line for it plus the word itself, so the panel
-    // can be read against a log line without a second lookup (same discipline as `problemLabel`).
+    // 一个冻结的卡片原因词：显示其对应的中文行加上该词本身，因此面板
+    // 可以对着日志行阅读，无需二次查找（与 `problemLabel` 同一纪律）。
     return {
       kind: 'not_retryable',
       code: ErrorCode.InvalidArgument,
@@ -336,16 +336,16 @@ export function explainCardCreateError(value: unknown): ProjectionFailure {
 }
 
 /**
- * Explains a failed world-card import (`import_world_card`).
+ * 解释一次失败的世界卡片导入（`import_world_card`）。
  *
- * A world card is not a character card: it describes the *world* (id, seed, generator version) and
- * the backend refuses one that does not match the target world. That refusal is the interesting
- * outcome — "this is not the same world" — so it gets its own wording instead of the generic
- * `INVALID_ARGUMENT` catalog entry, which would read as "your query was malformed".
+ * 世界卡片不是角色卡片：它描述的是*世界*（id、seed、generator 版本），
+ * 而后端拒绝与目标世界不匹配的那一张。这种拒绝才是有意思的
+ * 结果——“这不是同一个世界”——因此它有专属文案，而不是通用的
+ * `INVALID_ARGUMENT` 目录条目，那会读成“你的查询格式有误”。
  *
- * The other card reasons (a tampered file, an id that does not match the manifest) are frozen words
- * `CARD_PROBLEM_LABELS` already has one Chinese line for; everything else falls back to the shared
- * projection catalog. No reason word is invented here.
+ * 其他卡片原因（被篡改的文件、与清单不匹配的 id）是冻结词，
+ * `CARD_PROBLEM_LABELS` 已为每个备有一条中文行；其余一切回退到共享的
+ * projection 目录。这里不虚构任何原因词。
  */
 export function explainWorldCardImportError(value: unknown): ProjectionFailure {
   const reason = readReason(value);
@@ -354,7 +354,7 @@ export function explainWorldCardImportError(value: unknown): ProjectionFailure {
     return {
       kind: 'not_retryable',
       code: ErrorCode.InvalidArgument,
-      // `details` carries the found/document ids; the message already names the card and world.
+      // `details` 携带 found/document 的 id；消息本身已经点名了卡片与世界。
       detail: messageOf(value),
       title: '这张世界卡不属于这个世界（card-world-mismatch）',
       explanation:
@@ -368,8 +368,8 @@ export function explainWorldCardImportError(value: unknown): ProjectionFailure {
 
   const label = typeof reason === 'string' ? CARD_PROBLEM_LABELS[reason] : undefined;
   if (typeof reason === 'string' && label !== undefined) {
-    // A frozen card reason word: the Chinese line for it plus the word itself, so a log line and
-    // this panel can be read against each other without a second lookup.
+    // 一个冻结的卡片原因词：其对应的中文行加上该词本身，因此日志行与
+    // 本面板可以互相对照阅读，无需二次查找。
     return {
       kind: 'not_retryable',
       code: ErrorCode.InvalidArgument,
@@ -386,7 +386,7 @@ export function explainWorldCardImportError(value: unknown): ProjectionFailure {
   return explainProjectionError(value);
 }
 
-/** The typed message of a rejection, for the detail line. */
+/** 拒绝的类型化消息，用于详情行。 */
 function messageOf(value: unknown): string {
   if (value instanceof Error) {
     return value.message;
@@ -403,7 +403,7 @@ function messageOf(value: unknown): string {
   return '';
 }
 
-/** The correlation id of a rejection, or `''` when the payload carries none. */
+/** 拒绝的关联 id；payload 未携带时为 `''`。 */
 function correlationOf(value: unknown): string {
   const record =
     typeof value === 'string'

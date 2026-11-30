@@ -1,0 +1,18 @@
+   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.95s
+     Running unittests src\lib.rs (target\debug\deps\world_sim-486f1c4f1550b9d4.exe)
+
+running 1 test
+OPEN-34 报表[默认许可 13699 m³/日]（365 天，6 个站点，许可 13699000000 mL/日）：
+  约束前 abstractable=runoff：取水 1754553000 mL，供水 1565762805 mL，缺口 5004237195 mL
+  约束后 abstractable=min(runoff+库存,cap×share)：取水 1754553000 mL，供水 1565762805 mL，漏损 188790195 mL，进河道 0 mL，年末库存 5580339000 mL，缺口 5004237195 mL
+OPEN-34 报表[收紧许可 300 m³/日]（365 天，6 个站点，许可 300000000 mL/日）：
+  约束前 abstractable=runoff：取水 1754553000 mL，供水 1565762805 mL，缺口 5004237195 mL
+  约束后 abstractable=min(runoff+库存,cap×share)：取水 1754553000 mL，供水 1565762805 mL，漏损 188790195 mL，进河道 0 mL，年末库存 5580339000 mL，缺口 5004237195 mL
+OPEN-34 报表[极端许可 1 m³/日]（365 天，6 个站点，许可 1000000 mL/日）：
+  约束前 abstractable=runoff：取水 1754553000 mL，供水 1565762805 mL，缺口 5004237195 mL
+  约束后 abstractable=min(runoff+库存,cap×share)：取水 87360000 mL，供水 77960064 mL，漏损 9399936 mL，进河道 0 mL，年末库存 7247532000 mL，缺口 6492039936 mL
+test water::tests::a_full_year_reports_the_open_34_before_and_after_rows ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 942 filtered out; finished in 0.03s
+

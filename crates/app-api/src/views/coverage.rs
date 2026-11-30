@@ -1,21 +1,21 @@
-//! Coverage and gap signalling, shared by every read model.
+//! 覆盖度与缺口信号，被每个读模型共用。
 //!
-//! A folded ledger answers "what happened". It cannot answer "did you see everything?", and
-//! for a read model built on a prunable log that second question is the one that matters: an
-//! empty ledger is indistinguishable from an unread one unless the view says so.
+//! 折叠出的账本回答“发生了什么”。它无法回答“你全都看到了吗”，而
+//! 对于建立在可裁剪日志上的读模型，第二个问题才是要紧的：一份
+//! 空账本与一份未被读过的账本无从区分，除非视图明说。
 //!
-//! [`Coverage`] is that answer. It is computed once per view, from the same event log the
-//! ledger consumes, and it separates three different reasons a layer can look empty:
+//! [`Coverage`] 就是这个答案。它按视图计算一次，用账本消费的同一份事件
+//! 日志，并区分一个层能显得空的三种不同原因：
 //!
-//! * **nothing happened** — the log holds no facts of this layer's kinds,
-//! * **history was dropped** — events were committed but are no longer in the log,
-//! * **facts are unreadable** — the facts are there, but their payloads do not decode.
+//! * **什么都没发生**——日志里没有本层类型的事实，
+//! * **历史被丢弃**——事件曾被提交，但已不在日志中，
+//! * **事实不可读**——事实在那里，但它们的 payload 解不开。
 //!
-//! The third one is the interesting case for these five layers. Every crate ledger calls its
-//! own `from_event` and silently drops a fact whose payload is short or malformed, so a
-//! truncated payload looks exactly like an event that never happened. [`coverage_of`] runs
-//! the same decoders a second time and counts the rejections, which is why a layer can now
-//! report "3 facts, 2 understood" instead of pretending.
+//! 对这五个层而言，第三种才是有意思的情形。每个 crate 账本都调用自己的
+//! `from_event`，并悄悄丢掉 payload 过短或格式错误的事实，因此一个
+//! 被截断的 payload 看起来与从未发生的事件一模一样。[`coverage_of`] 把
+//! 同样的解码器再跑一遍并统计拒绝数，这正是为什么一个层如今可以
+//! 报告“3 条事实，理解 2 条”，而不是假装全部到位。
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -23,115 +23,115 @@ use world_domain::EventEnvelope;
 use world_sim::retention::{Retention, retention_of};
 use world_sim::state::WorldState;
 
-/// A decoder that answers whether one fact's payload is readable.
+/// 一个回答单条事实的 payload 是否可读的解码器。
 ///
-/// Every layer passes the crate's own `from_event` behind this type — the read model never
-/// parses bytes itself, so a payload layout change breaks the crate and the view together
-/// instead of drifting apart silently.
+/// 每个层都把 crate 自己的 `from_event` 放在此类型背后——读模型从不
+/// 自行解析字节，因此 payload 布局的改动会同时破坏 crate 与视图，
+/// 而不是让两者悄悄分道扬镳。
 pub type FactDecoder = fn(&EventEnvelope) -> bool;
 
-/// One event kind a read model folds, and how much of it survived.
+/// 读模型所折叠的一种事件类型，以及它有多少存活下来。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct KindCoverage {
-    /// The stable event kind, e.g. `industry.workshop_founded`.
+    /// 稳定的事件类型，例如 `industry.workshop_founded`。
     pub kind: String,
-    /// The retention class the kernel assigns this kind: `durable` or `derived`.
+    /// 内核分配给该类型的 retention 类别：`durable` 或 `derived`。
     pub retention: String,
-    /// Facts of this kind present in the log.
+    /// 日志中存在的该类型事实数。
     pub seen: u32,
-    /// Facts of this kind whose payload the crate's decoder accepted.
+    /// 该类型中 payload 被 crate 解码器接受的事实数。
     pub decoded: u32,
 }
 
 impl KindCoverage {
-    /// Whether some facts of this kind are in the log but did not decode.
+    /// 是否有该类型的某些事实在日志中却未能解码。
     #[must_use]
     pub fn has_undecodable(&self) -> bool {
         self.decoded < self.seen
     }
 
-    /// Whether the retention policy is allowed to drop this kind.
+    /// retention 策略是否允许丢弃该类型。
     ///
-    /// Read from [`retention_of`] when the coverage is built and stored as a wire string, so
-    /// this stays a comparison rather than a second call into the kernel.
+    /// 在构建覆盖度时从 [`retention_of`] 读取并存储为 wire 字符串，因此
+    /// 此处保持为一次比较，而不是第二次调用内核。
     #[must_use]
     pub fn is_prunable(&self) -> bool {
         self.retention == Retention::Derived.as_str()
     }
 }
 
-/// What a read model saw of the fact log, and what it could not use.
+/// 读模型从事实日志中看到了什么，以及有什么它无法使用。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Coverage {
-    /// Events in the log right now.
+    /// 此刻日志中的事件数。
     pub events_in_log: u32,
-    /// Events ever committed, from the narrative's next sequence number.
+    /// 曾经提交过的事件数，取自叙事的下一序号。
     pub events_committed: u32,
-    /// `events_committed - events_in_log`: history the log no longer holds.
+    /// `events_committed - events_in_log`：日志已不再持有的历史。
     pub pruned_events: u32,
-    /// Places inside the log where the sequence numbers skip a value.
+    /// 日志内序号跳过某个值的地方。
     ///
-    /// Pruning removes from the front, so a skip *inside* the log means something other than
-    /// retention dropped events; it is reported rather than assumed impossible.
+    /// 裁剪从前端移除，因此日志*内部*的跳号意味着别的什么，
+    /// 而不是 retention 丢弃了事件；它会被报告出来，而不是被假定为不可能。
     pub interior_gaps: u32,
-    /// Lowest sequence still in the log.
+    /// 日志中仍最低的序号。
     pub first_sequence: Option<u32>,
-    /// Highest sequence still in the log.
+    /// 日志中仍最高的序号。
     pub last_sequence: Option<u32>,
-    /// Facts of this layer's kinds found in the log.
+    /// 在日志中找到的本层类型的事实数。
     pub facts_matched: u32,
-    /// Those of them whose payload decoded.
+    /// 其中 payload 解码成功的事实数。
     pub facts_decoded: u32,
-    /// Those of them whose payload did not decode.
+    /// 其中 payload 未能解码的事实数。
     pub undecodable_facts: u32,
-    /// Per-kind detail, in the layer's own kind order.
+    /// 按类型明细，依本层自身的类型顺序。
     pub kinds: Vec<KindCoverage>,
 }
 
 impl Coverage {
-    /// Whether the log holds no events at all.
+    /// 日志是否完全没有任何事件。
     #[must_use]
     pub fn is_empty_log(&self) -> bool {
         self.events_in_log == 0
     }
 
-    /// Whether the log is empty *even though* events were committed.
+    /// 日志是否为空——*尽管*曾有事件被提交。
     ///
-    /// This is the case a caller must not read as "nothing happened": the layer has history,
-    /// the log simply no longer carries it.
+    /// 这是调用方绝不能读成“什么都没发生”的情形：该层有历史，
+    /// 只是日志不再携带它。
     #[must_use]
     pub fn is_completely_pruned(&self) -> bool {
         self.events_in_log == 0 && self.events_committed > 0
     }
 
-    /// Whether the log skips sequence numbers without being truncated at the front.
+    /// 日志是否跳过了序号，且并非因前端被截断。
     #[must_use]
     pub fn has_interior_gaps(&self) -> bool {
         self.interior_gaps > 0
     }
 
-    /// Whether this view is missing facts it should have shown.
+    /// 该视图是否缺少本应展示的事实。
     ///
-    /// True when a payload was rejected, when a sequence number is missing from the middle of
-    /// the log, or when committed events are simply not in the log any more. All three mean the
-    /// same thing to a caller: the records below are not the whole story.
+    /// 当 payload 被拒绝、当序号从日志中段缺失、或当已提交的事件
+    /// 已不再留存于日志时，返回 true。三者对调用方意味着
+    /// 同一件事：下方的记录并非全部故事。
     ///
-    /// Note that for the five layers behind these views every kind is `Durable`, so
-    /// [`world_sim::retention::prune`] cannot remove their facts. A non-zero `pruned_events`
-    /// here therefore means the log was rewritten outside the retention policy, which is
-    /// exactly the case the view must not paper over.
+    /// 注意，这些视图背后的五个层每个类型都是 `Durable`，因此
+    /// [`world_sim::retention::prune`] 无法移除它们的事实。此处出现非零的
+    /// `pruned_events` 就意味着日志按 retention 策略被重写，而这
+    /// 正是视图绝不能糊过去的情形。
     #[must_use]
     pub fn view_is_missing_facts(&self) -> bool {
         self.undecodable_facts > 0 || self.pruned_events > 0 || self.interior_gaps > 0
     }
 
-    /// One word naming the state of this layer, for callers that would rather branch on a
-    /// label than on three booleans.
+    /// 用一个词命名该层的状态，供宁愿按标签分支而不是
+    /// 按三个布尔值分支的调用方使用。
     ///
-    /// The order matters: unreadable payloads beat a pruned log, because a pruned log is a
-    /// loss of *history* while an unreadable payload is a loss of *the fact in front of you*.
-    /// `complete` is only ever returned when the records are the whole story — it is the one
-    /// answer that agrees with [`Self::view_is_missing_facts`] being `false`.
+    /// 顺序很重要：不可读的 payload 胜过被裁剪的日志，因为被裁剪的日志
+    /// 丢失的是*历史*，而不可读的 payload 丢失的是*眼前这条事实*。
+    /// `complete` 只在记录即为全部故事时才返回——它是唯一一个
+    /// 与 [`Self::view_is_missing_facts`] 为 `false` 相一致的答案。
     #[must_use]
     pub fn verdict(&self) -> &'static str {
         if self.undecodable_facts > 0 {
@@ -148,10 +148,10 @@ impl Coverage {
     }
 }
 
-/// Measures what `table` — the layer's kind-to-decoder map — found in `state`'s log.
+/// 衡量 `table`——该层的类型到解码器映射——在 `state` 的日志中发现了什么。
 ///
-/// The table doubles as the kind list, so a layer that gains a fact type only edits one slice
-/// and the coverage follows.
+/// 该表同时充当类型清单，因此一个层新增事实类型时只需改一处切片，
+/// 覆盖度便会跟随。
 #[must_use]
 pub fn coverage_of(state: &WorldState, table: &[(&'static str, FactDecoder)]) -> Coverage {
     let events = &state.narrative.events;

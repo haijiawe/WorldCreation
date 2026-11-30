@@ -4,6 +4,7 @@ import { ErrorCode, type AppInfoDto } from '@worldcreation/contracts';
 import { loadAppInfo, toTypedApiError, type TypedApiError } from './appInfo';
 import { AdvanceControl } from './advance/AdvanceControl';
 import { createTauriAdvanceClient, type AdvanceClient } from './advance/client';
+import { CommandPanel } from './command/CommandPanel';
 import { AgentDock, type DockSnapshot } from './agent/AgentDock';
 import { createTauriApprovalClient, type ApprovalClient } from './approvals/client';
 import { ApprovalsPage } from './approvals/ApprovalsPage';
@@ -35,10 +36,10 @@ import { createTauriStateViewClient, type StateViewClient } from './state/client
 import { UniversePage } from './universe/UniversePage';
 
 /**
- * The five visible states every Studio page must expose
- * (docs/07-studio-ui-and-projection.md §3): loading / empty / ready / error /
- * backpressure. Backpressure is not a generic error: it says the simulation is
- * behind and must never be presented as an unexplained failure.
+ * 每个 Studio 页面都必须暴露的五种可见状态
+ * （docs/07-studio-ui-and-projection.md §3）：加载 / 空白 / 就绪 / 错误 /
+ * backpressure。backpressure 不是普通错误：它表示模拟
+ * 已经落后，绝不能呈现为无法解释的失败。
  */
 export type AppInfoView =
   | { status: 'loading' }
@@ -47,12 +48,12 @@ export type AppInfoView =
   | { status: 'error'; error: TypedApiError }
   | { status: 'backpressure'; error: TypedApiError };
 
-/** Pure: a successful probe with no usable data dir is "empty", not "ready". */
+/** 纯函数：探测成功但没有可用 data dir 时是 "empty"，而不是 "ready"。 */
 export function classifyInfo(info: AppInfoDto): AppInfoView {
   return info.data_dir.trim() === '' ? { status: 'empty', info } : { status: 'ready', info };
 }
 
-/** Pure: BACKPRESSURE gets its own state, every other code is a regular error. */
+/** 纯函数：BACKPRESSURE 有自己的状态，其他每个错误码都算普通错误。 */
 export function classifyError(error: TypedApiError): AppInfoView {
   return error.code === ErrorCode.Backpressure
     ? { status: 'backpressure', error }
@@ -82,55 +83,55 @@ function CorrelationId({ value, testId }: { value: string; testId: string }) {
   );
 }
 
-/** The Studio pages reachable from the navigation; no router is installed. */
+/** 导航可到达的 Studio 页面；未安装路由器。 */
 export type StudioPage = 'world' | 'content' | 'media' | 'universe' | 'approvals' | 'app-info';
 
 /**
- * Production projection client, created once per module so the world page's
- * panels do not remount (and re-query) on every App render.
+ * 生产环境投影客户端，每模块只创建一次，因此世界页面的
+ * 各面板不会在每次 App 渲染时重新挂载（并重新查询）。
  */
 const DEFAULT_PROJECTION_CLIENT: WorldProjectionClient = createTauriClient();
 
 /**
- * Production AI sidecar client for the world page's AI panel (JOB-0005 §4.7).
- * Separate from the projection client: the AI panel must be able to fail on its
- * own without touching the three projection panels.
+ * 世界页面 AI 面板使用的生产环境 AI sidecar 客户端（JOB-0005 §4.7）。
+ * 与投影客户端分开：AI 面板必须能够自行失败，
+ * 而不影响三个投影面板。
  */
 const DEFAULT_AI_CLIENT: AiStatusClient = createTauriAiClient();
 
 /**
- * Production star-map client (JOB-0006 §4.3). Separate from the projection client
- * because the map is a different command with no world and no save session.
+ * 生产环境星图客户端（JOB-0006 §4.3）。与投影客户端分开，
+ * 因为星图是另一个命令，没有世界也没有存档会话。
  */
 const DEFAULT_UNIVERSE_CLIENT: UniverseMapClient = createTauriUniverseClient();
 
 /**
- * Production narrative read-path client (JOB-0025 §9.6). Separate for the same
- * reason as the others: the prose side channel is not world state, so its
- * transport and its failures must be able to stand apart from the projections.
+ * 生产环境叙事读路径客户端（JOB-0025 §9.6）。分开的理由
+ * 与其他相同：散文侧信道不是世界状态，因此其
+ * 传输层与失败必须能独立于投影。
  */
 const DEFAULT_NARRATIVE_CLIENT: NarrativeClient = createTauriNarrativeClient();
 
 /**
- * Production card read-path client (JOB-0027, CAP-079). The cards are an export
- * artifact beside the world, so their transport is a seam of its own: a missing or
- * corrupt `cards/` directory must not touch the projection panels.
+ * 生产环境卡片读路径客户端（JOB-0027，CAP-079）。卡片是
+ * 挂在世界旁边的导出产物，因此其传输层自成一缝：缺失或
+ * 损坏的 `cards/` 目录不得影响投影面板。
  */
 const DEFAULT_CARDS_CLIENT: CardsClient = createTauriCardsClient();
 
 /**
- * Production diagnostics client (JOB-0030, CAP-114). The diagnostics panel is a
- * support surface rather than a world panel: it reads process-wide counters that
- * belong to no world, and it is the only panel that writes a file. Its transport
- * therefore stands apart, so a failure to sample or export never touches the
- * projection panels.
+ * 生产环境诊断客户端（JOB-0030，CAP-114）。诊断面板是
+ * 支撑界面而非世界面板：它读取不属于任何世界的进程级计数器，
+ * 且是唯一会写文件的面板。因此其传输层
+ * 独立存在，采样或导出失败永远不会影响
+ * 投影面板。
  */
 const DEFAULT_DIAGNOSTICS_CLIENT: DiagnosticsClient = createTauriDiagnosticsClient();
 
 /**
- * Production layer-view client (the five `world_layer_view` read models). Its own
- * seam for the same reason as the others: a layer fold that cannot be read must
- * not take the projection panels down with it.
+ * 生产环境层视图客户端（五个 `world_layer_view` 读模型）。出于
+ * 与其他相同的理由自成一缝：无法读取的层折叠不得
+ * 把投影面板一并拖垮。
  */
 const DEFAULT_LAYER_VIEW_CLIENT: LayerViewClient = createTauriLayerViewClient();
 
@@ -156,10 +157,10 @@ const DEFAULT_MEDIA_CLIENT: MediaClient = createTauriMediaClient();
 const DEFAULT_CONTENT_PACK_CLIENT: ContentPackClient = createTauriContentPackClient();
 
 /**
- * Production approval-queue client (JOB-0061). Its own seam, and a page rather than a
- * world panel: the queue lives under `<data_dir>/agent/`, `approval_list`
- * takes no `world_id`, and the rows outlive any one save. Binding it to "a world is
- * selected" would make a genuinely waiting request unreachable.
+ * 生产环境审批队列客户端（JOB-0061）。自成一缝，并且是页面而非
+ * 世界面板：队列位于 `<data_dir>/agent/` 之下，`approval_list`
+ * 不接受 `world_id`，而且这些行比任何单次存档都活得久。把它绑定到“已选中
+ * 某个世界”会让一个确实在等待的请求变得不可达。
  */
 const DEFAULT_APPROVALS_CLIENT: ApprovalClient = createTauriApprovalClient();
 /** 推进世界的传输；生产用 Tauri，测试注入桩。 */
@@ -192,24 +193,24 @@ export interface TopbarProps {
 }
 
 export interface AppProps {
-  /** Injectable seam for tests; production always uses the real Tauri wrapper. */
+  /** 供测试注入的接缝；生产环境总是使用真实的 Tauri 包装层。 */
   loader?: () => Promise<AppInfoDto>;
-  /** Injectable projection client; production uses the Tauri one above. */
+  /** 可注入的投影客户端；生产环境使用上面的 Tauri 版本。 */
   client?: WorldProjectionClient;
-  /** Injectable AI status client; production uses the Tauri one above. */
+  /** 可注入的 AI 状态客户端；生产环境使用上面的 Tauri 版本。 */
   aiClient?: AiStatusClient;
-  /** Injectable star-map client; production uses the Tauri one above. */
+  /** 可注入的星图客户端；生产环境使用上面的 Tauri 版本。 */
   universeClient?: UniverseMapClient;
-  /** Injectable narrative read-path client; production uses the Tauri one above. */
+  /** 可注入的叙事读路径客户端；生产环境使用上面的 Tauri 版本。 */
   narrativeClient?: NarrativeClient;
-  /** Injectable card read-path client; production uses the Tauri one above. */
+  /** 可注入的卡片读路径客户端；生产环境使用上面的 Tauri 版本。 */
   cardsClient?: CardsClient;
-  /** Injectable diagnostics client; production uses the Tauri one above. */
+  /** 可注入的 diagnostics 客户端；生产环境使用上面的 Tauri 版本。 */
   diagnosticsClient?: DiagnosticsClient;
   /**
-   * Injectable layer-view client; production uses the Tauri one above. The panel
-   * reads on mount, so a test that asserts "nothing reached Tauri" must inject a
-   * stub here even when it never looks at the layer panel.
+   * 可注入的层视图客户端；生产环境使用上面的 Tauri 版本。该面板
+   * 在挂载时就读取，因此一个断言“没有任何东西抵达 Tauri”的测试
+   * 即使从不看层面板，也必须在此注入桩。
    */
   layerViewClient?: LayerViewClient;
   /**
@@ -220,9 +221,9 @@ export interface AppProps {
    */
   stateViewClient?: StateViewClient;
   /**
-   * Injectable approval-queue client; production uses the Tauri one above. The
-   * panel reads on mount, so a test that asserts "nothing reached Tauri" must inject
-   * a stub here even when it never opens the approvals tab.
+   * 可注入的审批队列客户端；生产环境使用上面的 Tauri 版本。该
+   * 面板在挂载时就读取，因此断言“没有任何东西抵达 Tauri”的测试必须
+   * 即使从不打开审批标签页，也在此注入桩。
    */
   approvalsClient?: ApprovalClient;
   /** 可注入的媒体传输；生产用上面的 Tauri 实现，测试用桩。 */
@@ -237,13 +238,13 @@ export interface AppProps {
   /** 可注入的推进传输；生产用上面的 Tauri 实现。 */
   advanceClient?: AdvanceClient;
   /**
-   * Preferred world for the world page. `null`/`undefined` means "no
-   * preference": the page selects the first world returned by `list_worlds`
-   * (contract §5.3 item 11), because every projection query is scoped by
-   * `world_id` and can no longer run without one.
+   * 世界页面首选世界。`null`/`undefined` 表示“无
+   * 偏好”：页面选择 `list_worlds` 返回的第一个世界
+   * （contract §5.3 第 11 项），因为每个投影查询都以
+   * `world_id` 为作用域，没有它就无法再运行。
    */
   worldId?: string | null;
-  /** Which page to show first; defaults to the world page (JOB-0004). */
+  /** 先显示哪一页；默认为世界页面（JOB-0004）。 */
   initialPage?: StudioPage;
   /**
    * 顶栏的世界名。与 `worldId` 分开：id 是查询参数，名字是给人看的。缺省时顶栏
@@ -735,14 +736,17 @@ export function App({
     worldId,
     onOverview: setOverview,
     advanceSlot: (advancing: string | null) => (
-      <AdvanceControl
-        client={advanceClient}
-        worldId={advancing}
-        onAdvanced={(nextTick) => {
-          setAdvancedTick(nextTick);
-          setAdvanceEpoch((epoch) => epoch + 1);
-        }}
-      />
+      <>
+        <AdvanceControl
+          client={advanceClient}
+          worldId={advancing}
+          onAdvanced={(nextTick) => {
+            setAdvancedTick(nextTick);
+            setAdvanceEpoch((epoch) => epoch + 1);
+          }}
+        />
+        <CommandPanel worldId={advancing} />
+      </>
     ),
   };
 

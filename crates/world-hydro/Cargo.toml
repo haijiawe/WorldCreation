@@ -14,3 +14,7 @@ description = "10 km² 水文物理核心：整数水账、Manning 正常水深�
 #   所以它必须能序列化。派生是纯附加的，不改任何算法与数值。
 world-domain = { path = "../world-domain" }
 serde = { workspace = true }
+
+[dev-dependencies]
+# 只给 `tests/calibration_data.rs` 读 Studibach 事件 A 的 JSON；不进生产依赖。
+serde_json = { workspace = true }

@@ -1,39 +1,39 @@
-//! The live connection: one child process, one reader thread, one `id -> waiter` table.
+//! 活着的连接：一个子进程、一个读线程、一张 `id -> waiter` 等待表。
 //!
-//! # The state machine
+//! # 状态机
 //!
 //! ```text
 //!   start() ──► Starting ──initialize ok──► Ready ──death──► Dead
 //!                  └──────────death──────────┘
 //! ```
 //!
-//! `Dead` is absorbing and every call refuses with [`WireCode::AlreadyDead`] once the client is
-//! there. Nothing in this module panics on a server misbehaving: every failure path kills and
-//! reaps the child, records exactly one [`Notice`] on [`McpClient::death`], and returns an
-//! [`McpError`]. A crash is a value, not an unwind.
+//! `Dead` 是吸收态：客户端一旦进入该状态，之后每次调用都以 [`WireCode::AlreadyDead`] 拒绝。
+//! 本模块不会因为服务器行为异常而 panic：每条失败路径都会杀掉并回收子进程，
+//! 在 [`McpClient::death`] 上记录恰好一条 [`Notice`]，并返回 [`McpError`]。
+//! 崩溃是一个值，不是一次栈展开。
 //!
-//! # Where the timeouts bite
+//! # 超时在哪里生效
 //!
-//! * **Start:** the `initialize` exchange must finish within
-//!   [`ServerSpec::start_timeout`](crate::ServerSpec::start_timeout), otherwise the child is
-//!   killed and [`WireCode::StartTimeout`] is returned.
-//! * **Call:** each `tools/list` / `tools/call` gets
-//!   [`ServerSpec::call_timeout`](crate::ServerSpec::call_timeout), otherwise the child is killed
-//!   and [`WireCode::CallTimeout`] is returned.
-//! * **Idle:** the pipe may not stay silent longer than
-//!   [`ServerSpec::idle_timeout`](crate::ServerSpec::idle_timeout). Idle is *checked*, not
-//!   watched: there is no supervisor thread, so the embedding program must call
-//!   [`McpClient::state`] (or the supervisor loop that owns this server) and the timeout then
-//!   kills the child. A client that is never asked for its state stays alive — that is a
-//!   deliberate trade (no extra thread per server) and it is listed as a deviation in
-//!   `jobs/JOB-0022-mcp-client/verification.md`.
+//! * **启动：**`initialize` 交换必须在
+//!   [`ServerSpec::start_timeout`](crate::ServerSpec::start_timeout) 之内完成，否则子进程被
+//!   杀掉并返回 [`WireCode::StartTimeout`]。
+//! * **调用：**每次 `tools/list` / `tools/call` 都有
+//!   [`ServerSpec::call_timeout`](crate::ServerSpec::call_timeout)，超时则子进程被杀掉
+//!   并返回 [`WireCode::CallTimeout`]。
+//! * **空闲：**管道的静默时间不得超过
+//!   [`ServerSpec::idle_timeout`](crate::ServerSpec::idle_timeout)。空闲是被*查询*的，而不是
+//!   被监视的：这里没有监视线程，因此宿主程序必须调用
+//!   [`McpClient::state`]（或拥有该服务器的监管循环），随后超时才会
+//!   杀掉子进程。一个从没有人查询状态的客户端会一直活着 —— 这是一次
+//!   有意的取舍（每个服务器不多开一个线程），它作为偏差记录在
+//!   `jobs/JOB-0022-mcp-client/verification.md` 中。
 //!
-//! # The reader thread
+//! # 读线程
 //!
-//! One thread per server blocks on the child's stdout, decodes one frame at a time, and routes it.
-//! It is *detached*: it ends when the pipe closes, which killing and reaping the child guarantees,
-//! and joining it would only be able to hang if a grandchild held the write end of the pipe. It
-//! never panics on protocol trouble — it hands the waiter a fault and stops.
+//! 每个服务器一个线程，阻塞在子进程的 stdout 上，一次解出一帧并把它路由出去。
+//! 该线程是*分离*的：管道关闭时它自行结束，而杀掉并回收子进程保证了这一点；
+//! 若去 join 它，只有孙子进程一直持有管道写端时才可能挂住。它
+//! 不会因为协议出错而 panic —— 它把故障交给等待者，然后停止。
 
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, ChildStdout};
@@ -55,34 +55,34 @@ use crate::launcher::{StdioLauncher, terminate};
 use crate::spec::{PROTOCOL_VERSION, ServerSpec};
 use crate::wire::WireCode;
 
-/// The longest tool name this client will send, in bytes.
+/// 本客户端会发送的工具名长度上限，单位为字节。
 pub const MAX_TOOL_NAME_BYTES: usize = 64;
 
-/// The name this client reports in `initialize`.
+/// 本客户端在 `initialize` 中报告的名称。
 pub const CLIENT_NAME: &str = "worldcreation-mcp-client";
 
-/// How many non-fatal notices are kept for the caller before the oldest is dropped.
+/// 为调用方保留多少条非致命通知，超出后丢弃最旧的一条。
 const MAX_RETAINED_NOTICES: usize = 64;
 
-/// How long [`McpClient::shutdown`] waits for a politely closed stdin to end the server.
+/// [`McpClient::shutdown`] 等待一个被礼貌关闭的 stdin 结束服务器的时间。
 const SHUTDOWN_GRACE: Duration = Duration::from_millis(250);
 
-/// The poll interval used by every bounded wait in this module.
+/// 本模块中所有有界等待共用的轮询间隔。
 const POLL_INTERVAL: Duration = Duration::from_millis(5);
 
-/// Where a connection is in its life.
+/// 一条连接在其生命周期中所处的位置。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClientState {
-    /// The child is running but the handshake has not completed.
+    /// 子进程已运行，但握手尚未完成。
     Starting,
-    /// The handshake completed; requests may be sent.
+    /// 握手已完成，可以发送请求。
     Ready,
-    /// The connection is finished. Every further call refuses.
+    /// 连接已终结，之后每次调用都会被拒绝。
     Dead,
 }
 
 impl ClientState {
-    /// The stable spelling used in logs.
+    /// 写日志时使用的稳定写法。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Starting => "starting",
@@ -98,7 +98,7 @@ impl std::fmt::Display for ClientState {
     }
 }
 
-/// One tool the server advertises.
+/// 服务器对外声明的一个工具。
 #[derive(Debug, Clone, PartialEq)]
 pub struct ToolDescriptor {
     name: String,
@@ -107,22 +107,22 @@ pub struct ToolDescriptor {
 }
 
 impl ToolDescriptor {
-    /// The tool name a `tools/call` must use.
+    /// `tools/call` 必须使用的工具名。
     pub fn name(&self) -> &str {
         &self.name
     }
 
-    /// The server's description, if it sent one.
+    /// 服务器给出的描述（若它提供了的话）。
     pub fn description(&self) -> Option<&str> {
         self.description.as_deref()
     }
 
-    /// The JSON Schema the server advertises for the arguments.
+    /// 服务器为参数声明的 JSON Schema。
     pub fn input_schema(&self) -> &Value {
         &self.input_schema
     }
 
-    /// Parses one entry of a `tools/list` result.
+    /// 解析 `tools/list` 结果中的一条条目。
     fn parse(value: &Value) -> Option<Self> {
         let name = value.get("name")?.as_str()?.to_owned();
         if name.is_empty() || name.len() > MAX_TOOL_NAME_BYTES {
@@ -144,7 +144,7 @@ impl ToolDescriptor {
     }
 }
 
-/// One `tools/call` request, as the capability layer hands it to a dispatcher.
+/// 一条 `tools/call` 请求，即能力层交给派发器时的样子。
 #[derive(Debug, Clone, PartialEq)]
 pub struct McpToolCall {
     name: String,
@@ -152,7 +152,7 @@ pub struct McpToolCall {
 }
 
 impl McpToolCall {
-    /// A call of `name` with `arguments` (a JSON object).
+    /// 以 `arguments`（一个 JSON 对象）调用 `name`。
     pub fn new(name: impl Into<String>, arguments: Value) -> Self {
         Self {
             name: name.into(),
@@ -160,38 +160,38 @@ impl McpToolCall {
         }
     }
 
-    /// The tool name.
+    /// 工具名。
     pub fn name(&self) -> &str {
         &self.name
     }
 
-    /// The arguments object.
+    /// 参数对象。
     pub fn arguments(&self) -> &Value {
         &self.arguments
     }
 }
 
-/// The server's answer to a `tools/call`, kept verbatim.
+/// 服务器对 `tools/call` 的应答，原样保留。
 ///
-/// The MCP content model (text/image/resource blocks, structured content) is deliberately not
-/// modelled: this client forwards the result value and lets the caller decide what a block means.
+/// MCP 的内容模型（文本/图片/资源块、结构化内容）被有意地不建模：
+/// 本客户端只把结果值转发出去，由调用方决定某个块是什么意思。
 #[derive(Debug, Clone, PartialEq)]
 pub struct ToolCallResult {
     raw: Value,
 }
 
 impl ToolCallResult {
-    /// Builds a result around a raw body.
+    /// 围绕一个原始应答体构造结果。
     pub fn from_raw(raw: Value) -> Self {
         Self { raw }
     }
 
-    /// The raw `result` member of the JSON-RPC reply.
+    /// JSON-RPC 回复中原始的 `result` 成员。
     pub fn raw(&self) -> &Value {
         &self.raw
     }
 
-    /// Whether the server flagged the call as a tool-level error (`isError: true`).
+    /// 服务器是否把这次调用标记为工具级错误（`isError: true`）。
     pub fn is_error(&self) -> bool {
         self.raw
             .get("isError")
@@ -200,21 +200,21 @@ impl ToolCallResult {
     }
 }
 
-/// Anything that can execute an authorised `tools/call`.
+/// 任何能够执行已授权 `tools/call` 的东西。
 ///
-/// The capability layer in `agent-runtime` owns the *decision*; this trait names the *execution*
-/// it hands the decision to. Keeping the two apart is what lets the runtime gate a call without
-/// ever touching a pipe, and lets an in-process fake stand in for a server in a test.
+/// `agent-runtime` 里的能力层拥有*决策*；本 trait 命名的是它把决策交给的
+/// *执行*者。把两者分开，运行时才能在从不触碰管道的前提下为调用设闸，
+/// 也才能在测试里用一个进程内的假实现顶替服务器。
 pub trait McpDispatch {
-    /// Executes `call`.
+    /// 执行 `call`。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// Whatever [`McpClient::call_tool`] returns: a closed [`WireCode`] and a detail.
+    /// 与 [`McpClient::call_tool`] 返回的一致：一个封闭集合内的 [`WireCode`] 加一段细节。
     fn dispatch_tool_call(&mut self, call: &McpToolCall) -> Result<ToolCallResult, McpError>;
 }
 
-/// One live MCP server.
+/// 一个活着的 MCP 服务器。
 #[derive(Debug)]
 pub struct McpClient {
     spec: ServerSpec,
@@ -229,7 +229,7 @@ pub struct McpClient {
     ignored_notifications: u64,
 }
 
-/// What the reader thread and the calling thread both need.
+/// 读线程与调用线程共同需要的东西。
 #[derive(Debug)]
 struct Shared {
     router: ResponseRouter,
@@ -250,7 +250,7 @@ impl Shared {
         }
     }
 
-    /// Records a non-fatal event, dropping the oldest when the buffer is full.
+    /// 记录一次非致命事件，缓冲区满时丢弃最旧的一条。
     fn note(&mut self, notice: Notice) {
         if self.notices.len() >= MAX_RETAINED_NOTICES {
             self.notices.remove(0);
@@ -260,8 +260,8 @@ impl Shared {
     }
 }
 
-/// Locks a mutex, ignoring poisoning: a panicking reader thread must not turn every later call
-/// into a second panic.
+/// 加锁一个互斥量并忽略中毒状态：一个 panic 的读线程不得把之后的每次调用
+/// 都变成又一次 panic。
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex
         .lock()
@@ -269,20 +269,20 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl McpClient {
-    /// Starts the server described by `spec` and performs the `initialize` handshake.
+    /// 启动 `spec` 描述的服务器并完成 `initialize` 握手。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// * [`McpError::InvalidSpec`] — the spec broke a rule; nothing was started.
-    /// * [`McpError::Wire`] with [`WireCode::SpawnFailed`] — the child could not be created or
-    ///   guarded.
-    /// * [`McpError::Wire`] with [`WireCode::StartTimeout`] — the handshake did not finish in
-    ///   [`ServerSpec::start_timeout`]; the child was killed.
-    /// * [`McpError::Wire`] with [`WireCode::ProcessExited`] / [`WireCode::BrokenFrame`] /
+    /// * [`McpError::InvalidSpec`] —— spec 违反了某条规则，什么也没有启动。
+    /// * [`McpError::Wire`] 带 [`WireCode::SpawnFailed`] —— 子进程无法创建或
+    ///   无法纳入守卫。
+    /// * [`McpError::Wire`] 带 [`WireCode::StartTimeout`] —— 握手未能在
+    ///   [`ServerSpec::start_timeout`] 内完成，子进程已被杀掉。
+    /// * [`McpError::Wire`] 带 [`WireCode::ProcessExited`] / [`WireCode::BrokenFrame`] /
     ///   [`WireCode::FrameTooLarge`] / [`WireCode::MalformedJson`] /
-    ///   [`WireCode::UnexpectedPayload`] — the transport failed during the handshake.
-    /// * [`McpError::Wire`] with [`WireCode::ProtocolVersionMismatch`] or
-    ///   [`WireCode::HandshakeRefused`] — the server answered, but not acceptably.
+    ///   [`WireCode::UnexpectedPayload`] —— 传输在握手期间失败。
+    /// * [`McpError::Wire`] 带 [`WireCode::ProtocolVersionMismatch`] 或
+    ///   [`WireCode::HandshakeRefused`] —— 服务器应答了，但应答不可接受。
     pub fn start(spec: ServerSpec) -> Result<Self, McpError> {
         let launched = StdioLauncher::launch(&spec)?;
         let (child, guard, stdin, stdout) = launched.into_parts();
@@ -308,55 +308,55 @@ impl McpClient {
         Ok(client)
     }
 
-    /// The spec this client was started from.
+    /// 启动本客户端所用的 spec。
     pub fn spec(&self) -> &ServerSpec {
         &self.spec
     }
 
-    /// The operating-system process id of the server, for logs.
+    /// 服务器的操作系统进程 id，用于日志。
     pub fn pid(&self) -> u32 {
         self.child.id()
     }
 
-    /// Whether the server's process tree is actually guarded on this platform.
+    /// 服务器的进程树在当前平台上是否真的处于守卫之下。
     ///
-    /// `false` on a platform where `process-guard` is a documented no-op, and `false` if the guard
-    /// cannot answer — in which case the tree is *not* known to be guarded and the caller should
-    /// treat the isolation claim as unverified rather than assume it.
+    /// 在 `process-guard` 有文档说明不做事（no-op）的平台上为 `false`；守卫无法回答时
+    /// 也为 `false` —— 此时进程树*不*被认为处于守卫之下，调用方应当把隔离声明
+    /// 当作未经验证，而不是想当然。
     pub fn tree_guard_armed(&self) -> bool {
         self.guard.kill_on_close_is_armed().unwrap_or(false)
     }
 
-    /// The current state, after doing every check that can change it.
+    /// 做完所有可能改变状态的检查之后的当前状态。
     ///
-    /// Checks, in order: a fatal notice from the reader, the child's own exit status, and the idle
-    /// budget. Any of them can move the client to [`ClientState::Dead`] and kill the child.
+    /// 依次检查：读线程给出的致命通知、子进程自身的退出状态、以及空闲
+    /// 预算。其中任何一项都能把客户端推到 [`ClientState::Dead`] 并杀掉子进程。
     pub fn state(&mut self) -> ClientState {
         self.refresh();
         self.state
     }
 
-    /// Why the connection died, if it did.
+    /// 连接为何死去（若已死）。
     pub fn death(&self) -> Option<&Notice> {
         self.death.as_ref()
     }
 
-    /// Every non-fatal transport event seen so far, in order.
+    /// 到目前为止按顺序记录的全部非致命传输事件。
     pub fn notices(&self) -> &[Notice] {
         &self.notices
     }
 
-    /// How many server notifications were accepted and ignored.
+    /// 已接受并忽略的服务器通知条数。
     pub fn ignored_notifications(&self) -> u64 {
         self.ignored_notifications
     }
 
-    /// Asks every tool the server advertises.
+    /// 询问服务器声明的每一个工具。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`McpError::Wire`] with [`WireCode::CallTimeout`], a transport code, or
-    /// [`WireCode::AlreadyDead`].
+    /// [`McpError::Wire`] 带 [`WireCode::CallTimeout`]、一个传输类代码，或
+    /// [`WireCode::AlreadyDead`]。
     pub fn list_tools(&mut self) -> Result<Vec<ToolDescriptor>, McpError> {
         let body = self.request_result(METHOD_TOOLS_LIST, json!({}))?;
         let tools = body.get("tools").and_then(Value::as_array).ok_or_else(|| {
@@ -378,23 +378,23 @@ impl McpClient {
         Ok(described)
     }
 
-    /// The raw `tools/list` result, for callers that need fields this crate does not model.
+    /// 原始的 `tools/list` 结果，供需要本 crate 未建模字段的调用方使用。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// As [`McpClient::list_tools`].
+    /// 同 [`McpClient::list_tools`]。
     pub fn list_tools_raw(&mut self) -> Result<Value, McpError> {
         self.request_result(METHOD_TOOLS_LIST, json!({}))
     }
 
-    /// Calls one tool.
+    /// 调用一个工具。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`McpError::Wire`] with [`WireCode::CallTimeout`], [`WireCode::JsonRpcError`] (the server
-    /// refused), [`WireCode::UnknownMethod`] (the server said the method does not exist),
-    /// [`WireCode::UnexpectedPayload`] (the name or arguments break a rule), a transport code, or
-    /// [`WireCode::AlreadyDead`].
+    /// [`McpError::Wire`] 带 [`WireCode::CallTimeout`]、[`WireCode::JsonRpcError`]（服务器
+    /// 拒绝）、[`WireCode::UnknownMethod`]（服务器称该方法不存在）、
+    /// [`WireCode::UnexpectedPayload`]（名称或参数违反规则）、一个传输类代码，或
+    /// [`WireCode::AlreadyDead`]。
     pub fn call_tool(&mut self, name: &str, arguments: Value) -> Result<ToolCallResult, McpError> {
         if name.is_empty() || name.len() > MAX_TOOL_NAME_BYTES {
             return Err(self.fail(
@@ -415,15 +415,15 @@ impl McpClient {
         Ok(ToolCallResult::from_raw(body))
     }
 
-    /// Closes the pipe politely, then kills whatever is left.
+    /// 先礼貌地关闭管道，再杀掉剩下的一切。
     ///
-    /// Idempotent. Returns the kill problems, if any, rather than failing: a caller shutting a
-    /// server down needs it gone, not a second error.
+    /// 幂等。若有杀进程时的问题就返回它们，而不是报失败：调用方要关掉服务器，
+    /// 需要的是它消失，不是再收一个错误。
     pub fn shutdown(&mut self) -> Option<String> {
         if self.state == ClientState::Dead {
             return None;
         }
-        // Dropping the only stdin handle is the polite shutdown: the server sees EOF.
+        // 丢弃唯一的 stdin 句柄就是礼貌关闭：服务器会看到 EOF。
         let taken = lock(&self.stdin).take();
         drop(taken);
 
@@ -450,7 +450,7 @@ impl McpClient {
         problems
     }
 
-    /// Sends the handshake and negotiates the protocol revision.
+    /// 发送握手并协商协议版本。
     fn handshake(&mut self) -> Result<(), McpError> {
         let timeout = self.spec.start_timeout();
         let params = json!({
@@ -496,7 +496,7 @@ impl McpClient {
         Ok(())
     }
 
-    /// Sends one request whose reply body the caller wants, mapping a JSON-RPC error to a code.
+    /// 发送一条调用方需要其应答体的请求，并把 JSON-RPC 错误映射为代码。
     fn request_result(&mut self, method: &str, params: Value) -> Result<Value, McpError> {
         let timeout = self.spec.call_timeout();
         let (id, receiver) = self.begin_request(method, &params)?;
@@ -509,8 +509,8 @@ impl McpClient {
                 } else {
                     WireCode::JsonRpcError
                 };
-                // A server that answers with a JSON-RPC error is answering, not dying: this is a
-                // message-level failure, so the transport is left as it was.
+                // 用 JSON-RPC 错误作答的服务器是在应答，不是在死掉：这是一次
+                // 消息级失败，因此传输保持原样。
                 Err(McpError::wire(
                     wire,
                     format!("{method} failed with error {code}: {message}"),
@@ -519,11 +519,11 @@ impl McpClient {
         }
     }
 
-    /// Registers a waiter, then writes the request.
+    /// 先登记一个等待者，再写出请求。
     ///
-    /// A `Starting` client may send: the handshake is the one request that happens before
-    /// [`ClientState::Ready`], and only [`McpClient::start`] ever holds a client in that window.
-    /// A `Dead` client may not, and saying so is the whole point of [`WireCode::AlreadyDead`].
+    /// `Starting` 状态的客户端可以发送：握手是唯一发生在
+    /// [`ClientState::Ready`] 之前的请求，而只有 [`McpClient::start`] 会把客户端留在这个窗口里。
+    /// `Dead` 状态的客户端不可以，而这正是 [`WireCode::AlreadyDead`] 存在的意义。
     fn begin_request(
         &mut self,
         method: &str,
@@ -550,7 +550,7 @@ impl McpClient {
         Ok((id, receiver))
     }
 
-    /// Waits for the reply to `id` with a hard deadline.
+    /// 在硬性截止时间之内等待对 `id` 的回复。
     fn await_reply(
         &mut self,
         id: u64,
@@ -576,8 +576,8 @@ impl McpClient {
                     if code.ends_connection() {
                         return Err(self.fail(code, detail));
                     }
-                    // A message-level fault: the reply may still arrive, so record it and keep
-                    // waiting until the deadline.
+                    // 消息级故障：回复仍可能到达，因此记录它并继续
+                    // 等到截止时间。
                     self.push_notice(Notice::new(code, detail));
                 }
                 Ok(_) => continue,
@@ -593,7 +593,7 @@ impl McpClient {
         }
     }
 
-    /// Writes one frame plus its newline, flushing.
+    /// 写出一帧及其换行符并刷新。
     fn write_line(&mut self, line: &str) -> Result<(), McpError> {
         if let Err(detail) = write_attempt(&self.stdin, line) {
             return Err(self.fail(WireCode::IoError, detail));
@@ -602,7 +602,7 @@ impl McpClient {
         Ok(())
     }
 
-    /// Fails the connection: records the death, kills the tree, and returns the error.
+    /// 让连接失败：记录死亡、杀掉进程树并返回错误。
     fn fail(&mut self, code: WireCode, detail: String) -> McpError {
         let mut detail = detail;
         if self.state != ClientState::Dead {
@@ -622,7 +622,7 @@ impl McpClient {
         McpError::wire(code, detail)
     }
 
-    /// Re-reads everything that can change the state.
+    /// 重新读取所有可能改变状态的东西。
     fn refresh(&mut self) {
         if self.state == ClientState::Dead {
             return;
@@ -687,7 +687,7 @@ impl McpClient {
         }
     }
 
-    /// Keeps a non-fatal notice, dropping the oldest when the buffer is full.
+    /// 保留一条非致命通知，缓冲区满时丢弃最旧的一条。
     fn push_notice(&mut self, notice: Notice) {
         if self.notices.len() >= MAX_RETAINED_NOTICES {
             self.notices.remove(0);
@@ -695,7 +695,7 @@ impl McpClient {
         self.notices.push(notice);
     }
 
-    /// Starts the detached reader thread.
+    /// 启动分离的读线程。
     fn spawn_reader(&mut self, stdout: ChildStdout) -> Result<(), McpError> {
         let shared = Arc::clone(&self.shared);
         let stdin = Arc::clone(&self.stdin);
@@ -725,7 +725,7 @@ impl Drop for McpClient {
     }
 }
 
-/// Writes one line (plus `\n`) to the server's stdin, returning the failure as text.
+/// 向服务器的 stdin 写一行（含 `\n`），失败时以文本形式返回。
 fn write_attempt(stdin: &Mutex<Option<ChildStdin>>, line: &str) -> Result<(), String> {
     let mut pipe = lock(stdin);
     let Some(pipe) = pipe.as_mut() else {
@@ -737,7 +737,7 @@ fn write_attempt(stdin: &Mutex<Option<ChildStdin>>, line: &str) -> Result<(), St
         .map_err(|error| format!("cannot write to the server: {error}"))
 }
 
-/// The reader thread: one frame at a time, then route.
+/// 读线程：一次一帧，随后路由。
 fn read_loop(
     stdout: ChildStdout,
     shared: &Mutex<Shared>,
@@ -757,8 +757,8 @@ fn read_loop(
             }
             Ok(Frame::Line(line)) => {
                 if line.trim().is_empty() {
-                    // A blank line carries no frame. Tolerated: it is a harmless transport
-                    // artifact, not a protocol event.
+                    // 空行不携带任何帧。容忍它：这是无害的传输
+                    // 副产物，不是协议事件。
                     continue;
                 }
                 lock(shared).last_activity = Instant::now();
@@ -785,8 +785,8 @@ fn read_loop(
                         let mut shared = lock(shared);
                         shared.ignored_notifications += 1;
                         shared.last_activity = Instant::now();
-                        // The counter is the record: this client subscribes to nothing, so a
-                        // notification is accepted and dropped on purpose.
+                        // 计数器就是记录：本客户端不订阅任何东西，因此通知
+                        // 是被有意接受并丢弃的。
                     }
                     Routed::Side(Incoming::ServerRequest { id, method }) => {
                         let reply = encode_error_response(
@@ -816,7 +816,7 @@ fn read_loop(
     }
 }
 
-/// Stops the reader: wakes every waiter and records why.
+/// 停止读线程：唤醒每个等待者并记录原因。
 fn conclude(shared: &Mutex<Shared>, code: WireCode, detail: String) {
     let mut shared = lock(shared);
     shared.router.fail_all(code, detail.clone());
@@ -824,31 +824,31 @@ fn conclude(shared: &Mutex<Shared>, code: WireCode, detail: String) {
     shared.last_activity = Instant::now();
 }
 
-/// One decoded frame or the end of the pipe.
+/// 一个已解码的帧，或管道的结束。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Frame {
-    /// One line, without its terminator.
+    /// 一行内容，不含行终止符。
     Line(String),
-    /// The pipe closed between frames.
+    /// 管道在帧与帧之间关闭。
     Eof,
 }
 
-/// Why a frame could not be read.
+/// 一帧为何读不出来。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ReadError {
-    /// The frame exceeded the configured cap. The payload is the cap that was exceeded, not the
-    /// number of bytes seen, so the report does not depend on how the pipe happened to be chunked.
+    /// 帧超出了配置的上限。载荷是被超越的那个上限值，而不是实际看到的字节数，
+    /// 因此该报告不取决于管道恰好如何分块。
     TooLarge(usize),
-    /// The pipe closed in the middle of a frame.
+    /// 管道在一帧的中途关闭。
     Partial(usize),
-    /// The frame was not UTF-8.
+    /// 该帧不是 UTF-8。
     NotUtf8,
-    /// The pipe failed.
+    /// 管道出错。
     Io(String),
 }
 
 impl ReadError {
-    /// The closed code this failure is reported as.
+    /// 该失败被报告成的封闭代码。
     pub(crate) fn code(&self) -> WireCode {
         match self {
             Self::TooLarge(_) => WireCode::FrameTooLarge,
@@ -858,7 +858,7 @@ impl ReadError {
         }
     }
 
-    /// The human-readable account.
+    /// 供人阅读的说明。
     pub(crate) fn detail(&self) -> String {
         match self {
             Self::TooLarge(limit) => {
@@ -873,11 +873,11 @@ impl ReadError {
     }
 }
 
-/// Reads one `\n`-terminated frame, enforcing `cap` while it grows.
+/// 读取一个以 `\n` 结尾的帧，并在其增长过程中执行 `cap` 上限。
 ///
-/// The cap is enforced against the running total *before* the bytes are kept, so an endless line
-/// cannot exhaust memory: the moment the total would pass the cap the read stops and the caller
-/// kills the child.
+/// 上限是在字节被保留*之前*按累计总量执行的，因此无穷无尽的一行
+/// 也无法耗尽内存：一旦总量将要越过上限，读取就停止，由调用方
+/// 杀掉子进程。
 pub(crate) fn read_frame(reader: &mut impl BufRead, cap: usize) -> Result<Frame, ReadError> {
     let mut bytes: Vec<u8> = Vec::new();
     loop {

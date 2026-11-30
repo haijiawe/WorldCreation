@@ -1,13 +1,13 @@
 /**
- * Card export and import from the card panel (JOB-0053): the entry points CAP-079 was missing.
+ * 从卡片面板导出与导入卡片（JOB-0053）：CAP-079 缺少的入口。
  *
- * The panel already knows which card is selected, so the export button belongs here rather than in
- * the world-transfer panel — a second "card id" field next to a list that already tracks selection
- * would be two sources for one answer.
+ * 面板已经知道哪张卡片被选中，所以导出按钮该在这里而不是在
+ * 世界迁移面板——在一个已经在跟踪选中项的列表旁边再加一个「card id」字段，
+ * 会让同一个答案有两个来源。
  *
- * These arms pin the parts the panel owns: the arguments (trimmed, from the selection, not typed
- * twice), that a successful import re-reads the list, and that a refusal is reported instead of
- * being swallowed.
+ * 这些分支钉住面板自己负责的部分：参数（已裁剪、来自选中项，而不是被
+ * 手工输入两次），导入成功后会重新读取列表，以及拒绝会被上报而不是
+ * 被吞掉。
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';

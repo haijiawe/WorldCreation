@@ -58,13 +58,17 @@ use app_api::content::{
 use app_api::history::{EntityHistoryDto, EntityHistoryRow, HistoryRequest};
 use app_api::layer_view::{LayerView, WorldLayerViewDto};
 use app_api::projection::{
-    BeingRow, CalendarFields, EventRow, ProjectionPage, ProjectionRequest, ProjectionRow,
-    ProjectionView, WorldOverviewRow, WorldSummary,
+    BeingRow, BirthRow, CalendarFields, EventRow, HouseholdSummary, ProjectionPage,
+    ProjectionRequest, ProjectionRow, ProjectionView, WorldOverviewRow, WorldSummary,
 };
+use app_api::sky::{CitySkyRow, SkyMoonRow, SkyTermRow, SkyViewDto};
 use app_api::state_view::civilization::{CivilizationView, NextTechRow, TechRow};
 use app_api::state_view::ecology::{EcologyView, SpeciesRow, TrophicRow};
 use app_api::state_view::economy::{EconomyView, GoodDefRow, GoodRow, MarketRow, PurseRow};
-use app_api::state_view::geography::{GeographyView, LocationRow, RegionFlowRow, RegionRow};
+use app_api::state_view::geography::{
+    CityRow, GeographyView, LocationRow, RegionFlowRow, RegionRow,
+};
+use app_api::state_view::health::{ClinicRow, HealthView};
 use app_api::state_view::material::{
     DepositGoodRow, FieldCropRow, HerdBreedRow, LocationMaterialRow, MaterialEntityRow,
     MaterialView, ParcelKindRow, RegionMaterialRow, StructureWorkRow, VehicleWorkRow,
@@ -484,6 +488,11 @@ fn exported_types(config: &Config) -> Result<BTreeMap<String, TsType>, Error> {
     insert(&mut types, type_of::<CalendarFields>(config, Vec::new()))?;
     insert(&mut types, type_of::<WorldOverviewRow>(config, Vec::new()))?;
     insert(&mut types, type_of::<BeingRow>(config, Vec::new()))?;
+    // R21：`BeingRow` 内嵌的出生台账。必须在显式清单里单独登记：
+    // ts-rs 生成单个类型时会解析依赖，但本生成器只收集下面列出的类型。
+    insert(&mut types, type_of::<BirthRow>(config, Vec::new()))?;
+    // R24：`BirthRow` 内嵌的出生户摘要也必须单独登记，原因同上。
+    insert(&mut types, type_of::<HouseholdSummary>(config, Vec::new()))?;
     insert(&mut types, type_of::<EventRow>(config, Vec::new()))?;
     insert(&mut types, type_of::<WorldSummary>(config, Vec::new()))?;
 
@@ -610,11 +619,23 @@ fn exported_types(config: &Config) -> Result<BTreeMap<String, TsType>, Error> {
     insert(&mut types, type_of::<WorldStateViewDto>(config, Vec::new()))?;
     insert(&mut types, type_of::<StateView>(config, Vec::new()))?;
 
+    // 一屏天空（R37）：`sky_view` 的封套、节气行、月相行与城市日照行。它不在上面那五层
+    // 里，也不在四块「当前状态」里——读的是同一份状态的公历与天文投影。
+    insert(&mut types, type_of::<SkyViewDto>(config, Vec::new()))?;
+    insert(&mut types, type_of::<SkyTermRow>(config, Vec::new()))?;
+    insert(&mut types, type_of::<SkyMoonRow>(config, Vec::new()))?;
+    insert(&mut types, type_of::<CitySkyRow>(config, Vec::new()))?;
+
     // 地理。
     insert(&mut types, type_of::<GeographyView>(config, Vec::new()))?;
     insert(&mut types, type_of::<RegionRow>(config, Vec::new()))?;
+    insert(&mut types, type_of::<CityRow>(config, Vec::new()))?;
     insert(&mut types, type_of::<LocationRow>(config, Vec::new()))?;
     insert(&mut types, type_of::<RegionFlowRow>(config, Vec::new()))?;
+
+    // 健康（R29）：只读摘要，不占 `StateView` 第六层。
+    insert(&mut types, type_of::<HealthView>(config, Vec::new()))?;
+    insert(&mut types, type_of::<ClinicRow>(config, Vec::new()))?;
 
     // 经济。
     insert(&mut types, type_of::<EconomyView>(config, Vec::new()))?;
@@ -851,10 +872,14 @@ mod tests {
                 "AscensionRow".to_owned(),
                 "BattleRow".to_owned(),
                 "BeingRow".to_owned(),
+                "BirthRow".to_owned(),
                 "BuildingRow".to_owned(),
                 "CalendarFields".to_owned(),
+                "CityRow".to_owned(),
+                "CitySkyRow".to_owned(),
                 "CivilWarRow".to_owned(),
                 "CivilizationView".to_owned(),
+                "ClinicRow".to_owned(),
                 "ColonyRow".to_owned(),
                 "ContactRow".to_owned(),
                 "ContentPackArchiveReport".to_owned(),
@@ -891,8 +916,10 @@ mod tests {
                 "GeographyView".to_owned(),
                 "GoodDefRow".to_owned(),
                 "GoodRow".to_owned(),
+                "HealthView".to_owned(),
                 "HerdBreedRow".to_owned(),
                 "HistoryRequest".to_owned(),
+                "HouseholdSummary".to_owned(),
                 "ImportReport".to_owned(),
                 "IndustryView".to_owned(),
                 "InventionRow".to_owned(),
@@ -929,6 +956,9 @@ mod tests {
                 "ReviewRow".to_owned(),
                 "RouteRow".to_owned(),
                 "SiegeRow".to_owned(),
+                "SkyMoonRow".to_owned(),
+                "SkyTermRow".to_owned(),
+                "SkyViewDto".to_owned(),
                 "SpeciesRow".to_owned(),
                 "StageView".to_owned(),
                 "StandingRow".to_owned(),

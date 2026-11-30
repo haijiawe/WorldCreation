@@ -1,23 +1,23 @@
-//! The validated, ordered set of systems the driver executes.
+//! 驱动器执行的那组经过校验、已排序的系统。
 //!
-//! Registration order is not a business rule. [`SystemRegistry::new`] sorts the systems
-//! by `(stage, SystemId)` and rejects the configurations that would make execution
-//! ambiguous or unsound:
+//! 注册顺序不是业务规则。[`SystemRegistry::new`] 会把系统
+//! 按 `(stage, SystemId)` 排序，并拒绝那些会让执行
+//! 产生歧义或不健全的配置：
 //!
-//! * two systems with the same [`world_domain::SystemId`];
-//! * a descriptor [`world_domain::SystemMetaDescriptor::validate`] refuses;
-//! * a cadence of zero ticks, which would never run;
-//! * two systems of the same stage that conflict on a lens, when at least one of them
-//!   declares `parallel_safe: true`.
+//! * 两个系统使用同一个 [`world_domain::SystemId`]；
+//! * 某个描述符会被 [`world_domain::SystemMetaDescriptor::validate`] 拒绝；
+//! * 节奏为零个 tick，永远不会运行；
+//! * 同一 stage 的两个系统在某个 lens 上冲突，且其中至少一个
+//!   声明 `parallel_safe: true`。
 //!
-//! A system listing the same lens in both `reads` and `writes` is *not* an error: that is
-//! what a read-modify-write system looks like, and [`world_domain::SystemMetaDescriptor::validate`]
-//! allows it for the same reason. The soundness rule is about two *different* systems that a
-//! parallel scheduler could run at the same time, which is exactly what
-//! [`SystemRegistry::parallel_conflicts`] enumerates.
+//! 同一系统在 `reads` 与 `writes` 中都列出同一个 lens *不*算错误：那正是
+//! 读-改-写型系统的样子，而 [`world_domain::SystemMetaDescriptor::validate`]
+//! 也正是出于同样理由允许它。健全性规则针对的是两个*不同*的系统，它们
+//! 可能被并行调度器同时运行，而这正是
+//! [`SystemRegistry::parallel_conflicts`] 所枚举的情形。
 //!
-//! Within a stage, systems run in ascending [`world_domain::SystemId`] order. All systems run serially
-//! in this slice, which is why all six shipped systems declare `parallel_safe: false`.
+//! 在同一 stage 内，系统按 [`world_domain::SystemId`] 升序运行。本切片中所有系统都串行运行，
+//! 这就是六个出货系统都声明 `parallel_safe: false` 的原因。
 
 use core::fmt;
 
@@ -26,37 +26,37 @@ use world_domain::{Stage, StateLens, SystemId, SystemMetaDescriptor};
 use crate::error::RegistryError;
 use crate::system::System;
 
-/// One state lens two systems in the same stage disagree about.
+/// 同一 stage 的两个系统意见不一致的那一个 state lens。
 ///
-/// A conflict only matters when at least one of the two systems is `parallel_safe`, because
-/// a future scheduler may then run the pair concurrently. [`SystemRegistry::new`] turns that
-/// case into [`RegistryError::ParallelUnsafe`]; serial pairs may conflict freely.
+/// 只有当两个系统中至少一个是 `parallel_safe` 时冲突才有影响，因为
+/// 未来的调度器可能就此并发运行这一对。[`SystemRegistry::new`] 会把这种
+/// 情况变成 [`RegistryError::ParallelUnsafe`]；串行的对则可以自由冲突。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ParallelConflict {
-    /// The stage both systems belong to.
+    /// 两个系统共同所属的 stage。
     pub stage: Stage,
-    /// The lower [`SystemId`] of the pair.
+    /// 该对中较小的 [`SystemId`]。
     pub a: SystemId,
-    /// The higher [`SystemId`] of the pair.
+    /// 该对中较大的 [`SystemId`]。
     pub b: SystemId,
-    /// The lens whose access pattern conflicts.
+    /// 访问模式发生冲突的那个 lens。
     pub lens: StateLens,
-    /// Which access pattern conflicts on `lens`.
+    /// 在 `lens` 上冲突的是哪种访问模式。
     pub kind: ConflictKind,
 }
 
-/// The access pattern that makes two systems in one stage conflict on a lens.
+/// 使同一 stage 的两个系统在某个 lens 上冲突的访问模式。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConflictKind {
-    /// Both systems write the lens; the last writer would win non-deterministically.
+    /// 两个系统都写该 lens；最后写入者会以不确定的方式胜出。
     WriteWrite,
-    /// One system writes the lens while the other reads it; the reader could observe a
-    /// half-applied tick.
+    /// 一个系统写该 lens 而另一个读它；读者可能观察到
+    /// 只应用了一半的 tick。
     WriteRead,
 }
 
 impl ConflictKind {
-    /// Stable rank used to order conflicts that share a pair and a lens.
+    /// 用于给共享同一对、同一 lens 的冲突排序的稳定等级。
     const fn rank(self) -> u8 {
         match self {
             Self::WriteWrite => 0,
@@ -65,18 +65,18 @@ impl ConflictKind {
     }
 }
 
-/// An ordered, validated collection of simulation systems.
+/// 一组有序、经过校验的模拟系统集合。
 pub struct SystemRegistry {
     systems: Vec<Box<dyn System>>,
 }
 
 impl SystemRegistry {
-    /// Validates `systems` and orders them by stage, then by system id.
+    /// 校验 `systems`，先按 stage、再按 system id 排序。
     ///
     /// # Errors
     ///
-    /// Returns [`RegistryError`] for a duplicate id, an invalid descriptor, an impossible
-    /// cadence, or a lens conflict between a `parallel_safe` system and a peer of its stage.
+    /// 遇到重复 id、无效描述符、不可能的
+    /// 节奏，或 `parallel_safe` 系统与其同 stage 同伴之间的 lens 冲突时，返回 [`RegistryError`]。
     pub fn new(mut systems: Vec<Box<dyn System>>) -> Result<Self, RegistryError> {
         for system in &systems {
             let meta = system.meta();
@@ -101,10 +101,10 @@ impl SystemRegistry {
 
         systems.sort_by_key(|system| (system.meta().stage, system.meta().id));
 
-        // Systems are sorted by stage, so once a peer moves past `a`'s stage no later pair
-        // can share it. Pairs are visited in `(stage, a, b)` order and their conflicts in
-        // `(lens, kind)` order, so the reported error is the first conflict a reader would
-        // find in `parallel_conflicts` (restricted to pairs involving a parallel-safe system).
+        // 系统已按 stage 排序，因此一旦同伴越过 `a` 所处的 stage，后面的任何一对
+        // 都不可能共享它。各对按 `(stage, a, b)` 顺序访问，其冲突按
+        // `(lens, kind)` 顺序访问，因此报出的错误是读者在
+        // `parallel_conflicts` 中（限于涉及 parallel-safe 系统的对）最先能找到的那个冲突。
         for (index, first) in systems.iter().enumerate() {
             let first_meta = first.meta();
             for second in &systems[index + 1..] {
@@ -137,12 +137,12 @@ impl SystemRegistry {
         Ok(Self { systems })
     }
 
-    /// Iterates every system in execution order.
+    /// 按执行顺序遍历每一个系统。
     pub fn systems(&self) -> impl Iterator<Item = &dyn System> + '_ {
         self.systems.iter().map(|system| system.as_ref())
     }
 
-    /// Iterates the systems of one stage, in execution order.
+    /// 按执行顺序遍历某一个 stage 的系统。
     pub fn systems_at(&self, stage: Stage) -> impl Iterator<Item = &dyn System> + '_ {
         let start = self
             .systems
@@ -155,17 +155,17 @@ impl SystemRegistry {
             .map(|system| system.as_ref())
     }
 
-    /// Lists every lens conflict between two systems of the same stage.
+    /// 列出同一 stage 的两个系统之间的每一处 lens 冲突。
     ///
-    /// The result is ordered by stage, then by the `(a, b)` system id pair, then by lens
-    /// discriminant, and finally by `kind.rank()` — a [`ConflictKind::WriteWrite`] conflict
-    /// sorts before a [`ConflictKind::WriteRead`] conflict on the same pair and lens. The
-    /// order is total, so it is stable enough to assert on. A lens that both systems write is
-    /// reported once as [`ConflictKind::WriteWrite`] even if one of them also reads it: the
-    /// strongest conflict on that lens is the one a scheduler has to avoid.
+    /// 结果先按 stage、再按 `(a, b)` 系统 id 对、再按 lens
+    /// 判别值排序，最后按 `kind.rank()` 排序——同一对、同一 lens 上，[`ConflictKind::WriteWrite`] 冲突
+    /// 排在同对的 [`ConflictKind::WriteRead`] 冲突之前。该
+    /// 顺序是全序，因此足够稳定、可以断言。两个系统都写的 lens
+    /// 即使其中一个也读它，也只按 [`ConflictKind::WriteWrite`] 报告一次：
+    /// 调度器必须避开的正是该 lens 上最强的冲突。
     ///
-    /// Conflicts are legal for serial systems. Only a conflict involving a system whose
-    /// descriptor sets `parallel_safe` is rejected, and [`SystemRegistry::new`] does that.
+    /// 串行系统之间的冲突是合法的。只有涉及这样一个系统的冲突
+    /// ——其描述符设定了 `parallel_safe`——才会被拒绝，[`SystemRegistry::new`] 正是这么做的。
     #[must_use]
     pub fn parallel_conflicts(&self) -> Vec<ParallelConflict> {
         let mut conflicts = Vec::new();
@@ -199,24 +199,24 @@ impl SystemRegistry {
         conflicts
     }
 
-    /// Number of registered systems.
+    /// 已注册系统的数量。
     #[must_use]
     pub fn len(&self) -> usize {
         self.systems.len()
     }
 
-    /// Returns `true` when no system is registered.
+    /// 没有任何系统注册时返回 `true`。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.systems.is_empty()
     }
 }
 
-/// Lists the lens conflicts between two descriptors, ordered by lens discriminant.
+/// 列出两个描述符之间的 lens 冲突，按 lens 判别值排序。
 ///
-/// The pair is unordered: every rule is evaluated from both sides, so calling this with the
-/// arguments swapped yields the same conflicts. A lens both systems write is reported once as
-/// [`ConflictKind::WriteWrite`]; the cross read/write cases are reported as
+/// 这一对是无序的：每条规则都从两侧各求值一次，因此
+/// 交换参数调用会得到相同的冲突。两个系统都写的 lens 只按
+/// [`ConflictKind::WriteWrite`] 报告一次；交叉的读/写情形则按
 /// [`ConflictKind::WriteRead`].
 fn lens_conflicts(
     first: &SystemMetaDescriptor,
@@ -231,8 +231,8 @@ fn lens_conflicts(
         }
     }
     for lens in first.reads {
-        // A lens `first` also writes was already reported as `WriteWrite` above; the write
-        // subsumes the read, so it is not reported twice.
+        // `first` 也写的 lens 已在上面作为 `WriteWrite` 报告过了；
+        // 写包含读，因此不会重复报告。
         if second.writes.contains(lens) && !first.writes.contains(lens) {
             conflicts.push((*lens, ConflictKind::WriteRead));
         }

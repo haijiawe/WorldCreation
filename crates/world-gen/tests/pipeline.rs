@@ -1,11 +1,11 @@
-//! The pipeline: layer order, all-or-nothing behaviour, the version gate and the
+//! 流水线：层序、全有或全无的行为、版本闸门以及
 //! L4 → L1 `life_exists` back-fill.
 //!
-//! Since JOB-0003 all six layers are implemented, so this file asserts a whole
-//! world: every archetype generates, the result is byte-identical for a repeated
-//! seed, and the cross-layer couplings hold. The per-layer arithmetic lives in
-//! `layers_l2_l3.rs`, `layers_l4_biosphere.rs` and `layers_l5_l6.rs`; this file
-//! only cares that the composition is sound.
+//! 自 JOB-0003 起六层全部实现，所以本文件断言的是一个完整的
+//! 世界：每个原型都能生成，重复同一个种子结果逐字节一致，
+//! 并且跨层耦合成立。逐层的算术放在
+//! `layers_l2_l3.rs`、`layers_l4_biosphere.rs` 和 `layers_l5_l6.rs`；本文件
+//! 只关心组合是否可靠。
 
 mod common;
 
@@ -20,7 +20,7 @@ use world_gen::pipeline::{backfill_life_exists, generate};
 use world_gen::types::WorldGenInput;
 use world_gen::version::{self, GeneratorVersion};
 
-/// Every archetype in the content pack, so a new one cannot be forgotten here.
+/// 内容包里的每个原型，这样新增一个也不会在这里被漏掉。
 const ALL_ARCHETYPES: [Archetype; 11] = [
     Archetype::BinaryStar,
     Archetype::Custom,
@@ -47,16 +47,16 @@ fn generation_succeeds_end_to_end() {
 
     assert_eq!(output.generator_version, version::CURRENT_GENERATOR_VERSION);
     assert_eq!(output.seed, seed(7));
-    // The name comes from the L6 narrative layer's own naming channel, so it must
-    // be the archetype's declared name, not a placeholder.
+    // 名字来自 L6 叙事层自己的命名通道，所以它必须
+    // 是原型声明的名字，而不是占位符。
     assert_eq!(output.name, Archetype::RealisticEarth.default_name());
     assert!(
         output.dataset_version.get() >= 1,
         "the output records the content pack it came from"
     );
 
-    // Every layer contributed something; an empty layer here means a layer silently
-    // did nothing, which is a failure even though `generate` returned `Ok`.
+    // 每一层都有贡献；这里出现空层意味着某一层悄悄地
+    // 什么都没做，即便 `generate` 返回了 `Ok`，这仍是失败。
     assert!(output.meta_physics.matter.element_count > 0);
     // seed 7 的 L1 布局抽出六颗行星，其中恰好一颗是主行星（R2 种子链接线后由 8 变 6）。
     assert_eq!(
@@ -64,8 +64,8 @@ fn generation_succeeds_end_to_end() {
         6,
         "seed 7 draws six planets"
     );
-    // The primary index must address one of those planets, and a realistic earth
-    // forces its primary habitable, so the pointed-at planet must say so.
+    // 主索引必须指向那些行星中的一个，而写实的地球
+    // 强制它的主星可居住，所以被指向的行星必须这么声明。
     assert!(
         usize::from(output.celestial.primary_planet_index) < output.celestial.planets.len(),
         "the primary index must address one of the eight planets"
@@ -90,8 +90,8 @@ fn generation_succeeds_end_to_end() {
         "each climate zone has its own kind"
     );
 
-    // The L4 → L1 back-fill must be visible in the returned world, not just in the
-    // helper: whoever reads `planets` sees the same answer as whoever reads the
+    // L4 → L1 的回填必须在返回的世界里可见，而不只是在
+    // helper 里：读 `planets` 的人和读
     // biosphere.
     if output.biosphere.has_life() {
         let primary = output
@@ -114,9 +114,9 @@ fn every_archetype_generates() {
             seed(7),
             "{archetype:?} keeps the seed it was given"
         );
-        // At least one zone, no more than the closed set of kinds, and no kind
-        // drawn twice: an empty or duplicating climate layer would be a silent
-        // failure even though `generate` returned `Ok`.
+        // 至少一个 zone，种类不超过那个封闭集合，且没有哪种
+        // 被抽中两次：空的气候层或重复的气候层会是悄无声息的
+        // 失败，即便 `generate` 返回了 `Ok`。
         let mut kinds: Vec<ClimateKind> =
             output.climate.zones.iter().map(|zone| zone.kind).collect();
         let drawn = kinds.len();
@@ -142,8 +142,8 @@ fn generation_is_deterministic() {
         "the same seed must produce byte-identical worlds"
     );
 
-    // A different seed must actually change the world: determinism that ignores the
-    // seed would also pass the assertion above.
+    // 不同的种子必须真的改变世界：无视种子的确定性
+    // 同样能通过上面的断言。
     let other = encode(&generate(&input(Archetype::HighFantasy, 43)).expect("L0..L6 run"));
     assert_ne!(
         fnv1a64(&first),
@@ -182,7 +182,7 @@ fn a_matching_expected_version_passes_the_gate() {
 
 #[test]
 fn a_mismatched_expected_version_is_refused_before_generation() {
-    // Older snapshot: refused rather than silently regenerated into a different world.
+    // 更旧的快照：被拒绝，而不是悄悄重生成成另一个世界。
     let stale = GeneratorVersion::new(version::CURRENT_GENERATOR_VERSION.get() - 1);
     let older =
         WorldGenInput::new(WorldRecipe::new(seed(7))).with_expected_generator_version(stale);
@@ -194,7 +194,7 @@ fn a_mismatched_expected_version_is_refused_before_generation() {
         })
     );
 
-    // Newer snapshot: same refusal, other direction.
+    // 更新的快照：同样拒绝，方向相反。
     let ahead = GeneratorVersion::new(version::CURRENT_GENERATOR_VERSION.get() + 1);
     let newer =
         WorldGenInput::new(WorldRecipe::new(seed(7))).with_expected_generator_version(ahead);
@@ -209,7 +209,7 @@ fn a_mismatched_expected_version_is_refused_before_generation() {
 
 #[test]
 fn the_version_gate_is_checked_before_any_layer_runs() {
-    // The refusal must not depend on how far generation would have got.
+    // 拒绝不得取决于 generation 本来会走到哪一步。
     let request = WorldGenInput::new(WorldRecipe::new(seed(7))).with_expected_generator_version(
         GeneratorVersion::new(version::CURRENT_GENERATOR_VERSION.get() + 4),
     );
@@ -238,7 +238,7 @@ fn backfill_takes_life_from_the_biosphere() {
     let meta = MetaPhysics::build(&resolved).expect("L0 never fails");
     let mut celestial = CelestialSystem::build(&resolved, &meta).expect("L1 never fails");
 
-    // L1 always says false; the species table is the source of truth.
+    // L1 总是说 false；物种表才是事实来源。
     assert!(celestial.planets.iter().all(|planet| !planet.life_exists));
 
     let lifeless = Biosphere::default();

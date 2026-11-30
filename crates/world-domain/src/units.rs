@@ -1,40 +1,36 @@
-//! Fixed-point physical units and the single quantisation rule
-//! (`docs/05-domain-runtime-contracts.md` §2.3).
+//! 定点物理单位与唯一的量化规则
+//! (`docs/05-domain-runtime-contracts.md` §2.3)。
 //!
-//! Authoritative state never holds a float. Simulation systems may compute with `f64`
-//! internally, but a value entering `WorldState` must be quantised through the helpers in
-//! this module, so there is exactly one rounding rule in the codebase.
+//! 权威状态绝不保存浮点数。模拟系统内部可以用 `f64` 计算，但进入 `WorldState` 的值
+//! 必须经过本模块的辅助函数量化，因此整个代码库只有一条舍入规则。
 //!
-//! # Quantisation rule (the single rule)
+//! # 量化规则（唯一规则）
 //!
-//! 1. Reject `NaN` and `±Infinity` ([`require_finite`]).
-//! 2. Multiply by the unit scale (`scale > 0`, in the unit's smallest representable
-//!    quantity) and reject a product that is no longer finite.
-//! 3. Round with [`f64::round`], that is half away from zero, in the scaled binary
-//!    value.
-//! 4. Reject a result outside the target integer range; never clamp, never wrap.
+//! 1. 拒绝 `NaN` 与 `±Infinity`（[`require_finite`]）。
+//! 2. 乘以单位尺度（`scale > 0`，以该单位最小可表示量计），
+//!    若乘积不再是有限值则拒绝。
+//! 3. 对缩放后的*二进制*值用 [`f64::round`] 舍入，即 halfway away from zero（远离零方向）。
+//! 4. 结果超出目标整数范围则拒绝；绝不裁剪、绝不回绕。
 //!
-//! Step 3 operates on the *binary* product, not on a decimal expansion. `1.005` is not
-//! representable in binary, so `CentiCelsius::from_celsius(1.005)` yields `100`, not
-//! `101`. This is deterministic: the same `f64` input always produces the same unit
-//! value on every platform, which is what the replay guarantee needs. Do not compare a
-//! quantised value against a differently-computed decimal expectation.
+//! 第 3 步作用于*二进制*乘积，而不是十进制展开。`1.005` 无法用二进制精确表示，
+//! 因此 `CentiCelsius::from_celsius(1.005)` 得到 `100` 而非 `101`。
+//! 这是确定性的：相同的 `f64` 输入在每个平台总是产生相同的单位值，
+//! 这正是重放保证所需要的。不要把量化值与用其它方式算出的十进制期望值比较。
 //!
-//! # Negatives and overflow
+//! # 负数与溢出
 //!
-//! Units are signed where the physical quantity is signed and are documented per type.
-//! All arithmetic is checked: overflow returns `None` and never wraps. Range policies
-//! (a ledger must not go negative, a mass must not be negative) belong to the owning
-//! domain system, not to the unit type, which would otherwise have to know about every
-//! aggregate that uses it.
+//! 物理量可为负时单位即有符号，各类型会逐一说明。
+//! 所有算术都是检查式的：溢出返回 `None`，绝不回绕。范围策略
+//! （账目不得为负、质量不得为负）属于拥有该量的领域系统，而不是单位类型本身——
+//! 否则单位类型就必须了解每一个使用它的聚合体。
 
 use crate::DomainError;
 
-/// Reject a value that is `NaN` or infinite.
+/// 拒绝 `NaN` 或无穷大的值。
 ///
 /// # Errors
 ///
-/// Returns [`DomainError::NonFiniteFloat`] for `NaN` and both infinities.
+/// 对 `NaN` 和正负无穷返回 [`DomainError::NonFiniteFloat`]。
 pub fn require_finite(value: f64) -> Result<f64, DomainError> {
     if value.is_finite() {
         Ok(value)
@@ -43,10 +39,9 @@ pub fn require_finite(value: f64) -> Result<f64, DomainError> {
     }
 }
 
-/// `i64::MIN` as `f64` (`-2^63`, exactly representable).
+/// `i64::MIN` 作为 `f64`（`-2^63`，可精确表示）。
 const I64_MIN_F64: f64 = -9_223_372_036_854_775_808.0;
-/// `2^63` as `f64`: the exclusive upper bound of `i64`, because `i64::MAX` is not exactly
-/// representable as an `f64`.
+/// 以 `f64` 表示的 `2^63`：`i64` 的排他上界，因为 `i64::MAX` 无法用 `f64` 精确表示。
 const I64_MAX_EXCLUSIVE_F64: f64 = 9_223_372_036_854_775_808.0;
 
 fn checked_scale(scale: i64) -> Result<f64, DomainError> {
@@ -56,16 +51,16 @@ fn checked_scale(scale: i64) -> Result<f64, DomainError> {
     Ok(scale as f64)
 }
 
-/// Quantise a non-finite-safe `f64` into an `i64` fixed-point value.
+/// 把一个已排除非有限值的 `f64` 量化为 `i64` 定点值。
 ///
-/// `scale` is how many smallest units make one whole unit (for example `100` for
-/// centimetres per metre). See the module documentation for the exact rule.
+/// `scale` 是构成一个完整单位所需的最小单位数（例如每米 100 厘米时为 `100`）。
+/// 精确规则见模块文档。
 ///
 /// # Errors
 ///
-/// - [`DomainError::NonFiniteFloat`] if `value` is `NaN` or infinite;
-/// - [`DomainError::InvalidScale`] if `scale <= 0`;
-/// - [`DomainError::OutOfRange`] if the scaled value overflows `f64` or the `i64` range.
+/// - `value` 为 `NaN` 或无穷时返回 [`DomainError::NonFiniteFloat`]；
+/// - `scale <= 0` 时返回 [`DomainError::InvalidScale`]；
+/// - 缩放后的值溢出 `f64` 或超出 `i64` 范围时返回 [`DomainError::OutOfRange`]。
 pub fn quantize_scaled_i64(value: f64, scale: i64, unit: &'static str) -> Result<i64, DomainError> {
     let scale = checked_scale(scale)?;
     let value = require_finite(value)?;
@@ -83,18 +78,18 @@ pub fn quantize_scaled_i64(value: f64, scale: i64, unit: &'static str) -> Result
             unit,
         });
     }
-    // `rounded` is an integer-valued f64 inside the i64 range, so the cast is exact.
+    // `rounded` 是位于 i64 范围内的整数值 f64，因此该转换是精确的。
     Ok(rounded as i64)
 }
 
-/// Quantise a non-finite-safe `f64` into an `i32` fixed-point value.
+/// 把一个已排除非有限值的 `f64` 量化为 `i32` 定点值。
 ///
-/// Same rule as [`quantize_scaled_i64`]; `i32` bounds are inclusive because
-/// `i32::MIN` and `i32::MAX` are exactly representable as `f64`.
+/// 规则与 [`quantize_scaled_i64`] 相同；`i32` 的边界是闭区间，
+/// 因为 `i32::MIN` 与 `i32::MAX` 都能用 `f64` 精确表示。
 ///
 /// # Errors
 ///
-/// Same as [`quantize_scaled_i64`].
+/// 与 [`quantize_scaled_i64`] 相同。
 pub fn quantize_scaled_i32(value: f64, scale: i64, unit: &'static str) -> Result<i32, DomainError> {
     let scale = checked_scale(scale)?;
     let value = require_finite(value)?;
@@ -114,155 +109,153 @@ pub fn quantize_scaled_i32(value: f64, scale: i64, unit: &'static str) -> Result
             unit,
         });
     }
-    // `rounded` is an integer-valued f64 inside the i32 range, so the cast is exact.
+    // `rounded` 是位于 i32 范围内的整数值 f64，因此该转换是精确的。
     Ok(rounded as i32)
 }
 
 signed_unit! {
-    /// An amount of money in the smallest currency unit (for example cents).
+    /// 以最小货币单位（例如分）表示的金额。
     ///
-    /// Never use floating point for money. Negative amounts are representable because
-    /// debt, refunds and corrections are real; whether an account may go negative is a
-    /// domain policy.
+    /// 金额绝不使用浮点数。负数可表示，因为负债、退款与更正都是真实存在的；
+    /// 账户是否允许为负属于领域策略。
     pub struct Money(i64),
 }
 
 signed_unit! {
-    /// A mass in grams.
+    /// 以克表示的质量。
     pub struct Grams(i64),
 }
 
 signed_unit! {
-    /// A distance in metres.
+    /// 以米表示的距离。
     pub struct Meters(i64),
 }
 
 signed_unit! {
-    /// A water depth in micrometres.
+    /// 以微米表示的水深。
     ///
-    /// This is the authoritative depth unit for the hydrological core: 0.1 mm is 100 µm, so
-    /// the calibrated 58.8 mm runoff depth is exactly representable. Reports convert to
-    /// [`Millimetres`]; authoritative state never uses a float depth.
+    /// 这是水文内核的权威水深单位：0.1 mm 等于 100 µm，因此校准得到的 58.8 mm 产流深度
+    /// 可以精确表示。报告时转换为 [`Millimetres`]；权威状态绝不使用浮点深度。
     pub struct Micrometres(i64),
 }
 
 signed_unit! {
-    /// A water depth in millimetres, for reports.
+    /// 以毫米表示的水深，用于报告。
     ///
-    /// One `Millimetres` is one whole millimetre; use [`Micrometres`] when sub-millimetre
-    /// precision matters (for example 58.8 mm).
+    /// 一个 `Millimetres` 就是一整个毫米；需要亚毫米精度时（例如 58.8 mm）
+    /// 请使用 [`Micrometres`]。
     pub struct Millimetres(i64),
 }
 
 signed_unit! {
-    /// An area in square metres.
+    /// 以平方米表示的面积。
     pub struct SquareMetres(i64),
 }
 
 signed_unit! {
-    /// A volume in millilitres.
+    /// 以毫升表示的体积。
     ///
-    /// Millilitres are the authoritative water volume because `1 µm × 1 m² = 1 mL` exactly;
-    /// litres and cubic metres are report units.
+    /// 毫升是权威的水体积单位，因为 `1 µm × 1 m² = 1 mL` 恰好成立；
+    /// 升与立方米是报告单位。
     pub struct Millilitres(i64),
 }
 
 signed_unit! {
-    /// A volume in litres, for reports.
+    /// 以升表示的体积，用于报告。
     pub struct Litres(i64),
 }
 
 signed_unit! {
-    /// A volume in cubic metres, for reports and budgets.
+    /// 以立方米表示的体积，用于报告与预算。
     pub struct CubicMetres(i64),
 }
 
 signed_unit! {
-    /// A temperature in hundredths of a degree Celsius.
+    /// 以摄氏度的百分之一表示的温度。
     pub struct CentiCelsius(i32),
 }
 
 signed_unit! {
-    /// A probability or fraction in hundredths of a percent (1 basis point = 0.01%).
+    /// 以百分之百分之一表示的概率或比率（1 基点 = 0.01%）。
     pub struct BasisPoints(i32),
 }
 
 impl Money {
-    /// How many smallest currency units make one whole currency unit.
+    /// 构成一个完整货币单位所需的最小货币单位数。
     ///
-    /// One: `Money` already counts the smallest unit.
+    /// 为 1：`Money` 已经按最小单位计数。
     pub const SCALE: i64 = 1;
 
-    /// Quantise a `f64` count of smallest currency units.
+    /// 把以最小货币单位计的 `f64` 数值量化。
     ///
     /// # Errors
     ///
-    /// See [`quantize_scaled_i64`].
+    /// 见 [`quantize_scaled_i64`]。
     pub fn from_minor_units(value: f64) -> Result<Self, DomainError> {
         quantize_scaled_i64(value, Self::SCALE, "Money").map(Self)
     }
 }
 
 impl Grams {
-    /// How many grams make one gram: one, `Grams` already counts grams.
+    /// 一克等于多少克：1，`Grams` 已经按克计数。
     pub const SCALE: i64 = 1;
 
-    /// Quantise a `f64` mass in grams.
+    /// 把以克计的 `f64` 质量量化。
     ///
     /// # Errors
     ///
-    /// See [`quantize_scaled_i64`].
+    /// 见 [`quantize_scaled_i64`]。
     pub fn from_grams(value: f64) -> Result<Self, DomainError> {
         quantize_scaled_i64(value, Self::SCALE, "Grams").map(Self)
     }
 }
 
 impl Meters {
-    /// How many metres make one metre: one, `Meters` already counts whole metres.
+    /// 一米等于多少米：1，`Meters` 已经按整米计数。
     ///
-    /// Metre resolution is deliberate: sub-metre positions are projection detail, not
-    /// authoritative state, and a coarser unit keeps replay hashes stable.
+    /// 采用米分辨率是刻意的：亚米位置属于投影细节而非权威状态，
+    /// 较粗的单位能保持重放哈希稳定。
     pub const SCALE: i64 = 1;
 
-    /// Quantise a `f64` distance in metres to whole metres.
+    /// 把以米计的 `f64` 距离量化为整米。
     ///
     /// # Errors
     ///
-    /// See [`quantize_scaled_i64`].
+    /// 见 [`quantize_scaled_i64`]。
     pub fn from_meters(value: f64) -> Result<Self, DomainError> {
         quantize_scaled_i64(value, Self::SCALE, "Meters").map(Self)
     }
 }
 
 impl Micrometres {
-    /// How many micrometres make one millimetre.
+    /// 一毫米等于多少微米。
     pub const PER_MILLIMETRE: i64 = 1_000;
 
-    /// How many micrometres make one metre.
+    /// 一米等于多少微米。
     pub const PER_METRE: i64 = 1_000_000;
 
-    /// Quantise a `f64` depth in millimetres to whole micrometres.
+    /// 把以毫米计的 `f64` 深度量化为整微米。
     ///
     /// # Errors
     ///
-    /// See [`quantize_scaled_i64`]. `58.8` mm becomes `58_800` µm.
+    /// 见 [`quantize_scaled_i64`]。`58.8` mm 变为 `58_800` µm。
     pub fn from_millimetres(value: f64) -> Result<Self, DomainError> {
         quantize_scaled_i64(value, Self::PER_MILLIMETRE, "Micrometres").map(Self)
     }
 
-    /// Quantise a `f64` depth in micrometres.
+    /// 把以微米计的 `f64` 深度量化。
     ///
     /// # Errors
     ///
-    /// See [`quantize_scaled_i64`].
+    /// 见 [`quantize_scaled_i64`]。
     pub fn from_micrometres(value: f64) -> Result<Self, DomainError> {
         quantize_scaled_i64(value, 1, "Micrometres").map(Self)
     }
 
-    /// Convert to a whole-millimetre report value, rounding half away from zero.
+    /// 转换为整毫米的报告值，按远离零方向四舍五入。
     ///
-    /// Returns `None` only when the result would overflow `i64`; the input range makes
-    /// that practically unreachable, but the checked path keeps the rule uniform.
+    /// 仅当结果会溢出 `i64` 时返回 `None`；输入范围使这几乎不可能发生，
+    /// 但检查路径保持了规则的一致。
     #[must_use]
     pub const fn to_millimetres_rounded(self) -> Option<Millimetres> {
         let quotient = self.0 / Self::PER_MILLIMETRE;
@@ -281,58 +274,58 @@ impl Micrometres {
 }
 
 impl Millimetres {
-    /// Quantise a `f64` depth in millimetres to whole millimetres.
+    /// 把以毫米计的 `f64` 深度量化为整毫米。
     ///
     /// # Errors
     ///
-    /// See [`quantize_scaled_i64`].
+    /// 见 [`quantize_scaled_i64`]。
     pub fn from_millimetres(value: f64) -> Result<Self, DomainError> {
         quantize_scaled_i64(value, 1, "Millimetres").map(Self)
     }
 }
 
 impl SquareMetres {
-    /// How many square metres make one hectare.
+    /// 一公顷等于多少平方米。
     pub const PER_HECTARE: i64 = 10_000;
 
-    /// Quantise a `f64` area in square metres to whole square metres.
+    /// 把以平方米计的 `f64` 面积量化为整平方米。
     ///
     /// # Errors
     ///
-    /// See [`quantize_scaled_i64`].
+    /// 见 [`quantize_scaled_i64`]。
     pub fn from_square_metres(value: f64) -> Result<Self, DomainError> {
         quantize_scaled_i64(value, 1, "SquareMetres").map(Self)
     }
 
-    /// Quantise a `f64` area in hectares to whole square metres.
+    /// 把以公顷计的 `f64` 面积量化为整平方米。
     ///
     /// # Errors
     ///
-    /// See [`quantize_scaled_i64`].
+    /// 见 [`quantize_scaled_i64`]。
     pub fn from_hectares(value: f64) -> Result<Self, DomainError> {
         quantize_scaled_i64(value, Self::PER_HECTARE, "SquareMetres").map(Self)
     }
 }
 
 impl Millilitres {
-    /// How many millilitres make one litre.
+    /// 一升等于多少毫升。
     pub const PER_LITRE: i64 = 1_000;
 
-    /// How many millilitres make one cubic metre.
+    /// 一立方米等于多少毫升。
     pub const PER_CUBIC_METRE: i64 = 1_000_000;
 
-    /// Quantise a `f64` volume in millilitres.
+    /// 把以毫升计的 `f64` 体积量化。
     ///
     /// # Errors
     ///
-    /// See [`quantize_scaled_i64`].
+    /// 见 [`quantize_scaled_i64`]。
     pub fn from_millilitres(value: f64) -> Result<Self, DomainError> {
         quantize_scaled_i64(value, 1, "Millilitres").map(Self)
     }
 
-    /// The exact volume of a depth over an area: `1 µm × 1 m² = 1 mL`.
+    /// 某深度覆盖某面积的精确体积：`1 µm × 1 m² = 1 mL`。
     ///
-    /// Returns `None` for a negative depth or area, or when the product overflows `i64`.
+    /// 深度或面积为负，或乘积溢出 `i64` 时返回 `None`。
     #[must_use]
     pub fn from_depth_and_area(depth: Micrometres, area: SquareMetres) -> Option<Self> {
         if depth.get() < 0 || area.get() < 0 {
@@ -343,7 +336,7 @@ impl Millilitres {
         Some(Self(millilitres))
     }
 
-    /// Convert to whole litres, rounding half away from zero.
+    /// 转换为整升，按远离零方向四舍五入。
     #[must_use]
     pub const fn to_litres_rounded(self) -> Option<Litres> {
         match round_ratio(self.0, Self::PER_LITRE) {
@@ -352,7 +345,7 @@ impl Millilitres {
         }
     }
 
-    /// Convert to whole cubic metres, rounding half away from zero.
+    /// 转换为整立方米，按远离零方向四舍五入。
     #[must_use]
     pub const fn to_cubic_metres_rounded(self) -> Option<CubicMetres> {
         match round_ratio(self.0, Self::PER_CUBIC_METRE) {
@@ -363,19 +356,19 @@ impl Millilitres {
 }
 
 impl Litres {
-    /// How many litres make one cubic metre.
+    /// 一立方米等于多少升。
     pub const PER_CUBIC_METRE: i64 = 1_000;
 
-    /// Quantise a `f64` volume in litres.
+    /// 把以升计的 `f64` 体积量化。
     ///
     /// # Errors
     ///
-    /// See [`quantize_scaled_i64`].
+    /// 见 [`quantize_scaled_i64`]。
     pub fn from_litres(value: f64) -> Result<Self, DomainError> {
         quantize_scaled_i64(value, 1, "Litres").map(Self)
     }
 
-    /// Convert to whole cubic metres, rounding half away from zero.
+    /// 转换为整立方米，按远离零方向四舍五入。
     #[must_use]
     pub const fn to_cubic_metres_rounded(self) -> Option<CubicMetres> {
         match round_ratio(self.0, Self::PER_CUBIC_METRE) {
@@ -386,18 +379,17 @@ impl Litres {
 }
 
 impl CubicMetres {
-    /// Quantise a `f64` volume in cubic metres.
+    /// 把以立方米计的 `f64` 体积量化。
     ///
     /// # Errors
     ///
-    /// See [`quantize_scaled_i64`].
+    /// 见 [`quantize_scaled_i64`]。
     pub fn from_cubic_metres(value: f64) -> Result<Self, DomainError> {
         quantize_scaled_i64(value, 1, "CubicMetres").map(Self)
     }
 }
 
-/// Divide an integer by a positive scale, rounding half away from zero, without relying
-/// on `f64`.
+/// 用一个正尺度去除整数，按远离零方向四舍五入，不依赖 `f64`。
 const fn round_ratio(value: i64, scale: i64) -> Option<i64> {
     if scale <= 0 {
         return None;
@@ -417,40 +409,39 @@ const fn round_ratio(value: i64, scale: i64) -> Option<i64> {
 }
 
 impl CentiCelsius {
-    /// How many hundredths of a degree make one degree.
+    /// 一度等于多少百分之一度。
     pub const SCALE: i64 = 100;
 
-    /// Absolute zero in hundredths of a degree Celsius (`-273.15 °C`).
+    /// 以摄氏度的百分之一表示的绝对零度（`-273.15 °C`）。
     ///
-    /// Provided as a constant only: values below it are physically meaningless, but
-    /// rejecting them is a domain check performed by the owning system. The unit type
-    /// deliberately does not encode that policy, because imported or generated data is
-    /// validated at the boundary where the rejection can be reported with context.
+    /// 只作为常量提供：低于它的值没有物理意义，但拒绝这些值是由所属系统执行的领域检查。
+    /// 单位类型刻意不编码该策略，因为导入或生成的数据会在边界处校验，
+    /// 在那里拒绝时能附带上下文报告。
     pub const ABSOLUTE_ZERO: Self = Self(-27_315);
 
-    /// Quantise a `f64` temperature in degrees Celsius.
+    /// 把以摄氏度计的 `f64` 温度量化。
     ///
     /// # Errors
     ///
-    /// See [`quantize_scaled_i32`].
+    /// 见 [`quantize_scaled_i32`]。
     pub fn from_celsius(value: f64) -> Result<Self, DomainError> {
         quantize_scaled_i32(value, Self::SCALE, "CentiCelsius").map(Self)
     }
 }
 
 impl BasisPoints {
-    /// How many basis points make one whole unit (100%).
+    /// 一个完整单位（100%）等于多少基点。
     pub const SCALE: i64 = 10_000;
 
-    /// One hundred percent.
+    /// 百分之百。
     pub const HUNDRED_PERCENT: Self = Self(10_000);
 
-    /// Quantise a `f64` ratio in `0.0..=1.0` into basis points (`0.5` -> `5000`).
+    /// 把 `0.0..=1.0` 范围内的 `f64` 比率量化为基点（`0.5` -> `5000`）。
     ///
     /// # Errors
     ///
-    /// See [`quantize_scaled_i32`]. A ratio outside `0.0..=1.0` is *not* rejected here:
-    /// leverage and over-subscription are real, and the owning domain decides the range.
+    /// 见 [`quantize_scaled_i32`]。超出 `0.0..=1.0` 的比率在*此*不拒绝：
+    /// 杠杆与超额认购是真实存在的，范围由所属领域决定。
     pub fn from_ratio(value: f64) -> Result<Self, DomainError> {
         quantize_scaled_i32(value, Self::SCALE, "BasisPoints").map(Self)
     }
@@ -574,8 +565,8 @@ mod tests {
 
     #[test]
     fn quantisation_documents_binary_representation_effects() {
-        // 1.005 is stored as slightly less than 1.005, so the scaled product rounds down.
-        // The rule is applied to the binary value on purpose; this test pins the outcome.
+        // 1.005 存储为略小于 1.005 的值，因此缩放后的乘积向下舍入。
+        // 该规则刻意作用于二进制值；本测试固定了这一结果。
         assert_eq!(
             CentiCelsius::from_celsius(1.005),
             Ok(CentiCelsius::new(100))
@@ -609,7 +600,7 @@ mod tests {
             Err(DomainError::OutOfRange { .. })
         ));
 
-        // i32 bounds are exactly representable, so both ends are inclusive.
+        // i32 的边界可以精确表示，因此两端都是闭区间。
         assert_eq!(
             quantize_scaled_i32(f64::from(i32::MAX), 1, "CentiCelsius"),
             Ok(i32::MAX)

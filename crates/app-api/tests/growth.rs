@@ -1,10 +1,10 @@
 //! Contract tests for the growth journal export (JOB-0063).
 //!
-//! The consumer of these files is a different language, in a different process, with its own
+//! 这些文件的消费者是另一种语言、位于另一个进程，有它自己的
 //! validator (`services/training/worldcreation_training/growth.py`). So the assertions here are
 //! about the *file*: the number of lines, the bytes of a line, what a second export produces,
-//! and what happens to a world that has nothing to say. A unit test on `journal_line` proves the
-//! function; only these prove the archive.
+//! 以及一个无话可说的世界会怎样。对 `journal_line` 的单元测试证明的是
+//! 函数；只有这些测试才证明归档。
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -36,7 +36,7 @@ fn location_id(counter: u128) -> EntityId {
     EntityId::from_parts(EntityKind::Location, counter).expect("valid location identifier")
 }
 
-/// A world with two named inhabitants at one location.
+/// 一个世界，同一地点有两名有名字的居民。
 fn world_state() -> WorldState {
     let mut state = WorldState::default();
     state.meta.world_id = world_id();
@@ -74,7 +74,7 @@ fn world_state() -> WorldState {
     state
 }
 
-/// A temporary data directory that deletes itself.
+/// 一个会自我删除的临时数据目录。
 struct TempDataDir {
     path: PathBuf,
 }
@@ -103,7 +103,7 @@ impl Drop for TempDataDir {
     }
 }
 
-/// One seeded world on disk.
+/// 磁盘上一个已播种的世界。
 struct Fixture {
     dir: TempDataDir,
 }
@@ -112,7 +112,7 @@ impl Fixture {
     fn new(label: &str) -> Self {
         let dir = TempDataDir::new(label);
 
-        // Seed through the product's own save path so the snapshot a reader decodes is a real one.
+        // 通过产品自身的保存路径播种，使读取方解码的快照是真实的一份。
         let paths = WorldPaths::under_data_dir(dir.path(), &world_id().to_hex());
         let sink = SqliteSaveSink::open(&paths.index(), &paths.snapshots())
             .expect("open a fresh save index");
@@ -131,7 +131,7 @@ impl Fixture {
         WorldPaths::under_data_dir(self.path(), &world_id().to_hex())
     }
 
-    /// Appends `rows` to the world's side channel, creating it.
+    /// 把 `rows` 追加到世界的旁路通道，必要时创建它。
     fn narrate(&self, rows: &[(u64, EntityId, &str)]) {
         let mut store = NarrativeStore::open(&self.paths().narratives())
             .expect("open the narrative side channel");
@@ -205,8 +205,8 @@ fn the_journal_holds_one_line_per_being_row_and_skips_the_rest() {
     fixture.narrate(&[
         (0, being_id(1), PROSE),
         (1, being_id(2), OTHER_PROSE),
-        // A location can carry prose; `being_id` must encode the being kind code, so this row
-        // has no honest record and is counted instead of written.
+        // 地点可以携带散文；`being_id` 必须编码 being 种类码，因此这一行
+        // 没有诚实的记录，只被计数而不写入。
         (2, location_id(1), "The mill stood empty for a season."),
     ]);
 
@@ -249,8 +249,8 @@ fn a_line_has_the_shape_the_training_side_validates() {
     assert_eq!(record["tick"], TICK);
     assert_eq!(record["sequence"], 0);
 
-    // `being_id` is 32 lowercase hex whose top byte is the kind code: the consumer re-derives the
-    // raw id and refuses anything whose kind code is not `4`.
+    // `being_id` 是 32 位小写十六进制，最高字节是种类码：消费者会重新推导出
+    // 原始 id，并拒绝任何种类码不是 `4` 的项。
     let expected = format!("{:032x}", being_id(2).raw());
     assert_eq!(record["being_id"], expected);
     assert!(expected.starts_with("04"), "kind code 4 is the top byte");
@@ -294,8 +294,8 @@ fn the_prose_reaches_the_trainer_verbatim_under_a_deterministic_prompt() {
         "the consumer needs the name it may have to redact"
     );
 
-    // Field order is the wire order: read the raw line, not the parsed value, because a parsed
-    // `serde_json::Value` is a sorted map and would happily hide a reordered payload.
+    // 字段顺序就是线上顺序：读原始行，而不是解析后的值，因为解析后的
+    // `serde_json::Value` 是排序映射，会轻易把重排过的 payload 藏起来。
     let line = fixture.journal();
     let line = line.lines().next().expect("one line");
     let mut cursor = 0;
@@ -420,9 +420,9 @@ fn the_export_writes_only_under_the_growth_directory() {
     let fixture = Fixture::new("untouched");
     fixture.narrate(&[(0, being_id(1), PROSE)]);
 
-    // The save a session would decode, the snapshots beside it, and the prose itself are the
-    // world's own files. An export is a projection of stored prose, so the only thing it may
-    // touch is the directory it owns.
+    // 会话会解码的存档、它旁边的快照，以及散文本身，都是
+    // 世界自己的文件。导出是对已存散文的投影，因此它唯一可以触碰的
+    // 是它自己的目录。
     let paths = fixture.paths();
     let index_before = std::fs::read(paths.index()).expect("the save index exists");
     let snapshots_before = directory_bytes(&paths.snapshots());
@@ -451,8 +451,8 @@ fn the_export_writes_only_under_the_growth_directory() {
     );
 }
 
-/// Every file's bytes under `dir`, keyed by file name: a rewrite of the same content counts as
-/// unchanged, and a new or removed file does not.
+/// `dir` 下每个文件的字节，以文件名为键：重写相同内容算作
+/// 未变，而新增或删除的文件则不算。
 fn directory_bytes(dir: &Path) -> std::collections::BTreeMap<String, Vec<u8>> {
     let mut out = std::collections::BTreeMap::new();
     for entry in std::fs::read_dir(dir).expect("the directory exists") {
@@ -473,8 +473,8 @@ fn directory_bytes(dir: &Path) -> std::collections::BTreeMap<String, Vec<u8>> {
 #[test]
 fn the_journal_is_ordered_by_tick_then_sequence() {
     let fixture = Fixture::new("order");
-    // Stored rows answer in the order the store gives them; the journal must not inherit that
-    // accident. Two exports of one world have to diff cleanly, so the file is sorted by
+    // 存储的行按 store 给出的顺序应答；journal 不得继承这个
+    // 偶然性。同一世界的两次导出必须能干净地 diff，因此文件按某个
     // `(tick, sequence)` — the same key the training side sorts by when it re-derives the file.
     fixture.narrate_at(&[
         (60, 0, being_id(1), "the late one"),

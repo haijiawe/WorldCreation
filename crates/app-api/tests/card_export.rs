@@ -1,18 +1,18 @@
-//! Integration coverage for the CAP-079 character and world cards.
+//! CAP-079 角色卡与世界卡的集成覆盖。
 //!
-//! The unit tests inside `app_api::export::cards` drive the artifact through private
+//! `app_api::export::cards` 内部的单元测试通过私有
 //! seams. These tests use only the *public* surface a host has: seed a real world
-//! through the real save sink, call the card operations, and assert about bytes on
-//! disk. Every mutation here is a real file edit — a card that is refused has to be
-//! refused because of bytes that are actually on the filesystem, not because of a
-//! mocked layer that agrees with the test.
+//! 经由真实 save sink，调用卡片操作，并对磁盘上的字节做断言。
+//! 这里的每一次变更都是真实的文件编辑——一张被拒绝的卡片，必须是
+//! 因为文件系统上确实存在的字节而被拒绝，而不是因为一个
+//! 与测试意见一致的模拟层。
 //!
-//! Two properties are worth stating up front because several tests lean on them:
+//! 有两个特性值得一开始就说明，因为好几个测试都依赖它们：
 //!
 //! * a character card is *world independent*: the document is a pure function of the
-//!   draft, and only the manifest names the world the card was created in;
+//!   草稿，而只有清单才指明卡片是在哪个世界中创建的；
 //! * a card carries no clock. Nothing in an artifact is derived from `SystemTime`,
-//!   so two exports of the same input are byte identical.
+//!   所以同一输入的两次导出逐字节相同。
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -35,14 +35,14 @@ use world_domain::{EntityId, EntityKind, Revision, Tick, WorldId, units::BasisPo
 use world_sim::{Being, WorldSession, WorldState};
 use world_store::{SqliteSaveSink, WorldPaths};
 
-/// The two worlds every cross-world test moves a card between.
+/// 每个跨世界测试在其间搬动卡片的两个世界。
 const WORLD_A: u8 = 0x5a;
 const WORLD_B: u8 = 0x3c;
 
-/// A world that is never seeded, used by the "world not found" refusal.
+/// 一个从未被播种的世界，用于“世界未找到”那种拒绝。
 const WORLD_ABSENT: u8 = 0xb7;
 
-/// The exact key set of a card manifest, in sorted order.
+/// 卡片清单的确切键集合，已排序。
 const MANIFEST_KEYS: [&str; 7] = [
     "card_id",
     "content_hash",
@@ -53,7 +53,7 @@ const MANIFEST_KEYS: [&str; 7] = [
     "world_id",
 ];
 
-/// A unique scratch directory that deletes itself.
+/// 一个会自我删除的唯一临时目录。
 struct Scratch {
     root: PathBuf,
 }
@@ -90,7 +90,7 @@ fn being_id() -> EntityId {
     EntityId::from_parts(EntityKind::Being, 7).expect("a being id")
 }
 
-/// A being id that is well formed but absent from every seeded world.
+/// 一个格式良好但在任何已播种世界中都不存在的 being id。
 fn absent_being_id() -> EntityId {
     EntityId::from_parts(EntityKind::Being, 9).expect("an absent being id")
 }
@@ -106,8 +106,8 @@ fn a_being(id: EntityId) -> Being {
     }
 }
 
-/// Creates a world the way the studio does: a fresh world directory with exactly one
-/// committed save, containing one living being.
+/// 像 studio 那样创建一个世界：一个全新的世界目录，里面恰好有一份
+/// 已提交存档，包含一个活着的 being。
 fn seed_world(data_dir: &Path, byte: u8, tick: u64) -> WorldId {
     let world_id = world(byte);
     let paths = WorldPaths::under_data_dir(data_dir, &world_id.to_hex());
@@ -128,8 +128,8 @@ fn seed_world(data_dir: &Path, byte: u8, tick: u64) -> WorldId {
     world_id
 }
 
-/// The draft most tests create a card from. Fixed field by field, because every
-/// byte of these values lands in the card id.
+/// 大多数测试据以创建卡片的草稿。逐字段固定，因为这些值的每一个
+/// 字节都会落进卡片 id。
 fn draft(name: &str) -> CharacterCardDraft {
     CharacterCardDraft {
         name: name.to_owned(),
@@ -164,7 +164,7 @@ fn read_text(path: &Path) -> String {
         .unwrap_or_else(|error| panic!("utf-8 {}: {error}", path.display()))
 }
 
-/// The sorted file names directly inside `directory`.
+/// `directory` 内直接包含的文件名，已排序。
 fn file_names(directory: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(directory)
         .unwrap_or_else(|error| panic!("list {}: {error}", directory.display()))
@@ -190,7 +190,7 @@ fn manifest_of(directory: &Path) -> serde_json::Value {
         .unwrap_or_else(|error| panic!("parse {}: {error}", path.display()))
 }
 
-/// The sorted keys of a manifest, which is the whole point of the "exactly seven
+/// 清单的已排序键，这正是“恰好七个”那句话的要点。
 /// keys" assertion: a field that appears later (a time, a tick) changes this list.
 fn manifest_keys(directory: &Path) -> Vec<String> {
     let manifest = manifest_of(directory);
@@ -204,8 +204,8 @@ fn manifest_keys(directory: &Path) -> Vec<String> {
     keys
 }
 
-/// Whether `text` contains a `YYYY-MM-DD` shaped run, without pulling in a regex
-/// engine for one shape.
+/// `text` 是否包含一段 `YYYY-MM-DD` 形状的字符，而不为一个形状引入正则
+/// 引擎。
 fn contains_a_date(text: &str) -> bool {
     let bytes = text.as_bytes();
     bytes.windows(10).any(|window| {
@@ -217,8 +217,8 @@ fn contains_a_date(text: &str) -> bool {
     })
 }
 
-/// Copies the two files of a card artifact, so a test can damage a copy and leave
-/// the canonical card intact.
+/// 复制卡片产物的两个文件，好让测试能损坏一份副本而让
+/// 规范的卡片保持完整。
 fn copy_artifact(from: &Path, to: &Path) {
     fs::create_dir_all(to).expect("create destination directory");
     for name in file_names(from) {
@@ -238,8 +238,8 @@ fn rewrite_manifest(directory: &Path, mutate: impl FnOnce(&mut serde_json::Value
     fs::write(&path, text).unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
 }
 
-/// Changes exactly one byte of a card document while keeping the json valid and the
-/// file length unchanged: the first byte of the `description` value.
+/// 只改动卡片文档的一个字节，同时保持 json 合法、文件长度不变：
+/// 即 `description` 值的第一个字节。
 fn tamper_payload_byte(path: &Path) {
     let mut bytes = read(path);
     let needle = b"\"description\": \"";
@@ -258,8 +258,8 @@ fn flip_first_hex_digit(hash: &str) -> String {
     String::from_utf8(bytes).expect("a hex digest is ascii")
 }
 
-/// The stable reason a refusal carries, after checking the envelope is the one every
-/// `app_api` refusal uses.
+/// 拒绝所携带的稳定原因，前提是信封是每个
+/// `app_api` 拒绝都会用的那一个。
 fn assert_refusal(error: &app_api::ApiError, expected: &str) {
     assert_eq!(
         error.code.as_str(),
@@ -277,7 +277,7 @@ fn assert_refusal(error: &app_api::ApiError, expected: &str) {
     assert_eq!(reason, Some(expected), "unexpected refusal: {error:?}");
 }
 
-/// Asserts a directory holds exactly the two files of a card artifact.
+/// 断言一个目录恰好持有卡片产物的两个文件。
 fn assert_two_files(directory: &Path, payload: &str) {
     assert!(directory.is_dir(), "{} is a directory", directory.display());
     let mut expected = vec!["manifest.json".to_owned(), payload.to_owned()];
@@ -311,7 +311,7 @@ fn creating_a_character_card_writes_exactly_two_files_and_a_timestamp_free_manif
     assert_eq!(Path::new(&report.directory), directory.as_path());
     assert_two_files(&directory, CARD_FILE);
 
-    // The manifest names exactly seven things, and a clock is not one of them.
+    // 清单恰好指名七样东西，而时钟不是其中之一。
     assert_eq!(
         manifest_keys(&directory),
         MANIFEST_KEYS.map(str::to_owned).to_vec()
@@ -354,7 +354,7 @@ fn creating_a_character_card_writes_exactly_two_files_and_a_timestamp_free_manif
         "the manifest carries no date: {manifest_text}"
     );
 
-    // The document is the counterpart of the manifest and carries no clock either.
+    // 文档是清单的对应物，同样不携带时钟。
     let card_text = read_text(&directory.join(CARD_FILE));
     assert!(
         !contains_a_date(&card_text),
@@ -398,7 +398,7 @@ fn the_same_draft_in_two_worlds_yields_the_same_document_and_one_card_id() {
         "the document never names its world: {document}"
     );
 
-    // The manifests differ, and the world id is the only field that explains it.
+    // 两个清单不同，而世界 id 是唯一能解释这一点的字段。
     let manifest_a = manifest_of(&dir_a);
     let manifest_b = manifest_of(&dir_b);
     assert_ne!(
@@ -493,7 +493,7 @@ fn reading_a_stored_card_returns_its_document_and_its_binding() {
         character_card_dir(data_dir, &world_hex, &created.card_id).as_path()
     );
 
-    // The document returned is the document stored: no reserialization drift.
+    // 返回的文档就是存储的文档：没有重新序列化的漂移。
     let stored = CharacterCard::from_bytes(
         &read(&character_card_dir(data_dir, &world_hex, &created.card_id).join(CARD_FILE)),
         "c-read-parse",
@@ -535,7 +535,7 @@ fn exporting_a_card_to_a_chosen_directory_copies_the_canonical_bytes() {
         );
     }
 
-    // Exporting onto itself again is a re-verification, not a second write.
+    // 再次导出到它自身是一次复核，而不是第二次写入。
     let again = export_character_card(
         data_dir,
         &world_hex,
@@ -592,7 +592,7 @@ fn importing_a_card_from_another_world_copies_it_and_warns_about_the_origin() {
         "the manifest still names the world the card was created in"
     );
 
-    // Re-importing the same card is idempotent, and keeps announcing the origin.
+    // 重新导入同一张卡片是幂等的，并且会持续声明来源。
     let again = import_character_card(data_dir, &hex_b, &source, "c-import-again")
         .expect("the second import finds the card");
     assert!(!again.created);
@@ -617,7 +617,7 @@ fn a_hand_edited_card_document_is_refused_by_its_file_digest() {
         .expect("the card is created before it is damaged");
     let source = character_card_dir(data_dir, &hex_a, &created.card_id);
 
-    // A hand-edited copy: the document changes, the manifest does not.
+    // 一份手工编辑过的副本：文档变了，清单没变。
     let tampered = scratch.path().join("hand-edited-card");
     copy_artifact(&source, &tampered);
     let manifest_before = read(&tampered.join("manifest.json"));
@@ -690,8 +690,8 @@ fn a_manifest_from_a_newer_schema_is_refused_before_the_file_digests_are_read() 
     let source = character_card_dir(data_dir, &hex_a, &created.card_id);
 
     // Both faults at once: a version this build cannot read *and* a damaged payload.
-    // The refusal has to name the version, which only happens if the version check
-    // runs before the file digests are compared.
+    // 拒绝必须指名版本，而这只有在版本检查
+    // 先于文件摘要比较运行时才会发生。
     let tampered = scratch.path().join("newer-schema");
     copy_artifact(&source, &tampered);
     rewrite_manifest(&tampered, |manifest| {
@@ -730,8 +730,8 @@ fn the_world_card_is_byte_stable_and_cannot_be_imported_into_another_world() {
     let payload = read(&directory.join(WORLD_CARD_FILE));
     let manifest = read(&directory.join("manifest.json"));
 
-    // Exporting the same world again is byte identical: the card is a function of
-    // the world's identity, not of a clock.
+    // 再次导出同一个世界逐字节相同：卡片是
+    // 世界身份的函数，而不是时钟的函数。
     let second = export_world_card(data_dir, &hex_a, None, "c-world-2")
         .expect("the second export finds the world card");
     assert!(!second.created, "the world card already existed");
@@ -783,7 +783,7 @@ fn the_world_card_is_byte_stable_and_cannot_be_imported_into_another_world() {
         "the world card carries no tick: {card_text}"
     );
 
-    // A world card is bound to its world: importing it elsewhere is refused.
+    // 世界卡绑定于它的世界：把它导入别处会被拒绝。
     let error = import_world_card(data_dir, &hex_b, &directory, "c-world-import")
         .expect_err("a world card cannot migrate to another world");
     assert_refusal(&error, REASON_CARD_WORLD_MISMATCH);
@@ -792,7 +792,7 @@ fn the_world_card_is_byte_stable_and_cannot_be_imported_into_another_world() {
         "a refused world-card import writes nothing"
     );
 
-    // Importing it into the world it describes is a re-verification.
+    // 把它导入它所描述的那个世界则是一次复核。
     let home = import_world_card(data_dir, &hex_a, &directory, "c-world-home")
         .expect("a world card imports into its own world");
     assert!(!home.created);
@@ -806,26 +806,26 @@ fn the_card_refusals_are_stable_reason_codes() {
     let world_a = seed_world(data_dir, WORLD_A, 12);
     let world_hex = world_a.to_hex();
 
-    // A world that was never seeded.
+    // 一个从未被播种的世界。
     let absent_world = world(WORLD_ABSENT).to_hex();
     let error = create_character_card(data_dir, &absent_world, &draft("Nobody"), "c-no-world")
         .expect_err("a card cannot be created in a world that is not there");
     assert_refusal(&error, REASON_WORLD_NOT_FOUND);
 
-    // A draft naming a being the world does not hold: refused, not silently unbound.
+    // 一份指名世界所不持有的 being 的草稿：被拒绝，而不是被悄悄解除绑定。
     let mut unbound = draft("Ghost");
     unbound.being_id = Some(absent_being_id().to_base32());
     let error = create_character_card(data_dir, &world_hex, &unbound, "c-no-being")
         .expect_err("a draft naming an absent being is refused");
     assert_refusal(&error, REASON_BEING_NOT_FOUND);
 
-    // A well-formed card id that names nothing.
+    // 一个格式良好但什么也不指名的卡片 id。
     let absent_card = "A".repeat(CARD_ID_LEN);
     let error = get_character_card(data_dir, &world_hex, &absent_card, "c-no-card")
         .expect_err("an absent card id is refused");
     assert_refusal(&error, REASON_CARD_NOT_FOUND);
 
-    // Every refusal happened before any card tree was written.
+    // 每一次拒绝都发生在任何卡片树被写入之前。
     assert!(
         !cards_dir(data_dir, &world_hex).exists(),
         "refused calls leave no card tree behind"
@@ -834,8 +834,8 @@ fn the_card_refusals_are_stable_reason_codes() {
 
 #[test]
 fn a_card_does_not_move_the_world_schema_version() {
-    // The card contract has its own two versions, and neither of them is the world
-    // snapshot schema: creating cards must not migrate the save.
+    // 卡片契约有它自己的两个版本，而且两者都不是世界
+    // 快照 schema：创建卡片绝不能迁移存档。
     assert_eq!(
         app_api::SCHEMA_VERSION,
         1,
@@ -843,8 +843,8 @@ fn a_card_does_not_move_the_world_schema_version() {
     );
     assert_eq!(CARD_SCHEMA_VERSION, 1);
     assert_eq!(CARD_MANIFEST_SCHEMA_VERSION, 1);
-    // Whatever the world schema is, cards must not move it: the assertion is
-    // that this record is one the store supports, not that it is any particular
+    // 无论世界 schema 是什么，卡片都不能移动它：断言是
+    // 这条记录是 store 支持的一种，而不是它是某个特定的
     // number.
     assert_eq!(
         world_store::SUPPORTED_SCHEMA_VERSIONS,
@@ -866,7 +866,7 @@ fn a_card_does_not_move_the_world_schema_version() {
     export_world_card(data_dir, &world_hex, None, "c-schema-world")
         .expect("the world card is exported");
 
-    // The cards live beside the save, never inside it.
+    // 卡片住在存档旁边，从不在存档里面。
     assert_eq!(
         file_names(&paths.snapshots()),
         snapshots_before,
@@ -883,7 +883,7 @@ fn a_card_does_not_move_the_world_schema_version() {
         CARD_MANIFEST_SCHEMA_VERSION
     );
 
-    // And the save still opens with the one schema this build can read.
+    // 而存档仍能用这个构建唯一能读的那一个 schema 打开。
     let _sink = SqliteSaveSink::open(&paths.index(), &paths.snapshots())
         .expect("the world still opens after a card was created");
 }

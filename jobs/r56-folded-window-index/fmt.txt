@@ -1,0 +1,22 @@
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\retention.rs:463:
+ #[cfg(test)]
+ mod archive_tests {
+     use super::*;
+[31m-    use world_domain::{EntityId, EntityKind, EventActor, EventId, KindId, Payload, SystemId, Tick};
+[0m[32m+    use world_domain::{
+[0m[32m+        EntityId, EntityKind, EventActor, EventId, KindId, Payload, SystemId, Tick,
+[0m[32m+    };
+[0m 
+     /// 把一条事实追加进日志，仿佛某个系统写过它一样，并推进 sequence。
+     fn plant(state: &mut WorldState, kind: &str) {
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\state.rs:1217:
+     /// 跳过 `tick < since` 的前缀。返回的迭代器只遍历窗口内的事件；如果以后允许把
+     /// 旧 tick 的事件回填到任一数组，这个前提就被破坏，必须改回全量过滤。
+     pub fn folded_events_since(&self, since: Tick) -> impl Iterator<Item = &EventEnvelope> {
+[31m-        let archived_start = self
+[0m[31m-            .history
+[0m[31m-            .partition_point(|event| event.tick() < since);
+[0m[32m+        let archived_start = self.history.partition_point(|event| event.tick() < since);
+[0m         let live_start = self.events.partition_point(|event| event.tick() < since);
+         self.history[archived_start..]
+             .iter()

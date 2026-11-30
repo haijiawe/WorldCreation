@@ -1,15 +1,15 @@
 /**
- * The rejection list is derived, not stored: the frozen `AiStatusDto` has counts
- * and no list, so the panel reads the `proposal.*` events that already exist in
- * the `event_feed` projection (JOB-0005 §4.2) and treats the event `kind` as the
- * rejection code. These tests pin that derivation:
+ * 拒绝列表是推导出来的，不是存下来的：冻结的 `AiStatusDto` 只有计数
+ * 没有列表，所以面板读取的是 `proposal.*` 事件，
+ * 它们已经存在于 `event_feed` 投影中（JOB-0005 §4.2），并把事件的 `kind` 当作
+ * 拒绝码。这些测试钉住的就是这一推导：
  *
- * - only the three rejection codes are listed (`proposal.expired` and
- *   `proposal.accepted` have their own §4.6 counters and must not be folded in);
- * - newest-first by `sequence` as a u64 decimal string, so a feed past 2^53 still
- *   orders correctly;
- * - the display cap is clamped, never trusted;
- * - `summary` is passed through as opaque text and never parsed.
+ * - 只列出那三个拒绝码（`proposal.expired` 与
+ *   `proposal.accepted` 有它们自己的 §4.6 计数器，绝不能被并进来）；
+ * - 按 `sequence`（u64 十进制字符串）从新到旧，所以超过 2^53 的 feed 仍然
+ *   排序正确；
+ * - 展示上限被夹住，从不被信任；
+ * - `summary` 作为不透明文本原样透传，从不解析。
  */
 import type { EventRow } from '@worldcreation/contracts';
 import { describe, expect, it, vi } from 'vitest';
@@ -35,7 +35,7 @@ function row(sequence: string, kind: string, summary = `事件 ${sequence}`): Ev
   };
 }
 
-/** Mixed feed: rejections are sparse among ordinary world events. */
+/** 混合事件流：拒绝零星散落在普通世界事件之间。 */
 const FEED: EventRow[] = [
   row('9001', 'eat'),
   row('9002', 'proposal.stale', '提案基于 revision 41，当前 47'),
@@ -57,7 +57,7 @@ describe('selectRecentRejections', () => {
       'proposal.unknown_kind',
       'proposal.stale',
     ]);
-    // The summary is opaque display text: carried verbatim, never parsed.
+    // summary 是不透明的展示文本：原样携带，从不解析。
     expect(items[0]?.detail).toBe('payload 缺少 kind');
     expect(items[0]?.subjectId).toBe(SUBJECT);
     expect(items[0]?.tick).toBe('500');
@@ -89,7 +89,7 @@ describe('selectRecentRejections', () => {
       '9103',
     ]);
     expect(selectRecentRejections(many, 2).map((item) => item.sequence)).toEqual(['9107', '9106']);
-    // A bad cap is an empty list, not a surprising slice.
+    // 一个坏掉的上限会得到空列表，而不是一段令人意外的切片。
     expect(selectRecentRejections(many, -1)).toEqual([]);
     expect(selectRecentRejections(many, 2.7)).toHaveLength(2);
     expect(selectRecentRejections(many, Number.NaN)).toEqual([]);

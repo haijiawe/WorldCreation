@@ -1,18 +1,18 @@
-//! End-to-end tests for [`model_client::fetch`] against a local fake HTTP source.
+//! 针对本地伪造 HTTP 源的 [`model_client::fetch`] 端到端测试。
 //!
-//! Nothing here reaches the network: every "server" is a
-//! [`std::net::TcpListener`] on `127.0.0.1:0` (the kernel picks the port, and
-//! [`unused_loopback_port`] is used whenever a port must exist but must never be
-//! contacted — hard-coding one has historically collided with an unrelated
-//! process and turned two tests red for the wrong reason).
+//! 这里没有任何一处会访问网络：每个“服务器”都是一个
+//! 绑定在 `127.0.0.1:0` 上的 [`std::net::TcpListener`]（端口由内核挑选；
+//! 凡是需要有一个端口存在、却绝不能去连接它时，都会使用 [`unused_loopback_port`]；
+//! 因为写死一个端口过去曾经撞上过无关的
+//! 进程，害得两个测试因为错误的原因而变红）。
 //!
-//! The fake server reads the whole request before it writes anything. On Windows
-//! a socket closed while its receive buffer still holds unread bytes is shut
-//! down abortively (RST), and the client then loses bytes it had already been
-//! sent; draining the request first is what makes these tests about the fetcher
-//! rather than about that.
+//! 伪造服务器在写出任何内容之前，会先把整个请求读完。在 Windows 上，
+//! 如果一个 socket 在接收缓冲区里还留着未读字节时被关闭，它会被
+//! 以异常方式（RST）关闭，客户端随后就会丢掉本来已经收到的字节；
+//! 先把请求读空，正是这些测试得以考察 fetcher 本身、
+//! 而不是被这个问题干扰的原因。
 //!
-//! Run with `cargo test -p model-client --test model_fetch`.
+//! 运行方式：`cargo test -p model-client --test model_fetch`。
 
 use std::fs;
 use std::io::{Read, Write};
@@ -32,20 +32,20 @@ use model_client::{
 use sha2::{Digest, Sha256};
 
 // ---------------------------------------------------------------------------
-// A fake model source
+// 伪造的模型源
 // ---------------------------------------------------------------------------
 
-/// One request as the fake server read it.
+/// 伪造服务器读到的一次请求。
 #[derive(Debug, Clone)]
 struct Captured {
     /// `GET /model.gguf HTTP/1.1`
     request_line: String,
-    /// Header lines, lowercased.
+    /// 头部行，已转为小写。
     headers: Vec<String>,
 }
 
 impl Captured {
-    /// The value of `name`, matched case-insensitively.
+    /// `name` 对应的值，大小写不敏感地匹配。
     fn header(&self, name: &str) -> Option<&str> {
         let prefix = format!("{}:", name.to_ascii_lowercase());
         self.headers
@@ -54,7 +54,7 @@ impl Captured {
             .map(str::trim)
     }
 
-    /// The `Range` header's start offset, when the request carried one.
+    /// `Range` 头里的起始偏移量，仅当请求带有该头时存在。
     fn range_start(&self) -> Option<u64> {
         let value = self.header("range")?;
         let rest = value.strip_prefix("bytes=")?;
@@ -63,39 +63,39 @@ impl Captured {
     }
 }
 
-/// How the fake server delimits the body it writes.
+/// 伪造服务器如何界定它写出的响应体边界。
 #[derive(Clone, Copy, Debug)]
 enum Framing {
-    /// `Content-Length: n`, then the bytes verbatim. `n` may exceed what is
-    /// written, which is how a truncation is simulated.
+    /// `Content-Length: n`，随后按原样写出字节。`n` 可能大于实际
+    /// 写出的字节数，截断正是用这种方式模拟的。
     DeclaredLength(u64),
-    /// `Transfer-Encoding: chunked` and **no** `Content-Length`: the body is
-    /// written as chunks whose boundaries are unrelated to anything the client
-    /// asks for, terminated by a zero-length chunk. This is the shape a CDN uses
-    /// when it streams an object it does not have a length for.
+    /// `Transfer-Encoding: chunked` 且**没有** `Content-Length`：响应体
+    /// 被拆成若干块写出，这些块的边界与客户端请求的任何东西都无关，
+    /// 以一个长度为零的块结束。这正是 CDN 在流式传输一个
+    /// 它并不知道长度的对象时所采用的形态。
     Chunked,
 }
 
-/// What the fake server does with one connection.
+/// 伪造服务器对单个连接的处理方式。
 #[derive(Clone)]
 struct Script {
-    /// The status line's status text, e.g. `"200 OK"`.
+    /// 状态行的状态文本，例如 `"200 OK"`。
     status: &'static str,
-    /// Extra headers, `("Name", "value")`.
+    /// 额外的头部，形如 `("Name", "value")`。
     headers: Vec<(&'static str, String)>,
-    /// How the body is delimited on the wire.
+    /// 响应体在传输线上的界定方式。
     framing: Framing,
-    /// Bytes actually written after the head.
+    /// 头部之后实际写出的字节。
     body: Vec<u8>,
-    /// The media type of the answer. `multipart/byteranges` is served with this.
+    /// 应答的媒体类型。`multipart/byteranges` 就是用它来提供的。
     content_type: &'static str,
-    /// Sleep *after* the body and before closing, keeping the socket open with
-    /// the client waiting for more. Used for the stall test.
+    /// 在响应体之后、关闭之前休眠，让 socket 保持打开、
+    /// 令客户端一直等待更多数据。用于停滞（stall）测试。
     hold_open: Option<Duration>,
 }
 
 impl Script {
-    /// A reply with `body`, framed however `framing` says.
+    /// 一个携带 `body` 的应答，帧格式由 `framing` 决定。
     fn head(status: &'static str, framing: Framing, body: Vec<u8>) -> Self {
         Self {
             status,
@@ -107,21 +107,21 @@ impl Script {
         }
     }
 
-    /// A `200 OK` with `body`.
+    /// 一个携带 `body` 的 `200 OK`。
     fn ok(body: Vec<u8>) -> Self {
         let framing = Framing::DeclaredLength(body.len() as u64);
         Self::head("200 OK", framing, body)
     }
 
-    /// A `206 Partial Content` for `body`, which is the tail of a `total`-byte
-    /// file starting at `start`.
+    /// 针对 `body` 的一个 `206 Partial Content`，`body` 是一个 `total` 字节
+    /// 文件从 `start` 开始的尾部。
     fn partial(start: u64, total: u64, body: Vec<u8>) -> Self {
         let footer = total.saturating_sub(1);
         Self::partial_with_header(format!("bytes {start}-{footer}/{total}"), body)
     }
 
-    /// A `206` carrying the `Content-Range` header spelled exactly as given, so a
-    /// broken or unusual answer can be served the way a real one would be.
+    /// 一个携带按原样给出的 `Content-Range` 头的 `206`，以便把一个
+    /// 损坏或不寻常的应答按真实应答的方式提供出去。
     fn partial_with_header(header: String, body: Vec<u8>) -> Self {
         let framing = Framing::DeclaredLength(body.len() as u64);
         let mut script = Self::head("206 Partial Content", framing, body);
@@ -129,20 +129,20 @@ impl Script {
         script
     }
 
-    /// A reply whose declared length exceeds the bytes sent: the connection ends
-    /// in the middle of the body.
+    /// 声明长度超过实际发送字节数的应答：连接会在
+    /// 响应体中途结束。
     fn truncated(declared_length: u64, body: Vec<u8>) -> Self {
         Self::head("200 OK", Framing::DeclaredLength(declared_length), body)
     }
 
-    /// A complete `200` whose body is delimited by chunked transfer encoding and
-    /// carries no `Content-Length` at all.
+    /// 一个完整的 `200`，其响应体由分块传输编码界定，
+    /// 完全不携带 `Content-Length`。
     fn chunked(body: Vec<u8>) -> Self {
         Self::head("200 OK", Framing::Chunked, body)
     }
 
-    /// A chunked `206` continuing a `total`-byte file at `start`. No
-    /// `Content-Length`; the size comes only from the `Content-Range` total.
+    /// 一个分块的 `206`，接着一个 `total` 字节文件从 `start` 开始续传。没有
+    /// `Content-Length`；文件大小只来自 `Content-Range` 中的总长度。
     fn chunked_partial(start: u64, total: u64, body: Vec<u8>) -> Self {
         let footer = total.saturating_sub(1);
         let mut script = Self::head("206 Partial Content", Framing::Chunked, body);
@@ -152,14 +152,14 @@ impl Script {
         script
     }
 
-    /// Overrides the media type of the reply.
+    /// 覆盖应答的媒体类型。
     fn with_content_type(mut self, value: &'static str) -> Self {
         self.content_type = value;
         self
     }
 }
 
-/// A fake HTTP source that serves `connections` accepted sockets.
+/// 一个伪造的 HTTP 源，可服务 `connections` 个已接受的 socket。
 struct Source {
     addr: SocketAddr,
     captured: mpsc::Receiver<Captured>,
@@ -168,25 +168,25 @@ struct Source {
 }
 
 impl Source {
-    /// The base url for a request path, e.g. `self.url("/model.gguf")`.
+    /// 针对某个请求路径拼出基础 url，例如 `self.url("/model.gguf")`。
     fn url(&self, path: &str) -> String {
         format!("http://{}{path}", self.addr)
     }
 
-    /// The next request the server read.
+    /// 服务器读到的下一个请求。
     fn next_request(&mut self) -> Captured {
         self.captured
             .recv_timeout(Duration::from_secs(20))
             .expect("the fetcher was expected to send a request")
     }
 
-    /// How many connections have been accepted so far.
+    /// 到目前为止已接受了多少个连接。
     fn requests(&self) -> usize {
         self.requests.load(Ordering::SeqCst)
     }
 
-    /// Waits for the server thread, which proves the test did not leave a
-    /// half-finished reply behind.
+    /// 等待服务器线程结束，这能证明测试没有留下一个
+    /// 半途而废的应答。
     fn finish(mut self) {
         if let Some(handle) = self.handle.take() {
             handle.join().expect("the fake server must not panic");
@@ -194,10 +194,10 @@ impl Source {
     }
 }
 
-/// Serves `connections` connections on a fresh loopback port.
+/// 在一个全新的回环端口上服务 `connections` 个连接。
 ///
-/// `respond` gets the connection index and the request, and returns the reply to
-/// write, or `None` to close without answering.
+/// `respond` 会收到连接序号和请求，并返回要写出的应答；
+/// 返回 `None` 则表示不作答、直接关闭。
 fn serve<F>(connections: usize, mut respond: F) -> Source
 where
     F: FnMut(usize, &Captured) -> Option<Script> + Send + 'static,
@@ -228,9 +228,9 @@ where
                 Framing::DeclaredLength(length) => {
                     head.push_str(&format!("Content-Length: {length}\r\n"));
                 }
-                // Chunked framing is the whole point of not writing a
-                // `Content-Length`: the receiver must find the end of the body
-                // in the framing itself.
+                // 分块帧格式正是不写
+                // `Content-Length` 的意义所在：接收方必须在帧格式本身里
+                // 找到响应体的结尾。
                 Framing::Chunked => head.push_str("Transfer-Encoding: chunked\r\n"),
             }
             for (name, value) in &script.headers {
@@ -244,9 +244,9 @@ where
             match script.framing {
                 Framing::DeclaredLength(_) => wire.extend_from_slice(&script.body),
                 Framing::Chunked => {
-                    // Deliberately odd chunk sizes: a decoder that trusts a
-                    // fabricated length instead of the framing produces the
-                    // wrong bytes rather than merely a slow download.
+                    // 故意使用奇怪的块大小：如果解码器相信一个
+                    // 编造出来的长度而不相信帧格式，它就会产出
+                    // 错误的字节，而不只是下载得慢一点。
                     for piece in script.body.chunks(997) {
                         wire.extend_from_slice(format!("{:x}\r\n", piece.len()).as_bytes());
                         wire.extend_from_slice(piece);
@@ -262,10 +262,10 @@ where
             if let Some(delay) = script.hold_open {
                 thread::sleep(delay);
             }
-            // Shut the write half down rather than dropping the socket: a clean
-            // FIN after the declared bytes is what makes reqwest return `Ok(0)`
-            // instead of a reset. The request was drained above, so an abortive
-            // close cannot be triggered by unread bytes either.
+            // 关闭写半边而不是直接丢弃 socket：在声明的字节之后
+            // 干净地发出 FIN，才会让 reqwest 返回 `Ok(0)`
+            // 而不是连接重置（reset）。请求已在上面被读空，因此
+            // 也不会因为未读字节而触发异常关闭。
             let _ = stream.shutdown(std::net::Shutdown::Write);
         }
     });
@@ -277,22 +277,22 @@ where
     }
 }
 
-/// Serves `body` once with a `200 OK`.
+/// 用 `200 OK` 服务一次 `body`。
 fn serve_ok(body: Vec<u8>) -> Source {
     serve(1, move |_index, _request| Some(Script::ok(body.clone())))
 }
 
-/// Serves `body` once, truncated: declares the full length and writes only
-/// `sent` bytes.
+/// 服务一次 `body`，但作截断处理：声明完整长度，却只写出
+/// `sent` 个字节。
 fn serve_truncated(body: Vec<u8>, sent: usize) -> Source {
     serve(1, move |_index, _request| {
         Some(Script::truncated(body.len() as u64, body[..sent].to_vec()))
     })
 }
 
-/// Serves `connections` connections: the first gets the whole body as a `200`,
-/// every later one honours `Range` with a `206` (the shape of a resumable
-/// mirror).
+/// 服务 `connections` 个连接：第一个以 `200` 拿到整个响应体，
+/// 之后每个都用 `206` 来满足 `Range`（这正是可续传
+/// 镜像的形态）。
 fn serve_resumable(body: Vec<u8>, connections: usize) -> Source {
     serve(connections, move |index, request| {
         if index == 0 {
@@ -307,7 +307,7 @@ fn serve_resumable(body: Vec<u8>, connections: usize) -> Source {
     })
 }
 
-/// Reads one request head, returning once the blank line has arrived.
+/// 读取一个请求头，收到空行后返回。
 fn read_request(stream: &mut TcpStream) -> Option<Captured> {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(20)));
     let mut raw = Vec::new();
@@ -339,11 +339,11 @@ fn read_request(stream: &mut TcpStream) -> Option<Captured> {
     })
 }
 
-/// A loopback port that nothing is listening on.
+/// 一个没有任何东西在监听的回环端口。
 ///
-/// Binding to port 0 and dropping the listener leaves a port the kernel has just
-/// handed out, which is the closest a test can get to "definitely unused" — and
-/// far better than a hard-coded number that another process may already hold.
+/// 绑定到端口 0 再丢弃监听器，会留下一个内核刚刚分配出来的端口，
+/// 这是测试所能接近“确定未被使用”的最接近做法 ——
+/// 远胜过一个可能已被其它进程占用的写死数字。
 fn unused_loopback_port() -> u16 {
     let listener = TcpListener::bind(("127.0.0.1", 0)).expect("bind an ephemeral port");
     let port = listener
@@ -354,16 +354,16 @@ fn unused_loopback_port() -> u16 {
     port
 }
 
-/// A url on a port nothing listens on, for "this must never be contacted".
+/// 指向一个无人监听端口的 url，用于“这个地址绝不能去连接”的场景。
 fn unreachable_url(path: &str) -> String {
     format!("http://127.0.0.1:{}{path}", unused_loopback_port())
 }
 
 // ---------------------------------------------------------------------------
-// Scratch directories and small helpers
+// 临时目录与小工具
 // ---------------------------------------------------------------------------
 
-/// A temporary directory removed when the test ends.
+/// 一个在测试结束时删除的临时目录。
 struct Scratch {
     path: PathBuf,
 }
@@ -382,7 +382,7 @@ impl Scratch {
         Self { path }
     }
 
-    /// A path inside the scratch directory.
+    /// 临时目录内的一个路径。
     fn join(&self, name: &str) -> PathBuf {
         self.path.join(name)
     }
@@ -394,14 +394,14 @@ impl Drop for Scratch {
     }
 }
 
-/// Lowercase hex SHA-256 of `bytes`.
+/// `bytes` 的小写十六进制 SHA-256。
 fn sha256_hex(bytes: &[u8]) -> String {
     let digest = Sha256::digest(bytes);
     digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-/// Deterministic pseudo-random model bytes, so a failure names a reproducible
-/// file rather than "whatever the OS handed us".
+/// 确定性的伪随机模型字节，使得失败时指向一个可复现的
+/// 文件，而不是“操作系统随手给的那堆东西”。
 fn model_bytes(length: usize, seed: u8) -> Vec<u8> {
     let mut state = u32::from(seed) | 1;
     let mut bytes = Vec::with_capacity(length);
@@ -412,13 +412,13 @@ fn model_bytes(length: usize, seed: u8) -> Vec<u8> {
     bytes
 }
 
-/// The manifest entry for `bytes`.
+/// `bytes` 对应的清单条目。
 fn expect(bytes: &[u8]) -> ExpectedModelFile {
     ExpectedModelFile::of_size_and_sha256(bytes.len() as u64, sha256_hex(bytes))
 }
 
-/// A fetcher that never pretends to be short of space, so the real volume's
-/// free space does not make a test's outcome depend on the machine.
+/// 一个从不假装空间不足的 fetcher，这样真实磁盘卷的
+/// 剩余空间就不会让测试结果依赖于具体机器。
 fn fetcher() -> ModelFetcher {
     ModelFetcher::with_space_probe(Box::new(FixedSpaceProbe::new(
         8 * 1024 * 1024 * 1024,
@@ -427,7 +427,7 @@ fn fetcher() -> ModelFetcher {
     .expect("the http client builds")
 }
 
-/// Fetches with a progress sink that records every sample.
+/// 用一个记录每次采样的进度接收器执行抓取。
 fn fetch_collecting(
     fetcher: &ModelFetcher,
     request: &FetchRequest,
@@ -442,7 +442,7 @@ fn fetch_collecting(
     (outcome, samples)
 }
 
-/// Asserts that progress never went backwards and ended at the expected total.
+/// 断言进度从不倒退，并最终停在预期的总字节数。
 fn assert_progress_is_honest(samples: &[FetchProgress], total: u64) {
     assert!(!samples.is_empty(), "a download must report progress");
     for pair in samples.windows(2) {
@@ -467,21 +467,21 @@ fn assert_progress_is_honest(samples: &[FetchProgress], total: u64) {
     assert_eq!(last.fraction_milli(), Some(1_000));
 }
 
-/// Reads a file, or `None` when it does not exist.
+/// 读取一个文件，文件不存在时返回 `None`。
 fn read_if_exists(path: &Path) -> Option<Vec<u8>> {
     fs::read(path).ok()
 }
 
 // ---------------------------------------------------------------------------
-// Downloads
+// 下载
 // ---------------------------------------------------------------------------
 
 #[test]
 fn a_model_is_downloaded_verified_and_installed() {
     let scratch = Scratch::new("install");
     let target = scratch.join("model.gguf");
-    // Two chunks plus a remainder, so the streaming path is exercised across the
-    // buffer boundary rather than in a single read.
+    // 两个整块再加一个余数，让流式路径跨越缓冲区边界被跑到，
+    // 而不是只在一次读取里跑。
     let body = model_bytes(model_client::fetch::FETCH_CHUNK_BYTES * 2 + 777, 7);
     let mut source = serve_ok(body.clone());
     let request = FetchRequest::new(source.url("/model.gguf"), &target, expect(&body));
@@ -501,7 +501,7 @@ fn a_model_is_downloaded_verified_and_installed() {
     );
     assert_progress_is_honest(&samples, body.len() as u64);
 
-    // The request was a plain GET for the whole file.
+    // 该请求就是针对整个文件的一个普通 GET。
     let captured = source.next_request();
     assert!(
         captured.request_line.starts_with("GET /model.gguf "),
@@ -516,8 +516,8 @@ fn a_model_is_downloaded_verified_and_installed() {
     assert_eq!(source.requests(), 1);
     source.finish();
 
-    // The installed file passes the crate's own verification, which is the
-    // property a caller actually relies on.
+    // 已安装的文件能通过本 crate 自身的校验，而这正是
+    // 调用方真正依赖的性质。
     let report = verify_model_file(&target, &expect(&body)).expect("the file can be verified");
     assert!(report.is_ok(), "{report:?}");
 }
@@ -559,7 +559,7 @@ fn a_body_shorter_than_the_expected_size_is_reported_as_truncated() {
     let scratch = Scratch::new("short");
     let target = scratch.join("model.gguf");
     let full = model_bytes(4_000, 13);
-    // The server promises the full length and stops after 1 500 bytes.
+    // 服务器承诺完整长度，却在 1 500 字节后停下。
     let mut source = serve_truncated(full.clone(), 1_500);
     let request = FetchRequest::new(source.url("/model.gguf"), &target, expect(&full));
 
@@ -631,14 +631,14 @@ fn a_server_status_that_is_not_a_body_is_reported() {
 }
 
 // ---------------------------------------------------------------------------
-// Resume
+// 续传
 // ---------------------------------------------------------------------------
 
 #[test]
 fn a_resumed_download_is_byte_identical_to_a_one_shot_download() {
-    // The whole point of resume: the file must be the same file, not merely one
-    // that verifies. A `Range` implementation that shifts by a byte would still
-    // hash correctly only by accident, so compare the bytes.
+    // 续传的要义在于：结果必须是同一个文件，而不只是
+    // 一个能通过校验的文件。一个偏移了一字节的 `Range` 实现
+    // 只可能碰巧哈希正确，所以要比较字节。
     let scratch = Scratch::new("resume-identical");
     let one_shot = scratch.join("one-shot.gguf");
     let resumed = scratch.join("resumed.gguf");
@@ -646,7 +646,7 @@ fn a_resumed_download_is_byte_identical_to_a_one_shot_download() {
     let prefix = 5_000;
     let split = body.len() - prefix;
 
-    // First: a complete download in one call.
+    // 第一：一次调用完成完整下载。
     let mut fresh_source = serve_ok(body.clone());
     let fresh_request =
         FetchRequest::new(fresh_source.url("/model.gguf"), &one_shot, expect(&body));
@@ -656,8 +656,8 @@ fn a_resumed_download_is_byte_identical_to_a_one_shot_download() {
     fresh_source.next_request();
     fresh_source.finish();
 
-    // Second: leave a `.part` holding the first `prefix` bytes, as an interrupted
-    // transfer would, then resume it against a server that honours `Range`.
+    // 第二：留下一个保存着前 `prefix` 字节的 `.part`，就像一个中断的
+    // 传输会留下的那样，再对着一个尊重 `Range` 的服务器续传它。
     let target = &resumed;
     fs::write(part_path(target), &body[..prefix]).expect("seed the .part file");
     let served = body.clone();
@@ -712,8 +712,8 @@ fn a_resumed_download_is_byte_identical_to_a_one_shot_download() {
 
 #[test]
 fn a_server_that_ignores_the_range_header_restarts_from_zero() {
-    // A 200 to a ranged request means "you get the whole file". Appending it to
-    // the `.part` would corrupt the file, so the prefix must be discarded.
+    // 对带范围请求返回 200，意思是“你把整个文件拿去”。把它追加到
+    // `.part` 上会毁掉文件，所以前缀必须丢弃。
     let scratch = Scratch::new("range-ignored");
     let target = scratch.join("model.gguf");
     let body = model_bytes(10_000, 29);
@@ -725,7 +725,7 @@ fn a_server_that_ignores_the_range_header_restarts_from_zero() {
             Some(3_000),
             "the resume was requested"
         );
-        // Deliberately answers 200 with the whole body instead of 206.
+        // 故意返回 200 和整个响应体，而不是 206。
         Some(Script::ok(served.clone()))
     });
     let request = FetchRequest::new(source.url("/model.gguf"), &target, expect(&body));
@@ -759,7 +759,7 @@ fn a_206_that_does_not_continue_where_the_part_ends_is_refused() {
     fs::write(part_path(&target), &body[..2_000]).expect("seed a .part file");
     let served = body.clone();
     let mut source = serve(1, move |_index, _request| {
-        // Claims to start at byte 10 instead of 2 000.
+        // 声称从第 10 字节开始，而不是第 2 000 字节。
         Some(Script::partial(
             10,
             served.len() as u64,
@@ -793,8 +793,8 @@ fn a_complete_part_file_is_installed_without_touching_the_network() {
     let target = scratch.join("model.gguf");
     let body = model_bytes(7_000, 37);
     fs::write(part_path(&target), &body).expect("seed a complete .part file");
-    // A url on a closed port: if the fetcher made a request it would fail
-    // transport, so success proves the network was never used.
+    // 一个指向关闭端口的 url：如果 fetcher 发起了请求就会传输失败，
+    // 因此成功即证明网络从未被使用。
     let request = FetchRequest::new(unreachable_url("/model.gguf"), &target, expect(&body));
     let (outcome, samples) = fetch_collecting(&fetcher(), &request, &CancelToken::new());
 
@@ -832,7 +832,7 @@ fn a_part_file_that_is_too_long_is_discarded_and_refetched() {
 }
 
 // ---------------------------------------------------------------------------
-// Cancel, budget, stall
+// 取消、预算、停滞
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -846,9 +846,9 @@ fn cancelling_stops_the_transfer_and_leaves_a_resumable_prefix() {
     let cancel = CancelToken::new();
     let trigger = cancel.clone();
     let mut sink = |progress: FetchProgress| {
-        // Cancel as soon as any byte has landed: the fetcher only checks the
-        // token between chunks, so this stops after the first chunk rather than
-        // after the whole body.
+        // 一旦有任何字节落地就取消：fetcher 只在块与块之间检查
+        // 令牌，所以这会在第一块之后停下，而不是在
+        // 整个响应体之后。
         if progress.downloaded_bytes > 0 {
             trigger.fire();
         }
@@ -868,8 +868,8 @@ fn cancelling_stops_the_transfer_and_leaves_a_resumable_prefix() {
     );
     assert_eq!(kept, body[..kept.len()], "the kept prefix is exact");
 
-    // Resuming finishes the file, which is what makes cancel useful rather than
-    // merely safe.
+    // 续传能补完文件，这正是取消之所以有用、
+    // 而不仅仅是安全的原因。
     let resume = FetchRequest::new(source.url("/model.gguf"), &target, expect(&body));
     let (outcome, _samples) = fetch_collecting(&fetcher(), &resume, &CancelToken::new());
     let outcome = outcome.expect("the resumed transfer finishes");
@@ -920,7 +920,7 @@ fn a_stalled_connection_times_out_and_keeps_the_prefix() {
     let scratch = Scratch::new("stall");
     let target = scratch.join("model.gguf");
     let body = model_bytes(50_000, 59);
-    // Headers and a few bytes, then silence for much longer than the deadline.
+    // 头部加几个字节，然后是远比超时截止时间更久的沉默。
     let declared_length = body.len() as u64;
     let prefix = body[..4_000].to_vec();
     let source = serve(1, move |_index, _request| {
@@ -955,13 +955,13 @@ fn a_stalled_connection_times_out_and_keeps_the_prefix() {
     let kept = fs::read(part_path(&target)).expect("the received prefix is kept");
     assert!(!kept.is_empty());
     assert_eq!(kept, body[..kept.len()], "the kept prefix is exact");
-    // Do not join: the fake server is deliberately still sleeping, and letting it
-    // finish in the background is cheaper than making the suite wait for it.
+    // 不要 join：伪造服务器还在故意休眠，让它
+    // 在后台结束，比让整个测试套件等它更划算。
     drop(source);
 }
 
 // ---------------------------------------------------------------------------
-// Pre-flight checks: nothing is contacted, nothing is written
+// 预检：不接触任何东西，也不写任何东西
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -969,8 +969,8 @@ fn a_full_disk_is_refused_before_the_first_request() {
     let scratch = Scratch::new("full-disk");
     let target = scratch.join("model.gguf");
     let body = model_bytes(1_000_000, 61);
-    // A closed port, so an attempted request would surface as transport_failed
-    // rather than as the disk error this test is about.
+    // 一个关闭的端口，这样一旦尝试请求就会以 transport_failed 暴露出来，
+    // 而不是作为本测试要考察的磁盘错误出现。
     let request = FetchRequest::new(unreachable_url("/model.gguf"), &target, expect(&body));
     let full = ModelFetcher::with_space_probe(Box::new(FixedSpaceProbe::full()))
         .expect("the http client builds");
@@ -996,8 +996,8 @@ fn a_full_disk_is_refused_before_the_first_request() {
 
 #[test]
 fn a_disk_with_just_enough_room_is_accepted() {
-    // The precheck must ask for the missing bytes plus the reserve, and no more:
-    // a probe one byte short of that is refused, one byte over is allowed.
+    // 预检必须正好索要缺失字节加上预留量，不多不少：
+    // 探测结果比这个少一字节会被拒，多一字节则允许。
     let scratch = Scratch::new("just-enough");
     let target = scratch.join("model.gguf");
     let body = model_bytes(10_000, 67);
@@ -1103,7 +1103,7 @@ fn a_download_without_a_digest_or_a_size_is_refused() {
 }
 
 // ---------------------------------------------------------------------------
-// The installed model is never damaged
+// 已安装的模型永远不会被损坏
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -1114,7 +1114,7 @@ fn a_failed_download_never_replaces_the_installed_model() {
     let new = model_bytes(8_000, 83);
     fs::write(&target, &old).expect("install an older model");
 
-    // The server sends bytes that are the right length and the wrong contents.
+    // 服务器发来的字节长度正确，但内容不对。
     let mut source = serve_ok(model_bytes(new.len(), 97));
     let request = FetchRequest::new(source.url("/model.gguf"), &target, expect(&new));
     let (outcome, _samples) = fetch_collecting(&fetcher(), &request, &CancelToken::new());
@@ -1147,8 +1147,8 @@ fn calling_fetch_twice_installs_the_model_once() {
     source.next_request();
     source.finish();
 
-    // The second call must not send a request at all: the url is now unreachable
-    // on purpose, so a request would fail.
+    // 第二次调用根本不应当发出请求：这个 url 现在被故意设成不可达，
+    // 一旦请求就会失败。
     let again = FetchRequest::new(unreachable_url("/model.gguf"), &target, expect(&body));
     let (second, samples) = fetch_collecting(&fetcher(), &again, &CancelToken::new());
     let outcome = second.expect("the second call reuses the installed file");
@@ -1180,7 +1180,7 @@ fn a_leftover_part_file_is_cleaned_up_when_the_target_already_verifies() {
 }
 
 // ---------------------------------------------------------------------------
-// The update decision
+// 更新判定
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -1189,7 +1189,7 @@ fn the_four_update_verdicts_follow_the_manifest() {
     let body = model_bytes(6_000, 103);
     let expected = expect(&body);
 
-    // No file at all.
+    // 根本没有文件。
     let missing = scratch.join("missing.gguf");
     let decision = decide_update(&missing, &expected).expect("a missing file is not an error");
     assert_eq!(decision.verdict, UpdateVerdict::NeedsDownload);
@@ -1200,7 +1200,7 @@ fn the_four_update_verdicts_follow_the_manifest() {
     assert!(decision.needs_download());
     assert_eq!(decision.partial_bytes, 0);
 
-    // The right file.
+    // 正确的文件。
     let good = scratch.join("good.gguf");
     fs::write(&good, &body).expect("write the model");
     let decision =
@@ -1214,7 +1214,7 @@ fn the_four_update_verdicts_follow_the_manifest() {
         Some(sha256_hex(&body).as_str())
     );
 
-    // The right length, the wrong contents.
+    // 长度正确，内容不对。
     let corrupt = scratch.join("corrupt.gguf");
     fs::write(&corrupt, model_bytes(body.len(), 107)).expect("write a corrupt model");
     let decision = decide_update(&corrupt, &expected).expect("a corrupt file is a decision");
@@ -1228,7 +1228,7 @@ fn the_four_update_verdicts_follow_the_manifest() {
     );
     assert!(decision.needs_download());
 
-    // The wrong length.
+    // 长度不对。
     let short = scratch.join("short.gguf");
     fs::write(&short, &body[..100]).expect("write a short model");
     let decision = decide_update(&short, &expected).expect("a short file is a decision");
@@ -1241,8 +1241,8 @@ fn the_four_update_verdicts_follow_the_manifest() {
         model_client::fetch::CODE_SIZE_MISMATCH_REDOWNLOAD
     );
 
-    // A verdict is also reachable from a report alone, which is what makes the
-    // four-way decision a pure function.
+    // 仅凭一份报告也能得出判定，这正是让这个四路判定
+    // 成为纯函数的原因。
     let report = verify_model_file(&short, &expected).expect("the short file can be hashed");
     assert_eq!(
         classify_report(&report).wire_code(),
@@ -1262,8 +1262,8 @@ fn the_update_decision_reports_how_much_a_resume_would_keep() {
     assert_eq!(decision.verdict, UpdateVerdict::NeedsDownload);
     assert_eq!(decision.partial_bytes, 2_500);
 
-    // A `.part` longer than the expectation cannot be a prefix of it, so a
-    // resume would start from zero.
+    // 比预期更长的 `.part` 不可能是它的前缀，所以
+    // 续传会从零开始。
     fs::write(part_path(&target), vec![0_u8; 20_000]).expect("seed an oversized .part");
     let decision = decide_update(&target, &expected).expect("a decision");
     assert_eq!(decision.partial_bytes, 0);
@@ -1296,9 +1296,9 @@ fn an_update_decision_refuses_an_expectation_it_cannot_use() {
 
 #[test]
 fn a_decision_and_a_fetch_agree_about_what_is_installed() {
-    // The two halves of the module must not disagree: after a download,
-    // `decide_update` says up to date, and the digest it reports is the digest
-    // the fetcher reported.
+    // 模块的两半不能自相矛盾：一次下载之后，
+    // `decide_update` 会判定为已是最新，而它报告的摘要是
+    // fetcher 报告的那个摘要。
     let scratch = Scratch::new("agree");
     let target = scratch.join("model.gguf");
     let body = model_bytes(5_000, 113);
@@ -1328,13 +1328,13 @@ fn a_decision_and_a_fetch_agree_about_what_is_installed() {
 }
 
 // ---------------------------------------------------------------------------
-// Response shapes a real source can use and the fixed-length fake never did:
-// chunked framing without a length, and the `Content-Range` spellings a CDN,
-// a range-ignoring mirror or a broken proxy actually sends.
+// 真实源可以使用、而固定长度的伪造源从未覆盖过的应答形态：
+// 不带长度的分块帧格式，以及 CDN、
+// 忽略范围的镜像或损坏的代理实际会发出的各种 `Content-Range` 写法。
 // ---------------------------------------------------------------------------
 
-/// A `multipart/byteranges` body, the way a source answers when it decides one
-/// request should produce several ranges at once.
+/// 一个 `multipart/byteranges` 响应体，即一个源决定让一次请求
+/// 一次产出多个范围时的应答方式。
 fn multipart_byteranges(
     boundary: &str,
     total: u64,
@@ -1355,8 +1355,8 @@ fn multipart_byteranges(
     out
 }
 
-/// Matches the refusal a 206 must produce, and says which one it was when the
-/// fetcher refuses for another reason or does not refuse at all.
+/// 匹配 206 必须产生的拒绝，并当 fetcher 因其它原因拒绝、
+/// 或者根本没拒绝时，说明实际是哪一种情况。
 fn assert_partial_content_refusal(
     error: &FetchError,
     expected: model_client::fetch::PartialContentProblem,
@@ -1372,12 +1372,12 @@ fn assert_partial_content_refusal(
 
 #[test]
 fn a_chunked_body_without_a_content_length_is_accepted() {
-    // The fake server sends no `Content-Length` at all and delimits the body
-    // with chunked transfer encoding, in chunks that have nothing to do with
-    // the size the client expects. The body is larger than one `FETCH_CHUNK_BYTES`
-    // read, so a decoder that stopped at a fabricated length would also stop
-    // short. Mutation: deleting the `read == 0 { break }` arm of `BodySink::pump`
-    // turns this into a timeout or a transport error instead of a model.
+    // 伪造服务器完全不发送 `Content-Length`，而是用分块
+    // 传输编码来界定响应体，块的大小与客户端
+    // 预期的尺寸毫无关系。响应体比单次 `FETCH_CHUNK_BYTES` 读取还大，
+    // 所以一个停在编造长度上的解码器也会提前停下。
+    // 变异测试：删掉 `BodySink::pump` 中 `read == 0 { break }` 这一分支，
+    // 会让这里变成一个超时或传输错误，而不是一个模型。
     let scratch = Scratch::new("chunked");
     let target = scratch.join("model.gguf");
     let body = model_bytes(300_000, 71);
@@ -1404,10 +1404,10 @@ fn a_chunked_body_without_a_content_length_is_accepted() {
 
 #[test]
 fn a_chunked_206_resumes_mid_file_and_assembles_the_exact_bytes() {
-    // The hardest combination: the answer to a `Range` request is itself
-    // chunked, so there is no `Content-Length` and the only statement of the
-    // file's size is the total in `Content-Range`. The assembled file must be
-    // byte-identical to the source, with the prefix that was already on disk.
+    // 最难的组合：对一个 `Range` 请求的应答本身也是
+    // 分块的，因此没有 `Content-Length`，而关于文件大小的唯一陈述
+    // 就是 `Content-Range` 中的总长度。拼装出的文件必须
+    // 与源文件逐字节一致，包括那些已经在磁盘上的前缀。
     let scratch = Scratch::new("chunked-resume");
     let target = scratch.join("model.gguf");
     let body = model_bytes(40_000, 73);
@@ -1448,10 +1448,10 @@ fn a_chunked_206_resumes_mid_file_and_assembles_the_exact_bytes() {
 
 #[test]
 fn an_unsatisfied_range_header_is_refused_as_such() {
-    // `bytes */total` means "I have no such range to give you"; it says nothing
-    // about where the body starts. Treating the `*` as byte zero, or ignoring
-    // the header because its total does not parse, would append the answer at
-    // the wrong offset.
+    // `bytes */total` 的意思是“你要的这个范围我没有”；它对
+    // 响应体从哪开始只字未提。把 `*` 当成第零字节，或者因为
+    // 该头的总长度无法解析就忽略它，都会把一个应答追加到
+    // 错误的偏移处。
     let scratch = Scratch::new("unsatisfied-range");
     let target = scratch.join("model.gguf");
     let body = model_bytes(6_000, 79);
@@ -1485,11 +1485,11 @@ fn an_unsatisfied_range_header_is_refused_as_such() {
 
 #[test]
 fn a_multipart_byteranges_answer_is_refused_instead_of_appended() {
-    // Two spellings of the same answer. The realistic one carries no top-level
-    // `Content-Range`; the degenerate one carries a header that would validate
-    // against a single-part answer. Both are MIME bodies, not model bytes, so
-    // both must be refused by media type — before the bytes are appended, not
-    // after the digest check notices the damage.
+    // 同一种应答的两种写法。贴近真实的一种不带顶层
+    // `Content-Range`；退化的一种则带有一个能对单段应答通过校验的
+    // 头部。两者都是 MIME 响应体，而不是模型字节，因此
+    // 两者都必须按媒体类型拒绝 —— 要在追加字节之前拒绝，
+    // 而不是等摘要校验发现损坏之后。
     let body = model_bytes(6_000, 83);
     let cut = 2_000_u64;
     let boundary = "THIS_STRING_SEPARATES";
@@ -1540,9 +1540,9 @@ fn a_multipart_byteranges_answer_is_refused_instead_of_appended() {
 
 #[test]
 fn a_206_whose_total_disagrees_with_the_expectation_is_refused() {
-    // The start is right, so the prefix would join cleanly — but the source says
-    // the file is 8000 bytes while the manifest says 6000. Appending and only
-    // then noticing a short body would leave a plausible-looking `.part` behind.
+    // 起点是对的，前缀本可以干净地接上 —— 但源文件声称是
+    // 8000 字节，而清单说是 6000。若先追加、直到
+    // 其后才发现响应体偏短，就会留下一个看似合理的 `.part`。
     let scratch = Scratch::new("total-mismatch");
     let target = scratch.join("model.gguf");
     let body = model_bytes(6_000, 89);
@@ -1576,9 +1576,9 @@ fn a_206_whose_total_disagrees_with_the_expectation_is_refused() {
 
 #[test]
 fn a_206_answering_a_request_that_asked_for_no_range_is_refused() {
-    // The mirror of the answer that ignores `Range` altogether: this one insists
-    // on being a continuation when the request was a plain `GET`. There is no
-    // offset it could legitimately be appended at.
+    // 与完全忽略 `Range` 的应答正好相反：这一种在请求只是普通
+    // `GET` 时，硬要表现为一次续传。没有任何
+    // 偏移可以让它合法地被追加。
     let scratch = Scratch::new("206-no-range");
     let target = scratch.join("model.gguf");
     let body = model_bytes(6_000, 97);
@@ -1607,9 +1607,9 @@ fn a_206_answering_a_request_that_asked_for_no_range_is_refused() {
 
 #[test]
 fn a_star_total_that_ends_before_the_expected_size_is_accepted() {
-    // A source that will not state the file size is still usable while the range
-    // it sends ends before the expected size: `bytes 5000-9999/*` is exactly the
-    // tail of a 10000-byte file, whatever the source claims about the whole.
+    // 一个不肯声明文件大小的源，只要它发送的范围
+    // 结束于预期大小之前，就仍然可用：`bytes 5000-9999/*` 恰好就是
+    // 一个 10000 字节文件的尾部，无论源对整体怎么说。
     let scratch = Scratch::new("star-total-ok");
     let target = scratch.join("model.gguf");
     let body = model_bytes(10_000, 101);
@@ -1642,9 +1642,9 @@ fn a_star_total_that_ends_before_the_expected_size_is_accepted() {
 
 #[test]
 fn a_star_total_that_runs_past_the_expected_size_is_refused() {
-    // Same unstated total, but now the range itself ends past the expected size:
-    // the source is describing a bigger file, so appending it would build a file
-    // that is not the one the manifest asked for.
+    // 同样未声明的总长度，但这次范围本身就结束于预期大小之后：
+    // 这个源在描述一个更大的文件，所以把它追加进去会拼出一个
+    // 并非清单所要求的文件。
     let scratch = Scratch::new("star-total-too-big");
     let target = scratch.join("model.gguf");
     let body = model_bytes(6_000, 103);

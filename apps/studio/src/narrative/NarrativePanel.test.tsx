@@ -1,21 +1,21 @@
 /**
- * Behaviour of the narrative panel (JOB-0025, `docs/05` §9.6).
+ * 叙事面板的行为（JOB-0025，`docs/05` §9.6）。
  *
- * The panel is the read half of the prose side channel, so the assertions are
- * about what must never be smoothed over:
+ * 面板是散文旁路通道的读取端，因此这些断言关注的是
+ * 那些绝不能被抹平的东西：
  *
  *   1. the text is labelled **模型嗓音（旁路存储），不是世界状态** — prose is not a
- *      world fact and the panel has to say so every time it renders;
- *   2. an empty side channel renders the empty state with no fabricated prose;
+ *      世界事实，面板每次渲染都必须说明这一点；
+ *   2. 空的旁路通道渲染空状态，不编造任何散文；
  *   3. a row whose `intact` flag is false is marked 可能已被修改 while still being
  *      displayed verbatim (hiding tampered text would be worse than showing it);
- *   4. a failure (missing store, missing world, malformed payload) becomes an
- *      error card with a code, never an empty list.
+ *   4. 失败（缺 store、缺世界、payload 格式错误）会变成
+ *      带错误码的错误卡片，绝不是空列表。
  *
- * Every test injects a `NarrativeClient`; nothing mocks Tauri and nothing talks
- * to a real IPC bridge. Assertions use `textContent`/`toContain` rather than
- * jest-dom matchers, matching the rest of this suite (`src/test/setup.ts` only
- * registers `cleanup`).
+ * 每个测试都注入一个 `NarrativeClient`；没有任何东西 mock Tauri，也没有任何东西与
+ * 真实 IPC 桥通信。断言使用 `textContent`/`toContain`，而不是
+ * jest-dom matcher，与本套件其余部分保持一致（`src/test/setup.ts` 只
+ * 注册 `cleanup`）。
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -50,7 +50,7 @@ function batch(overrides: Partial<NarrativeBatch> = {}): NarrativeBatch {
   };
 }
 
-/** What the panel asked for; recorded before the fixed answer is returned. */
+/** 面板请求了什么；在固定应答返回之前记录。 */
 interface SeenRequest {
   readonly worldId: string;
   readonly tick: number | null;
@@ -58,11 +58,11 @@ interface SeenRequest {
 }
 
 /**
- * A client that answers with one fixed batch, so the panel's render is isolated.
+ * 一个始终以同一固定批次作答的客户端，使面板的渲染完全隔离。
  *
- * The call is recorded *before* the value is returned — and there is no
- * overridable answer after the recording — so an assertion on `seen` cannot
- * observe `undefined` because a later override was consulted first.
+ * 调用在返回值*之前*就被记录——而且没有
+ * 记录之后可覆盖的答案——因此对 `seen` 的断言不会
+ * 因为先查询了后面的覆盖而观察到 `undefined`。
  */
 function fixedClient(
   value: NarrativeBatch,
@@ -84,8 +84,8 @@ describe('NarrativePanel / the three required states', () => {
   it('labels the text as model voice from the side channel, not world state', async () => {
     render(<NarrativePanel client={fixedClient(batch())} worldId={WORLD_ID} />);
 
-    // The label is part of the contract (§9.6), not decoration: it must be on
-    // screen whenever a row is.
+    // 这个标签是契约的一部分（§9.6），不是装饰：只要有一行存在，
+    // 它就必须出现在屏幕上。
     const note = await screen.findByTestId('narrative-scope-note');
     expect(note.textContent).toContain('模型嗓音（旁路存储），不是世界状态');
     expect(screen.getByTestId('panel-narrative').querySelector('h2')?.textContent).toBe(
@@ -103,7 +103,7 @@ describe('NarrativePanel / the three required states', () => {
     );
     expect(screen.getByTestId('narrative-hash-4200-0').textContent).toBe(row().text_hash);
     expect(screen.getByTestId('narrative-total').textContent).toContain('共 1 条');
-    // No tamper marker on an intact row.
+    // 完好行上没有篡改标记。
     expect(screen.queryByTestId('narrative-tampered-4200-0')).toBeNull();
     expect(screen.queryByTestId('narrative-tampered-banner')).toBeNull();
   });
@@ -112,12 +112,12 @@ describe('NarrativePanel / the three required states', () => {
     render(<NarrativePanel client={fixedClient(batch({ rows: [], total: 0 }))} worldId={WORLD_ID} />);
 
     const empty = await screen.findByTestId('narrative-empty');
-    // The empty copy says the side channel has no prose; it must not read like a
-    // silent world and must not contain a sample sentence.
+    // 空状态文案说的是旁路通道里没有散文；它绝不能读起来像一个
+    // 沉默的世界，也不能包含示例句子。
     expect(empty.textContent).toContain('旁路库里还没有模型散文');
     expect(empty.textContent).not.toContain('I am simply waiting');
     expect(screen.queryByTestId('narrative-rows')).toBeNull();
-    // The label stays: "no prose" is still a statement about model voice.
+    // 标签仍然保留：“没有散文”依然是一句关于模型嗓音的陈述。
     expect(screen.getByTestId('narrative-scope-note').textContent).toContain('不是世界状态');
   });
 
@@ -127,8 +127,8 @@ describe('NarrativePanel / the three required states', () => {
 
     const badge = await screen.findByTestId('narrative-tampered-4200-0');
     expect(badge.textContent).toBe('可能已被修改');
-    // The sentence is shown as stored: the panel reports the mismatch, it does not
-    // rewrite or hide what the file holds.
+    // 句子按存储原样显示：面板报告不匹配，而不去
+    // 改写或隐藏文件里的内容。
     expect(screen.getByTestId('narrative-text-4200-0').textContent).toBe(
       'The river is high and the camp is gone.',
     );
@@ -148,8 +148,8 @@ describe('NarrativePanel / the three required states', () => {
     const notice = await screen.findByTestId('narrative-truncated');
     expect(notice.textContent).toContain('共 3 条');
     expect(notice.textContent).toContain('前 2 条');
-    // The remedy has to name the real knob and its real cap: "raise the limit,
-    // max 1000" is the only thing the reader can do from this page.
+    // 补救说明必须点名真正的旋钮与它的真实上限：“调高 limit，
+    // 最多 1000”是读者在这个页面上唯一能做的事。
     expect(notice.textContent).toContain('limit');
     expect(notice.textContent).toContain('1000');
     expect(screen.getByTestId('narrative-total').textContent).toContain('已显示前 2 条');
@@ -174,7 +174,7 @@ describe('NarrativePanel / failures are never an empty list', () => {
     expect(card.textContent).toContain('模型嗓音（旁路存储）不可用');
     expect(screen.getByTestId('narrative-error-code').textContent).toBe('INTERNAL');
     expect(screen.getByTestId('narrative-error-correlation').textContent).toBe('corr-narr-1');
-    // Explicitly not the empty state: a broken store must not read as "no prose".
+    // 明确不是空状态：坏掉的 store 绝不能读成“没有散文”。
     expect(screen.queryByTestId('narrative-empty')).toBeNull();
   });
 
@@ -224,8 +224,8 @@ describe('NarrativePanel / the request it sends', () => {
     });
     render(<NarrativePanel client={client} worldId={WORLD_ID} limit={2} />);
 
-    // limit=2 over three rows: two rendered, three counted, and the count is shown
-    // as a truncation, not as the store's size.
+    // 三行上 limit=2：渲染两行、计数三行，且该计数被显示
+    // 为截断，而不是当成 store 的大小。
     expect(await screen.findByTestId('narrative-truncated')).toBeTruthy();
     expect(screen.getByTestId('narrative-total').textContent).toContain('共 3 条');
     expect(screen.queryByTestId('narrative-text-4200-2')).toBeNull();
@@ -233,9 +233,9 @@ describe('NarrativePanel / the request it sends', () => {
 });
 
 /**
- * No world selected: the panel is mounted per world, so there is no meaningful
- * id-less read here. It says so and sends nothing — it must not fall back to the
- * host's "world on screen", because the page cannot show which world that is.
+ * 未选择世界：面板按世界挂载，因此这里没有有意义的
+ * 无 id 读取。它如实说明且不发送任何内容——绝不能回退到
+ * 宿主的“屏幕上的世界”，因为页面无法显示那是哪个世界。
  */
 describe('NarrativePanel / no world selected', () => {
   it('asks for a world instead of querying when worldId is omitted', async () => {
@@ -245,8 +245,8 @@ describe('NarrativePanel / no world selected', () => {
     const hint = await screen.findByTestId('narrative-choose-world');
     expect(hint.textContent).toContain('还没有选择世界');
     expect(seen).toHaveLength(0);
-    // Not a loading state that never resolves, and not an empty store: both would
-    // be claims about a world that is not selected.
+    // 不是永不结束的加载状态，也不是空 store：两者都会
+    // 变成对一个未被选中的世界的断言。
     expect(screen.queryByTestId('narrative-loading')).toBeNull();
     expect(screen.queryByTestId('narrative-empty')).toBeNull();
     expect(screen.queryByTestId('narrative-rows')).toBeNull();
@@ -265,10 +265,10 @@ describe('NarrativePanel / no world selected', () => {
 });
 
 /**
- * The filter form's local refusal.
+ * 过滤表单的本地拒绝。
  *
- * A negative or non-numeric draft never becomes a request. That is asserted on
- * the client's call count, not on the message alone: a panel that rendered
+ * 负数或非数字的草稿永远不会变成请求。这一点断言在
+ * 客户端的调用计数上，而不只是消息上：一个渲染了
  * "limit 无效" *and* fired the request would still look fine to a text assertion.
  */
 describe('NarrativePanel / the filter form refuses bad input locally', () => {
@@ -286,7 +286,7 @@ describe('NarrativePanel / the filter form refuses bad input locally', () => {
     expect(error.textContent).toContain('limit');
     expect(error.textContent).toContain('-5');
     expect(seen).toHaveLength(1);
-    // A typo must not be dressed up as a backend failure.
+    // 打字错误绝不能被装扮成后端失败。
     expect(screen.queryByTestId('narrative-error')).toBeNull();
   });
 
@@ -349,11 +349,11 @@ describe('NarrativePanel / the filter form refuses bad input locally', () => {
 });
 
 /**
- * Long prose is the point of the panel, so it is rendered whole.
+ * 长散文正是面板的用意所在，因此它整段渲染。
  *
- * jsdom cannot measure layout, so the wrap itself is a CSS contract asserted by
- * class name (`narrative__text`) while the *content* assertion below is the one
- * that matters: nothing is sliced off the stored sentence.
+ * jsdom 无法测量布局，因此换行本身是按类名断言的 CSS 契约
+ * （`narrative__text`），而下面关于*内容*的断言才是
+ * 关键：存储的句子不会被截掉任何部分。
  */
 describe('NarrativePanel / long prose is not hidden', () => {
   it('renders a multi-sentence row in full, with the wrapping class', async () => {
@@ -372,7 +372,7 @@ describe('NarrativePanel / long prose is not hidden', () => {
     const text = await screen.findByTestId('narrative-text-4200-0');
     expect(text.textContent).toBe(long);
     expect(text.className).toContain('narrative__text');
-    // The row still carries its scope, so a wrapped sentence stays attributable.
+    // 该行仍然带着它的作用域，因此被换行的句子仍可归因。
     expect(screen.getByTestId('narrative-total').textContent).toContain('共 1 条');
   });
 });

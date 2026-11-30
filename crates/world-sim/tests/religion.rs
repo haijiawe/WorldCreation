@@ -1,22 +1,22 @@
-//! CAP-061: religion, sects, deification and the end of dharma.
+//! CAP-061：宗教、教派、神化与 dharma 的终结。
 //!
-//! The fact module [`world_sim::religion`] holds the rules and its unit tests pin one decision at
-//! a time. This file pins the two promises the capability matrix makes, at the scale of a log
-//! built by real runs:
+//! 事实模块 [`world_sim::religion`] 承载规则，其单元测试一次只钉住一个判定
+//! 一次；本文件钉住能力矩阵许下的两项承诺，其尺度是一份日志——
+//! 这份日志由真实运行构建：
 //!
 //! * **教派冲突不重复** — a pair of opposed, competitive sects is narrated **once per local year**
-//!   in a region, never twice, and the duplicate check is answered by the log rather than by a
-//!   remembered flag;
+//!   在某地区内只发生一次、绝不重复，且重复检查由日志来回答，而不是由
+//!   记忆中的标志位回答；
 //! * **信仰状态可追溯** — the belief of a region on a day is *derived* from the founding, the
-//!   conversions, the deifications and the sect's own age. A query walks the facts back to the
-//!   `religion.sect_founded` that started it, and the same log answers the same way twice.
+//!   皈依、神化与教派自身的年龄。一次查询沿事实回溯到
+//!   当初开启它的 `religion.sect_founded`，同一份日志两次回答完全一致。
 //!
-//! A third promise is the era: the dharma turns only along the table in
-//! [`world_sim::religion::dharma_transition`], and the log carries the turn so the era can be
+//! 第三项承诺是纪元：dharma 只沿着
+//! [`world_sim::religion::dharma_transition`] 里的表转向，而且日志记录了这次转向，使该纪元能够
 //! replayed.
 //!
-//! The systems are driven directly rather than through [`world_sim::advance_once`], so each test
-//! plants the exact fact it needs and asserts on the log the system grows from it.
+//! 各系统被直接驱动，而不经过 [`world_sim::advance_once`]，因此每个测试
+//! 植入它所需要的那条确切事实，并对系统由此生长出的日志做断言。
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -34,10 +34,10 @@ use world_sim::system::RngScope;
 use world_sim::systems::ReligionSystem;
 use world_sim::{System, SystemContext};
 
-/// The registry id of the religion system, repeated so this file reads on its own.
+/// 宗教系统的 registry id，重复声明一次，好让本文件可以独立阅读。
 const RELIGION: u16 = 25;
 
-/// The clock of every test world: one day is 24 ticks, one year 360 days.
+/// 每个测试世界的时钟：一天 24 个 tick，一年 360 天。
 const TICKS_PER_DAY: u64 = 24;
 const DAYS_PER_YEAR: u32 = 360;
 
@@ -57,11 +57,11 @@ fn being_id(counter: u128) -> EntityId {
     entity(EntityKind::Being, counter)
 }
 
-/// A world with `regions` regions, one place each, `beings` beings per region and `stock` grams
-/// in every granary.
+/// 一个含 `regions` 个地区、每区一个地点、每区 `beings` 个 being、每个粮仓 `stock` 克
+/// 粮食的世界。
 ///
 /// `stock == 0` with a positive capacity is the state's stand-in for a famine, which is what turns
-/// the dharma era.
+/// dharma 纪元。
 fn world(regions: u128, beings: u128, stock: i64) -> WorldState {
     let mut state = WorldState::default();
     state.meta.world_seed = 61;
@@ -110,19 +110,21 @@ fn world(regions: u128, beings: u128, stock: i64) -> WorldState {
         }
     }
     state.physical = Physical {
+        celestial: Default::default(),
         primary_planet: None,
         regions: map,
         locations: places,
+        cities: std::collections::BTreeMap::new(),
     };
     state
 }
 
-/// The tick that starts local day `day`.
+/// 本地第 `day` 天开始时的那个 tick。
 fn tick_of_day(day: u32) -> Tick {
     Tick::new(u64::from(day) * TICKS_PER_DAY)
 }
 
-/// Run the religion system once on local day `day` and commit what it wrote.
+/// 在本地第 `day` 天运行一次宗教系统，并提交它写入的内容。
 fn run_on_day(state: &mut WorldState, day: u32) {
     let system = ReligionSystem::new();
     state.meta.tick = tick_of_day(day);
@@ -147,7 +149,7 @@ fn run_on_day(state: &mut WorldState, day: u32) {
     .expect("the kernel must accept every mutation the system wrote");
 }
 
-/// Append a fact to the log as if the system had written it, and advance the sequence counter.
+/// 向日志追加一条事实，仿佛它由该系统写入，并推进序号计数器。
 fn plant(state: &mut WorldState, kind: &str, subject: EntityId, payload: Vec<u8>) {
     let sequence = state.narrative.next_sequence;
     let event = EventEnvelope::new(
@@ -165,10 +167,10 @@ fn plant(state: &mut WorldState, kind: &str, subject: EntityId, payload: Vec<u8>
     state.narrative.next_sequence = sequence.checked_next().expect("a next sequence");
 }
 
-/// Plant two sects that are opposed in alignment and equally strong in `region`.
+/// 在 `region` 中植入两个阵营对立、势力相当的教派。
 ///
-/// Both are filed under the region, exactly as the founding arm files them, so the ledger the
-/// conflict arm reads is the one a real run would have grown.
+/// 两者都归档在地区之下，与创教分支的归档方式完全一致，因此
+/// 冲突分支所读的账本就是真实运行会生长出的那一份。
 fn plant_rival_sects(state: &mut WorldState, region: EntityId, founders: (EntityId, EntityId)) {
     let kind = sect_founded_kind()
         .expect("a sect kind")
@@ -191,7 +193,7 @@ fn plant_rival_sects(state: &mut WorldState, region: EntityId, founders: (Entity
     }
 }
 
-/// Every fact of `kind` in the log, oldest first.
+/// 日志中所有 `kind` 类事实，最早的在前。
 fn facts<'a>(state: &'a WorldState, kind: &str) -> Vec<&'a EventEnvelope> {
     state
         .narrative
@@ -205,17 +207,17 @@ fn facts<'a>(state: &'a WorldState, kind: &str) -> Vec<&'a EventEnvelope> {
 // CAP-061: 教派冲突不重复
 // ---------------------------------------------------------------------------------------------
 
-/// An opposed pair is narrated at most once per region per local year, however many days pass.
+/// 对立的两个教派在每个地区每个本地年最多被叙述一次，无论过去多少天。
 ///
 /// The duplicate check is the *log*: the arm asks the ledger whether this pair already fought in
-/// this local year, so replaying the same year cannot produce a second fact.
+/// 在本本地年已被叙述，因此重放同一年不可能产生第二条事实。
 #[test]
 fn an_opposed_pair_never_fights_twice_in_one_year() {
     let mut state = world(1, 3, 150_000);
     let north = region_id(1);
     plant_rival_sects(&mut state, north, (being_id(101), being_id(102)));
 
-    // Walk every day of three local years: one hundred and eighty chances to double-narrate.
+    // 走遍三个本地年的每一天：一百八十次重复叙述的机会。
     for day in 0..(3 * DAYS_PER_YEAR) {
         run_on_day(&mut state, day);
     }
@@ -251,8 +253,8 @@ fn an_opposed_pair_never_fights_twice_in_one_year() {
         "two opposed and competitive sects must fight at least once in three years"
     );
 
-    // The first two local years are the ones this pair is competitive in: thirty points of
-    // founding influence, minus the section of the decay curve the sect has aged through.
+    // 前两个本地年才是这对教派具有竞争力的年份：三十点
+    // 创教影响力，减去该教派已经历的衰减曲线区段。
     let ledger = religion::ledger(&state, state.meta.tick);
     for year in 1..=2 {
         assert!(
@@ -263,7 +265,7 @@ fn an_opposed_pair_never_fights_twice_in_one_year() {
 }
 
 /// The conflict arm asks the *log*, not a live counter: a ledger rebuilt from a log that already
-/// carries this year's fight reports the fight and refuses a second one.
+/// 已记录本年争斗时，上报这场争斗并拒绝第二场。
 #[test]
 fn the_year_memory_is_read_back_out_of_the_log() {
     let mut state = world(1, 3, 150_000);
@@ -276,7 +278,7 @@ fn the_year_memory_is_read_back_out_of_the_log() {
         ledger.conflicted(1, 2, 1),
         "the first day of year one must have narrated the fight"
     );
-    // The very next day of the same local year sees the fact and declines to repeat it.
+    // 同一本地年的第二天就看到这条事实，并拒绝重复它。
     run_on_day(&mut state, DAYS_PER_YEAR + 1);
     let ledger = religion::ledger(&state, state.meta.tick);
     let fights: Vec<religion::Conflict> = ledger
@@ -295,8 +297,8 @@ fn the_year_memory_is_read_back_out_of_the_log() {
 // CAP-061: 信仰状态可追溯
 // ---------------------------------------------------------------------------------------------
 
-/// The belief of a region on a day is a read over facts: it names only sects whose founding is in
-/// the log, it is empty before the founding, and it never rises when nothing was written.
+/// 某地区某日的信仰是对事实的一次读取：它只列出其创教记录在
+/// 日志中的教派，创教之前为空，且在没有写入任何东西时绝不上升。
 #[test]
 fn belief_is_derived_from_the_founding_and_the_conversions() {
     let mut state = world(1, 3, 150_000);
@@ -312,7 +314,7 @@ fn belief_is_derived_from_the_founding_and_the_conversions() {
         "the planted sects must be visible in the ledger"
     );
 
-    // Before its founding day a sect has no standing: the query reads the founding record.
+    // 在其创教日之前，教派没有任何地位：查询读的是创教记录。
     let later = ledger.sects.values().map(|sect| sect.founded_day).max();
     let Some(later) = later else {
         panic!("a sect must have been founded");
@@ -333,7 +335,7 @@ fn belief_is_derived_from_the_founding_and_the_conversions() {
         }
     }
 
-    // Every sect the belief query names is traceable to a founding fact in the same log.
+    // 信仰查询列出的每个教派都能追溯到同一份日志中的一条创教事实。
     let belief = ledger.belief_in(north, DAYS_PER_YEAR, later);
     assert!(
         !belief.is_empty(),
@@ -354,8 +356,8 @@ fn belief_is_derived_from_the_founding_and_the_conversions() {
         );
     }
 
-    // The standing of a sect only falls while the log carries no new conversion: decay is derived
-    // from the sect's age, so a year of silence is a year of lost ground.
+    // 在没有新的皈依写入日志时，教派的地位只会下降：衰减是
+    // 由教派年龄推导出来的，因此沉默一年就是失地一年。
     for sect in ledger.sects.values() {
         let now = ledger.influence_at(sect.sect_id, DAYS_PER_YEAR, later);
         let after = ledger.influence_at(sect.sect_id, DAYS_PER_YEAR, later + DAYS_PER_YEAR);
@@ -370,7 +372,7 @@ fn belief_is_derived_from_the_founding_and_the_conversions() {
 }
 
 /// A conversion fact is *the* evidence of belief growing: the query that includes it is never
-/// smaller than the query the day before, and the belief query after the run names the sect.
+/// 比前一天的查询更小，而运行之后的信仰查询会列出该教派。
 #[test]
 fn a_conversion_is_what_the_belief_query_adds_up() {
     let mut state = world(2, 3, 150_000);
@@ -406,14 +408,14 @@ fn a_conversion_is_what_the_belief_query_adds_up() {
         );
     }
 
-    // The same log answers the same belief twice: the query is a fold, not a cache.
+    // 同一份日志两次给出相同的信仰：该查询是一次折叠，而不是缓存。
     let again = religion::ledger(&state, state.meta.tick);
     assert_eq!(
         ledger.belief_in(north, DAYS_PER_YEAR, DAYS_PER_YEAR),
         again.belief_in(north, DAYS_PER_YEAR, DAYS_PER_YEAR),
         "two folds over one log must agree"
     );
-    // A region nobody converted in stays out of the belief state of the sect that stayed home.
+    // 无人皈依的地区不会进入那个留守教派的信仰状态。
     let far = ledger.belief_in(other, DAYS_PER_YEAR, DAYS_PER_YEAR);
     assert!(
         far.is_empty() || far.iter().all(|(_, influence)| *influence <= 100),
@@ -425,13 +427,13 @@ fn a_conversion_is_what_the_belief_query_adds_up() {
 // CAP-061: 神化 and the dharma era
 // ---------------------------------------------------------------------------------------------
 
-/// Only the dead ascend, and only once: the second ascension of one ancestor is refused by the
-/// permanent deification map.
+/// 只有死者才能升神，而且只能升一次：同一祖先的第二次升神会被
+/// 永久神化映射拒绝。
 #[test]
 fn a_dead_being_ascends_at_most_once() {
     let mut state = world(1, 4, 150_000);
     let north = region_id(1);
-    // A sect carried by the being we are about to kill: a carrier makes a deification likely.
+    // 由我们即将杀死的那个 being 所承载的教派：有承载者就使神化更可能发生。
     let carrier = Sect {
         sect_id: 7,
         founder: being_id(101),
@@ -446,12 +448,12 @@ fn a_dead_being_ascends_at_most_once() {
         .as_str()
         .to_owned();
     plant(&mut state, &kind, north, carrier.to_payload());
-    // The founder dies; the ascension arm may now consider it.
+    // 创始人死去；升神分支现在可以考虑它。
     if let Some(record) = state.society.beings.get_mut(&being_id(101)) {
         record.alive = false;
         record.energy = BasisPoints::new(10_000);
     }
-    // Ascensions are capped one per tick, so a handful of days is the honest window.
+    // 升神每个 tick 上限为一次，因此几天才是诚实的窗口。
     for day in 1..=8 {
         run_on_day(&mut state, day);
     }
@@ -482,12 +484,12 @@ fn a_dead_being_ascends_at_most_once() {
     );
 }
 
-/// The dharma era turns only along the table: every turn in the log is an edge of
-/// [`religion::dharma_transition`], replayed in order from the flourishing default.
+/// dharma 纪元只沿表转向：日志中的每一次转向都是
+/// [`religion::dharma_transition`] 的一条边，从默认的兴盛态起按序重放。
 #[test]
 fn the_era_turns_only_along_the_table() {
     let mut state = world(1, 3, 0);
-    // An empty granary next to a positive capacity is the famine signal.
+    // 空粮仓配上正容量，就是饥荒信号。
     run_on_day(&mut state, 1);
     let kind = religion::dharma_kind().expect("a dharma kind");
     let first = facts(&state, kind.as_str());
@@ -497,7 +499,7 @@ fn the_era_turns_only_along_the_table() {
         "an empty granary on the first day must turn the era exactly once"
     );
 
-    // A full granary is the prosperity signal, which turns a declining era back.
+    // 满粮仓是繁荣信号，它会把衰落的纪元扳回。
     if let Some(place) = state.physical.locations.values_mut().next() {
         place.food_stock = Grams::new(150_000);
     }
@@ -547,11 +549,11 @@ fn the_era_turns_only_along_the_table() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The bounds, and the interface
+// 边界与接口
 // ---------------------------------------------------------------------------------------------
 
-/// The sect and deification maps are bounded, and the system is what keeps them bounded: a run
-/// never writes past the caps, however many regions and beings the world holds.
+/// 教派映射与神化映射是有界的，而系统正是让它们保持有界的那一环：一次运行
+/// 无论世界容纳多少地区与 being，都绝不写到上限之外。
 #[test]
 fn the_sect_population_is_bounded() {
     let mut state = world(6, 4, 150_000);
@@ -569,7 +571,7 @@ fn the_sect_population_is_bounded() {
             ledger.deities.len()
         );
     }
-    // At most one sect a tick, so twelve years of daily reviews cannot found a hundred.
+    // 每个 tick 至多一个教派，因此十二年的每日审查也立不出一百个。
     let kind = sect_founded_kind().expect("a sect kind");
     let founded = facts(&state, kind.as_str()).len();
     assert!(
@@ -578,8 +580,8 @@ fn the_sect_population_is_bounded() {
     );
 }
 
-/// A fact is either the whole record or none of it: a payload one byte long, one byte short or
-/// carrying an impossible influence is refused, never trimmed to fit.
+/// 一条事实要么是完整记录，要么一点都不算：payload 长一个字节、短一个字节，或
+/// 携带不可能的影响力，都会被拒绝，绝不裁短以适配。
 #[test]
 fn an_over_long_sect_payload_is_refused_not_truncated() {
     let north = region_id(1);
@@ -623,11 +625,11 @@ fn an_over_long_sect_payload_is_refused_not_truncated() {
     );
 }
 
-/// The three systems of this slice write the narrative log and nothing else, and they declare the
-/// current schema, the resolving stage and a serial schedule.
+/// 本切片的三个系统只写叙事日志，不写其他任何东西，并且它们声明了
+/// 当前 schema、resolving 阶段与串行调度。
 ///
 /// This is `tests/social.rs::the_social_systems_write_only_facts`, repeated for ids twenty-five to
-/// twenty-seven so the older assertion keeps guarding exactly the three systems it names.
+/// 二十七，好让较早的那条断言继续恰好守护它所点名的三个系统。
 #[test]
 fn the_social_c_systems_write_only_facts() {
     let registry = world_sim::default_registry().expect("the shipped registry builds");
@@ -664,8 +666,8 @@ fn the_social_c_systems_write_only_facts() {
     );
 }
 
-/// A whole world runs the religion slice through the real registry without a model and without a
-/// float, and every fact it grows hangs off a real entity.
+/// 整个世界在没有模型、也没有
+/// 浮点的情况下经真实注册表跑起宗教切片，它生长出的每条事实都挂在一个真实实体上。
 #[test]
 fn a_world_runs_the_religion_slice() {
     let mut state = world(2, 3, 150_000);

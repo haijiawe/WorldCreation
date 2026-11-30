@@ -1,9 +1,9 @@
-//! Tests for [`world_ai::context`]: what a model is shown, and what the two hashes
-//! mean.
+//! [`world_ai::context`] 的测试：模型看到什么，以及两个哈希
+//! 各自是什么意思。
 //!
-//! Covers contract §4.5 requirements 3 (prompt must name the allowed intents),
-//! 6 (`context_hash` stability and sensitivity) and the "no internal ids in the
-//! prompt" boundary.
+//! 覆盖契约 §4.5 第 3 条（prompt 必须写明允许的意图）、
+//! 第 6 条（`context_hash` 的稳定性与敏感性），以及「prompt 中不含内部 id」
+//! 这条边界。
 
 mod common;
 
@@ -81,8 +81,8 @@ fn whole_view_hash_covers_the_legal_intent_order() {
 
 #[test]
 fn fingerprint_matches_a_manually_serialized_subject() {
-    // The fingerprint is defined as blake3(postcard(subject)); recomputing it here
-    // independently catches a change that silently switched hash input.
+    // 指纹定义为 blake3(postcard(subject))；在这里独立重算一遍
+    // 可以抓住那种悄悄换了哈希输入的改动。
     let being: ContextBeingView = subject();
     let encoded = postcard::to_allocvec(&being).expect("subject is encodable");
     assert_eq!(being.fingerprint(), *blake3::hash(&encoded).as_bytes());
@@ -114,7 +114,7 @@ fn to_messages_leaks_no_internal_identifiers() {
     assert!(!joined.contains(&view.world_id.to_hex()));
     assert!(!joined.contains(&view.subject.being_id.to_base32()));
     assert!(!joined.contains("revision"));
-    // The display name and location *are* allowed: the model needs them.
+    // 显示名与地点*是*允许的：模型需要它们。
     assert!(joined.contains("Ada"));
     assert!(joined.contains("Market"));
 }

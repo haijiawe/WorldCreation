@@ -1,0 +1,11 @@
+[PASS] 1-columns 16 列
+[PASS] 2-rows 108 行
+[PASS] 3-width 字段数 16
+[PASS] 4-coverage S0-E0 … S5-E17 恰好 108 格
+[PASS] 5-levels D1=57 D2=7 N/A=44
+[PASS] 6-d2-ids S0-E13,S1-E13,S2-E13,S3-E13,S4-E13,S5-E13,S5-E9
+[PASS] 7-disposition 等级与 disposition 一致
+[PASS] 8-no-empty 16 列全部非空
+[PASS] 9-trigger-action 每格都有 trigger 与 next_action
+
+合计：PASS 9 / FAIL 0

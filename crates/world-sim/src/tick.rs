@@ -1,27 +1,27 @@
-//! The tick driver: run every due system, apply its changes, then advance time.
+//! tick 驱动器：运行每一个到期系统，应用其改动，然后推进时间。
 //!
-//! [`advance_once`] is the only function that moves a world forward. It runs the
-//! registered systems in execution order (stage, then system id), honouring each system's
-//! cadence, and applies each change set through [`crate::applier::apply`] so validation
-//! precedes every write.
+//! [`advance_once`] 是唯一推动世界前进的函数。它按执行顺序（先 stage、再 system id）
+//! 运行已注册的系统，遵守每个系统的
+//! 节奏，并通过 [`crate::applier::apply`] 应用每一组改动，因此校验
+//! 先于每一次写入。
 //!
-//! ## Whole-tick rollback
+//! ## 整 tick 回滚
 //!
-//! The driver advances a clone of the state and swaps it in only after every system has
-//! run and every change set has been applied. If anything fails — a system error or a
-//! rejected mutation — the function returns the error and the caller's [`WorldState`] is
-//! untouched, so a failed tick leaves no half-applied facts.
+//! 驱动器推进 state 的一个克隆，只有在所有系统都
+//! 运行过、且每一组改动都已应用之后，才把它换进去。若有任何失败——系统错误或
+//! 被拒绝的 mutation——函数就返回错误，调用方的 [`WorldState`]
+//! 保持不变，因此失败的 tick 不会留下半应用的事实。
 //!
-//! The cost is one full [`WorldState`] clone per tick (`O(state size)` bytes copied). That
-//! is the simple, obviously-correct option for this slice; a later job can replace it with
-//! an undo log or a copy-on-write arena once the performance budget demands it, without
-//! changing any seam in this module.
+//! 代价是每个 tick 一次完整 [`WorldState`] 克隆（复制 `O(state size)` 字节）。这对本切片
+//! 是最简单、显然正确的选择；后续 job 可以在性能预算提出要求时换成
+//! 撤销日志或写时复制 arena，而不改变本模块中的任何接缝。
+//! 这里不读任何时钟：tick 就是逻辑时间。因此 [`TickOutcome::stage_timings`]
 //!
-//! ## No clock
+//! ## 没有时钟
 //!
-//! Nothing here reads a clock: the tick is logical time. [`TickOutcome::stage_timings`]
-//! therefore carries **operation counts** (mutations applied per stage), not elapsed
-//! microseconds; real timing belongs in `benches/`, where a monotonic clock is allowed.
+//! 承载的是**操作计数**（每个 stage 应用的 mutation 数），而不是流逝的
+//! 微秒；真正的计时属于 `benches/`，那里允许使用单调时钟。
+//! 一次成功的 tick 做了什么。
 
 use world_domain::{Cadence, Revision, Stage, SystemId, Tick};
 
@@ -32,31 +32,31 @@ use crate::registry::SystemRegistry;
 use crate::state::WorldState;
 use crate::system::{RngScope, SystemContext};
 
-/// What one successful tick did.
+/// 世界现在所处的 tick：被模拟的 tick 加一。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TickOutcome {
-    /// The tick the world now stands at: the tick that was simulated plus one.
+    /// 世界现在所处的 revision。
     pub tick: Tick,
-    /// The revision the world now stands at.
+    /// tick 期间追加的事件。
     pub revision: Revision,
-    /// Events appended during the tick.
+    /// tick 期间落地的 mutation，包括每个系统的 `SetLastRun`。
     pub events: usize,
-    /// Mutations landed during the tick, including each system's `SetLastRun`.
+    /// 按 stage 首次运行的顺序排列的每 stage 操作计数。
     pub mutations: usize,
-    /// Per-stage operation counts, in the order the stages first ran.
+    /// 其中的 `u64` 是落地 mutation 的计数，绝不是流逝时间：tick 路径
     ///
-    /// The `u64` is a count of landed mutations, never elapsed time: the tick path is
-    /// forbidden to read a clock.
+    /// 被禁止读取时钟。
+    /// 把世界恰好推进一个 tick。
     pub stage_timings: Vec<(Stage, u64)>,
 }
 
-/// Advances the world by exactly one tick.
+/// 当某个系统失败、某组改动被拒绝，或逻辑时钟或
 ///
 /// # Errors
 ///
-/// Returns [`SimError`] when a system fails, when a change set is rejected, or when the
-/// logical clock or the revision counter is exhausted. In every case the caller's state is
-/// left unmodified.
+/// revision 计数器耗尽时，返回 [`SimError`]。上述每种情况下，调用方的 state
+/// 都保持不变。
+/// 本次 tick 中已提交的事件构成日志的一个后缀，因为 tick
 pub fn advance_once(
     state: &mut WorldState,
     registry: &SystemRegistry,
@@ -73,8 +73,8 @@ pub fn advance_once(
             continue;
         }
 
-        // Events already committed in this tick form a suffix of the log, because ticks
-        // only ever increase.
+        // 只会递增。
+        // 记录“该系统运行过”的是驱动器，而不是系统本身：关于
         let first_event = working
             .narrative
             .events
@@ -91,8 +91,8 @@ pub fn advance_once(
             system.run(&cx, &mut changes)?;
         }
 
-        // The driver, not the system, records that the system ran: bookkeeping about the
-        // scheduler must not be something a system can forge.
+        // 调度器的记账不能让系统伪造。
+        // 当 `system` 在 `tick` 到期时返回 `true`。
         changes.push(Mutation::SetLastRun {
             system: meta.id,
             tick,
@@ -131,10 +131,10 @@ pub fn advance_once(
     })
 }
 
-/// Returns `true` when `system` is due at `tick`.
+/// 从未运行过的系统立即到期；否则由节奏决定，这使得
 ///
-/// A system that never ran is due immediately; otherwise the cadence decides, which makes
-/// a cadence of `n` produce runs at ticks `0, n, 2n, …`.
+/// 节奏为 `n` 会在 tick `0, n, 2n, …` 上产生运行。
+/// 当 `tick` 是本地日的第一个 tick 时返回 `true`。
 fn is_due(state: &WorldState, system: SystemId, cadence: Cadence, tick: Tick) -> bool {
     match state.system_state.last_run(system) {
         Some(last) => cadence.is_due(last, tick),
@@ -142,17 +142,17 @@ fn is_due(state: &WorldState, system: SystemId, cadence: Cadence, tick: Tick) ->
     }
 }
 
-/// Returns `true` when `tick` is the first tick of a local day.
+/// 若干系统按本地*日*或本地*年*表述自己的概率，而
 ///
-/// Several systems quote their probabilities per local *day* or per local *year* while the
-/// scheduler runs them every tick. Rolling such a probability on every tick would turn, say,
-/// "thirty per cent a year" into a certainty inside the first hour of the world, and a
-/// seasonal rule gated on "day of year is a multiple of ninety" would fire on all
-/// twenty-four ticks of that day. Those systems therefore do their rolling work only on the
-/// first tick of a local day and leave the rest of the day to the arms that must observe
-/// every tick (a death, for instance, is visible in the change window of exactly one tick).
+/// 调度器每个 tick 都运行它们。每个 tick 都掷这样的概率，会把比如
+/// “一年百分之三十”在世界头一个小时内变成必然，而一条以
+/// “一年中的第几天是九十的倍数”为条件的季节规则会在那一天的全部
+/// 二十四个 tick 上都触发。因此那些系统只在本地日的第一个
+/// tick 做掷骰工作，其余时间留给必须每个 tick 观察的
+/// 分支（例如一次死亡只在恰好一个 tick 的变更窗口内可见）。
+/// 时钟从世界读取，绝不从宿主读取，因此这里保持确定性。
 ///
-/// The clock is read from the world, never from the host, so this stays deterministic.
+/// 环境退化：region 在极端天气或
 pub fn is_first_tick_of_day(state: &WorldState, tick: Tick) -> bool {
     let day = u64::from(state.meta.clock.day_length_ticks);
     let day = if day == 0 {

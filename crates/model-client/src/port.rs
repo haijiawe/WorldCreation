@@ -1,65 +1,65 @@
-//! The `ModelPort` trait and cancellation.
+//! `ModelPort` trait 与取消机制。
 //!
-//! Frozen by `jobs/JOB-0005-model-sidecar/contract.md` §4.3. Every caller is
-//! written against this trait, never against an HTTP client, so a future cloud
-//! provider is a new impl rather than an edit to `world-ai`.
+//! 由 `jobs/JOB-0005-model-sidecar/contract.md` §4.3 冻结。所有调用方都
+//! 针对该 trait 编写，而非直接依赖 HTTP 客户端，因此未来的云端
+//! 供应商只需新增一个实现，不必修改 `world-ai`。
 
 use async_trait::async_trait;
 
 use crate::types::{ModelError, ModelHealth, ModelRequest, ModelResponse};
 
-/// A one-way "stop asking" flag.
+/// 单向的「停止请求」标志。
 ///
-/// Cloned freely; firing any clone fires all of them. The adapter races it
-/// against the in-flight request and reports [`ModelError::Cancelled`], which is
-/// deliberately distinct from a timeout — a cancelled request is not a sick
-/// model and must not flip the health state to degraded.
+/// 可自由克隆；触发任一副本即触发全部。适配器将其与
+/// 进行中的请求竞速，并报告 [`ModelError::Cancelled`]；该错误刻意
+/// 区别于超时——被取消的请求不代表模型故障，
+/// 不得因此将健康状态切为降级。
 #[derive(Debug, Clone, Default)]
 pub struct CancelToken {
     fired: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl CancelToken {
-    /// A fresh, unfired token.
+    /// 新建的、尚未触发的令牌。
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Fire it. Idempotent.
+    /// 触发它。幂等。
     pub fn fire(&self) {
         self.fired.store(true, std::sync::atomic::Ordering::SeqCst);
     }
 
-    /// Whether it has been fired.
+    /// 是否已触发。
     pub fn is_fired(&self) -> bool {
         self.fired.load(std::sync::atomic::Ordering::SeqCst)
     }
 
-    /// A token that fires when either this one or the returned one fires.
+    /// 当本令牌或返回的新令牌任一触发时，新令牌即触发。
     ///
-    /// Used so one request can be cancelled by the queue owner and by a
-    /// shutdown at the same time without either knowing about the other.
+    /// 这样同一请求既可被队列所有者取消，也可被
+    /// 停机流程取消，双方都无需知道对方的存在。
     pub fn child(&self) -> Self {
         self.clone()
     }
 }
 
-/// The single door to a language model.
+/// 访问语言模型的唯一入口。
 #[async_trait]
 pub trait ModelPort: Send + Sync {
-    /// Ask the model once.
+    /// 向模型请求一次。
     ///
-    /// Implementations must honour `cancel` promptly and must never panic on a
-    /// malformed reply — that is a [`ModelError::BadResponse`].
+    /// 实现必须及时响应 `cancel`，且绝不能因
+    /// 畸形回复而 panic——那应返回 [`ModelError::BadResponse`]。
     async fn complete(
         &self,
         req: ModelRequest,
         cancel: CancelToken,
     ) -> Result<ModelResponse, ModelError>;
 
-    /// Whether the model can answer right now.
+    /// 模型此刻能否应答。
     ///
-    /// Must be cheap and must not panic; a dead backend is `ready: false` with a
-    /// reason, not an error.
+    /// 必须轻量且不得 panic；后端失效应返回 `ready: false` 并附上
+    /// 原因，而不是错误。
     async fn health(&self) -> ModelHealth;
 }

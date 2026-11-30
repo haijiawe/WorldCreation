@@ -1,14 +1,14 @@
-//! Determinism, key-separation and draw-index-contract tests.
+//! 确定性、键分离与 draw_index 约定测试。
 //!
-//! These are the properties the architecture depends on: the same key always
-//! yields the same value, different key components yield different streams, and
-//! `draw_index` is an explicit position rather than an ambient cursor.
+//! 这些是架构所依赖的性质：同一个键总是产出同一个值，
+//! 不同的键分量产出不同的流，而
+//! `draw_index` 是显式位置而不是环境游标。
 
 use std::collections::HashSet;
 
 use world_rng::{Purpose, RngError, RngKey, RngStream};
 
-/// A key with every component spelled out; tests perturb one component at a time.
+/// 一个把每个分量都写明的键；测试每次扰动其中一个分量。
 fn key_for(
     world_seed: u64,
     system_id: u16,
@@ -27,20 +27,20 @@ fn key_for(
         .build()
 }
 
-/// The default key used by most tests.
+/// 大多数测试使用的默认键。
 fn base_key() -> RngKey {
     key_for(0x5eed_0000_0000_0001, 1, 42, 1_000, Purpose::Terrain, 0)
 }
 
-/// First `count` values of the `u64` stream starting at the key's `draw_index`.
+/// 从该键的 `draw_index` 开始的 `u64` 流的前 `count` 个值。
 fn u64_stream(key: RngKey, count: u32) -> Vec<u64> {
     (0..count)
         .map(|offset| key.with_draw_index(key.draw_index() + offset).u64())
         .collect()
 }
 
-/// Asserts two keys describe different streams, without relying on a single
-/// comparison that a coincidence could satisfy.
+/// 断言两个键描述的是不同的流，且不依赖单次比较
+/// —— 那可能被一次巧合满足。
 fn assert_distinct_streams(left: RngKey, right: RngKey, label: &str) {
     let left_values = u64_stream(left, 8);
     let right_values = u64_stream(right, 8);
@@ -79,7 +79,7 @@ fn typed_views_do_not_interfere() {
         key.u32_below(1_000).unwrap(),
         key.i64_in(-3, 3).unwrap(),
     );
-    // Draw other things in between; the views above must be unchanged.
+    // 在这之间抽别的东西；上面的各个视图必须保持不变。
     for index in 1..100 {
         let _ = key.with_draw_index(index).u64();
     }
@@ -150,8 +150,8 @@ fn different_tick_yields_a_different_stream() {
 
 #[test]
 fn different_entity_yields_a_different_stream() {
-    // Includes ids that differ only in a high lane, to catch a derivation that
-    // only hashes the low 32 (or 64) bits.
+    // 包含仅在高位通道不同的 id，以捕捉只哈希低 32（或 64）位的
+    // 派生实现。
     let entities = [0_u128, 1, 2, 41, 43, u128::MAX, 1 << 32, 1 << 64, 1 << 96];
     for entity in entities {
         if entity == base_key().entity_id() {
@@ -233,7 +233,7 @@ fn stream_skip_matches_pure_draws() {
 fn stream_reports_exhaustion_instead_of_wrapping() {
     let key = base_key().with_draw_index(u32::MAX);
     let mut stream = RngStream::new(key);
-    // The last position is still producible, and equals the pure draw.
+    // 最后一个位置仍可产出，且等于纯抽取的结果。
     assert_eq!(stream.next_u64().unwrap(), key.u64());
     assert!(stream.is_exhausted());
     assert_eq!(stream.next_u64(), Err(RngError::StreamExhausted));
@@ -241,7 +241,7 @@ fn stream_reports_exhaustion_instead_of_wrapping() {
     assert_eq!(stream.next_u32_below(10), Err(RngError::StreamExhausted));
     assert_eq!(stream.skip(1), Err(RngError::StreamExhausted));
 
-    // `draw_index` never wraps.
+    // `draw_index` 绝不回绕。
     assert_eq!(
         key.next_draw_index(),
         Err(RngError::StreamExhausted),
@@ -282,23 +282,23 @@ fn u32_below_stays_in_range_and_is_reproducible() {
             seen.insert(value);
         }
         if bound <= 64 {
-            // Coupon collector: 2000 draws easily cover a tiny bound.
+            // 集齐者问题：2000 次抽取足以覆盖一个很小的上界。
             assert_eq!(
                 seen.len(),
                 bound as usize,
                 "bound {bound} should cover every value in a {DRAWS}-draw sample"
             );
         } else if bound <= DRAWS {
-            // 2000 draws over e.g. 1024 buckets leave some empties; require a
-            // spread consistent with uniformity without pinning an exact count.
+            // 2000 次抽取分布在例如 1024 个桶上会留下一些空桶；要求分布
+            // 与均匀性相符，但不钉死一个精确计数。
             assert!(
                 seen.len() * 3 >= (bound as usize) * 2,
                 "bound {bound} covered only {} distinct values",
                 seen.len()
             );
         } else {
-            // The bound is far larger than the sample: collisions should not
-            // happen at all.
+            // 上界远大于样本量：应当完全不会发生
+            // 碰撞。
             assert_eq!(
                 seen.len(),
                 DRAWS as usize,
@@ -377,10 +377,9 @@ fn f32_unit_is_in_the_half_open_unit_interval() {
 
 #[test]
 fn purpose_ids_are_registered_and_contiguous() {
-    // Runtime half of the registration gate: the compile-time assertion in
-    // `src/purpose.rs` proves uniqueness/density of `ALL`, this proves nothing
-    // was registered outside `ALL` (a new variant with an id, but missing from
-    // the array, is caught by scanning every id the enum can answer for).
+    // 注册门禁的运行时那一半：`src/purpose.rs` 中的编译期断言证明了
+    // `ALL` 的唯一性与稠密性，这里则证明没有东西注册在 `ALL` 之外
+    // （一个带着 id 却漏在数组之外的新变体，会被「扫描枚举能应答的每个 id」抓出来）。
     let mut ids = HashSet::new();
     let mut names = HashSet::new();
     for id in 0..=1_024_u16 {

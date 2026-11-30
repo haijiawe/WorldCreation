@@ -1,43 +1,43 @@
 /**
- * Copy and error mapping for the narrative panel (JOB-0025, §9.6).
+ * 叙事面板的文案与错误映射（JOB-0025，§9.6）。
  *
- * `projection/errors.ts` already owns one Chinese entry per `ErrorCode`, and the
- * narrative command reuses those ten codes (contract §3.3: no new codes). Two
- * of its failures are more specific than the shared wording can say, and both
- * are carried in `ApiError.details.reason` rather than in the code — the app-api
- * could not add an `ErrorCode` variant without changing the frozen wire
+ * `projection/errors.ts` 已经为每个 `ErrorCode` 持有一条中文条目，而
+ * 叙事命令复用了那十个错误码（contract §3.3：不新增错误码）。它有两处
+ * 失败比共享措辞所表达的更具体，且这两处
+ * 都携带在 `ApiError.details.reason` 里而不是错误码里——app-api
+ * 无法在不改动冻结的线上词表的前提下新增一个 `ErrorCode` 变体：
  * vocabulary:
  *
- *   * `reason = "world-not-found"` — the world named (or the world on screen)
- *     does not exist. The shared `INVALID_ARGUMENT` copy talks about view /
- *     cursor / page size, which would mislead here.
- *   * `reason = "NARRATIVE_STORE_UNAVAILABLE"` — the side channel is not open or
- *     cannot be read. This is *not* "this world has no prose": the panel must
- *     never render it as an empty list, or a broken store would look like a
- *     world that never spoke.
+ *   * `reason = "world-not-found"`——所指名的世界（或屏幕上的世界）
+ *     不存在。共享的 `INVALID_ARGUMENT` 文案讲的是 view /
+ *     cursor / page size，在这里会误导。
+ *   * `reason = "NARRATIVE_STORE_UNAVAILABLE"`——侧通道未打开或
+ *     无法读取。这*不是*“这个世界没有文字”：面板必须
+ *     绝不把它渲染成空列表，否则一个坏掉的 store 会看起来像
+ *     一个从未开过口的世界。
  *
- * `toTypedApiError` deliberately drops `details` (the five-state UI only needs
- * code / message / correlation id), so this module reads the reason from the raw
- * rejection before delegating the rest to the projection catalog.
+ * `toTypedApiError` 刻意丢弃 `details`（五状态 UI 只需要
+ * code / message / correlation id），因此本模块从原始
+ * 拒绝对象里读出 reason，再把其余部分委派给投影错误码目录。
  */
 import { ErrorCode } from '@worldcreation/contracts';
 
 import { explainProjectionError, type ProjectionFailure } from '../projection/errors';
 import { NarrativeDecodeError, NarrativeRequestError } from './client';
 
-/** The verbatim reason `app-api` puts in `details.reason` for a closed store. */
+/** `app-api` 为已关闭的 store 放入 `details.reason` 的逐字理由。 */
 export const REASON_STORE_UNAVAILABLE = 'NARRATIVE_STORE_UNAVAILABLE';
 
-/** The reason `app-api` puts in `details.reason` for an unknown world. */
+/** * `app-api` 为未知世界放进 `details.reason` 的那个 reason。 */
 export const REASON_WORLD_NOT_FOUND = 'world-not-found';
 
 /**
- * Reads `details.reason` out of whatever the transport rejected with.
+ * 从传输层拒绝时所带的任何对象里读出 `details.reason`。
  *
- * Tauri rejects with the serialised `ApiError` object; some transports hand the
- * same payload over as a JSON string or as an `Error` whose message is that
- * JSON. All three are read here, and anything unreadable is simply `null` so the
- * generic catalog still applies.
+ * Tauri 拒绝时抛出序列化后的 `ApiError` 对象；有些传输把
+ * 同一份 payload 以 JSON 字符串传过来，或作为一个 `Error`，其 message 就是那段
+ * JSON。三种都在这里读取，任何读不出来的都一律视为 `null`，于是
+ * 通用目录仍然适用。
  */
 export function readReason(value: unknown): string | null {
   if (typeof value === 'string') {
@@ -63,7 +63,7 @@ function fromJson(text: string): Record<string, unknown> | null {
       return parsed as Record<string, unknown>;
     }
   } catch {
-    // Not JSON; the caller falls back to the generic catalog.
+    // 不是 JSON；调用方回退到通用目录。
   }
   return null;
 }
@@ -81,12 +81,12 @@ function reasonOfRecord(record: Record<string, unknown> | null): string | null {
 }
 
 /**
- * Maps any rejection from `NarrativeClient` to the copy the panel renders.
+ * 把 `NarrativeClient` 的任何拒绝映射为面板渲染的文案。
  *
- * Order matters: the client's own refusals first (they never reach the backend
- * and have no correlation id), then the two reason-specific cases, then the
- * shared projection catalog for everything else (`BACKPRESSURE` stays
- * backpressure, `STALE_REVISION` stays a refresh prompt, and so on).
+ * 顺序很重要：先客户端自身的拒绝（它们从未到达后端，
+ * 也没有 correlation id），然后是两个与 reason 有关的情形，再是
+ * 其余一切交给共享的投影目录（`BACKPRESSURE` 仍然是
+ * backpressure，`STALE_REVISION` 仍然是刷新提示，依此类推）。
  */
 export function explainNarrativeError(value: unknown): ProjectionFailure {
   if (value instanceof NarrativeRequestError) {
@@ -152,7 +152,7 @@ export function explainNarrativeError(value: unknown): ProjectionFailure {
   return explainProjectionError(value);
 }
 
-/** The typed message of a rejection, for the detail line. */
+/** 拒绝的类型化消息，用于细节行。 */
 function messageOf(value: unknown): string {
   if (value instanceof Error) {
     return value.message;
@@ -169,7 +169,7 @@ function messageOf(value: unknown): string {
   return '';
 }
 
-/** The correlation id of a rejection, or `''` when the payload carries none. */
+/** * 一次拒绝的 correlation id，载荷不带时为 `''`。 */
 function correlationOf(value: unknown): string {
   const record =
     typeof value === 'string'

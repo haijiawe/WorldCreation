@@ -1,39 +1,39 @@
 /**
- * Turns whatever the projection transport rejected with into the Chinese copy
- * the world page renders, plus the retry policy for each stable error code.
+ * 把 projection 传输拒绝的任何东西变成
+ * 世界页面渲染的中文文案，外加每个稳定错误码的重试策略。
  *
- * The five-state contract in `docs/07-studio-ui-and-projection.md` §3 demands a
- * stable code and an actionable recovery path, so each wire code gets exactly
- * one entry here: the page never invents display text per component. Codes are
- * matched as values, never as substrings of a message.
+ * `docs/07-studio-ui-and-projection.md` §3 的五态契约要求
+ * 稳定 code 与可操作的恢复路径，所以每个 wire code 恰好得到
+ * 这里的一个条目：页面绝不为每个组件自造显示文本。Code
+ * 按值匹配，绝不按消息的子串匹配。
  *
- * `STALE_REVISION` and `BACKPRESSURE` are deliberately NOT ordinary errors:
- * a stale cursor is repaired by refreshing (the data is fine, our cursor is
- * behind) and backpressure is a load-protection signal, not a failure. They get
- * their own `kind`, and the page renders them as their own states.
+ * `STALE_REVISION` 和 `BACKPRESSURE` 故意**不**当作普通错误：
+ * 过期的 cursor 靠刷新修复（数据是好的，是我们的 cursor
+ * 落后了），而 backpressure 是负载保护信号，不是失败。它们有
+ * 自己的 `kind`，页面把它们渲染成各自的状态。
  */
 import { ErrorCode } from '@worldcreation/contracts';
 
 import { toTypedApiError } from '../appInfo';
 import { ProjectionDecodeError, ProjectionRequestError } from './client';
 
-/** How the page should present a projection failure. */
+/** 页面应如何呈现投影失败。 */
 export type ProjectionFailureKind =
   | 'retryable'
   | 'not_retryable'
   | 'stale'
   | 'backpressure';
 
-/** Everything a panel needs to explain one failed projection query. */
+/** * 面板解释一次失败的 projection 查询所需的全部内容。 */
 export interface ProjectionFailure {
   kind: ProjectionFailureKind;
   code: ErrorCode;
-  /** Raw message from the backend, shown after the explanation. */
+  /** * 来自后端的原始消息，放在解释之后显示。 */
   detail: string;
   title: string;
   explanation: string;
   recovery: string;
-  /** Whether repeating the exact same request could plausibly succeed. */
+  /** * 重复完全相同的请求是否有可能成功。 */
   retryable: boolean;
   correlationId: string;
 }
@@ -47,8 +47,8 @@ interface CatalogEntry {
 }
 
 /**
- * Exhaustive per-code copy. `Record<ErrorCode, ...>` makes a new wire code a
- * typecheck failure instead of a silent fallback in production.
+ * 逐 code 穷尽的文案。`Record<ErrorCode, ...>` 让新的 wire code 变成
+ * 类型检查失败，而不是生产环境中的静默兜底。
  */
 const CATALOG: Record<ErrorCode, CatalogEntry> = {
   [ErrorCode.InvalidArgument]: {
@@ -132,20 +132,20 @@ const CATALOG: Record<ErrorCode, CatalogEntry> = {
 };
 
 /**
- * Maps any rejection to the copy and retry policy for the affected panel.
+ * 把任何拒绝映射到受影响面板的文案与重试策略。
  *
- * The wire-error normalization itself is shared with the app-info probe
- * (`toTypedApiError`), so a stringified JSON payload or a bare `Error` is
- * handled identically on both pages. An unparseable projection body is
- * reported as its own not-retryable failure rather than as a transient
- * `INTERNAL` error.
+ * wire 错误规范化本身与 app-info 探针共享
+ * （`toTypedApiError`），所以字符串化的 JSON payload 或裸 `Error`
+ * 在两个页面上被同样处理。无法解析的 projection body
+ * 被报为它自己的不可重试失败，而不是当作瞬时故障
+ * `INTERNAL` 错误。
  */
 export function explainProjectionError(value: unknown): ProjectionFailure {
-  // A request the client itself refused (missing `world_id`, contract §5.3
-  // item 1). It reaches the page as `INVALID_ARGUMENT`, but the generic
-  // parameter copy would blame "view/cursor/page size", so it gets its own
-  // explanation: this one is a caller bug, and the page's recovery is to pick a
-  // world, not to fix a cursor.
+  // 客户端自己拒绝的请求（缺少 `world_id`，契约 §5.3
+  // 第 1 项）。它以 `INVALID_ARGUMENT` 到达页面，但通用的
+  // 参数文案会归咎于“视图/游标/页大小”，因此它有自己的
+  // 说明：这一次是调用方的 bug，页面的恢复方式是选一个
+  // 世界，而不是修游标。
   if (value instanceof ProjectionRequestError) {
     return {
       kind: 'not_retryable',

@@ -1,4 +1,4 @@
-//! Tool registration and the permitted path: what happens when every gate lets a call through.
+//! 工具注册与允许的路径：当每道闸门都放行一次调用时会发生什么。
 
 mod common;
 
@@ -8,7 +8,7 @@ use agent_runtime::{
 };
 use common::{ECHO_INPUT, ECHO_SCHEMA, WRITE_SPEC, registry, runtime, session, tick};
 
-/// A spec whose `schema_json` is not JSON at all.
+/// 一份 `schema_json` 根本不是 JSON 的 spec。
 static BROKEN_SCHEMA_SPEC: ToolSpec = ToolSpec {
     name: "broken",
     description: "Declares a schema that does not parse.",
@@ -17,7 +17,7 @@ static BROKEN_SCHEMA_SPEC: ToolSpec = ToolSpec {
     schema_json: "{\"type\": \"object\",",
 };
 
-/// A spec that writes the world but forgot to ask for an approval.
+/// 一份会写世界却忘了申请审批的 spec。
 static UNAPPROVED_WRITE_SPEC: ToolSpec = ToolSpec {
     name: "sneaky_write",
     description: "Writes the world without requiring approval.",
@@ -26,7 +26,7 @@ static UNAPPROVED_WRITE_SPEC: ToolSpec = ToolSpec {
     schema_json: ECHO_SCHEMA,
 };
 
-/// A tool that does nothing; only its spec matters.
+/// 一个什么都不做的工具；只有它的 spec 有意义。
 struct Stub(&'static ToolSpec);
 
 impl AgentTool for Stub {

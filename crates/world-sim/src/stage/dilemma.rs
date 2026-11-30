@@ -1,65 +1,65 @@
-//! The dilemma grammar: ten actions, three risk tiers, and the arithmetic that turns "what
-//! it is" into "how far it goes" (CAP-024; the old `dilemmaLogic` barrel and its six parts).
+//! 困境语法：十种行动、三档风险，以及把“它是什么”变成“它能走多远”的算术（CAP-024；
+//! 旧的 `dilemmaLogic` 桶文件及其六个部分）。
 //!
-//! # The division of labour, which is the whole point
+//! # 分工，这正是全部要点
 //!
-//! The old module stated three rules, and they are kept verbatim because they are the reason
-//! the module exists:
+//! 旧模块陈述了三条规则，它们被逐字保留，因为它们是这个模块
+//! 存在的原因：
 //!
-//! 1. **the engine builds the situation** — who, where, why, how bad, who is standing nearby.
-//!    Deterministic, no options pre-written;
-//! 2. **a model writes the options** — the words are free, but every option has to fall inside
-//!    [`DilemmaAction`], because the action is the boundary of what the world can actually do.
-//!    An option with an action the world cannot perform is a blank shot;
-//! 3. **the engine adjudicates and computes the consequence** — [`adjudicate`] checks that the
-//!    option names a real action and a real risk tier, [`resolve_effect`] turns "risk × size
-//!    of the situation" into a magnitude. **A number a model prints is never believed.**
+//! 1. **引擎构建情境** —— 谁、在哪、为什么、多糟、谁就站在旁边。
+//!    确定性，不预先写好选项；
+//! 2. **模型撰写选项** —— 措辞自由，但每个选项都必须落在
+//!    [`DilemmaAction`] 之内，因为行动是世界实际能做什么的边界。
+//!    行动是世界无法执行的选项只是空包弹；
+//! 3. **引擎裁决并计算后果** —— [`adjudicate`] 检查
+//!    选项是否指名了真实行动与真实风险档，[`resolve_effect`] 把“风险 × 情境
+//!    规模”变成量级。**模型印出来的数字永不被相信。**
 //!
-//! # Why no numbers in an option
+//! # 为什么选项里不能有数字
 //!
 //! The old note is worth quoting exactly: 实测 4B 爱在选项里夹带数值承诺（「可多撑七天」）。
-//! If such a claim were believed, the model would be writing the rules. [`sanitize_label`]
-//! strips quantifiers from the label, and the effect is computed only by this module.
+//! 如果这种声称被相信，模型就在写规则了。[`sanitize_label`]
+//! 剥掉标签中的量词，效果只由本模块计算。
 //!
-//! # What is dropped
+//! # 丢弃了什么
 //!
-//! The old code carried `targetId` / `targetFaction` as free strings and checked them against
-//! the world by name. Here an option targets an [`EntityId`] or nothing; a name is not an
-//! address. The old `DilemmaSituation` also carried Chinese narrative prose for the prompt;
-//! that belongs to the narrative side channel, so this module carries only the numbers a
-//! settlement needs (see `docs/05` §9.6, D-NARR-1).
+//! 旧代码把 `targetId` / `targetFaction` 当作自由字符串并按名字到
+//! 世界里校验。这里选项指向一个 [`EntityId`] 或什么都不指；名字不是
+//! 地址。旧的 `DilemmaSituation` 还携带用于提示词的中文叙事散文；
+//! 那属于叙事侧信道，所以本模块只携带结算所需的数字（见 `docs/05` §9.6、D-NARR-1）。
+//! 结算所需的内容（见 `docs/05` §9.6、D-NARR-1）。
 
 use world_domain::{DomainError, EntityId, EventEnvelope};
 
 use super::BP_SCALE;
 
-/// The ten actions the world can resolve. A closed set, taken from the old `DILEMMA_ACTIONS`.
+/// 世界能裁决的十种行动。闭集，取自旧的 `DILEMMA_ACTIONS`。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum DilemmaAction {
-    /// Tear the mask off: a public outburst, a fight.
+    /// 撕下面具：公开爆发、动手。
     Confront = 0,
-    /// Make common cause, take shelter under someone stronger.
+    /// 结盟，躲到更强者的庇护下。
     Ally = 1,
-    /// Trade, buy, sell, borrow.
+    /// 贸易，买、卖、借贷。
     Trade = 2,
-    /// Marry, apprentice, adopt.
+    /// 婚配、拜师、收养。
     Bind = 3,
-    /// Shut in, drill hard, push for a breakthrough.
+    /// 闭门苦修，猛钻，冲击突破。
     Strive = 4,
-    /// Make something: a work, a tool, a product.
+    /// 造出某物：一件作品、一件工具、一件产品。
     Craft = 5,
-    /// Drill troops, sharpen a skill.
+    /// 操练军队，磨锐技能。
     Train = 6,
-    /// Hide it, under-report it, hoard it.
+    /// 藏起来、少报、囤积。
     Conceal = 7,
-    /// Report it up, obey.
+    /// 向上呈报、服从。
     Submit = 8,
-    /// Leave: depart, migrate, slip away.
+    /// 离开：启程、迁徙、溜走。
     Flee = 9,
 }
 
 impl DilemmaAction {
-    /// Every action, in wire-code order.
+    /// 每种行动，按线格式码序。
     pub const ALL: [Self; 10] = [
         Self::Confront,
         Self::Ally,
@@ -73,7 +73,7 @@ impl DilemmaAction {
         Self::Flee,
     ];
 
-    /// The stable wire code. Never reassign an existing number.
+    /// 稳定的线格式码。永不重分配已有的数字。
     #[must_use]
     pub const fn code(self) -> u8 {
         match self {
@@ -90,7 +90,7 @@ impl DilemmaAction {
         }
     }
 
-    /// Inverse of [`Self::code`].
+    /// [`Self::code`] 的逆。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -108,7 +108,7 @@ impl DilemmaAction {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -125,15 +125,15 @@ impl DilemmaAction {
         }
     }
 
-    /// The world fact this action lands, when it lands one immediately.
+    /// 该行动会落地的世界事实，若它立即落地的话。
     ///
-    /// The old table mapped seven of the ten actions onto bus events and left `conceal`,
-    /// `submit` and `flee` as `null` on purpose: their consequence is **deferred** (a hidden
-    /// famine arrives later), so they grow a latent hazard instead of an immediate fact.
-    /// Those three return `None` here for the same reason, and the deferred path is
+    /// 旧表把十种行动中的七种映射到总线事件，并有意把 `conceal`、
+    /// `submit` 和 `flee` 留作 `null`：它们的后果是**延迟的**（隐藏的
+    /// 饥荒日后才来），所以它们增长的是一个潜在危险而不是即时事实。
+    /// 那三种在这里因同样理由返回 `None`，延迟路径在
     /// [`OptionEffect::latent_hazard_bp`].
     ///
-    /// Every kind named here is one this kernel actually emits, which is the modern form of
+    /// 这里指名的每一种都是本内核实际会发出的，这是总线事件的现代形式。
     /// the old rule "无订阅者的类型不许进表": a kind with no writer is a dead mechanism.
     #[must_use]
     pub const fn fact_kind(self) -> Option<&'static str> {
@@ -149,16 +149,16 @@ impl DilemmaAction {
         }
     }
 
-    /// Whether this action's consequence is deferred rather than immediate.
+    /// 该行动的后果是否延迟而非即时。
     #[must_use]
     pub const fn is_deferred(self) -> bool {
         matches!(self, Self::Conceal | Self::Submit | Self::Flee)
     }
 
-    /// How likely the action is to be adjudicated as feasible at all, in basis points.
+    /// 该行动被判为可行的可能性，以基点计。
     ///
-    /// A fight needs nothing but anger; a marriage needs two people who will have it. The
-    /// numbers are a product decision and they are all here, never in the option.
+    /// 一场争斗只需愤怒；一场婚姻需要两个愿意的人。这些
+    /// 数字是产品决策，全都在这里，从不在选项里。
     #[must_use]
     pub const fn feasibility_bp(self) -> i32 {
         match self {
@@ -170,23 +170,23 @@ impl DilemmaAction {
     }
 }
 
-/// How hard the being is pushing. A closed set, taken from the old `DILEMMA_RISKS`.
+/// 这个 being 的推力有多大。闭集，取自旧的 `DILEMMA_RISKS`。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum DilemmaRisk {
-    /// Cautious: little progress, little blowback.
+    /// 谨慎：进展小，反噬也小。
     Safe = 0,
-    /// The middle course, and the default when a model says nothing sensible.
+    /// 中间路线，当模型说不出合理内容时的默认。
     Bold = 1,
-    /// All in: most progress, most blowback, and it costs the being's peace of mind even when
-    /// it works.
+    /// 全押：进展最大，反噬最大，而且即使成功，它也耗费这个 being 的内心
+    /// 平静。
     Reckless = 2,
 }
 
 impl DilemmaRisk {
-    /// Every risk tier, in wire-code order.
+    /// 每个风险档，按线格式码序。
     pub const ALL: [Self; 3] = [Self::Safe, Self::Bold, Self::Reckless];
 
-    /// The stable wire code. Never reassign an existing number.
+    /// 稳定的线格式码。永不重分配已有的数字。
     #[must_use]
     pub const fn code(self) -> u8 {
         match self {
@@ -196,7 +196,7 @@ impl DilemmaRisk {
         }
     }
 
-    /// Inverse of [`Self::code`].
+    /// [`Self::code`] 的逆。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -207,7 +207,7 @@ impl DilemmaRisk {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -218,20 +218,20 @@ impl DilemmaRisk {
     }
 }
 
-/// The three consequence parameters of a risk tier (the old `RISK_PROFILES`).
+/// 风险档的三个后果参数（旧的 `RISK_PROFILES`）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RiskProfile {
-    /// How far the action advances what it aims at, `0..=BP_SCALE`.
+    /// 该行动把它所指向之物推进多远，`0..=BP_SCALE`。
     pub consequence_bp: i32,
-    /// How likely the blowback lands, `0..=BP_SCALE`.
+    /// 反噬落地的可能性，`0..=BP_SCALE`。
     pub backlash_bp: i32,
-    /// The being's mood change at the moment of choice, in milli-units (`-200..=50`).
+    /// 选择那一刻 being 的情绪变化，以毫单位计（`-200..=50`）。
     pub mood_milli: i32,
 }
 
-/// The frozen profile of a risk tier.
+/// 风险档的冻结剖面。
 ///
-/// Old numbers verbatim: `safe {0.3, 0.05, +0.05}` / `bold {0.6, 0.25, -0.05}` /
+/// 旧数字逐字保留：`safe {0.3, 0.05, +0.05}` / `bold {0.6, 0.25, -0.05}` /
 /// `reckless {0.9, 0.55, -0.2}`. Note that even a reckless success costs mood: 孤注一掷即便成事
 /// 也绷着.
 #[must_use]
@@ -255,41 +255,41 @@ pub const fn risk_profile(risk: DilemmaRisk) -> RiskProfile {
     }
 }
 
-/// A being needs at least this many options for the dilemma to be a choice at all.
+/// 一个 being 至少需要这么多选项，困境才算是一个选择。
 pub const DILEMMA_MIN_OPTIONS: usize = 2;
 
-/// More than this many options and the reader is being handed a menu.
+/// 选项多于这个数，读者就是在被塞一份菜单。
 pub const DILEMMA_MAX_OPTIONS: usize = 4;
 
-/// A label longer than this does not survive a prompt or a panel.
+/// 比这更长的标签过不了提示词或面板。
 pub const DILEMMA_LABEL_MAX_CHARS: usize = 40;
 
-/// How many days a dilemma stays open.
+/// 一个困境保持开启多少天。
 ///
-/// An unselected dilemma cannot hang forever — "no rain for months, the grain lasts half a
-/// month" stops meaning anything ten days later. Expiry produces nothing: the moment merely
+/// 未被选择的困境不能永远挂着——“数月无雨，余粮只够半个月”
+/// 十天后就毫无意义。过期不产出任何东西：那一刻只是
 /// passes.
 pub const DILEMMA_TTL_DAYS: u32 = 3;
 
-/// Why an option was refused.
+/// 一个选项为何被拒。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum DilemmaProblem {
-    /// The label is empty.
+    /// 标签为空。
     EmptyLabel = 0,
-    /// The label is longer than [`DILEMMA_LABEL_MAX_CHARS`].
+    /// 标签长于 [`DILEMMA_LABEL_MAX_CHARS`]。
     LabelTooLong = 1,
-    /// The label still carries a numeric promise after sanitising.
+    /// 清洗后标签仍携带数值承诺。
     NumericClaim = 2,
-    /// The option targets an identifier that is not a being.
+    /// 选项指向的标识符不是 being。
     TargetNotABeing = 3,
-    /// The option approves itself against an action the world cannot perform.
+    /// 选项对世界无法执行的行动自我批准。
     DeadAction = 4,
-    /// The option targets itself (a being deciding about itself in the third person).
+    /// 选项指向它自身（一个 being 以第三人称决定自身）。
     SelfTarget = 5,
 }
 
 impl DilemmaProblem {
-    /// Every problem, in wire-code order.
+    /// 每个问题，按线格式码序。
     pub const ALL: [Self; 6] = [
         Self::EmptyLabel,
         Self::LabelTooLong,
@@ -299,7 +299,7 @@ impl DilemmaProblem {
         Self::SelfTarget,
     ];
 
-    /// The stable wire code. Never reassign an existing number.
+    /// 稳定的线格式码。永不重分配已有的数字。
     #[must_use]
     pub const fn code(self) -> u8 {
         match self {
@@ -312,7 +312,7 @@ impl DilemmaProblem {
         }
     }
 
-    /// The stable text form, used as the wire reason.
+    /// 稳定的文本形式，用作线格式原因。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -326,21 +326,21 @@ impl DilemmaProblem {
     }
 }
 
-/// One option as a model proposed it: words, an action, a risk tier, and maybe a target.
+/// 模型提出的一个选项：措辞、行动、风险档，也许还有目标。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DilemmaOption {
-    /// The words. Displayed to the player; never parsed for meaning.
+    /// 措辞。展示给玩家；从不解析其含义。
     pub label: String,
-    /// What the world is asked to do.
+    /// 请求世界做什么。
     pub action: DilemmaAction,
-    /// How hard the being is pushing.
+    /// 这个 being 的推力有多大。
     pub risk: DilemmaRisk,
-    /// Who the action is aimed at, when it is aimed at someone.
+    /// 行动指向谁，当它指向某人时。
     pub target: Option<EntityId>,
 }
 
 impl DilemmaOption {
-    /// Creates an option.
+    /// 创建一个选项。
     #[must_use]
     pub fn new(
         label: impl Into<String>,
@@ -357,75 +357,75 @@ impl DilemmaOption {
     }
 }
 
-/// A set of options as they arrived, before adjudication.
+/// 一套选项，以它们到达时的样子，在裁决之前。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DilemmaSet {
-    /// The options, in the order the model offered them.
+    /// 这些选项，按模型给出的顺序。
     pub options: Vec<DilemmaOption>,
 }
 
 impl DilemmaSet {
-    /// Creates a set from options.
+    /// 从选项创建一套。
     #[must_use]
     pub fn new(options: Vec<DilemmaOption>) -> Self {
         Self { options }
     }
 
-    /// How many options the set holds.
+    /// 这套里有多少个选项。
     #[must_use]
     pub fn len(&self) -> usize {
         self.options.len()
     }
 
-    /// Whether the set is empty.
+    /// 这套是否为空。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.options.is_empty()
     }
 }
 
-/// An option that survived adjudication, with the effect the engine computed for it.
+/// 通过裁决的选项，附带引擎为它计算出的效果。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AdjudicatedOption {
-    /// The sanitised label.
+    /// 清洗后的标签。
     pub label: String,
-    /// What the world will do.
+    /// 世界将做什么。
     pub action: DilemmaAction,
-    /// How hard the being is pushing.
+    /// 这个 being 的推力有多大。
     pub risk: DilemmaRisk,
-    /// Who it is aimed at, when it is aimed at someone.
+    /// 它指向谁，当它指向某人时。
     pub target: Option<EntityId>,
-    /// The effect the engine computed. Never the model's number.
+    /// 引擎计算出的效果。永不是模型的数字。
     pub effect: OptionEffect,
 }
 
-/// What choosing this option does, all of it computed here.
+/// 选择这个选项会带来什么，全部在此计算。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OptionEffect {
-    /// How far the action advances its aim, `0..=BP_SCALE`.
+    /// 该行动把它的目标推进多远，`0..=BP_SCALE`。
     pub consequence_bp: i32,
-    /// How likely the blowback lands, `0..=BP_SCALE`.
+    /// 反噬落地的可能性，`0..=BP_SCALE`。
     pub backlash_bp: i32,
-    /// The mood change at the moment of choice, in milli-units.
+    /// 选择那一刻的情绪变化，以毫单位计。
     pub mood_milli: i32,
-    /// The hazard that arrives later instead of now, for a deferred action.
+    /// 延迟行动日后才来而非当下到来的危险。
     pub latent_hazard_bp: i32,
-    /// Whether the action lands an immediate world fact at all.
+    /// 该行动究竟是否立即落地一条世界事实。
     pub lands_fact: bool,
 }
 
-/// Strips a numeric promise out of a label, keeping the words the model wrote.
+/// 剥掉标签中的数值承诺，保留模型写下的措辞。
 ///
 /// The old rule was "label 里的量化承诺一律清洗". This does the smallest honest version of it:
-/// a token that is **purely** a quantity — a bare number, a number with a unit or currency
-/// mark attached, or a number followed by a Chinese counter — is dropped and the rest of the
-/// label survives.
+/// 一个 token 若**纯粹**是数量——裸数字、带单位或货币符号的
+/// 数字、或数字后跟中文量词——就删除，标签的其余部分保留。
+/// 标签幸存。
 ///
 /// A promise *fused* into a word (`撑x7天`, `多撑七天`) is deliberately **not** edited here:
-/// cutting a number out of the middle of a word leaves a label nobody wrote, and guessing what
-/// the model meant is exactly what this layer refuses to do. Those survive sanitising and are
-/// refused by [`option_problem`] as [`DilemmaProblem::NumericClaim`], so the promise either
-/// disappears whole or the option disappears whole.
+/// 从词中间切掉数字会留下没人写过的标签，而猜模型的意思恰恰是
+/// 这一层拒绝做的事。那些能通过清洗，并被 [`option_problem`] 以
+/// [`DilemmaProblem::NumericClaim`] 拒绝，于是承诺要么整体消失，
+/// 要么选项整体消失。
 #[must_use]
 pub fn sanitize_label(label: &str) -> String {
     let tokens: Vec<&str> = label.split_whitespace().collect();
@@ -436,20 +436,20 @@ pub fn sanitize_label(label: &str) -> String {
     kept.join(" ")
 }
 
-/// The characters a quantity may start with.
+/// 数量可开头的字符。
 fn starts_a_quantity(character: char) -> bool {
     character.is_ascii_digit()
         || matches!(character, '+' | '-' | '.' | '%' | '％')
         || COUNTERS.contains(character)
 }
 
-/// Whether a token *opens* with a quantity, and so can be dropped without losing words.
+/// 一个 token 是否*以*数量*开头*，从而可在不丢词的情况下被删除。
 ///
-/// This is a *filter*, not a semantic understanding. A quantity that opens the token is the
+/// 这是一个*过滤器*，不是语义理解。以数量开头的 token 是
 /// model stating an amount (`3 coins`, `七天`, `+20`), so the whole token goes. A quantity
 /// buried in the middle of a word (`撑x7天`, `多撑七天`) belongs to the word itself; it survives
-/// this filter and is caught by the residue check in [`option_problem`], so this layer never
-/// rewrites a label into something nobody wrote.
+/// 这个过滤器，并被 [`option_problem`] 中的残余检查捕获，所以这一层从不
+/// 把标签改写成没人写过的东西。
 fn is_a_quantity(token: &str) -> bool {
     match token.chars().next() {
         None => false,
@@ -465,27 +465,27 @@ fn is_a_quantity(token: &str) -> bool {
 /// The Chinese counter words a model mixes into a promise (`可多撑七天`).
 const COUNTERS: &str = "一二三四五六七八九十百千万亿";
 
-/// Whether a label still carries a quantity after sanitising.
+/// 标签在清洗后是否仍携带数量。
 ///
-/// The old engine's label cleaning ran clause-level patterns and then a character-level sweep;
-/// here the surviving label is swept for both alphabets. Checking only ASCII digits would let
+/// 旧引擎的标签清理先跑子句级模式，再做字符级清扫；
+/// 这里幸存标签会被两种字母表一起扫。只检查 ASCII 数字会放走
 /// `多撑七天` through, which is the same lie in another script.
 fn carries_a_number(text: &str) -> bool {
     text.chars()
         .any(|character| character.is_ascii_digit() || COUNTERS.contains(character))
 }
 
-/// Adjudicates a set of options against the being who is choosing.
+/// 根据正在选择的 being 裁决一套选项。
 ///
-/// A model's output is not trusted, so this refuses rather than repairs: an option with an
-/// empty label, an over-long label, a numeric claim, a dead action or a target that is not a
+/// 模型的输出不被信任，所以这里拒绝而不是修复：标签为空、
+/// 标签过长、数值声称、死行动或目标不是
 /// being is dropped and never guessed at. The old envelope rule 坏一条丢一条 is preserved by
-/// returning the survivors rather than an error for each one.
+/// 返回幸存者，而不是为每个都报一个错误。
 ///
 /// # Errors
 ///
-/// Returns [`DomainError`] never — the signature keeps `Result` so callers can grow a reason
-/// per option without changing shape, and currently always succeeds.
+/// 从不返回 [`DomainError`]——签名保留 `Result` 以便调用方能逐
+/// 选项增加原因而不改形状，目前总是成功。
 ///
 /// [`DomainError`]: world_domain::DomainError
 #[must_use]
@@ -500,7 +500,7 @@ pub fn adjudicate(
         .collect()
 }
 
-/// Adjudicates one option, or `None` when it must be dropped.
+/// 裁决一个选项，或当它必须被丢弃时返回 `None`。
 #[must_use]
 pub fn adjudicate_one(
     option: &DilemmaOption,
@@ -521,7 +521,7 @@ pub fn adjudicate_one(
     })
 }
 
-/// Why an option cannot be accepted, or `None` when it can.
+/// 选项为何不能被接受，或当它可以时返回 `None`。
 #[must_use]
 pub fn option_problem(option: &DilemmaOption, chooser: EntityId) -> Option<DilemmaProblem> {
     let label = sanitize_label(&option.label);
@@ -531,14 +531,14 @@ pub fn option_problem(option: &DilemmaOption, chooser: EntityId) -> Option<Dilem
     if label.chars().count() > DILEMMA_LABEL_MAX_CHARS {
         return Some(DilemmaProblem::LabelTooLong);
     }
-    // After sanitising, a digit or a Chinese counter means the label still carries a promise
-    // this filter cannot strip (a number glued into a word, say). Checking only ASCII digits
+    // 清洗之后仍有数字或中文量词，说明标签仍携带这个
+    // 过滤器剥不掉的承诺（比如数字粘在词里）。只检查 ASCII 数字
     // would let 撑x七天天 through, which is the same lie in a different alphabet.
     if carries_a_number(&label) {
         return Some(DilemmaProblem::NumericClaim);
     }
     if option.action.is_deferred() && option.target.is_some() {
-        // A deferred action has no immediate target: the world does not learn about it today.
+        // 延迟行动没有立即目标：世界今天不会得知它。
         return Some(DilemmaProblem::DeadAction);
     }
     if let Some(target) = option.target {
@@ -552,19 +552,19 @@ pub fn option_problem(option: &DilemmaOption, chooser: EntityId) -> Option<Dilem
     None
 }
 
-/// Computes what choosing an option does, from its action, its risk tier and the size of the
+/// 根据行动、风险档和
 /// situation.
 ///
-/// `situation_bp` is how big the moment is, `0..=BP_SCALE`; the engine scales the risk
-/// profile by it. A model's number is never an input here.
+/// `situation_bp` 是这个时刻有多大，`0..=BP_SCALE`；引擎按它缩放风险
+/// 剖面。模型的数字在这里永不是输入。
 #[must_use]
 pub fn resolve_effect(action: DilemmaAction, risk: DilemmaRisk, situation_bp: i32) -> OptionEffect {
     let profile = risk_profile(risk);
     let situation = situation_bp.clamp(0, BP_SCALE);
     let consequence_bp = profile.consequence_bp * situation / BP_SCALE;
     let backlash_bp = profile.backlash_bp * situation / BP_SCALE;
-    // Feasibility lowers the consequence but never zeroes it: a hard action that succeeds at
-    // all still moves something, or the option is a lie.
+    // 可行性会降低后果但永不归零：一个艰难行动只要成功
+    // 就仍会推动某些东西，否则这个选项就是谎言。
     let scaled = consequence_bp * action.feasibility_bp() / BP_SCALE;
     let consequence_bp = if scaled == 0 && consequence_bp > 0 {
         1
@@ -572,8 +572,8 @@ pub fn resolve_effect(action: DilemmaAction, risk: DilemmaRisk, situation_bp: i3
         scaled
     };
     let lands_fact = action.fact_kind().is_some();
-    // A deferred action turns the immediate consequence into a later hazard: the world is not
-    // changed today, it is made more likely to go wrong.
+    // 延迟行动把即时后果变成日后危险：世界今天不会被
+    // 改变，只是变得更可能出错。
     let latent_hazard_bp = if lands_fact { 0 } else { consequence_bp };
     OptionEffect {
         consequence_bp: if lands_fact { consequence_bp } else { 0 },
@@ -584,17 +584,17 @@ pub fn resolve_effect(action: DilemmaAction, risk: DilemmaRisk, situation_bp: i3
     }
 }
 
-/// The kind qualification helper every fact module in the kernel exposes.
+/// 内核中每个事实模块都暴露的种类限定辅助函数。
 ///
 /// # Errors
 ///
-/// Returns [`DomainError`] when `name` is not a valid kind literal.
+/// 当 `name` 不是有效种类字面量时返回 [`DomainError`]。
 pub fn kind_of(name: &str) -> Result<world_domain::KindId, DomainError> {
     world_domain::KindId::new(name)
 }
 
-/// A thin reader over a committed event, for callers that hold one and want the action it
-/// names. Options themselves are never committed: a dilemma is a *proposal*, not a fact.
+/// 一个对已提交事件的薄读取器，给持有该事件并想要其行动名
+/// 的调用方。选项本身从不被提交：困境是一个 *proposal*，不是事实。
 #[must_use]
 pub fn action_of_event(event: &EventEnvelope) -> Option<DilemmaAction> {
     let payload = event.payload().as_bytes();
@@ -621,7 +621,7 @@ mod tests {
             assert!(!action.as_str().is_empty());
         }
         assert_eq!(DilemmaAction::from_code(10), None);
-        // The old table's three deferred actions are exactly the three with no fact kind.
+        // 旧表的三种延迟行动恰好就是没有事实种类的那三种。
         for action in DilemmaAction::ALL {
             assert_eq!(
                 action.fact_kind().is_none(),
@@ -672,14 +672,14 @@ mod tests {
 
     #[test]
     fn a_numeric_promise_is_stripped_from_a_label() {
-        // A quantity that stands on its own is dropped and the words survive.
+        // 单独成立的数量被删除，措辞幸存。
         assert_eq!(sanitize_label("可多撑 七天"), "可多撑");
         assert_eq!(sanitize_label("give 3 coins"), "give coins");
         assert_eq!(sanitize_label("+20 粮食"), "粮食");
         assert_eq!(sanitize_label("握紧拳头"), "握紧拳头");
         assert_eq!(sanitize_label("").trim(), "");
-        // A quantity fused into a word is *not* edited: the token survives whole, so the
-        // residue check can refuse the option instead of this filter inventing a new label.
+        // 融合进词里的数量*不*编辑：token 整体幸存，于是
+        // 残余检查能拒绝该选项，而不是让这个过滤器发明一个新标签。
         assert_eq!(sanitize_label("多撑七天"), "多撑七天");
         assert_eq!(sanitize_label("撑x7天"), "撑x7天");
         assert!(carries_a_number(&sanitize_label("多撑七天")));
@@ -689,7 +689,7 @@ mod tests {
     fn an_option_with_an_unstrippable_number_is_refused() {
         let chooser = being(1);
         // "7天" is a whole token and is stripped; "撑x7天" is not a whole number token, so the
-        // counter survives sanitising and the residual check must catch it. Both alphabets are
+        // 量词能通过清洗，残余检查必须捕获它。两种字母表都
         // covered: 七 is the one a digit-only check misses.
         let glued = option("撑x7天", DilemmaAction::Strive, DilemmaRisk::Bold);
         assert_eq!(
@@ -707,7 +707,7 @@ mod tests {
             Some(DilemmaProblem::NumericClaim),
             "a Chinese counter inside a word is still a promise"
         );
-        // The clean case still passes, so the check is not "any label at all".
+        // 干净的情况仍然通过，所以该检查并非“任何标签都行”。
         let clean = option("出海", DilemmaAction::Flee, DilemmaRisk::Bold);
         assert_eq!(option_problem(&clean, chooser), None);
     }
@@ -777,30 +777,30 @@ mod tests {
 
     #[test]
     fn the_effect_scales_with_the_situation_and_never_zeroes_a_real_consequence() {
-        // A pivotal moment, reckless: the full 0.9.
+        // 一个决定性的时刻，莽撞：满值 0.9。
         let pivotal = resolve_effect(DilemmaAction::Confront, DilemmaRisk::Reckless, BP_SCALE);
         assert_eq!(pivotal.consequence_bp, 9_000 * 9_000 / BP_SCALE);
         assert!(pivotal.lands_fact);
-        // A tiny moment rounds down, and that is correct: 3_000 x 100/10_000 = 30, then
-        // 30 x 9_000/10_000 = 27. The floor only applies when the *first* scaling already
-        // reached zero, so the promise "a real consequence is never zeroed" is about a non-zero
-        // raw consequence, not about every tiny situation being worth at least one point.
+        // 极小的时刻向下取整，这是对的：3_000 x 100/10_000 = 30，然后
+        // 30 x 9_000/10_000 = 27。floor 只在*第一次*缩放已经
+        // 归零时生效，所以“真实后果永不归零”的承诺针对的是非零
+        // 原始后果，而不是说每个极小情境都至少值一分。
         let tiny = resolve_effect(DilemmaAction::Confront, DilemmaRisk::Safe, 100);
         assert_eq!(tiny.consequence_bp, 27);
         assert!(
             tiny.consequence_bp > 0,
             "a real consequence is never zeroed"
         );
-        // The floor itself: a consequence that survives the situation scaling but not the
-        // feasibility scaling becomes 1 rather than 0. `Bind` is the least feasible action
+        // floor 本身：一个挺过情境缩放但没挺过
+        // 可行性缩放的后果变成 1 而不是 0。`Bind` 是最不可行的行动
         // (0.4), so 4_000 x 4/10_000 = 1 and then 1 x 0.4 = 0 — the case the floor exists for.
         let floored = resolve_effect(DilemmaAction::Bind, DilemmaRisk::Safe, 4);
         assert_eq!(floored.consequence_bp, 1, "the floor is 1, not 0");
-        // Below that, the consequence was zero before feasibility ever applied, and staying
-        // zero is correct: nothing is being suppressed.
+        // 在那之下，后果在可行性生效之前就已为零，保持
+        // 零是对的：没有任何东西被压制。
         let nothing = resolve_effect(DilemmaAction::Bind, DilemmaRisk::Safe, 1);
         assert_eq!(nothing.consequence_bp, 0);
-        // A situation of zero size has no consequence at all, and that is fine.
+        // 零规模的情境完全没有后果，这没问题。
         let none = resolve_effect(DilemmaAction::Confront, DilemmaRisk::Safe, 0);
         assert_eq!(none.consequence_bp, 0);
     }
@@ -813,7 +813,7 @@ mod tests {
         assert_eq!(later.consequence_bp, 0, "hiding changes nothing today");
         assert_eq!(now.latent_hazard_bp, 0);
         assert!(later.latent_hazard_bp > 0, "hiding makes tomorrow worse");
-        // The backlash is the same either way: a bold move is a bold move.
+        // 反冲在两种情况下相同：莽撞之举就是莽撞之举。
         assert_eq!(now.backlash_bp, later.backlash_bp);
     }
 

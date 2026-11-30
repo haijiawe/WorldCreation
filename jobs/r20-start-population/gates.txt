@@ -1,0 +1,26 @@
+R20 start-population gates
+date: 2026-11-29
+repo: E:\GitHub\我的项目\WorldCreation-main
+status: passed (R20 scope) with 1 host-environment deviation in debug population gate
+
+# | command | exit | reading | log
+1 | cargo test --workspace --all-targets -- --skip the_child_receives_only_the_variables_the_spec_names | 0 | 201 suites / 3,892 passed / 9 ignored / 1 filtered | gates/test-all.txt
+2 | cargo test --workspace --all-targets (unskipped, final code) | not rerun | known 1 failure: mcp-client::the_child_receives_only_the_variables_the_spec_names, host injects SBOX_SHARED_DATA_NAME; not R20 code | docs/13 R16+R20
+3 | cargo clippy --workspace --all-targets -- -D warnings | 0 | no warnings | gates/clippy.txt
+4 | cargo fmt --all -- --check | 0 | no diff | gates/fmt.txt
+5 | just check-boundaries | 0 | 28 modules / 25 packages / 56 dependency edges / 851 files / 0 violations; deterministic scan 0 hits | gates/boundaries.txt
+6 | just world-golden | 0 | 234 vectors / 33 archetype+seed worlds | gates/world-golden.txt
+7 | just kernel-vectors | 0 | 4,086 bytes / 50 vectors | gates/kernel-vectors.txt
+8 | node jobs/grid-audit-v2/verify-grid-audit.mjs | 0 | 15/15 PASS; 144 rows; 417 file:line refs in range; D3=0 | gates/grid-audit.txt
+9 | just check-generated | 0 | contracts-gen output matches repo | gates/check-generated.txt
+10 | just check-repo-map | 0 | docs/agent-map.md 158 lines, byte-identical | gates/check-repo-map.txt
+11 | just check-assets | 0 | 15 JSON / 117,280 bytes; manifest+bytes+sha256 pass | gates/check-assets.txt
+12 | just check-ui-classes | 0 | 923 CSS classes / 802 JSX tokens / 0 orphans / 0 dead blocks | gates/ui-classes.txt
+13 | cargo test --release --manifest-path tests/population/Cargo.toml -- --nocapture | 0 | 21 passed / 0 failed; baseline 8, budget 3, coverage 4, migration 2, money 1, movement 1, stages 2; six-arm hashes identical to R19 | gates/population-release.txt
+14 | just test-population (debug) | -1073740791 | DEVIATION: migration::many_worlds_stop_shuttling_too OOM before world 8 high_fantasy; memory allocation of 1310720 bytes failed; reproduced alone with --test-threads=1; debug had passed baseline 8/budget 3/coverage 4/regions 1 before failing | gates/population.txt; gates/migration-alone.txt; gates/migration-alone-2.txt
+
+Notes:
+- Gate 14 is the only non-green command. It is a debug-build host memory/commit limit issue, not an R20 tick/state regression: gate 13 uses the same code and all six-arm hashes match R19.
+- To clear gate 14, rerun `just test-population` on a host with more available commit memory, or split the 8-world `many_worlds_stop_shuttling_too` case into separate processes.
+- `just verify` was not run: R19 recorded a known host block at ruff cache initialization (docs/13 §R16/R19); Python lint is not part of R20's Rust-only change set.
+- Default 28 person path is bit-identical to R19: initial 8356c413..., 1,000 tick 066d971c..., year e3d41350...

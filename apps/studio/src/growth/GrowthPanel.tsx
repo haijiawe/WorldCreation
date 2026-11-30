@@ -1,35 +1,35 @@
 /**
- * The growth-journal panel (JOB-0063): export one world's archive of what its beings wrote, and
- * say exactly what came back.
+ * 成长日志面板（JOB-0063）：导出一个世界中其 beings 所写内容的归档，并
+ * 准确说明返回了什么。
  *
- * # Four outcomes, deliberately not two
+ * # 四种结果，刻意不是两种
  *
- * The host can answer this command in four materially different ways, and collapsing any two of
- * them turns a bug report into a lie:
+ * 宿主对这条命令可以给出四种实质不同的回答，而把它们中的任意两种
+ * 合并，就会把一份 bug 报告变成一句谎话：
  *
- *   1. **rows were written** — report the counts and the two paths;
- *   2. **the world has a narrative database with nothing in it** — `narrative_rows = 0`,
- *      `reason = null`: the file exists and is empty;
- *   3. **every row was skipped** — `narrative_rows > 0` but `records_written = 0`: there was
- *      something to read, and none of it was about a being;
- *   4. **there is no narrative database yet** — `reason = narrative-store-missing`: the host
- *      deliberately did not create an empty `narrative.sqlite`, so it exported an empty archive.
+ *   1. **写入了行** —— 报告计数与两个路径；
+ *   2. **该世界有叙事数据库但里面是空的** —— `narrative_rows = 0`、
+ *      `reason = null`：文件存在且为空；
+ *   3. **所有行都被跳过** —— `narrative_rows > 0` 但 `records_written = 0`：里面
+ *      确有可读的东西，但没有一条是关于某个 being 的；
+ *   4. **尚不存在叙事数据库** —— `reason = narrative-store-missing`：宿主
+ *      刻意没有创建一个空的 `narrative.sqlite`，于是它导出了一份空归档。
  *
- * (2) and (4) both produce "0 records"; only (4) carries a reason. Telling a user "your world has no
- * story" when the code merely found no file is the defect this panel exists to avoid, so each of
- * the four renders its own copy and its own badge.
+ * (2) 与 (4) 都会产出“0 条记录”；只有 (4) 携带 reason。在代码只是没找到文件时
+ * 告诉用户“你的世界没有故事”，正是本面板要避免的缺陷，因此这四种
+ * 结果各自渲染自己的文案与自己的徽标。
  *
- * # What this is not
+ * # 这不是什么
  *
- * It is an archive export. No model is called, no training run starts, no tick advances — the host
- * writes two files from data it already has. The panel says so next to the button, because "growth
- * journal" invites exactly the opposite assumption.
+ * 它是一次归档导出。不调用任何模型，不启动训练，不推进任何 tick——宿主
+ * 只是用它已经持有的数据写两个文件。面板在按钮旁边就这么说，因为“成长
+ * 日志”恰恰会让人产生相反的联想。
  *
- * # Why nothing happens on mount
+ * # 为什么挂载时不动作
  *
- * The export writes to disk, so it must not run because a panel scrolled into view. It only runs
- * when the operator presses the button, which also keeps `WorldPage` mount-time behaviour free of
- * filesystem writes.
+ * 导出会写盘，因此它不能因为面板被滚动到视野内就运行。它只在
+ * 操作者按下按钮时运行，这也让 `WorldPage` 的挂载期行为不包含
+ * 任何文件系统写入。
  */
 import { useState } from 'react';
 
@@ -50,9 +50,9 @@ type Outcome =
 const IDLE: Outcome = { kind: 'idle' };
 
 export interface GrowthPanelProps {
-  /** Injected transport; production passes the Tauri client, tests pass a stub. */
+  /** 注入的传输层；生产环境传入 Tauri 客户端，测试传入桩实现。 */
   readonly client: GrowthClient;
-  /** The world whose journal is exported. `null` disables the button rather than guessing. */
+  /** * 要导出其日志的那个世界。`null` 会禁用按钮，而不是去猜。 */
   readonly worldId: string | null;
 }
 
@@ -133,10 +133,10 @@ export function GrowthPanel({ client, worldId }: GrowthPanelProps) {
 }
 
 /**
- * The four outcomes above, each with its own badge and copy.
+ * 上面那四种结果，每种都有自己的徽标与文案。
  *
- * `verdict` is mirrored into `data-verdict` so a test can pin which story was told without
- * matching Chinese prose.
+ * `verdict` 被镜像到 `data-verdict`，使测试可以钉住讲的是哪个故事
+ * 而不必去匹配中文散文。
  */
 type Verdict = 'written' | 'empty_store' | 'nothing_to_write' | 'no_store';
 
@@ -272,10 +272,10 @@ function Report({ report }: { report: GrowthExportReport }) {
 }
 
 /**
- * The failure card.
+ * 失败卡片。
  *
- * Says out loud that no new file was written: the export is atomic, so the previous journal is
- * intact — but a failed export must never be read as "it exported nothing because there is
+ * 明说没有写入新文件：导出是原子的，因此先前的日志
+ * 完好无损——但一次失败的导出绝不能读成“它什么都没导出，因为那里
  * nothing".
  */
 function GrowthErrorCard({

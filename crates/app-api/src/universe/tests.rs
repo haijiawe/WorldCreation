@@ -1,11 +1,11 @@
-//! Unit tests for the star-map module (JOB-0006 §4.3).
+//! 星图模块的单元测试（JOB-0006 §4.3）。
 //!
-//! These live beside `mod.rs` rather than inside it because several of them pin
-//! PRIVATE helpers — the canonical-decimal parse, the `Fixed` raw conversion and the
-//! cursor grammar — which an integration test in `tests/` cannot reach. Keeping them
-//! in-crate but in their own file also keeps `mod.rs` to the shipped code. The
-//! contract-level behaviour (paging, payload budget, wire shapes against a real
-//! generated universe) is covered by `crates/app-api/tests/universe_map.rs`.
+//! 它们放在 `mod.rs` 旁边而不是里面，因为其中几个钉住了
+//! 私有辅助函数 —— 规范小数解析、`Fixed` 原始值转换以及
+//! 游标语法 —— 而 `tests/` 里的集成测试够不到这些。把它们
+//! 留在 crate 内但单独成文件，也让 `mod.rs` 只放出货代码。而
+//! 契约层面的行为（分页、payload 预算、针对一个真实
+//! 生成的 universe 的线上形状）由 `crates/app-api/tests/universe_map.rs` 覆盖。
 
 use super::*;
 
@@ -38,7 +38,7 @@ fn seed_accepts_canonical_decimals_and_refuses_every_other_shape() {
         assert!(error.details.is_some(), "{refused} should carry details");
     }
 
-    // One past u64::MAX is beyond the wire type, and must not wrap.
+    // 比 u64::MAX 大一的值超出了线上类型，绝不能回绕。
     assert!(parse_universe_seed("18446744073709551616", "t").is_err());
 }
 
@@ -90,7 +90,7 @@ fn cursor_grammar_refuses_everything_it_did_not_mint() {
 
 #[test]
 fn cursor_range_refuses_the_first_page_and_anything_past_the_last_system() {
-    // Ten systems: a previous page can only have stopped at 1..=9.
+    // 十个系统：上一页只可能停在 1..=9。
     assert_eq!(check_cursor_range(1, 10, "s1", "t").ok(), Some(1));
     assert_eq!(check_cursor_range(9, 10, "s9", "t").ok(), Some(9));
 
@@ -100,7 +100,7 @@ fn cursor_range_refuses_the_first_page_and_anything_past_the_last_system() {
         assert_eq!(error.code, ErrorCode::InvalidArgument, "{text}");
     }
 
-    // A single-system universe has no resume point at all.
+    // 只有单个系统的 universe 根本没有任何续读点。
     assert!(check_cursor_range(1, 1, "s1", "t").is_err());
 }
 

@@ -1,46 +1,46 @@
-//! `life` (id 22): education, trauma, illness, medical care and death cascades.
+//! `life`（id 22）：教育、创伤、疾病、医疗护理与死亡级联。
 //!
-//! # What this system is, and what it is not
+//! # 这个 system 是什么，不是什么
 //!
-//! This is the shell around [`crate::life`]. The module owns the record model and the rules;
-//! this system decides *which* records get written on a tick and writes them as facts.
+//! 这是 [`crate::life`] 的外壳。模块拥有记录模型和规则；
+//! 这个 system 决定在某个 tick *哪些*记录被写入，并把它们写成事实。
 //!
-//! It does not give a being an age, a health bar or a mood. [`crate::state::Being`] has none of
-//! those, and adding them would change the postcard layout of every snapshot — a schema change
-//! owned by whoever owns [`world_domain::SchemaVersion`]. The port therefore keeps the whole
-//! capability in the fact log: an education is a rung on a ladder, a trauma is an interval with
-//! a start and an end, an illness is an onset with a severity, and a medical visit is a link in a
+//! 它不给 being 年龄、血条或 mood。[`crate::state::Being`] 没有
+//! 那些，加上它们会改变每份快照的 postcard 布局 —— 那是一次 schema 变更，
+//! 由 [`world_domain::SchemaVersion`] 的所有者负责。因此本次移植把整项
+//! 能力留在事实日志里：教育是阶梯上的一级，创伤是一段
+//! 有起止的区间，疾病是有严重度的发病，一次就诊是链条上的一个环 —— 那个
 //! chain. What CAP-053 asks for — "生命周期单调、医疗记录可追溯" — is exactly what a log can
-//! promise: the ladder never falls, and every visit points at the visit before it.
+//! 承诺：阶梯永不下降，每次就诊都指向前一次就诊。
 //!
-//! The cost of that choice is stated plainly: a trauma does not slow anybody down and a cured
-//! illness does not restore anybody's energy, because there is no energy to restore *as health*.
-//! A consumer that wants the effect can derive it from the facts; this slice cannot, and does
-//! not pretend to.
+//! 这个选择的代价被明说：创伤不会让人变慢，治愈的疾病也不会
+//! 恢复任何人的能量，因为没有能量可以*作为健康*恢复。
+//! 想要效果的消费者可以从事实派生它；本切片做不到，也不
+//! 假装做得到。
 //!
-//! # Order of business in one tick
+//! # 一个 tick 内的办事顺序
 //!
-//! 1. **Deaths** — for each `being.died` fact this tick, write one `life.cascade` naming the
-//!    mourners, then roll a bereavement trauma for those mourners.
-//! 2. **Recoveries** — close the traumas whose interval has run out and the illnesses whose
-//!    minimum duration has passed and whose being is no longer in low mood.
-//! 3. **Education** — one school window per local year; a being that has not yet attended this
-//!    window rolls for a rung.
-//! 4. **Illness** — a being in low mood with no open illness rolls for one.
-//! 5. **Medical care** — a being with an open illness that has not seen a physician recently
-//!    rolls against the local facility's failure rate.
+//! 1. **死亡** —— 对本次 tick 的每条 `being.died` 事实，写一条 `life.cascade`
+//!    点名哀悼者，然后为这些哀悼者掷一次丧亲创伤。
+//! 2. **康复** —— 关闭区间已尽的创伤，以及最短病程已过、
+//!    且其 being 不再情绪低落的疾病。
+//! 3. **教育** —— 每个当地年一个学年窗口；尚未在本次窗口就学的 being
+//!    为一级掷骰。
+//! 4. **疾病** —— 情绪低落且没有未愈疾病的 being 为其掷骰。
+//! 5. **医疗护理** —— 有未愈疾病且近期未就医的 being
+//!    按当地设施的失败率掷骰。
 //!
-//! Recoveries come before illness so a trauma that closes this tick cannot both close and push
-//! its bearer into low mood on the same tick; deaths come first so a cascade can name the
-//! mourners the tick they lost somebody.
+//! 康复排在疾病之前，所以本 tick 关闭的创伤不会在同一 tick 既关闭又把
+//! 其携带者推入情绪低落；死亡排在最前，使级联能在失去某人的那一刻
+//! 点名哀悼者。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no `HashMap`. Beings are visited in [`std::collections::BTreeMap`] order,
-//! deaths are sorted by subject id, and every collection that reaches a payload is sorted first.
-//! The only randomness is the system's own [`world_rng`] stream: one stream per being (or per
-//! place) per purpose, drawn from in a fixed order, so the same log yields the same events.
-//! Every loop is capped, so a crowded world costs the same as an empty one.
+//! 无时钟、无浮点、无 `HashMap`。being 按 [`std::collections::BTreeMap`] 顺序访问，
+//! 死亡按主语 id 排序，每个进入 payload 的集合都先排序。
+//! 唯一的随机性是 system 自己的 [`world_rng`] 流：每个 being（或每个
+//! 地点）每个用途一条流，按固定顺序抽取，所以同一份日志产出同一批 event。
+//! 每个循环都有上限，所以拥挤的世界与空世界代价相同。
 
 use world_domain::{
     Cadence, EntityId, EventActor, EventSequence, Grams, KindId, Payload, SchemaVersion, Stage,
@@ -56,13 +56,13 @@ use crate::life::{
 };
 use crate::system::{System, SystemContext};
 
-/// The registry id of the life-cycle system.
+/// life-cycle system 的注册表 id。
 pub const SYSTEM_ID: SystemId = SystemId::new(22);
 
-/// How often the life cycle is reviewed: every tick, so a death cascades the tick it happens.
+/// 审视生命周期的频率：每 tick，使一次死亡在发生当 tick 即级联。
 pub const CADENCE: Cadence = Cadence::EVERY_TICK;
 
-/// The declared metadata, kept in step with `docs/05-domain-runtime-contracts.md`.
+/// 声明的元数据，与 `docs/05-domain-runtime-contracts.md` 保持一致。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -77,18 +77,18 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// One full basis-point scale, for rolls that are compared against a `*_BP` probability.
+/// 一整条基点刻度，用于与 `*_BP` 概率比较的掷骰。
 const BP_SCALE: u32 = 10_000;
 
-/// How many distinct illness kinds exist; a draw in `0..3` picks one.
+/// 有多少种不同的疾病；在 `0..3` 中抽取一个即选定。
 const ILLNESS_KIND_COUNT: u32 = 3;
 
-/// The life-cycle system.
+/// life-cycle 系统。
 #[derive(Debug, Default, Clone, Copy)]
 pub struct LifeCycleSystem;
 
 impl LifeCycleSystem {
-    /// A new life-cycle system.
+    /// 一个新的 life-cycle system。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -113,21 +113,21 @@ impl System for LifeCycleSystem {
         let day = life::day_of(cx.state, now);
         let window = life::school_window_of(cx.state, now);
         let ledger = life::ledger(cx.state, now);
-        // The probabilities in this module are quoted per local year, so the arms that roll them
-        // run once per local day — on the first tick of the day — rather than once per tick. A
-        // per-tick roll would turn a thirty-percent chance per year into a certainty within the
-        // first hour of the world. The cascade arm below is exempt: it reads the deaths of *this*
-        // tick out of the change window, so it must run every tick.
+        // 本模块中的概率按当地年计，所以掷这些概率的分支
+        // 每个当地日运行一次 —— 在当天的第一个 tick —— 而不是每 tick 一次。
+        // 每 tick 掷一次会在世界的头一个小时里把每年三成的机会变成必然。
+        // 下面的级联分支是例外：它从变更窗口读*本* tick 的死亡，
+        // 所以必须每 tick 运行。
         let day_start = crate::tick::is_first_tick_of_day(cx.state, now);
 
-        // 1. The dead are mourned, and the mourning leaves a mark.
+        // 1. 死者被哀悼，哀悼留下痕迹。
         write_cascades(cx, &ledger, day, &cascade_kind, &trauma_kind, out)?;
 
         if !day_start {
             return Ok(());
         }
 
-        // 2. Records whose time has run out are closed.
+        // 2. 时间已尽的记录被关闭。
         write_recoveries(
             cx,
             &ledger,
@@ -137,20 +137,20 @@ impl System for LifeCycleSystem {
             out,
         )?;
 
-        // 3. Schooling, one window per being per local year.
+        // 3. 就学，每个 being 每个当地年一个窗口。
         write_education(cx, &ledger, window, &education_kind, out)?;
 
-        // 4. Illness follows low mood.
+        // 4. 疾病跟随情绪低落而来。
         write_illnesses(cx, &ledger, day, &illness_kind, out)?;
 
-        // 5. The physician sees whoever is still ill.
+        // 5. 医师接诊所有仍未痊愈者。
         write_visits(cx, &ledger, day, &medical_kind, out)?;
 
         Ok(())
     }
 }
 
-/// Resolve a fact kind, turning a naming failure into a system error.
+/// 解析一个事实 kind，把命名失败转成 system 错误。
 fn resolve(source: Result<KindId, world_domain::DomainError>) -> Result<KindId, SystemError> {
     source.map_err(|source| SystemError::InvalidChange {
         system: SYSTEM_ID,
@@ -158,10 +158,10 @@ fn resolve(source: Result<KindId, world_domain::DomainError>) -> Result<KindId, 
     })
 }
 
-/// Draw one basis-point roll from `stream`.
+/// 从 `stream` 掷出一个基点值。
 ///
-/// The caller keeps the stream: two streams with the same key are the same stream, so drawing
-/// twice from one place must draw twice from one stream.
+/// 调用方保留该流：同键的两条流是同一条流，所以从一个地方抽两次
+/// 必须从一条流里抽两次。
 fn draw(stream: &mut world_rng::RngStream) -> Result<u32, SystemError> {
     stream
         .next_u32_below(BP_SCALE)
@@ -171,7 +171,7 @@ fn draw(stream: &mut world_rng::RngStream) -> Result<u32, SystemError> {
         })
 }
 
-/// Push one fact carrying `payload` about `subject`.
+/// 推入一条关于 `subject`、携带 `payload` 的事实。
 fn push(out: &mut ChangeSet, kind: &KindId, subject: EntityId, payload: Vec<u8>) {
     out.push(Mutation::AppendEvent {
         draft: EventDraft::new(kind.clone(), EventActor::System(SYSTEM_ID), subject)
@@ -179,7 +179,7 @@ fn push(out: &mut ChangeSet, kind: &KindId, subject: EntityId, payload: Vec<u8>)
     });
 }
 
-/// Write one cascade per death this tick, then the bereavement traumas it causes.
+/// 对本次 tick 的每个死亡写一条级联，再写它引发的丧亲创伤。
 fn write_cascades(
     cx: &SystemContext<'_>,
     ledger: &life::LifeLedger,
@@ -213,8 +213,8 @@ fn write_cascades(
             if !matches!(cx.state.society.beings.get(&mourner), Some(record) if record.alive) {
                 continue;
             }
-            // One open trauma at a time: a second bereavement must not stack a second interval
-            // on a being that has not finished grieving the first.
+            // 同时只保留一段未愈创伤：第二次丧亲不得在尚未结束第一次哀悼的
+            // being 身上叠加第二段区间。
             if !ledger.open_traumas(mourner, day).is_empty() {
                 continue;
             }
@@ -237,7 +237,7 @@ fn write_cascades(
     Ok(())
 }
 
-/// Close the traumas and illnesses whose time has run out.
+/// 关闭时间已尽的创伤和疾病。
 fn write_recoveries(
     cx: &SystemContext<'_>,
     ledger: &life::LifeLedger,
@@ -255,8 +255,8 @@ fn write_recoveries(
         .map(|record| record.id)
         .collect();
 
-    // Traumas first: an interval that has run out closes without a roll, because the duration
-    // was already drawn when the trauma opened.
+    // 先处理创伤：区间已尽的创伤无掷骰关闭，因为时长
+    // 在创伤开启时已经抽过。
     for being in &beings {
         if closed >= life::MAX_RECOVERY_PER_TICK {
             break;
@@ -285,9 +285,9 @@ fn write_recoveries(
         }
     }
 
-    // Illnesses only close when their minimum duration has passed *and* the being is no longer
-    // in low mood, and only then on a roll — a long illness is not a death sentence, but it is
-    // not a formality either.
+    // 疾病只有在最短病程已过*且*该 being 不再情绪低落时才关闭，
+    // 并且还要掷骰 —— 长期疾病不是死刑，但也
+    // 不是走过场。
     let mut healed = 0usize;
     for being in &beings {
         if healed >= life::MAX_RECOVERY_PER_TICK {
@@ -344,7 +344,7 @@ fn write_recoveries(
     Ok(())
 }
 
-/// Let the beings that have not been to school this window roll for a rung.
+/// 让本次窗口尚未就学的 being 为一级掷骰。
 fn write_education(
     cx: &SystemContext<'_>,
     ledger: &life::LifeLedger,
@@ -376,9 +376,9 @@ fn write_education(
         let rung = draw(&mut stream)?;
         let subject_draw = draw(&mut stream)?;
 
-        // A dropout still spends the window — that is what makes it a failure rather than a
-        // postponement — but it records the rung the being already held. Recording zero would
-        // make the ladder fall, which is the one thing CAP-053 forbids.
+        // 辍学者仍消耗该窗口 —— 这正使它成为一次失败而非
+        // 一次延后 —— 但它记录的是 being 已有的那一级。记录零
+        // 会让阶梯下降，而那是 CAP-053 唯一禁止的事。
         let dropped_out = life::triggers(i64::from(dropout), life::EDUCATION_DROP_OUT_BP);
         let ladder = if dropped_out {
             current
@@ -398,7 +398,7 @@ fn write_education(
     Ok(())
 }
 
-/// Give an illness to the beings that are in low mood and not already ill.
+/// 让情绪低落且尚未患病的 being 得一场病。
 fn write_illnesses(
     cx: &SystemContext<'_>,
     ledger: &life::LifeLedger,
@@ -449,7 +449,7 @@ fn write_illnesses(
     Ok(())
 }
 
-/// Send the beings that are still ill to the physician.
+/// 把仍未痊愈的 being 送去医师。
 fn write_visits(
     cx: &SystemContext<'_>,
     ledger: &life::LifeLedger,
@@ -491,9 +491,9 @@ fn write_visits(
             VisitOutcome::Cured
         };
         let visit = MedicalVisit {
-            // The identifier is seeded from the local day and the patient. The cooldown above
-            // forbids two visits by one patient on one day, so that pair is unique without the
-            // system having to know the sequence the applier will hand out.
+            // 标识符由当地日和病人作种子。上面的冷却时间禁止
+            // 同一病人同一天两次就诊，所以该对是唯一的，system 无需
+            // 知道 applier 将发放的序号。
             visit_id: life::visit_id_for(EventSequence::new(day), record.id),
             patient: record.id,
             level,

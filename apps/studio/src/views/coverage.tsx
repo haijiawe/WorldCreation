@@ -1,26 +1,26 @@
 /**
- * The coverage verdict — the one line that stops the panel lying.
+ * 覆盖度判定——那一行防止面板说谎。
  *
- * A read model can come back looking calm while the truth is "we cannot see the
- * history": the log was pruned, it has holes, or the fact payloads in front of
- * us do not decode. Rendering an empty table in that case would tell the player
- * "nothing happened" when the honest answer is "we are blind here". So the
- * verdict is computed first and printed as its own line, above the numbers.
+ * 读模型返回时可以显得很平静，而真相却是“我们看不到
+ * 历史”：日志被裁剪、存在空洞，或者摆在面前的 fact payload
+ * 解不出来。那种情况下渲染空表会告诉玩家
+ * “什么也没发生”，而诚实的答案是“我们在这里是瞎的”。所以
+ * 判定先被算出来，并作为单独一行印在数字上方。
  *
- * The wire has no `verdict` field; it is derived from the counts by the host's
- * `Coverage::verdict()`. This is that function, precedence and all, copied
- * verbatim from crates/app-api/src/views/coverage.rs:136-148:
+ * 传输格式里没有 `verdict` 字段；它由宿主的
+ * `Coverage::verdict()` 依据计数派生。这里就是那个函数，连同优先级一起
+ * 逐字抄自 crates/app-api/src/views/coverage.rs:136-148：
  *
- *     if self.undecodable_facts > 0 { "payloads_unreadable" }
- *     else if self.pruned_events > 0 { "log_pruned" }
- *     else if self.interior_gaps > 0 { "log_gapped" }
- *     else if self.facts_matched == 0 { "no_facts_written" }
- *     else { "complete" }
+ *     如果 self.undecodable_facts > 0，则 { "payloads_unreadable" }
+ *     否则如果 self.pruned_events > 0，则 { "log_pruned" }
+ *     否则如果 self.interior_gaps > 0，则 { "log_gapped" }
+ *     否则如果 self.facts_matched == 0，则 { "no_facts_written" }
+ *     否则 { "complete" }
  *
- * The order matters and is not ours to improve: unreadable payloads outrank a
- * pruned log (pruning loses history, an unreadable payload loses the fact that is
- * right in front of you), and `complete` is the only verdict that agrees with
- * the host's `view_is_missing_facts() == false`.
+ * 顺序很重要，且不归我们改进：读不出的 payload 排在
+ * 被裁剪的日志之前（裁剪丢的是历史，读不出的 payload 丢的是
+ * 就在眼前的事实），而 `complete` 是唯一与
+ * 宿主的 `view_is_missing_facts() == false` 相符的判定。
  */
 import type { Coverage } from '@worldcreation/contracts';
 
@@ -121,16 +121,16 @@ const VERDICT_LADDER: readonly CoverageVerdict[] = [
 ];
 
 /**
- * One distinct, human-readable verdict line plus the raw counts behind it.
- * `complete` gets its own class and badge word so it can never be mistaken for
- * one of the four "we cannot see everything" states.
+ * 一行独立、人可读的判定文本，外加其背后的原始计数。
+ * `complete` 有自己的 class 与徽标词，绝不会被误认成
+ * 四种“我们看不全”状态之一。
  */
 export function CoverageLine({ coverage }: CoverageLineProps) {
   const verdict = coverageVerdict(coverage);
   const complete = verdict === 'complete';
   const copy = VERDICT_COPY[verdict];
-  // `events_committed > 0` with an empty log means everything was pruned; the
-  // verdict already says `log_pruned`, this just makes the extreme case explicit.
+  // `events_committed > 0` 而日志为空，意味着一切都被修剪了；
+  // 判定已经说了 `log_pruned`，这里只是把这个极端情形显式化。
   const prunedEverything = coverage.events_in_log === 0 && coverage.events_committed > 0;
 
   return (

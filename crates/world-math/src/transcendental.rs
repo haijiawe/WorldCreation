@@ -1,135 +1,126 @@
-//! Deterministic transcendentals (D-MATH-1).
+//! 确定性超越函数（D-MATH-1）。
 //!
-//! Every function here forwards to the pure-Rust [`libm`] crate. The wrappers
-//! exist so the domain layer has exactly one call site per function and so that
-//! a silent drift back to the platform implementation is caught:
+//! 这里每个函数都转发到纯 Rust 的 [`libm`] crate。加这层包装是为了让领域层每个函数只有
+//! 一个调用点，并且让“悄悄漂回平台实现”这件事能被抓住：
 //!
-//! * the grid test below compares every wrapper with `libm` **directly** (bit for
-//!   bit, including the sign of zero), so a wrapper that starts calling
-//!   `f64::sin` or friends fails as soon as the platform libm disagrees with
-//!   `libm` on any sampled input;
-//! * `tests/frozen_vectors.rs` pins the exact bits `libm` produces, so a `libm`
-//!   version bump or an accidental hand-rolled approximation fails even on a
-//!   platform where `std` happens to agree.
+//! * 下面的网格测试把每个包装与 `libm` **直接**比对（逐位，含零的符号），所以某个包装一旦
+//!   改成调用 `f64::sin` 之类，只要平台 libm 在任何采样输入上与 `libm` 不一致就会失败；
+//! * `tests/frozen_vectors.rs` 钉住 `libm` 产出的确切位型，因此 `libm` 版本升级或手写的近似
+//!   实现被误加进来，即使在 `std` 恰好一致的平台上也会失败。
 //!
-//! [`sqrt`] is the one exception in spirit: IEEE 754 requires square root to be
-//! correctly rounded, so `std`'s version is bit-identical on every conforming
-//! platform. It is wrapped anyway so that "no bare `std` float calls in domain
-//! code" stays a simple, mechanically checkable rule.
+//! [`sqrt`] 是精神上的唯一例外：IEEE 754 要求平方根正确舍入，所以 `std` 的版本在每个符合
+//! 规范的平台上逐位相同。仍然包一层，是为了让“领域代码里不许裸调 `std` 浮点函数”这条规则
+//! 保持简单、可机械检查。
 //!
-//! All functions keep `libm`'s documented special-case behaviour: `NaN` inputs
-//! return `NaN` (payload not part of this contract), and arguments outside a
-//! function's domain return `NaN` rather than panicking. No function panics.
+//! 所有函数都保留 `libm` 文档化的特殊值行为：`NaN` 输入返回 `NaN`（载荷不属于本契约），
+//! 超出函数定义域的实参返回 `NaN` 而不是 panic。没有任何函数会 panic。
 
-/// Deterministic `sin` in radians.
+/// 确定性的 `sin`，单位为弧度。
 ///
-/// Special cases follow IEEE 754 / `libm`: `sin(±0) = ±0`, `sin(±∞) = NaN`.
+/// 特殊值遵循 IEEE 754 / `libm`：`sin(±0) = ±0`、`sin(±∞) = NaN`。
 #[inline]
 #[must_use]
 pub fn sin(x: f64) -> f64 {
     libm::sin(x)
 }
 
-/// Deterministic `cos` in radians.
+/// 确定性的 `cos`，单位为弧度。
 ///
-/// Special cases: `cos(±0) = 1`, `cos(±∞) = NaN`.
+/// 特殊值：`cos(±0) = 1`、`cos(±∞) = NaN`。
 #[inline]
 #[must_use]
 pub fn cos(x: f64) -> f64 {
     libm::cos(x)
 }
 
-/// Deterministic `tan` in radians.
+/// 确定性的 `tan`，单位为弧度。
 ///
-/// Special cases: `tan(±0) = ±0`, `tan(±∞) = NaN`.
+/// 特殊值：`tan(±0) = ±0`、`tan(±∞) = NaN`。
 #[inline]
 #[must_use]
 pub fn tan(x: f64) -> f64 {
     libm::tan(x)
 }
 
-/// Deterministic `asin`, returning radians in `[-π/2, π/2]`.
+/// 确定性的 `asin`，返回 `[-π/2, π/2]` 范围内的弧度。
 ///
-/// Special cases: `|x| > 1` gives `NaN`; `asin(±0) = ±0`.
+/// 特殊值：`|x| > 1` 返回 `NaN`；`asin(±0) = ±0`。
 #[inline]
 #[must_use]
 pub fn asin(x: f64) -> f64 {
     libm::asin(x)
 }
 
-/// Deterministic `acos`, returning radians in `[0, π]`.
+/// 确定性的 `acos`，返回 `[0, π]` 范围内的弧度。
 ///
-/// Special cases: `|x| > 1` gives `NaN`.
+/// 特殊值：`|x| > 1` 返回 `NaN`。
 #[inline]
 #[must_use]
 pub fn acos(x: f64) -> f64 {
     libm::acos(x)
 }
 
-/// Deterministic `atan`, returning radians in `[-π/2, π/2]`.
+/// 确定性的 `atan`，返回 `[-π/2, π/2]` 范围内的弧度。
 ///
-/// Special cases: `atan(±0) = ±0`, `atan(±∞) = ±π/2`.
+/// 特殊值：`atan(±0) = ±0`、`atan(±∞) = ±π/2`。
 #[inline]
 #[must_use]
 pub fn atan(x: f64) -> f64 {
     libm::atan(x)
 }
 
-/// Deterministic two-argument `atan2(y, x)`, returning radians in `[-π, π]`.
+/// 确定性的二元 `atan2(y, x)`，返回 `[-π, π]` 范围内的弧度。
 ///
-/// The argument order matches `f64::atan2` and C: `y` first. The signed zero
-/// conventions follow `libm` (`atan2(±0, -0) = ±π` and so on), which is why the
-/// wrapper test compares raw bits instead of numeric equality.
+/// 实参顺序与 `f64::atan2` 及 C 一致：`y` 在前。带符号零的约定跟随 `libm`
+/// （`atan2(±0, -0) = ±π` 等），这也是包装测试比原始位型而不比数值相等的原因。
 #[inline]
 #[must_use]
 pub fn atan2(y: f64, x: f64) -> f64 {
     libm::atan2(y, x)
 }
 
-/// Deterministic `e^x`.
+/// 确定性的 `e^x`。
 ///
-/// Special cases: `exp(0) = 1`, overflow to `+∞`, underflow to `+0` (never `-0`).
+/// 特殊值：`exp(0) = 1`，上溢到 `+∞`，下溢到 `+0`（永远不是 `-0`）。
 #[inline]
 #[must_use]
 pub fn exp(x: f64) -> f64 {
     libm::exp(x)
 }
 
-/// Deterministic natural logarithm (`ln`).
+/// 确定性的自然对数（`ln`）。
 ///
-/// Special cases: `ln(1) = 0`, `ln(0) = -∞`, `ln(x < 0) = NaN`, `ln(+∞) = +∞`.
+/// 特殊值：`ln(1) = 0`、`ln(0) = -∞`、`ln(x < 0) = NaN`、`ln(+∞) = +∞`。
 #[inline]
 #[must_use]
 pub fn ln(x: f64) -> f64 {
     libm::log(x)
 }
 
-/// Deterministic base-10 logarithm.
+/// 确定性的以 10 为底对数。
 ///
-/// Special cases match [`ln`]: `log10(1) = 0`, `log10(0) = -∞`,
-/// `log10(x < 0) = NaN`.
+/// 特殊值与 [`ln`] 一致：`log10(1) = 0`、`log10(0) = -∞`、
+/// `log10(x < 0) = NaN`。
 #[inline]
 #[must_use]
 pub fn log10(x: f64) -> f64 {
     libm::log10(x)
 }
 
-/// Deterministic `x^y` for non-integer and fractional exponents.
+/// 确定性的 `x^y`，用于非整数与分数指数。
 ///
-/// This is the sanctioned replacement for `f64::powf`. Integer powers with a
-/// small exponent should be written as repeated multiplication instead; large
-/// exponents must not use `powi` (see the crate-level "Not sanctioned" list).
+/// 这是 `f64::powf` 经批准的唯一替代。指数较小的整数次幂应改写成连乘；大指数不得使用
+/// `powi`（见 crate 级“未经批准的用法”清单）。
 #[inline]
 #[must_use]
 pub fn powf(x: f64, y: f64) -> f64 {
     libm::pow(x, y)
 }
 
-/// Deterministic square root.
+/// 确定性的平方根。
 ///
-/// IEEE 754 defines square root as correctly rounded, so this is exact by
-/// specification; it is wrapped for uniformity rather than necessity.
-/// Special cases: `sqrt(-0) = -0`, `sqrt(x < 0) = NaN`, `sqrt(+∞) = +∞`.
+/// IEEE 754 规定平方根是正确舍入的，所以按规范它本就精确；包一层是为了统一，而不是必需。
+/// 特殊值：`sqrt(-0) = -0`、`sqrt(x < 0) = NaN`、`sqrt(+∞) = +∞`。
 #[inline]
 #[must_use]
 pub fn sqrt(x: f64) -> f64 {
@@ -140,25 +131,24 @@ pub fn sqrt(x: f64) -> f64 {
 mod tests {
     use super::*;
 
-    /// Fixed sample grid: small dyadic values, wide-magnitude values, multiples
-    /// of π (argument reduction), and the boundary set. Reused by every wrapper
-    /// test so all twelve functions see the same inputs.
+    /// 固定的采样网格：小的二次幂分数值、跨量级的值、π 的整数倍（用于实参规约），
+    /// 以及边界集合。每个包装测试都复用它，好让全部十二个函数看到同一批输入。
     fn grid() -> Vec<f64> {
         let mut values: Vec<f64> = Vec::new();
 
-        // Exact dyadic values k/8 for k in -40..=40.
+        // 精确的二次幂分数值 k/8，k 取 -40..=40。
         for k in -40..=40 {
             values.push(f64::from(k) / 8.0);
         }
 
-        // Wide normal-range samples, including values far below the quantum.
+        // 宽范围的正规数样本，含远小于量子的值。
         values.extend_from_slice(&[
             -1.0e300, -1.0e6, -1.0e3, -8.0, -3.5, -2.0, -1.5, -1.0, -0.75, -0.5, -0.25, -1.0e-3,
             -1.0e-8, -1.0e-16, -1.0e-300, 1.0e-300, 1.0e-16, 1.0e-8, 1.0e-3, 0.25, 0.5, 0.75, 1.0,
             1.5, 2.0, 3.5, 8.0, 1.0e3, 1.0e6, 1.0e300,
         ]);
 
-        // Multiples of π exercise the argument-reduction paths of sin/cos/tan.
+        // π 的整数倍用来走到 sin/cos/tan 的实参规约路径。
         for k in -8..=8 {
             values.push(core::f64::consts::PI * f64::from(k));
         }
@@ -167,8 +157,7 @@ mod tests {
         values
     }
 
-    /// The mandated boundary set: zero, denormals, the smallest normal, huge
-    /// finite values and the non-finite values.
+    /// 规定必须有的一组边界值：零、非规格化数、最小正规数、巨大的有限值，以及非有限值。
     fn boundary_inputs() -> Vec<f64> {
         vec![
             0.0,
@@ -189,9 +178,8 @@ mod tests {
         ]
     }
 
-    /// Bit-exact comparison with explicit NaN handling; `NaN` payloads are not
-    /// contractual, but every non-NaN result (including the sign of zero) must
-    /// match bit for bit.
+    /// 逐位比较，并显式处理 NaN；`NaN` 载荷不属于契约，但每个非 NaN 结果（含零的符号）
+    /// 都必须逐位一致。
     #[track_caller]
     fn assert_same_bits(actual: f64, expected: f64, what: &str, input: f64) {
         if expected.is_nan() {
@@ -269,8 +257,7 @@ mod tests {
 
     #[test]
     fn sqrt_is_also_identical_to_std() {
-        // IEEE 754 specifies square root as correctly rounded, so this is the one
-        // wrapper that is allowed to agree with `std` everywhere.
+        // IEEE 754 规定平方根是正确舍入的，这是唯一允许与 `std` 处处一致的包装。
         for &x in &grid() {
             if x.is_nan() {
                 assert!(sqrt(x).is_nan());

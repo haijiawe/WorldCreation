@@ -1,24 +1,24 @@
-//! The application API: the only surface the Tauri layer and the headless runner
-//! are allowed to call.
+//! 应用 API：Tauri 层与无头 runner
+//! 允许调用的唯一表面。
 //!
-//! Design rule: these functions are synchronous and pure with respect to the
-//! process. They take every ambient input (`data_dir`, `correlation_id`) as a
-//! parameter so they can be unit-tested with no Tauri, no filesystem, no runtime.
+//! 设计规则：这些函数是同步的，并且对
+//! 进程而言是纯的。它们把每个环境输入（`data_dir`、`correlation_id`）当作一个
+//! 参数，因此可以在没有 Tauri、没有文件系统、没有 runtime 的情况下做单元测试。
 
 use crate::dto::{AppInfoDto, AppInfoRequest, ViewMode};
 use crate::error::{ApiError, ErrorCode};
 
-/// Contract version of the generated TypeScript bindings.
+/// 生成的 TypeScript 绑定的契约版本。
 pub const CONTRACT_VERSION: &str = "0.1.0";
 
-/// Version of the on-disk state schema. Bumped only by a migration.
+/// 磁盘上状态 schema 的版本。只有迁移才会提升它。
 pub const SCHEMA_VERSION: u32 = 1;
 
-/// Resolve the app info for a validated request.
+/// 为一条已校验的请求解析 app info。
 ///
-/// This is the first vertical slice: it proves the chain
-/// Rust DTO -> generated TS -> typed invoke -> typed error, including the
-/// negative path (unknown `view_mode` must be `INVALID_ARGUMENT`).
+/// 这是第一块纵向切片：它证明了整条链路
+/// Rust DTO -> 生成的 TS -> 类型化 invoke -> 类型化错误，包括
+/// 负面路径（未知的 `view_mode` 必须是 `INVALID_ARGUMENT`）。
 pub fn get_app_info(
     request: &AppInfoRequest,
     correlation_id: &str,
@@ -79,7 +79,7 @@ mod tests {
         assert_eq!(err.code, ErrorCode::InvalidArgument);
         assert_eq!(err.code.as_str(), "INVALID_ARGUMENT");
         assert_eq!(err.correlation_id, "corr-2");
-        // The message must name the offending value, otherwise support cannot debug it.
+        // 消息必须点名出问题的那个值，否则支持人员无法调试它。
         assert!(err.message.contains("wizard"));
     }
 

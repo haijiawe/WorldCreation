@@ -1,75 +1,72 @@
-//! The `manifest.json` of a `.wcexport/` artifact: shape, writing, and strict parsing.
+//! `.wcexport/` 产物中的 `manifest.json`：形状、写入与严格解析。
 //!
-//! # Frozen shape (JOB-0013 §4.1)
+//! # 冻结形状（JOB-0013 §4.1）
 //!
-//! The field order below *is* the on-disk order: `schema_version`, `export_kind`,
-//! `exported_by`, `exported_at_tick`, `world_id`, `snapshot`, `content_dataset_version`,
-//! `content_hash`, `files`. `manifest.json` is the artifact's only entry point, so the import
-//! side deserialises it with `deny_unknown_fields` and validates every field before opening a
-//! single payload file. A manifest that does not describe this exact artifact format is
-//! rejected rather than partially honoured.
+//! 下面的字段顺序*就是*磁盘上的顺序：`schema_version`、`export_kind`、
+//! `exported_by`、`exported_at_tick`、`world_id`、`snapshot`、`content_dataset_version`、
+//! `content_hash`、`files`。`manifest.json` 是产物唯一的入口，因此导入侧使用
+//! `deny_unknown_fields` 反序列化它，并在打开任何一个载荷文件之前校验每个字段。
+//! 一份不描述这一精确产物格式的清单会被拒绝，而不是被部分接受。
 //!
 //! # `content_hash`
 //!
-//! The contract freezes `content_hash` as a 64-hex field but does not define its input, so
-//! this module defines it — deterministically — as the SHA-256 of this canonical text:
+//! 契约把 `content_hash` 冻结为 64 位十六进制字段，但未定义其输入，因此本模块以确定性
+//! 方式将其定义为以下规范文本的 SHA-256：
 //!
 //! ```text
 //! wcexport/1
 //! <export_kind>
 //! <world_id>
 //! <path>\t<sha256>\t<bytes>
-//! …            (one line per files[] entry, sorted by path)
+//! …            （每个 files[] 条目一行，按路径排序）
 //! ```
 //!
-//! Tabs and newlines cannot appear in a [`crate::export::paths`]-validated path (control
-//! characters are rejected), so the encoding is unambiguous. Sorting makes the digest
-//! independent of `files[]` order, and every bound field is itself validated, so two manifests
-//! with the same `content_hash` describe the same payload set.
+//! 制表符与换行符无法出现在经 [`crate::export::paths`] 校验的路径中（控制字符会被
+//! 拒绝），因此该编码是无歧义的。排序使摘要与 `files[]` 顺序无关，而每个参与绑定的字段
+//! 本身都经过校验，所以两份具有相同 `content_hash` 的清单描述的是同一组载荷。
 //!
 //! # `exported_at_tick`
 //!
-//! This is the *world* tick, carried as a decimal string, or `null` when there is no world to
-//! describe. It is deliberately not a wall-clock stamp: a wall clock would make the same
-//! world export byte-differently on every run, which the round-trip tests treat as a defect.
+//! 这是*世界* tick，以十进制字符串承载；当没有可描述的世界时为 `null`。它刻意不是墙钟
+//! 时间戳：墙钟会让同一个世界在每次运行时导出得到不同的字节，而往返测试会将其视为缺陷。
 
 use serde::{Deserialize, Serialize};
 
 use super::hash::sha256_hex;
 use super::paths::{self, Rejection};
 
-/// File name of the manifest, relative to the artifact root.
+/// 清单文件名，相对于产物根目录。
 pub(crate) const MANIFEST_FILE: &str = "manifest.json";
-/// File name of the human-readable (non-authoritative) world JSON.
+/// 人类可读（非权威）世界 JSON 的文件名。
 pub(crate) const WORLD_JSON: &str = "world.json";
-/// File name of the authoritative snapshot container.
+/// 权威快照容器的文件名。
 pub(crate) const WORLD_SNAPSHOT: &str = "world.wcsnap";
-/// The only manifest schema version this build writes and reads.
+/// 本构建写入与读取的唯一清单 schema 版本。
 pub(crate) const MANIFEST_SCHEMA_VERSION: u32 = 1;
-/// The only content dataset version this build writes and reads.
+/// 本构建写入与读取的唯一内容数据集版本。
 pub(crate) const CONTENT_DATASET_VERSION: u32 = 1;
-/// Export kind of a full world artifact.
+/// 完整世界产物的导出类型。
 pub(crate) const EXPORT_KIND_WORLD: &str = "world";
-/// Every export kind §4.1 allows a manifest to declare.
+/// §4.1 允许清单声明的每一种导出类型。
 pub(crate) const EXPORT_KINDS: [&str; 4] = ["world", "character", "chart", "world_with_assets"];
-/// Prefix of the canonical text [`Manifest::compute_content_hash`] hashes.
+/// [`Manifest::compute_content_hash`] 所哈希的规范文本前缀。
 const CONTENT_HASH_PREFIX: &str = "wcexport/1";
 
-/// Why a manifest was refused.
+/// 清单被拒绝的原因。
 ///
-/// Path-safety and size violations keep their frozen §4.2 reason so the caller can put it in
-/// `details.reason`; every other violation is a plain message. Keeping the two apart is what
-/// stops the closed reason set from growing a catch-all entry.
+/// 路径安全与大小违规保留其冻结的 §4.2 原因，以便调用方将其放入 `details.reason`；
+/// 其他所有违规都是一条普通消息。将两者区分开来，正是防止封闭的原因集合不断长出
+/// 一个兜底条目的原因。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ManifestError {
-    /// A structural or frozen-field violation.
+    /// 结构性违规或冻结字段违规。
     Invalid(String),
-    /// A §4.2 path-safety or size violation with its frozen reason.
+    /// 带冻结原因的 §4.2 路径安全或大小违规。
     Rejected(Rejection),
 }
 
 impl ManifestError {
-    /// The human-readable explanation, reason or not.
+    /// 人类可读的解释，无论是否带原因。
     pub(crate) fn message(&self) -> &str {
         match self {
             Self::Invalid(message) => message,
@@ -84,70 +81,70 @@ impl From<Rejection> for ManifestError {
     }
 }
 
-/// `snapshot` block: describes the authoritative container file.
+/// `snapshot` 块：描述权威容器文件。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct SnapshotBlock {
-    /// Artifact-relative path of the container; exactly [`WORLD_SNAPSHOT`] today.
+    /// 容器相对于产物的路径；目前恰好是 [`WORLD_SNAPSHOT`]。
     pub path: String,
-    /// Payload hash recorded in the container header, 64 lowercase hex digits.
+    /// 记录在容器头部的载荷哈希，64 位小写十六进制数字。
     pub payload_hash: String,
-    /// Payload length recorded in the container header, in bytes.
+    /// 记录在容器头部的载荷长度，单位为字节。
     pub payload_len: u64,
-    /// Snapshot schema version recorded in the container header.
+    /// 记录在容器头部的快照 schema 版本。
     pub schema_version: u32,
 }
 
-/// One `files[]` entry: a payload file, its digest, and its length.
+/// 一条 `files[]` 条目：一个载荷文件、其摘要及其长度。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct FileRecord {
-    /// Artifact-relative path with `/` separators.
+    /// 使用 `/` 分隔符、相对于产物的路径。
     pub path: String,
-    /// SHA-256 of the file's bytes, 64 lowercase hex digits.
+    /// 文件字节的 SHA-256，64 位小写十六进制数字。
     pub sha256: String,
-    /// Exact byte length of the file.
+    /// 文件的确切字节长度。
     pub bytes: u64,
 }
 
-/// The complete `manifest.json` document, in frozen field order.
+/// 完整的 `manifest.json` 文档，采用冻结的字段顺序。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Manifest {
-    /// Manifest schema version; [`MANIFEST_SCHEMA_VERSION`].
+    /// 清单 schema 版本；[`MANIFEST_SCHEMA_VERSION`]。
     pub schema_version: u32,
-    /// One of [`EXPORT_KINDS`].
+    /// [`EXPORT_KINDS`] 之一。
     pub export_kind: String,
-    /// Producing application version, free-form but non-empty.
+    /// 生成产物的应用版本，自由格式但不可为空。
     pub exported_by: String,
-    /// World tick at export time as a decimal string, or `null` for no world.
+    /// 导出时的世界 tick，以十进制字符串表示；无世界时为 `null`。
     pub exported_at_tick: Option<String>,
-    /// World identifier, 32 lowercase hex digits.
+    /// 世界标识符，32 位小写十六进制数字。
     pub world_id: String,
-    /// Authoritative container description.
+    /// 权威容器描述。
     pub snapshot: SnapshotBlock,
-    /// Content dataset version; [`CONTENT_DATASET_VERSION`].
+    /// 内容数据集版本；[`CONTENT_DATASET_VERSION`]。
     pub content_dataset_version: u32,
-    /// Digest binding this manifest to its payload set (see module docs).
+    /// 将本清单与其载荷集绑定在一起的摘要（见模块文档）。
     pub content_hash: String,
-    /// Every payload file except `manifest.json`, sorted by path.
+    /// 除 `manifest.json` 之外的每个载荷文件，按路径排序。
     pub files: Vec<FileRecord>,
 }
 
 impl Manifest {
-    /// Serialises the manifest to pretty JSON with a trailing newline.
+    /// 将清单序列化为带结尾换行的美化 JSON。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// Serialisation of these plain fields cannot fail in practice; the error is surfaced
-    /// instead of unwrapped so a malformed value can never abort the process.
+    /// 这些普通字段的序列化在实践中不会失败；错误被向外传递而非 unwrap，以免畸形值
+    /// 使进程中止。
     pub(crate) fn to_bytes(&self) -> Result<Vec<u8>, serde_json::Error> {
         let mut bytes = serde_json::to_vec_pretty(self)?;
         bytes.push(b'\n');
         Ok(bytes)
     }
 
-    /// Recomputes the canonical content hash for `export_kind`, `world_id`, `files`.
+    /// 为 `export_kind`、`world_id`、`files` 重新计算规范内容哈希。
     pub(crate) fn compute_content_hash(
         export_kind: &str,
         world_id: &str,
@@ -174,16 +171,16 @@ impl Manifest {
         sha256_hex(text.as_bytes())
     }
 
-    /// The content hash this manifest's payload set implies.
+    /// 本清单的载荷集所隐含的内容哈希。
     pub(crate) fn expected_content_hash(&self) -> String {
         Self::compute_content_hash(&self.export_kind, &self.world_id, &self.files)
     }
 
-    /// Parses and fully validates a manifest document.
+    /// 解析并完整校验一份清单文档。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// A [`ManifestError`] naming the first violated rule.
+    /// 一个 [`ManifestError`]，指出第一条被违反的规则。
     pub(crate) fn parse(bytes: &[u8]) -> Result<Self, ManifestError> {
         let manifest: Self = serde_json::from_slice(bytes).map_err(|error| {
             ManifestError::Invalid(format!(
@@ -194,12 +191,11 @@ impl Manifest {
         Ok(manifest)
     }
 
-    /// Validates a parsed manifest against §4.1 and §4.2 without touching the filesystem.
+    /// 不接触文件系统，依据 §4.1 与 §4.2 校验一份已解析的清单。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// The first violated rule, as a required field error, a frozen path-safety reason, or a
-    /// size-budget violation.
+    /// 第一条被违反的规则，形式为必填字段错误、冻结的路径安全原因，或大小预算违规。
     pub(crate) fn validate(&self) -> Result<(), ManifestError> {
         let invalid = |message: String| ManifestError::Invalid(message);
 
@@ -303,14 +299,14 @@ impl Manifest {
     }
 }
 
-/// True when `text` is a non-empty run of ASCII digits that fits a `u64`.
+/// 当 `text` 是能放入 `u64` 的非空 ASCII 数字串时为真。
 fn is_decimal(text: &str) -> bool {
     !text.is_empty()
         && text.bytes().all(|byte| byte.is_ascii_digit())
         && text.parse::<u64>().is_ok()
 }
 
-/// True when `text` is exactly `width` lowercase ASCII hex digits.
+/// 当 `text` 恰好是 `width` 位小写 ASCII 十六进制数字时为真。
 pub(crate) fn is_lower_hex(text: &str, width: usize) -> bool {
     text.len() == width
         && text
@@ -354,8 +350,8 @@ mod tests {
         }
     }
 
-    /// Recomputes the content hash after a `files[]` edit, so a test reaches the rule it is
-    /// aimed at instead of always tripping the content-hash binding.
+    /// 在编辑 `files[]` 之后重新计算内容哈希，使测试能抵达其针对的规则，而不总是先被
+    /// 内容哈希绑定绊住。
     fn reseal(manifest: &mut Manifest) {
         manifest.content_hash = manifest.expected_content_hash();
     }
@@ -442,8 +438,8 @@ mod tests {
         assert!(duplicate.validate().is_err());
     }
 
-    /// A stale `content_hash` must be caught even when every listed digest looks plausible:
-    /// this is the binding that makes `files[]` a promise rather than a comment.
+    /// 即使每个列出的摘要看起来都合理，陈旧的 `content_hash` 也必须被捕获：
+    /// 正是这一绑定使 `files[]` 成为一项承诺，而不是一句注释。
     #[test]
     fn content_hash_mismatch_is_rejected() {
         let mut manifest = sample();
@@ -496,8 +492,7 @@ mod tests {
             other => panic!("expected a too-large rejection, got {other:?}"),
         }
 
-        // Total budget: five files at the per-file limit exceed 2 GiB in aggregate while each
-        // one stays individually legal.
+        // 总预算：五个达到单文件上限的文件在整体上超过 2 GiB，而每个单独看都是合法的。
         let mut bloated = sample();
         let per_file = paths::MAX_FILE_BYTES;
         let count = paths::MAX_TOTAL_BYTES / per_file + 1;

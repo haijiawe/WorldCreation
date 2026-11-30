@@ -1,18 +1,18 @@
 //! Integration tests for copilot proposals: CAP-078 (`Copilot`), pure-logic side.
 //!
-//! The old implementation was a panel plus a set of tool runners. What this crate owns is the rule
-//! that decides whether the assistant may act, so what is pinned here is exactly that rule:
+//! 旧实现是一个面板加一组工具执行器。这个 crate 拥有的是那条
+//! 决定助手是否可以行动的规则，所以这里钉住的正是那条规则：
 //!
 //! * a proposal is a *suggestion*: it cites at least one [`Source`] and at most
-//!   [`MAX_PROPOSAL_SOURCES`], and a kind that performs nothing cannot smuggle a tool in;
+//!   [`MAX_PROPOSAL_SOURCES`]，而什么都不执行的 kind 不能夹带工具进去；
 //! * a proposal that claims it already acted is refused **first**, before any session, tool or grant
-//!   is consulted — a replay must never be laundered into a permit;
+//!   会被查阅——回放绝不能被洗成许可；
 //! * a tool the registry does not declare is refused rather than adjudicated against an empty set,
-//!   and that refusal fabricates no audit event;
+//!   而且这种拒绝不编造审计事件；
 //! * a declared tool is adjudicated by [`CapabilityRegistry::adjudicate`] and every outcome is
-//!   audited, so "refused but not audited" is unreachable;
+//!   被审计，所以“拒绝但未审计”是不可达的；
 //! * permission refusals reuse [`ManifestErrorCode::PermissionNotGranted`], the same event a plugin
-//!   manifest and a scene produce.
+//!   manifest 和场景产生的东西。
 
 use std::collections::BTreeSet;
 
@@ -23,22 +23,22 @@ use agent_runtime::{
 };
 use world_domain::Tick;
 
-/// A tick from a plain number.
+/// 由普通数字得到的 tick。
 fn tick(value: u64) -> Tick {
     Tick::new(value)
 }
 
-/// A validated proposal id.
+/// 一个已校验的 proposal id。
 fn pid(raw: &str) -> ProposalId {
     ProposalId::new(raw).expect("a valid proposal id")
 }
 
-/// A cited source.
+/// 一个被引用的来源。
 fn source(origin: &str) -> Source {
     Source::new(origin, Confidence::FULL).expect("a valid source origin")
 }
 
-/// A proposal of `kind` citing one source.
+/// 一个 `kind` 的 proposal，引用一个来源。
 fn proposal(kind: ProposalKind) -> CopilotProposal {
     CopilotProposal::new(
         pid("p-1"),
@@ -53,7 +53,7 @@ fn proposal(kind: ProposalKind) -> CopilotProposal {
     .expect("a well-formed proposal")
 }
 
-/// A gate that declares `world.edit` needing a child process, and grants nothing.
+/// 一个声明 `world.edit` 需要子进程、并且什么都不授予的闸门。
 fn process_gate() -> CopilotGate {
     let mut gate = CopilotGate::new(CapabilityGrant::deny_all());
     gate.declare(
@@ -190,7 +190,7 @@ fn summaries_and_ids_are_validated() {
     assert_eq!(pid("p-1").to_string(), "p-1");
 }
 
-/// The id error for a raw string, for the table above.
+/// 裸字符串对应的 id 错误，供上面的表使用。
 fn pid_or_error(raw: &str) -> agent_runtime::CopilotError {
     ProposalId::new(raw).expect_err("an invalid id is refused")
 }
@@ -215,7 +215,7 @@ fn an_answer_is_admitted_without_an_audit_event() {
 
 #[test]
 fn an_applied_proposal_is_refused_before_anything_else() {
-    // Undeclared tool, blank session, and the gate still reports the applied lie: that is the order.
+    // 未声明的工具、空白 session，而闸门仍报告这个已施加的谎言：顺序就是如此。
     let mut gate = process_gate();
     let applied = proposal(ProposalKind::WorldEdit).mark_applied();
     let refused = gate
@@ -225,7 +225,7 @@ fn an_applied_proposal_is_refused_before_anything_else() {
     assert!(refused.detail().contains("already acted"));
     assert!(gate.audit().is_empty());
 
-    // And with a valid session and a declared, granted tool it is still refused.
+    // 即便 session 有效、工具已声明且已授予，它仍然被拒绝。
     let mut gate = CopilotGate::new(CapabilityGrant::deny_all().allow_process());
     gate.declare(
         "world.edit",
@@ -317,7 +317,7 @@ fn a_granted_capability_issues_a_permit_and_audits_every_outcome() {
     assert_eq!(gate.audit().len(), 1);
     assert_eq!(gate.audit().count_denied(), 0);
 
-    // A grant that stops allowing the capability refuses the very same proposal and audits it.
+    // 一个不再允许该能力的授予会拒绝同一个 proposal，并审计它。
     gate.set_grant(CapabilityGrant::deny_all());
     let refused = gate
         .admit(&proposal(ProposalKind::WorldEdit), "session-a", tick(10))

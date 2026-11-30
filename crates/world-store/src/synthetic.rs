@@ -1,44 +1,44 @@
-//! A representative synthetic world-state aggregate, used only for codec measurement.
+//! 一个有代表性的合成世界状态聚合体，仅用于编解码器测量。
 //!
-//! This is deliberately **not** `world-domain`'s snapshot schema: `world-store` may not depend on
-//! `world-domain` (see `docs/dependency-rules.json`), and the codec comparison needs a payload whose
-//! *shape* matches real world state rather than a byte buffer of noise. The shape below mirrors the
-//! aggregate described in `docs/05-domain-runtime-contracts.md` §9.2:
+//! 这刻意**不是** `world-domain` 的快照 schema：`world-store` 不得依赖
+//! `world-domain`（见 `docs/dependency-rules.json`），而编解码器比较需要一个载荷，其
+//! *形状*要匹配真实世界状态，而不是一团噪声字节。下面的形状对应
+//! `docs/05-domain-runtime-contracts.md` §9.2 描述的聚合体：
 //!
-//! * a world header with calendar and RNG state,
-//! * LOD-indexed regions,
-//! * `being`s with needs, traits, and a bounded memory list,
-//! * non-sentient `creature`s,
-//! * an append-only event log with tagged enum payloads,
-//! * aggregate indexes as sorted `Vec` pairs (never `HashMap`; iteration order must not encode),
-//! * floats as [`F32Bits`]/[`F64Bits`] so no decimal formatting is involved.
+//! * 一个带日历与 RNG 状态的世界头，
+//! * 带 LOD 索引的区域，
+//! * 带需求、特质与有界记忆列表的 `being`，
+//! * 非智慧的 `creature`，
+//! * 带标签枚举载荷的追加式事件日志，
+//! * 以排序的 `Vec` 对表示的聚合索引（绝不用 `HashMap`；遍历顺序不得参与编码），
+//! * 以 [`F32Bits`]/[`F64Bits`] 表示的浮点数，从而不涉及十进制格式化。
 //!
-//! That mixture is what makes a codec comparison meaningful: fixed-width integers, varint-friendly
-//! small integers, length-prefixed strings, `Option` tags, enum variant tags, nested structs and
-//! fixed byte arrays all appear. A payload of random bytes would flatter whichever codec happens to
-//! pick a fixed width.
+//! 正是这种混合让编解码器比较有意义：定宽整数、适合 varint 的
+//! 小整数、带长度前缀的字符串、`Option` 标签、枚举变体标签、嵌套结构体以及
+//! 定长字节数组都出现了。随机字节载荷只会让恰好采用定宽的编解码器占便宜。
 //!
-//! Two instance scales are provided, matching the measurement brief: [`Scale::Small`] is a ~1 KiB
-//! world and [`Scale::Large`] the same world with 1024× the entities (~1 MiB). [`AggregateBatch`]
-//! repeats instances until a requested total payload size is reached, so the benchmark can run at
-//! 1 MiB and 64 MiB of payload with the same schema.
+//!
+//! 提供两种实例规模，对应测量 brief：[`Scale::Small`] 是约 1 KiB
+//! 的世界，[`Scale::Large`] 是实体数 ×1024 的同一世界（约 1 MiB）。[`AggregateBatch`]
+//! 重复实例直到达到请求的总载荷大小，因此基准测试可以在
+//! 1 MiB 与 64 MiB 载荷下使用同一 schema 运行。
 
 use serde::{Deserialize, Serialize};
 
 use crate::bits::{F32Bits, F64Bits};
 use crate::codec::Codec;
 
-/// Entity-count multiplier for the two synthetic instance shapes.
+/// 两种合成实例形状的实体数倍率。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scale {
-    /// A ~1 KiB world (handful of entities).
+    /// 约 1 KiB 的世界（少量实体）。
     Small,
-    /// A ~1 MiB world (the same schema with 1024× the entities).
+    /// 约 1 MiB 的世界（同一 schema，实体数 ×1024）。
     Large,
 }
 
 impl Scale {
-    /// Entity multiplier relative to [`Scale::Small`].
+    /// 相对于 [`Scale::Small`] 的实体倍率。
     #[must_use]
     pub fn multiplier(self) -> usize {
         match self {
@@ -47,7 +47,7 @@ impl Scale {
         }
     }
 
-    /// Stable name for benchmark output.
+    /// 用于基准测试输出的稳定名称。
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
@@ -57,291 +57,291 @@ impl Scale {
     }
 }
 
-/// One world state snapshot, shaped like the aggregate `world-sim` hands to `world-store`.
+/// 一个世界状态快照，形状类似 `world-sim` 交给 `world-store` 的聚合体。
 ///
-/// Field order is the encoding order and must not be shuffled casually: reordering fields changes
-/// every byte of every existing snapshot (`docs/10` §2.2 rule 1). Append new fields at the end and
-/// bump the schema version.
+/// 字段顺序即编码顺序，不得随意打乱：重排字段会改变
+/// 每个已有快照的每个字节（`docs/10` §2.2 规则 1）。新字段在末尾追加，并
+/// 提升 schema 版本。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WorldSnapshotV1 {
-    /// Payload schema version, redundant with the container header on purpose: a payload that is
-    /// decoded with the wrong `T` still says which schema it believes it is.
+    /// 载荷 schema 版本，刻意与容器头重复：用错误的 `T` 解码的载荷
+    /// 仍能表明它认为自己属于哪个 schema。
     pub schema_version: u32,
-    /// World identity and static configuration.
+    /// 世界身份与静态配置。
     pub world: WorldMeta,
-    /// Integer logical calendar (`docs/01` §3.2: no wall clock in world time).
+    /// 整数逻辑日历（`docs/01` §3.2：世界时间中不含墙钟）。
     pub calendar: Calendar,
-    /// Regions with their LOD index entries.
+    /// 带 LOD 索引项的区域。
     pub regions: Vec<Region>,
-    /// Sentient beings.
+    /// 有智慧的人物。
     pub beings: Vec<Being>,
-    /// Non-sentient creatures.
+    /// 非智慧生物。
     pub creatures: Vec<Creature>,
-    /// Append-only committed event log tail.
+    /// 追加式的已提交事件日志尾部。
     pub events: Vec<WorldEvent>,
-    /// Aggregate indexes, stored as ordered pairs.
+    /// 聚合索引，以有序对存储。
     pub indexes: Indexes,
-    /// Deterministic RNG state after the tick.
+    /// tick 之后的确定性 RNG 状态。
     pub rng: RngState,
-    /// blake3 of the canonical projection, carried in the payload for cross-checking.
+    /// 规范投影的 blake3，随载荷携带以作交叉校验。
     pub projection_hash: [u8; 32],
 }
 
-/// Static world identity.
+/// 静态世界身份。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WorldMeta {
-    /// World id, stable across saves.
+    /// 世界 id，跨存档稳定。
     pub world_id: u64,
-    /// Universe this world belongs to.
+    /// 该世界所属的宇宙。
     pub universe_id: u64,
-    /// Save generation, incremented per committed snapshot.
+    /// 存档代次，每次提交快照时递增。
     pub generation: u32,
-    /// Human-readable world name (deterministic UTF-8; no locale-dependent formatting).
+    /// 人类可读的世界名（确定性 UTF-8；无依赖区域设置的格式化）。
     pub name: String,
-    /// Schema tags the world was created with, in declaration order.
+    /// 世界创建时使用的 schema 标签，按声明顺序。
     pub schema_tags: [u16; 4],
-    /// Whether the world runs in a headless (simulation-only) session.
+    /// 世界是否运行在无界面（仅模拟）会话中。
     pub headless: bool,
 }
 
-/// Integer logical calendar.
+/// 整数逻辑日历。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Calendar {
-    /// Absolute tick since world creation (integer, never wall clock).
+    /// 自世界创建以来的绝对 tick（整数，绝非墙钟）。
     pub tick: i64,
-    /// Day index within the current year.
+    /// 当前年内的天序号。
     pub day: u16,
-    /// Year index.
+    /// 年序号。
     pub year: u32,
-    /// Tick within the day.
+    /// 天内的 tick。
     pub tick_of_day: u32,
 }
 
-/// A world region and its LOD index entry.
+/// 一个世界区域及其 LOD 索引项。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Region {
-    /// Stable region id.
+    /// 稳定的区域 id。
     pub id: u32,
-    /// Parent region, if the region is nested.
+    /// 父区域（若该区域是嵌套的）。
     pub parent: Option<u32>,
-    /// LOD level (`0` = full simulation).
+    /// LOD 级别（`0` = 完整模拟）。
     pub lod: u8,
-    /// Centre position in world units (integer-scaled, no floating drift).
+    /// 以世界单位表示的中心位置（整数缩放，无浮点漂移）。
     pub centre: [i32; 3],
-    /// Radius in world units.
+    /// 以世界单位表示的半径。
     pub radius: u32,
-    /// Population estimate used by the scheduler.
+    /// 调度器使用的人口估计。
     pub population_hint: u32,
-    /// Last tick this region was simulated at its current LOD.
+    /// 该区域在当前 LOD 下最后一次被模拟的 tick。
     pub last_simulated_tick: i64,
 }
 
-/// A sentient being.
+/// 一个有智慧的人物。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Being {
-    /// Stable being id.
+    /// 稳定的人物 id。
     pub id: u64,
-    /// Region the being is in.
+    /// 人物所在的区域。
     pub region: u32,
-    /// Fine-grained position inside the region.
+    /// 区域内的细粒度位置。
     pub position: [F32Bits; 3],
-    /// Current needs, each in `0.0..=1.0` as canonical bits.
+    /// 当前需求，每一项以规范位表示，范围 `0.0..=1.0`。
     pub needs: [F32Bits; 4],
-    /// Stable personality traits.
+    /// 稳定的性格特质。
     pub traits: [F32Bits; 5],
-    /// Sentience/awakening stage.
+    /// 智慧/觉醒阶段。
     pub stage: Stage,
-    /// Bounded working memory; newest last.
+    /// 有界工作记忆；最新的在最后。
     pub memory: Vec<MemoryRecord>,
-    /// Tick the being was created at.
+    /// 人物创建时的 tick。
     pub born_tick: i64,
-    /// Bit flags (alive, asleep, in-dialogue, …).
+    /// 位标志（存活、睡眠、对话中……）。
     pub flags: u16,
-    /// Accumulated experience; `f64` because it integrates over a lifetime.
+    /// 累积经验；用 `f64`，因为它在一生中持续累积。
     pub experience: F64Bits,
 }
 
-/// Awakening stages of a being (explicit tags; never rely on discriminants beyond declaration order).
+/// 人物的觉醒阶段（显式标签；除声明顺序外绝不依赖判别式）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Stage {
-    /// Reactive only.
+    /// 仅被动反应。
     Reactive,
-    /// Can form simple plans.
+    /// 能形成简单计划。
     Planning,
-    /// Can reflect on its own state.
+    /// 能反思自身状态。
     Reflective,
-    /// Fully narrator-visible agent.
+    /// 完全可被叙事者感知的主体。
     Awakened,
 }
 
-/// One memory entry.
+/// 一条记忆条目。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MemoryRecord {
-    /// Tick the memory was formed.
+    /// 记忆形成的 tick。
     pub tick: i64,
-    /// Salience in `0.0..=1.0`.
+    /// 显著性，范围 `0.0..=1.0`。
     pub salience: F32Bits,
-    /// What kind of thing is remembered.
+    /// 被记住的是哪类事物。
     pub subject: SubjectRef,
 }
 
-/// A reference to the subject of a memory, tagged by kind.
+/// 对记忆主体的引用，按种类加标签。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SubjectRef {
-    /// Another being.
+    /// 另一个人物。
     Being(u64),
-    /// A creature.
+    /// 一个生物。
     Creature(u32),
-    /// A region.
+    /// 一个区域。
     Region(u32),
-    /// An event.
+    /// 一个事件。
     Event(u32),
-    /// Nothing external (a thought about the self).
+    /// 无外部对象（关于自我的念头）。
     SelfOnly,
 }
 
-/// A non-sentient creature or population.
+/// 非智慧生物个体或种群。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Creature {
-    /// Stable creature id.
+    /// 稳定的生物 id。
     pub id: u32,
-    /// Species id.
+    /// 物种 id。
     pub species: u32,
-    /// Region the creature occupies.
+    /// 生物占据的区域。
     pub region: u32,
-    /// Population count for herd-style creatures (`1` for individuals).
+    /// 群居生物的种群数量（个体为 `1`）。
     pub population: u32,
-    /// Health in `0.0..=1.0`.
+    /// 健康度，范围 `0.0..=1.0`。
     pub health: F32Bits,
-    /// Aggression in `0.0..=1.0`.
+    /// 攻击性，范围 `0.0..=1.0`。
     pub aggression: F32Bits,
 }
 
-/// A committed world event.
+/// 一个已提交的世界事件。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WorldEvent {
-    /// Monotonic event id (also the log sequence number).
+    /// 单调递增的事件 id（也是日志序号）。
     pub id: u32,
-    /// Tick the event was committed at.
+    /// 事件提交时的 tick。
     pub tick: i64,
-    /// Who or what caused it.
+    /// 引发事件的人或物。
     pub actor: Option<u32>,
-    /// Tagged event body.
+    /// 带标签的事件正文。
     pub kind: EventKind,
 }
 
-/// Event bodies: a tagged union, so the codec writes an explicit variant index.
+/// 事件正文：带标签的联合类型，因此编解码器写入显式变体索引。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum EventKind {
-    /// A being moved between regions.
+    /// 人物在区域之间移动。
     Moved {
-        /// Origin region.
+        /// 起始区域。
         from: u32,
-        /// Destination region.
+        /// 目标区域。
         to: u32,
     },
-    /// A being spoke.
+    /// 人物说话。
     Spoke {
-        /// Token count of the utterance (the text itself lives in the narration log).
+        /// 话语的 token 数（文本本身在叙事日志中）。
         tokens: u16,
-        /// Whether the utterance was addressed to a listener.
+        /// 话语是否针对某个听众。
         addressed: bool,
     },
-    /// A proposal was accepted and became fact.
+    /// 一个提案被接受并成为事实。
     ProposalAccepted {
-        /// Proposal kind tag.
+        /// 提案种类标签。
         proposal_kind: u8,
-        /// Budget consumed, in millis of the allowance.
+        /// 消耗的预算，以额度的千分之一计。
         budget_millis: u32,
     },
-    /// A being died.
+    /// 人物死亡。
     Died {
-        /// Cause tag.
+        /// 死因标签。
         cause: Cause,
     },
-    /// An external input (import, user command) was applied.
+    /// 应用了外部输入（导入、用户命令）。
     InputApplied {
-        /// Input sequence number.
+        /// 输入序号。
         sequence: u64,
-        /// Sender tag.
+        /// 发送方标签。
         origin: InputOrigin,
     },
 }
 
-/// Cause of death, as a tagged enum.
+/// 死因，用带标签的枚举表示。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Cause {
-    /// Old age.
+    /// 衰老。
     Age,
-    /// Predation.
+    /// 捕食。
     Predation,
-    /// Simulation of an injury.
+    /// 受伤模拟。
     Injury,
-    /// Scripted or narrated cause.
+    /// 脚本或叙事设定的原因。
     Scripted,
 }
 
-/// Where an external input came from.
+/// 外部输入的来源。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum InputOrigin {
-    /// The studio UI.
+    /// studio UI。
     Studio,
-    /// A CLI or automation script.
+    /// CLI 或自动化脚本。
     Script,
-    /// An imported save.
+    /// 导入的存档。
     Import,
 }
 
-/// Aggregate indexes, as ordered pairs.
+/// 聚合索引，以有序对表示。
 ///
-/// Deliberately a `Vec`, not a `HashMap`: hash iteration order is not deterministic across
-/// processes and must never reach encoded bytes (`docs/10` §2.2 rule 2).
+/// 刻意用 `Vec` 而非 `HashMap`：哈希遍历顺序跨进程不确定，
+/// 绝不能进入编码后的字节（`docs/10` §2.2 规则 2）。
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Indexes {
-    /// Region → population count, sorted by region id.
+    /// 区域 → 人口数，按区域 id 排序。
     pub population_by_region: Vec<(u32, u32)>,
-    /// Species → individual count, sorted by species id.
+    /// 物种 → 个体数，按物种 id 排序。
     pub creatures_by_species: Vec<(u32, u32)>,
-    /// Stage → number of beings, in stage declaration order.
+    /// 阶段 → 人物数，按阶段声明顺序。
     pub beings_by_stage: [u32; 4],
 }
 
-/// Deterministic RNG state (`world-rng` owns the real algorithm; this is only a state bag).
+/// 确定性 RNG 状态（`world-rng` 拥有真正的算法；这里只是一个状态袋）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RngState {
-    /// Stream selector.
+    /// 流选择器。
     pub stream: u16,
-    /// Counter/position in the stream.
+    /// 流中的计数器/位置。
     pub counter: u64,
-    /// Opaque state words.
+    /// 不透明的状态字。
     pub words: [u64; 2],
 }
 
-/// A batch of world snapshots, repeated until it reaches a requested payload size.
+/// 一批世界快照，重复直到达到请求的载荷大小。
 ///
-/// Real saves are one world snapshot; the batch exists so the benchmark can reach 64 MiB without
-/// inventing a different schema at a different scale.
+/// 真实存档是一个世界快照；批量的存在是为了让基准测试能达到 64 MiB 而无需
+/// 在不同规模下发明另一套 schema。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AggregateBatch {
-    /// Batch format tag (not the snapshot schema version).
+    /// 批格式标签（不是快照 schema 版本）。
     pub batch_version: u32,
-    /// Number of instances below.
+    /// 下面实例的数量。
     pub instance_count: u32,
-    /// First instance's tick, for sanity checks.
+    /// 第一个实例的 tick，用于健全性检查。
     pub first_tick: i64,
-    /// Last instance's tick.
+    /// 最后一个实例的 tick。
     pub last_tick: i64,
-    /// The instances themselves.
+    /// 实例本身。
     pub instances: Vec<WorldSnapshotV1>,
 }
 
 impl AggregateBatch {
-    /// Build a batch at `scale` whose encoded payload is as close to `target_bytes` as the instance
-    /// granularity allows.
+    /// 以 `scale` 构造一个批次，其编码载荷在实例粒度允许范围内尽量接近 `target_bytes`。
     ///
-    /// Sizing is done by encoding with [`Codec::Postcard`] — the frozen default — so the *value* is
-    /// identical for every codec under test and only the encoder differs. The loop converges in a
-    /// few iterations because instance count is adjusted by the measured size ratio.
+    ///
+    /// 尺寸通过用 [`Codec::Postcard`]（冻结的默认方案）编码来确定，这样被测的*值*
+    /// 对每个编解码器都相同，只有编码器不同。循环会收敛，因为
+    /// 实例数按实测尺寸比例调整，几次迭代即可。
     #[must_use]
     pub fn synthetic(scale: Scale, target_bytes: usize) -> Self {
         let mut count = 1usize;
@@ -349,7 +349,7 @@ impl AggregateBatch {
         for _ in 0..8 {
             let size = best.encoded_len(Codec::Postcard).max(1);
             if size >= target_bytes {
-                // Granularity reached: one fewer instance would undershoot too much to bother.
+                // 已到达最小粒度：再少一个实例就会降得太多，不值得。
                 if count == 1 || size <= target_bytes + target_bytes / 20 {
                     break;
                 }
@@ -368,7 +368,7 @@ impl AggregateBatch {
         best
     }
 
-    /// Build a batch with an exact number of instances.
+    /// 用精确数量的实例构造批次。
     #[must_use]
     pub fn with_instances(scale: Scale, instances: usize) -> Self {
         let instances: Vec<WorldSnapshotV1> = (0..instances)
@@ -385,7 +385,7 @@ impl AggregateBatch {
         }
     }
 
-    /// Encode the batch with `codec`, for size measurement.
+    /// 用 `codec` 编码批次，用于尺寸测量。
     #[must_use]
     pub fn payload(&self, codec: Codec) -> Vec<u8> {
         codec
@@ -393,17 +393,17 @@ impl AggregateBatch {
             .expect("the synthetic aggregate must serialise with every codec")
     }
 
-    /// Encoded payload length under `codec`.
+    /// 在 `codec` 下的编码载荷长度。
     #[must_use]
     pub fn encoded_len(&self, codec: Codec) -> usize {
         self.payload(codec).len()
     }
 }
 
-/// Deterministic, dependency-free filler so the synthetic payload has no runtime entropy.
+/// 确定性的、无依赖的填充数据，使合成载荷没有运行时熵。
 ///
-/// SplitMix64: tiny, stateless-seedable, identical on every platform. Only used to populate the
-/// synthetic schema; it is not the world RNG and is not part of the snapshot format.
+/// SplitMix64：小巧、可用无状态种子初始化、在每个平台上都相同。仅用于填充
+/// 合成 schema；它不是世界 RNG，也不是快照格式的一部分。
 struct SplitMix64(u64);
 
 impl SplitMix64 {
@@ -431,14 +431,14 @@ impl SplitMix64 {
         (self.next_u64() >> 56) as u8
     }
 
-    /// A value in `0.0..=1.0`, built from integer bits (no transcendental functions).
+    /// `0.0..=1.0` 范围内的值，由整数字位构造（无超越函数）。
     fn next_unit_f32(&mut self) -> F32Bits {
-        let raw = self.next_u32() >> 8; // 24 significant bits
+        let raw = self.next_u32() >> 8; // 24 个有效位
         F32Bits::from_f32(raw as f32 / 16_777_216.0).expect("0..=1 is finite")
     }
 
     fn next_unit_f64(&mut self) -> F64Bits {
-        let raw = self.next_u64() >> 11; // 53 significant bits
+        let raw = self.next_u64() >> 11; // 53 个有效位
         F64Bits::from_f64(raw as f64 / 9_007_199_254_740_992.0).expect("0..=1 is finite")
     }
 
@@ -455,7 +455,7 @@ impl SplitMix64 {
     }
 }
 
-/// Build one deterministic synthetic world.
+/// 构造一个确定性的合成世界。
 fn synthesize_world(scale: Scale, index: u64) -> WorldSnapshotV1 {
     let multiplier = scale.multiplier();
     let mut rng = SplitMix64::new(0x5EED_0000 ^ index.wrapping_mul(0x9E37_79B9));
@@ -601,7 +601,7 @@ fn synthesize_world(scale: Scale, index: u64) -> WorldSnapshotV1 {
         beings_by_stage[slot] += 1;
     }
 
-    // Sorted by species id: `Vec` order is the encoding order, so it must be a stable key order.
+    // 按物种 id 排序：`Vec` 顺序即编码顺序，因此必须是稳定的键顺序。
     let mut creatures_by_species: Vec<(u32, u32)> = creatures
         .iter()
         .map(|creature| (creature.species, creature.population))

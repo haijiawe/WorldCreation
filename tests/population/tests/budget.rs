@@ -124,8 +124,10 @@ fn a_short_run_is_bounded_in_absolute_terms() {
     // The archive is the second half of the budget, and it must not preempt: it fires only when
     // the live log holds more than `DURABLE_KEEP` (2,000) durable events. After JOB-0080 that
     // crossing moved earlier — measured archived=0 at 600 ticks (kept 3,314) and archived=1,057 at
-    // 1,000 — so the "left alone" claim is checked at a run that really stays under the budget.
-    let short = measure(600);
+    // 1,000. R10 把食物按 1:1 重标后人口与出生事件都变多，跨点又提前了：实测 500 tick 仍
+    // archived=0（kept 3,659），600 tick 已 archived=442。所以「不被提前归档」这条主张改在
+    // 500 tick 上验——那是一个真正仍低于 durable 预算的短跑。
+    let short = measure(500);
     assert!(
         short.events_archived == 0,
         "600 ticks archived {} events; the archive is supposed to leave a run under the durable \
@@ -167,3 +169,4 @@ fn the_peak_is_one_day_above_the_kept_count() {
          events, so the budget allows up to {ceiling}"
     );
 }
+

@@ -1,13 +1,13 @@
 /**
- * Transport for the card read path (`list_character_cards` / `get_character_card`, JOB-0027).
+ * 卡片读取路径（`list_character_cards` / `get_character_card`，JOB-0027）的传输层。
  *
- * A card is a *portable derived artifact*: it lands in
- * `<data_dir>/worlds/<world_id>/cards/character-<card_id>/` next to the save, never inside
- * it, and `state_hash` does not cover it. That is why the types below are their own module
- * rather than a projection row: a card is something the world *exported*, not something the
- * world *is*.
+ * 卡片是一件*可移植的派生工件*：它落在
+ * `<data_dir>/worlds/<world_id>/cards/character-<card_id>/`，与存档并列而绝不在
+ * 存档之内，且 `state_hash` 不覆盖它。这就是下面的类型自成一模块
+ * 而不是投影行的原因：卡片是世界 *导出* 的东西，
+ * 而不是世界 *是* 的东西。
  *
- * Wire shape (frozen for this job; see `jobs/JOB-0027-card-ui/contract.md`):
+ * 线路形状（本 job 冻结；见 `jobs/JOB-0027-card-ui/contract.md`）：
  *
  *   list_character_cards(world_id) ->
  *     { world_id, total, unreadable, correlation_id,
@@ -20,90 +20,90 @@
  *                 card_id, directory, content_hash, created, being_bound, warnings,
  *                 correlation_id } }
  *
- * Why hand-written: `packages/contracts` is generated from the Rust DTO list, and the card
- * DTOs are not in it (`just check-generated` must stay byte-identical). Exactly as JOB-0025
- * did for the narrative batch, the shapes are declared here and validated at runtime, so a
- * drift between Rust and TypeScript surfaces as a decode failure instead of a panel that
- * quietly shows the wrong text.
+ * 为何手写：`packages/contracts` 由 Rust DTO 清单生成，而卡片
+ * DTO 不在其中（`just check-generated` 必须保持逐字节相同）。正如 JOB-0025
+ * 为叙事批次所做的，形状在这里声明并在运行时校验，所以 Rust 与
+ * TypeScript 之间的漂移表现为解码失败，而不是一个悄悄显示
+ * 错误文本的面板。
  *
- * What the decoder enforces beyond "the field has the right type":
+ * 解码器在"字段类型正确"之外还强制什么：
  *
- *   * `total` counts the rows and `unreadable` counts the unreadable ones. A list that
- *     disagrees is not a list with a cosmetic bug: one of the two numbers is lying about how
+ *   * `total` 计行数，`unreadable` 计不可读的行数。不一致的列表
+ *     不是有视觉 bug 的列表：两个数字之一在撒谎，说
  *     many cards exist, and the panel's "N 张卡片，其中 M 张读不出来" line would be wrong.
- *   * a readable row must carry its text (`name`, `created_by`) and no `problem`; an
- *     unreadable row must carry a `problem`. This is app-api's own invariant, restated here
- *     so that "silently dropped" or "blank name invented" cannot pass as valid wire data.
+ *   * 可读的行必须携带其文本（`name`、`created_by`）且没有 `problem`；
+ *     不可读的行必须携带 `problem`。这是 app-api 自己的不变量，在此重申
+ *     使"悄悄丢弃"或"凭空编造空白名"无法冒充合法线路数据。
  */
 import { invoke } from '@tauri-apps/api/core';
 
 import { draftProblems } from './cardLimits';
 
-/** The list command (host `list_character_cards`, CAP-079). */
+/** 列表 command（宿主 `list_character_cards`，CAP-079）。 */
 export const LIST_CARDS_COMMAND = 'list_character_cards';
 
-/** The single-card command (host `get_character_card`, CAP-079). */
+/** 单卡 command（宿主 `get_character_card`，CAP-079）。 */
 export const GET_CARD_COMMAND = 'get_character_card';
 
 /**
- * The create command (host `create_character_card`, CAP-079 / JOB-0052).
+ * 创建 command（宿主 `create_character_card`，CAP-079 / JOB-0052）。
  *
- * Until this batch the host could create a card and no page ever called it: eighteen commands were
- * registered, seven of them had no call site at all, and a card could only appear if some other
- * tool wrote `cards/` by hand. The name is spelled once, here, so the client and its test cannot
- * disagree about it.
+ * 在本批次之前，宿主能创建卡片而没有任何页面调用它：注册了
+ * 十八个 command，其中七个完全没有调用点，卡片只有靠别的
+ * 工具手工写 `cards/` 才能出现。名字只拼一次，就在这里，使客户端与其测试
+ * 不会对它产生分歧。
  */
 export const CREATE_CARD_COMMAND = 'create_character_card';
-/** The export command (host `export_character_card`, CAP-079 / JOB-0053). */
+/** 导出 command（宿主 `export_character_card`，CAP-079 / JOB-0053）。 */
 export const EXPORT_CARD_COMMAND = 'export_character_card';
-/** The import command (host `import_character_card`, CAP-079 / JOB-0053). */
+/** 导入 command（宿主 `import_character_card`，CAP-079 / JOB-0053）。 */
 export const IMPORT_CARD_COMMAND = 'import_character_card';
 
-/** A card id as app-api spells it: 32 uppercase base32 characters (`A`-`Z`, `2`-`7`). */
+/** 按 app-api 拼法表示的卡片 id：32 个大写 base32 字符（`A`-`Z`、`2`-`7`）。 */
 export const CARD_ID_PATTERN = /^[A-Z2-7]{32}$/;
 
-/** A sha256 digest as app-api spells it: 64 lowercase hex digits. */
+/** 按 app-api 拼法表示的 sha256 摘要：64 位小写十六进制。 */
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 
 /**
- * One row of the list: what the panel can show without reading the card file.
+ * 列表的一行：面板不读卡片文件就能显示的东西。
  *
- * `readable` is the row's own verdict. When it is `false` there is no text to show — not an
- * empty string, but no text at all — and `problem` names why, so the panel can mark the row
- * instead of dropping it.
+ * `readable` 是该行自己的裁决。为 `false` 时没有文本可显示 —— 不是
+ * 空串，而是根本没有文本 —— 而 `problem` 说明原因，使面板能标记该行
+ * 而不是丢掉它。
  */
 export interface CharacterCardSummary {
   readonly card_id: string;
   readonly readable: boolean;
-  /** The card's `name`, or `null` when the card does not read. */
+  /** 卡片的 `name`，卡片读不出时为 `null`。 */
   readonly name: string | null;
-  /** The card's `epithet`, or `null` (also when it has none). */
+  /** 卡片的 `epithet`，或 `null`（没有时亦然）。 */
   readonly epithet: string | null;
-  /** The card's provenance word (`manual` / `ai`), or `null` when unreadable. */
+  /** 卡片的来源词（`manual` / `ai`），不可读时为 `null`。 */
   readonly created_by: string | null;
-  /** Does the card name a being the world currently holds? */
+  /** 卡片提到的 being 是否仍由该世界持有？ */
   readonly being_bound: boolean;
   /**
-   * Why the card does not read: a frozen card reason word from `CARD_REASONS`, or an
-   * `ErrorCode` spelling when the failure had no card reason (both closed vocabularies).
-   * `null` exactly when `readable`.
+   * 卡片为何读不出：来自 `CARD_REASONS` 的冻结卡片原因词，或失败时没有
+   * 卡片原因则用 `ErrorCode` 拼法（两者都是封闭词汇表）。
+   * 恰好在 `readable` 时为 `null`。
    */
   readonly problem: string | null;
 }
 
-/** The list payload (`CharacterCardList` in app-api). */
+/** 列表 payload（app-api 中的 `CharacterCardList`）。 */
 export interface CharacterCardList {
   readonly world_id: string;
-  /** Number of card directories found; equals `cards.length`. */
+  /** 找到的卡片目录数；等于 `cards.length`。 */
   readonly total: number;
-  /** Number of those rows with `readable: false`. */
+  /** 其中 `readable: false` 的行数。 */
   readonly unreadable: number;
-  /** Rows in `card_id` ascending order. */
+  /** 按 `card_id` 升序排列的行。 */
   readonly cards: readonly CharacterCardSummary[];
   readonly correlation_id: string;
 }
 
-/** The stored document, verbatim: every text field here came out of `card.json`. */
+/** 存储的文档，逐字原样：这里每个文本字段都出自 `card.json`。 */
 export interface CharacterCard {
   readonly schema_version: number;
   readonly card_id: string;
@@ -115,7 +115,7 @@ export interface CharacterCard {
   readonly created_by: string;
 }
 
-/** The manifest facts the detail view shows beside the text. */
+/** 详情视图在文本旁边展示的 manifest 事实。 */
 export interface CharacterCardReport {
   readonly manifest_schema_version: number;
   readonly card_schema_version: number;
@@ -130,19 +130,19 @@ export interface CharacterCardReport {
   readonly correlation_id: string;
 }
 
-/** One verified card: the document plus the report that proves it was verified. */
+/** 一张经验证的卡片：文档加上证明它已被验证的报告。 */
 export interface CharacterCardView {
   readonly card: CharacterCard;
   readonly report: CharacterCardReport;
 }
 
 /**
- * The draft a caller submits: the frozen `CharacterCardDraft` shape.
+ * 调用方提交的草稿：冻结的 `CharacterCardDraft` 形状。
  *
- * The limits are repeated here rather than imported because the card DTOs are deliberately not in
- * `packages/contracts` (see the module header): there is no generated type to import, and adding
- * one would change `just check-generated`. Each number names the Rust constant it mirrors; the
- * panel refuses what the host would refuse, so an over-long name does not become a round-trip.
+ * 上限在这里重复而不是导入，因为卡片 DTO 刻意不在
+ * `packages/contracts` 中（见模块头）：没有生成的类型可导入，而加一个
+ * 会改变 `just check-generated`。每个数字都点名它所镜像的 Rust 常量；
+ * 面板拒绝宿主会拒绝的东西，所以过长的名字不会变成一次往返。
  */
 export interface CharacterCardDraft {
   readonly name: string;
@@ -154,12 +154,12 @@ export interface CharacterCardDraft {
 }
 
 /**
- * The five draft limits live in `cardLimits.ts` — one home, shared by this module and both forms.
+ * 五个草稿上限住在 `cardLimits.ts` —— 一处家，由本模块和两个表单共享。
  *
- * They are re-exported here because this is the module the wire shape is read from, and a caller
- * that mirrors the host's limits is already reading `CharacterCardDraft` from this file. The values
- * themselves are not spelled again: `CardCreateForm`'s `maxLength` and `CardEditForm`'s counter
- * read the same table, so the two forms cannot disagree with the transport about "too long".
+ * 它们在这里再导出，因为线路形状是从本模块读取的，而镜像宿主上限的调用方
+ * 本就从本文件读 `CharacterCardDraft`。数值本身不再重复拼写：
+ * `CardCreateForm` 的 `maxLength` 和 `CardEditForm` 的计数器读同一张表，
+ * 所以两个表单不可能在"太长"上与传输层分歧。
  */
 export {
   MAX_DESCRIPTION_BYTES,
@@ -169,18 +169,18 @@ export {
   MAX_TAG_BYTES,
 } from './cardLimits';
 
-/** What the create command asks for: one world plus one draft. */
+/** 创建 command 要什么：一个世界加一份草稿。 */
 export interface CreateCardOptions {
   readonly worldId: string;
   readonly draft: CharacterCardDraft;
 }
 
-/** What the list asks for: always one world, never "the world on screen". */
+/** 列表要什么：永远是一个具体世界，绝不是"屏幕上的世界"。 */
 export interface CardsListOptions {
   readonly worldId: string;
 }
 
-/** What the detail asks for: one card in one world. */
+/** 详情要什么：一个世界中的一张卡片。 */
 export interface CardDetailOptions {
   readonly worldId: string;
   readonly cardId: string;
@@ -189,28 +189,28 @@ export interface CardDetailOptions {
 export interface CardsClient {
   listCards(options: CardsListOptions): Promise<CharacterCardList>;
   getCard(options: CardDetailOptions): Promise<CharacterCardView>;
-  /** Creates one card and returns the verified report for it. */
+  /** 创建一张卡片并返回它的经验证报告。 */
   createCard(options: CreateCardOptions): Promise<CharacterCardReport>;
-  /** Writes one stored card out to `destination`, as a verified artifact directory. */
+  /** 把一张存储的卡片写到 `destination`，作为经验证的工件目录。 */
   exportCard(options: CardExportOptions): Promise<CharacterCardReport>;
-  /** Reads a card artifact directory back into this world's `cards/`. */
+  /** 把卡片工件目录读回该世界的 `cards/`。 */
   importCard(options: CardImportOptions): Promise<CharacterCardReport>;
 }
 
-/** Where to write one card, and which card. */
+/** 一张卡片写到哪里，以及哪一张卡片。 */
 export interface CardExportOptions {
   readonly worldId: string;
   readonly cardId: string;
   readonly destination: string;
 }
 
-/** Which artifact directory to read, into which world. */
+/** 读哪个工件目录，读进哪个世界。 */
 export interface CardImportOptions {
   readonly worldId: string;
   readonly source: string;
 }
 
-/** A payload that does not match the frozen shape above. */
+/** 一个不匹配上述冻结形状的 payload。 */
 export class CardsDecodeError extends Error {
   constructor(message: string) {
     super(message);
@@ -218,7 +218,7 @@ export class CardsDecodeError extends Error {
   }
 }
 
-/** A request the client refused before it left the page. */
+/** 客户端在离开页面前就拒绝的请求。 */
 export class CardsRequestError extends Error {
   constructor(message: string) {
     super(message);
@@ -226,7 +226,7 @@ export class CardsRequestError extends Error {
   }
 }
 
-/** The command arguments: the frozen snake_case parameter names. */
+/** command 参数：冻结的 snake_case 参数名。 */
 interface ListWireRequest {
   readonly [key: string]: unknown;
   world_id: string;
@@ -239,11 +239,11 @@ interface GetWireRequest {
 }
 
 /**
- * Validates the world id a caller passed.
+ * 校验调用方传入的世界 id。
  *
- * The host declares `world_id: String` (not `Option<String>`), so unlike the narrative query
- * this command has no "current world" shorthand: an empty id is a request error, not a
- * request for the world on screen.
+ * 宿主声明 `world_id: String`（不是 `Option<String>`），所以与叙事查询不同，
+ * 该 command 没有"当前世界"简写：空 id 是请求错误，不是
+ * 对屏幕上世界的请求。
  */
 function requireWorldId(worldId: string): string {
   const trimmed = worldId.trim();
@@ -255,7 +255,7 @@ function requireWorldId(worldId: string): string {
   return trimmed;
 }
 
-/** Validates a card id before it reaches the host. */
+/** 在到达宿主前校验一个卡片 id。 */
 function requireCardId(cardId: string): string {
   const trimmed = cardId.trim();
   if (!CARD_ID_PATTERN.test(trimmed)) {
@@ -271,21 +271,21 @@ function buildListRequest(options: CardsListOptions): ListWireRequest {
 }
 
 /**
- * Validates a draft against the same limits the host enforces.
+ * 按宿主强制的同一组上限校验草稿。
  *
- * The host is still the authority — it validates every field again — but a page that lets a
- * 200-byte name leave the window has already failed the user: the refusal comes back as an
- * `INVALID_ARGUMENT` with a correlation id when the answer was available in the form.
+ * 宿主仍是权威 —— 它会再次校验每个字段 —— 但一个让 200 字节名字
+ * 离开窗口的页面已经辜负了用户：答复本可在表单里给出时，
+ * 拒绝却带着 correlation id 以 `INVALID_ARGUMENT` 回来。
  *
- * Returns the wire draft, with absent optionals omitted rather than sent as `null`: the host's
- * `CharacterCardDraft` uses `#[serde(default)]` on them and `deny_unknown_fields` on the struct, so
- * a `null` where an `Option` belongs is a decode error, not an empty value.
+ * 返回线路草稿，缺省的可选字段被省略而不是传 `null`：宿主的
+ * `CharacterCardDraft` 对它们用 `#[serde(default)]`、对结构体用 `deny_unknown_fields`，
+ * 所以该是 `Option` 的地方传 `null` 是解码错误，而不是空值。
  */
 function buildDraft(draft: CharacterCardDraft): Record<string, unknown> {
-  // The limits are enforced by `cardLimits.draftProblems`, which both this module and the two
-  // forms use: there is one rule and one set of numbers. The first problem, in the host's check
-  // order, keeps exactly the message this function used to build by hand, so a log line that was
-  // written against the older client still matches what the panel shows.
+  // 上限由 `cardLimits.draftProblems` 强制，本模块和两个
+  // 表单都用它：一条规则、一组数字。按宿主检查顺序的第一个问题
+  // 保持这个函数原先手写拼出的消息，所以针对旧客户端写下的日志行
+  // 仍与面板显示的内容匹配。
   const problems = draftProblems(draft);
   if (problems.length > 0) {
     throw new CardsRequestError(problems[0].message);
@@ -349,7 +349,7 @@ function buildGetRequest(options: CardDetailOptions): GetWireRequest {
   };
 }
 
-/** Production client: one `invoke`, then a strict decode, then the echo cross-checks. */
+/** 生产客户端：一次 `invoke`，然后严格解码，最后做回声交叉检查。 */
 export function createTauriCardsClient(): CardsClient {
   return {
     async listCards(options) {
@@ -368,17 +368,17 @@ export function createTauriCardsClient(): CardsClient {
       const request = buildCreateRequest(options);
       const raw = await invoke<unknown>(CREATE_CARD_COMMAND, request);
       const report = parseCharacterCardReport(raw, 'report');
-      // The same echo discipline as the two reads: a report for another world is a transport or
-      // wiring bug, and showing it would put one world's card facts under another world's panel.
+      // 与两个读取相同的回声纪律：属于另一个世界的报告是传输或
+      // 接线 bug，显示它会把一个世界的卡片事实放到另一个世界的面板下。
       if (report.world_id !== request.world_id) {
         throw new CardsDecodeError(
           `report.world_id is ${report.world_id} but the request was scoped to ${request.world_id}`,
         );
       }
-      // `created: false` is not a failure: the card id is derived from the draft's content, so
-      // creating the same card twice finds an identical artifact and the host reports that it
-      // wrote nothing. Treating it as an error would turn the second press of a button into a
-      // decode failure, which is the opposite of what the host's idempotence is for.
+      // `created: false` 不是失败：卡片 id 由草稿内容派生，所以
+      // 创建同一张卡片两次会找到相同工件，宿主报告它
+      // 什么都没写。把它当作错误会把第二次按键变成一次
+      // 解码失败，恰与宿主幂等性的用途相反。
       return report;
     },
 
@@ -435,37 +435,37 @@ export function createTauriCardsClient(): CardsClient {
   };
 }
 
-/** Deterministic data for the stub client; in memory only, never world state. */
+/** 给桩客户端用的确定性数据；只在内存中，绝不在世界状态里。 */
 export interface StubCardsData {
   readonly worldId?: string;
   readonly cards?: readonly CharacterCardSummary[];
-  /** Verified views, keyed by card id, for the detail read. */
+  /** 经验证的视图，按卡片 id 作键，供详情读取。 */
   readonly views?: Readonly<Record<string, CharacterCardView>>;
-  /** Thrown instead of answering the list (a `ProjectionFailure` shaped rejection). */
+  /** 用来代替作答列表（一个 `ProjectionFailure` 形状的拒绝）。 */
   readonly listError?: unknown;
-  /** Thrown instead of answering the detail read. */
+  /** 用来代替作答详情读取。 */
   readonly getError?: unknown;
-  /** Thrown instead of answering the create command. */
+  /** 用来代替作答创建 command。 */
   readonly createError?: unknown;
-  /** Thrown instead of answering the export command. */
+  /** 用来代替作答导出 command。 */
   readonly exportError?: unknown;
-  /** Thrown instead of answering the import command. */
+  /** 用来代替作答导入 command。 */
   readonly importError?: unknown;
   /**
-   * The report a successful create answers with.
+   * 成功创建时作答的报告。
    *
-   * A stub that fabricated a report would let a panel test pass against a shape the host never
-   * sends, so the caller supplies it — the same discipline the two reads follow.
+   * 编造报告用的桩会让面板测试对着宿主从不发送的形状通过，
+   * 所以由调用方提供 —— 与两个读取遵循同样的纪律。
    */
   readonly createReport?: CharacterCardReport;
 }
 
 /**
- * Test/dev-only client over in-memory rows.
+ * 测试/开发专用客户端，基于内存行。
  *
- * It applies the same request validation as the real client, so a component test cannot
- * pass by dropping a world id the production path would refuse. `listError` / `getError`
- * exist so the error and backpressure states are reachable without a desktop runtime.
+ * 它应用与真实客户端相同的请求校验，所以组件测试无法靠丢
+ * 掉一个生产路径会拒绝的世界 id 而通过。`listError` / `getError`
+ * 存在，使错误和背压状态无需桌面运行时即可到达。
  */
 export function createStubCardsClient(data: StubCardsData = {}): CardsClient {
   const scopedWorldId = data.worldId ?? null;
@@ -499,8 +499,8 @@ export function createStubCardsClient(data: StubCardsData = {}): CardsClient {
       }
       const view = views[request.card_id];
       if (view === undefined) {
-        // The same closed reason the host would carry for a missing card, so the
-        // error mapping under test is the real one.
+        // 与宿主对缺失卡片会携带的同一封闭原因，使
+        // 被测的错误映射就是真实的那份。
         throw {
           code: 'INVALID_ARGUMENT',
           message: `card ${request.card_id} is not stored in this world`,
@@ -518,8 +518,8 @@ export function createStubCardsClient(data: StubCardsData = {}): CardsClient {
       }
       const report = data.createReport;
       if (report === undefined) {
-        // Better a loud stub than a fabricated report: a test that wants the create path must say
-        // what the host answered, or it is testing a shape the host never sends.
+        // 宁可桩响亮失败，也不编造报告：想要创建路径的测试必须说明
+        // 宿主回答了什么，否则它就在测一个宿主从不发送的形状。
         throw new CardsRequestError(
           'createStubCardsClient: createCard needs createReport (or createError) in its data',
         );
@@ -560,7 +560,7 @@ export function createStubCardsClient(data: StubCardsData = {}): CardsClient {
   };
 }
 
-/** Decodes the list payload, rejecting anything that is not exactly that shape. */
+/** 解码列表 payload，拒绝任何不是恰好该形状的东西。 */
 export function parseCharacterCardList(value: unknown): CharacterCardList {
   const record = requireRecord(value, 'cards list');
   const cardsValue = record['cards'];
@@ -636,7 +636,7 @@ function parseCharacterCardSummary(value: unknown, path: string): CharacterCardS
   };
 }
 
-/** Decodes the verified card payload. */
+/** 解码经验证的卡片 payload。 */
 export function parseCharacterCardView(value: unknown): CharacterCardView {
   const record = requireRecord(value, 'card view');
   return {
@@ -757,11 +757,11 @@ function readBoolean(record: Record<string, unknown>, key: string, path: string)
 }
 
 /**
- * Reads an unsigned 32-bit count from a JSON number.
+ * 从 JSON 数字读取一个无符号 32 位计数。
  *
- * `app-api` serialises `u32`/`u64` as numbers in the card DTOs, so the decoder accepts only
- * non-negative safe integers: a count beyond 2^53-1 cannot be compared exactly, and guessing
- * would be worse than saying so.
+ * `app-api` 在卡片 DTO 中把 `u32`/`u64` 序列化为数字，所以解码器只接受
+ * 非负安全整数：超过 2^53-1 的计数无法精确比较，而猜
+ * 比直说更糟。
  */
 function readU32(record: Record<string, unknown>, key: string, path: string): number {
   const value = record[key];

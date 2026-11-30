@@ -1,0 +1,104 @@
+{
+  "deaths": 5,
+  "actors": [
+    "system:33"
+  ],
+  "allMatchedToPerishedDelve": true,
+  "rows": [
+    {
+      "sequence": 1611,
+      "tick": 216,
+      "actor": {
+        "tag": "system",
+        "id": 33
+      },
+      "subject": "19000000000000000000000000000004",
+      "hunger": 0,
+      "payloadTick": 216,
+      "perishedDelves": [
+        {
+          "sequence": 1612,
+          "dungeonId": "72057594172145671",
+          "day": 9,
+          "outcome": 2
+        }
+      ]
+    },
+    {
+      "sequence": 5004,
+      "tick": 720,
+      "actor": {
+        "tag": "system",
+        "id": 33
+      },
+      "subject": "0d000000000000000000000000000004",
+      "hunger": 0,
+      "payloadTick": 720,
+      "perishedDelves": [
+        {
+          "sequence": 5005,
+          "dungeonId": "72057594524467204",
+          "day": 30,
+          "outcome": 2
+        }
+      ]
+    },
+    {
+      "sequence": 5599,
+      "tick": 816,
+      "actor": {
+        "tag": "system",
+        "id": 33
+      },
+      "subject": "11000000000000000000000000000004",
+      "hunger": 0,
+      "payloadTick": 816,
+      "perishedDelves": [
+        {
+          "sequence": 5601,
+          "dungeonId": "72057594591576069",
+          "day": 34,
+          "outcome": 2
+        }
+      ]
+    },
+    {
+      "sequence": 5749,
+      "tick": 840,
+      "actor": {
+        "tag": "system",
+        "id": 33
+      },
+      "subject": "05000000000000000000000000000004",
+      "hunger": 0,
+      "payloadTick": 840,
+      "perishedDelves": [
+        {
+          "sequence": 5750,
+          "dungeonId": "72057594608353282",
+          "day": 35,
+          "outcome": 2
+        }
+      ]
+    },
+    {
+      "sequence": 6798,
+      "tick": 1008,
+      "actor": {
+        "tag": "system",
+        "id": 33
+      },
+      "subject": "01000000000000000000000000000004",
+      "hunger": 0,
+      "payloadTick": 1008,
+      "perishedDelves": [
+        {
+          "sequence": 6800,
+          "dungeonId": "72057594725793793",
+          "day": 42,
+          "outcome": 2
+        }
+      ]
+    }
+  ]
+}

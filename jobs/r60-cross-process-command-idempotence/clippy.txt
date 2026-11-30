@@ -1,0 +1,4 @@
+    Checking world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+    Checking app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
+    Checking worldctl v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 21.48s

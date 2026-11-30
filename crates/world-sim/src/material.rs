@@ -641,7 +641,11 @@ pub fn growth_per_day(grow_ticks: u32) -> i32 {
 /// 一季的收成，克。
 ///
 /// `harvest_grams × area_bp / 100`：面积是千分之一，所以满额（10,000）的地收一百倍，
-/// 一块两千份额的地收二十倍。再乘季节与供水两个系数。
+/// 一块两千份额的地收二十倍。再乘季节、供水与**地力**三个系数。
+///
+/// `soil_bp` 是这块地所在气候的有效地力（`world_hydro::soil::farming_soil_bp`）。
+/// 传 `10_000` 等于不折减——所有不关心土壤的调用点（诊断、旧测试）都该传这个值，
+/// 这样它们与 R48 之前逐位相同。
 #[must_use]
 pub fn harvest_grams(
     crop_grams: i64,
@@ -649,13 +653,15 @@ pub fn harvest_grams(
     season_bp: i32,
     water_bp: i32,
     supply_bp: i32,
+    soil_bp: i32,
 ) -> Grams {
     let area = i64::from(area_bp.get().max(0));
     let season = i64::from(season_bp.max(0));
     let need = i64::from(water_bp.max(1));
     let supply = i64::from(supply_bp.max(0)).min(need);
+    let soil = i64::from(soil_bp.clamp(0, 10_000));
     let base = crop_grams.saturating_mul(area) / 100;
-    let grams = base.saturating_mul(season) / 10_000 * supply / need;
+    let grams = base.saturating_mul(season) / 10_000 * supply / need * soil / 10_000;
     Grams::new(grams.max(0))
 }
 
@@ -1127,23 +1133,23 @@ mod tests {
     #[test]
     fn a_flush_field_yields_twenty_times_its_unit_harvest() {
         // 一块两千份额的地收一百二十克单产的二十倍：两千四。季节与供水都刚好满分。
-        let grams = harvest_grams(120, BasisPoints::new(2_000), 10_000, 6_000, 6_000);
+        let grams = harvest_grams(120, BasisPoints::new(2_000), 10_000, 6_000, 6_000, 10_000);
         assert_eq!(grams, Grams::new(2_400));
     }
 
     #[test]
     fn a_dry_field_yields_in_proportion_to_the_water_it_got() {
         // 要六千单位水的作物只拿到三千：产量减半。
-        let dry = harvest_grams(120, BasisPoints::new(2_000), 10_000, 6_000, 3_000);
+        let dry = harvest_grams(120, BasisPoints::new(2_000), 10_000, 6_000, 3_000, 10_000);
         assert_eq!(dry, Grams::new(1_200));
         // 供水超过需求不会多收。
-        let wet = harvest_grams(120, BasisPoints::new(2_000), 10_000, 6_000, 9_000);
+        let wet = harvest_grams(120, BasisPoints::new(2_000), 10_000, 6_000, 9_000, 10_000);
         assert_eq!(wet, Grams::new(2_400));
     }
 
     #[test]
     fn a_bad_season_shrinks_the_harvest() {
-        let lean = harvest_grams(120, BasisPoints::new(2_000), 5_000, 6_000, 6_000);
+        let lean = harvest_grams(120, BasisPoints::new(2_000), 5_000, 6_000, 6_000, 10_000);
         assert_eq!(lean, Grams::new(1_200));
     }
 

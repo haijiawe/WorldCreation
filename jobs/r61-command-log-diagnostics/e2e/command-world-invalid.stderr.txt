@@ -1,0 +1,1 @@
+worldctl: could not read the command log: 命令日志格式错误：魔数不匹配

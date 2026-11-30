@@ -1,0 +1,87 @@
+pwsh -NoProfile -File tests/population/run.ps1; exit $LASTEXITCODE
+   Compiling world-domain v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-domain)
+   Compiling world-content v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-content)
+   Compiling fate-engine v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\fate-engine)
+   Compiling world-store v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-store)
+   Compiling world-hydro v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-hydro)
+   Compiling world-ai v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-ai)
+   Compiling agent-runtime v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\agent-runtime)
+   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+   Compiling world-gen v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-gen)
+   Compiling app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
+   Compiling worldctl v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl)
+   Compiling population-baseline v0.0.0 (E:\GitHub\我的项目\WorldCreation-main\tests\population)
+    Finished `test` profile [optimized + debuginfo] target(s) in 51.94s
+     Running unittests src\lib.rs (.tmp\target-population\debug\deps\population_baseline-cb5c838d28526f98.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\baseline.rs (.tmp\target-population\debug\deps\baseline-6bbaaf2cf87fab5f.exe)
+
+running 8 tests
+
+trade effect: alive 746 → 988 (+242), deaths 254 → 12, frontier deaths 249 → 7
+frontier reduction: 249 → 7 deaths (97.2%), expected at least 10.0%
+tundra reduction: 70 → 3 deaths (95.7%), expected at least 0.0%
+trade_off/settlement: largest site tropical_savanna site 2 (71) = 9.52% of 746 survivors
+trade_off: alive=746 births=0 deaths=254 identity="1000 + 0 - 254 = 746" tick=1000 locations=14 state_hash=77f326340323ee9e134050f866815d833ee29c69dea84ae407d1a8cd4644bea5 deaths_by_location={"continental_dry site 1":17,"continental_dry site 2":18,"ice_cap site 1":72,"ice_cap site 2":72,"mediterranean site 1":1,"tropical_monsoon site 1":1,"tropical_monsoon site 2":1,"tropical_rainforest site 1":1,"tropical_rainforest site 2":1,"tundra site 1":34,"tundra site 2":36} transport=0/0/0/0
+trade_off/baseline: alive=746 births=0 deaths=254 state_hash=13a66168f136d751e1f93c664e373353682f5d13780ef3c4ac2749383b5e42dd
+trade_off/provenance: measured hash is different from the recorded hash
+trade_on: alive=988 births=0 deaths=12 identity="1000 + 0 - 12 = 988" tick=1000 locations=14 state_hash=6a2a89f950de072eea73e1d87de2be6b6cf6bafdbc03b4aa6b421f379e71386c deaths_by_location={"continental_dry site 1":1,"ice_cap site 1":2,"ice_cap site 2":1,"mediterranean site 1":1,"tropical_monsoon site 1":1,"tropical_monsoon site 2":1,"tropical_rainforest site 1":1,"tropical_rainforest site 2":1,"tundra site 1":1,"tundra site 2":2} transport=36138/32389/3749/789
+trade_on/settlement: largest site tropical_savanna site 2 (71) = 7.19% of 988 survivors
+trade_on/baseline: alive=988 births=0 deaths=12 state_hash=615251feeb4cb626cc5aecbdd9df0c17f7145d4c78803f0366b5e6dc408097bf
+trade_on/provenance: measured hash is different from the recorded hash
+movement_on/settlement: largest site mediterranean site 2 (141) = 14.27% of 988 survivors
+world_live/settlement: largest site mediterranean site 2 (141) = 14.27% of 988 survivors
+forage_only/settlement: largest site tropical_savanna site 2 (71) = 7.19% of 988 survivors
+nature_live/settlement: largest site mediterranean site 2 (141) = 14.27% of 988 survivors
+trade_off/run1: alive=746 births=0 deaths=254 identity="1000 + 0 - 254 = 746" tick=1000 locations=14 state_hash=77f326340323ee9e134050f866815d833ee29c69dea84ae407d1a8cd4644bea5 deaths_by_location={"continental_dry site 1":17,"continental_dry site 2":18,"ice_cap site 1":72,"ice_cap site 2":72,"mediterranean site 1":1,"tropical_monsoon site 1":1,"tropical_monsoon site 2":1,"tropical_rainforest site 1":1,"tropical_rainforest site 2":1,"tundra site 1":34,"tundra site 2":36} transport=0/0/0/0
+movement_on: alive=988 births=0 deaths=12 identity="1000 + 0 - 12 = 988" tick=1000 locations=14 state_hash=7e54777168aafe067b89dcd86b33bfc51396824e617237daf2f84e8118f9b2fc deaths_by_location={"continental_dry site 1":1,"ice_cap site 1":2,"ice_cap site 2":1,"mediterranean site 1":1,"tropical_monsoon site 1":1,"tropical_monsoon site 2":1,"tropical_rainforest site 1":1,"tropical_rainforest site 2":1,"tundra site 1":1,"tundra site 2":2} transport=36518/32941/3577/681
+movement_on/baseline: alive=988 births=0 deaths=12 state_hash=696f52a08c503596e295771a6278e7250e654c4acd1b1d0918e8c220ff1fa7de
+movement_on/provenance: measured hash is different from the recorded hash
+trade_off/run2: alive=746 births=0 deaths=254 identity="1000 + 0 - 254 = 746" tick=1000 locations=14 state_hash=77f326340323ee9e134050f866815d833ee29c69dea84ae407d1a8cd4644bea5 deaths_by_location={"continental_dry site 1":17,"continental_dry site 2":18,"ice_cap site 1":72,"ice_cap site 2":72,"mediterranean site 1":1,"tropical_monsoon site 1":1,"tropical_monsoon site 2":1,"tropical_rainforest site 1":1,"tropical_rainforest site 2":1,"tundra site 1":34,"tundra site 2":36} transport=0/0/0/0
+world_live: alive=988 births=0 deaths=12 identity="1000 + 0 - 12 = 988" tick=1000 locations=14 state_hash=9a969551e5ec40b66362a005e4cde1c163dffea01782f1c8d14a33aa6b11cf0e deaths_by_location={"continental_dry site 1":1,"ice_cap site 1":2,"ice_cap site 2":1,"mediterranean site 1":1,"tropical_monsoon site 1":1,"tropical_monsoon site 2":1,"tropical_rainforest site 1":1,"tropical_rainforest site 2":1,"tundra site 1":1,"tundra site 2":2} transport=31052/28187/2865/50
+test the_baseline_documents_the_ablation_it_claims ... world_live/baseline: alive=988 births=0 deaths=12 state_hash=e56358313a2286cfe5a8667e119fb42fadd7fb37118bce23f69c3bec25f3d5a9
+okworld_live/provenance: measured hash is different from the recorded hash
+
+thread 'the_market_only_arms_still_produce_their_recorded_hashes' (11456) panicked at tests\baseline.rs:343:9:
+assertion `left == right` failed: trade_off: the recorded hash is 13a66168f136d751e1f93c664e373353682f5d13780ef3c4ac2749383b5e42dd but this harness measured 77f326340323ee9e134050f866815d833ee29c69dea84ae407d1a8cd4644bea5; the arm's switches or the census registry changed, so every number quoted from the JOB-0014 ablation is now measuring a different world
+  left: "77f326340323ee9e134050f866815d833ee29c69dea84ae407d1a8cd4644bea5"
+ right: "13a66168f136d751e1f93c664e373353682f5d13780ef3c4ac2749383b5e42dd"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+trade_on/run1: alive=988 births=0 deaths=12 identity="1000 + 0 - 12 = 988" tick=1000 locations=14 state_hash=6a2a89f950de072eea73e1d87de2be6b6cf6bafdbc03b4aa6b421f379e71386c deaths_by_location={"continental_dry site 1":1,"ice_cap site 1":2,"ice_cap site 2":1,"mediterranean site 1":1,"tropical_monsoon site 1":1,"tropical_monsoon site 2":1,"tropical_rainforest site 1":1,"tropical_rainforest site 2":1,"tundra site 1":1,"tundra site 2":2} transport=36138/32389/3749/789
+trade_on/run2: alive=988 births=0 deaths=12 identity="1000 + 0 - 12 = 988" tick=1000 locations=14 state_hash=6a2a89f950de072eea73e1d87de2be6b6cf6bafdbc03b4aa6b421f379e71386c deaths_by_location={"continental_dry site 1":1,"ice_cap site 1":2,"ice_cap site 2":1,"mediterranean site 1":1,"tropical_monsoon site 1":1,"tropical_monsoon site 2":1,"tropical_rainforest site 1":1,"tropical_rainforest site 2":1,"tundra site 1":1,"tundra site 2":2} transport=36138/32389/3749/789
+forage_only: alive=988 births=0 deaths=12 identity="1000 + 0 - 12 = 988" tick=1000 locations=14 state_hash=5b4ad68d8abb42308919198abcabda360ae865b960b9b5b06bed376c4528e2ab deaths_by_location={"continental_dry site 1":1,"ice_cap site 1":2,"ice_cap site 2":1,"mediterranean site 1":1,"tropical_monsoon site 1":1,"tropical_monsoon site 2":1,"tropical_rainforest site 1":1,"tropical_rainforest site 2":1,"tundra site 1":1,"tundra site 2":2} transport=30456/27412/3044/50
+movement_on/run1: alive=988 births=0 deaths=12 identity="1000 + 0 - 12 = 988" tick=1000 locations=14 state_hash=7e54777168aafe067b89dcd86b33bfc51396824e617237daf2f84e8118f9b2fc deaths_by_location={"continental_dry site 1":1,"ice_cap site 1":2,"ice_cap site 2":1,"mediterranean site 1":1,"tropical_monsoon site 1":1,"tropical_monsoon site 2":1,"tropical_rainforest site 1":1,"tropical_rainforest site 2":1,"tundra site 1":1,"tundra site 2":2} transport=36518/32941/3577/681
+forage_only/baseline: alive=988 births=0 deaths=12 state_hash=fc488909daf8118cc28ee277bef8dfd600124434eb49c93e02a6df35f7686c67
+forage_only/provenance: measured hash is different from the recorded hash
+test a_pile_up_is_reported_by_the_gate_and_not_only_by_this_file ... movement_on/run2: alive=988 births=0 deaths=12 identity="1000 + 0 - 12 = 988" tick=1000 locations=14 state_hash=7e54777168aafe067b89dcd86b33bfc51396824e617237daf2f84e8118f9b2fc deaths_by_location={"continental_dry site 1":1,"ice_cap site 1":2,"ice_cap site 2":1,"mediterranean site 1":1,"tropical_monsoon site 1":1,"tropical_monsoon site 2":1,"tropical_rainforest site 1":1,"tropical_rainforest site 2":1,"tundra site 1":1,"tundra site 2":2} transport=36518/32941/3577/681
+ok
+test the_trade_slice_still_saves_lives_on_the_cold_frontier ... ok
+world_live/run1: alive=988 births=0 deaths=12 identity="1000 + 0 - 12 = 988" tick=1000 locations=14 state_hash=9a969551e5ec40b66362a005e4cde1c163dffea01782f1c8d14a33aa6b11cf0e deaths_by_location={"continental_dry site 1":1,"ice_cap site 1":2,"ice_cap site 2":1,"mediterranean site 1":1,"tropical_monsoon site 1":1,"tropical_monsoon site 2":1,"tropical_rainforest site 1":1,"tropical_rainforest site 2":1,"tundra site 1":1,"tundra site 2":2} transport=31052/28187/2865/50
+nature_live: alive=988 births=0 deaths=12 identity="1000 + 0 - 12 = 988" tick=1000 locations=14 state_hash=451df5d2564e9caf14ecebf9edf5cb67dc794ad8d03717580912f7d52aa9020f deaths_by_location={"continental_dry site 1":1,"ice_cap site 1":2,"ice_cap site 2":1,"mediterranean site 1":1,"tropical_monsoon site 1":1,"tropical_monsoon site 2":1,"tropical_rainforest site 1":1,"tropical_rainforest site 2":1,"tundra site 1":1,"tundra site 2":2} transport=34712/31402/3310/813
+nature_live/baseline: alive=988 births=0 deaths=12 state_hash=a7eb1009a94417662370e49815e066f64176e403b4cd4922904de1dfb179d985
+world_live/run2: alive=988 births=0 deaths=12 identity="1000 + 0 - 12 = 988" tick=1000 locations=14 state_hash=9a969551e5ec40b66362a005e4cde1c163dffea01782f1c8d14a33aa6b11cf0e deaths_by_location={"continental_dry site 1":1,"ice_cap site 1":2,"ice_cap site 2":1,"mediterranean site 1":1,"tropical_monsoon site 1":1,"tropical_monsoon site 2":1,"tropical_rainforest site 1":1,"tropical_rainforest site 2":1,"tundra site 1":1,"tundra site 2":2} transport=31052/28187/2865/50
+test no_band_is_wider_than_the_claim_it_guards ... nature_live/provenance: measured hash is different from the recorded hash
+ok
+forage_only/run1: alive=988 births=0 deaths=12 identity="1000 + 0 - 12 = 988" tick=1000 locations=14 state_hash=5b4ad68d8abb42308919198abcabda360ae865b960b9b5b06bed376c4528e2ab deaths_by_location={"continental_dry site 1":1,"ice_cap site 1":2,"ice_cap site 2":1,"mediterranean site 1":1,"tropical_monsoon site 1":1,"tropical_monsoon site 2":1,"tropical_rainforest site 1":1,"tropical_rainforest site 2":1,"tundra site 1":1,"tundra site 2":2} transport=30456/27412/3044/50
+forage_only/run2: alive=988 births=0 deaths=12 identity="1000 + 0 - 12 = 988" tick=1000 locations=14 state_hash=5b4ad68d8abb42308919198abcabda360ae865b960b9b5b06bed376c4528e2ab deaths_by_location={"continental_dry site 1":1,"ice_cap site 1":2,"ice_cap site 2":1,"mediterranean site 1":1,"tropical_monsoon site 1":1,"tropical_monsoon site 2":1,"tropical_rainforest site 1":1,"tropical_rainforest site 2":1,"tundra site 1":1,"tundra site 2":2} transport=30456/27412/3044/50
+test the_world_does_not_pack_itself_into_one_settlement ... ok
+nature_live/run1: alive=988 births=0 deaths=12 identity="1000 + 0 - 12 = 988" tick=1000 locations=14 state_hash=451df5d2564e9caf14ecebf9edf5cb67dc794ad8d03717580912f7d52aa9020f deaths_by_location={"continental_dry site 1":1,"ice_cap site 1":2,"ice_cap site 2":1,"mediterranean site 1":1,"tropical_monsoon site 1":1,"tropical_monsoon site 2":1,"tropical_rainforest site 1":1,"tropical_rainforest site 2":1,"tundra site 1":1,"tundra site 2":2} transport=34712/31402/3310/813
+test the_market_only_arms_still_produce_their_recorded_hashes ... nature_live/run2: alive=988 births=0 deaths=12 identity="1000 + 0 - 12 = 988" tick=1000 locations=14 state_hash=451df5d2564e9caf14ecebf9edf5cb67dc794ad8d03717580912f7d52aa9020f deaths_by_location={"continental_dry site 1":1,"ice_cap site 1":2,"ice_cap site 2":1,"mediterranean site 1":1,"tropical_monsoon site 1":1,"tropical_monsoon site 2":1,"tropical_rainforest site 1":1,"tropical_rainforest site 2":1,"tundra site 1":1,"tundra site 2":2} transport=34712/31402/3310/813
+FAILED
+test every_arm_stays_inside_the_committed_baseline_bands ... ok
+test two_runs_of_the_same_seed_are_bit_identical ... ok
+
+failures:
+
+failures:
+    the_market_only_arms_still_produce_their_recorded_hashes
+
+test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 43.00s
+
+error: test failed, to rerun pass `--test baseline`
+test-population: 95.3 s wall, exit 101
+error: recipe `test-population` failed on line 166 with exit code 101

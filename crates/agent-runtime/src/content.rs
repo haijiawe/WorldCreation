@@ -1,34 +1,31 @@
-//! The four content skills: generation, continuity, research and the frontend tool belt.
+//! 四个内容技能：生成、连贯性、研究与前端工具带。
 //!
-//! # What a "skill" is here
+//! # 这里的“技能”是什么
 //!
-//! A skill is not a prompt. It is a *tool* — an entry in the [`ToolRegistry`] with a frozen
-//! [`ToolSpec`], a JSON Schema for its arguments, a capability declaration, and output that is
-//! structurally checked before anything downstream may use it. That is the same shape
-//! `docs/06-feature-matrix.md` describes for CAP-092, and it is what makes three properties
-//! machine-testable instead of aspirational:
+//! 技能不是提示词，而是一个*工具*——[`ToolRegistry`] 中的一项，带有冻结的
+//! [`ToolSpec`]、描述其参数的 JSON Schema、能力声明，以及在任何下游使用之前先做结构
+//! 校验的输出。这正是 `docs/06-feature-matrix.md` 为 CAP-092 描述的形态，也正是让三条
+//! 性质可机器测试（而非空谈）的原因：
 //!
-//! * **Tool permission** — [`ContentRuntime::admit`] asks [`CapabilityRegistry::adjudicate`] about
-//!   every request the skill declares and appends one [`CapabilityAuditLog`] event per verdict, so
-//!   a refusal is a [`ContentError`] carrying the existing
-//!   [`ManifestErrorCode::PermissionNotGranted`] and a record in the audit log. The refusal is not
-//!   a new vocabulary: reusing the manifest code means the plugin path and the skill path report
-//!   the same thing to the user.
-//! * **Source attribution** — [`Sourced`] is text plus its [`Source`]s, and
-//!   [`Sourced::is_unsourced`] is the check the caller runs before showing a claim. A skill that
-//!   cannot name a source says so; nothing here invents one.
-//! * **Bad output** — [`validate_output`] refuses malformed, over-long, control-laden or
-//!   active-markup output with a closed [`ContentErrorCode`], and never panics: a tool returning
-//!   garbage is a tool error, not a crash.
+//! * **工具权限** ——[`ContentRuntime::admit`] 就技能声明的每个请求向 [`CapabilityRegistry::adjudicate`]
+//!   询问，并为每个裁决追加一条 [`CapabilityAuditLog`] 事件，所以一次拒绝就是一个携带既有
+//!   [`ManifestErrorCode::PermissionNotGranted`] 的 [`ContentError`]，并在审计日志中留有记录。这一
+//!   拒绝并不引入新的词汇：复用 manifest 错误码意味着插件路径与技能路径向用户报告的
+//!   是同一件事。
+//! * **来源归属** ——[`Sourced`] 是文本加上它的 [`Source`]，而
+//!   [`Sourced::is_unsourced`] 是调用方在展示某项主张之前要运行的检查。一个无法指明
+//!   来源的技能会如实说明；这里没有任何东西会凭空捏造来源。
+//! * **坏输出** ——[`validate_output`] 会用封闭的 [`ContentErrorCode`] 拒绝格式错误、超长、夹带控制
+//!   字符或含活动标记的输出，且永不 panic：一个返回垃圾的
+//!   工具是一个工具错误，而不是崩溃。
 //!
-//! # Why the tools do so little
+//! # 为什么这些工具做得这么少
 //!
-//! There is no model call here (`agent-runtime` never calls `model_client`; see the crate docs) and
-//! no network (`io_free: true`). So `content_generation` is a deterministic placeholder, and
-//! `research_assistant` relays the sources its caller collected instead of fetching them. The
-//! *contract*, the capability gate, the audit and the output validation are complete; the model and
-//! the fetch are the layer above. That is a deliberate, documented gap — see
-//! `jobs/JOB-0028-import-session-and-content/verification.md`.
+//! 这里没有模型调用（`agent-runtime` 从不调用 `model_client`；见 crate 文档），也
+//! 没有网络（`io_free: true`）。所以 `content_generation` 是一个确定性的占位实现，而
+//! `research_assistant` 转发调用方已收集的来源，而不是自己去抓取。*契约*、
+//! 能力门禁、审计与输出校验都已完备；模型与抓取属于更上面的一层。这是一处刻意的、
+//! 有记录的缺口——见 `jobs/JOB-0028-import-session-and-content/verification.md`。
 
 use core::fmt;
 use std::collections::BTreeSet;
@@ -45,43 +42,43 @@ use crate::plugin::ManifestErrorCode;
 use crate::session::AgentSessionId;
 use crate::tool::{AgentTool, ToolContext, ToolOutput, ToolRegistry, ToolSpec};
 
-/// The host `research_assistant` declares a need for.
+/// `research_assistant` 声明其所需的主机。
 ///
-/// A declaration must name a concrete host, not "the network"; `example.com` makes clear that
-/// nothing is fetched in this slice and that a real deployment has to replace the declaration.
+/// 声明必须指明一个具体主机，而非“网络”；`example.com` 表明本切片中什么都
+/// 不抓取，真实部署必须替换掉这条声明。
 pub const RESEARCH_HOST: &str = "research.example.com";
 
-/// Largest accepted text field in a skill output, in bytes.
+/// 技能输出中可接受的最大文本字段，单位为字节。
 ///
-/// Matches [`crate::untrusted::MAX_STRING_BYTES`]: output that would be rejected as untrusted input
-/// on the way back in must not be produced on the way out.
+/// 与 [`crate::untrusted::MAX_STRING_BYTES`] 一致：会在回流时被当作不可信输入而拒绝的输出，
+/// 不应在流出时就产出。
 pub const MAX_CONTENT_TEXT_BYTES: usize = 8 * 1024;
 
-/// Largest raw output JSON a skill may return, in bytes.
+/// 技能可返回的最大原始输出 JSON，单位为字节。
 pub const MAX_CONTENT_OUTPUT_BYTES: usize = 16 * 1024;
 
-/// Most sources one [`Sourced`] may carry.
+/// 一个 [`Sourced`] 可携带的来源数量上限。
 pub const MAX_SOURCES: usize = 8;
 
-/// Largest accepted `origin` string, in bytes.
+/// 可接受的 `origin` 字符串最大长度，单位为字节。
 pub const MAX_SOURCE_ORIGIN_BYTES: usize = 256;
 
-/// Most conflicts a continuity report keeps.
+/// 一份连贯性报告保留的冲突数量上限。
 pub const MAX_CONFLICTS: usize = 32;
 
-/// Largest `existing` / `incoming` text handed to [`check_continuity`], in bytes.
+/// 传给 [`check_continuity`] 的 `existing` / `incoming` 文本最大长度，单位为字节。
 pub const MAX_CONTINUITY_TEXT_BYTES: usize = 8 * 1024;
 
-/// Longest speaker name [`check_continuity`] treats as a name, in characters.
+/// [`check_continuity`] 视为名字的最长说话者姓名，单位为字符。
 pub const MAX_SPEAKER_CHARS: usize = 16;
 
-/// Confidence is expressed in basis points, so `10_000` is certainty.
+/// 置信度以基点表示，因此 `10_000` 表示确定。
 pub const CONFIDENCE_FULL_BASIS_POINTS: u16 = 10_000;
 
-/// Markup that makes an output *active* rather than merely formatted.
+/// 使输出变得*活动*而非仅仅带格式的标记。
 ///
-/// The list is the ban, not a parser: `<section>` is fine, `<script>` is not, whichever skill
-/// produced it. `frontend_tools` therefore emits static HTML and nothing else.
+/// 这份清单就是禁令，而非一个解析器：`<section>` 没问题，`<script>` 不行，无论由哪个技能
+/// 产出。因此 `frontend_tools` 只输出静态 HTML，别的什么都不发。
 pub const ACTIVE_MARKUP: [&str; 12] = [
     "<script",
     "</script",
@@ -97,21 +94,21 @@ pub const ACTIVE_MARKUP: [&str; 12] = [
     "onclick=",
 ];
 
-/// The four skills CAP-092 names.
+/// CAP-092 指明的四个技能。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ContentSkill {
-    /// Draft prose from a prompt.
+    /// 根据提示词起草散文。
     ContentGeneration,
-    /// Compare a new passage against the established text.
+    /// 将新片段与既有文本对比。
     ContinuityCheck,
-    /// Answer with sources instead of from memory.
+    /// 用来源作答，而非凭记忆。
     ResearchAssistant,
-    /// Build a UI fragment for the studio.
+    /// 为工作台构建一个 UI 片段。
     FrontendTools,
 }
 
 impl ContentSkill {
-    /// Every variant, in declaration order.
+    /// 所有变体，按声明顺序。
     pub const ALL: [Self; 4] = [
         Self::ContentGeneration,
         Self::ContinuityCheck,
@@ -119,7 +116,7 @@ impl ContentSkill {
         Self::FrontendTools,
     ];
 
-    /// The registered tool name, which is also the audit `tool` field.
+    /// 注册的工具名，同时也是审计中的 `tool` 字段。
     #[must_use]
     pub const fn tool_name(self) -> &'static str {
         match self {
@@ -130,13 +127,13 @@ impl ContentSkill {
         }
     }
 
-    /// The stable name used in reports.
+    /// 报告中使用的稳定名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         self.tool_name()
     }
 
-    /// Look a skill up by tool name.
+    /// 按工具名查找技能。
     #[must_use]
     pub fn parse(name: &str) -> Option<Self> {
         Self::ALL
@@ -144,7 +141,7 @@ impl ContentSkill {
             .find(|skill| skill.tool_name() == name)
     }
 
-    /// The output fields this skill must return.
+    /// 该技能必须返回的输出字段。
     #[must_use]
     pub const fn required_fields(self) -> &'static [&'static str] {
         match self {
@@ -154,16 +151,15 @@ impl ContentSkill {
         }
     }
 
-    /// What this skill declares it needs.
+    /// 该技能声明它需要什么。
     ///
-    /// Every skill declares at least one request, which is what makes "one audit event per
-    /// adjudication" a property rather than a coincidence: a tool that declares nothing is audited
-    /// nowhere.
+    /// 每个技能至少声明一个请求，这正是让“每次裁决一条审计事件”成为性质而非巧合的原因：
+    /// 一个什么都不声明的工具，就在任何地方都不会被审计。
     ///
     /// # Errors
     ///
-    /// [`ContentErrorCode::InvalidCapabilityDeclaration`] if a constant declaration stops being
-    /// valid (a test asserts it does not).
+    /// 若某个常量声明变得不再有效，返回 [`ContentErrorCode::InvalidCapabilityDeclaration`]
+    ///（有测试断言它不会失效）。
     pub fn capabilities(self) -> Result<CapabilitySet, ContentError> {
         let declared = match self {
             Self::ContentGeneration => CapabilitySet::filesystem(FsScope::Scratch),
@@ -186,58 +182,58 @@ impl fmt::Display for ContentSkill {
     }
 }
 
-/// Closed set of content-skill failures.
+/// 内容技能失败的封闭集合。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ContentErrorCode {
-    /// A declared capability is not in the grant. Reuses
-    /// [`ManifestErrorCode::PermissionNotGranted`] through [`ContentError::manifest_code`].
+    /// 声明的能力不在授权中。通过 [`ContentError::manifest_code`] 复用
+    /// [`ManifestErrorCode::PermissionNotGranted`]。
     PermissionNotGranted,
-    /// A skill tool could not be registered.
+    /// 某个技能工具无法注册。
     ToolRegistrationFailed,
-    /// A capability declaration constant became invalid.
+    /// 某个能力声明常量变得无效。
     InvalidCapabilityDeclaration,
-    /// The arguments were not JSON.
+    /// 参数不是 JSON。
     InputNotJson,
-    /// The arguments did not match the tool's schema.
+    /// 参数与工具的 schema 不匹配。
     InputSchemaInvalid,
-    /// The arguments were structurally valid but over a size bound.
+    /// 参数结构有效，但超出某个大小上限。
     InputTooLong,
-    /// The session id was not usable.
+    /// 会话 id 不可用。
     InvalidSession,
-    /// The tool is not in the registry (a programming error, reported instead of panicking).
+    /// 工具不在注册表中（属于编程错误，报告出来而非 panic）。
     ToolNotRegistered,
-    /// The tool ran and failed.
+    /// 工具运行了但失败了。
     ToolFailed,
-    /// The output is larger than [`MAX_CONTENT_OUTPUT_BYTES`].
+    /// 输出大于 [`MAX_CONTENT_OUTPUT_BYTES`]。
     OutputTooLong,
-    /// The output is not JSON.
+    /// 输出不是 JSON。
     OutputNotJson,
-    /// The output is JSON but not an object.
+    /// 输出是 JSON，但不是对象。
     OutputNotObject,
-    /// A required output field is missing.
+    /// 缺少必需的输出字段。
     OutputMissingField,
-    /// A field has the wrong JSON type.
+    /// 某个字段的 JSON 类型不对。
     OutputWrongType,
-    /// A string field is over its size bound.
+    /// 某个字符串字段超出其大小上限。
     OutputFieldTooLong,
-    /// A required text field is empty.
+    /// 某个必需的文本字段为空。
     EmptyText,
-    /// More than [`MAX_SOURCES`] sources.
+    /// 来源数量超过 [`MAX_SOURCES`]。
     TooManySources,
-    /// More than [`MAX_CONFLICTS`] conflicts.
+    /// 冲突数量超过 [`MAX_CONFLICTS`]。
     TooManyConflicts,
-    /// A confidence value outside `0..=10000` basis points.
+    /// 置信度值超出 `0..=10000` 基点范围。
     MalformedConfidence,
-    /// The output contains active markup (see [`ACTIVE_MARKUP`]).
+    /// 输出包含活动标记（见 [`ACTIVE_MARKUP`]）。
     ForbiddenMarkup,
-    /// The output text contains a control character.
+    /// 输出文本包含控制字符。
     ControlCharacter,
-    /// A claim was produced without a source.
+    /// 某项主张在没有来源的情况下产生。
     UnsourcedAssertion,
 }
 
 impl ContentErrorCode {
-    /// Every variant, in declaration order.
+    /// 所有变体，按声明顺序。
     pub const ALL: [Self; 22] = [
         Self::PermissionNotGranted,
         Self::ToolRegistrationFailed,
@@ -263,7 +259,7 @@ impl ContentErrorCode {
         Self::UnsourcedAssertion,
     ];
 
-    /// The stable lowercase name stored in reports and shown in the UI.
+    /// 存于报告中并在 UI 展示的稳定小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -299,8 +295,8 @@ impl fmt::Display for ContentErrorCode {
     }
 }
 
-/// One content-skill failure: a closed code, a bounded detail, and — for a permission refusal — the
-/// existing manifest code so both gates speak the same language.
+/// 一次内容技能失败：一个封闭的错误码、一段有界详情，以及——对于权限拒绝——既有的 manifest
+/// 错误码，好让两道门禁说同一种语言。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContentError {
     code: ContentErrorCode,
@@ -308,10 +304,10 @@ pub struct ContentError {
 }
 
 impl ContentError {
-    /// Longest detail kept, in bytes.
+    /// 保留的详情最大长度，单位为字节。
     pub const MAX_DETAIL_BYTES: usize = 160;
 
-    /// Build an error, truncating the detail on a character boundary.
+    /// 构造一个错误，在字符边界上截断详情。
     #[must_use]
     pub fn new(code: ContentErrorCode, detail: impl Into<String>) -> Self {
         let detail = detail.into();
@@ -330,29 +326,28 @@ impl ContentError {
         Self { code, detail }
     }
 
-    /// A permission refusal, which always maps to [`ManifestErrorCode::PermissionNotGranted`].
+    /// 一次权限拒绝，始终映射到 [`ManifestErrorCode::PermissionNotGranted`]。
     #[must_use]
     pub fn permission(detail: impl Into<String>) -> Self {
         Self::new(ContentErrorCode::PermissionNotGranted, detail)
     }
 
-    /// The code.
+    /// 错误码。
     #[must_use]
     pub const fn code(&self) -> ContentErrorCode {
         self.code
     }
 
-    /// The detail.
+    /// 详情。
     #[must_use]
     pub fn detail(&self) -> &str {
         &self.detail
     }
 
-    /// The manifest code this failure reuses, when it is a permission refusal.
+    /// 当这次失败是权限拒绝时，复用的 manifest 错误码。
     ///
-    /// Reusing the existing closed set instead of inventing a parallel one is the point: a model
-    /// asking for a capability it does not have is the same event whether it arrived through a
-    /// plugin manifest or through a content skill.
+    /// 关键在于复用既有的封闭集合，而不是另造一套并行的：模型请求一个它没有的能力，
+    /// 无论它是经由插件 manifest 还是经由内容技能进来的，都是同一个事件。
     #[must_use]
     pub const fn manifest_code(&self) -> Option<ManifestErrorCode> {
         match self.code {
@@ -370,26 +365,25 @@ impl fmt::Display for ContentError {
 
 impl std::error::Error for ContentError {}
 
-/// A confidence expressed in basis points.
+/// 以基点表示的置信度。
 ///
-/// An integer, not an `f64`: a source's confidence ends up in a trace, an audit record and a test
-/// assertion, and all three want a value that compares exactly. `10_000` is certainty, `0` is "the
-/// origin is known but it asserts nothing".
+/// 用整数而非 `f64`：一个来源的置信度会进入 trace、审计记录和测试断言，这三者都想要一个
+/// 能精确比较的值。`10_000` 表示确定，`0` 表示“来源已知，但它什么都没断言”。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Confidence(u16);
 
 impl Confidence {
-    /// Certainty.
+    /// 确定。
     pub const FULL: Self = Self(CONFIDENCE_FULL_BASIS_POINTS);
 
-    /// Nothing.
+    /// 无。
     pub const NONE: Self = Self(0);
 
-    /// Build a confidence from basis points.
+    /// 从基点构造一个置信度。
     ///
     /// # Errors
     ///
-    /// [`ContentErrorCode::MalformedConfidence`] above [`CONFIDENCE_FULL_BASIS_POINTS`].
+    /// 高于 [`CONFIDENCE_FULL_BASIS_POINTS`] 时返回 [`ContentErrorCode::MalformedConfidence`]。
     pub fn from_basis_points(basis_points: u16) -> Result<Self, ContentError> {
         if basis_points > CONFIDENCE_FULL_BASIS_POINTS {
             return Err(ContentError::new(
@@ -400,13 +394,13 @@ impl Confidence {
         Ok(Self(basis_points))
     }
 
-    /// The basis points.
+    /// 基点数。
     #[must_use]
     pub const fn as_basis_points(self) -> u16 {
         self.0
     }
 
-    /// The confidence as a percentage, truncated.
+    /// 以百分数表示的置信度，向下取整。
     #[must_use]
     pub const fn as_percent(self) -> u16 {
         self.0 / 100
@@ -419,23 +413,23 @@ impl fmt::Display for Confidence {
     }
 }
 
-/// Where one piece of a claim came from.
+/// 主张的某一部分来自何处。
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Source {
-    /// The origin: a tool name, a document id, a chapter reference. Never empty.
+    /// 来源：工具名、文档 id、章节引用。永不为空。
     pub origin: String,
-    /// How much the origin supports the claim.
+    /// 来源对该主张的支持程度。
     pub confidence: Confidence,
 }
 
 impl Source {
-    /// Build a source.
+    /// 构造一个来源。
     ///
     /// # Errors
     ///
-    /// * [`ContentErrorCode::EmptyText`] when `origin` is empty or only whitespace;
-    /// * [`ContentErrorCode::OutputFieldTooLong`] past [`MAX_SOURCE_ORIGIN_BYTES`];
-    /// * [`ContentErrorCode::ControlCharacter`] when the origin carries one.
+    /// * `origin` 为空或仅含空白时返回 [`ContentErrorCode::EmptyText`]；
+    /// * 超过 [`MAX_SOURCE_ORIGIN_BYTES`] 时返回 [`ContentErrorCode::OutputFieldTooLong`]；
+    /// * 来源携带控制字符时返回 [`ContentErrorCode::ControlCharacter`]。
     pub fn new(origin: impl Into<String>, confidence: Confidence) -> Result<Self, ContentError> {
         let origin = origin.into();
         if origin.trim().is_empty() {
@@ -463,17 +457,17 @@ impl Source {
     }
 }
 
-/// Text plus the sources that support it: the unit that carries source attribution.
+/// 文本加上支持它的来源：承载来源归属的单元。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sourced {
-    /// The text.
+    /// 文本。
     pub text: String,
-    /// The sources. Empty means the text asserts something without support.
+    /// 来源。为空表示文本在没有依据的情况下作了断言。
     pub sources: Vec<Source>,
 }
 
 impl Sourced {
-    /// Build a sourced text.
+    /// 构造一段带来源的文本。
     #[must_use]
     pub fn new(text: impl Into<String>, sources: Vec<Source>) -> Self {
         Self {
@@ -482,23 +476,23 @@ impl Sourced {
         }
     }
 
-    /// Whether this text asserts something without a source.
+    /// 这段文本是否在没有来源的情况下作了断言。
     #[must_use]
     pub fn is_unsourced(&self) -> bool {
         self.sources.is_empty()
     }
 
-    /// The highest confidence among the sources, if there is one.
+    /// 各来源中最高的置信度（若存在）。
     #[must_use]
     pub fn strongest_confidence(&self) -> Option<Confidence> {
         self.sources.iter().map(|source| source.confidence).max()
     }
 }
 
-/// The indexes of `items` that carry no source, in order.
+/// `items` 中不带来源的项下标，按顺序。
 ///
-/// This is the detection the "no unsourced assertion" rule needs: it names *which* claims are
-/// unsupported so the caller can refuse or mark them, instead of a boolean that says only "some".
+/// 这正是“不得有无来源断言”规则所需的检测：它指明*哪些*主张缺少依据，好让调用方拒绝或标记
+/// 它们，而不是只用一个说“有一些”的布尔值。
 #[must_use]
 pub fn unsourced_indexes(items: &[Sourced]) -> Vec<usize> {
     items
@@ -509,11 +503,11 @@ pub fn unsourced_indexes(items: &[Sourced]) -> Vec<usize> {
         .collect()
 }
 
-/// Fail if any item in `items` is unsourced.
+/// 若 `items` 中有任一项缺少来源则失败。
 ///
 /// # Errors
 ///
-/// [`ContentErrorCode::UnsourcedAssertion`] naming the first unsourced index.
+/// 返回 [`ContentErrorCode::UnsourcedAssertion`]，并指明第一个无来源的下标。
 pub fn require_sources(items: &[Sourced]) -> Result<(), ContentError> {
     match unsourced_indexes(items).first() {
         Some(index) => Err(ContentError::new(
@@ -524,39 +518,38 @@ pub fn require_sources(items: &[Sourced]) -> Result<(), ContentError> {
     }
 }
 
-/// Output that passed [`validate_output`].
+/// 通过了 [`validate_output`] 的输出。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ValidatedOutput {
-    /// Which skill produced it.
+    /// 由哪个技能产出。
     pub skill: ContentSkill,
-    /// The required text field.
+    /// 必需的文本字段。
     pub text: String,
-    /// The declared sources (`sources` for generation, research and frontend; empty otherwise).
+    /// 声明的来源（生成、研究和前端三类技能为 `sources`；其余为空）。
     pub sources: Vec<Source>,
-    /// How many conflicts a continuity report listed.
+    /// 连贯性报告列出的冲突数量。
     pub conflict_count: usize,
-    /// Whether the output named no source at all.
+    /// 输出是否完全没有指明来源。
     pub unsourced: bool,
 }
 
 impl ValidatedOutput {
-    /// Whether the output asserted something without a source.
+    /// 输出是否在没有来源的情况下作了断言。
     #[must_use]
     pub fn is_unsourced(&self) -> bool {
         self.unsourced
     }
 }
 
-/// Validate the structure of a skill's output.
+/// 校验技能输出的结构。
 ///
-/// "Bad output" here means a shape a consumer cannot trust: not JSON, not an object, a missing
-/// field, a wrong type, a value over its bound, a control character, or active markup. Each failure
-/// is a closed [`ContentErrorCode`]; none of them panics, and none of them echoes the offending
-/// value back (the detail names the field or the token, not the payload).
+/// 这里的“坏输出”指的是消费者无法信任的形态：不是 JSON、不是对象、缺字段、类型错误、值超出
+/// 上限、含控制字符或含活动标记。每种失败都是一个封闭的 [`ContentErrorCode`]；都不会 panic，
+/// 也都不回显违规的值（详情只点名字段或标记，而不含载荷内容）。
 ///
 /// # Errors
 ///
-/// The codes above.
+/// 上述各错误码。
 pub fn validate_output(skill: ContentSkill, output: &str) -> Result<ValidatedOutput, ContentError> {
     if output.len() > MAX_CONTENT_OUTPUT_BYTES {
         return Err(ContentError::new(
@@ -638,7 +631,7 @@ pub fn validate_output(skill: ContentSkill, output: &str) -> Result<ValidatedOut
     })
 }
 
-/// Read a required string field and enforce its byte bound.
+/// 读取一个必需的字符串字段，并强制其字节上限。
 fn required_string<'a>(
     map: &'a serde_json::Map<String, Value>,
     field: &str,
@@ -665,7 +658,7 @@ fn required_string<'a>(
     Ok(text)
 }
 
-/// Parse and bound a `sources` array.
+/// 解析并限制一个 `sources` 数组。
 fn parse_sources(raw: &Value) -> Result<Vec<Source>, ContentError> {
     let Value::Array(items) = raw else {
         return Err(ContentError::new(
@@ -717,7 +710,7 @@ fn parse_sources(raw: &Value) -> Result<Vec<Source>, ContentError> {
     Ok(sources)
 }
 
-/// Parse and bound a `conflicts` array, returning how many it held.
+/// 解析并限制一个 `conflicts` 数组，返回其包含的数量。
 fn parse_conflicts(raw: &Value) -> Result<usize, ContentError> {
     let Value::Array(items) = raw else {
         return Err(ContentError::new(
@@ -748,7 +741,7 @@ fn parse_conflicts(raw: &Value) -> Result<usize, ContentError> {
     Ok(items.len())
 }
 
-/// Collect every string in `value`, in a deterministic pre-order.
+/// 按确定性的前序收集 `value` 中的每个字符串。
 fn collect_strings<'a>(value: &'a Value, out: &mut Vec<&'a str>) {
     match value {
         Value::String(text) => out.push(text),
@@ -766,7 +759,7 @@ fn collect_strings<'a>(value: &'a Value, out: &mut Vec<&'a str>) {
     }
 }
 
-/// The first [`ACTIVE_MARKUP`] token `text` contains, case-insensitively.
+/// `text` 中包含的第一个 [`ACTIVE_MARKUP`] 标记，大小写不敏感。
 fn first_markup(text: &str) -> Option<&'static str> {
     let lower = text.to_ascii_lowercase();
     ACTIVE_MARKUP
@@ -774,25 +767,25 @@ fn first_markup(text: &str) -> Option<&'static str> {
         .find(|token| lower.contains(token))
 }
 
-/// Whether `character` is a control character a transcript must not carry (tab/newline/CR excepted).
+/// `character` 是否是转写文本不得携带的控制字符（制表符/换行/回车除外）。
 fn is_forbidden_control(character: char) -> bool {
     character.is_control() && !matches!(character, '\t' | '\n' | '\r')
 }
 
-/// What kind of continuity problem was found.
+/// 找到的是哪一类连贯性问题。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ConflictKind {
-    /// A person is named two ways (`李明` in one passage, `李铭` in the other).
+    /// 同一个人有两种写法（一处写 `李明`，另一处写 `李铭`）。
     PersonNameVariant,
-    /// The new passage is set before the established text already reached.
+    /// 新片段的时间设定早于既有文本已达到的时间。
     TimelineRegression,
 }
 
 impl ConflictKind {
-    /// Every variant, in declaration order.
+    /// 所有变体，按声明顺序。
     pub const ALL: [Self; 2] = [Self::PersonNameVariant, Self::TimelineRegression];
 
-    /// The stable lowercase name.
+    /// 稳定的小写名称。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -808,12 +801,12 @@ impl fmt::Display for ConflictKind {
     }
 }
 
-/// One continuity conflict.
+/// 一个连贯性冲突。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Conflict {
-    /// What kind of problem this is.
+    /// 这是哪一类问题。
     pub kind: ConflictKind,
-    /// A short, deterministic description (`existing=李明 incoming=李铭`).
+    /// 一段简短、确定性的描述（`existing=李明 incoming=李铭`）。
     pub detail: String,
 }
 
@@ -823,38 +816,38 @@ impl fmt::Display for Conflict {
     }
 }
 
-/// The conflicts found between an established text and a new passage.
+/// 在既有文本与新片段之间找到的冲突。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ContinuityReport {
     conflicts: Vec<Conflict>,
 }
 
 impl ContinuityReport {
-    /// The conflicts, in a deterministic order (names first, then the timeline).
+    /// 冲突，按确定性顺序（先是姓名，然后是时间线）。
     #[must_use]
     pub fn conflicts(&self) -> &[Conflict] {
         &self.conflicts
     }
 
-    /// How many conflicts.
+    /// 冲突数量。
     #[must_use]
     pub fn len(&self) -> usize {
         self.conflicts.len()
     }
 
-    /// Whether there are no conflicts.
+    /// 是否没有冲突。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.conflicts.is_empty()
     }
 
-    /// Whether the new passage is consistent with the established text.
+    /// 新片段是否与既有文本一致。
     #[must_use]
     pub fn is_consistent(&self) -> bool {
         self.conflicts.is_empty()
     }
 
-    /// The kinds present, in first-seen order.
+    /// 出现的冲突种类，按首次出现的顺序。
     #[must_use]
     pub fn kinds(&self) -> Vec<ConflictKind> {
         let mut kinds: Vec<ConflictKind> = Vec::new();
@@ -867,23 +860,23 @@ impl ContinuityReport {
     }
 }
 
-/// Compare a new passage against the established text.
+/// 将新片段与既有文本对比。
 ///
-/// The check is a deterministic, documented *subset* of continuity, not a model judgement:
+/// 这项检查是连贯性中一个确定性的、有文档说明的*子集*，而非模型判断：
 ///
-/// * speakers are the left side of `Name: text` / `Name：text` lines (a name has no whitespace, at
-///   most [`MAX_SPEAKER_CHARS`] characters, and starts with an uppercase letter or a non-ASCII
-///   character — so `https://…` is not a speaker);
-/// * two names conflict when they are the same length with exactly one character differing, or
-///   when one is a strict prefix of the other differing by at most two characters;
-/// * `第N天` markers give a timeline, and an incoming maximum day below the established maximum is
-///   a regression.
+/// * 说话者是 `Name: text` / `Name：text` 这类行的左侧（姓名不含空白，最多
+///   [`MAX_SPEAKER_CHARS`] 个字符，且以大写字母或非 ASCII 字符开头——因此 `https://…`
+///   不会被当作说话者）；
+/// * 两个姓名等长且仅有一个字符不同，或其中一个是另一个的严格前缀且至多相差两个字符时，
+///   视为冲突；
+/// * `第N天` 标记给出一条时间线，若传入的最大天数低于既有的最大天数，即为
+///   一次回退。
 ///
-/// Running it twice on the same inputs produces the same report, in the same order.
+/// 对相同输入运行两次，会产出相同顺序的相同报告。
 ///
 /// # Errors
 ///
-/// [`ContentErrorCode::InputTooLong`] when either text is over [`MAX_CONTINUITY_TEXT_BYTES`].
+/// 任一文本超过 [`MAX_CONTINUITY_TEXT_BYTES`] 时返回 [`ContentErrorCode::InputTooLong`]。
 pub fn check_continuity(existing: &str, incoming: &str) -> Result<ContinuityReport, ContentError> {
     if existing.len() > MAX_CONTINUITY_TEXT_BYTES {
         return Err(ContentError::new(
@@ -926,7 +919,7 @@ pub fn check_continuity(existing: &str, incoming: &str) -> Result<ContinuityRepo
     Ok(ContinuityReport { conflicts })
 }
 
-/// The speaker names in `text`, sorted.
+/// `text` 中的说话者姓名，已排序。
 fn speakers(text: &str) -> BTreeSet<String> {
     let mut names = BTreeSet::new();
     for line in text.lines() {
@@ -938,7 +931,7 @@ fn speakers(text: &str) -> BTreeSet<String> {
     names
 }
 
-/// The speaker of one `Name: text` line, if the left side looks like a name.
+/// 一行 `Name: text` 的说话者（若左侧看起来像姓名）。
 fn speaker_name(line: &str) -> Option<&str> {
     let (left, _) = line.split_once('：').or_else(|| line.split_once(':'))?;
     let name = left.trim();
@@ -962,7 +955,7 @@ fn speaker_name(line: &str) -> Option<&str> {
     Some(name)
 }
 
-/// Whether two names are the same person spelled differently.
+/// 两个姓名是否是同一个人的不同写法。
 fn is_variant(left: &str, right: &str) -> bool {
     let left: Vec<char> = left.chars().collect();
     let right: Vec<char> = right.chars().collect();
@@ -986,7 +979,7 @@ fn is_variant(left: &str, right: &str) -> bool {
     surplus <= 2 && longer.starts_with(shorter)
 }
 
-/// The largest `第N天` day marker in `text`.
+/// `text` 中最大的 `第N天` 天数标记。
 fn max_day(text: &str) -> Option<u32> {
     let mut best: Option<u32> = None;
     let mut rest = text;
@@ -1011,7 +1004,7 @@ fn max_day(text: &str) -> Option<u32> {
     best
 }
 
-/// Escape the five characters that could end an attribute or start a tag.
+/// 转义可能结束属性或开启标签的五个字符。
 fn escape_html(text: &str) -> String {
     let mut escaped = String::with_capacity(text.len());
     for character in text.chars() {
@@ -1027,7 +1020,7 @@ fn escape_html(text: &str) -> String {
     escaped
 }
 
-/// Schema of `content_generation`.
+/// `content_generation` 的 schema。
 pub static CONTENT_GENERATION_SCHEMA: &str = r#"{
   "type": "object",
   "properties": {
@@ -1038,7 +1031,7 @@ pub static CONTENT_GENERATION_SCHEMA: &str = r#"{
   "additionalProperties": false
 }"#;
 
-/// Spec of `content_generation`.
+/// `content_generation` 的 spec。
 pub static CONTENT_GENERATION_SPEC: ToolSpec = ToolSpec {
     name: "content_generation",
     description: "Draft prose from a prompt; returns text plus its sources.",
@@ -1047,7 +1040,7 @@ pub static CONTENT_GENERATION_SPEC: ToolSpec = ToolSpec {
     schema_json: CONTENT_GENERATION_SCHEMA,
 };
 
-/// Schema of `continuity_check`.
+/// `continuity_check` 的 schema。
 pub static CONTINUITY_CHECK_SCHEMA: &str = r#"{
   "type": "object",
   "properties": {
@@ -1058,7 +1051,7 @@ pub static CONTINUITY_CHECK_SCHEMA: &str = r#"{
   "additionalProperties": false
 }"#;
 
-/// Spec of `continuity_check`.
+/// `continuity_check` 的 spec。
 pub static CONTINUITY_CHECK_SPEC: ToolSpec = ToolSpec {
     name: "continuity_check",
     description: "Compare a new passage against the established text; returns conflicts.",
@@ -1067,7 +1060,7 @@ pub static CONTINUITY_CHECK_SPEC: ToolSpec = ToolSpec {
     schema_json: CONTINUITY_CHECK_SCHEMA,
 };
 
-/// Schema of `research_assistant`.
+/// `research_assistant` 的 schema。
 pub static RESEARCH_ASSISTANT_SCHEMA: &str = r#"{
   "type": "object",
   "properties": {
@@ -1089,7 +1082,7 @@ pub static RESEARCH_ASSISTANT_SCHEMA: &str = r#"{
   "additionalProperties": false
 }"#;
 
-/// Spec of `research_assistant`.
+/// `research_assistant` 的 spec。
 pub static RESEARCH_ASSISTANT_SPEC: ToolSpec = ToolSpec {
     name: "research_assistant",
     description: "Answer a research question with the sources the caller collected.",
@@ -1098,7 +1091,7 @@ pub static RESEARCH_ASSISTANT_SPEC: ToolSpec = ToolSpec {
     schema_json: RESEARCH_ASSISTANT_SCHEMA,
 };
 
-/// Schema of `frontend_tools`.
+/// `frontend_tools` 的 schema。
 pub static FRONTEND_TOOLS_SCHEMA: &str = r#"{
   "type": "object",
   "properties": {
@@ -1108,7 +1101,7 @@ pub static FRONTEND_TOOLS_SCHEMA: &str = r#"{
   "additionalProperties": false
 }"#;
 
-/// Spec of `frontend_tools`.
+/// `frontend_tools` 的 spec。
 pub static FRONTEND_TOOLS_SPEC: ToolSpec = ToolSpec {
     name: "frontend_tools",
     description: "Render one studio panel fragment as static HTML.",
@@ -1117,7 +1110,7 @@ pub static FRONTEND_TOOLS_SPEC: ToolSpec = ToolSpec {
     schema_json: FRONTEND_TOOLS_SCHEMA,
 };
 
-/// Deterministic stand-in for a model-backed draft.
+/// 模型生成草稿的确定性替代实现。
 struct ContentGenerationTool;
 
 impl AgentTool for ContentGenerationTool {
@@ -1134,8 +1127,8 @@ impl AgentTool for ContentGenerationTool {
             .get("style")
             .and_then(Value::as_str)
             .unwrap_or("plain");
-        // No model is reachable from this crate, so the draft is an explicit, labelled echo. The
-        // shape is what the rest of the pipeline consumes; the text is what a later slice replaces.
+        // 从这个 crate 无法触达任何模型，所以草稿是一个显式、带标记的回显。其形态
+        // 才是流水线其余部分消费的东西；文本则是后续切片会替换掉的内容。
         let body = json!({
             "text": format!("[{style}] {prompt}"),
             "sources": [],
@@ -1144,7 +1137,7 @@ impl AgentTool for ContentGenerationTool {
     }
 }
 
-/// Runs [`check_continuity`] and reports it as tool output.
+/// 运行 [`check_continuity`] 并将其作为工具输出报告。
 struct ContinuityCheckTool;
 
 impl AgentTool for ContinuityCheckTool {
@@ -1176,7 +1169,7 @@ impl AgentTool for ContinuityCheckTool {
     }
 }
 
-/// Relays the sources the caller collected; fetching them is the missing layer.
+/// 转发调用方已收集的来源；抓取它们才是缺失的那一层。
 struct ResearchAssistantTool;
 
 impl AgentTool for ResearchAssistantTool {
@@ -1202,7 +1195,7 @@ impl AgentTool for ResearchAssistantTool {
     }
 }
 
-/// Emits one static HTML fragment.
+/// 输出一个静态 HTML 片段。
 struct FrontendToolsTool;
 
 impl AgentTool for FrontendToolsTool {
@@ -1224,7 +1217,7 @@ impl AgentTool for FrontendToolsTool {
     }
 }
 
-/// The four CAP-092 tools, ready to register.
+/// CAP-092 的四个工具，可直接注册。
 fn content_tools() -> Vec<Box<dyn AgentTool>> {
     vec![
         Box::new(ContentGenerationTool),
@@ -1234,11 +1227,11 @@ fn content_tools() -> Vec<Box<dyn AgentTool>> {
     ]
 }
 
-/// The content skills wired to the registry, the capability gate and the audit log.
+/// 接入注册表、能力门禁与审计日志的内容技能。
 ///
-/// This is the object a host uses: it owns the [`ToolRegistry`] (so schema validation is the
-/// registry's, not a parallel copy), the [`CapabilityRegistry`] (so a refusal is adjudicated, not
-/// guessed) and the [`CapabilityAuditLog`] (so every adjudication leaves a record).
+/// 这是宿主使用的对象：它拥有 [`ToolRegistry`]（因此 schema 校验交给注册表，而非另做一份）、
+/// [`CapabilityRegistry`]（因此拒绝是经裁决得出的，而非猜测）以及 [`CapabilityAuditLog`]
+///（因此每次裁决都会留下记录）。
 pub struct ContentRuntime {
     tools: ToolRegistry,
     capabilities: CapabilityRegistry,
@@ -1246,12 +1239,12 @@ pub struct ContentRuntime {
 }
 
 impl ContentRuntime {
-    /// Register the four tools and declare their capabilities against `grant`.
+    /// 注册四个工具，并依据 `grant` 声明它们各自的能力。
     ///
     /// # Errors
     ///
-    /// * [`ContentErrorCode::ToolRegistrationFailed`] if a static spec stops being registrable;
-    /// * [`ContentErrorCode::InvalidCapabilityDeclaration`] if a declaration stops being valid.
+    /// * 某个静态 spec 变得无法注册时返回 [`ContentErrorCode::ToolRegistrationFailed`]；
+    /// * 某个声明变得无效时返回 [`ContentErrorCode::InvalidCapabilityDeclaration`]。
     pub fn new(grant: CapabilityGrant) -> Result<Self, ContentError> {
         let mut tools = ToolRegistry::new();
         for tool in content_tools() {
@@ -1270,39 +1263,38 @@ impl ContentRuntime {
         })
     }
 
-    /// The registry holding the four skills.
+    /// 持有这四个技能的注册表。
     #[must_use]
     pub fn tools(&self) -> &ToolRegistry {
         &self.tools
     }
 
-    /// The capability registry the skills are adjudicated against.
+    /// 技能据此接受裁决的能力注册表。
     #[must_use]
     pub fn capabilities(&self) -> &CapabilityRegistry {
         &self.capabilities
     }
 
-    /// The audit log: one event per adjudicated request.
+    /// 审计日志：每个被裁决的请求对应一条事件。
     #[must_use]
     pub fn audit(&self) -> &CapabilityAuditLog {
         &self.audit
     }
 
-    /// Replace the grant. Declarations are kept, so the next adjudication reports what the new
-    /// grant refuses.
+    /// 替换授权。声明会保留，因此下一次裁决会报告新授权拒绝掉了什么。
     pub fn set_grant(&mut self, grant: CapabilityGrant) {
         self.capabilities.set_grant(grant);
     }
 
-    /// Adjudicate `skill` and record every verdict.
+    /// 裁决 `skill` 并记录每一次判决。
     ///
-    /// This is the permission gate on its own, without running the tool: a host can ask "may I?"
-    /// before building arguments, and the audit log is identical either way.
+    /// 这就是权限门禁本身，不运行工具：宿主可以在构造参数之前先问“我可以吗？”，无论哪种方式
+    /// 审计日志都相同。
     ///
     /// # Errors
     ///
-    /// [`ContentErrorCode::PermissionNotGranted`] on the first refused request, whose detail names
-    /// the capability and its deny code.
+    /// 在第一个被拒的请求上返回 [`ContentErrorCode::PermissionNotGranted`]，其详情指明
+    /// 该能力及其拒绝码。
     pub fn admit(
         &mut self,
         skill: ContentSkill,
@@ -1329,16 +1321,15 @@ impl ContentRuntime {
         }
     }
 
-    /// Parse, schema-check, adjudicate, run and validate one skill call.
+    /// 解析、校验 schema、裁决、运行并校验一次技能调用。
     ///
-    /// The order is the runtime's gate order reduced to what a content skill needs: a call is
-    /// validated before it is adjudicated (so a malformed request is never audited as if it were a
-    /// permission attempt), adjudicated before it runs, and its output validated before it is
-    /// returned.
+    /// 这个顺序是运行时门禁顺序缩减到内容技能所需的部分：调用在裁决前先被校验（这样格式错误
+    /// 的请求绝不会被当成一次权限尝试来审计），在运行前先被裁决，其输出在返回前先被
+    /// 校验。
     ///
     /// # Errors
     ///
-    /// The [`ContentErrorCode`] of whichever step refused.
+    /// 返回拒绝它的那一步所对应的 [`ContentErrorCode`]。
     pub fn run(
         &mut self,
         skill: ContentSkill,

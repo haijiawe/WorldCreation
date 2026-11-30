@@ -1,0 +1,16 @@
+   Compiling perf-baseline v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\performance)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.68s
+     Running tests\harness.rs (target\debug\deps\harness-25b8db19ecfa2cdc.exe)
+
+running 8 tests
+test the_inflated_world_has_exactly_the_requested_beings_with_valid_references ... ok
+test help_exits_zero_and_lists_the_flags ... ok
+test bad_input_exits_two_with_a_message_on_stderr ... ok
+test the_human_format_prints_the_same_numbers_as_a_table ... ok
+test the_reported_rss_is_echoed_back_verbatim ... ok
+test a_small_run_parses_and_carries_every_documented_key ... ok
+test runs_mode_asserts_reproducibility_in_process ... ok
+test the_same_flags_twice_give_the_same_state_hash ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.95s
+

@@ -1,19 +1,19 @@
 /**
- * The single transport seam for world projections.
+ * 世界投影的唯一传输接缝。
  *
- * The page and the panels only ever see `WorldProjectionClient`; `invoke` is
- * called in exactly one place (here) so tests can inject a stub instead of
- * mocking the Tauri bridge, and so swapping the wire command later (or adding
- * an in-process client for the browser dev server) does not touch the UI.
+ * 页面与各面板只接触 `WorldProjectionClient`；`invoke` 只在
+ * 一个地方（此处）被调用，因此测试可以注入 stub，而不必
+ * mock Tauri 桥接层；日后更换 wire 命令（或为浏览器开发服务器
+ * 加一个进程内客户端）也不会碰到 UI。
  *
- * The wire DTOs are NOT declared here: `ProjectionRequest`, `ProjectionPage`,
- * `ProjectionRow` (`WorldOverviewRow | BeingRow | EventRow`), `WorldSummary` and
- * `ProjectionView` come from `@worldcreation/contracts`, generated from the Rust
- * DTOs in `crates/app-api` by `just generate` (contract §5.3). A hand-written
- * copy is how the previous placeholder drifted from the frozen table, so the
- * imports below are the only definition of those shapes in this app.
+ * wire DTO 不在此处声明：`ProjectionRequest`、`ProjectionPage`、
+ * `ProjectionRow`（`WorldOverviewRow | BeingRow | EventRow`）、`WorldSummary` 和
+ * `ProjectionView` 都来自 `@worldcreation/contracts`，由 `just generate`
+ * 从 `crates/app-api` 中的 Rust DTO 生成（契约 §5.3）。手写
+ * 副本正是上一个占位实现偏离冻结表的原因，因此本文件下方的
+ * import 就是这些形状在本应用中的唯一定义。
  *
- * Wire commands and argument shapes (contract §5.3):
+ * wire 命令与参数形状（契约 §5.3）：
  *
  *   invoke('list_worlds')
  *     -> WorldSummary[]
@@ -21,38 +21,40 @@
  *   invoke('projection_query', { world_id, view, cursor, limit })
  *     -> ProjectionPage
  *
- * `world_id` is mandatory (§5.3 rule 1: `docs/07` §3 requires the query key to
- * contain it, otherwise the page cannot scope a query to the selected world).
- * A request without one is refused here — as a typed `INVALID_ARGUMENT`
- * failure — instead of being sent with an empty string, because an empty id
- * would either be rejected by the backend after a round trip or, worse, select
- * whatever world the backend defaults to.
+ * `world_id` 是必填的（§5.3 规则 1：`docs/07` §3 要求查询键
+ * 包含它，否则页面无法把查询限定到选中的世界）。
+ * 缺少它的请求会在这里被拒绝——以类型化的 `INVALID_ARGUMENT`
+ * 失败——而不是带着空字符串发出，因为空 id
+ * 要么在往返之后被后端拒绝，要么更糟，选中
+ * 后端默认的某个世界。
  *
- * Decoding rules this file enforces (each one pinned by `client.test.ts`):
+ * 本文件强制执行的解码规则（每一条都由 `client.test.ts` 钉住）：
  *
- * - Every u64 (`revision`, `tick`, `sequence`) must arrive as a decimal STRING.
- *   A JSON number is rejected instead of coerced: by the time a number reaches
- *   JS the precision above 2^53 is already gone, and silently stringifying it
- *   would make a corrupt page look valid.
- * - `next_cursor` and `projection_hash` must be PRESENT and are `string | null`
- *   (§5.3 rule 5: the fields are plain `Option`s without `skip_serializing_if`,
- *   so an absent cursor is serialized as `null`, never omitted).
- * - A successful page always has `reset: false`; §5.3 rule 6/7 deliver a reset
- *   page only inside a `STALE_REVISION` error's `details.page`, so a success
- *   envelope claiming `reset: true` is a contract violation.
- * - The envelope `world_id`/`view` must name the world and view that were
- *   requested: a mismatched id could mix two worlds on one screen (rule 1).
- * - Entity ids (`world_id`, `being_id`, `location_id`, `subject_id`) are opaque
- *   text — 32-char lowercase hex for worlds, 26-char uppercase base32 for
- *   entities (§5.3's table). They are kept verbatim and never parsed as numbers.
- * - `EventRow.summary` is opaque display text; nothing here splits or parses it.
+ * - 每个 u64（`revision`、`tick`、`sequence`）都必须以十进制 STRING 到达。
+ *   JSON number 会被拒绝而不是被强制转换：等到数字抵达
+ *   JS 时，超过 2^53 的精度已经丢失，而悄悄字符串化
+ *   会让一页损坏数据看起来合法。
+ * - `next_cursor` 与 `projection_hash` 必须 PRESENT，且类型为 `string | null`
+ *   （§5.3 规则 5：这些字段是普通 `Option`，没有 `skip_serializing_if`，
+ *   因此缺失的 cursor 会序列化为 `null`，绝不被省略）。
+ * - 成功的页总是 `reset: false`；§5.3 规则 6/7 只在
+ *   `STALE_REVISION` 错误的 `details.page` 中交付 reset 页，因此成功
+ *   信封若声称 `reset: true` 就是契约违例。
+ * - 信封的 `world_id`/`view` 必须指明所请求的世界与 view：
+ *   id 不匹配会把两个世界混在同一屏（规则 1）。
+ * - 实体 id（`world_id`、`being_id`、`location_id`、`subject_id`）是不透明
+ *   文本——世界为 32 字符小写十六进制，实体为 26 字符大写 base32
+ *   （§5.3 的表）。它们原样保留，绝不被解析为数字。
+ * - `EventRow.summary` 是不透明的展示文本；此处不做切分也不解析。
  */
 import { invoke } from '@tauri-apps/api/core';
 import {
   ErrorCode,
   type BeingRow,
+  type BirthRow,
   type CalendarFields,
   type EventRow,
+  type HouseholdSummary,
   type ProjectionPage,
   type ProjectionRequest,
   type ProjectionRow,
@@ -61,52 +63,52 @@ import {
   type WorldSummary,
 } from '@worldcreation/contracts';
 
-/** The projection command the world page uses for every view. */
+/** 世界页面对所有视图都使用的投影命令。 */
 export const PROJECTION_QUERY_COMMAND = 'projection_query';
 
-/** The world-listing command: the page's real entry point (contract §5.3 rule 11). */
+/** 世界列表命令：页面真正的入口（契约 §5.3 规则 11）。 */
 export const LIST_WORLDS_COMMAND = 'list_worlds';
 
 /**
- * A page whose `rows` array is narrowed to one view's row type.
+ * `rows` 数组被收窄为某一视图行类型的页。
  *
- * `ProjectionPage` in the generated bindings carries the `ProjectionRow` union
- * because the wire has one `rows` field for all three views. This alias only
- * narrows that field for the view that was requested — it adds no fields and
- * restates no wire rules, so the generated DTO stays the single source of truth.
+ * 生成绑定里的 `ProjectionPage` 携带 `ProjectionRow` 联合类型，
+ * 因为 wire 对三种视图只有一个 `rows` 字段。此别名只为
+ * 所请求的视图收窄该字段——它不新增字段，也不重述任何 wire
+ * 规则，因此生成的 DTO 仍是唯一事实来源。
  */
 export type ProjectionPageOf<Row extends ProjectionRow> = Omit<ProjectionPage, 'rows'> & {
   readonly rows: Row[];
 };
 
 /**
- * Caller-facing options for one projection request.
+ * 单次投影请求的调用方面向选项。
  *
- * This is the camelCase, view-less projection of the generated `ProjectionRequest`
- * (the method already fixes `view`, and `cursor`/`limit` are optional here so a
- * caller asks for "the first page" by simply omitting them). It is not a copy of
- * the wire DTO: `buildWireRequest` constructs the generated type field by field.
+ * 这是生成类型 `ProjectionRequest` 的 camelCase、不带 view 的投影
+ * （方法已固定 `view`，而 `cursor`/`limit` 在这里可选，因此
+ * 调用方只需省略它们即可请求“第一页”）。它不是 wire DTO 的
+ * 副本：`buildWireRequest` 会逐字段构造生成类型。
  *
- * `worldId` is not optional and not nullable: every view is scoped to exactly one
- * world. `null` here would have to mean "some world", which is the ambiguity the
- * contract removed.
+ * `worldId` 既不可选也不可为 null：每个视图都恰好限定到一个
+ * 世界。这里的 `null` 将不得不表示“某个世界”，而契约
+ * 已经消除了这种歧义。
  */
 export interface ProjectionQueryOptions {
-  /** World the query is scoped to; the client refuses an empty one. */
+  /** 查询所限定到的世界；空值会被客户端拒绝。 */
   readonly worldId: string;
-  /** `null`/omitted asks for the first page; otherwise a previous `next_cursor` verbatim. */
+  /** `null`/省略表示请求第一页；否则原样沿用上一页的 `next_cursor`。 */
   readonly cursor?: string | null;
-  /** Requested page size; omitted sends `null` and the backend applies its default (100, max 500). */
+  /** 请求的页大小；省略则发送 `null`，由后端应用默认值（100，最大 500）。 */
   readonly limit?: number | null;
 }
 
 /**
- * Read-only projection client. Deliberately explicit methods instead of one
- * generic `query(view)`: it keeps the row type of each view checked at the call
- * site and keeps the fake clients in tests free of casts.
+ * 只读投影客户端。刻意使用显式方法而不是一个通用的
+ * `query(view)`：这样每个视图的行类型都在调用点受检，
+ * 测试中的假客户端也不必做类型断言。
  */
 export interface WorldProjectionClient {
-  /** Every world the backend knows about; the page selects one of them. */
+  /** 后端所知的所有世界；页面从中选择一个。 */
   listWorlds(): Promise<WorldSummary[]>;
   queryWorldOverview(options: ProjectionQueryOptions): Promise<ProjectionPageOf<WorldOverviewRow>>;
   queryBeings(options: ProjectionQueryOptions): Promise<ProjectionPageOf<BeingRow>>;
@@ -114,11 +116,11 @@ export interface WorldProjectionClient {
 }
 
 /**
- * A projection payload did not match the frozen DTO.
+ * 投影 payload 与冻结的 DTO 不匹配。
  *
- * Distinct from a transport `ApiError`: retrying the same request cannot fix a
- * schema mismatch, so `projection/errors.ts` maps this to a not-retryable
- * failure with its own explanation.
+ * 与传输层的 `ApiError` 不同：重试同一请求无法修复
+ * schema 不匹配，因此 `projection/errors.ts` 把它映射为不可重试的
+ * 失败，并附上自己的解释。
  */
 export class ProjectionDecodeError extends Error {
   constructor(message: string) {
@@ -128,13 +130,13 @@ export class ProjectionDecodeError extends Error {
 }
 
 /**
- * A request the client refused to send because it was missing `world_id`
- * (contract §5.3 rule 1: missing `world_id` → `INVALID_ARGUMENT`).
+ * 客户端因缺少 `world_id` 而拒绝发送的请求
+ * （契约 §5.3 规则 1：缺少 `world_id` → `INVALID_ARGUMENT`）。
  *
- * This is the client-side half of that rule: the wire never sees the request,
- * and the failure reaches the page through the same five-state UI as a backend
- * `INVALID_ARGUMENT` (`projection/errors.ts` maps it to that copy). It is a
- * programming error, not a transient one, so it is not retryable.
+ * 这是该规则在客户端的一半：wire 根本看不到该请求，
+ * 失败通过同一套五态 UI 抵达页面，与后端
+ * `INVALID_ARGUMENT` 一样（`projection/errors.ts` 把它映射到那段文案）。它是
+ * 编码错误而非瞬时错误，因此不可重试。
  */
 export class ProjectionRequestError extends Error {
   readonly code: ErrorCode = ErrorCode.InvalidArgument;
@@ -146,13 +148,13 @@ export class ProjectionRequestError extends Error {
 }
 
 /**
- * The one place a projection request is checked before it is sent or served.
+ * 投影请求在发送或服务之前接受检查的唯一位置。
  *
- * Returns the trimmed id (world ids are opaque, they never carry surrounding
- * whitespace, so trimming only hardens the guard) and throws
- * `ProjectionRequestError` for anything empty. Both the Tauri client and the
- * mock client call this, so a test double cannot be more permissive than the
- * real transport.
+ * 返回去空白后的 id（世界 id 是不透明的，从不携带首尾
+ * 空白，因此去空白只是加固守卫）并抛出
+ * `ProjectionRequestError`（对任何空值）。Tauri 客户端与
+ * mock 客户端都调用它，因此测试替身不可能比
+ * 真实传输更宽松。
  */
 export function requireWorldId(worldId: string): string {
   if (typeof worldId !== 'string' || worldId.trim() === '') {
@@ -164,12 +166,12 @@ export function requireWorldId(worldId: string): string {
 }
 
 /**
- * Builds the frozen command arguments from the caller's options.
+ * 从调用方选项构造冻结的命令参数。
  *
- * The result is the generated `ProjectionRequest` itself, so a change to the
- * wire DTO is a compile error here instead of a silently different payload.
- * `world_overview` takes no cursor (§5.3's table: it is the single fixed row of
- * the world, not a paginated view), so a cursor for it is refused locally.
+ * 结果就是生成的 `ProjectionRequest` 本身，因此 wire
+ * DTO 的改动会在这里变成编译错误，而不是悄悄不同的 payload。
+ * `world_overview` 不接收 cursor（§5.3 的表：它是世界的
+ * 单行固定视图，不是分页视图），因此为它传 cursor 会在本地被拒绝。
  */
 function buildWireRequest(
   view: ProjectionView,
@@ -189,7 +191,7 @@ function buildWireRequest(
   };
 }
 
-/** Production client: one thin `invoke` per command, decoded and type-guarded. */
+/** 生产客户端：每个命令一次薄薄的 `invoke`，解码并做类型守卫。 */
 export function createTauriClient(): WorldProjectionClient {
   const fetchPage = async <Row extends ProjectionRow>(
     view: ProjectionView,
@@ -199,8 +201,8 @@ export function createTauriClient(): WorldProjectionClient {
     const request = buildWireRequest(view, options);
     const raw = await invoke<unknown>(PROJECTION_QUERY_COMMAND, request);
     const page = parse(raw);
-    // §5.3 rule 1: a page must belong to the world that was asked for. The
-    // decoder already checks that the field is a string; this checks identity.
+    // §5.3 规则 1：一页必须属于被请求的那个世界。
+    // 解码器已检查该字段是字符串；这里检查的是同一性。
     if (page.world_id !== request.world_id) {
       throw new ProjectionDecodeError(
         `${view}.world_id is ${page.world_id} but the request was scoped to ${request.world_id}`,
@@ -228,29 +230,29 @@ export function createTauriClient(): WorldProjectionClient {
   };
 }
 
-/** Deterministic in-memory data for a mock client. Never persisted. */
+/** 供 mock 客户端使用的确定性内存数据。绝不持久化。 */
 export interface MockProjectionData {
-  /** Worlds `listWorlds` reports; empty means "the backend has no world yet". */
+  /** `listWorlds` 报告的世界；为空表示“后端还没有任何世界”。 */
   worlds?: WorldSummary[];
-  /** Envelope revision as a u64 decimal string (never a number). */
+  /** 信封 revision 的 u64 十进制字符串形式（绝不是数字）。 */
   revision?: string;
   overview?: WorldOverviewRow[];
   beings?: BeingRow[];
   events?: EventRow[];
-  /** Server-side cap applied on top of the requested limit. */
+  /** 在请求的 limit 之上施加的服务端上限。 */
   pageSize?: number;
 }
 
 /**
- * Test/dev-only client over in-memory arrays.
+ * 仅测试/开发用的内存数组客户端。
  *
- * It exists so component tests exercise real pagination (cursor in, next cursor
- * out) without touching Tauri. It is not a source of truth and must never be
- * used to fabricate world state in production code paths.
+ * 它的存在是为了让组件测试真正走分页（cursor 进、next cursor
+ * 出）而不碰 Tauri。它不是事实来源，也绝不可在生产代码路径
+ * 中用来伪造世界状态。
  *
- * `worlds` defaults to `[]` on purpose: a world only exists in a test if the
- * test declares it, so the "no world yet" branch cannot be masked by fixtures
- * the page does not control.
+ * `worlds` 刻意默认为 `[]`：一个世界只有在测试声明它时才
+ * 在测试中存在，因此“还没有世界”分支无法被页面
+ * 无法控制的 fixture 掩盖。
  */
 export function createMockClient(data: MockProjectionData = {}): WorldProjectionClient {
   const worlds = data.worlds ?? [];
@@ -265,11 +267,11 @@ export function createMockClient(data: MockProjectionData = {}): WorldProjection
     rows: readonly Row[],
     options: ProjectionQueryOptions,
   ): ProjectionPageOf<Row> => {
-    // Same guard as the real transport, so a test cannot paper over a missing id.
+    // 与真实传输相同的守卫，因此测试无法掩盖缺失的 id。
     const request = buildWireRequest(view, options);
     const start = request.cursor === null ? 0 : cursorOffset(request.cursor);
     const cap = Math.max(1, Math.min(pageSize, request.limit ?? pageSize));
-    // `world_overview` is the single-row view: one row, no cursor, no paging.
+    // `world_overview` 是单行视图：一行、无 cursor、无分页。
     const slice = view === 'world_overview' ? rows.slice(0, 1) : rows.slice(start, start + cap);
     const end = start + cap;
     return {
@@ -300,8 +302,8 @@ export function createMockClient(data: MockProjectionData = {}): WorldProjection
 }
 
 /**
- * Opaque-cursor decoding for the mock only: the real client never parses it.
- * Anything unexpected restarts at the first page rather than throwing.
+ * 仅 mock 使用的不透明 cursor 解码：真实客户端从不解析它。
+ * 任何意外都会从第一页重新开始，而不是抛错。
  */
 function cursorOffset(cursor: string | null): number {
   if (cursor === null) {
@@ -311,10 +313,10 @@ function cursorOffset(cursor: string | null): number {
 }
 
 /**
- * Decodes the `list_worlds` payload (contract §5.3 rule 11).
+ * 解码 `list_worlds` payload（契约 §5.3 规则 11）。
  *
- * The backend returns a bare array, so a `{ worlds: [...] }` envelope or a
- * single object is a contract mismatch, not something to paper over.
+ * 后端返回裸数组，因此 `{ worlds: [...] }` 信封或
+ * 单个对象是契约不匹配，而不是可以糊过去的事。
  */
 export function parseWorldSummaries(value: unknown): WorldSummary[] {
   if (!Array.isArray(value)) {
@@ -332,7 +334,7 @@ export function parseWorldSummaries(value: unknown): WorldSummary[] {
   });
 }
 
-/** Decodes `world_overview` rows; the overloads select the row type per view. */
+/** 解码 `world_overview` 行；重载按视图选择行类型。 */
 export function parseProjectionPage(
   view: 'world_overview',
   value: unknown,
@@ -345,8 +347,8 @@ export function parseProjectionPage(
 ): ProjectionPageOf<ProjectionRow> {
   const envelope = requireRecord(value, `${view} page`);
 
-  // §5.3 rule 3: the envelope names its world and view. A page that names a
-  // different view than the one asked for cannot be decoded with these parsers.
+  // §5.3 规则 3：信封指明其世界与 view。一页若指名的
+  // view 与所请求的不同，就无法用这些解析器解码。
   const wireView = readString(envelope, 'view', view);
   if (wireView !== view) {
     throw new ProjectionDecodeError(
@@ -355,18 +357,18 @@ export function parseProjectionPage(
   }
   const worldId = readId(envelope, 'world_id', view);
 
-  // DECISION (contract §5.3 rule 3): the envelope `revision` is a u64 decimal
-  // STRING, exactly like the row-level ones. A numeric revision is REJECTED
-  // rather than coerced, because a number above 2^53 has already lost precision
-  // and coercing it would launder that loss into a "valid" page. Pinned by
-  // `client.test.ts`: "rejects an envelope revision that arrived as a number
-  // (strict, no coercion)".
+  // 决定（契约 §5.3 规则 3）：信封的 `revision` 是 u64 十进制
+  // STRING，与行级的完全一样。数字形式的 revision 会被 REJECTED
+  // 而不是被强制转换，因为超过 2^53 的数字已丢失精度，
+  // 强制转换会把这份损失洗成“合法”的页。由
+  // `client.test.ts` 钉住："rejects an envelope revision that arrived as a number
+  // （严格，不做强制转换）”。
   const revision = readU64Text(envelope, 'revision', view);
 
-  // §5.3 rule 6: a first page (no cursor) always has `reset: false`, and rule 7
-  // delivers a `reset: true` page only inside a `STALE_REVISION` error's
-  // `details.page` — never as a successful page. Accepting it here would mean
-  // silently trusting a success envelope that contradicts the contract.
+  // §5.3 规则 6：第一页（无 cursor）总是 `reset: false`，而规则 7
+  // 只在 `STALE_REVISION` 错误的 `details.page` 中交付 `reset: true` 的页
+  // ——绝不作为成功的页。在这里接受它就意味着
+  // 无声地信任一个与契约矛盾的成功信封。
   const reset = readBoolean(envelope, 'reset', view);
   if (reset) {
     throw new ProjectionDecodeError(
@@ -378,8 +380,8 @@ export function parseProjectionPage(
   if (!Array.isArray(rawRows)) {
     throw new ProjectionDecodeError(`${view}.rows must be an array, got ${describe(rawRows)}`);
   }
-  // §5.3 rule 4: `rows` is the only row carrier, and world_overview is clamped
-  // to its single row.
+  // §5.3 规则 4：`rows` 是唯一的行载体，且 world_overview 被钳制
+  // 到它的单行。
   if (view === 'world_overview' && rawRows.length > 1) {
     throw new ProjectionDecodeError(
       `${view}.rows must hold at most one row, got ${rawRows.length} (contract §5.3 rule 4)`,
@@ -397,7 +399,7 @@ export function parseProjectionPage(
     return parseEventRow(row, path);
   });
 
-  // §5.3 rule 5/10: both fields are always present and may be null.
+  // §5.3 规则 5/10：两个字段总是存在，且可能为 null。
   const nextCursor = readNullableString(envelope, 'next_cursor', view);
   const projectionHash = readNullableString(envelope, 'projection_hash', view);
 
@@ -446,6 +448,121 @@ function parseBeingRow(value: unknown, path: string): BeingRow {
     hunger_bp: readFiniteNumber(row, 'hunger_bp', path),
     energy_bp: readFiniteNumber(row, 'energy_bp', path),
     alive: readBoolean(row, 'alive', path),
+    birth: parseBirthRow(row['birth'], `${path}.birth`),
+  };
+}
+
+/**
+ * R21：出生台账是可选嵌套对象，但字段本身必须在场。
+ *
+ * `null` 是“没有台账”（例如 `census` 诊断状态），不是“没有出生记录”；
+ * 因此这里绝不把缺失或坏形状降级成 `null`，否则界面会把一个坏页
+ * 显示成一批没有出生记录的人。
+ */
+function parseBirthRow(value: unknown, path: string): BirthRow | null {
+  if (value === null) {
+    return null;
+  }
+  const record = requireRecord(value, path);
+  const sex = readString(record, 'sex', path);
+  if (sex !== 'female' && sex !== 'male') {
+    throw new ProjectionDecodeError(`${path}.sex must be "female" or "male", got ${describe(sex)}`);
+  }
+  const pillars = readTuple(record, 'pillars', path, 4).map((pillar, index) => {
+    if (typeof pillar !== 'string' || pillar.length === 0) {
+      throw new ProjectionDecodeError(
+        `${path}.pillars[${index}] must be a non-empty string, got ${describe(pillar)}`,
+      );
+    }
+    return pillar;
+  }) as [string, string, string, string];
+  const elementCounts = readTuple(record, 'element_counts', path, 5).map((count, index) => {
+    if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) {
+      throw new ProjectionDecodeError(
+        `${path}.element_counts[${index}] must be a non-negative safe integer, got ${describe(count)}`,
+      );
+    }
+    return count;
+  }) as [number, number, number, number, number];
+  const householdId = readInteger(record, 'household_id', path);
+  if (householdId < 0) {
+    throw new ProjectionDecodeError(
+      `${path}.household_id must be a non-negative safe integer, got ${householdId}`,
+    );
+  }
+  const householdSize = readInteger(record, 'household_size', path);
+  if (householdSize < 0) {
+    throw new ProjectionDecodeError(
+      `${path}.household_size must be a non-negative safe integer, got ${householdSize}`,
+    );
+  }
+  return {
+    birth_day: readInteger(record, 'birth_day', path),
+    birth_hour: readInteger(record, 'birth_hour', path),
+    birth_minute: readInteger(record, 'birth_minute', path),
+    sex,
+    father_id: readNullableId(record, 'father_id', path),
+    mother_id: readNullableId(record, 'mother_id', path),
+    ancestral_virtue: readInteger(record, 'ancestral_virtue', path),
+    pillars,
+    element_counts: elementCounts,
+    age_days: readInteger(record, 'age_days', path),
+    age_years: readInteger(record, 'age_years', path),
+    household_id: householdId,
+    household_size: householdSize,
+    household: parseHouseholdSummary(record['household'], `${path}.household`),
+  };
+}
+
+/**
+ * R24：出生户摘要只由 `BirthRecord` 派生，`null` 表示未立户/没有台账。
+ *
+ * 这里校验字段间的一致性，而不是把半截对象画出来：有存活成员就必须有推定户主
+ * 与常见地点，`alive_count` 不能超过 `member_count`，户主年龄也不能缺失。
+ */
+function parseHouseholdSummary(value: unknown, path: string): HouseholdSummary | null {
+  if (value === null) {
+    return null;
+  }
+  const record = requireRecord(value, path);
+  const memberCount = readInteger(record, 'member_count', path);
+  const aliveCount = readInteger(record, 'alive_count', path);
+  if (memberCount <= 0 || aliveCount < 0 || aliveCount > memberCount) {
+    throw new ProjectionDecodeError(
+      `${path} has impossible household counts: member_count=${memberCount}, alive_count=${aliveCount}`,
+    );
+  }
+  const headId = readNullableId(record, 'head_id', path);
+  const headName = readNullableString(record, 'head_name', path);
+  const headAge = readNullableInteger(record, 'head_age_years', path);
+  const locationId = readNullableId(record, 'current_location_id', path);
+  const locationName = readNullableString(record, 'current_location_name', path);
+  const headParts = [headId, headName, headAge].filter((part) => part !== null).length;
+  if (headParts !== 0 && headParts !== 3) {
+    throw new ProjectionDecodeError(`${path} has a partial head; head_id/head_name/head_age_years must agree`);
+  }
+  if ((locationId === null) !== (locationName === null)) {
+    throw new ProjectionDecodeError(
+      `${path} has a partial current location; current_location_id/current_location_name must agree`,
+    );
+  }
+  if (aliveCount === 0 && headParts !== 0) {
+    throw new ProjectionDecodeError(`${path} has no living member but still names a head`);
+  }
+  if (aliveCount > 0 && headParts !== 3) {
+    throw new ProjectionDecodeError(`${path} has living members but no complete head`);
+  }
+  if (aliveCount > 0 && locationId === null) {
+    throw new ProjectionDecodeError(`${path} has living members but no current location`);
+  }
+  return {
+    head_id: headId,
+    head_name: headName,
+    head_age_years: headAge,
+    member_count: memberCount,
+    alive_count: aliveCount,
+    current_location_id: locationId,
+    current_location_name: locationName,
   };
 }
 
@@ -460,15 +577,15 @@ function parseEventRow(value: unknown, path: string): EventRow {
     // 只校验「要么 null、要么非空 id」，**不在这里判定它是地点还是区域**——那要拿地理表查。
     place_id: readNullableId(row, 'place_id', path),
     place_name: readNullableString(row, 'place_name', path),
-    // Opaque display text (§5.3): rendered verbatim, never split or parsed.
+    // 不透明的展示文本（§5.3）：原样渲染，绝不切分或解析。
     summary: readString(row, 'summary', path),
   };
 }
 
 /**
- * u64 wire fields must already be decimal strings. A number here means the
- * sender already lost precision (or the generator changed), so it is rejected
- * instead of being silently stringified.
+ * u64 wire 字段必须已经是十进制字符串。这里的数字意味着
+ * 发送方已丢失精度（或生成器变了），因此它被拒绝
+ * 而不是被悄悄字符串化。
  */
 function readU64Text(record: Record<string, unknown>, key: string, path: string): string {
   const raw = record[key];
@@ -489,10 +606,10 @@ function readString(record: Record<string, unknown>, key: string, path: string):
 }
 
 /**
- * Entity ids are opaque text with a fixed wire format (§5.3's table): 32-char
- * lowercase hex for worlds, 26-char uppercase base32 for beings/locations/
- * subjects. They are validated only as non-empty text and kept verbatim — an id
- * is never parsed as a number and never reformatted for display.
+ * 实体 id 是固定 wire 格式的不透明文本（§5.3 的表）：32 字符
+ * 小写十六进制用于世界，26 字符大写 base32 用于 being/location/
+ * subject。它们只按非空文本校验并原样保留——id
+ * 绝不被解析为数字，也绝不为展示而重新格式化。
  */
 function readId(record: Record<string, unknown>, key: string, path: string): string {
   const raw = readString(record, key, path);
@@ -519,11 +636,11 @@ function readNullableId(
 }
 
 /**
- * §5.3 rule 5/10: `next_cursor` and `projection_hash` are plain `Option`s without
- * `skip_serializing_if`, so they are always present and `null` when empty. A
- * missing field means an older/hand-rolled sender, which is a contract mismatch
- * — but a string is accepted for `projection_hash` so the future fingerprint
- * (rule 10, always `null` in this batch) needs no client change.
+ * §5.3 规则 5/10：`next_cursor` 与 `projection_hash` 是没有
+ * `skip_serializing_if` 的普通 `Option`，因此总是存在，为空时 `null`。缺少
+ * 字段意味着更旧/手搓的发送方，这是契约不匹配
+ * ——但 `projection_hash` 接受字符串，好让未来的指纹
+ * （规则 10，本批中恒为 `null`）无需改动客户端。
  */
 function readNullableString(
   record: Record<string, unknown>,
@@ -555,6 +672,51 @@ function readFiniteNumber(record: Record<string, unknown>, key: string, path: st
   return raw;
 }
 
+/**
+ * 线缆上的整数字段（世界日、岁数、时分）必须已经是安全整数。
+ *
+ * 不用 `Math.trunc` 兜底：`1.5` 或 `2^53` 之外的数字意味着发送端已经
+ * 丢精度，界面显示出来的年龄就不再是后端算出的那个年龄。
+ */
+function readInteger(record: Record<string, unknown>, key: string, path: string): number {
+  const raw = readFiniteNumber(record, key, path);
+  if (!Number.isSafeInteger(raw)) {
+    throw new ProjectionDecodeError(`${path}.${key} must be a safe integer, got ${describe(raw)}`);
+  }
+  return raw;
+}
+
+/** 可空整数字段：必须显式出现；`null` 与省略不是一回事。 */
+function readNullableInteger(
+  record: Record<string, unknown>,
+  key: string,
+  path: string,
+): number | null {
+  if (!(key in record)) {
+    throw new ProjectionDecodeError(`${path}.${key} must be present and null rather than omitted`);
+  }
+  if (record[key] === null) {
+    return null;
+  }
+  return readInteger(record, key, path);
+}
+
+/** 读定长数组；长度不符视为坏页，而不是截断或补默认值。 */
+function readTuple(
+  record: Record<string, unknown>,
+  key: string,
+  path: string,
+  length: number,
+): unknown[] {
+  const raw = record[key];
+  if (!Array.isArray(raw) || raw.length !== length) {
+    throw new ProjectionDecodeError(
+      `${path}.${key} must be an array of ${length} items, got ${describe(raw)}`,
+    );
+  }
+  return raw;
+}
+
 function readBoolean(record: Record<string, unknown>, key: string, path: string): boolean {
   const raw = record[key];
   if (typeof raw !== 'boolean') {
@@ -578,7 +740,7 @@ function requireRecord(value: unknown, what: string): Record<string, unknown> {
   return record;
 }
 
-/** Short, safe rendering of an unexpected value for a decode error message. */
+/** 把意外值渲染成简短、安全的文本，供解码错误消息使用。 */
 function describe(value: unknown): string {
   if (value === null) {
     return 'null';

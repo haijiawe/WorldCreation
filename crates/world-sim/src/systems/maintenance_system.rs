@@ -30,19 +30,19 @@ use crate::material::{CONSTRUCTION_STEP_BP, repair_materials, scaled_capacity, w
 use crate::state::{GoodId, GoodLedger, WorkDef, WorldState};
 use crate::system::{System, SystemContext};
 
-/// Identifier of the maintenance system.
+/// 维护系统的标识符。
 pub const SYSTEM_ID: SystemId = SystemId::new(45);
 
 /// 维护的节奏：一天一次。
 pub const RUN_EVERY_TICKS: u32 = 12;
 
-/// Cadence of the maintenance system.
+/// 维护系统的节奏。
 pub const CADENCE: Cadence = match Cadence::every(RUN_EVERY_TICKS) {
     Ok(cadence) => cadence,
     Err(_) => Cadence::EVERY_TICK,
 };
 
-/// Static description of the maintenance system.
+/// 维护系统的静态描述。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::ResolveDomains,
@@ -67,7 +67,7 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
 pub struct MaintenanceSystem;
 
 impl MaintenanceSystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -259,6 +259,7 @@ mod tests {
         let region_id = id(EntityKind::Region, 1);
         let mut state = WorldState {
             physical: Physical {
+                celestial: Default::default(),
                 primary_planet: None,
                 regions: BTreeMap::from([(
                     region_id,
@@ -282,6 +283,7 @@ mod tests {
                         regen_per_tick: Grams::new(1),
                     },
                 )]),
+                cities: std::collections::BTreeMap::new(),
             },
             ..WorldState::default()
         };

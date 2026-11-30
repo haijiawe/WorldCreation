@@ -242,14 +242,14 @@ pub fn percentile_nearest_rank(sorted: &[u64], percentile: u8) -> u64 {
     sorted[index]
 }
 
-/// 出货系统的 Rust 类型名，按 `SystemId` 升序排列，以 id 为键（R6 起 50 个）。
+/// 出货系统的 Rust 类型名，按 `SystemId` 升序排列，以 id 为键（R51 起 51 个）。
 ///
 /// This table is **cosmetic only**: which systems get measured comes from
 /// [`world_sim::systems::ALL_META`], never from here. It exists because the `System` trait
 /// deliberately exposes no name (a system is identified by its id), and a report that prints
 /// nothing but numbers is unreadable. `the_name_table_covers_exactly_the_shipped_systems`
 /// fails if it drifts from `ALL_META` in either direction, so it cannot silently go stale.
-const SYSTEM_NAMES: [(u16, &str); 49] = [
+const SYSTEM_NAMES: [(u16, &str); 52] = [
     (1, "CalendarSystem"),
     (2, "NeedsSystem"),
     (3, "MovementSystem"),
@@ -299,6 +299,9 @@ const SYSTEM_NAMES: [(u16, &str); 49] = [
     (50, "ReliefSystem"),
     (51, "HydrologySystem"),
     (52, "SeirSystem"),
+    (53, "FamilySystem"),
+    (54, "PolitySystem"),
+    (55, "OpinionSystem"),
 ];
 
 /// The printable name of a shipped system, or `None` when the id is not in the table.
@@ -1034,7 +1037,7 @@ mod tests {
     fn the_system_and_stage_counts_are_what_the_report_claims() {
         // 覆盖率一节把这些数字写进了报告正文；在这里钉住，意味着新加一个系统会让测试失败，
         // 而不是悄悄把报告自己的标签写错。
-        assert_eq!(ALL_META.len(), 49, "出货系统数变了");
+        assert_eq!(ALL_META.len(), 52, "出货系统数变了");
 
         let mut stages: BTreeMap<Stage, usize> = BTreeMap::new();
         for meta in &ALL_META {
@@ -1045,8 +1048,8 @@ mod tests {
         assert_eq!(stages.get(&Stage::Sense), Some(&1));
         assert_eq!(stages.get(&Stage::DecideLocal), Some(&4));
         assert_eq!(stages.get(&Stage::DerivePhysical), Some(&2));
-        assert_eq!(stages.get(&Stage::CommitFacts), Some(&3));
-        assert_eq!(stages.get(&Stage::ResolveDomains), Some(&39));
+        assert_eq!(stages.get(&Stage::CommitFacts), Some(&5));
+        assert_eq!(stages.get(&Stage::ResolveDomains), Some(&40));
         let without = Stage::COUNT - stages.len();
         assert_eq!(without, 4, "stages without systems changed");
     }

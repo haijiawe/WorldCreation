@@ -1,17 +1,17 @@
 /**
- * The card list (JOB-0027, CAP-079).
+ * 卡片列表（JOB-0027，CAP-079）。
  *
- * The list is the panel's index of export artifacts, and three claims must hold:
+ * 列表是面板对导出产物的索引，必须成立三条主张：
  *
- *   1. the row's text is the card's own text — the name and the epithet appear as the
- *      backend sent them, with no prefix, truncation or rewrite;
- *   2. an unreadable card is **visible and marked** — hiding it would make a corrupt
- *      artifact indistinguishable from a world that has no cards, and offering to select
- *      it would promise text that does not exist;
- *   3. the order is the backend's (`card_id` ascending), so the list must not re-sort or
- *      reverse what it was given: a second ordering would be a second truth.
+ *   1. 行的文字就是卡片自己的文字 —— 名称与绰号按
+ *      后端发来的样子出现，没有前缀、截断或改写；
+ *   2. 读不出的卡片要**可见且有标记** —— 把它藏起来会让一个损坏的
+ *      产物与一个没有卡片的世界无法区分，而提供选中它的选项
+ *      则等于承诺了并不存在的文字；
+ *   3. 顺序是后端的顺序（`card_id` 升序），所以列表不得重排或
+ *      颠倒收到的内容：第二种排序就是第二个真相。
  *
- * No Tauri, no filesystem: the list arrives as a value.
+ * 没有 Tauri，没有文件系统：列表作为一个值抵达。
  */
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -114,8 +114,8 @@ describe('CardList / the rows carry the card’s own text', () => {
 
 describe('CardList / the order is the backend’s', () => {
   it('renders the rows in the order it was given, without re-sorting', () => {
-    // Deliberately not name order and not id order: the list must be a faithful view of
-    // `list_character_cards`, which already sorts by card_id.
+    // 有意既不按名称也不按 id 排序：列表必须是
+    // `list_character_cards` 的忠实视图，而它本身已按 card_id 排序。
     const { container } = render(
       <CardList
         list={list([
@@ -165,7 +165,7 @@ describe('CardList / an unreadable card stays visible and is marked', () => {
 
     const row = screen.getByTestId(`cards-row-${CARD_B}`);
     expect(row.textContent).not.toContain('Ilya');
-    // The row still identifies itself by the only stable thing it has.
+    // 该行仍用自己唯一稳定的东西来标识自己。
     expect(row.textContent).toContain(CARD_B);
   });
 

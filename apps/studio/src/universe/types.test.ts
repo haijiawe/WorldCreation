@@ -1,15 +1,15 @@
 /**
- * Field-by-field lock on the hand-written §4.3 DTO copy (`types.ts`).
+ * 对手写 §4.3 DTO 副本（`types.ts`）的逐字段锁定。
  *
- * WHY: JOB-0006 §4.3.3 grants this one directory a hand-written DTO instead of the
- * generated `@worldcreation/contracts` bindings, on the condition that the copy is
- * pinned field by field. That is what this file does — every field name and its
- * wire type for all six DTOs — so a silent drift between `crates/app-api` and this
- * page is a failing test rather than a blank column at runtime.
+ * 缘由：JOB-0006 §4.3.3 准许这一个目录使用手写 DTO，而不是
+ * 生成的 `@worldcreation/contracts` 绑定，条件是该副本
+ * 逐字段被钉住。本文件做的正是这件事——六个 DTO 的每个字段名及其
+ * 线上类型——于是 `crates/app-api` 与本页面之间的静默漂移
+ * 会成为失败的测试，而不是运行时的空白列。
  *
- * When the DTOs move into `contracts-gen` (see the closing condition at the top of
- * `types.ts`), this test is deleted together with the copy it guards: the
- * generated types then carry the same guarantee through `tsc`.
+ * 当这些 DTO 迁入 `contracts-gen` 时（见
+ * `types.ts` 顶部的收尾条件），本测试连同它所守卫的副本一并删除：
+ * 生成的类型届时通过 `tsc` 承载同样的保证。
  */
 import { describe, expect, it } from 'vitest';
 
@@ -28,8 +28,8 @@ import {
 
 describe('star-map DTO copy (§4.3.1)', () => {
   /**
-   * The request triple. `universe_seed` is text because a u64 does not survive a
-   * JS number; `cursor`/`limit` are nullable because both are plain `Option`s.
+   * 请求三元组。`universe_seed` 是文本，因为 u64 无法完好地穿过
+   * JS number；`cursor`/`limit` 可为 null，因为两者都是普通的 `Option`。
    */
   it('locks the universe_map request fields and their wire types', () => {
     expect(UNIVERSE_MAP_REQUEST_FIELDS).toEqual({
@@ -64,9 +64,9 @@ describe('star-map DTO copy (§4.3.1)', () => {
   });
 
   /**
-   * The planet row is the one that must never grow a `detail`: §4.3.2 keeps the
-   * whole `WorldOutput` off IPC. The key list is asserted verbatim so an added
-   * field fails here, not in a payload-size surprise later.
+   * 行星行是最不能长出 `detail` 的那一行：§4.3.2 让整个
+   * `WorldOutput` 不进入 IPC。键列表被逐字断言，这样新增的
+   * 字段会在这里失败，而不是日后在 payload 尺寸上出意外。
    */
   it('locks the planet row fields and their wire types, with no detail field', () => {
     expect(PLANET_ROW_FIELDS).toEqual({
@@ -122,12 +122,12 @@ describe('star-map DTO copy (§4.3.1)', () => {
     ]);
   });
 
-  /** The compile-time `AssertSameKeys` proofs must all be `true`. */
+  /** 编译期 `AssertSameKeys` 证明必须全部为 `true`。 */
   it('keeps every interface and its field map in agreement', () => {
     expect(FIELD_LOCKS).toEqual([true, true, true, true, true, true]);
   });
 
-  /** The three frozen string sets the page renders and the client validates. */
+  /*页面渲染、客户端校验的三组冻结字符串集合。 */
   it('freezes the lod, kind and spectral-class vocabularies', () => {
     expect(PLANET_LODS).toEqual(['full', 'reduced', 'aggregate']);
     expect(PLANET_KINDS).toEqual(['rocky', 'gas_giant', 'ice', 'ocean', 'barren']);

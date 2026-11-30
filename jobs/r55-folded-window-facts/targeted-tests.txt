@@ -1,0 +1,36 @@
+== polity_system ==
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.39s
+     Running unittests src\lib.rs (target\debug\deps\world_sim-486f1c4f1550b9d4.exe)
+
+running 7 tests
+test systems::polity_system::tests::a_recent_crisis_suppresses_the_next_one_for_a_year ... ok
+test systems::polity_system::tests::a_starving_world_lowers_legitimacy_and_compliance ... ok
+test systems::polity_system::tests::a_crisis_in_the_archive_still_suppresses_the_next_one ... ok
+test systems::polity_system::tests::a_neutral_world_writes_nothing ... ok
+test systems::polity_system::tests::a_world_with_no_market_uses_the_neutral_tax_rate ... ok
+test systems::polity_system::tests::a_doomed_world_writes_exactly_one_crisis_fact ... ok
+test systems::polity_system::tests::a_dead_being_is_not_counted_as_hungry ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 1002 filtered out; finished in 0.00s
+
+EXIT=0
+== opinion_system ==
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.07s
+     Running unittests src\lib.rs (target\debug\deps\world_sim-486f1c4f1550b9d4.exe)
+
+running 11 tests
+test systems::opinion_system::tests::a_recent_surge_suppresses_the_next_one_for_a_year ... ok
+test systems::opinion_system::tests::an_empty_world_writes_nothing ... ok
+test systems::opinion_system::tests::rumor_spreads_from_a_neighbour ... ok
+test systems::opinion_system::tests::a_death_in_the_archive_still_raises_rumor ... ok
+test systems::opinion_system::tests::censorship_suppresses_rumor_and_raises_distortion ... ok
+test systems::opinion_system::tests::a_surge_above_the_threshold_writes_one_fact ... ok
+test systems::opinion_system::tests::a_dead_being_is_not_counted ... ok
+test systems::opinion_system::tests::deaths_in_the_last_day_raise_rumor ... ok
+test systems::opinion_system::tests::a_surge_in_the_archive_still_suppresses_the_next_one ... ok
+test systems::opinion_system::tests::a_starving_region_gets_rumor_but_keeps_trust_at_neutral_on_day_one ... ok
+test systems::opinion_system::tests::a_neutral_world_writes_nothing ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 998 filtered out; finished in 0.00s
+
+EXIT=0

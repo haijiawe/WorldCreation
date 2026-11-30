@@ -1,0 +1,101 @@
+
+> studio@0.1.0 test E:\GitHub\我的项目\WorldCreation-main\apps\studio
+> vitest run "--maxWorkers=1"
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.0 [39m[90mE:/GitHub/我的项目/WorldCreation-main/apps/studio[39m
+
+ [32m✓[39m src/pages/world/worldIa.test.tsx [2m([22m[2m31 tests[22m[2m)[22m[33m 1487[2mms[22m[39m
+ [32m✓[39m src/pages/WorldPage.test.tsx [2m([22m[2m35 tests[22m[2m)[22m[33m 1563[2mms[22m[39m
+ [32m✓[39m src/content/ContentPacksPanel.test.tsx [2m([22m[2m15 tests[22m[2m)[22m[33m 1055[2mms[22m[39m
+ [32m✓[39m src/map/MapSection.test.tsx [2m([22m[2m36 tests[22m[2m)[22m[33m 686[2mms[22m[39m
+ [32m✓[39m src/App.test.tsx [2m([22m[2m24 tests[22m[2m)[22m[33m 628[2mms[22m[39m
+ [32m✓[39m src/approvals/ApprovalsZones.test.tsx [2m([22m[2m14 tests[22m[2m)[22m[33m 507[2mms[22m[39m
+ [32m✓[39m src/approvals/ApprovalsPanel.test.tsx [2m([22m[2m16 tests[22m[2m)[22m[33m 609[2mms[22m[39m
+ [32m✓[39m src/cards/CardBatchExport.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 415[2mms[22m[39m
+ [32m✓[39m src/cards/CardsPanel.test.tsx [2m([22m[2m16 tests[22m[2m)[22m[33m 522[2mms[22m[39m
+ [32m✓[39m src/diagnostics/DiagnosticsPanel.test.tsx [2m([22m[2m20 tests[22m[2m)[22m[33m 474[2mms[22m[39m
+ [32m✓[39m src/universe/UniversePage.test.tsx [2m([22m[2m21 tests[22m[2m)[22m[33m 477[2mms[22m[39m
+ [32m✓[39m src/state/StateViewPanel.test.tsx [2m([22m[2m24 tests[22m[2m)[22m[33m 460[2mms[22m[39m
+ [32m✓[39m src/narrative/NarrativePanel.test.tsx [2m([22m[2m18 tests[22m[2m)[22m[33m 383[2mms[22m[39m
+ [32m✓[39m src/agent/AgentDock.test.tsx [2m([22m[2m14 tests[22m[2m)[22m[32m 263[2mms[22m[39m
+ [32m✓[39m src/ai/AiPanel.test.tsx [2m([22m[2m16 tests[22m[2m)[22m[33m 326[2mms[22m[39m
+ [32m✓[39m src/transfer/WorldTransferPanel.test.tsx [2m([22m[2m20 tests[22m[2m)[22m[33m 327[2mms[22m[39m
+ [32m✓[39m src/map/LocationInterior.test.tsx [2m([22m[2m40 tests[22m[2m)[22m[33m 361[2mms[22m[39m
+ [32m✓[39m src/models/ModelDownloadPanel.test.tsx [2m([22m[2m11 tests[22m[2m)[22m[33m 361[2mms[22m[39m
+ [32m✓[39m src/views/layers.test.tsx [2m([22m[2m25 tests[22m[2m)[22m[33m 301[2mms[22m[39m
+ [32m✓[39m src/views/LayerViewPanel.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[32m 237[2mms[22m[39m
+ [32m✓[39m src/state/economy/EconomyPanel.test.tsx [2m([22m[2m23 tests[22m[2m)[22m[32m 231[2mms[22m[39m
+ [32m✓[39m src/media/MediaPanel.test.tsx [2m([22m[2m20 tests[22m[2m)[22m[32m 230[2mms[22m[39m
+ [32m✓[39m src/state/material/MaterialPanel.test.tsx [2m([22m[2m20 tests[22m[2m)[22m[32m 198[2mms[22m[39m
+ [32m✓[39m src/shell.a11y.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[32m 195[2mms[22m[39m
+ [32m✓[39m src/narrative/Chronicle.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[32m 163[2mms[22m[39m
+ [32m✓[39m src/cards/cardBatchRunner.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 191[2mms[22m[39m
+ [32m✓[39m src/growth/GrowthPanel.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[32m 159[2mms[22m[39m
+ [32m✓[39m src/advance/AdvanceControl.test.tsx [2m([22m[2m12 tests[22m[2m)[22m[32m 191[2mms[22m[39m
+ [32m✓[39m src/cards/CardEditForm.test.tsx [2m([22m[2m15 tests[22m[2m)[22m[32m 148[2mms[22m[39m
+ [32m✓[39m src/agent/AgentDockRail.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[32m 186[2mms[22m[39m
+ [32m✓[39m src/approvals/ApprovalsPage.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[32m 138[2mms[22m[39m
+ [32m✓[39m src/growth/GrowthSampleStream.test.tsx [2m([22m[2m9 tests[22m[2m)[22m[32m 126[2mms[22m[39m
+ [32m✓[39m src/cards/CardCreateForm.test.tsx [2m([22m[2m9 tests[22m[2m)[22m[32m 122[2mms[22m[39m
+ [32m✓[39m src/ai/AiPanelGauges.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[32m 99[2mms[22m[39m
+ [32m✓[39m src/universe/GalaxyView.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[32m 107[2mms[22m[39m
+ [32m✓[39m src/state/civilization/CivilizationPanel.test.tsx [2m([22m[2m22 tests[22m[2m)[22m[32m 111[2mms[22m[39m
+ [32m✓[39m src/map/WorldMap.test.tsx [2m([22m[2m29 tests[22m[2m)[22m[32m 107[2mms[22m[39m
+ [32m✓[39m src/cards/CardTransferForm.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[32m 88[2mms[22m[39m
+ [32m✓[39m src/theme/ui.test.tsx [2m([22m[2m30 tests[22m[2m)[22m[32m 108[2mms[22m[39m
+ [32m✓[39m src/map/EntityHistoryPanel.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[32m 85[2mms[22m[39m
+ [32m✓[39m src/cards/CardDetail.test.tsx [2m([22m[2m17 tests[22m[2m)[22m[32m 76[2mms[22m[39m
+ [32m✓[39m src/map/MapTimeline.test.tsx [2m([22m[2m9 tests[22m[2m)[22m[32m 87[2mms[22m[39m
+ [32m✓[39m src/transfer/transferPanelStates.test.tsx [2m([22m[2m11 tests[22m[2m)[22m[32m 98[2mms[22m[39m
+ [32m✓[39m src/state/geography/GeographyPanel.test.tsx [2m([22m[2m11 tests[22m[2m)[22m[32m 71[2mms[22m[39m
+ [32m✓[39m src/state/geography/EcologyPanel.test.tsx [2m([22m[2m11 tests[22m[2m)[22m[32m 66[2mms[22m[39m
+ [32m✓[39m src/map/RegionMap.test.tsx [2m([22m[2m14 tests[22m[2m)[22m[32m 57[2mms[22m[39m
+ [32m✓[39m src/pages/failureShell.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[32m 47[2mms[22m[39m
+ [32m✓[39m src/cards/CardDrawer.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m src/cards/CardList.test.tsx [2m([22m[2m11 tests[22m[2m)[22m[32m 42[2mms[22m[39m
+ [32m✓[39m src/pages/world/EventFeedPanel.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[32m 37[2mms[22m[39m
+ [32m✓[39m src/cards/CardDeleteControl.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[32m 33[2mms[22m[39m
+ [32m✓[39m src/state/client.test.ts [2m([22m[2m45 tests[22m[2m)[22m[32m 15[2mms[22m[39m
+ [32m✓[39m src/content/client.test.ts [2m([22m[2m21 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m src/universe/client.test.ts [2m([22m[2m20 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m src/projection/client.test.ts [2m([22m[2m37 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m src/cards/cardLimits.test.ts [2m([22m[2m19 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m src/universe/galaxy.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m src/diagnostics/client.test.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m src/cards/client.test.ts [2m([22m[2m24 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m src/map/mapDrill.test.ts [2m([22m[2m20 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m src/advance/client.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m src/theme/themeMode.test.ts [2m([22m[2m23 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m src/approvals/client.test.ts [2m([22m[2m13 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m src/growth/samples.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m src/narrative/client.test.ts [2m([22m[2m17 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m src/cards/errors.test.ts [2m([22m[2m20 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m src/diagnostics/summary.test.ts [2m([22m[2m20 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m src/map/mapReplay.test.ts [2m([22m[2m21 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m src/state/errors.test.ts [2m([22m[2m19 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m src/ai/status.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/growth/client.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/approvals/errors.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m src/diagnostics/errors.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m src/map/mapView.test.ts [2m([22m[2m19 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m src/appInfo.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m src/pages/world/eventPlace.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m src/narrative/errors.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m src/narrative/chronicle.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m src/ai/rejections.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m src/transfer/transferClassNames.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m src/advance/errors.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m src/universe/types.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m src/content/rulesets.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m src/projection/errors.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m84 passed[39m[22m[90m (84)[39m
+[2m      Tests [22m [1m[32m1278 passed[39m[22m[90m (1278)[39m
+[2m   Start at [22m 06:24:11
+[2m   Duration [22m 84.23s[2m (environment 60%, tests 20%, setup 13%, import 4%, transform 2%)[22m
+
+[2mEnvironment [22m [33mjsdom was created 84 times[39m[2m · 45.33s total, 60% of tracked time[22m
+[2m            [22m [2mcreate it once per worker with [22m[33mpool: 'vmThreads'[39m[2m (keeps per-file isolation) or [22m[33misolate: false[39m[2m (shares it across files)[22m
+[2m            [22m [2mlearn more: https://vitest.dev/guide/improving-performance#test-environments[22m
+

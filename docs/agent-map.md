@@ -3,7 +3,7 @@
 > 由 just repo-map 生成，just check-repo-map 校验。手改必红。
 > 用法：按 §1 找到你的任务类型 → 按 §2/§3 定位文件 → 按 §6 跑门禁。
 
-> 真源：ALL_META（49 个系统）、Stage（9 个阶段，5 个有系统）、根 Cargo.toml、justfile、AGENTS.md §3。
+> 真源：ALL_META（52 个系统）、Stage（9 个阶段，5 个有系统）、根 Cargo.toml、justfile、AGENTS.md §3。
 
 ## 1. 按任务路由
 
@@ -36,7 +36,7 @@
 | world-rng | 本项目的计数器型随机数生成器 | (无) |
 | world-math | 跨平台逐位一致数学的唯一合法归处 | (无) |
 | world-store | 快照容器、载荷编解码器，以及持久化的存档协议 | world-domain |
-| world-sim | WorldCreation 世界的确定性模拟内核 | world-domain, world-rng, world-math, world-store, world-hydro |
+| world-sim | WorldCreation 世界的确定性模拟内核 | world-domain, world-rng, world-math, world-store, world-hydro, fate-engine |
 | model-client | 通往语言模型的唯一一道门 | process-guard |
 | process-guard | 一棵活不过其创建者的子进程树 | (无) |
 | world-ai | 把模型的回复变成一份世界「可以接受也可以拒绝」的 proposal | world-domain, world-rng, world-math, model-client |
@@ -54,7 +54,7 @@
 | perf-baseline | the C1 performance recorder for the simulation slice | world-domain, world-gen, world-sim, world-store |
 | fault-harness | the crash-injection harness for the WorldCreation save path | world-domain, world-sim, world-store |
 
-## 3. 出货系统（49 个）
+## 3. 出货系统（52 个）
 
 | id | 系统 | 文件 | stage | cadence | 读 | 写 |
 |---|---|---|---|---|---|---|
@@ -64,14 +64,14 @@
 | 3 | movement_system | crates/world-sim/src/systems/movement_system.rs | DecideLocal | 每tick | physical,society,narrative | society,narrative |
 | 15 | cognition_system | crates/world-sim/src/systems/cognition_system.rs | DecideLocal | 每tick | physical,society,economy,narrative | society,narrative |
 | 44 | occupation_system | crates/world-sim/src/systems/occupation_system.rs | DecideLocal | 每24tick | physical,society,material,economy,narrative | society |
-| 46 | aging_system | crates/world-sim/src/systems/aging_system.rs | DecideLocal | 每24tick | society,economy | society,economy,polity |
+| 46 | aging_system | crates/world-sim/src/systems/aging_system.rs | DecideLocal | 每24tick | society,economy,narrative | society,economy,polity,narrative |
 | 2 | needs_system | crates/world-sim/src/systems/needs_system.rs | ResolveDomains | 每tick | society | society,narrative |
 | 4 | resource_system | crates/world-sim/src/systems/resource_system.rs | ResolveDomains | 每6tick | physical,society | physical,society |
 | 7 | agriculture_system | crates/world-sim/src/systems/agriculture_system.rs | ResolveDomains | 每12tick | physical,ecology,meta | economy |
 | 8 | production_system | crates/world-sim/src/systems/production_system.rs | ResolveDomains | 每12tick | economy,society,narrative | economy |
 | 9 | consumption_system | crates/world-sim/src/systems/consumption_system.rs | ResolveDomains | 每tick | economy,society,material | economy,society,polity,material |
 | 10 | market_system | crates/world-sim/src/systems/market_system.rs | ResolveDomains | 每tick | physical,economy,society | economy |
-| 11 | population_system | crates/world-sim/src/systems/population_system.rs | ResolveDomains | 每24tick | physical,economy,society | society,economy,narrative |
+| 11 | population_system | crates/world-sim/src/systems/population_system.rs | ResolveDomains | 每24tick | physical,economy,society,narrative | society,economy,narrative |
 | 12 | faction_system | crates/world-sim/src/systems/faction_system.rs | ResolveDomains | 每12tick | society | society |
 | 13 | technology_system | crates/world-sim/src/systems/technology_system.rs | ResolveDomains | 每24tick | physical,society,civilization | civilization |
 | 14 | civilization_stage_system | crates/world-sim/src/systems/civilization_stage_system.rs | ResolveDomains | 每24tick | society,civilization | civilization |
@@ -103,10 +103,13 @@
 | 48 | husbandry_system | crates/world-sim/src/systems/husbandry_system.rs | ResolveDomains | 每24tick | physical,society,material,economy,meta | material,economy,narrative |
 | 49 | logistics_system | crates/world-sim/src/systems/logistics_system.rs | ResolveDomains | 每24tick | physical,society,material,economy,meta | material,economy,narrative |
 | 50 | relief_system | crates/world-sim/src/systems/relief_system.rs | ResolveDomains | 每24tick | society,economy,polity | economy,polity |
-| 52 | seir_system | crates/world-sim/src/systems/seir_system.rs | ResolveDomains | 每tick | meta,society | narrative |
+| 52 | seir_system | crates/world-sim/src/systems/seir_system.rs | ResolveDomains | 每tick | meta,society,physical | narrative,society |
+| 53 | family_system | crates/world-sim/src/systems/family_system.rs | ResolveDomains | 每24tick | society | society |
 | 1 | calendar_system | crates/world-sim/src/systems/calendar_system.rs | CommitFacts | 每tick | meta,physical,society | narrative |
 | 6 | narrative_system | crates/world-sim/src/systems/narrative_system.rs | CommitFacts | 每tick | physical,society,narrative | narrative |
 | 16 | chronicle_system | crates/world-sim/src/systems/chronicle_system.rs | CommitFacts | 每tick | society,narrative | narrative |
+| 54 | polity_system | crates/world-sim/src/systems/polity_system.rs | CommitFacts | 每24tick | polity,society,economy,narrative | polity,narrative |
+| 55 | opinion_system | crates/world-sim/src/systems/opinion_system.rs | CommitFacts | 每24tick | society,polity,narrative | society,narrative |
 
 ## 4. 阶段与系统分布（9 个阶段 / 5 个有系统）
 
@@ -117,8 +120,8 @@
 | Sense | 1 | 是（id 5） |
 | DecideLocal | 4 | 是（id 3,15,44,46） |
 | ApplyAcceptedProposals | 0 | — |
-| ResolveDomains | 39 | 是（id 2,4,7,8,9,10,11,12,13,14,17,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,43,45,47,48,49,50,52） |
-| CommitFacts | 3 | 是（id 1,6,16） |
+| ResolveDomains | 40 | 是（id 2,4,7,8,9,10,11,12,13,14,17,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,43,45,47,48,49,50,52,53） |
+| CommitFacts | 5 | 是（id 1,6,16,54,55） |
 | BuildProjections | 0 | — |
 | SnapshotBoundary | 0 | — |
 

@@ -1,0 +1,1 @@
+../../packages/contracts/src/generated/bindings.ts(1513,15): error TS2304: Cannot find name 'CityRow'.

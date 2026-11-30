@@ -1,23 +1,24 @@
-//! Population: births, their grain, and the conservation identity that ties them together.
+//! 人口：出生、出生对应的粮食，以及把两者绑定在一起的守恒恒等式。
 //!
-//! The slice adds exactly one way for the population to change without starvation, so the
-//! invariant worth checking every tick is an accounting one:
+//! 本切片只增加了一种不靠饥饿改变人口的方式，因此
+//! 每个 tick 都值得检查的不变量，是一条记账不变量：
 //!
 //! ```text
 //! initial_alive + births - deaths == population_total(state)
 //! ```
 //!
 //! Deaths are counted from the record (`Being::alive == false`), not from the difference, so the
-//! identity is falsifiable: a birth that never landed, a death that was not recorded, or an id
-//! issued twice all break it. Births are counted from the record set, which only ever grows
+//! 恒等式是可证伪的：一次从未真正落地的出生、一次未被记录的死亡，或一个
+//! 被发放两次的 id，都会打破它。出生数从记录集合中数出，而该集合只增
 //! ([`world_sim::state::Society::beings`] keeps the dead), so "records now minus records at the
-//! start" is exactly the number of ids issued in between.
+//! 与 `start` 之差正好就是其间发放的 id 数量。
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use world_domain::{BasisPoints, EntityId, EntityKind, Grams, Stage, SystemId, Tick};
 use world_sim::System;
 use world_sim::applier::{ApplyContext, apply};
+use world_sim::birth;
 use world_sim::change::{ChangeSet, Mutation};
 use world_sim::error::ApplyError;
 use world_sim::projection::state_hash;
@@ -31,21 +32,21 @@ use world_sim::systems::population_system::{
     GRAIN_CAPACITY_PER_RESIDENT, GRAIN_PER_NEW_BEING, MAX_BIRTHS_PER_LOCATION_PER_RUN,
 };
 
-/// The fourteen systems the population slice was written against, without JOB-0009's additions.
+/// 人口切片编写时对标的十四个系统，不含 JOB-0009 的增补。
 ///
 /// The two tests below (`the_conservation_identity_holds_on_every_tick`,
 /// `the_beings_map_only_ever_grows`) prove the **death path** of JOB-0008: a crowd on barren
-/// ground starves because nobody decides to leave. JOB-0009's `CognitionSystem` legitimately
-/// changes that world - a hungry being with no local food now decides `Move`, `MovementSystem`
+/// 荒地会因无人决定离开而挨饿。JOB-0009 的 `CognitionSystem` 会合法地
+/// 改变那个世界——本地没有食物的饥饿 being 现在会决定 `Move`，`MovementSystem`
 /// walks it to the granary, and it eats instead of dying (measured on the same fixture:
 /// `records=404 alive=404 dead=0 at_farm=404 at_badlands=0`). The starvation invariant still
-/// holds, but it is no longer observable through the shipped registry, so these two tests pin
+/// 仍然成立，但已无法通过出货注册表观察到，因此这两个测试钉住的是
 /// the population slice **in isolation** and the shipped-registry behaviour (the migration) is
 /// pinned by `tests/cognition.rs::a_hungry_crowd_migrates_instead_of_starving`.
 ///
-/// This is deliberately the full JOB-0008 set rather than a hand-picked subset: the point is
+/// 这里刻意用完整的 JOB-0008 集合，而不是亲手挑选的子集：要点是
 /// that the *slice* still starves, including the needs system that does the killing and the
-/// economy that feeds the farm.
+/// 供养农场的经济。
 fn population_slice_registry() -> world_sim::SystemRegistry {
     use world_sim::systems::{
         AgricultureSystem, CalendarSystem, CivilizationStageSystem, ConsumptionSystem,
@@ -63,7 +64,7 @@ fn population_slice_registry() -> world_sim::SystemRegistry {
         Box::new(ProductionSystem::new()),
         Box::new(ConsumptionSystem::new()),
         Box::new(MarketSystem::new()),
-        Box::new(PopulationSystem::new()),
+        Box::new(PopulationSystem::with_birth_rate_per_mille(1_000_000)),
         Box::new(FactionSystem::new()),
         Box::new(TechnologySystem::new()),
         Box::new(CivilizationStageSystem::new()),
@@ -87,11 +88,19 @@ fn badlands() -> EntityId {
     entity(EntityKind::Location, 2)
 }
 
-/// A two-location world: a farm that can feed people, and a barren site that cannot.
+/// 一个双地点世界：一处能养活人的农场，和一处养不活人的荒地。
+///
+/// `food_capacity` 仍按**旧口径**（R9 的「两天产量、每人 8 公斤常备」）给出，这里就地折成
+/// R10 的年产量口径。本文件的场景全部按「`2_600` 的地能坐 325 人」「`40` 的地能坐 5 人」
+/// 写的，所以换算必须保**座位数**不变：`新 = 旧 / 8 × 73`。换算之后座位数与重标前逐点相同，
+/// 断言一条都不用改写。
 fn world(food_capacity: i64, grain: i64) -> WorldState {
+    let annual_capacity =
+        food_capacity.saturating_mul(GRAIN_CAPACITY_PER_RESIDENT.get().max(1)) / 8;
     let mut state = WorldState::default();
     state.meta.world_seed = 1;
     state.physical = Physical {
+        celestial: Default::default(),
         primary_planet: None,
         regions: BTreeMap::from([(
             region(),
@@ -112,7 +121,7 @@ fn world(food_capacity: i64, grain: i64) -> WorldState {
                     region: region(),
                     name: "farm".to_owned(),
                     food_stock: Grams::new(grain),
-                    food_capacity: Grams::new(food_capacity),
+                    food_capacity: Grams::new(annual_capacity),
                     regen_per_tick: Grams::new(1),
                 },
             ),
@@ -128,9 +137,10 @@ fn world(food_capacity: i64, grain: i64) -> WorldState {
                 },
             ),
         ]),
+        cities: std::collections::BTreeMap::new(),
     };
-    // The population system is paid out of the economy's grain ledger at the location, not out
-    // of the physical layer: the granary is `Economy::markets[farm].goods[GRAIN].stock`.
+    // 人口系统是按该地点的经济粮食账本支付的，而不是按
+    // 物理层支付：粮仓是 `Economy::markets[farm].goods[GRAIN].stock`。
     let mut market = world_sim::state::Market::new(farm());
     market.goods.insert(
         GoodId::GRAIN,
@@ -143,7 +153,7 @@ fn world(food_capacity: i64, grain: i64) -> WorldState {
     state
 }
 
-/// Adds `count` living beings to `location`, starting at being counter 1.
+/// 向 `location` 加入 `count` 个活体 being，being 计数器从 1 开始。
 fn with_beings(mut state: WorldState, count: u32, location: EntityId) -> WorldState {
     for counter in 1..=u128::from(count) {
         let id = entity(EntityKind::Being, counter);
@@ -158,8 +168,21 @@ fn with_beings(mut state: WorldState, count: u32, location: EntityId) -> WorldSt
                 alive: true,
             },
         );
+        record_founder_birth(&mut state, id, counter);
     }
     state
+}
+
+/// R19：给测试居民补一条出生台账。性别按计数交替，保证有男有女。
+fn record_founder_birth(state: &mut WorldState, id: EntityId, counter: u128) {
+    let mut record = birth::founder_record(state, id, 24 * world_sim::aging::DAYS_PER_YEAR)
+        .expect("founder chart");
+    record.sex = if counter.is_multiple_of(2) {
+        birth::Sex::Female
+    } else {
+        birth::Sex::Male
+    };
+    state.society.births.insert(id, record);
 }
 
 fn context(state: &WorldState) -> ApplyContext {
@@ -168,7 +191,9 @@ fn context(state: &WorldState) -> ApplyContext {
 
 fn run_population(state: &WorldState) -> ChangeSet {
     let mut changes = ChangeSet::new();
-    PopulationSystem::new()
+    // 出生账目测试用“每天必生一个”的率，避免把概率抽签混进账目断言；
+    // 现实率由 `PopulationSystem::new` 与 demography_calibration 单独钉。
+    PopulationSystem::with_birth_rate_per_mille(1_000_000)
         .run(
             &world_sim::SystemContext {
                 state,
@@ -186,7 +211,7 @@ fn run_population(state: &WorldState) -> ChangeSet {
     changes
 }
 
-/// The grain ledger of `location`, as the economy holds it.
+/// `location` 的粮食账本，按经济模块所持有的样子。
 fn grain(state: &WorldState, location: EntityId) -> (i64, i64, i64) {
     let ledger = state
         .economy
@@ -227,10 +252,10 @@ fn stock_writes(changes: &ChangeSet) -> Vec<(EntityId, i64)> {
         .collect()
 }
 
-// -------------------------------------------------------------- id allocation
+// -------------------------------------------------------------- id 分配
 
-/// The id the next birth must carry. Re-implemented here through the public helper so the test
-/// does not depend on the applier's internals; the assertion below pins it to the contract.
+/// 下一次出生必须携带的 id。这里通过公开辅助函数重新实现，好让测试
+/// 不依赖 applier 的内部实现；下面的断言把它钉在契约上。
 fn next_id(state: &WorldState, offset: u64) -> EntityId {
     being_id_after(state, offset)
 }
@@ -246,7 +271,7 @@ fn a_birth_must_use_the_next_issued_id() {
     assert_eq!(next.counter(), 4);
     assert_eq!(next, next_id(&state, 0));
 
-    // Skipping ahead is refused, even though the id is free.
+    // 跳过前面的号会被拒绝，即使那个 id 是空闲的。
     let error = {
         let mut changes = ChangeSet::new();
         changes.push(Mutation::AddBeing {
@@ -274,7 +299,7 @@ fn a_birth_must_use_the_next_issued_id() {
         "{error:?}"
     );
 
-    // Reusing an id that is already taken is refused too: the expected value is what decides.
+    // 重用已被占用的 id 同样被拒绝：起决定作用的是期望值。
     let error = {
         let mut changes = ChangeSet::new();
         changes.push(Mutation::AddBeing {
@@ -305,7 +330,7 @@ fn a_birth_must_use_the_next_issued_id() {
         "a refused birth must not add a record"
     );
 
-    // The issued id lands, and the counter moves with it.
+    // 发放的 id 落地，计数器随之移动。
     {
         let mut changes = ChangeSet::new();
         changes.push(Mutation::AddBeing {
@@ -462,7 +487,7 @@ fn a_newborn_needs_a_name_and_a_state_inside_the_scale() {
 
 #[test]
 fn a_birth_is_paid_for_at_the_location_it_happens_in() {
-    // The farm starts with three hundred grams and room for more people.
+    // 农场初始有三百克粮食，并且还有容纳更多人的空间。
     let state = with_beings(world(2_600, 300), 4, farm());
     let changes = run_population(&state);
     let births = births_in(&changes);
@@ -512,7 +537,7 @@ fn a_birth_and_its_grain_land_together_or_not_at_all() {
         "the birth cost is recorded as consumption, not as unexplained loss"
     );
 
-    // Now break the birth half: the grain half must not land, because validation is total.
+    // 现在破坏出生那一半：粮食那一半必须不落地，因为校验是全量的。
     let mut broken = ChangeSet::new();
     for mutation in changes.iter() {
         match mutation {
@@ -545,31 +570,32 @@ fn a_birth_and_its_grain_land_together_or_not_at_all() {
 
 #[test]
 fn no_grain_means_no_birth() {
-    // Sixty-three grams is one short of a birth; nothing at all is written.
+    // 七十二公斤差一公斤才够一个人（垫底粮 73 公斤）；什么都不写。
     let state = with_beings(world(2_600, 0), 4, farm());
     assert!(run_population(&state).is_empty());
 
-    let state = with_beings(world(2_600, 63), 4, farm());
+    let state = with_beings(world(2_600, 72), 4, farm());
     assert!(run_population(&state).is_empty());
 }
 
 #[test]
 fn the_carrying_capacity_and_the_rate_limit_both_bind() {
-    // Capacity 80 grams / 16 grams per resident = five seats. Three residents leave two seats.
-    let state = with_beings(world(80, 10_000), 3, farm());
+    // 容量 40 公斤（旧口径）= 五个座位；已经住了三个，还剩两个座位，
+    // 但每日上限是 1，所以这一天只生一个（R10：5 × 73 公斤年产量）。
+    let state = with_beings(world(40, 10_000), 3, farm());
     assert_eq!(
         births_in(&run_population(&state)).len(),
-        2,
-        "the seats, not the grain, are the limit here"
+        1,
+        "one seat is used today; the daily cap is one"
     );
 
-    // A full farm births nobody however rich it is.
-    let state = with_beings(world(80, 10_000), 5, farm());
+    // 满员的农场无论多富都不会有人出生。
+    let state = with_beings(world(40, 10_000), 5, farm());
     assert!(run_population(&state).is_empty());
 
-    // And a rich farm with a breeding pair still respects the per-run rate limit. One resident
+    // 而一个有繁殖对、很富的农场仍遵守每次运行的速率上限。一个居民
     // could not have children at all (JOB-0023: a location grows only from the people on it),
-    // so the rate limit is measured with two.
+    // 以便用两个来测量速率上限。
     let state = with_beings(world(16_000, 100_000), 2, farm());
     assert_eq!(
         births_in(&run_population(&state)).len(),
@@ -614,8 +640,8 @@ fn the_newborn_starts_healthy_and_the_mother_location_is_unchanged_in_count() {
 
 #[test]
 fn the_society_systems_never_kill_anyone() {
-    // The only writer of `Being::alive` may be `NeedsSystem`. These four systems must not even
-    // contain such a mutation, so a world that runs only them can only lose nobody.
+    // `Being::alive` 的唯一写者只能是 `NeedsSystem`。这四个系统甚至不得
+    // 包含这样的改动，因此只运行它们的世界上不可能有人消失。
     let state = with_beings(world(2_600, 1_000), 120, farm());
     for changes in [
         run_population(&state),
@@ -687,7 +713,7 @@ fn the_society_systems_never_kill_anyone() {
     }
 }
 
-// ------------------------------------------------------- conservation identity
+// ------------------------------------------------------- 守恒恒等式
 
 /// Counts the death records: beings that stay in the map with `alive == false`.
 fn deaths(state: &WorldState) -> u64 {
@@ -702,9 +728,9 @@ fn deaths(state: &WorldState) -> u64 {
 
 #[test]
 fn the_conservation_identity_holds_on_every_tick() {
-    // A thousand ids are not needed here: the point is that births and deaths both happen. One
-    // farm with a granary, and three hundred people on barren ground who will starve. The ids
-    // are dense from one, because that is what a materialised world looks like.
+    // 这里不需要一千个 id：要点是出生与死亡都确实发生。一个
+    // 带粮仓的农场，加上三百个在荒地上终将饿死的人。这些 id
+    // 从 1 起密集排列，因为实体化出来的世界就是这个样子。
     let mut state = world(2_600, 4_000);
     for counter in 1..=400u128 {
         let id = entity(EntityKind::Being, counter);
@@ -724,6 +750,7 @@ fn the_conservation_identity_holds_on_every_tick() {
                 alive: true,
             },
         );
+        record_founder_birth(&mut state, id, counter);
     }
     let registry = population_slice_registry();
     let initial_alive = u64::from(population_total(&state));
@@ -775,6 +802,33 @@ fn the_conservation_identity_holds_on_every_tick() {
 
     let births = state.society.beings.len() as u64 - initial_records;
     assert!(births > 0, "the farm must have had children");
+    assert_eq!(
+        state.society.births.len(),
+        state.society.beings.len(),
+        "every being in the run must carry a birth record"
+    );
+    for id in state.society.beings.keys() {
+        let record = state
+            .society
+            .births
+            .get(id)
+            .unwrap_or_else(|| panic!("being {} has no birth record", id.counter()));
+        if id.counter() > u128::from(initial_records) {
+            let father = record.father.expect("a newborn has a father");
+            let mother = record.mother.expect("a newborn has a mother");
+            assert!(
+                state.society.beings.contains_key(&father),
+                "the newborn's father must already exist"
+            );
+            assert!(
+                state.society.beings.contains_key(&mother),
+                "the newborn's mother must already exist"
+            );
+            assert!(record.birth_day >= 0, "a newborn is born inside the run");
+        } else {
+            assert!(record.father.is_none() && record.mother.is_none());
+        }
+    }
     assert!(deaths(&state) > 0, "the badlands must have starved people");
     assert!(
         population_total(&state) < 400,
@@ -794,9 +848,9 @@ fn the_conservation_identity_holds_on_every_tick() {
 #[test]
 fn the_beings_map_only_ever_grows() {
     // Death is `alive = false`, never a `BTreeMap::remove`. Both directions of the slice depend on
-    // that: the next being id is derived from the map's last key, so a deleted record would hand
-    // its id out a second time and fork replay, and the census counts records, so a removal would
-    // silently rewrite history. A run that both starves and births must leave every record intact.
+    // 这一点：下一个 being id 由映射的最后一个键推导，因此一条被删除的记录会
+    // 把它的 id 再发一次并分叉重放，而人口普查统计的是记录，因此删除会
+    // 悄悄改写历史。一次既饿死又生育的运行，必须让每条记录完好无损。
     let mut state = world(2_600, 4_000);
     for counter in 1..=400u128 {
         let id = entity(EntityKind::Being, counter);
@@ -816,6 +870,7 @@ fn the_beings_map_only_ever_grows() {
                 alive: true,
             },
         );
+        record_founder_birth(&mut state, id, counter);
     }
     let registry = population_slice_registry();
     let mut seen: BTreeSet<EntityId> = state.society.beings.keys().copied().collect();
@@ -847,9 +902,15 @@ fn the_beings_map_only_ever_grows() {
     );
 }
 
-/// The carrying capacity the population system derives from a location's food capacity.
+/// 人口系统由某地点的食物容量推导出的承载量。
+///
+/// `food_capacity` 按旧口径（两天产量、每人 8 公斤）给出，所以旧座位数就是 `/ 8`。
+///
+/// R10 把 `food_capacity` 改成一年产量、把每人常备量改成 `73`，但 `world()` 会先把旧口径
+/// 换算成新口径，两边一乘一除抵消，座位数与重标前**逐点相同**：同一条断言的期望值因此
+/// 既对旧世界成立，也对新世界成立。
 fn food_seats(food_capacity: i64) -> i64 {
-    food_capacity / GRAIN_CAPACITY_PER_RESIDENT.get()
+    food_capacity / 8
 }
 
 #[test]
@@ -869,10 +930,11 @@ fn a_population_is_deterministic_across_two_runs() {
                     alive: true,
                 },
             );
+            record_founder_birth(&mut state, id, counter);
         }
         state
     };
-    let registry = world_sim::default_registry().expect("the shipped registry");
+    let registry = population_slice_registry();
     let mut left = build();
     let mut right = build();
     for _ in 0..48 {
@@ -889,8 +951,8 @@ fn a_population_is_deterministic_across_two_runs() {
 
 #[test]
 fn the_formation_population_is_reachable_from_births_alone() {
-    // A world below the faction threshold grows past it: the first faction that appears must be
-    // founded at a tick where the census is at least the formation population.
+    // 低于派系阈值的世界会长过阈值：出现的第一个派系必须
+    // 在人口普查至少达到成派人口的 tick 上被创建。
     let mut state = world(16_000, 100_000);
     for counter in 1..=10u128 {
         let id = entity(EntityKind::Being, counter);
@@ -905,10 +967,13 @@ fn the_formation_population_is_reachable_from_births_alone() {
                 alive: true,
             },
         );
+        record_founder_birth(&mut state, id, counter);
     }
-    let registry = world_sim::default_registry().expect("the shipped registry");
+    let registry = population_slice_registry();
     let mut founded_at = None;
-    for tick in 0..600u64 {
+    // 每天最多一个出生：十人村要到 100 人需要约 90 天（2,160 tick），
+    // 留到 2,640 tick 是为了给前几次抽签与派系门槛留余量。
+    for tick in 0..2_640u64 {
         world_sim::advance_once(&mut state, &registry).expect("a tick");
         if !state.society.factions.is_empty() {
             founded_at = Some((tick + 1, population_total(&state)));
@@ -925,6 +990,6 @@ fn the_formation_population_is_reachable_from_births_alone() {
 #[test]
 fn the_documented_constants_are_what_the_module_docs_say() {
     assert_eq!(GRAIN_PER_NEW_BEING.get(), 73);
-    assert_eq!(GRAIN_CAPACITY_PER_RESIDENT.get(), 8);
-    assert_eq!(MAX_BIRTHS_PER_LOCATION_PER_RUN, 4);
+    assert_eq!(GRAIN_CAPACITY_PER_RESIDENT.get(), 73);
+    assert_eq!(MAX_BIRTHS_PER_LOCATION_PER_RUN, 1);
 }

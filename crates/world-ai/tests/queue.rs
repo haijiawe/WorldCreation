@@ -1,9 +1,9 @@
-//! Tests for [`world_ai::queue`]: which requests are admitted, which are dropped,
-//! and what the counters say afterwards.
+//! [`world_ai::queue`] 的测试：哪些请求被准入、哪些被丢弃，
+//! 以及之后计数器怎么说。
 //!
-//! Covers contract §4.5 requirement 8 (five independent drop reasons, in-flight
-//! accounting, `last_latency_ms` sourced from the backend) and the settings
-//! defaults that the rest of the system reads.
+//! 覆盖契约 §4.5 第 8 条（五个彼此独立的丢弃原因、在飞行中的
+//! 计量、`last_latency_ms` 来源于后端），以及系统其余部分所读的
+//! 设置默认值。
 
 mod common;
 
@@ -14,7 +14,7 @@ use world_ai::queue::{
 use world_ai::status::AiMode;
 use world_domain::Tick;
 
-/// An enabled queue with default limits.
+/// 一个使用默认限制的已启用队列。
 fn enabled_queue() -> AiQueue {
     AiQueue::new(AiQueueSettings {
         enabled: true,
@@ -22,7 +22,7 @@ fn enabled_queue() -> AiQueue {
     })
 }
 
-/// A context about a different being, so plans do not collide on their key.
+/// 一个关于另一个 being 的上下文，使计划不会在键上相撞。
 fn context_for(counter: u128) -> world_ai::context::ContextView {
     let mut view = context();
     view.subject.being_id = being(counter);
@@ -77,7 +77,7 @@ fn duplicate_in_flight_is_dropped() {
 fn duplicate_queued_but_not_yet_started_is_also_dropped() {
     let mut queue = enabled_queue();
     assert_eq!(queue.plan_tick(&context(), "being_action", 1).len(), 1);
-    // Same tick, same subject, nothing started yet: still a duplicate.
+    // 同一个 tick、同一个对象、什么都还没启动：仍然算重复。
     assert!(queue.plan_tick(&context(), "being_action", 1).is_empty());
     assert_eq!(
         drop_reasons(&queue),
@@ -288,7 +288,7 @@ fn counters_increment_once_per_event() {
     queue.record_expired();
     assert_eq!(queue.counters().expired, 1);
 
-    // A drop increments only `dropped`.
+    // 一次丢弃只增加 `dropped`。
     let mut disabled = AiQueue::new(AiQueueSettings::default());
     let _ = disabled.plan_tick(&context(), "being_action", 1);
     assert_eq!(disabled.counters().dropped, 1);
@@ -337,7 +337,7 @@ fn failed_requests_clear_the_gauge_and_set_the_error() {
     assert_eq!(queue.last_error(), Some("MODEL_TIMEOUT"));
     assert_eq!(queue.consecutive_failures(), 1);
 
-    // A finished round trip is evidence the sidecar talks again.
+    // 一次完成的往返正是 sidecar 又在说话的证据。
     let mut next = context_for(2);
     next.tick = Tick::new(9);
     let planned = queue.plan_tick(&next, "being_action", 1);
@@ -450,7 +450,7 @@ fn snapshot_reports_the_queue_state() {
     assert_eq!(snapshot.dropped, 0);
 }
 
-/// The drop reasons recorded so far, in order.
+/// 至今记录的丢弃原因，按顺序。
 fn drop_reasons(queue: &AiQueue) -> Vec<QueueDropReason> {
     queue
         .events()

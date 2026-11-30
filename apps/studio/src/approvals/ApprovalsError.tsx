@@ -1,14 +1,14 @@
 /**
- * The approval queue's error card (JOB-0061).
+ * 审批队列的错误卡片（JOB-0061）。
  *
- * Same visual language as the shared `FailureCard` (`state-card`, `error-line`,
- * `error-line__code`), plus the two things this panel needs and the shared card has no room for:
- * the raw `details.reason` word, and a sentence that says out loud this is *not* an empty queue.
+ * 与共享的 `FailureCard` 使用同一套视觉语言（`state-card`、`error-line`、
+ * `error-line__code`），再加上这个面板需要、而共享卡片容不下的两样东西：
+ * 原始的 `details.reason` 词，以及一句明说这 *并非* 空队列的话。
  *
- * That second sentence is the reason the card exists at all. `approval_list` failing means the
- * host never said what is in the queue — so the queue may well hold a request that is waiting for
+ * 第二句话正是这张卡片存在的根本原因。`approval_list` 失败意味着
+ * 宿主从未说过队列里有什么——所以队列很可能持有一个正等着
  * a human. Rendering that failure as "0 条待裁决" would let an operator conclude the agent is
- * idle while it is in fact blocked. The `-not-empty` line is pinned by a test
+ * 处于空闲，而事实上却被卡住。`-not-empty` 那一行由测试钉住
  * (`renders an unavailable store as a failure that says the queue could not be read`).
  */
 import type { ApprovalFailure } from './errors';

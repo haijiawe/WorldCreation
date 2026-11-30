@@ -1,21 +1,21 @@
 //! Integration tests for the §4.3 star-map read channel (`app_api::universe`).
 //!
-//! These tests go through the public entry point only, and they compare its answer
-//! against a universe regenerated from `world-gen` — the same crate the reader
-//! composes. That is deliberate: a test that mirrored the mapping code would keep
-//! passing if the mapping drifted from the generator, which is exactly the bug worth
+//! 这些测试只走公开入口，并把它的答案
+//! 与从 `world-gen` 重新生成的 universe 对比——也就是 reader
+//! 组合所用的同一个 crate。这是有意为之：一个照搬映射代码的测试，会在
+//! 映射偏离生成器时仍然通过，而那正是最值得抓的 bug
 //! catching (a renamed `lod`, a rounded temperature, a `detail` that leaked).
 //!
-//! The default shape is 8 systems × 4 planets, so "the whole universe" fits in one
-//! page at the §4.3 maximum `limit` of 64. The paging tests walk it with `limit: 3`
-//! instead, so the cursor is exercised rather than skipped.
+//! 默认形状是 8 个星系 × 4 颗行星，所以“整个 universe”能装进
+//! §4.3 规定的最大 `limit` 64 的一页里。分页测试改用 `limit: 3` 走它，
+//! 好让游标被真正跑到，而不是被跳过。
 
 use app_api::universe::{DEFAULT_LIMIT, MAX_LIMIT, UniverseMapPage, UniverseMapRequest};
 use app_api::{ErrorCode, universe_map, universe_map_with_correlation_id};
 use serde_json::Value;
 use world_gen::{PlanetLod, Universe, UniverseSeed};
 
-/// One request with the flat defaults filled in.
+/// 一个把各平铺默认值填好的请求。
 fn request(seed: &str, cursor: Option<&str>, limit: Option<u32>) -> UniverseMapRequest {
     UniverseMapRequest {
         universe_seed: seed.to_string(),
@@ -28,7 +28,7 @@ fn page(seed: &str, cursor: Option<&str>, limit: Option<u32>) -> UniverseMapPage
     universe_map(&request(seed, cursor, limit)).expect("the request should be accepted")
 }
 
-/// The universe the reader is expected to have described.
+/// reader 被期望已经描述过的那个 universe。
 fn generated(seed: u64) -> Universe {
     Universe::generate_defaults(UniverseSeed::new(seed).expect("seed")).expect("universe")
 }
@@ -45,7 +45,7 @@ fn system_indexes(page: &UniverseMapPage) -> Vec<u32> {
 }
 
 // ---------------------------------------------------------------------------
-// Shape of a page
+// 一页的形态
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -93,8 +93,8 @@ fn default_limit_is_sixteen_systems() {
     assert_eq!(DEFAULT_LIMIT, 16);
     assert_eq!(MAX_LIMIT, 64);
 
-    // The default universe is smaller than the default page, so asking for nothing
-    // and asking for the maximum must agree.
+    // 默认 universe 比默认页小，所以什么都不问
+    // 和问最大值必须一致。
     let implicit = page("3", None, None);
     let explicit = page("3", None, Some(DEFAULT_LIMIT));
     let largest = page("3", None, Some(MAX_LIMIT));
@@ -105,7 +105,7 @@ fn default_limit_is_sixteen_systems() {
 }
 
 // ---------------------------------------------------------------------------
-// Paging: neither duplicate nor skip
+// 分页：既不重复也不跳过
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -148,8 +148,8 @@ fn last_page_has_no_cursor_even_when_it_is_exactly_full() {
     let systems = universe.system_count() as u32;
     assert!(systems >= 2, "the default shape has several systems");
 
-    // A page that ends exactly on the last system must not hand out a cursor: the
-    // client would fetch an empty page and have to throw it away.
+    // 恰好结束在最后一个星系的页不得给出游标：
+    // 否则客户端会去取一页空的，还得把它扔掉。
     let exact = page("5", None, Some(systems));
     assert_eq!(exact.systems.len() as u32, systems);
     assert_eq!(exact.next_cursor, None);
@@ -176,7 +176,7 @@ fn cursor_from_the_previous_page_resumes_exactly_after_it() {
 }
 
 // ---------------------------------------------------------------------------
-// Determinism and identity
+// 确定性与身份
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -185,7 +185,7 @@ fn same_seed_produces_identical_pages() {
     let right = encoded(&page("7", None, None));
     assert_eq!(left, right, "regenerating the same seed is deterministic");
 
-    // …and the second call through the correlation-carrying entry point agrees too.
+    // ……而通过携带关联信息的入口的第二次调用也一致。
     let correlated =
         universe_map_with_correlation_id(&request("7", None, None), "test-7").expect("page");
     assert_eq!(left, encoded(&correlated));
@@ -218,7 +218,7 @@ fn universe_seed_is_echoed_as_a_decimal_string() {
     let small = page("42", None, None);
     assert_eq!(small.universe_seed, "42");
 
-    // Every u64 on the wire is text, including the per-system world seed.
+    // 线上每个 u64 都是文本，包括每个星系的世界种子。
     for system in &largest.systems {
         assert!(
             system.world_seed.chars().all(|c| c.is_ascii_digit()),
@@ -230,7 +230,7 @@ fn universe_seed_is_echoed_as_a_decimal_string() {
 }
 
 // ---------------------------------------------------------------------------
-// Rows mirror the generator, and carry no world content
+// 各行与生成器一致，且不携带世界内容
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -277,8 +277,8 @@ fn mean_temperature_is_the_fixed_point_raw_value_not_a_float() {
     let page = page("12", None, Some(MAX_LIMIT));
     let json: Value = serde_json::from_slice(&encoded(&page)).expect("page is JSON");
 
-    // One planet whose stored value has a fractional degree: only a raw Q20 copy can
-    // reproduce it, a "degrees Celsius" number or a rounded integer cannot.
+    // 一颗存储值带小数度的行星：只有原始的 Q20 副本才能
+    // 复现它，“摄氏度”数值或取整的整数都不行。
     const UNITS_PER_UNIT: i64 = 1_048_576;
     let mut fractional: Option<(usize, usize, i64)> = None;
     for (system_position, record_system) in universe.systems.iter().enumerate() {
@@ -299,14 +299,14 @@ fn mean_temperature_is_the_fixed_point_raw_value_not_a_float() {
     let row = &page.systems[system_position].planets[planet_position];
     assert_eq!(row.mean_temperature_milli_c, raw, "bit for bit");
 
-    // A whole-degree conversion would have thrown the fraction away.
+    // 整度换算会把小数部分丢掉。
     assert_ne!(
         row.mean_temperature_milli_c,
         raw.div_euclid(UNITS_PER_UNIT) * UNITS_PER_UNIT,
         "the row must not be rounded to whole degrees"
     );
 
-    // …and the wire value is that same integer, not a re-scaled number or a string.
+    // ……而线上的值就是那个整数，不是重新缩放过的数，也不是字符串。
     let wire =
         json["systems"][system_position]["planets"][planet_position]["mean_temperature_milli_c"]
             .as_i64()
@@ -320,7 +320,7 @@ fn planet_rows_carry_no_world_content() {
     let json: Value = serde_json::from_slice(&encoded(&page)).expect("page is JSON");
     let text = String::from_utf8(encoded(&page)).expect("page is UTF-8 JSON");
 
-    // The field set is the contract's, exactly: no `detail`, no extra layer.
+    // 字段集与契约完全一致：没有 `detail`，没有多余层。
     let expected = [
         "has_life",
         "kind",
@@ -349,7 +349,7 @@ fn planet_rows_carry_no_world_content() {
     }
     assert!(seen_planets > 0);
 
-    // No world-layer payload anywhere in the encoded page.
+    // 编码后的页里任何地方都没有世界层 payload。
     for forbidden in [
         "detail",
         "meta_physics",
@@ -367,7 +367,7 @@ fn planet_rows_carry_no_world_content() {
 
 #[test]
 fn page_encoding_stays_under_the_payload_budget() {
-    // §4.3: a page at the maximum limit must encode to strictly less than 256 KiB.
+    // §4.3：最大 limit 的一页编码后必须严格小于 256 KiB。
     const BUDGET: usize = 256 * 1024;
 
     for seed in ["1", "18446744073709551615"] {
@@ -377,7 +377,7 @@ fn page_encoding_stays_under_the_payload_budget() {
             bytes < BUDGET,
             "seed {seed} encodes to {bytes} bytes, over the {BUDGET} byte budget"
         );
-        // The default shape is small; if this grows by an order of magnitude, the map
+        // 默认形状很小；如果这里涨一个数量级，地图
         // is carrying something it should not (the budget alone would not notice).
         assert!(
             bytes < 64 * 1024,
@@ -524,8 +524,8 @@ fn correlation_id_is_stamped_on_every_error() {
 
 #[test]
 fn a_refused_request_reports_only_the_first_defect() {
-    // Seed first, then limit, then cursor: one request can be wrong three ways and
-    // the answer must be stable, or a client cannot learn from it.
+    // 先种子、再 limit、后游标：一个请求可以三处出错，
+    // 答案必须稳定，否则客户端无法从中学到东西。
     let error = universe_map(&UniverseMapRequest {
         universe_seed: "0".to_string(),
         cursor: Some("nonsense".to_string()),

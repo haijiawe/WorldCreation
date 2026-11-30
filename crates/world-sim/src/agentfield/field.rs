@@ -1,42 +1,42 @@
-//! The closed vocabularies of the agent field: drives, capabilities, affordances, and the
-//! projection from the old engine's fifteen intents onto the kernel's five (CAP-058).
+//! 智能体场的封闭词表：驱力、能力、可供性，以及
+//! 旧引擎十五种 intents 到内核五种 intents 的投影（CAP-058）。
 //!
-//! Everything in the old `agentModel.ts` that a *decision* is built from is a small closed set
-//! there too — `DRIVE_KEYS` has six entries, `ActorView.caps` has six, `AffordTag` has seventeen,
-//! `ObjKey` seven, `OpKey` six, `Primitive` six. They were TypeScript union types, so they were
-//! already closed; this module gives them stable numeric codes and `ALL` arrays so that a replay
-//! can validate one and a test can enumerate one.
+//! 旧 `agentModel.ts` 里构成一次*决策*的一切，在那里也同样是小的封闭集
+//! ——`DRIVE_KEYS` 六项，`ActorView.caps` 六项，`AffordTag` 十七项，
+//! `ObjKey` 七项，`OpKey` 六项，`Primitive` 六项。它们本是 TypeScript 联合类型，因而已经
+//! 封闭；本模块给它们稳定的数字编码与 `ALL` 数组，好让回放
+//! 能校验其中一个、测试能枚举其中一个。
 //!
-//! # The one real decision in this file
+//! # 本文件里唯一真正的决定
 //!
-//! [`derive_intent`] is the old `deriveEffect`, and then a projection. The old function returned
-//! one of fifteen `IntentKey`s; the kernel's [`BeingIntent`] has five. The projection is a
-//! product decision, not a mechanical one, so it is written out as a table with a comment per
-//! entry and [`LostIntent`] names every distinction it destroys. `docs/05` is the reason this
-//! exists at all: an intent is what a being can *carry out*, and "petition the throne" is not
-//! something `Mutation::SetBeingIntent` — or the movement system — can act on.
+//! [`derive_intent`] 就是旧的 `deriveEffect`，再加一层投影。旧函数返回
+//! 十五个 `IntentKey` 之一；内核的 [`BeingIntent`] 只有五个。这一投影是
+//! 产品决定，不是机械换算，因此它被写成一张每条都带注释的表，
+//! 并由 [`LostIntent`] 点明它摧毁的每一处区分。`docs/05` 正是它
+//! 存在的理由：intent 是 being 能*执行*的东西，而“向王座请愿”不是
+//! `Mutation::SetBeingIntent`——或移动系统——能作用的对象。
 
 use world_domain::BeingIntent;
 
-/// One of the six weights that make an actor want things. The old `DRIVE_KEYS`.
+/// 构成一个行动者欲求的六个权重之一。即旧的 `DRIVE_KEYS`。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Drive {
-    /// To hold command.
+    /// 掌握权柄。
     Power = 0,
-    /// To be safe.
+    /// 求得安全。
     Security = 1,
-    /// To be spoken of.
+    /// 被人谈论。
     Fame = 2,
-    /// To be rich.
+    /// 变得富有。
     Wealth = 3,
-    /// To see the line continue.
+    /// 看到血脉延续。
     Succession = 4,
-    /// To answer to nobody.
+    /// 不听命于任何人。
     Autonomy = 5,
 }
 
 impl Drive {
-    /// Every drive, in wire-code order.
+    /// 所有驱力，按 wire code 顺序。
     pub const ALL: [Self; 6] = [
         Self::Power,
         Self::Security,
@@ -46,16 +46,16 @@ impl Drive {
         Self::Autonomy,
     ];
 
-    /// Number of drives.
+    /// 驱力数量。
     pub const COUNT: usize = Self::ALL.len();
 
-    /// The stable wire code. Never reassign an existing number.
+    /// 稳定的 wire code。永不重新分配既有编号。
     #[must_use]
     pub const fn code(self) -> u8 {
         self as u8
     }
 
-    /// Decode a wire code.
+    /// 解码一个 wire code。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -69,7 +69,7 @@ impl Drive {
         }
     }
 
-    /// The stable English name.
+    /// 稳定的英文名。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -82,32 +82,32 @@ impl Drive {
         }
     }
 
-    /// This drive's index into [`Drives::weights`].
+    /// 该驱力在 [`Drives::weights`] 中的下标。
     #[must_use]
     pub const fn index(self) -> usize {
         self.code() as usize
     }
 }
 
-/// One of the six capabilities an actor acts through. The old `ActorView.caps`.
+/// 行动者借以行动的六个能力之一。即旧的 `ActorView.caps`。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Capability {
-    /// Bodies it can put somewhere.
+    /// 能放置的身体。
     Force = 0,
-    /// Goods it can move.
+    /// 能搬动的货物。
     Wealth = 1,
-    /// People it can reach.
+    /// 能够到的人。
     Influence = 2,
-    /// Right it can claim.
+    /// 能主张的权利。
     Authority = 3,
-    /// Distance it can cover.
+    /// 能覆盖的距离。
     Mobility = 4,
-    /// Will it can rely on.
+    /// 能依赖的意志。
     Loyalty = 5,
 }
 
 impl Capability {
-    /// Every capability, in wire-code order.
+    /// 所有能力，按 wire code 顺序。
     pub const ALL: [Self; 6] = [
         Self::Force,
         Self::Wealth,
@@ -117,16 +117,16 @@ impl Capability {
         Self::Loyalty,
     ];
 
-    /// Number of capabilities.
+    /// 能力数量。
     pub const COUNT: usize = Self::ALL.len();
 
-    /// The stable wire code.
+    /// 稳定的 wire code。
     #[must_use]
     pub const fn code(self) -> u8 {
         self as u8
     }
 
-    /// Decode a wire code.
+    /// 解码一个 wire code。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -140,7 +140,7 @@ impl Capability {
         }
     }
 
-    /// The stable English name.
+    /// 稳定的英文名。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -153,22 +153,22 @@ impl Capability {
         }
     }
 
-    /// This capability's index into [`Caps::values`].
+    /// 该能力在 [`Caps::values`] 中的下标。
     #[must_use]
     pub const fn index(self) -> usize {
         self.code() as usize
     }
 }
 
-/// An actor's six weights, in basis points. The old `Record<DriveKey, number>` in `0.0..=1.0`.
+/// 行动者的六个权重，以 basis points 计。旧代码是 `0.0..=1.0` 里的 `Record<DriveKey, number>`。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Drives {
-    /// One weight per [`Drive`], indexed by [`Drive::index`].
+    /// 每个 [`Drive`] 一个权重，按 [`Drive::index`] 索引。
     pub weights: [i32; Drive::COUNT],
 }
 
 impl Drives {
-    /// An actor that wants nothing.
+    /// 什么都不想要的行动者。
     #[must_use]
     pub const fn none() -> Self {
         Self {
@@ -176,7 +176,7 @@ impl Drives {
         }
     }
 
-    /// An actor weighted entirely towards one drive.
+    /// 权重完全偏向某一种驱力的行动者。
     #[must_use]
     pub const fn only(drive: Drive, weight: i32) -> Self {
         let mut weights = [0; Drive::COUNT];
@@ -184,38 +184,38 @@ impl Drives {
         Self { weights }
     }
 
-    /// The weight of one drive, in basis points.
+    /// 单个驱力的权重，以 basis points 计。
     #[must_use]
     pub const fn get(&self, drive: Drive) -> i32 {
         self.weights[drive.index()]
     }
 
-    /// How much this actor wants what an operation serves.
+    /// 这个行动者多想要某个操作所服务的东西。
     ///
-    /// `serve` is the operation's drive table, exactly as the old `OPS[].serve` was: a set of
-    /// partial weights. The sum is the appeal, in basis points of "how much of what I want does
-    /// this do".
+    /// `serve` 就是操作的驱力表，与旧 `OPS[].serve` 完全一样：一组
+    /// 部分权重。其总和就是吸引力，以 basis points 表示“我想要的东西里
+    /// 这件事满足了多少”。
     #[must_use]
     pub fn appeal(&self, serve: &[(Drive, i32)]) -> i32 {
         let mut total: i64 = 0;
         for (drive, weight) in serve {
             total += i64::from(self.get(*drive)) * i64::from(*weight);
         }
-        // Each term is at most 10_000 * 10_000, and there are at most six terms, so the sum fits
-        // comfortably; the division brings it back to basis points of appeal.
+        // 每项最多 10_000 * 10_000，且至多六项，因此总和
+        // 完全放得下；除法把它折回以 basis points 计的吸引力。
         i32::try_from(total / i64::from(super::BP_SCALE)).unwrap_or(i32::MAX)
     }
 }
 
-/// An actor's six capabilities, in basis points. The old `ActorView.caps`.
+/// 行动者的六个能力，以 basis points 计。即旧的 `ActorView.caps`。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Caps {
-    /// One value per [`Capability`], indexed by [`Capability::index`].
+    /// 每个 [`Capability`] 一个值，按 [`Capability::index`] 索引。
     pub values: [i32; Capability::COUNT],
 }
 
 impl Caps {
-    /// An actor that can do nothing.
+    /// 什么都做不了的行动者。
     #[must_use]
     pub const fn none() -> Self {
         Self {
@@ -223,7 +223,7 @@ impl Caps {
         }
     }
 
-    /// An actor with one capability at one value.
+    /// 只具备一种能力、取一个值的行动者。
     #[must_use]
     pub const fn only(capability: Capability, value: i32) -> Self {
         let mut values = [0; Capability::COUNT];
@@ -231,16 +231,16 @@ impl Caps {
         Self { values }
     }
 
-    /// The value of one capability, in basis points.
+    /// 单个能力的值，以 basis points 计。
     #[must_use]
     pub const fn get(&self, capability: Capability) -> i32 {
         self.values[capability.index()]
     }
 
-    /// The mean of the capabilities an operation needs — the old `meanCaps`.
+    /// 操作所需诸能力的均值——即旧的 `meanCaps`。
     ///
-    /// An empty need list is a programming error rather than a runtime case, so it answers zero
-    /// instead of panicking: a system that finds itself here has a table to fix, not a world to
+    /// 空的需求列表是编码错误而不是运行时情形，因此它返回零
+    /// 而不是 panic：走到这里说明有张表要修，不是有世界要
     /// halt.
     #[must_use]
     pub fn mean(&self, need: &[Capability]) -> i32 {
@@ -256,47 +256,47 @@ impl Caps {
     }
 }
 
-/// What an object affords being done to it. The old `AffordTag`.
+/// 一个对象允许对它做什么。即旧的 `AffordTag`。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum AffordTag {
-    /// Somebody's own footing.
+    /// 某人自己的立足之地。
     Base = 0,
-    /// A seat of authority.
+    /// 权力的座位。
     Seat = 1,
-    /// Stored goods.
+    /// 存放的货物。
     Stock = 2,
     /// A crowd.
     Populace = 3,
     /// A rival.
     Foe = 4,
-    /// The edge of the realm.
+    /// 领地的边缘。
     Frontier = 5,
-    /// Armed followers.
+    /// 武装的随从。
     Retinue = 6,
-    /// Another person.
+    /// 另一个人。
     Person = 7,
     /// A place.
     Place = 8,
-    /// An item.
+    /// 一件物品。
     Item = 9,
-    /// Can be kept.
+    /// 可以保存。
     Holdable = 10,
-    /// Can be improved.
+    /// 可以改良。
     Improvable = 11,
-    /// Can be moved.
+    /// 可以移动。
     Movable = 12,
-    /// Can change hands.
+    /// 可以易手。
     Transferable = 13,
-    /// Can be defended.
+    /// 可以防守。
     Defensible = 14,
-    /// Can be persuaded.
+    /// 可以劝说。
     Swayable = 15,
-    /// Can be impressed.
+    /// 可以打动。
     Impressible = 16,
 }
 
 impl AffordTag {
-    /// Every tag, in wire-code order.
+    /// 所有标签，按 wire code 顺序。
     pub const ALL: [Self; 17] = [
         Self::Base,
         Self::Seat,
@@ -317,16 +317,16 @@ impl AffordTag {
         Self::Impressible,
     ];
 
-    /// Number of tags.
+    /// 标签数量。
     pub const COUNT: usize = Self::ALL.len();
 
-    /// The stable wire code.
+    /// 稳定的 wire code。
     #[must_use]
     pub const fn code(self) -> u8 {
         self as u8
     }
 
-    /// Decode a wire code.
+    /// 解码一个 wire code。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -351,7 +351,7 @@ impl AffordTag {
         }
     }
 
-    /// The stable English name.
+    /// 稳定的英文名。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -376,27 +376,27 @@ impl AffordTag {
     }
 }
 
-/// What an actor can act on. The old `ObjKey`.
+/// 一个行动者能作用的对象。即旧的 `ObjKey`。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ObjKey {
-    /// Its own footing.
+    /// 它自己的立足之地。
     SelfGround = 0,
-    /// The seat of authority.
+    /// 权力之座。
     Throne = 1,
-    /// The treasury.
+    /// 国库。
     Treasury = 2,
-    /// The people.
+    /// 民众。
     People = 3,
-    /// Rival houses.
+    /// 对立的家族。
     Rivals = 4,
-    /// The border.
+    /// 边境。
     Border = 5,
-    /// Its retainers.
+    /// 它的家臣。
     Retainers = 6,
 }
 
 impl ObjKey {
-    /// Every object, in wire-code order.
+    /// 所有对象，按 wire code 顺序。
     pub const ALL: [Self; 7] = [
         Self::SelfGround,
         Self::Throne,
@@ -407,16 +407,16 @@ impl ObjKey {
         Self::Retainers,
     ];
 
-    /// Number of objects.
+    /// 对象数量。
     pub const COUNT: usize = Self::ALL.len();
 
-    /// The stable wire code.
+    /// 稳定的 wire code。
     #[must_use]
     pub const fn code(self) -> u8 {
         self as u8
     }
 
-    /// Decode a wire code.
+    /// 解码一个 wire code。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -431,7 +431,7 @@ impl ObjKey {
         }
     }
 
-    /// The stable English name.
+    /// 稳定的英文名。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -445,7 +445,7 @@ impl ObjKey {
         }
     }
 
-    /// What this object affords. The old `OBJECTS[].tags`, entry for entry.
+    /// 这个对象允许对它做什么。即旧的 `OBJECTS[].tags`，逐项对应。
     #[must_use]
     pub const fn tags(self) -> &'static [AffordTag] {
         match self {
@@ -472,25 +472,25 @@ impl ObjKey {
     }
 }
 
-/// What an actor can do to an object. The old `OpKey`.
+/// 行动者能对对象做的事。即旧的 `OpKey`。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum OpKey {
-    /// Take it.
+    /// 拿走它。
     Seize = 0,
-    /// Make more of it.
+    /// 让它更多。
     Grow = 1,
-    /// Keep it.
+    /// 留住它。
     Hold = 2,
-    /// Trade with it.
+    /// 与它交易。
     Exchange = 3,
-    /// Stay away from it.
+    /// 远离它。
     Avoid = 4,
-    /// Talk about it.
+    /// 谈论它。
     Speak = 5,
 }
 
 impl OpKey {
-    /// Every operation, in wire-code order.
+    /// 所有操作，按 wire code 顺序。
     pub const ALL: [Self; 6] = [
         Self::Seize,
         Self::Grow,
@@ -500,16 +500,16 @@ impl OpKey {
         Self::Speak,
     ];
 
-    /// Number of operations.
+    /// 操作数量。
     pub const COUNT: usize = Self::ALL.len();
 
-    /// The stable wire code.
+    /// 稳定的 wire code。
     #[must_use]
     pub const fn code(self) -> u8 {
         self as u8
     }
 
-    /// Decode a wire code.
+    /// 解码一个 wire code。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -523,7 +523,7 @@ impl OpKey {
         }
     }
 
-    /// The stable English name.
+    /// 稳定的英文名。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -536,7 +536,7 @@ impl OpKey {
         }
     }
 
-    /// The primitive this operation is built from. The old `OPS[].prim`.
+    /// 该操作所依的 primitive。即旧的 `OPS[].prim`。
     #[must_use]
     pub const fn primitive(self) -> Primitive {
         match self {
@@ -548,7 +548,7 @@ impl OpKey {
         }
     }
 
-    /// Its risk of going wrong, in basis points. The old `OPS[].risk`.
+    /// 它出错的风险，以 basis points 计。即旧的 `OPS[].risk`。
     #[must_use]
     pub const fn risk_bp(self) -> i32 {
         match self {
@@ -561,10 +561,10 @@ impl OpKey {
         }
     }
 
-    /// What drives this operation serves, and how much. The old `OPS[].serve`.
+    /// 该操作服务于哪些驱力、各多少。即旧的 `OPS[].serve`。
     ///
-    /// This is the *only* place a drive is attached to an operation, exactly as `OPS` was, so a
-    /// test can check the whole table at once.
+    /// 这是驱力被挂到操作上的*唯一*位置，与 `OPS` 完全一样，因此
+    /// 一条测试可以一次校验整张表。
     #[must_use]
     pub const fn serves(self) -> &'static [(Drive, i32)] {
         match self {
@@ -590,25 +590,25 @@ impl OpKey {
     }
 }
 
-/// The one physical verb under a group of operations. The old `Primitive`.
+/// 一组操作之下唯一的物理动词。即旧的 `Primitive`。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Primitive {
-    /// Look at it — needs attention.
+    /// 看它——需要注意力。
     Read = 0,
-    /// Move it about — needs goods or reach.
+    /// 移动它——需要货物或触及。
     Shift = 1,
-    /// Make it change hands — needs bodies or reach.
+    /// 让它易手——需要身体或触及。
     Transfer = 2,
-    /// Attach oneself to it — needs reach or goods.
+    /// 把自己附着于它——需要触及或货物。
     Link = 3,
-    /// Stop touching it — needs the ability to leave.
+    /// 停止触碰它——需要离开的能力。
     Abandon = 4,
-    /// Say something about it — needs reach.
+    /// 谈论它——需要触及。
     Speak = 5,
 }
 
 impl Primitive {
-    /// Every primitive, in wire-code order.
+    /// 所有 primitive，按 wire code 顺序。
     pub const ALL: [Self; 6] = [
         Self::Read,
         Self::Shift,
@@ -618,13 +618,13 @@ impl Primitive {
         Self::Speak,
     ];
 
-    /// The stable wire code.
+    /// 稳定的 wire code。
     #[must_use]
     pub const fn code(self) -> u8 {
         self as u8
     }
 
-    /// Decode a wire code.
+    /// 解码一个 wire code。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -638,7 +638,7 @@ impl Primitive {
         }
     }
 
-    /// The stable English name.
+    /// 稳定的英文名。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -651,7 +651,7 @@ impl Primitive {
         }
     }
 
-    /// What an actor needs in order to perform it. The old `PRIMITIVE_NEED`.
+    /// 行动者执行它所需的东西。即旧的 `PRIMITIVE_NEED`。
     #[must_use]
     pub const fn need(self) -> &'static [Capability] {
         match self {
@@ -665,47 +665,47 @@ impl Primitive {
     }
 }
 
-/// One of the fifteen intents the old engine could produce. The old `IntentKey`.
+/// 旧引擎能产生的十五种 intent 之一。即旧的 `IntentKey`。
 ///
-/// Kept in full, rather than collapsed immediately, because the collapse is the interesting part:
-/// [`Self::kernel_intent`] says what each one becomes, and [`lost_intent`] reconstructs which old
-/// intents a kernel intent absorbed.
+/// 完整保留而不立即合并，因为合并才是有意思的部分：
+/// [`Self::kernel_intent`] 说明每个变成什么，[`lost_intent`] 重建
+/// 一个内核 intent 吸收了哪些旧 intent。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum LostIntent {
-    /// Stay true.
+    /// 坚守本分。
     Loyal = 0,
-    /// Wait and see.
+    /// 观望。
     Hedge = 1,
-    /// Gather goods.
+    /// 聚敛货物。
     Amass = 2,
-    /// Make a friend.
+    /// 结交朋友。
     Ally = 3,
-    /// Strengthen a position.
+    /// 巩固地位。
     Fortify = 4,
-    /// Give relief.
+    /// 施予救济。
     Relief = 5,
-    /// Ask for something.
+    /// 求取某物。
     Petition = 6,
-    /// Take something outright.
+    /// 直接夺走某物。
     Seize = 7,
-    /// Rise against.
+    /// 起而反抗。
     Rebel = 8,
-    /// Leave a master.
+    /// 离开主人。
     Defect = 9,
-    /// Speak against.
+    /// 出声反对。
     Critique = 10,
-    /// Keep it back.
+    /// 把它藏起来。
     Hoard = 11,
-    /// Plot with the enemy.
+    /// 与敌人合谋。
     Collude = 12,
-    /// Take someone in.
+    /// 收留某人。
     Shelter = 13,
-    /// Strip it bare.
+    /// 把它剥光。
     Plunder = 14,
 }
 
 impl LostIntent {
-    /// Every old intent, in wire-code order.
+    /// 所有旧 intent，按 wire code 顺序。
     pub const ALL: [Self; 15] = [
         Self::Loyal,
         Self::Hedge,
@@ -724,16 +724,16 @@ impl LostIntent {
         Self::Plunder,
     ];
 
-    /// Number of old intents.
+    /// 旧 intent 数量。
     pub const COUNT: usize = Self::ALL.len();
 
-    /// The stable wire code.
+    /// 稳定的 wire code。
     #[must_use]
     pub const fn code(self) -> u8 {
         self as u8
     }
 
-    /// Decode a wire code.
+    /// 解码一个 wire code。
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -756,7 +756,7 @@ impl LostIntent {
         }
     }
 
-    /// The stable English name.
+    /// 稳定的英文名。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -778,22 +778,22 @@ impl LostIntent {
         }
     }
 
-    /// The kernel intent this old intent becomes.
+    /// 这个旧 intent 变成的内核 intent。
     ///
-    /// The rule is "what can a being actually *do* with this in one tick", and the five kernel
-    /// intents are the whole answer:
+    /// 规则是“being 在一个 tick 里究竟能*做*什么”，五个内核
+    /// intent 就是全部答案：
     ///
-    /// | kernel intent | old intents | why |
+    /// | kernel intent | 旧 intents | 原因 |
     /// |---|---|---|
-    /// | `Idle` | loyal | standing by is doing nothing |
-    /// | `Rest` | hedge, fortify, shelter | all three are stay-put-and-consolidate |
-    /// | `Forage` | amass, hoard, seize, plunder | all four are acquiring goods |
-    /// | `Socialize` | ally, relief, petition, critique, collude | all five need another person's ear |
-    /// | `Move` | rebel, defect | both are leaving a place |
+    /// | `Idle` | loyal | 待命就是什么都不做 |
+    /// | `Rest` | hedge, fortify, shelter | 三者都是原地不动并巩固 |
+    /// | `Forage` | amass, hoard, seize, plunder | 四者都是获取货物 |
+    /// | `Socialize` | ally, relief, petition, critique, collude | 五者都需要另一个人的耳朵 |
+    /// | `Move` | rebel, defect | 两者都是离开某地 |
     ///
-    /// Five of the fifteen survive as themselves; ten are absorbed. `Move` is the thinnest rung —
-    /// only the two defections reach it — which is why it is the one to watch if the old semantics
-    /// ever matter again.
+    /// 十五个里有五个原样留存；十个被吸收。`Move` 是最薄的一级——
+    /// 只有那两种叛离能够到它——这就是为什么一旦旧语义
+    /// 再次变得要紧，它就是最该盯住的那个。
     #[must_use]
     pub const fn kernel_intent(self) -> BeingIntent {
         match self {
@@ -808,10 +808,10 @@ impl LostIntent {
     }
 }
 
-/// The old `deriveEffect`: (what the object affords, what is being done) -> an old intent.
+/// 旧的 `deriveEffect`：（对象允许什么，正在做什么）-> 一个旧 intent。
 ///
-/// The branches are the old switch, in the old order. The order matters: `seize` on the throne
-/// is a petition, not a seizure, because a seat is something you can only ask for.
+/// 各分支就是旧的 switch，保持旧顺序。顺序很重要：对王座执行 `seize`
+/// 是请愿，不是夺取，因为座位只能请求。
 #[must_use]
 pub fn old_intent(tags: &[AffordTag], op: OpKey) -> LostIntent {
     let has = |tag: AffordTag| tags.contains(&tag);
@@ -881,16 +881,16 @@ pub fn old_intent(tags: &[AffordTag], op: OpKey) -> LostIntent {
     }
 }
 
-/// The projection CAP-058 is really about: (tags, op) -> one of the kernel's five intents.
+/// 投影 CAP-058 真正要说的是：(tags, op) -> 内核五个 intent 之一。
 #[must_use]
 pub fn derive_intent(tags: &[AffordTag], op: OpKey) -> BeingIntent {
     old_intent(tags, op).kernel_intent()
 }
 
-/// The old intents that a kernel intent absorbed, in code order.
+/// 某个内核 intent 所吸收的旧 intent，按编码顺序。
 ///
-/// Used by tests and by any projection that wants to say "this being is foraging, which in the old
-/// engine would have been described as hoarding" — the loss is visible rather than silent.
+/// 由测试以及任何想表达“这个 being 正在觅食，而在旧
+/// 引擎里它会被说成囤积”的投影使用——损失因此可见而非无声。
 #[must_use]
 pub fn lost_intent(intent: BeingIntent) -> Vec<LostIntent> {
     LostIntent::ALL
@@ -950,8 +950,8 @@ mod tests {
 
     #[test]
     fn the_operation_table_is_the_old_one() {
-        // The six serve tables and six risks, transcribed from `OPS` and checked here so a later
-        // edit cannot quietly rebalance the game.
+        // 六张 serve 表与六种风险，从 `OPS` 抄录并在此校验，好让日后的
+        // 改动无法悄悄重调游戏平衡。
         assert_eq!(OpKey::Seize.risk_bp(), 4_500);
         assert_eq!(OpKey::Grow.risk_bp(), 1_500);
         assert_eq!(OpKey::Hold.risk_bp(), 500);
@@ -964,12 +964,12 @@ mod tests {
             OpKey::Speak.serves(),
             &[(Drive::Fame, 6_000), (Drive::Power, 2_000)]
         );
-        // Every operation maps onto a primitive, and every primitive is reachable.
+        // 每个操作都映射到一个 primitive，且每个 primitive 都可达。
         let mut seen = std::collections::BTreeSet::new();
         for op in OpKey::ALL {
             seen.insert(op.primitive());
         }
-        // `read` has no operation in the old table: nothing in it was a pure look.
+        // `read` 在旧表里没有操作：旧表中没有一项是纯粹的观看。
         assert_eq!(seen.len(), 5);
         assert!(!seen.contains(&Primitive::Read));
     }
@@ -996,7 +996,7 @@ mod tests {
             ObjKey::Rivals.tags(),
             &[AffordTag::Foe, AffordTag::Holdable]
         );
-        // No object is untagged, or it could never be acted on.
+        // 没有对象是未打标签的，否则它永远无法被作用。
         for object in ObjKey::ALL {
             assert!(
                 !object.tags().is_empty(),
@@ -1007,7 +1007,7 @@ mod tests {
 
     #[test]
     fn the_projection_reaches_every_kernel_intent() {
-        // The image of the projection is the whole kernel vocabulary: no intent is dead.
+        // 投影的像就是整个内核词表：没有哪个 intent 是死的。
         let mut reached = std::collections::BTreeSet::new();
         for object in ObjKey::ALL {
             for op in OpKey::ALL {
@@ -1029,9 +1029,9 @@ mod tests {
 
     #[test]
     fn the_projection_is_lossy_and_the_loss_is_named() {
-        // Fifteen old intents become five, so ten distinctions are gone. The number is asserted
-        // rather than described: if a later edit keeps more of them, this fails and the count in
-        // the module documentation has to move with it.
+        // 十五个旧 intent 变成五个，因此十处区分消失。这个数字是被断言
+        // 出来的而非描述出来的：若日后改动保留得更多，此项失败，模块
+        // 文档里的计数也得随之改。
         let total: usize = BeingIntent::ALL
             .into_iter()
             .map(|intent| lost_intent(intent).len())
@@ -1046,7 +1046,7 @@ mod tests {
 
     #[test]
     fn a_seat_is_asked_for_and_a_border_is_plundered() {
-        // The ordering of the old switch, checked on the two cases it was written for.
+        // 旧 switch 的顺序，在当初为它写下的两个用例上校验。
         assert_eq!(
             old_intent(ObjKey::Throne.tags(), OpKey::Seize),
             LostIntent::Petition
@@ -1063,20 +1063,20 @@ mod tests {
             derive_intent(ObjKey::Border.tags(), OpKey::Seize),
             BeingIntent::Forage
         );
-        // An untagged object cannot be seized into anything but a bare seizure.
+        // 未打标签的对象被夺取时，只能得到一次赤裸的夺取。
         assert_eq!(old_intent(&[], OpKey::Seize), LostIntent::Seize);
         assert_eq!(old_intent(&[], OpKey::Hold), LostIntent::Loyal);
     }
 
     #[test]
     fn appeal_is_a_weighted_sum_in_basis_points() {
-        // A being that wants only security, offered an operation that is half security, gets half
-        // of its want back.
+        // 一个只想要安全的 being，被给到一半是安全的操作，就取回一半
+        // 它所要的东西。
         let drives = Drives::only(Drive::Security, super::super::BP_SCALE);
         assert_eq!(drives.appeal(&[(Drive::Security, 5_000)]), 5_000);
-        // Wants nothing, gets nothing.
+        // 什么都不想要，就什么都得不到。
         assert_eq!(Drives::none().appeal(OpKey::Seize.serves()), 0);
-        // A drive the operation does not serve contributes nothing.
+        // 操作不服务的驱力不贡献任何东西。
         let fame_only = Drives::only(Drive::Fame, super::super::BP_SCALE);
         assert_eq!(fame_only.appeal(&[(Drive::Security, 5_000)]), 0);
         assert_eq!(fame_only.appeal(OpKey::Speak.serves()), 6_000);
@@ -1101,9 +1101,9 @@ mod tests {
             "force and influence average"
         );
         assert_eq!(caps.mean(Primitive::Abandon.need()), super::super::BP_SCALE);
-        // An empty need list answers zero rather than panicking.
+        // 空的需求列表返回零而不是 panic。
         assert_eq!(caps.mean(&[]), 0);
-        // An actor who can do nothing has a zero mean everywhere.
+        // 什么都做不了的行动者，处处均值为零。
         for primitive in Primitive::ALL {
             assert_eq!(Caps::none().mean(primitive.need()), 0);
         }

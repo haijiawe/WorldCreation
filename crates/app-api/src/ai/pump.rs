@@ -1,19 +1,19 @@
-//! Where the simulation meets the model side (§4.6).
+//! 模拟与模型侧相遇的地方（§4.6）。
 //!
-//! Two one-way translations live here, and keeping them in one place is the point:
+//! 两个单向翻译住在这里，而把它们放在一处正是要点：
 //!
-//! - **outwards**, a [`WorldState`] becomes [`AiContext`]s — a deterministic summary of
-//!   the beings the world currently has, one per subject the AI may decide for;
-//! - **inwards**, the [`ProposalEnvelope`]s that come back become simulation facts
-//!   through [`WorldSession::submit_proposal`].
+//! - **向外**，[`WorldState`] 变成若干 [`AiContext`] —— 对世界当前拥有的 being 的确定性摘要，
+//!   每个 AI 可替其决定的 subject 一份；
+//! - **向内**，返回的 [`ProposalEnvelope`] 经
+//!   [`WorldSession::submit_proposal`] 变成模拟事实。
 //!
-//! The outwards direction carries one piece of the simulation that is not a description:
-//! [`world_sim::subject_fingerprint`]. `world-sim` recomputes that digest when a proposal
-//! lands and refuses the proposal when the bytes differ, so the value a decision was made
-//! against has to travel with the decision. `world-ai` takes it as
-//! [`ContextView::subject_state_hash`] and writes it into the envelope, which is why
-//! nothing here has to post-process an envelope: a proposal built from one of these
-//! contexts is already anchored to the state it was planned from.
+//! 向外方向携带模拟中的一样并非描述的东西：
+//! [`world_sim::subject_fingerprint`]。proposal 落地时 `world-sim` 会重算该摘要，
+//! 并在字节不同时拒绝 proposal，所以决策所依据的值必须随决策一起传输。
+//! `world-ai` 把它接收为
+//! [`ContextView::subject_state_hash`] 并写入 envelope，这就是为什么
+//! 这里无需后处理 envelope：由这些上下文之一构建的 proposal 已经锚定在
+//! 它据以规划的状态上。
 
 use std::convert::TryFrom;
 
@@ -23,10 +23,10 @@ use world_store::SqliteSaveSink;
 
 use world_ai::context::{ContextBeingView, ContextView};
 
-/// One subject's planning context, plus the seed its fallback decisions draw from.
+/// 某个 subject 的规划上下文，加上其回退决策所用的种子。
 ///
-/// The seed rides along because [`world_ai::fallback::fallback_proposal`] needs it, and
-/// the tick path must be able to fall back without touching the world again.
+/// 种子随行是因为 [`world_ai::fallback::fallback_proposal`] 需要它，
+/// 而 tick 路径必须能在不再触碰世界的情况下回退。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AiContext {
     view: ContextView,
@@ -34,45 +34,45 @@ pub struct AiContext {
 }
 
 impl AiContext {
-    /// Builds the context for one subject.
+    /// 为一个 subject 构建上下文。
     fn new(view: ContextView, world_seed: u64) -> Self {
         Self { view, world_seed }
     }
 
-    /// The view the request is built from.
+    /// 请求所据以构建的视图。
     #[must_use]
     pub fn view(&self) -> &ContextView {
         &self.view
     }
 
-    /// The subject this context decides for.
+    /// 本上下文所决定的 subject。
     #[must_use]
     pub fn subject_id(&self) -> EntityId {
         self.view.subject.being_id
     }
 
-    /// The world seed, for the deterministic fallback.
+    /// 世界种子，用于确定性回退。
     #[must_use]
     pub fn world_seed(&self) -> u64 {
         self.world_seed
     }
 
-    /// Every subject the AI may decide for this tick, in `EntityId` order.
+    /// 本 tick AI 可替其决定的每个 subject，按 `EntityId` 顺序。
     ///
-    /// Deterministic by construction: the beings live in a `BTreeMap`, so the order does
-    /// not depend on insertion history, and nothing here reads a wall clock. `limit`
-    /// bounds the work one tick may plan; the caller passes the queue's depth so a plan
-    /// can never be built for more subjects than the queue could hold.
+    /// 构造上即确定性：being 住在 `BTreeMap` 中，所以顺序
+    /// 不依赖插入历史，这里也不读墙钟。`limit`
+    /// 限定一次 tick 可规划的工作量；调用方传入队列深度，所以计划
+    /// 永远不会为比队列能容纳的更多 subject 构建。
     ///
-    /// Dead beings are skipped: the model must not be asked what a corpse intends.
+    /// 死亡的 being 被跳过：绝不能问模型一具尸体有什么意图。
     #[must_use]
     pub fn for_world(state: &WorldState, tick: Tick, limit: usize) -> Vec<Self> {
         let world_id = state.meta.world_id;
         let revision = state.meta.revision.get();
         let world_seed = state.meta.world_seed;
-        // Calendar errors are not fatal here: a world whose clock cannot place the tick
-        // still gets decided for, with hour/day pinned to zero rather than an error the
-        // tick path could do nothing about.
+        // 日历错误在这里不致命：时钟无法定位该 tick 的世界
+        // 仍然会被决策，只是把 hour/day 钉为零，而不是抛出一个
+        // tick 路径无能为力的错误。
         let calendar = state.meta.clock.tick_to_local_datetime(tick).ok();
 
         let mut contexts = Vec::new();
@@ -83,9 +83,9 @@ impl AiContext {
             if !being.alive {
                 continue;
             }
-            // A live being always has a physical record; a world built by hand might not,
-            // and a subject the simulation cannot fingerprint can never accept a proposal,
-            // so it is left out rather than asked about and refused.
+            // 活着的 being 总有物理记录；手工构建的世界可能没有，
+            // 而模拟无法为其取指纹的 subject 永远无法接受 proposal，
+            // 所以它被排除，而不是先询问再拒绝。
             let Some(subject_state_hash) = world_sim::subject_fingerprint(state, *id) else {
                 continue;
             };
@@ -132,30 +132,30 @@ impl AiContext {
     }
 }
 
-/// What one call to [`submit_candidates`] did to the session.
+/// 一次 [`submit_candidates`] 调用对会话做了什么。
 ///
-/// `submitted` is the sum of the three outcomes, not the number of envelopes handed in: a
-/// session that refuses a proposal outright (a closed session, say) never records a
-/// decision, and that envelope is not a submission. Deriving `submitted` from the
-/// session's own deltas keeps `accepted + rejected + expired == submitted` true by
-/// construction, which is the invariant the status counters are read against.
+/// `submitted` 是三种结果之和，而不是递交的 envelope 数：
+/// 直接拒绝一个 proposal 的会话（比如已关闭的会话）从不记录
+/// 决策，那个 envelope 就不是一次提交。从
+/// 会话自身的增量推导 `submitted`，让 `accepted + rejected + expired == submitted` 在
+/// 构造上成立，而状态计数器正是对照这条不变量读取的。
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Submission {
-    /// Proposals the simulation decided on this call.
+    /// 本次调用中模拟已裁决的 proposal。
     pub submitted: u32,
-    /// Proposals the simulation applied.
+    /// 模拟已应用的 proposal。
     pub accepted: u32,
-    /// Proposals the simulation refused for a reason other than staleness.
+    /// 模拟因过期之外的原因拒绝的 proposal。
     pub rejected: u32,
-    /// Proposals that arrived after their expiry tick.
+    /// 在其过期 tick 之后到达的 proposal。
     pub expired: u32,
 }
 
-/// Hands candidate proposals to the simulation and reports what it decided.
+/// 把候选 proposal 交给模拟并报告它的裁决。
 ///
-/// The counts are the session's counter deltas rather than a re-derivation of its
-/// decision: the session is the authority on what happened, including the case where the
-/// same `proposal_id` was already decided and therefore counted once.
+/// 这些计数是会话计数器的增量，而不是对它裁决的
+/// 重推导：会话是发生了什么事的权威，包括同一个
+/// `proposal_id` 已被裁决因而只计一次的情况。
 #[must_use]
 pub fn submit_candidates(
     session: &mut WorldSession<SqliteSaveSink>,
@@ -166,8 +166,8 @@ pub fn submit_candidates(
     let expired_before = session.proposals_expired();
 
     for candidate in candidates {
-        // A session-level refusal is not this module's error to report: the proposal simply
-        // did not become a fact, and the counter deltas tell the truth about it.
+        // 会话级拒绝不是本模块该报告的错误：proposal 只是
+        // 没有成为事实，而计数器增量如实说了这件事。
         let _ = session.submit_proposal(candidate.clone());
     }
 
@@ -183,7 +183,7 @@ pub fn submit_candidates(
     }
 }
 
-/// A session counter as a report field.
+/// 把一个会话计数器当作报告字段。
 fn narrow(value: u64) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)
 }

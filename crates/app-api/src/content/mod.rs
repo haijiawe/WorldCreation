@@ -33,6 +33,8 @@
 //! 读自己写的包不需要任何协商。
 
 mod documents;
+mod migrate;
+mod rules;
 mod store;
 mod verify;
 mod zip;
@@ -43,7 +45,21 @@ use ts_rs::TS;
 pub use documents::{read_pack_file, write_pack_file};
 pub(crate) use store::{check_dataset_compatibility, load_pack};
 pub use store::{
-    create_pack, delete_pack, export_pack, import_pack, list_packs, read_pack, verify_pack,
+    create_pack, delete_pack, export_pack, import_pack, list_packs, read_pack, read_pack_dir,
+    verify_pack, write_pack_dir,
+};
+// R50：内容包格式版本、迁移链与能力清单。
+pub use migrate::{
+    CAPABILITIES_KEY, Capability, CapabilityError, FORMAT_VERSION_KEY, FormatDeclaration,
+    MIGRATIONS, Migration, MigrationError, MigrationReport, PACK_FORMAT_VERSION, capabilities_text,
+    check_rules_capability, content_hash_of, dataset_version_of, migrate_entries,
+    read_capabilities, read_format, summarise as summarise_pack_format,
+};
+// R50：规则集编译。搬运仍只有 `materialise::world_rules_from_sections` 一份实现。
+pub use rules::{
+    COVERED_FIELDS, CompilePackError, CompiledRules, FieldOrigin, PackCompilation,
+    RuleCompileError, RuleLayer, RuleOrigin, compile_pack, compile_pack_strict, compile_rules,
+    compile_rules_strict,
 };
 
 /// 导入或创建时 pack_id 允许的最大字节数。
@@ -84,6 +100,10 @@ pub(crate) const REASON_CONTENT_PACK_MANIFEST_READ_ONLY: &str = "pack-manifest-r
 /// 保存时带了「打开时的摘要」，但与盘上现在的摘要对不上：这份文档在打开之后被别处改过，
 /// 这次保存整体取消，盘上一个字节都没动。
 pub(crate) const REASON_CONTENT_PACK_FILE_CHANGED_SINCE_OPEN: &str = "pack-file-changed-since-open";
+/// 内容包的格式版本比本构建新，且没有可用的迁移链（R50）。
+pub(crate) const REASON_CONTENT_PACK_FORMAT: &str = "pack-format-incompatible";
+/// 内容包声明了规则，却没有被授予 `rules` 能力（R50）。
+pub(crate) const REASON_CONTENT_PACK_CAPABILITY: &str = "pack-capability-refused";
 
 /// 一个内容包的概要。
 ///

@@ -1,18 +1,18 @@
-//! Optional end-to-end test against a real `llama-server` and a real model.
+//! 针对真实 `llama-server` 和真实模型的可选端到端测试。
 //!
-//! It is gated on two environment variables, because the rest of this crate's
-//! tests must stay hermetic:
+//! 它由两个环境变量控制，因为本 crate 的其余测试必须保持封闭：
 //!
-//! * `WORLDCREATION_LLAMA_SERVER` — path to `llama-server.exe`.
-//! * `WORLDCREATION_MODEL_GGUF` — path to the `.gguf` weights.
 //!
-//! Both being set means "a real server is expected to be available". This test
-//! never spawns it — supervising a child process belongs to the sidecar crate,
-//! not to the client. It connects to `WORLDCREATION_LLAMA_BASE_URL` instead
-//! (which the sidecar prints), and if that is missing it skips with an explicit
-//! message rather than passing quietly.
+//! * `WORLDCREATION_LLAMA_SERVER` —— `llama-server.exe` 的路径。
+//! * `WORLDCREATION_MODEL_GGUF` —— `.gguf` 权重的路径。
 //!
-//! Run it with:
+//! 两者都设置表示「应当有真实服务器可用」。本测试
+//! 从不自行启动它——子进程监管属于 sidecar crate 的职责，
+//! 而非客户端。它改为连接 `WORLDCREATION_LLAMA_BASE_URL`（由 sidecar 打印），
+//! 若该变量缺失，则带着明确信息跳过，
+//! 而不是静默通过。
+//!
+//! 运行方式：
 //!
 //! ```text
 //! WORLDCREATION_LLAMA_SERVER="…/llama-server.exe" \
@@ -30,8 +30,8 @@ use model_client::{
 };
 use serde_json::json;
 
-/// The `.gguf` model name is not derivable from the path reliably, so the
-/// request sends the server's default model by leaving `model` empty.
+/// `.gguf` 模型名无法可靠地从路径推导，因此请求通过
+/// 留空 `model` 来使用服务器的默认模型。
 fn real_request(timeout_ms: u64) -> ModelRequest {
     ModelRequest {
         request_id: String::from("req-real-1"),
@@ -74,7 +74,7 @@ fn real_request(timeout_ms: u64) -> ModelRequest {
     }
 }
 
-/// A trimmed, non-empty environment variable.
+/// 经过修剪的非空环境变量。
 fn env(name: &str) -> Option<String> {
     let value = std::env::var(name).ok()?;
     let trimmed = value.trim().to_string();
@@ -85,24 +85,24 @@ fn env(name: &str) -> Option<String> {
     }
 }
 
-/// The variables this test needs, all three of them.
+/// 本测试需要的三个环境变量。
 const REQUIRED_ENV: [&str; 3] = [
     "WORLDCREATION_LLAMA_SERVER",
     "WORLDCREATION_MODEL_GGUF",
     "WORLDCREATION_LLAMA_BASE_URL",
 ];
 
-/// Talks to a real `llama-server` the caller started.
+/// 与调用方启动的真实 `llama-server` 通信。
 ///
-/// `#[ignore]` rather than an early `return`: a normal `cargo test` run does not
-/// count it at all, and running it explicitly without the three variables exits
-/// `3` instead of reporting a pass. Contract §4.8 forbids the older shape
-/// (`eprintln!("SKIPPED")` + `return`), because it turns "nothing was verified"
-/// into a green tick — this test used to do exactly that.
+/// 使用 `#[ignore]` 而非提前 `return`：普通 `cargo test` 运行
+/// 完全不计入；显式运行但缺少三个变量时退出码为
+/// `3`，而不是报告通过。契约 §4.8 禁止旧做法
+/// （`eprintln!("SKIPPED")` + `return`），因为它把「什么都没验证」
+/// 变成绿灯——本测试过去正是如此。
 #[tokio::test]
 #[ignore = "requires a real llama-server and model: set WORLDCREATION_LLAMA_SERVER, WORLDCREATION_MODEL_GGUF and WORLDCREATION_LLAMA_BASE_URL, then run with --ignored"]
 async fn real_model_answers_a_schema_constrained_question() {
-    // Running an `#[ignore]`d test without its inputs is a mistake, not a no-op.
+    // 没有输入却运行 `#[ignore]` 测试是误用，不是空操作。
     let mut missing = Vec::new();
     for name in REQUIRED_ENV {
         if env(name).is_none() {
@@ -128,7 +128,7 @@ async fn real_model_answers_a_schema_constrained_question() {
 
     let port = LlamaServerPort::new(base_url.clone(), String::new());
 
-    // 1. Liveness, which the sidecar polls before the first real request.
+    // 1. 存活检查，sidecar 在首次真实请求前也会轮询。
     let health = port.health().await;
     assert!(
         health.ready,
@@ -136,7 +136,7 @@ async fn real_model_answers_a_schema_constrained_question() {
         health.detail
     );
 
-    // 2. One schema-constrained completion, the way the world asks.
+    // 2. 一次受 schema 约束的补全，与世界实际请求方式一致。
     let response = port
         .complete(real_request(60_000), CancelToken::new())
         .await
@@ -164,7 +164,7 @@ async fn real_model_answers_a_schema_constrained_question() {
         "the default model was requested, so config_id is <default>@<base>"
     );
 
-    // The grammar should have made this JSON; assert it really is.
+    // 语法约束本应保证这是 JSON；断言它确实是。
     let value: serde_json::Value = serde_json::from_str(response.text.trim())
         .unwrap_or_else(|err| panic!("the reply must be JSON ({err}): {}", response.text));
     let action = value
@@ -176,7 +176,7 @@ async fn real_model_answers_a_schema_constrained_question() {
         "the action must come from the enum: {action}"
     );
 
-    // Usage proves the reply really came from a model, not from a canned body.
+    // token 用量证明回复确实来自模型，而非预置内容。
     assert!(
         response.usage.prompt_tokens > 0,
         "a real server reports prompt usage, got {:?}",

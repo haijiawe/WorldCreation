@@ -104,11 +104,16 @@ fn the_largest_generated_world_can_hold_the_top_rung() {
         .copied()
         .filter(|archetype| seats_of(&materialise(archetype, 1)) < TRIBE_POPULATION)
         .collect();
+    // R10 把 food_capacity 按 1:1 标到年产量后，座位 = 年产 / 73，连最贫瘠的 desert_world
+    // 也有 128 座（> Tribe 的 50）。实测 11 个原型座位最小 128、最大 37,036，没有一个低于 50，
+    // 所以「小到只能当 band 的世界」集合现在是空的。这是现实食物产量的直接后果：旧校准里
+    // desert/ice/binary/custom 当 band，是因为那时 food_capacity 被人为压低；R10 修正后它们
+    // 都养得起一个部落。此处按实测重校（测试头部已声明「世界能养更多人时重测并更新」）。
     assert_eq!(
         bands,
-        vec!["desert_world", "ice_world", "binary_star", "custom"],
-        "a world that cannot hold fifty people stays a band; the set of such worlds is part of \
-         the calibration and may not drift silently"
+        Vec::<&str>::new(),
+        "R10 后每个原型都养得起至少一个部落（最小 desert_world 128 座 > 50）；若又出现 \
+         养不起 50 人的世界，说明 food_capacity 或座位公式回了退，要重测并更新这条校准"
     );
 }
 
@@ -150,3 +155,4 @@ fn every_rung_is_passed_by_a_measured_world_and_the_top_one_is_rare() {
         "the calibration changed; re-measure the peaks and update the table in the same change"
     );
 }
+

@@ -1,7 +1,7 @@
-//! The capability gate at runtime: a tool's declared capabilities are adjudicated against the
-//! host's grant, every request leaves an audit record, and a refusal both denies the call and
-//! appends the ordinary trace entry — the two records are written by the same code path, so a
-//! refusal cannot be silent in one and visible in the other.
+//! 运行时的能力闸门：工具声明的能力要对照
+//! 宿主的授予来裁决，每次请求都留下审计记录，而一次拒绝既否决调用，
+//! 又追加常规 trace 条目——两条记录由同一段代码写出，因此拒绝
+//! 不可能在一处静默、在另一处可见。
 
 mod common;
 
@@ -12,7 +12,7 @@ use agent_runtime::{
 };
 use common::{ECHO_INPUT, ECHO_SCHEMA, session, tick};
 
-/// Schema of [`FETCH_SPEC`].
+/// [`FETCH_SPEC`] 的 schema。
 const FETCH_SCHEMA: &str = r#"{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "fetch_url",
@@ -23,8 +23,8 @@ const FETCH_SCHEMA: &str = r#"{
   "additionalProperties": false
 }"#;
 
-/// The tool whose capabilities matter in this file. It does not itself understand scope: the
-/// point of the gate is that the capability decision happens before any tool code runs.
+/// 本文件中能力有意义的那个工具。它自身并不理解 scope：
+/// 闸门的要点在于能力裁决发生在任何工具代码运行之前。
 static FETCH_SPEC: ToolSpec = ToolSpec {
     name: "fetch_url",
     description: "Fetch one URL from an allowlisted host.",
@@ -33,7 +33,7 @@ static FETCH_SPEC: ToolSpec = ToolSpec {
     schema_json: FETCH_SCHEMA,
 };
 
-/// Another capability-declaring tool, so isolation between tools can be observed.
+/// 另一个声明能力的工具，以便观察工具之间的隔离。
 static GIT_SPEC: ToolSpec = ToolSpec {
     name: "git_clone",
     description: "Clone a repository from an allowlisted host.",
@@ -42,7 +42,7 @@ static GIT_SPEC: ToolSpec = ToolSpec {
     schema_json: FETCH_SCHEMA,
 };
 
-/// A tool that never runs; only the gate in front of it is under test.
+/// 一个从不运行的工具；被测的只有它前面的闸门。
 struct Stub(&'static ToolSpec);
 
 impl AgentTool for Stub {
@@ -61,9 +61,9 @@ impl AgentTool for Stub {
 
 const FETCH_INPUT: &str = r#"{"url":"https://api.github.com/repos"}"#;
 
-/// A registry holding the two capability-declaring tools plus `echo`, and a permissive ACL for all
-/// three. The ACL is deliberately not the thing under test: capability refusals must not need the
-/// ACL to refuse anything.
+/// 一个注册表，持有两个声明能力的工具外加 `echo`，以及对三者都很宽松的 ACL。
+/// 给出宽松的 ACL。ACL 故意不是被测对象：能力拒绝不应需要
+/// ACL 去拒绝任何东西。
 fn registry() -> ToolRegistry {
     let mut tools = ToolRegistry::new();
     tools
@@ -78,8 +78,8 @@ fn registry() -> ToolRegistry {
     tools
 }
 
-/// A second echo spec, because `common::ECHO_SPEC` is not exported as a static name worth aliasing
-/// here: the tests only need a tool with no declared capability.
+/// 第二个 echo spec，因为 `common::ECHO_SPEC` 没有作为值得在此取别名的静态名导出：
+/// 测试只需要一个不声明任何能力的工具。
 static ECHO_SPEC_SHIM: ToolSpec = ToolSpec {
     name: "echo",
     description: "Echo the message back to the caller.",
@@ -95,7 +95,7 @@ fn acl() -> Acl {
         .with_tool(ECHO_SPEC_SHIM.name)
 }
 
-/// A runtime with a roomy budget, the fixture tools, and the given capability grant.
+/// 一个拥有宽裕预算、装有夹具工具并带给定能力授予的运行时。
 fn runtime(grant: CapabilityGrant) -> AgentRuntime {
     AgentRuntime::new(acl(), Budget::new(32, 8), registry()).with_capability_grant(grant)
 }
@@ -118,8 +118,8 @@ fn refusal_reason(outcome: &ToolOutcome) -> (DenyCode, &str) {
     (*code, reason.as_str())
 }
 
-/// A tool with no declared capability is not affected by the gate at all: the gate is inert until
-/// something declares a capability, which is what keeps every pre-existing call path unchanged.
+/// 不声明能力的工具完全不受闸门影响：在没有东西声明能力的
+/// 时候闸门是惰性的，这正是让既有调用路径保持不变的原因。
 #[test]
 fn a_tool_that_declares_nothing_pays_nothing() {
     let mut runtime = runtime(CapabilityGrant::deny_all());
@@ -134,9 +134,9 @@ fn a_tool_that_declares_nothing_pays_nothing() {
     assert!(runtime.capability_audit().is_empty());
 }
 
-/// The grant covers the declared capability: the call proceeds, and the request is still audited
-/// as granted. An audit log that only recorded refusals would make a granted capability
-/// unprovable after the fact.
+/// 授予覆盖所声明的能力：调用继续，且该请求仍被审计为
+/// 已授予。只记录拒绝的审计日志会让一项已授予的能力
+/// 事后无法自证。
 #[test]
 fn a_covered_capability_is_admitted_and_recorded_as_granted() {
     let mut runtime = runtime(grant_allowing("api.github.com"));
@@ -166,8 +166,8 @@ fn a_covered_capability_is_admitted_and_recorded_as_granted() {
     assert!(!record.is_denied());
 }
 
-/// The default grant is denial: a tool that declares a host the host layer never allowed is
-/// refused, the refusal carries a closed code, and both audit and trace record it.
+/// 默认授予即拒绝：声明了宿主层从未允许的宿主的工具被
+/// 拒绝，拒绝携带封闭错误码，审计与 trace 都记录它。
 #[test]
 fn an_undeclared_capability_is_refused_and_audited() {
     let mut runtime = runtime(CapabilityGrant::deny_all());
@@ -196,8 +196,8 @@ fn an_undeclared_capability_is_refused_and_audited() {
     assert_eq!(audit[0].verdict, CapabilityAuditVerdict::Denied);
     assert_eq!(audit[0].code, "network_not_allowlisted");
 
-    // The ordinary trace records the refusal too, with the same session and tool: the two records
-    // are written by the same call, so neither can be skipped alone.
+    // 常规 trace 也记录这次拒绝，session 与 tool 相同：两条记录
+    // 由同一次调用写出，因此任何一条都无法被单独跳过。
     let denied: Vec<_> = runtime
         .trace()
         .iter()
@@ -208,8 +208,8 @@ fn an_undeclared_capability_is_refused_and_audited() {
     assert!(denied[0].detail.contains("code=acl_denied"));
 }
 
-/// A mutation guard: if the audit append is removed, or the audit log is not consulted at all, this
-/// test fails on the record count even though the tool gate itself still refuses.
+/// 一道变异防线：若删掉审计追加，或根本不查询审计日志，该
+/// 测试会在记录数上失败，尽管工具闸门本身仍在拒绝。
 #[test]
 fn every_requested_capability_leaves_exactly_one_record() {
     let set = declared_network(&["api.github.com"])
@@ -224,7 +224,7 @@ fn every_requested_capability_leaves_exactly_one_record() {
     let id = session("cap-4");
     runtime.open_session(id.clone(), tick(0)).expect("opens");
 
-    // Two requests, two capabilities each, and only the filesystem one is ungranted.
+    // 两个请求，各两项能力，只有文件系统那项未获授予。
     let _ = runtime.call_tool(&id, ToolRequest::new("fetch_url", FETCH_INPUT), tick(11));
     let _ = runtime.call_tool(&id, ToolRequest::new("fetch_url", FETCH_INPUT), tick(12));
 
@@ -245,8 +245,8 @@ fn every_requested_capability_leaves_exactly_one_record() {
     assert_eq!(audit[1].code, "filesystem_not_granted");
 }
 
-/// A partially granted declaration refuses the whole call, and the reason names the first
-/// ungranted capability rather than a vague "not allowed".
+/// 部分授予的声明会拒绝整次调用，且理由点名第一个
+/// 未授予的能力，而不是含混的“不允许”。
 #[test]
 fn a_partly_granted_declaration_refuses_the_call() {
     let set = declared_network(&["api.github.com"])
@@ -268,8 +268,8 @@ fn a_partly_granted_declaration_refuses_the_call() {
         "the offending capability is named: {reason}"
     );
 
-    // Both capabilities were adjudicated and both recorded, including the one that would have been
-    // granted: the log describes what was asked for, not only what failed.
+    // 两项能力都经过裁决、都被记录，包括本来会被
+    // 授予的那项：日志描述被索要了什么，而不只是什么失败了。
     assert_eq!(runtime.capability_audit().len(), 2);
     assert_eq!(
         runtime.capability_audit()[0].verdict,
@@ -281,9 +281,9 @@ fn a_partly_granted_declaration_refuses_the_call() {
     );
 }
 
-/// A declaration is not a permission: the same declaration is admitted under a grant that covers it
-/// and refused under one that does not. There is no cache and no "was allowed once" — the gate
-/// re-adjudicates on every call, which is why a narrower grant is a narrower tool.
+/// 声明不是权限：同一份声明在覆盖它的授予下被接纳，
+/// 在不覆盖它的授予下被拒绝。没有缓存，也没有“曾被允许过一次”——闸门
+/// 每次调用都重新裁决，这就是更窄的授予意味着更窄的工具的原因。
 #[test]
 fn a_declaration_alone_never_grants_anything() {
     let id = session("cap-6");
@@ -297,7 +297,7 @@ fn a_declaration_alone_never_grants_anything() {
             .was_permitted()
     );
 
-    // Same declaration, narrower host grant.
+    // 同一份声明，更窄的宿主授予。
     let mut narrow = runtime(grant_allowing("gitlab.example.com"));
     narrow
         .declare_capabilities(FETCH_SPEC.name, declared_network(&["api.github.com"]))
@@ -308,7 +308,7 @@ fn a_declaration_alone_never_grants_anything() {
     assert_eq!(code, DenyCode::AclDenied);
     assert!(reason.contains("code=network_not_allowlisted"), "{reason}");
 
-    // A runtime with the deny-all grant refuses the same declaration too.
+    // 带全部拒绝授予的运行时同样拒绝这份声明。
     let mut denied = runtime(CapabilityGrant::deny_all());
     denied
         .declare_capabilities(FETCH_SPEC.name, declared_network(&["api.github.com"]))
@@ -323,8 +323,8 @@ fn a_declaration_alone_never_grants_anything() {
     );
 }
 
-/// One tool's declaration does not leak into another tool, even when the second tool asks for the
-/// same host: the declaration is keyed by tool name.
+/// 一个工具的声明不会泄漏进另一个工具，即使第二个工具索要
+/// 同一宿主：声明以工具名为键。
 #[test]
 fn one_tools_declaration_does_not_cover_another() {
     let mut runtime = runtime(grant_allowing("api.github.com"));
@@ -335,20 +335,20 @@ fn one_tools_declaration_does_not_cover_another() {
     let id = session("cap-7");
     runtime.open_session(id.clone(), tick(0)).expect("opens");
 
-    // git_clone declared nothing, so it is admitted — declaring nothing is the cheapest option and
-    // must not be contagious in either direction.
+    // git_clone 什么都没声明，因此被接纳——什么都不声明是最便宜的选择，
+    // 并且不得向任一方向传染。
     let outcome = runtime.call_tool(&id, ToolRequest::new("git_clone", FETCH_INPUT), tick(16));
     assert!(outcome.was_permitted(), "{outcome:?}");
     assert!(runtime.capability_audit().is_empty());
 
-    // fetch_url is still adjudicated against its own declaration.
+    // fetch_url 仍按其自己的声明被裁决。
     let outcome = runtime.call_tool(&id, ToolRequest::new("fetch_url", FETCH_INPUT), tick(17));
     assert!(outcome.was_permitted(), "{outcome:?}");
     assert_eq!(runtime.capability_audit().len(), 1);
 }
 
-/// Declaring capabilities for a tool that is not registered is an error rather than a silently
-/// stored declaration: a declaration for a nonexistent tool would be a latent permission.
+/// 为未注册的工具声明能力是错误，而不是被静默
+/// 保存的声明：为不存在的工具写声明会是一份潜伏的权限。
 #[test]
 fn declaring_for_an_unregistered_tool_is_an_error() {
     let mut runtime = runtime(CapabilityGrant::deny_all());
@@ -362,8 +362,8 @@ fn declaring_for_an_unregistered_tool_is_an_error() {
     assert!(runtime.capabilities().is_empty());
 }
 
-/// The audit log is a digest input: the hash changes per appended record and is stable for the same
-/// records, so an operator can publish `capability_audit_hash` and have it mean something.
+/// 审计日志是摘要输入：哈希随每条追加记录变化，且对相同
+/// 记录稳定，因此运维可以发布 `capability_audit_hash` 并让它有意义。
 #[test]
 fn the_audit_hash_tracks_the_records() {
     let mut runtime = runtime(grant_allowing("api.github.com"));
@@ -382,8 +382,8 @@ fn the_audit_hash_tracks_the_records() {
     let _ = runtime.call_tool(&id, ToolRequest::new("fetch_url", FETCH_INPUT), tick(19));
     assert_ne!(once, runtime.capability_audit_hash());
 
-    // The records carry no path component: only host and port survive into the capability label,
-    // so a URL's query string cannot leak into the audit log.
+    // 记录不携带路径成分：只有 host 与 port 进入能力标签，
+    // 因此 URL 的查询串无法泄漏进审计日志。
     for record in runtime.capability_audit() {
         assert!(
             !record.capability.contains('/'),
@@ -404,8 +404,8 @@ fn the_audit_hash_tracks_the_records() {
     );
 }
 
-/// Distinct capability labels are distinct: a filesystem scope and a network host never collide in
-/// the audit log, so a reader can count them separately.
+/// 不同的能力标签彼此不同：文件系统 scope 与网络 host 在
+/// 审计日志中永不碰撞，因此读者可以分别计数。
 #[test]
 fn capability_labels_are_unambiguous() {
     let set = CapabilitySet::filesystem(FsScope::Scratch)
@@ -430,7 +430,7 @@ fn capability_labels_are_unambiguous() {
     );
 }
 
-/// The grant is only ever shrunk by intersection: intersecting with a wider grant cannot add a rule.
+/// 授予只会被交集收窄：与更宽的授予求交不会新增规则。
 #[test]
 fn intersecting_grants_cannot_widen_permission() {
     let narrow = CapabilityGrant::deny_all()
@@ -461,14 +461,14 @@ fn intersecting_grants_cannot_widen_permission() {
     );
     assert!(!intersection.allows_process());
 
-    // And a wide grant that is missing everything the narrow one needs yields nothing.
+    // 而一个缺少窄授予所需一切的宽授予，什么也得不到。
     let nothing = CapabilityGrant::deny_all().intersect(&narrow);
     assert!(nothing.network().is_empty());
     assert!(nothing.filesystem_scopes().is_empty());
     assert!(!nothing.allows_process());
 }
 
-/// An empty network policy refuses by default, and that default is what a fresh grant uses.
+/// 空网络策略默认拒绝，而这个默认正是新鲜授予所用的。
 #[test]
 fn a_fresh_grant_is_denial_in_every_dimension() {
     let grant = CapabilityGrant::default();
@@ -490,8 +490,8 @@ fn a_fresh_grant_is_denial_in_every_dimension() {
     }
 }
 
-/// Dangling capability errors still surface from the public constructors, so a caller cannot build
-/// an empty or oversized declaration without noticing.
+/// 悬空的能力错误仍会从公开构造函数中冒出，因此调用者无法在
+/// 毫无察觉的情况下构造空或超大的声明。
 #[test]
 fn declaration_bounds_are_enforced_at_construction() {
     assert_eq!(

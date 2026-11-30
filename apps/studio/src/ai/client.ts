@@ -1,51 +1,51 @@
 /**
- * The single transport seam for the AI sidecar panel (JOB-0005 §4.6/§4.7).
+ * AI sidecar 面板唯一的传输接缝（JOB-0005 §4.6/§4.7）。
  *
- * Like `projection/client.ts`, the UI never calls `invoke` outside this file:
- * `AiPanel` receives an `AiStatusClient`, so tests inject a stub and the panel
- * never needs the Tauri bridge. The two commands are the frozen ones from §4.6 —
- * nothing here can write world state, which is what the
- * `ui-world-state-writes` boundary rule requires:
+ * 与 `projection/client.ts` 一样，UI 在这个文件之外从不调用 `invoke`：
+ * `AiPanel` 收到的是一个 `AiStatusClient`，因此测试注入桩，面板
+ * 永远不需要 Tauri 桥。这两条命令是 §4.6 冻结的那两条——
+ * 这里没有任何东西能写世界状态，这正是
+ * `ui-world-state-writes` 边界规则所要求的：
  *
  *   invoke('ai_status')
- *     -> AiStatusDto        (read-only status of the sidecar)
+ *     -> AiStatusDto        （sidecar 的只读状态）
  *
  *   invoke('set_ai_enabled', { enabled })
- *     -> AiStatusDto        (the status AFTER the switch was applied)
+ *     -> AiStatusDto        （开关应用*之后*的状态）
  *
- * Both return the same DTO, and both are decoded by `parseAiStatus`, so a toggle
- * cannot come back through a looser path than a status read.
+ * 两者返回同一个 DTO，且都由 `parseAiStatus` 解码，因此一次开关
+ * 不可能经由比状态读取更宽松的路径回来。
  *
- * The wire shape itself is declared in `ai/status.ts` (with its migration note to
- * the generated `AiStatusDto`); this file only moves bytes and enforces that the
- * caller cannot send something that is not a boolean.
+ * 线上形状本身声明在 `ai/status.ts`（并带有指向生成的 `AiStatusDto` 的
+ * 迁移说明）；本文件只搬运字节，并强制调用方
+ * 无法发送不是布尔值的东西。
  */
 import { invoke } from '@tauri-apps/api/core';
 
 import { parseAiStatus, type AiStatus } from './status';
 
-/** The status command (§4.6). Read-only: it never mutates world state. */
+/** 状态命令（§4.6）。只读：它从不改变世界状态。 */
 export const AI_STATUS_COMMAND = 'ai_status';
 
-/** The only mutating-ish command this panel may call: it flips a setting, not the world. */
+/** * 本面板唯一可以调用的、近似变更型的命令：它翻转一个设置，不是翻转世界。 */
 export const SET_AI_ENABLED_COMMAND = 'set_ai_enabled';
 
 /**
- * Injected seam for the AI panel.
+ * AI 面板的注入接缝。
  *
- * Two methods, both returning the same frozen DTO: there is deliberately no
- * `enable()`/`disable()` pair (the wire has one boolean parameter) and no
- * "proposals" method (the DTO carries counters, not a list — see
- * `ai/rejections.ts` for where rejection rows come from).
+ * 两个方法，都返回同一个冻结的 DTO：这里刻意没有
+ * `enable()`/`disable()` 一对（线上只有一个布尔参数），也没有
+ * “proposals”方法（DTO 携带的是计数器而不是列表——拒绝行来自哪里
+ * 见 `ai/rejections.ts`）。
  */
 export interface AiStatusClient {
-  /** Current sidecar status; a pure read. */
+  /** 当前 sidecar 状态；一次纯读取。 */
   status(): Promise<AiStatus>;
-  /** Flip the AI switch; resolves with the status the backend applied. */
+  /** * 翻转 AI 开关；以后端实际应用的状态兑现。 */
   setEnabled(enabled: boolean): Promise<AiStatus>;
 }
 
-/** Production client: one thin `invoke` per command, decoded and type-guarded. */
+/** * 生产客户端：每条命令一个薄薄的 `invoke`，解码并做类型守卫。 */
 export function createTauriAiClient(): AiStatusClient {
   return {
     async status() {
@@ -53,9 +53,9 @@ export function createTauriAiClient(): AiStatusClient {
       return parseAiStatus(raw);
     },
     async setEnabled(enabled: boolean) {
-      // The command takes exactly one boolean argument (§4.6). Refusing a
-      // non-boolean here keeps a truthy string from being sent as `true` by the
-      // Tauri serializer after some future refactor loses the type.
+      // 该命令只接受恰好一个布尔参数（§4.6）。在此处拒绝
+      // 非布尔值，可避免将来某次重构丢掉类型后，一个真值字符串
+      // 被 Tauri 序列化器当作 `true` 发出去。
       if (typeof enabled !== 'boolean') {
         throw new TypeError(`set_ai_enabled expects a boolean, got ${typeof enabled}`);
       }
@@ -66,11 +66,11 @@ export function createTauriAiClient(): AiStatusClient {
 }
 
 /**
- * Test/dev-only client over fixed statuses. Never persisted, never authoritative.
+ * 仅供测试/开发使用的客户端，基于固定状态。从不持久化，从不是权威。
  *
- * `onSetEnabled` defaults to flipping `enabled` on the base status, which is
- * enough for the panel's happy path; a test that cares about the applied status
- * (or about a rejection) passes its own function.
+ * `onSetEnabled` 默认翻转基础状态上的 `enabled`，这对
+ * 面板的正常路径已经够用；关心实际应用状态（或关心一次拒绝）的测试
+ * 会传入自己的函数。
  */
 export function createMockAiClient(
   base: AiStatus,

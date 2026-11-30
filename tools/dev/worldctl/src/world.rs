@@ -12,7 +12,8 @@
 //! CLI prints exactly what it printed before the move.
 
 pub use app_api::materialise::{
-    BEINGS_PER_LOCATION, GeneratedWorld, LOCATIONS_PER_REGION, digest_hex, legal_archetypes,
+    BEINGS_PER_LOCATION, GeneratedWorld, LOCATIONS_PER_REGION, StartPopulation, digest_hex,
+    legal_archetypes,
 };
 
 use app_api::error::{ApiError, ErrorCode};
@@ -56,6 +57,20 @@ pub fn generate(
 /// generated world has more than `ENTITY_ID_MAX_COUNTER` zones.
 pub fn materialise(generated: &GeneratedWorld) -> Result<WorldState, ToolError> {
     app_api::materialise::materialise(generated, CORRELATION_ID).map_err(|error| tool_error(&error))
+}
+
+/// Builds the initial [`WorldState`] with an explicit start population (R20).
+///
+/// # Errors
+///
+/// [`ToolError`] with exit code `2` for a rejected `StartPopulation` (0, over cap, unknown
+/// region) and `1` if the generated world cannot mint entity ids.
+pub fn materialise_with_population(
+    generated: &GeneratedWorld,
+    start: &StartPopulation,
+) -> Result<WorldState, ToolError> {
+    app_api::materialise::materialise_with_population(generated, Some(start), CORRELATION_ID)
+        .map_err(|error| tool_error(&error))
 }
 
 /// Maps an [`ApiError`] onto the §5.4 exit-code split.

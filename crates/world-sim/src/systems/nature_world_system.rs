@@ -1,27 +1,27 @@
-//! Nature, world pass: terrain capacity, weather, degradation and the standing ecosystem.
+//! 自然·世界通路：地形承载、天气、退化与现存生态系统。
 //!
-//! This is the slow pass of the natural layer. It runs in [`Stage::DerivePhysical`], before
-//! anything reads the physical world, and it does its work once per **world day** rather than
-//! once per tick: weather, decay and growth are daily facts, and a per-tick pass would merely
-//! multiply the same numbers by the day length.
+//! 这是自然层的慢通路。它运行于 [`Stage::DerivePhysical`]，在任何东西
+//! 读取物理世界之前，而且它的工作每个 **世界日** 做一次，而不是
+//! 每个 tick 一次：天气、衰变与增长是每日事实，逐 tick 通路只会
+//! 把同样的数字按日照长度乘一遍。
 //!
-//! What the pass derives, in order:
+//! 该通路依次推导的东西：
 //!
-//! 1. **Terrain capacity** (CAP-030) — the region's carrying capacity is derived from its
-//!    terrain and its present health, so terrain is a cause rather than a label.
-//! 2. **Weather and degradation** (CAP-031) — one weather draw per region and day; an extreme
-//!    day degrades the region, and a region that has been quiet long enough recovers.
-//! 3. **Producer growth** (CAP-032) — producers grow towards the capacity they can carry,
-//!    clamped by the region's health, written as absolute biomass.
-//! 4. **Resource sync** (CAP-036) — the wilderness stock of each location is raised towards a
-//!    target computed from capacity and producer biomass, never lowered and never accumulated.
-//! 5. **Territory** (CAP-030) — a faction adjacent to its own land may claim a neighbouring
-//!    region; adjacency is the gate, which is what the CAP's invariant is about.
+//! 1. **地形承载**（CAP-030）——区域的承载容量由地形与其当前
+//!    健康推导，因此地形是原因，而不是标签。
+//! 2. **天气与退化**（CAP-031）——每个区域每天一次天气抽取；极端
+//!    的日子会退化区域，而足够长时间安静的区域会恢复。
+//! 3. **生产者增长**（CAP-032）——生产者朝其能承载的容量增长，
+//!    受区域健康约束，以绝对生物量写入。
+//! 4. **资源同步**（CAP-036）——每个地点的荒野存量被提升到由容量与
+//!    生产者生物量算出的目标，绝不降低、也绝不累加。
+//! 5. **领地**（CAP-030）——与自己土地相邻的派系可以宣称相邻
+//!    区域；相邻关系就是闸门，这正是该 CAP 不变量所关于的东西。
 //!
-//! Every number is derived from the state and the tick; the only randomness is the weather
-//! draw, which goes through the system's own [`RngScope`](crate::system::RngScope) stream. The
-//! pass writes absolute values through a planning map, so a species or location is written at
-//! most once per tick.
+//! 每个数字都由状态与 tick 推导；唯一的随机性是天气
+//! 抽取，它走系统自身的 [`RngScope`](crate::system::RngScope) 流。该
+//! 通路通过规划 map 写入绝对值，因此一个物种或地点每个 tick 至多
+//! 写入一次。
 
 use std::collections::BTreeMap;
 
@@ -41,27 +41,27 @@ use crate::state::WorldState;
 use crate::system::{System, SystemContext};
 use world_rng::Purpose;
 
-/// Identifier of the nature world pass.
+/// 自然世界通路的标识符。
 pub const SYSTEM_ID: SystemId = SystemId::new(18);
 
-/// The pass runs every tick; the daily gate inside it does the real scheduling.
+/// 该通路每个 tick 运行；其中每日闸才是真正的调度。
 pub const RUN_EVERY_TICKS: u32 = 1;
 
-/// Cadence of the nature world pass.
+/// 自然世界通路的节奏。
 pub const CADENCE: Cadence = match Cadence::every(RUN_EVERY_TICKS) {
     Ok(cadence) => cadence,
     Err(_) => Cadence::EVERY_TICK,
 };
 
-/// How often, in world days, a faction tries to claim a neighbouring region.
+/// 每隔多少个世界日，一个派系尝试宣称相邻区域。
 pub const CLAIM_INTERVAL_DAYS: u64 = 5;
 
-/// Static description of the nature world pass.
+/// 自然世界通路的静态描述。
 ///
-/// It reads the clock ([`StateLens::Meta`]), the geography and the standing biomass
-/// ([`StateLens::Physical`], [`StateLens::Ecology`]) and the history it folds
-/// ([`StateLens::Narrative`]); it writes the same physical and ecological aggregates plus the
-/// events it announces.
+/// 它读取时钟（[`StateLens::Meta`]）、地理与现存生物量
+/// （[`StateLens::Physical`]、[`StateLens::Ecology`]）以及它折叠的历史
+/// （[`StateLens::Narrative`]）；它写入相同的物理与生态聚合，外加它宣告的
+/// 事件。
 pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     SYSTEM_ID,
     Stage::DerivePhysical,
@@ -81,12 +81,12 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// Derives the physical and ecological state of the world once per day.
+/// 每天推导一次世界的物理与生态状态。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct NatureWorldSystem;
 
 impl NatureWorldSystem {
-    /// Creates the system.
+    /// 创建该系统。
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -99,8 +99,8 @@ impl System for NatureWorldSystem {
     }
 
     fn run(&self, cx: &SystemContext<'_>, out: &mut ChangeSet) -> Result<(), SystemError> {
-        // A world with no planet has no natural layer. Returning here without a single mutation
-        // is what keeps every pre-natural-layer fixture bit-for-bit unchanged.
+        // 没有星球的世界没有自然层。在这里不做任何 mutation 就返回，
+        // 使每个自然层之前的测试夹具保持逐位不变。
         if !crate::nature::layer_active(cx.state) {
             return Ok(());
         }
@@ -117,12 +117,12 @@ impl System for NatureWorldSystem {
                 detail: "the world clock cannot place this tick in a season".to_string(),
             });
         };
-        // Everything below is a daily fact.
+        // 以下一切都是每日事实。
         if !crate::nature::is_day_start(clock, cx.tick) {
             return Ok(());
         }
         if day == 0 {
-            // Day zero is the world as authored: measure it, do not rewrite it.
+            // 第零日是世界被撰写时的样子：测量它，不要改写它。
             return Ok(());
         }
 
@@ -131,7 +131,7 @@ impl System for NatureWorldSystem {
         let mut capacity_plan: BTreeMap<EntityId, Grams> = BTreeMap::new();
         let mut stock_plan: BTreeMap<EntityId, Grams> = BTreeMap::new();
 
-        // --- 1/2. Terrain capacity, weather and degradation, one region at a time. ---
+        // --- 1/2. 地形承载、天气与退化，一次一个区域。 ---
         for region in &regions {
             let health = environment::region_environment(cx.state, *region);
             let output_bp = environment::output_modifier_bp(health.degradation);
@@ -147,8 +147,8 @@ impl System for NatureWorldSystem {
                 capacity_plan.insert(*region, derived);
             }
 
-            // One weather draw per region and day. The roll is keyed by the region and the tick,
-            // so the same day in the same region draws the same weather on every run.
+            // 每个区域每天一次天气抽取。该掷骰按区域与 tick 键入，
+            // 因此同一区域的同一天每次运行都抽到同样的天气。
             let mut stream = cx.rng.stream(*region, Purpose::Climate);
             let weather_roll = stream
                 .next_u32_below(u32::from(climate::WEATHER_WEIGHT_TOTAL_BP))
@@ -164,9 +164,9 @@ impl System for NatureWorldSystem {
                     source,
                 })?;
             let extreme = climate::extreme_weather(season, extreme_roll);
-            // Ordinary extreme weather (a storm, a hail day) is recorded but does not scar the
-            // land; the rarer climate extreme is what degrades it. Keeping those two triggers
-            // apart is what makes the quiet month that recovery needs actually reachable.
+            // 普通的极端天气（一场风暴、一个冰雹日）会被记录，但不会给
+            // 土地留下伤痕；更罕见的气候极端才会退化它。把这两个
+            // 触发条件分开，正是让恢复所需的安静月份真正可达的原因。
             let mut degraded = false;
             if let Some(extreme) = extreme {
                 out.push(Mutation::AppendEvent {
@@ -177,7 +177,7 @@ impl System for NatureWorldSystem {
                     )
                     .with_payload(Payload::new(weather_payload(extreme.code(), day))),
                 });
-                // An extreme climate event is what degrades the land.
+                // 极端气候事件才是退化土地的东西。
                 out.push(Mutation::AppendEvent {
                     draft: EventDraft::new(
                         nature_kind(EVENT_KIND_ENVIRONMENT_DEGRADE)?,
@@ -200,8 +200,8 @@ impl System for NatureWorldSystem {
                     .with_payload(Payload::new(weather_payload(weather.code(), day))),
                 });
             }
-            // Healing is a fact of its own and is not cancelled by wet weather: what matters is
-            // that no extreme has degraded this region for `RECOVER_INACTIVITY_DAYS`.
+            // 恢复是它自己的事实，且不会被湿润天气取消：重要的是
+            // 没有极端事件在 `RECOVER_INACTIVITY_DAYS` 内退化过该区域。
             if !degraded
                 && health.degradation > 0
                 && environment::should_recover(day, health.last_degradation_day)
@@ -218,7 +218,7 @@ impl System for NatureWorldSystem {
             }
         }
 
-        // --- 3. Producers grow towards what their region can carry. ---
+        // --- 3. 生产者朝其区域能承载的量增长。 ---
         for species in ecology::producer_species(cx.state) {
             let Some(region) = ecology::habitat(cx.state, species) else {
                 continue;
@@ -236,7 +236,7 @@ impl System for NatureWorldSystem {
             }
         }
 
-        // --- 4. Resource sync: clamp the standing crop to what the biosphere can carry. ---
+        // --- 4. 资源同步：把现存作物压到生物圈能承载的量。 ---
         let mut per_region_producers: BTreeMap<EntityId, Grams> = BTreeMap::new();
         for species in ecology::producer_species(cx.state) {
             let Some(region) = ecology::habitat(cx.state, species) else {
@@ -257,25 +257,25 @@ impl System for NatureWorldSystem {
             let health = environment::region_environment(cx.state, region);
             let output_bp = environment::output_modifier_bp(health.degradation);
             let ceiling = resource_sync::target_stock(location.food_capacity, producers, output_bp);
-            // A ceiling, not a floor, and that is the whole difference between an economy and a
-            // tap. Growth belongs to `resource_system`, which adds `Location::regen_per_tick`
-            // every sixth tick; this pass only lowers the standing crop to what the local
-            // biosphere can carry. Written as a floor it refilled every deficit on the very next
-            // tick, so no harvest ever cost anything and the natural layer recorded zero deaths
-            // (JOB-0069). Written as a ceiling, `target_stock`'s promise holds: an endangered
-            // producer base really does stop feeding the settlement above it. The target is
-            // absolute, so running this twice on an unchanged world leaves the stock alone.
+            // 这是上限，不是下限，而这正是经济与自来水的全部区别。
+            // 增长属于 `resource_system`，它每六个 tick 加上 `Location::regen_per_tick`；
+            // 本通路只把现存作物降低到当地生物圈能承载的量。
+            // 若写为下限，它会在下一个 tick 就补满每个亏空，
+            // 于是任何收获都不再花费什么，自然层也记录了零死亡
+            // （JOB-0069）。写为上限后，`target_stock` 的承诺成立：一个濒危的
+            // 生产者基底确实会停止喂养其上的聚落。目标是
+            // 绝对值，因此在未变化的世界中运行两次会让存量保持不变。
             if ceiling.get() < location.food_stock.get() {
                 stock_plan.insert(*location_id, ceiling);
             }
         }
 
-        // --- 5. Territory: only a faction already holding adjacent land may claim. ---
+        // --- 5. 领地：只有已持有相邻土地的派系才能宣称。 ---
         let claims = geography::territorial_claims(cx.state);
         if day % CLAIM_INTERVAL_DAYS == 0 {
             for faction in cx.state.society.factions.keys() {
                 let candidate = if claims.values().any(|holder| holder == faction) {
-                    // An established faction presses its border.
+                    // 一个已成型的派系推进其边界。
                     claims.iter().find_map(|(region, holder)| {
                         if holder != faction {
                             return None;
@@ -285,7 +285,7 @@ impl System for NatureWorldSystem {
                             .find(|candidate| !claims.contains_key(candidate))
                     })
                 } else {
-                    // A landless faction takes the first region it can.
+                    // 一个无地派系夺取它所能夺的第一个区域。
                     regions.first().copied()
                 };
                 let Some(candidate) = candidate else {
@@ -305,7 +305,7 @@ impl System for NatureWorldSystem {
             }
         }
 
-        // --- Hazards start here so the life pass only ever *closes* them. ---
+        // --- 灾害从这里开始，因此生命通路永远只 *闭合* 它们。 ---
         for region in &regions {
             if hazard::has_active_disaster(cx.state, *region) {
                 continue; // idempotent: one live disaster per region, ever
@@ -374,13 +374,13 @@ impl System for NatureWorldSystem {
     }
 }
 
-/// One hundred percent as a `u32`, for a bounded RNG draw.
+/// 作为 `u32` 的一百分之百，用于有界 RNG 抽取。
 const FULL_SCALE_U32: u32 = 10_000;
 
-/// The largest magnitude roll the disaster table accepts.
+/// 灾害表能接受的最大强度掷骰。
 const MAX_MAGNITUDE_ROLL: u32 = 10;
 
-/// Builds a nature event kind, reporting a defect in the constant rather than panicking.
+/// 构建一个自然事件类型，遇到缺陷时报告而不是 panic。
 fn nature_kind(name: &str) -> Result<KindId, SystemError> {
     KindId::new(name).map_err(|source| SystemError::InvalidChange {
         system: SYSTEM_ID,
@@ -388,15 +388,15 @@ fn nature_kind(name: &str) -> Result<KindId, SystemError> {
     })
 }
 
-/// The biomass a species has after this pass's planned writes.
+/// 某物种经本通路规划写入后的生物量。
 fn biomass_after(plan: &BTreeMap<EntityId, Grams>, state: &WorldState, species: EntityId) -> Grams {
     plan.get(&species)
         .copied()
         .unwrap_or_else(|| ecology::biomass_of(state, species))
 }
 
-/// The payload of a territory claim: the faction that claimed, then the region claimed.
-/// The payload of a weather event: the weather code and the absolute day it happened on.
+/// 领地宣称的 payload：先是宣称的派系，然后是宣称的区域。
+/// 天气事件的 payload：天气 code 与它发生的绝对日。
 fn weather_payload(code: u8, day: u64) -> Vec<u8> {
     let mut payload = Vec::with_capacity(9);
     payload.push(code);

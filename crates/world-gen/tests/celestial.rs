@@ -16,7 +16,7 @@ use world_gen::config::Archetype;
 use world_gen::layers::celestial::{CelestialSystem, PlanetKind, StarClass};
 use world_gen::layers::meta::MetaPhysics;
 
-/// Every archetype whose preset sets `requires_habitable_planet`.
+/// 预设中设置了 `requires_habitable_planet` 的所有原型。
 const HABITABLE_ARCHETYPES: [Archetype; 6] = [
     Archetype::RealisticEarth,
     Archetype::HighFantasy,
@@ -218,9 +218,9 @@ fn derived_planet_values_are_self_consistent() {
                     planet.name
                 );
 
-                // Kepler: `orbital_period = au^1.5 * 365.25`. The period was computed from the
-                // unquantised AU and the AU then rounded to Q20, so compare with enough
-                // slack for that boundary effect and not more.
+                // 开普勒第三定律：`orbital_period = au^1.5 * 365.25`。周期由未量化的 AU 计算，
+                // 之后 AU 才四舍五入到 Q20，因此比较时要为该边界效应留出足够余量，但不要过度放宽。
+                // 不给更多余量。
                 let expected_period = au.powf(1.5) * 365.25;
                 let period = planet.orbital_period_days.to_f64();
                 assert!(
@@ -229,7 +229,7 @@ fn derived_planet_values_are_self_consistent() {
                     planet.name
                 );
 
-                // An atmosphere is either absent or normalised.
+                // 大气层要么不存在，要么已经归一化。
                 let composition = &planet.atmosphere.composition;
                 if composition.is_empty() {
                     assert_eq!(
@@ -250,7 +250,7 @@ fn derived_planet_values_are_self_consistent() {
                     );
                 }
 
-                // Only rocky bodies carry moons, and giants are hydrogen-dominated.
+                // 只有岩质天体带有卫星，巨行星以氢为主。
                 if planet.kind.is_giant() {
                     assert!(
                         planet.moons.is_empty(),
@@ -352,7 +352,7 @@ fn star_class_follows_the_archetype_preset() {
             "a binary system's primary is F/G/K, got {binary:?}"
         );
 
-        // Luminosity and habitable zone are derived from the star, not rolled.
+        // 光度和宜居带由恒星推导，而不是随机抽取。
         let star = system(Archetype::RealisticEarth, raw_seed).star;
         let luminosity = star.luminosity.to_f64();
         assert!(luminosity > 0.0);

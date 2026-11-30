@@ -1,4 +1,4 @@
-//! Determinism: the same inputs must produce byte-identical worlds.
+//! 确定性：相同的输入必须产生逐字节相同的世界。
 
 mod common;
 
@@ -66,14 +66,14 @@ fn no_float_in_state() {
     let registry = common::registry();
     common::run_ticks(&mut state, &registry, 40);
 
-    // A clone must serialize to the very same bytes: nothing in the state can be a
-    // pointer, a hash-map iteration order or a non-canonical encoding.
+    // 克隆必须序列化成完全相同的字节：状态中不能有
+    // 指针、哈希表遍历顺序或非规范编码。
     let bytes = state_hash(&state);
     assert_eq!(bytes, state_hash(&state.clone()));
 
-    // And nothing in the state may be a floating point number. `serde_json` renders a
-    // float with a fractional part or an exponent, so a whole-tree scan catches an `f64`
-    // field added to any of the twelve fields.
+    // 并且状态中不得有任何浮点数。`serde_json` 会把
+    // 带小数部分或指数的浮点数渲染出来，因此全树扫描能抓住一个 `f64`
+    // 字段，它被加在十二个字段中的任意一个上。
     let json = serde_json::to_value(&state).expect("state serializes to JSON");
     assert!(
         !contains_float(&json),

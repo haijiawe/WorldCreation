@@ -1,48 +1,48 @@
-//! The dynasty cycle: four phases, the mandate of heaven, civil war and succession (CAP-067).
+//! 王朝循环：四个阶段、天命、内战与继承（CAP-067）。
 //!
-//! This is the fact layer behind [`crate::systems::dynasty_system`]. The old engine kept a single
-//! mutable dynasty object — `phase`, `power`, `treasury`, `mandateScore`, `eraName` — and advanced
-//! it in place. [`crate::state::WorldState`] has no such object: [`crate::state::Polity`] carries a
-//! schema version and a treasury, a faction carries a name and a membership, and nothing carries a
-//! phase or a mandate.
+//! 这是 [`crate::systems::dynasty_system`] 背后的事实层。旧引擎维护一个
+//! 可变的王朝对象——`phase`、`power`、`treasury`、`mandateScore`、`eraName`——并原地
+//! 推进它。[`crate::state::WorldState`] 没有这样的对象：[`crate::state::Polity`] 带一个
+//! schema 版本和一个国库，派系带名字与成员，而没有任何东西带一个
+//! 阶段或一份天命。
 //!
-//! # What replaces the mutable object
+//! # 用什么替代可变对象
 //!
-//! Four fact kinds, one per transition, and a fold that reconstructs the object from them:
+//! 四种事实类型，每种对应一次转变，外加一个从这些事实重建该对象的 fold：
 //!
-//! * [`EVENT_KIND_ASCENDED`] — a dynasty came to power, with the power it took office at;
-//! * [`EVENT_KIND_TURN`] — a phase change from one phase to the next;
-//! * [`EVENT_KIND_MANDATE`] — the mandate moved, and why;
-//! * [`EVENT_KIND_EXTINCT`] — the dynasty fell, and why;
-//! * [`EVENT_KIND_SUCCESSOR`] — the mandate passed to another faction.
+//! * [`EVENT_KIND_ASCENDED`] —— 一个王朝掌权，并带上任时的实力；
+//! * [`EVENT_KIND_TURN`] —— 从一个阶段到下一阶段的阶段变化；
+//! * [`EVENT_KIND_MANDATE`] —— 天命发生了移动，以及原因；
+//! * [`EVENT_KIND_EXTINCT`] —— 王朝覆灭，以及原因；
+//! * [`EVENT_KIND_SUCCESSOR`] —— 天命转交给另一个派系。
 //!
-//! A phase is therefore `last turn's target, or Founding if there was none`; the mandate is
-//! `last mandate fact, grown by the monthly rule`, and nothing about the cycle can be altered by a
-//! restart, because a restart cannot rewrite a committed fact.
+//! 因此一个阶段是 `last turn's target, or Founding if there was none`；天命则是
+//! `last mandate fact, grown by the monthly rule`，重启无法改变循环中的任何东西，
+//! 因为重启不能改写一条已提交的事实。
 //!
-//! # Two rules that need history
+//! # 两条需要历史的规则
 //!
-//! The old engine declined a dynasty when `power` had dropped by thirty from where it stood, which
-//! is a **derivative over time**, not a level. A fold has the history to compute it: the ascension
-//! fact records the power the dynasty began at, and the current power comes from
-//! [`crate::politics::power_score`]. The same is true of lavishness — one roll a year against the
-//! mandate — which the owning system performs once per year behind the day gate.
+//! 旧引擎在 `power` 从它原处水平下降三十时判定王朝衰退，这
+//! 是**随时间的导数**，而不是一个水平值。fold 拥有计算它所需的历史：登位
+//! 事实记录了王朝开始时的实力，当前实力来自
+//! [`crate::politics::power_score`]。奢华同样如此——每年对
+//! 天命掷一次骰——由所属系统在日门之后每年执行一次。
 //!
-//! # Substitutions
+//! # 替代关系
 //!
-//! * **Power is derived.** Standings are the faction's member strength ([`crate::politics::power_score`]),
-//!   not a number the engine nudges.
-//! * **Treasury is the world's, not the dynasty's.** The old engine's `treasury` was the dynasty's
-//!   purse; here it is [`crate::state::Polity::treasury`], shared with the market levy. A dynasty
-//!   is poor when the world is poor — a semantic downgrade, recorded here rather than hidden.
-//! * **Mood is absent.** The old engine raised the mood of dynasty members for thirty days after a
-//!   change of house. [`crate::state::Being`] has no mood field, so the aftermath is recorded as a
-//!   [`EVENT_KIND_SUCCESSOR`] fact and nothing downstream reads it yet.
+//! * **实力是推导出来的。** 地位是派系的成员强度（[`crate::politics::power_score`]），
+//!   而不是引擎微调的数字。
+//! * **国库属于世界，不属于王朝。** 旧引擎的 `treasury` 是王朝的
+//!   钱袋；这里它是 [`crate::state::Polity::treasury`]，与市场征税共用。
+//!   世界穷则王朝穷——这是一次语义降级，记在这里而不是藏起来。
+//! * **情绪缺失。** 旧引擎在换朝后三十天里提升王朝成员的情绪。
+//!   [`crate::state::Being`] 没有情绪字段，所以余波被记录为一条
+//!   [`EVENT_KIND_SUCCESSOR`] 事实，暂时没有下游读取它。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! Every list is ordered by committed sequence, every loop is capped, and the only randomness is
-//! the owning system's stream keyed by the dynasty's faction.
+//! 每个列表按已提交顺序排列，每个循环都有上限，唯一的随机性来自
+//! 所属系统以王朝派系为键的流。
 
 use world_domain::{EntityId, EventEnvelope, Tick};
 
@@ -51,100 +51,100 @@ use crate::politics::{
 };
 use crate::state::WorldState;
 
-/// Fact kind: a dynasty came to power.
+/// 事实类型：一个王朝掌权。
 pub const EVENT_KIND_ASCENDED: &str = "politics.dynasty_ascended";
-/// Fact kind: a dynasty changed phase.
+/// 事实类型：一个王朝改变了阶段。
 pub const EVENT_KIND_TURN: &str = "politics.dynasty_turn";
-/// Fact kind: the mandate moved.
+/// 事实类型：天命发生了移动。
 pub const EVENT_KIND_MANDATE: &str = "politics.mandate";
-/// Fact kind: a dynasty fell.
+/// 事实类型：一个王朝覆灭。
 pub const EVENT_KIND_EXTINCT: &str = "politics.dynasty_extinct";
-/// Fact kind: the mandate passed to another house.
+/// 事实类型：天命转交给另一个家族。
 pub const EVENT_KIND_SUCCESSOR: &str = "politics.successor";
-/// Fact kind: a civil war settled which house rules.
+/// 事实类型：内战决出了哪个家族统治。
 pub const EVENT_KIND_CIVIL_WAR: &str = "politics.civil_war";
 
-/// Payload length of an ascension: faction, era, day, power.
+/// 登位事实的 payload 长度：派系、纪元、日、实力。
 pub const ASCENSION_LEN: usize = 16 + 1 + 4 + 1;
 
-/// Payload length of a turn: faction, from, to, day, power.
+/// 阶段转变事实的 payload 长度：派系、from、to、日、实力。
 pub const TURN_LEN: usize = 16 + 1 + 1 + 4 + 1;
 
-/// Payload length of a mandate fact: faction, points, cause, day.
+/// 天命事实的 payload 长度：派系、点数、原因、日。
 pub const MANDATE_LEN: usize = 16 + 2 + 1 + 4;
 
-/// Payload length of an extinction: faction, cause, day.
+/// 覆灭事实的 payload 长度：派系、原因、日。
 pub const EXTINCTION_LEN: usize = 16 + 1 + 4;
 
-/// Payload length of a succession: outgoing faction, incoming faction, day.
+/// 继承事实的 payload 长度：退位派系、继位派系、日。
 pub const SUCCESSION_LEN: usize = 16 + 16 + 4;
 
-/// Payload length of a civil war: winner, loser, day.
+/// 内战事实的 payload 长度：胜者、败者、日。
 pub const CIVIL_WAR_LEN: usize = 16 + 16 + 4;
 
-/// The lowest mandate.
+/// 最低天命。
 pub const MANDATE_MIN: u16 = 0;
 
-/// The highest mandate.
+/// 最高天命。
 pub const MANDATE_MAX: u16 = 100;
 
-/// How much mandate a month of orderly rule restores.
+/// 一个月有序统治恢复多少天命。
 pub const MANDATE_GROWTH_PER_MONTH: u16 = 5;
 
-/// The mandate a house banks on the day it takes power.
+/// 家族掌权之日积存的天命。
 ///
-/// The mandate is a fold: [`DynastyLedger::mandate_of`] grows it from the last recorded point,
-/// and a house with no recorded mandate reads [`MANDATE_MIN`], which is also the extinction
-/// threshold. A founding therefore has to seed the ledger, or every dynasty would be extinct on
-/// the morning after it ascended. Three months of orderly rule is the founding bank.
+/// 天命是一个 fold：[`DynastyLedger::mandate_of`] 从最后记录的点开始增长它，
+/// 而没有记录天命的家族读取 [`MANDATE_MIN`]，它同时也是覆灭
+/// 阈值。因此开国必须给账本播种，否则每个王朝都会在
+/// 登位的次日早晨覆灭。三个月有序统治就是开国的积蓄。
 pub const MANDATE_FOUNDING: u16 = MANDATE_GROWTH_PER_MONTH * 3;
 
-/// The old engine's month, in local days.
+/// 旧引擎的一个月，以本世界日计。
 pub const DAYS_PER_MONTH: u32 = 30;
 
-/// The per-mille chance a year of splendour squanders the mandate.
+/// 一年奢华挥霍掉天命的千分比概率。
 pub const LAVISHNESS_PROBABILITY_BP: i64 = 1_000;
 
-/// How much mandate a year of splendour costs.
+/// 一年奢华耗费多少天命。
 pub const LAVISHNESS_COST: u16 = 10;
 
-/// How much mandate a dynasty can spend to survive one collapse.
+/// 一个王朝为挺过一次崩塌最多能花多少天命。
 pub const MANDATE_RELIEF_COST: u16 = 30;
 
-/// The mandate a dynasty must hold before it can spend relief at all.
+/// 王朝在能够花天命赈济前必须持有的天命下限。
 pub const MANDATE_RELIEF_MIN: u16 = 80;
 
-/// The standing a house needs before it can take the throne.
+/// 一个家族坐上王位所需的地位。
 pub const FOUNDING_POWER: u8 = 40;
 
-/// The treasury a house needs before it can take the throne.
+/// 一个家族坐上王位所需的国库。
 pub const FOUNDING_TREASURY: i64 = 60;
 
-/// The standing at which a dynasty is considered in its prime.
+/// 王朝被视为鼎盛时的地位。
 pub const FLOURISHING_POWER: u8 = 60;
 
-/// The mandate a dynasty needs to be considered in its prime.
+/// 被视为鼎盛所需的天命。
 pub const FLOURISHING_MANDATE: u16 = 60;
 
-/// How far standing must fall from the ascension level before decline.
+/// 地位必须从登位水平下降多少才进入衰退。
 pub const DECLINE_POWER_DROP: u8 = 30;
 
-/// The treasury below which a dynasty is in decline.
+/// 低于这个国库，王朝即处于衰退。
 pub const DECLINE_TREASURY: i64 = 30;
 
-/// The standing below which a dynasty falls.
+/// 低于这个地位，王朝即覆灭。
 pub const EXTINCT_POWER: u8 = 10;
 
-/// How many days of turmoil follow a change of house.
+/// 换朝之后有多少天的动乱。
 pub const TURMOIL_DAYS: u32 = 30;
 
-/// Turns a single tick may record.
+/// 单次 tick 最多记录的转变数。
 pub const MAX_TURNS_PER_TICK: usize = 1;
 
-/// The most records of one kind a fold keeps.
+/// 一个 fold 对每种记录保留的最多条数。
 pub const MAX_RECORDS_PER_KIND: usize = 2_048;
 
-/// The era names a new house may take, indexed deterministically.
+/// 新家族可取的纪元名，按确定性索引。
 pub const ERA_NAMES: [&str; 8] = [
     "Kaiyuan",
     "Tianbao",
@@ -156,21 +156,21 @@ pub const ERA_NAMES: [&str; 8] = [
     "Xianfeng",
 ];
 
-/// The phase of a dynasty cycle.
+/// 王朝循环的阶段。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DynastyPhase {
-    /// The house has just taken power.
+    /// 该家族刚刚掌权。
     Founding,
-    /// The house is at its height.
+    /// 该家族处于鼎盛。
     Flourishing,
-    /// The house is losing its grip.
+    /// 该家族正在失去掌控。
     Declining,
-    /// The house has fallen.
+    /// 该家族已经覆灭。
     Extinct,
 }
 
 impl DynastyPhase {
-    /// Every phase, in cycle order.
+    /// 每个阶段，按循环顺序。
     pub const ALL: [Self; 4] = [
         Self::Founding,
         Self::Flourishing,
@@ -178,7 +178,7 @@ impl DynastyPhase {
         Self::Extinct,
     ];
 
-    /// The stable byte code.
+    /// 稳定的字节码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Founding => 0,
@@ -188,7 +188,7 @@ impl DynastyPhase {
         }
     }
 
-    /// Decode a byte code, or `None` outside the closed set.
+    /// 解码一个字节码，闭集之外返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Founding),
@@ -199,7 +199,7 @@ impl DynastyPhase {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Founding => "founding",
@@ -209,29 +209,29 @@ impl DynastyPhase {
         }
     }
 
-    /// Whether the house still rules.
+    /// 该家族是否仍在统治。
     pub const fn is_living(self) -> bool {
         !matches!(self, Self::Extinct)
     }
 }
 
-/// Why a dynasty changed phase.
+/// 王朝为何改变阶段。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DynastyCause {
-    /// The house reached its prime.
+    /// 该家族步入鼎盛。
     Prime,
-    /// Standing collapsed from the ascension level.
+    /// 地位从登位水平崩塌。
     PowerCollapse,
-    /// The world ran out of money.
+    /// 世界耗尽了钱财。
     EmptyTreasury,
-    /// The ruling faction dissolved.
+    /// 统治派系解体。
     FactionDissolved,
-    /// The mandate ran out.
+    /// 天命耗尽。
     MandateExhausted,
 }
 
 impl DynastyCause {
-    /// Every cause, in code order.
+    /// 每个原因，按码序。
     pub const ALL: [Self; 5] = [
         Self::Prime,
         Self::PowerCollapse,
@@ -240,7 +240,7 @@ impl DynastyCause {
         Self::MandateExhausted,
     ];
 
-    /// The stable byte code.
+    /// 稳定的字节码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Prime => 0,
@@ -251,7 +251,7 @@ impl DynastyCause {
         }
     }
 
-    /// Decode a byte code, or `None` outside the closed set.
+    /// 解码一个字节码，闭集之外返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Prime),
@@ -263,7 +263,7 @@ impl DynastyCause {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Prime => "prime",
@@ -275,22 +275,22 @@ impl DynastyCause {
     }
 }
 
-/// Why the mandate moved.
+/// 天命为何移动。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum MandateCause {
-    /// Monthly orderly rule restored part of it.
+    /// 每月的有序统治恢复了其中一部分。
     Growth,
-    /// A year of splendour spent part of it.
+    /// 一年的奢华花掉了其中一部分。
     Lavishness,
-    /// The dynasty paid to survive a collapse.
+    /// 王朝付出代价以挺过一次崩塌。
     Relief,
 }
 
 impl MandateCause {
-    /// Every cause, in code order.
+    /// 每个原因，按码序。
     pub const ALL: [Self; 3] = [Self::Growth, Self::Lavishness, Self::Relief];
 
-    /// The stable byte code.
+    /// 稳定的字节码。
     pub const fn code(self) -> u8 {
         match self {
             Self::Growth => 0,
@@ -299,7 +299,7 @@ impl MandateCause {
         }
     }
 
-    /// Decode a byte code, or `None` outside the closed set.
+    /// 解码一个字节码，闭集之外返回 `None`。
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Growth),
@@ -309,7 +309,7 @@ impl MandateCause {
         }
     }
 
-    /// The stable text form.
+    /// 稳定的文本形式。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Growth => "growth",
@@ -318,27 +318,27 @@ impl MandateCause {
         }
     }
 
-    /// Whether this change moves the mandate up.
+    /// 这次变动是否提升天命。
     pub const fn raises(self) -> bool {
         matches!(self, Self::Growth)
     }
 }
 
-/// A house taking power: which faction, which era name, on what day, from what standing.
+/// 一个家族掌权：哪个派系、哪个纪元名、在哪一天、从什么地位。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Dynastic {
-    /// The ruling faction.
+    /// 统治派系。
     pub faction: EntityId,
-    /// The index into [`ERA_NAMES`].
+    /// [`ERA_NAMES`] 的索引。
     pub era: u8,
-    /// The local day the house took power.
+    /// 家族掌权的本世界日。
     pub day: u32,
-    /// The standing it took office at.
+    /// 它上任时的地位。
     pub power: u8,
 }
 
 impl Dynastic {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为 payload 字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(ASCENSION_LEN);
         payload.extend_from_slice(&self.faction.raw().to_le_bytes());
@@ -348,7 +348,7 @@ impl Dynastic {
         payload
     }
 
-    /// Decode an ascension, or `None` when the kind, length or a value is wrong.
+    /// 解码一条登位事实，种类、长度或某个值不对时返回 `None`。
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if !event_matches(event, EVENT_KIND_ASCENDED, ASCENSION_LEN) {
             return None;
@@ -372,29 +372,29 @@ impl Dynastic {
         })
     }
 
-    /// The era name this house took.
+    /// 这个家族所取的纪元名。
     pub fn era_name(&self) -> &'static str {
         ERA_NAMES.get(usize::from(self.era)).copied().unwrap_or("")
     }
 }
 
-/// A phase change: from `from` to `to` on `day`, at the standing then.
+/// 一次阶段变化：在 `day` 从 `from` 变为 `to`，那时处于该地位。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DynastyTurn {
-    /// The dynasty that turned.
+    /// 发生转变的王朝。
     pub faction: EntityId,
-    /// The phase it left.
+    /// 它离开的阶段。
     pub from: DynastyPhase,
-    /// The phase it entered.
+    /// 它进入的阶段。
     pub to: DynastyPhase,
-    /// The local day of the turn.
+    /// 转变的本世界日。
     pub day: u32,
-    /// The standing at the turn.
+    /// 转变时的地位。
     pub power: u8,
 }
 
 impl DynastyTurn {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为 payload 字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(TURN_LEN);
         payload.extend_from_slice(&self.faction.raw().to_le_bytes());
@@ -405,7 +405,7 @@ impl DynastyTurn {
         payload
     }
 
-    /// Decode a turn, or `None` when the kind, length or a value is wrong.
+    /// 解码一条转变事实，种类、长度或某个值不对时返回 `None`。
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if !event_matches(event, EVENT_KIND_TURN, TURN_LEN) {
             return None;
@@ -414,8 +414,8 @@ impl DynastyTurn {
         let faction = faction_at(payload, 0)?;
         let from = DynastyPhase::from_code(payload[16])?;
         let to = DynastyPhase::from_code(payload[17])?;
-        // The cycle only runs forward: primary successions go up a phase, and nothing re-enters
-        // Founding except a brand new house, which is an ascension rather than a turn.
+        // 循环只向前走：主继承沿阶段上升，除
+        // 全新家族之外没有任何东西重新进入 Founding，那属于登位而不是转变。
         if to <= from || to == DynastyPhase::Founding {
             return None;
         }
@@ -434,21 +434,21 @@ impl DynastyTurn {
     }
 }
 
-/// The mandate of a house at a moment, and why it last moved.
+/// 某家族某一时刻的天命，以及它上次移动的原因。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Mandate {
-    /// The dynasty the mandate belongs to.
+    /// 天命所属的王朝。
     pub faction: EntityId,
-    /// Mandate points, `0..=100`.
+    /// 天命点数，`0..=100`。
     pub points: u16,
-    /// Why the mandate last moved.
+    /// 天命上次移动的原因。
     pub cause: MandateCause,
-    /// The local day of the movement.
+    /// 移动发生的本世界日。
     pub day: u32,
 }
 
 impl Mandate {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为 payload 字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(MANDATE_LEN);
         payload.extend_from_slice(&self.faction.raw().to_le_bytes());
@@ -458,7 +458,7 @@ impl Mandate {
         payload
     }
 
-    /// Decode a mandate fact, or `None` when the kind, length or a value is wrong.
+    /// 解码一条天命事实，种类、长度或某个值不对时返回 `None`。
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if !event_matches(event, EVENT_KIND_MANDATE, MANDATE_LEN) {
             return None;
@@ -478,19 +478,19 @@ impl Mandate {
     }
 }
 
-/// A dynasty falling, and why.
+/// 一个王朝覆灭，以及原因。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Fall {
-    /// The dynasty that fell.
+    /// 覆灭的王朝。
     pub faction: EntityId,
-    /// Why it fell.
+    /// 它为何覆灭。
     pub cause: DynastyCause,
-    /// The local day it fell.
+    /// 它覆灭的本世界日。
     pub day: u32,
 }
 
 impl Fall {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为 payload 字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(EXTINCTION_LEN);
         payload.extend_from_slice(&self.faction.raw().to_le_bytes());
@@ -499,7 +499,7 @@ impl Fall {
         payload
     }
 
-    /// Decode a fall, or `None` when the kind, length or a value is wrong.
+    /// 解码一条覆灭事实，种类、长度或某个值不对时返回 `None`。
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if !event_matches(event, EVENT_KIND_EXTINCT, EXTINCTION_LEN) {
             return None;
@@ -518,19 +518,19 @@ impl Fall {
     }
 }
 
-/// The mandate passing from one house to another.
+/// 天命从一族转到另一族。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Succession {
-    /// The house that lost the mandate.
+    /// 失去天命的家族。
     pub from: EntityId,
-    /// The house that took it.
+    /// 接过天命的家族。
     pub to: EntityId,
-    /// The local day of the change.
+    /// 变更发生的本世界日。
     pub day: u32,
 }
 
 impl Succession {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为 payload 字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(SUCCESSION_LEN);
         payload.extend_from_slice(&self.from.raw().to_le_bytes());
@@ -539,7 +539,7 @@ impl Succession {
         payload
     }
 
-    /// Decode a succession, or `None` when the kind, length or a value is wrong.
+    /// 解码一条继承事实，种类、长度或某个值不对时返回 `None`。
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if !event_matches(event, EVENT_KIND_SUCCESSOR, SUCCESSION_LEN) {
             return None;
@@ -558,19 +558,19 @@ impl Succession {
     }
 }
 
-/// A civil war between two houses: who won, who lost, when.
+/// 两个家族间的内战：谁赢、谁输、何时。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CivilWar {
-    /// The house that won.
+    /// 获胜的家族。
     pub winner: EntityId,
-    /// The house that lost.
+    /// 落败的家族。
     pub loser: EntityId,
-    /// The local day it ended.
+    /// 它结束的本世界日。
     pub day: u32,
 }
 
 impl CivilWar {
-    /// Encode this fact as payload bytes.
+    /// 把这条事实编码为 payload 字节。
     pub fn to_payload(&self) -> Vec<u8> {
         let mut payload = Vec::with_capacity(CIVIL_WAR_LEN);
         payload.extend_from_slice(&self.winner.raw().to_le_bytes());
@@ -579,7 +579,7 @@ impl CivilWar {
         payload
     }
 
-    /// Decode a civil war, or `None` when the kind, length or a value is wrong.
+    /// 解码一条内战事实，种类、长度或某个值不对时返回 `None`。
     pub fn from_event(event: &EventEnvelope) -> Option<Self> {
         if !event_matches(event, EVENT_KIND_CIVIL_WAR, CIVIL_WAR_LEN) {
             return None;
@@ -598,54 +598,54 @@ impl CivilWar {
     }
 }
 
-/// The state of a dynasty at one moment, folded out of the log.
+/// 某一时刻一个王朝的状态，从日志中 fold 出来。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DynastySignal {
-    /// The dynasty this describes.
+    /// 它所描述的王朝。
     pub faction: EntityId,
-    /// Its phase.
+    /// 它的阶段。
     pub phase: DynastyPhase,
-    /// Its mandate.
+    /// 它的天命。
     pub mandate: u16,
-    /// Its current standing.
+    /// 它当前的地位。
     pub power: u8,
-    /// The standing it took office at.
+    /// 它上任时的地位。
     pub founded_power: u8,
-    /// The era name index.
+    /// 纪元名索引。
     pub era: u8,
 }
 
 impl DynastySignal {
-    /// How far standing has fallen from the ascension level.
+    /// 地位从登位水平下降了多少。
     pub fn power_drop(&self) -> u8 {
         self.founded_power.saturating_sub(self.power)
     }
 
-    /// Whether the house still rules.
+    /// 该家族是否仍在统治。
     pub fn is_living(&self) -> bool {
         self.phase.is_living()
     }
 }
 
-/// The dynasty ledger folded from the committed log.
+/// 从已提交日志 fold 出来的王朝账本。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DynastyLedger {
-    /// Every ascension in committed order.
+    /// 每一次登位，按已提交顺序。
     pub ascensions: Vec<Dynastic>,
-    /// Every turn in committed order.
+    /// 每一次转变，按已提交顺序。
     pub turns: Vec<DynastyTurn>,
-    /// Every mandate fact in committed order.
+    /// 每一条天命事实，按已提交顺序。
     pub mandates: Vec<Mandate>,
-    /// Every fall in committed order.
+    /// 每一次覆灭，按已提交顺序。
     pub falls: Vec<Fall>,
-    /// Every succession in committed order.
+    /// 每一次继承，按已提交顺序。
     pub successions: Vec<Succession>,
-    /// Every civil war in committed order.
+    /// 每一次内战，按已提交顺序。
     pub civil_wars: Vec<CivilWar>,
 }
 
 impl DynastyLedger {
-    /// The ruling house, or `None` when nobody has taken power yet.
+    /// 统治家族，若尚无人掌权则为 `None`。
     pub fn current(&self) -> Option<EntityId> {
         self.ascensions
             .iter()
@@ -654,7 +654,7 @@ impl DynastyLedger {
             .find(|faction| !self.is_extinct(*faction))
     }
 
-    /// The ascension of `faction`, if it ever took power.
+    /// `faction` 的登位事实，若它曾掌权。
     pub fn ascension_of(&self, faction: EntityId) -> Option<Dynastic> {
         self.ascensions
             .iter()
@@ -662,7 +662,7 @@ impl DynastyLedger {
             .copied()
     }
 
-    /// The phase of `faction`: the last turn it entered, else Founding.
+    /// `faction` 的阶段：它进入的最近一次转变，否则为 Founding。
     pub fn phase_of(&self, faction: EntityId) -> Option<DynastyPhase> {
         self.ascension_of(faction)?;
         let mut phase = DynastyPhase::Founding;
@@ -674,12 +674,12 @@ impl DynastyLedger {
         Some(phase)
     }
 
-    /// Whether `faction` has fallen.
+    /// `faction` 是否已覆灭。
     pub fn is_extinct(&self, faction: EntityId) -> bool {
         self.falls.iter().any(|fall| fall.faction == faction)
     }
 
-    /// Why `faction` fell, if it did.
+    /// `faction` 为何覆灭，若它覆灭了。
     pub fn fall_of(&self, faction: EntityId) -> Option<Fall> {
         self.falls
             .iter()
@@ -687,7 +687,7 @@ impl DynastyLedger {
             .copied()
     }
 
-    /// The last mandate fact of `faction`.
+    /// `faction` 最后一条天命事实。
     pub fn last_mandate_of(&self, faction: EntityId) -> Option<Mandate> {
         self.mandates
             .iter()
@@ -696,11 +696,11 @@ impl DynastyLedger {
             .copied()
     }
 
-    /// The mandate of `faction` on local day `day`: its last fact, grown monthly, capped.
+    /// `faction` 在本世界日 `day` 的天命：由它最后一条事实按月增长并封顶。
     ///
-    /// Growth is capped at [`MANDATE_MAX`], so a long peace cannot bank more mandate than the
-    /// scale allows; spending is never undone by growth, which is why this is a fold and not a
-    /// running total.
+    /// 增长封顶于 [`MANDATE_MAX`]，所以长久和平不能积存超过
+    /// 尺度允许的天命；花费永不被增长冲销，这就是为什么这是 fold 而不是
+    /// 滚动累计。
     pub fn mandate_of(&self, faction: EntityId, day: u32) -> u16 {
         let Some(last) = self.last_mandate_of(faction) else {
             return MANDATE_MIN;
@@ -709,17 +709,17 @@ impl DynastyLedger {
         if last.cause.raises() {
             last.points.saturating_add(grown).min(MANDATE_MAX)
         } else {
-            // After a spend or a squander the mandate starts recovering from the new level.
+            // 一次花费或挥霍之后，天命从新的水平开始恢复。
             last.points.saturating_add(grown).min(MANDATE_MAX)
         }
     }
 
-    /// The last succession, if the mandate ever changed hands.
+    /// 最后一次继承，若天命曾经易手。
     pub fn last_succession(&self) -> Option<Succession> {
         self.successions.last().copied()
     }
 
-    /// Every house that has fallen, ascending by the day it fell.
+    /// 每个已覆灭的家族，按覆灭日升序。
     pub fn fallen(&self) -> Vec<(EntityId, u32)> {
         self.falls
             .iter()
@@ -727,7 +727,7 @@ impl DynastyLedger {
             .collect()
     }
 
-    /// The signal for `faction` on local day `day`, or `None` when it never took power.
+    /// `faction` 在本世界日 `day` 的信号，若它从未掌权则为 `None`。
     pub fn signal(&self, faction: EntityId, power: u8, day: u32) -> Option<DynastySignal> {
         let ascension = self.ascension_of(faction)?;
         Some(DynastySignal {
@@ -741,7 +741,7 @@ impl DynastyLedger {
     }
 }
 
-/// The mandate a dynasty regains over `days` of orderly rule, capped per month.
+/// 一个王朝在 `days` 天的有序统治中恢复的天命，按月封顶。
 pub const fn mandate_growth(days: u32) -> u16 {
     let months = (days / DAYS_PER_MONTH) as u16;
     let grown = months.saturating_mul(MANDATE_GROWTH_PER_MONTH);
@@ -752,17 +752,17 @@ pub const fn mandate_growth(days: u32) -> u16 {
     }
 }
 
-/// Whether `power` and `treasury` are enough for a new house to take the throne.
+/// `power` 与 `treasury` 是否足够让新家族坐上王位。
 pub const fn can_found(power: u8, treasury: i64) -> bool {
     power >= FOUNDING_POWER && treasury >= FOUNDING_TREASURY
 }
 
-/// Whether a dynasty in its prime may be called flourishing.
+/// 处于鼎盛的王朝是否可称繁荣。
 pub const fn can_flourish(power: u8, mandate: u16) -> bool {
     power >= FLOURISHING_POWER && mandate >= FLOURISHING_MANDATE
 }
 
-/// Whether a dynasty has fallen far enough to be extinct.
+/// 王朝是否已下降到足以判定覆灭。
 pub const fn should_fall(power: u8, treasury: i64, mandate: u16) -> Option<DynastyCause> {
     if mandate == MANDATE_MIN {
         return Some(DynastyCause::MandateExhausted);
@@ -776,8 +776,8 @@ pub const fn should_fall(power: u8, treasury: i64, mandate: u16) -> Option<Dynas
     None
 }
 
-/// Whether a dynasty has slipped into decline: standing down by [`DECLINE_POWER_DROP`] from
-/// where it stood, or the world's treasury under [`DECLINE_TREASURY`].
+/// 王朝是否陷入衰退：地位从原处下降 [`DECLINE_POWER_DROP`]，
+/// 或世界国库低于 [`DECLINE_TREASURY`]。
 pub const fn should_decline(founded_power: u8, power: u8, treasury: i64) -> Option<DynastyCause> {
     if treasury < DECLINE_TREASURY {
         return Some(DynastyCause::EmptyTreasury);
@@ -788,85 +788,85 @@ pub const fn should_decline(founded_power: u8, power: u8, treasury: i64) -> Opti
     None
 }
 
-/// Whether a dynasty may spend mandate to survive one collapse.
+/// 王朝是否可以花天命挺过一次崩塌。
 pub const fn can_pay_relief(mandate: u16) -> bool {
     mandate >= MANDATE_RELIEF_MIN
 }
 
-/// The threshold a basis-point roll must stay under for a year of splendour to squander the
+/// 一年奢华挥霍天命时，基点掷骰必须低于的
 /// mandate.
 ///
-/// The roll is drawn on the [`crate::politics::BP_SCALE`] scale, and the constant is already on
-/// that scale, so this is the identity that makes the unit explicit rather than a conversion.
+/// 掷骰在 [`crate::politics::BP_SCALE`] 尺度上抽取，该常量已在这个
+/// 尺度上，所以这是让单位显式化的恒等，而不是一次换算。
 pub const fn lavishness_threshold_bp() -> i64 {
     let _ = BP_SCALE;
     LAVISHNESS_PROBABILITY_BP
 }
 
-/// The era index a new house takes, deterministic in the day and the faction.
+/// 新家族所取的纪元索引，由日和派系确定性决定。
 pub fn era_for(day: u32, faction: EntityId) -> u8 {
     let mixed = u64::from(day).wrapping_add(faction.raw() as u64 % 8);
     u8::try_from(mixed % ERA_NAMES.len() as u64).unwrap_or(0)
 }
 
-/// The fact kind of an ascension.
+/// 登位的事实类型。
 ///
 /// # Errors
 ///
-/// See [`EVENT_KIND_ASCENDED`](EVENT_KIND_ASCENDED).
+/// 见 [`EVENT_KIND_ASCENDED`](EVENT_KIND_ASCENDED)。
 pub fn ascension_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_ASCENDED)
 }
 
-/// The fact kind of a dynastic turn.
+/// 王朝转变的事实类型。
 ///
 /// # Errors
 ///
-/// See [`EVENT_KIND_TURN`](EVENT_KIND_TURN).
+/// 见 [`EVENT_KIND_TURN`](EVENT_KIND_TURN)。
 pub fn turn_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_TURN)
 }
 
-/// The fact kind of a mandate.
+/// 天命的事实类型。
 ///
 /// # Errors
 ///
-/// See [`EVENT_KIND_MANDATE`](EVENT_KIND_MANDATE).
+/// 见 [`EVENT_KIND_MANDATE`](EVENT_KIND_MANDATE)。
 pub fn mandate_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_MANDATE)
 }
 
-/// The fact kind of an extinction.
+/// 覆灭的事实类型。
 ///
 /// # Errors
 ///
-/// See [`EVENT_KIND_EXTINCT`](EVENT_KIND_EXTINCT).
+/// 见 [`EVENT_KIND_EXTINCT`](EVENT_KIND_EXTINCT)。
 pub fn fall_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_EXTINCT)
 }
 
-/// The fact kind of a succession.
+/// 继承的事实类型。
 ///
 /// # Errors
 ///
-/// See [`EVENT_KIND_SUCCESSOR`](EVENT_KIND_SUCCESSOR).
+/// 见 [`EVENT_KIND_SUCCESSOR`](EVENT_KIND_SUCCESSOR)。
 pub fn succession_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_SUCCESSOR)
 }
 
-/// The fact kind of a civil war.
+/// 内战的事实类型。
 ///
 /// # Errors
 ///
-/// See [`EVENT_KIND_CIVIL_WAR`](EVENT_KIND_CIVIL_WAR).
+/// 见 [`EVENT_KIND_CIVIL_WAR`](EVENT_KIND_CIVIL_WAR)。
 pub fn civil_war_kind() -> Result<world_domain::KindId, world_domain::DomainError> {
     world_domain::KindId::new(EVENT_KIND_CIVIL_WAR)
 }
-/// Fold the dynasty ledger from `state`'s committed log.
+/// 从 `state` 的已提交日志 fold 出王朝账本。
 ///
-/// Ascensions, turns, falls and successions are permanent; mandate facts are read inside
-/// [`LEDGER_WINDOW_YEARS`] of `now` because the build-up rule makes older ones superseded. Each
-/// list keeps at most [`MAX_RECORDS_PER_KIND`] newest records.
+/// 登位、转变、覆灭与继承是永久的；天命事实只在
+/// [`LEDGER_WINDOW_YEARS`] 的 `now` 范围之内读取，因为累积规则让更早的失效。每个
+/// 列表最多保留 [`MAX_RECORDS_PER_KIND`] 条最新记录。
 pub fn ledger(state: &WorldState, now: Tick) -> DynastyLedger {
     let days_per_year = u32::try_from(crate::culture::days_per_year(state)).unwrap_or(u32::MAX);
     let day_now = crate::culture::day_of(state, now);
@@ -876,7 +876,7 @@ pub fn ledger(state: &WorldState, now: Tick) -> DynastyLedger {
     let window_start = day_now.saturating_sub(window);
 
     let mut folded = DynastyLedger::default();
-    for event in &state.narrative.events {
+    for event in state.narrative.folded_events() {
         match event.kind().as_str() {
             EVENT_KIND_ASCENDED => {
                 if let Some(ascension) = Dynastic::from_event(event) {
@@ -922,7 +922,7 @@ pub fn ledger(state: &WorldState, now: Tick) -> DynastyLedger {
     folded
 }
 
-/// Keep only the newest `cap` records of `list`.
+/// 只保留 `list` 最新的 `cap` 条记录。
 fn trim_to_newest<T>(list: &mut Vec<T>, cap: usize) {
     let excess = list.len().saturating_sub(cap);
     if excess > 0 {
@@ -930,12 +930,12 @@ fn trim_to_newest<T>(list: &mut Vec<T>, cap: usize) {
     }
 }
 
-/// The entity a dynasty fact is filed under: the world's subject region.
+/// 王朝事实归档到的实体：世界的 subject 区域。
 pub fn world_subject(state: &WorldState) -> Option<EntityId> {
     crate::politics::world_subject(state)
 }
 
-/// Read a being identifier out of a payload block, for the tests below.
+/// 从 payload 块中读出一个 being 标识符，供下面的测试使用。
 #[allow(dead_code)]
 fn _being_at(payload: &[u8], offset: usize) -> Option<EntityId> {
     id_at(payload, offset)

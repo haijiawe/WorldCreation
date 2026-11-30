@@ -17,6 +17,37 @@ use world_sim::systems::population_system::capacity_for;
 
 use crate::views::display_name;
 
+/// 一个城市在地图/名册上的样子（R28）。
+///
+/// 城市是 `Physical.cities` 的真实实体，不是把 `Location` 临时分组；`locations`
+/// 是状态里记录的地点集合，投影只回显其计数与活着的人。`reference_*` 是可选现实
+/// 参照城市：它回答「这个气候带的城市像哪座真实城市」，不是世界内经纬度。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CityRow {
+    /// 城市的 base32 id。
+    pub id: String,
+    /// 所属 region 的 base32 id。
+    pub region: String,
+    /// 所属 region 的名字；状态里查不到该 region 时是空串。
+    pub region_name: String,
+    /// 城市名，来自状态本身；不是现实地名。
+    pub name: String,
+    /// 城市成立的 tick，十进制字符串。
+    pub founded_tick: String,
+    /// 城市覆盖的 location 数量。
+    pub location_count: u32,
+    /// 城市覆盖的 location 上活着的 being 总数。
+    pub alive_beings: u32,
+    /// 现实参照城市名；没有参照时为 `null`。
+    pub reference_name: Option<String>,
+    /// 现实参照城市的 ISO 3166-1 alpha-2 国家/地区码；没有参照时为 `null`。
+    pub reference_country_code: Option<String>,
+    /// 现实参照城市中心纬度，单位百万分之一度；没有参照时为 `null`。
+    pub reference_latitude_micro_deg: Option<i32>,
+    /// 现实参照城市中心经度，单位百万分之一度；没有参照时为 `null`。
+    pub reference_longitude_micro_deg: Option<i32>,
+}
+
 /// 一个 region 在地图上的样子。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct RegionRow {
@@ -63,6 +94,10 @@ pub struct LocationRow {
     pub has_market: bool,
     /// 市场挂牌的 tick，十进制字符串；账本先于挂牌时为 `null`。
     pub chartered_at: Option<String>,
+    /// 所属城市的 base32 id；没有城市时是 `null`（不是空串）。
+    pub city: Option<String>,
+    /// 所属城市的名字；没有城市时是 `null`。
+    pub city_name: Option<String>,
 }
 
 /// 两个 region 之间最近的人口流动。
@@ -87,6 +122,8 @@ pub struct GeographyView {
     pub regions: Vec<RegionRow>,
     /// 全部 location，按 id 升序。
     pub locations: Vec<LocationRow>,
+    /// 全部城市，按 id 升序。
+    pub cities: Vec<CityRow>,
     /// 地图列数，等于 `max(region.x) + 1`；没有 region 时为 `0`。
     pub grid_columns: u16,
     /// 地图行数，等于 `max(region.y) + 1`；没有 region 时为 `0`。
@@ -116,6 +153,7 @@ pub const MAX_FLOWS: usize = 12;
 pub(super) fn build(state: &WorldState) -> GeographyView {
     let alive_by_location = alive_beings_by_location(state);
     let (location_counts, alive_by_region) = per_region_totals(state, &alive_by_location);
+    let city_by_location = city_by_location(state);
 
     let mut regions = Vec::with_capacity(state.physical.regions.len());
     let mut grid_columns: u16 = 0;
@@ -143,6 +181,7 @@ pub(super) fn build(state: &WorldState) -> GeographyView {
     for location in state.physical.locations.values() {
         total_food_stock_g = total_food_stock_g.saturating_add(location.food_stock.get());
         let market = state.economy.markets.get(&location.id);
+        let city = city_by_location.get(&location.id);
         locations.push(LocationRow {
             id: location.id.to_base32(),
             region: location.region.to_base32(),
@@ -157,18 +196,68 @@ pub(super) fn build(state: &WorldState) -> GeographyView {
             chartered_at: market
                 .and_then(|market| market.chartered_at)
                 .map(|tick| tick.get().to_string()),
+            city: city.map(|(id, _)| id.to_base32()),
+            city_name: city.map(|(_, name)| name.clone()),
+        });
+    }
+
+    let mut cities = Vec::with_capacity(state.physical.cities.len());
+    for city in state.physical.cities.values() {
+        let mut alive_beings = 0u32;
+        for location in &city.locations {
+            alive_beings =
+                alive_beings.saturating_add(alive_by_location.get(location).copied().unwrap_or(0));
+        }
+        cities.push(CityRow {
+            id: city.id.to_base32(),
+            region: city.region.to_base32(),
+            region_name: display_name(state, city.region).unwrap_or_default(),
+            name: city.name.clone(),
+            founded_tick: city.founded_tick.get().to_string(),
+            location_count: u32::try_from(city.locations.len()).unwrap_or(u32::MAX),
+            alive_beings,
+            reference_name: city
+                .reference
+                .as_ref()
+                .map(|reference| reference.name.clone()),
+            reference_country_code: city
+                .reference
+                .as_ref()
+                .map(|reference| reference.country_code.clone()),
+            reference_latitude_micro_deg: city
+                .reference
+                .as_ref()
+                .map(|reference| reference.latitude_micro_deg),
+            reference_longitude_micro_deg: city
+                .reference
+                .as_ref()
+                .map(|reference| reference.longitude_micro_deg),
         });
     }
 
     GeographyView {
         regions,
         locations,
+        cities,
         grid_columns,
         grid_rows,
         total_food_capacity_g,
         total_food_stock_g,
         flows: recent_flows(state),
     }
+}
+
+/// 地点 → (城市 id, 城市名)。状态里的 `locations` 是权威成员表，不允许一个地点
+/// 出现在两个城市里；如果损坏状态真的这样写了，后遍历到的城市覆盖前一个，投影
+/// 仍只给一个确定答案。
+fn city_by_location(state: &WorldState) -> BTreeMap<EntityId, (EntityId, String)> {
+    let mut out = BTreeMap::new();
+    for city in state.physical.cities.values() {
+        for location in &city.locations {
+            out.insert(*location, (city.id, city.name.clone()));
+        }
+    }
+    out
 }
 
 /// 最近 FLOW_WINDOW_TICKS tick 内跨 region 的人口流动，按人数降序。

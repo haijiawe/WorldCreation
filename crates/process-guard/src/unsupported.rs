@@ -1,70 +1,69 @@
-//! The backend for every platform that has no kill-on-close mechanism.
+//! 所有不具备 kill-on-close 机制的平台的实现后端。
 //!
-//! This is not a stub waiting to be filled in. Windows' job objects are a kernel
-//! feature with no portable equivalent: POSIX process groups can be signalled,
-//! but a group is not closed by the death of the process that made it, and a
-//! grandchild that calls `setsid` leaves the group anyway. Rather than pretend,
-//! this crate compiles to the implementation below on such a platform, and says
-//! in public API terms what it is worth:
+//! 这不是一个等着被填上的桩。Windows 的 job 对象是内核特性，
+//! 没有可移植的等价物：POSIX 进程组可以被发信号，
+//! 但创建它的进程死亡并不会关闭该组，而调用 `setsid` 的
+//! 孙进程照样会离开该组。与其装作有，
+//! 本 crate 在此类平台上编译成下面的实现，并以公开 API 的说法
+//! 讲清它值多少：
 //!
-//! * [`crate::PLATFORM_GUARDS_ON_CLOSE`] is `false`;
-//! * [`crate::ProcessGuard::kill_on_close_is_armed`] answers `false`;
-//! * [`crate::ProcessGuard::spawn`] is an ordinary spawn that protects nothing;
-//! * [`crate::ProcessGuard::attach`] accepts the child and does nothing;
-//! * [`crate::ProcessGuard::terminate_tree`] reports success and kills nothing.
+//! * [`crate::PLATFORM_GUARDS_ON_CLOSE`] 为 `false`；
+//! * [`crate::ProcessGuard::kill_on_close_is_armed`] 回答 `false`；
+//! * [`crate::ProcessGuard::spawn`] 是一次什么都不保护的普通 spawn；
+//! * [`crate::ProcessGuard::attach`] 接受子进程并什么都不做；
+//! * [`crate::ProcessGuard::terminate_tree`] 报告成功，什么也不杀。
 //!
-//! A caller that needs a hard guarantee on such a platform must arrange one
-//! itself (a supervisor process, a service manager that tracks the tree by cgroup
-//! or service unit). The point of this module is that a build on that platform
-//! cannot accidentally claim it has one.
+//! 需要在此类平台上获得硬保证的调用方必须自行安排
+//! （一个监管进程，或一个按 cgroup 或 service unit 跟踪进程树的服务管理器）。
+//! 本模块的意义在于：在这样的平台上构建出的产物，
+//! 不可能误以为它拥有这层保证。
 //!
-//! The type holds no handle and no resources: dropping it releases nothing,
-//! which is exactly what "no guarantee" means.
+//! 该类型不持有任何句柄或资源：丢弃它不释放任何东西，
+//! 这正是「没有保证」的含义。
 
 use std::process::{Child, Command};
 
 use crate::GuardError;
 
-/// A guard that owns nothing and promises nothing.
+/// 一个不持有任何东西、也不承诺任何东西的守卫。
 pub(crate) struct Guard;
 
 impl std::fmt::Debug for Guard {
-    /// Says plainly that this backend has no operating-system object behind it.
+    /// 明确说明该后端背后没有操作系统对象。
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str("Guard(no-op: this platform has no kill-on-close)")
     }
 }
 
-/// Succeeds without creating anything.
+/// 不创建任何东西即成功。
 ///
-/// The signature matches the Windows backend so that the crate's public API is
-/// identical everywhere: a caller does not have to `cfg` its own code, only its
-/// expectations.
+/// 函数签名与 Windows 后端保持一致，好让本 crate 的公开 API 在各个平台上
+/// 完全相同：调用方不必为自己的代码写 `cfg`，只需为
+/// 自己的期望写。
 pub(crate) fn create() -> Result<Guard, GuardError> {
     Ok(Guard)
 }
 
 impl Guard {
-    /// Spawns the command exactly as `std` would, and protects nothing.
+    /// 完全按 `std` 的方式 spawn 命令，且什么都不保护。
     ///
-    /// There is no suspended state to create a child in on this platform and no
-    /// job to put it in, so the honest implementation is the plain one. The caller
-    /// that needs to know can ask [`crate::PLATFORM_GUARDS_ON_CLOSE`] or
-    /// [`Guard::kill_on_close_is_armed`]; this call does not pretend otherwise and
-    /// has no reason to fail where `std` would not.
+    /// 在这个平台上既没有可以创建子进程的挂起状态，也没有
+    /// 可以安置它的 job，因此诚实的实现就是最朴素的那个。需要知道的调用方
+    /// 可以询问 [`crate::PLATFORM_GUARDS_ON_CLOSE`] 或
+    /// [`Guard::kill_on_close_is_armed`]；本调用不作任何假装，
+    /// 也没有理由在 `std` 不会失败的地方失败。
     pub(crate) fn spawn(&self, mut command: Command) -> Result<Child, GuardError> {
         command
             .spawn()
             .map_err(|source| GuardError::Spawn { source })
     }
 
-    /// As [`Guard::spawn`], passing the caller's creation flags through unchanged.
+    /// 同 [`Guard::spawn`]，把调用方的创建标志原样透传。
     ///
-    /// This platform has no job and no suspended state, but the flags are the
-    /// caller's own request to the platform's process creation, not a promise this
-    /// crate makes: dropping them would silently change the caller's behaviour, so
-    /// they are applied and nothing else is claimed. Only Windows has creation
-    /// flags, which is why this exists only in the Windows build of this backend.
+    /// 本平台没有 job，也没有挂起状态，但这些标志属于调用方
+    /// 对平台进程创建的请求，而不是本 crate 作出的承诺：
+    /// 丢弃它们会悄悄改变调用方的行为，因此它们会被应用，除此之外别无主张。
+    /// 只有 Windows 有创建标志，这也是它只存在于该后端 Windows 构建中的原因。
     #[cfg(windows)]
     pub(crate) fn spawn_with_flags(
         &self,
@@ -79,25 +78,25 @@ impl Guard {
             .map_err(|source| GuardError::Spawn { source })
     }
 
-    /// Accepts the child and does nothing.
+    /// 接受子进程，什么都不做。
     ///
-    /// `child` is unused *by design*: there is no job to put it in. The parameter
-    /// is kept so that a call that compiles on Windows compiles here too.
+    /// `child` *按设计*未使用：没有 job 可以安置它。保留该参数，
+    /// 是为了让能在 Windows 上编译的调用在这里也能编译。
     pub(crate) fn attach(&self, child: &Child) -> Result<(), GuardError> {
         let _ = child;
         Ok(())
     }
 
-    /// Reports success; nothing is armed, so this is the honest answer.
+    /// 报告成功；什么也没武装，因此这是诚实的答案。
     pub(crate) fn kill_on_close_is_armed(&self) -> Result<bool, GuardError> {
         Ok(false)
     }
 
-    /// Reports success and terminates nothing.
+    /// 报告成功，什么也不终止。
     ///
-    /// Deliberately not implemented as "kill the child": this type was never told
-    /// about a process tree, and killing one process while claiming to have
-    /// killed a tree would be a worse lie than doing nothing.
+    /// 刻意不实现成「杀掉子进程」：该类型从未被告知过一棵
+    /// 进程树，杀掉一个进程却声称杀掉了一棵树，比什么都不做
+    /// 是更糟的谎言。
     pub(crate) fn terminate_tree(&self) -> Result<(), GuardError> {
         Ok(())
     }

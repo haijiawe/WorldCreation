@@ -1,29 +1,26 @@
-//! The world recipe: what the caller asks for, and how a preset fills the gaps.
+//! 世界配方：调用方提出的要求，以及预设如何补齐空缺。
 //!
-//! # Two shapes, one meaning
+//! # 两种形态，一种含义
 //!
-//! [`WorldRecipe`] is the *input* shape: a required [`WorldSeed`], an
-//! [`Archetype`], and a pile of `Option` fields where `Some` means "the caller
-//! decided this" and `None` means "let the archetype preset decide".
+//! [`WorldRecipe`] 是*输入*形态：一个必需的 [`WorldSeed`]、一个 [`Archetype`]，
+//! 以及一组 `Option` 字段——`Some` 表示「调用方已决定此项」，`None` 表示「交由
+//! 原型预设决定」。
 //!
-//! [`ResolvedRecipe`] is the *resolved* shape: every field concrete, produced by
-//! [`WorldRecipe::merge`]. The layers only ever see the resolved shape, so a layer
-//! never has to ask "was this overridden?".
+//! [`ResolvedRecipe`] 是*已解析*形态：每个字段都是具体值，由 [`WorldRecipe::merge`]
+//! 产出。各层只会看到已解析形态，因此某一层永远不必追问「这个字段被覆盖过吗？」。
 //!
-//! # Precedence: preset first, explicit field second
+//! # 优先级：预设优先，显式字段其次
 //!
-//! Merging is the old `applyArchetypePresets` (`VirtualWorldEngine.ts:87-92`):
-//! `{ ...preset, ...recipe }` — an explicitly set field always wins over the
-//! archetype's value, field by field. There is no "partial archetype" concept and
-//! no ordering dependency between fields.
+//! 合并逻辑沿用旧的 `applyArchetypePresets`（`VirtualWorldEngine.ts:87-92`）：
+//! `{ ...preset, ...recipe }` —— 显式设置的字段总是逐字段覆盖原型的值。不存在
+//! 「部分原型」的概念，字段之间也没有顺序依赖。
 //!
-//! # Validation
+//! # 校验
 //!
-//! [`WorldRecipe::validate`] checks the input and [`WorldRecipe::merge`] calls it
-//! first, so an invalid recipe can never reach a layer. Bounds come from the old
-//! recipe spec (`worldRecipe.ts`): `resource_abundance 0..=5`,
-//! `tech_level 0..=10`, `tectonic_activity 0..=1`,
-//! `sapient_species_count 0..=8`, `fate_anchors_count 0..=12`.
+//! [`WorldRecipe::validate`] 校验输入，[`WorldRecipe::merge`] 会先调用它，
+//! 因此非法配方永远无法进入任何一层。取值范围来自旧的配方规范（`worldRecipe.ts`）：
+//! `resource_abundance 0..=5`、`tech_level 0..=10`、`tectonic_activity 0..=1`、
+//! `sapient_species_count 0..=8`、`fate_anchors_count 0..=12`。
 
 use core::fmt;
 
@@ -31,29 +28,29 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::error::ConfigError;
 
-/// A world seed. **Zero is not a valid seed.**
+/// 世界种子。**零不是合法种子。**
 ///
-/// Zero is reserved: the RNG contract uses it nowhere as a real world, and a
-/// missing/uninitialised seed fields would silently default to it. Construction
-/// therefore refuses `0` ([`ConfigError::ZeroSeed`]), including on deserialisation.
+/// 零被保留：RNG 契约在任何地方都不把它当作真实世界，而未设置／未初始化的种子字段
+/// 会静默地默认成它。因此构造过程拒绝 `0`（[`ConfigError::ZeroSeed`]），反序列化时
+/// 同样拒绝。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct WorldSeed(u64);
 
 impl WorldSeed {
-    /// The smallest accepted seed.
+    /// 可接受的最小种子。
     pub const MIN: u64 = 1;
 
-    /// The largest accepted seed.
+    /// 可接受的最大种子。
     pub const MAX: u64 = u64::MAX;
 
-    /// The seed `1`, usable as a deterministic fallback in `const` context.
+    /// 种子 `1`，可在 `const` 上下文中作为确定性回退值。
     pub const ONE: Self = Self(1);
 
-    /// Validates and wraps a raw seed.
+    /// 校验并包装一个原始种子。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// [`ConfigError::ZeroSeed`] when `raw == 0`.
+    /// 当 `raw == 0` 时返回 [`ConfigError::ZeroSeed`]。
     pub const fn new(raw: u64) -> Result<Self, ConfigError> {
         if raw == 0 {
             Err(ConfigError::ZeroSeed)
@@ -62,7 +59,7 @@ impl WorldSeed {
         }
     }
 
-    /// The raw seed.
+    /// 原始种子。
     #[must_use]
     pub const fn get(self) -> u64 {
         self.0
@@ -88,46 +85,46 @@ impl<'de> Deserialize<'de> for WorldSeed {
     }
 }
 
-/// The world archetype, i.e. which preset the recipe starts from.
+/// 世界原型，即配方从哪个预设出发。
 ///
-/// The eleven variants are the old `ARCHETYPE_PRESETS` (`VirtualWorldEngine.ts:21-85`)
-/// plus `custom`. The serde names are the old string ids and are part of the
-/// on-disk contract: renaming one is a snapshot-breaking change.
+/// 十一个变体是旧的 `ARCHETYPE_PRESETS`（`VirtualWorldEngine.ts:21-85`）再加上
+/// `custom`。serde 名称就是旧的字符串 id，属于落盘契约的一部分：重命名其中任何一个
+/// 都是会破坏快照的改动。
 #[derive(
     Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Archetype {
-    /// Earth-like: one sapient species, no magic, global narrative zoom.
+    /// 类地：一个智慧物种，无魔法，全局叙事缩放。
     #[serde(rename = "realistic_earth")]
     #[default]
     RealisticEarth,
-    /// High magic: two sapient species, five fate anchors, regional zoom.
+    /// 高魔：两个智慧物种，五个命运锚点，区域缩放。
     #[serde(rename = "high_fantasy")]
     HighFantasy,
-    /// Low magic: one sapient species, three fate anchors, regional zoom.
+    /// 低魔：一个智慧物种，三个命运锚点，区域缩放。
     #[serde(rename = "low_fantasy")]
     LowFantasy,
-    /// Science fiction: one sapient species, no fate anchors, global zoom.
+    /// 科幻：一个智慧物种，无命运锚点，全局缩放。
     ScienceFiction,
-    /// Dying earth: one sapient species, four fate anchors, local zoom.
+    /// 垂死世界：一个智慧物种，四个命运锚点，局部缩放。
     DyingEarth,
-    /// Ocean world: one sapient species, regional zoom.
+    /// 海洋世界：一个智慧物种，区域缩放。
     OceanWorld,
-    /// Desert world: one sapient species, regional zoom.
+    /// 沙漠世界：一个智慧物种，区域缩放。
     DesertWorld,
-    /// Ice world: one sapient species, local zoom.
+    /// 冰封世界：一个智慧物种，局部缩放。
     IceWorld,
-    /// Jungle world: one sapient species, regional zoom.
+    /// 丛林世界：一个智慧物种，区域缩放。
     JungleWorld,
-    /// Binary star system: one sapient species, global zoom.
+    /// 双星系统：一个智慧物种，全局缩放。
     BinaryStar,
-    /// No preset opinions at all: every field keeps the neutral default.
+    /// 完全不带预设主张：每个字段都保持中性默认值。
     Custom,
 }
 
 impl Archetype {
-    /// Every archetype, in the old preset order.
+    /// 所有原型，按旧预设顺序排列。
     pub const ALL: [Self; 11] = [
         Self::RealisticEarth,
         Self::HighFantasy,
@@ -142,7 +139,7 @@ impl Archetype {
         Self::Custom,
     ];
 
-    /// Stable machine-readable id (`realistic_earth`, ...).
+    /// 稳定的机器可读 id（`realistic_earth` 等）。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -160,7 +157,7 @@ impl Archetype {
         }
     }
 
-    /// The preset's default world name, in the old Chinese wording.
+    /// 预设的默认世界名，沿用旧的中文措辞。
     #[must_use]
     pub const fn default_name(self) -> &'static str {
         match self {
@@ -178,7 +175,7 @@ impl Archetype {
         }
     }
 
-    /// The preset for this archetype.
+    /// 此原型对应的预设。
     #[must_use]
     pub const fn preset(self) -> ArchetypePreset {
         match self {
@@ -291,55 +288,53 @@ impl fmt::Display for Archetype {
     }
 }
 
-/// The values an archetype contributes before explicit recipe fields override
-/// them.
+/// 原型在显式配方字段覆盖之前所提供的取值。
 ///
-/// Every field here is *also* a [`WorldRecipe`] field, so "preset then override"
-/// is field-for-field.
+/// 这里的每个字段*同时*也是 [`WorldRecipe`] 的字段，因此「先预设后覆盖」是逐字段
+/// 对应的。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ArchetypePreset {
-    /// Which archetype this preset belongs to.
+    /// 此预设所属的原型。
     pub archetype: Archetype,
-    /// Default world name (Chinese, as in the old presets).
+    /// 默认世界名（中文，与旧预设一致）。
     pub name: &'static str,
-    /// Whether a sapient species may exist at all.
+    /// 是否允许智慧物种存在。
     pub allow_sapient: bool,
-    /// How many sapient species to aim for (`0..=8`).
+    /// 目标智慧物种数量（`0..=8`）。
     pub sapient_species_count: u16,
-    /// Narrative zoom level.
+    /// 叙事缩放层级。
     pub narrative_zoom: ZoomLevel,
-    /// How many fate anchors the narrative layer should place (`0..=12`).
+    /// 叙事层应放置的命运锚点数量（`0..=12`）。
     pub fate_anchors_count: u16,
-    /// Whether L1 must provide a habitable primary planet.
+    /// L1 是否必须提供一颗宜居的主行星。
     ///
-    /// True for the six archetypes the old `needsHabitable` list covered; when no
-    /// planet happens to be habitable, L1 forces the primary planet habitable
-    /// rather than failing. Not caller-overridable: it is a property of the
-    /// archetype, not a knob.
+    /// 对旧 `needsHabitable` 列表所覆盖的六种原型为真；当恰好没有行星宜居时，L1 会
+    /// 强制主行星宜居，而不是失败。调用方不可覆盖：这是原型的属性，而不是一个可调
+    /// 旋钮。
     pub requires_habitable_planet: bool,
 }
 
-/// Narrative zoom level (`local | regional | global | cosmic`).
+/// 叙事缩放层级（`local | regional | global | cosmic`）。
 #[derive(
     Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
 )]
 #[serde(rename_all = "snake_case")]
 pub enum ZoomLevel {
-    /// One settlement and its surroundings.
+    /// 一个聚落及其周边。
     Local,
-    /// A region and its factions.
+    /// 一个区域及其势力。
     Regional,
-    /// The whole planet.
+    /// 整颗行星。
     #[default]
     Global,
-    /// Interplanetary scale.
+    /// 行星际尺度。
     Cosmic,
-    /// Single being.
+    /// 单个人物。
     Personal,
 }
 
 impl ZoomLevel {
-    /// Stable machine-readable id.
+    /// 稳定的机器可读 id。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -358,25 +353,25 @@ impl fmt::Display for ZoomLevel {
     }
 }
 
-/// Base biochemistry of life in this world.
+/// 本世界生命的基础生化类型。
 #[derive(
     Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Biochemistry {
-    /// Carbon-based, liquid water solvent (Earth).
+    /// 碳基，液态水溶剂（地球）。
     #[default]
     CarbonWater,
-    /// Silicon-based, liquid ammonia solvent.
+    /// 硅基，液态氨溶剂。
     SiliconAmmonia,
-    /// Arsenic-sulfur metabolism.
+    /// 砷硫代谢。
     ArsenicSulfur,
-    /// Something the model has no name for.
+    /// 模型叫不出名字的类型。
     Exotic,
 }
 
 impl Biochemistry {
-    /// Stable machine-readable id.
+    /// 稳定的机器可读 id。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -394,23 +389,23 @@ impl fmt::Display for Biochemistry {
     }
 }
 
-/// Direction of time in the simulated universe.
+/// 模拟宇宙中时间的方向。
 #[derive(
     Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
 )]
 #[serde(rename_all = "snake_case")]
 pub enum TimeDirection {
-    /// One-way (the usual case).
+    /// 单向（通常情况）。
     #[default]
     Linear,
-    /// Time loops; the same events recur.
+    /// 时间成环；相同事件反复发生。
     Cyclic,
-    /// Time forks; paradoxes are possible.
+    /// 时间分叉；可能出现悖论。
     Branching,
 }
 
 impl TimeDirection {
-    /// Stable machine-readable id.
+    /// 稳定的机器可读 id。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -421,23 +416,23 @@ impl TimeDirection {
     }
 }
 
-/// How strictly causality binds.
+/// 因果约束的严格程度。
 #[derive(
     Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Determinism {
-    /// Every event is determined; no randomness is observable.
+    /// 每个事件都已确定；观察不到随机性。
     Strict,
-    /// Individually random, statistically predictable.
+    /// 个体随机，统计上可预测。
     #[default]
     Statistical,
-    /// Random except at fate anchors, which are fixed points.
+    /// 随机，唯有命运锚点是固定点。
     FateAnchored,
 }
 
 impl Determinism {
-    /// Stable machine-readable id.
+    /// 稳定的机器可读 id。
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -454,136 +449,133 @@ impl fmt::Display for Determinism {
     }
 }
 
-/// Caller overrides for L0 meta-physics.
+/// 调用方对 L0 元物理的覆盖。
 ///
-/// Every field is `Option`: `Some` replaces the archetype's derived value
-/// wholesale, `None` keeps it. The field set is the old
-/// `MetaPhysicsConfig` overlay (`MetaPhysicsLayer.ts:67-99`), minus nothing.
+/// 每个字段都是 `Option`：`Some` 整体替换原型推导出的值，`None` 保留它。字段集合
+/// 就是旧的 `MetaPhysicsConfig` 覆盖层（`MetaPhysicsLayer.ts:67-99`），未删减任何一项。
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MetaPhysicsOverrides {
-    /// Spatial dimensions, one of `3`, `4`, `5`.
+    /// 空间维度，取 `3`、`4`、`5` 之一。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dimensions: Option<u8>,
-    /// Direction of time.
+    /// 时间的方向。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time_direction: Option<TimeDirection>,
-    /// Speed of light in world units (`1.0` = Earth).
+    /// 世界单位下的光速（`1.0` = 地球）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub light_speed: Option<f64>,
-    /// Surface gravity in g (`1.0` = Earth).
+    /// 以 g 计的表面重力（`1.0` = 地球）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gravity_strength: Option<f64>,
-    /// Number of stable elements (`1..=200`).
+    /// 稳定元素数量（`1..=200`）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub element_count: Option<u16>,
-    /// Fraction of elements with a stable isotope (`0..=1`).
+    /// 拥有稳定同位素的元素占比（`0..=1`）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stable_isotope_ratio: Option<f64>,
-    /// Dark-matter density multiplier (`0..=1`). Scales stellar luminosity in L1.
+    /// 暗物质密度倍率（`0..=1`）。在 L1 中缩放恒星光度。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dark_matter_density: Option<f64>,
-    /// Whether a magic essence exists at all.
+    /// 是否允许存在魔法精华。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub has_magic_essence: Option<bool>,
-    /// How well the magic essence conducts (`0..=1`).
+    /// 魔法精华的传导能力（`0..=1`）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mana_conductivity: Option<f64>,
-    /// How fast the magic essence decays per tick (`0..=1`).
+    /// 魔法精华每 tick 的衰减速率（`0..=1`）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mana_decay_rate: Option<f64>,
-    /// How strictly causality binds.
+    /// 因果约束的严格程度。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub determinism: Option<Determinism>,
-    /// Seed for observable randomness. Defaults to the world seed.
+    /// 可观测随机性的种子。默认为世界种子。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub randomness_seed: Option<u64>,
-    /// Whether fate anchors exist.
+    /// 是否存在命运锚点。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fate_anchors: Option<bool>,
-    /// Deepest causally tolerated paradox.
+    /// 因果上可容忍的最深悖论。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_paradox_depth: Option<u8>,
-    /// Planck constant in world units (`1.0` = Earth).
+    /// 世界单位下的普朗克常数（`1.0` = 地球）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub planck_constant: Option<f64>,
-    /// Fine-structure constant in world units (`1.0` = Earth).
+    /// 世界单位下的精细结构常数（`1.0` = 地球）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fine_structure: Option<f64>,
-    /// Strong-force coupling in world units (`1.0` = Earth).
+    /// 世界单位下的强核力耦合（`1.0` = 地球）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub strong_force: Option<f64>,
 }
 
 impl MetaPhysicsOverrides {
-    /// Whether every override is `None`, i.e. the archetype decides everything.
+    /// 是否每个覆盖都是 `None`，即完全由原型决定。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         *self == Self::default()
     }
 }
 
-/// The caller's world request.
+/// 调用方提出的世界请求。
 ///
-/// # Required vs optional
+/// # 必需与可选
 ///
-/// [`Self::seed`] is required (and validated at construction); everything else is
-/// an override that falls back to the archetype preset through [`Self::merge`].
-/// `archetype` defaults to [`Archetype::RealisticEarth`].
+/// [`Self::seed`] 是必需的（并在构造时校验）；其余都是覆盖，通过 [`Self::merge`]
+/// 回退到原型预设。`archetype` 默认取 [`Archetype::RealisticEarth`]。
 ///
-/// # Encoding
+/// # 编码
 ///
-/// Field names are part of the on-disk contract; unknown fields are rejected so a
-/// typo cannot silently produce a different world.
+/// 字段名是落盘契约的一部分；未知字段会被拒绝，以免一个拼写错误悄悄产出不同的世界。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorldRecipe {
-    /// The world seed. Required: a recipe without a seed is not a world.
+    /// 世界种子。必需：没有种子的配方不成其为世界。
     pub seed: WorldSeed,
-    /// Starting archetype preset.
+    /// 起始原型预设。
     #[serde(default)]
     pub archetype: Archetype,
-    /// World name override. Defaults to the archetype's name.
+    /// 世界名覆盖。默认为原型的名称。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    /// Civilisation name override (`None` lets L5 name it).
+    /// 文明名覆盖（`None` 表示交给 L5 命名）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub civilization_name: Option<String>,
-    /// Resource abundance, `0..=5`.
+    /// 资源丰度，`0..=5`。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resource_abundance: Option<f64>,
-    /// Starting technology level, `0..=10`.
+    /// 起始科技水平，`0..=10`。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tech_level: Option<f64>,
-    /// Tectonic activity, `0..=1`.
+    /// 构造活动强度，`0..=1`。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tectonic_activity: Option<f64>,
-    /// Whether sapient life may exist.
+    /// 是否允许智慧生命存在。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub allow_sapient: Option<bool>,
-    /// Target number of sapient species, `0..=8`.
+    /// 目标智慧物种数量，`0..=8`。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sapient_species_count: Option<u16>,
-    /// Biosphere species capacity, `1..=1024`; must be at least
-    /// `sapient_species_count`.
+    /// 生物圈物种容量，`1..=1024`；必须不少于
+    /// `sapient_species_count`。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub species_cap: Option<u16>,
-    /// Number of narrative fate anchors, `0..=12`.
+    /// 叙事命运锚点数量，`0..=12`。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fate_anchors_count: Option<u16>,
-    /// Narrative zoom level.
+    /// 叙事缩放层级。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub narrative_zoom: Option<ZoomLevel>,
-    /// Base biochemistry.
+    /// 基础生化类型。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub biochemistry: Option<Biochemistry>,
-    /// L0 overrides, applied field by field on top of the archetype's values.
+    /// L0 覆盖，逐字段叠加在原型的取值之上。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub meta_physics: Option<MetaPhysicsOverrides>,
 }
 
 impl WorldRecipe {
-    /// A recipe with only a seed: archetype preset decides everything else.
+    /// 只带种子的配方：其余一切由原型预设决定。
     #[must_use]
     pub fn new(seed: WorldSeed) -> Self {
         Self {
@@ -604,23 +596,22 @@ impl WorldRecipe {
         }
     }
 
-    /// The seed, for logging and error context.
+    /// 种子，用于日志与错误上下文。
     #[must_use]
     pub const fn seed(&self) -> WorldSeed {
         self.seed
     }
 
-    /// Validates every set field.
+    /// 校验每个已设置的字段。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// - [`ConfigError::OutOfRange`] for a numeric knob outside its documented
-    ///   range, including `NaN` (a range check rejects it because `NaN` is inside
-    ///   no range).
-    /// - [`ConfigError::EmptyField`] / [`ConfigError::TooLong`] /
-    ///   [`ConfigError::ControlCharacter`] for `name` and `civilization_name`.
-    /// - [`ConfigError::SpeciesCapTooSmall`] when `species_cap` cannot hold the
-    ///   requested sapient species.
+    /// - 数值旋钮超出其文档所述范围时返回 [`ConfigError::OutOfRange`]，包括 `NaN`
+    ///   （范围检查会拒绝它，因为 `NaN` 不在任何区间内）。
+    /// - `name` 与 `civilization_name` 触发 [`ConfigError::EmptyField`] /
+    ///   [`ConfigError::TooLong`] / [`ConfigError::ControlCharacter`]。
+    /// - 当 `species_cap` 容纳不下请求的智慧物种时返回
+    ///   [`ConfigError::SpeciesCapTooSmall`]。
     pub fn validate(&self) -> Result<(), ConfigError> {
         validate_name("name", self.name.as_deref())?;
         validate_name("civilization_name", self.civilization_name.as_deref())?;
@@ -650,9 +641,8 @@ impl WorldRecipe {
             validate_meta_physics(overrides)?;
         }
 
-        // Cross-field: the biosphere cannot hold more sapient species than the
-        // total species capacity. Checked against the *merged* value so an
-        // archetype preset cannot smuggle in a contradiction.
+        // 跨字段：生物圈的智慧物种数不能超过总物种容量。此处针对*合并后*的值检查，
+        // 以免原型预设偷偷塞进一个矛盾。
         let resolved = self.merge_presets()?;
         if u32::from(resolved.species_cap) < u32::from(resolved.sapient_species_count) {
             return Err(ConfigError::SpeciesCapTooSmall {
@@ -663,22 +653,20 @@ impl WorldRecipe {
         Ok(())
     }
 
-    /// Resolves the recipe against its archetype preset.
+    /// 依据原型预设解析配方。
     ///
-    /// This is the old `applyArchetypePresets` (`VirtualWorldEngine.ts:87-92`):
-    /// start from the preset, then let every explicitly set field win.
+    /// 这就是旧的 `applyArchetypePresets`（`VirtualWorldEngine.ts:87-92`）：
+    /// 从预设出发，再让每个显式设置的字段胜出。
     ///
-    /// # Errors
+    /// # 错误
     ///
-    /// Whatever [`Self::validate`] returns; a partially valid recipe is never
-    /// resolved.
+    /// 返回 [`Self::validate`] 的任何错误；部分合法的配方永远不会被解析。
     pub fn merge(&self) -> Result<ResolvedRecipe, ConfigError> {
         self.validate()?;
         self.merge_presets()
     }
 
-    /// Merges without validating. Callers must have validated first; the public
-    /// entry point is [`Self::merge`].
+    /// 合并但不校验。调用方必须先完成校验；公开入口是 [`Self::merge`]。
     fn merge_presets(&self) -> Result<ResolvedRecipe, ConfigError> {
         let preset = self.archetype.preset();
         let default_name = preset.name.to_owned();
@@ -709,41 +697,41 @@ impl WorldRecipe {
     }
 }
 
-/// The fully resolved recipe handed to the layers.
+/// 交给各层的完全解析后的配方。
 ///
-/// Produced only by [`WorldRecipe::merge`]; every field is concrete, so a layer
-/// never needs to know what was overridden.
+/// 只由 [`WorldRecipe::merge`] 产出；每个字段都是具体值，因此某一层永远不必知道
+/// 什么被覆盖过。
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedRecipe {
-    /// The archetype this world was resolved from (kept for layer branching).
+    /// 本世界解析所依据的原型（保留用于各层分支）。
     pub archetype: Archetype,
-    /// The validated world seed.
+    /// 校验过的世界种子。
     pub seed: WorldSeed,
-    /// The final world name.
+    /// 最终的世界名。
     pub name: String,
-    /// Optional civilisation name; L5 names the civilisation when absent.
+    /// 可选的文明名；缺省时由 L5 命名文明。
     pub civilization_name: Option<String>,
-    /// Resource abundance, `0..=5`.
+    /// 资源丰度，`0..=5`。
     pub resource_abundance: f64,
-    /// Starting technology level, `0..=10`.
+    /// 起始科技水平，`0..=10`。
     pub tech_level: f64,
-    /// Tectonic activity, `0..=1`.
+    /// 构造活动强度，`0..=1`。
     pub tectonic_activity: f64,
-    /// Whether sapient life may exist.
+    /// 是否允许智慧生命存在。
     pub allow_sapient: bool,
-    /// Target number of sapient species.
+    /// 目标智慧物种数量。
     pub sapient_species_count: u16,
-    /// Biosphere species capacity.
+    /// 生物圈物种容量。
     pub species_cap: u16,
-    /// Number of narrative fate anchors.
+    /// 叙事命运锚点数量。
     pub fate_anchors_count: u16,
-    /// Narrative zoom level.
+    /// 叙事缩放层级。
     pub narrative_zoom: ZoomLevel,
-    /// Base biochemistry.
+    /// 基础生化类型。
     pub biochemistry: Biochemistry,
-    /// Whether L1 must force a habitable primary planet.
+    /// L1 是否必须强制保证一颗宜居的主行星。
     pub requires_habitable_planet: bool,
-    /// L0 overrides still to be applied on top of the archetype's derived values.
+    /// 仍需叠加在原型推导值之上的 L0 覆盖。
     pub meta_physics: MetaPhysicsOverrides,
     /// 本次生成实际使用的整条种子链（根 → S0 → … → S7）。
     ///
@@ -766,70 +754,64 @@ impl ResolvedRecipe {
     }
 }
 
-/// Default resource abundance when neither recipe nor preset sets one.
+/// 配方与预设都未设定时的默认资源丰度。
 ///
-/// The old recipe spec gave only the `0..=5` range, not a default, so this value is
-/// this crate's decision (`2.0` = "average"); see the JOB-0003 report.
+/// 旧的配方规范只给了 `0..=5` 范围，没有给默认值，因此这个取值是本 crate 的决定
+/// （`2.0` = 「平均」）；见 JOB-0003 报告。
 pub const DEFAULT_RESOURCE_ABUNDANCE: f64 = 2.0;
 
-/// Default technology level, mid-range on `0..=10`.
+/// 默认科技水平，位于 `0..=10` 的中段。
 pub const DEFAULT_TECH_LEVEL: f64 = 5.0;
 
-/// Default tectonic activity, mid-range on `0..=1`.
+/// 默认构造活动强度，位于 `0..=1` 的中段。
 pub const DEFAULT_TECTONIC_ACTIVITY: f64 = 0.5;
 
-/// Default biosphere species capacity.
+/// 默认生物圈物种容量。
 ///
-/// Chosen to exceed the shipped per-zone maxima: `species_count_by_climate` sums to
-/// 52 across the fifteen climate zones, so 64 leaves headroom and the global cap
-/// behaves as a safety bound rather than the binding constraint. The earlier value
-/// of 8 capped an entire planet at eight species, which truncated almost every zone
-/// to nothing and made `species_count_by_climate` decorative. It stays far below
-/// [`SPECIES_CAP_RANGE`]'s ceiling, so a recipe can still ask for a richer or a
-/// deliberately poorer biosphere.
+/// 取值选为超过已出货的逐区域上限：`species_count_by_climate` 在十五个气候区上合计
+/// 为 52，因此 64 留有余量，全局上限起的是安全边界而非约束性瓶颈的作用。早先的取值
+/// 8 把整颗行星卡在八个物种，几乎把所有区域都截断为零，让 `species_count_by_climate`
+/// 沦为摆设。它仍远低于 [`SPECIES_CAP_RANGE`] 的上限，因此配方依然可以要求更丰富或
+/// 刻意更贫瘠的生物圈。
 pub const DEFAULT_SPECIES_CAP: u16 = 64;
 
-/// Inclusive range accepted for [`WorldRecipe::resource_abundance`].
+/// [`WorldRecipe::resource_abundance`] 可接受的闭区间范围。
 pub const RESOURCE_ABUNDANCE_RANGE: (f64, f64) = (0.0, 5.0);
 
-/// Inclusive range accepted for [`WorldRecipe::tech_level`].
+/// [`WorldRecipe::tech_level`] 可接受的闭区间范围。
 pub const TECH_LEVEL_RANGE: (f64, f64) = (0.0, 10.0);
 
-/// Inclusive range accepted for [`WorldRecipe::tectonic_activity`].
+/// [`WorldRecipe::tectonic_activity`] 可接受的闭区间范围。
 pub const TECTONIC_ACTIVITY_RANGE: (f64, f64) = (0.0, 1.0);
 
-/// Inclusive range accepted for [`WorldRecipe::sapient_species_count`].
+/// [`WorldRecipe::sapient_species_count`] 可接受的闭区间范围。
 pub const SAPIENT_SPECIES_COUNT_RANGE: (u16, u16) = (0, 8);
 
-/// Inclusive range accepted for [`WorldRecipe::species_cap`].
+/// [`WorldRecipe::species_cap`] 可接受的闭区间范围。
 pub const SPECIES_CAP_RANGE: (u16, u16) = (1, 1024);
 
-/// Inclusive range accepted for [`WorldRecipe::fate_anchors_count`].
+/// [`WorldRecipe::fate_anchors_count`] 可接受的闭区间范围。
 pub const FATE_ANCHORS_COUNT_RANGE: (u16, u16) = (0, 12);
 
-/// Maximum accepted byte length of [`WorldRecipe::name`] and
-/// [`WorldRecipe::civilization_name`].
+/// [`WorldRecipe::name`] 与 [`WorldRecipe::civilization_name`] 可接受的最大字节长度。
 pub const MAX_NAME_BYTES: usize = 64;
 
-/// Inclusive range accepted for [`MetaPhysicsOverrides::light_speed`].
+/// [`MetaPhysicsOverrides::light_speed`] 可接受的闭区间范围。
 pub const LIGHT_SPEED_RANGE: (f64, f64) = (0.01, 100.0);
 
-/// Inclusive range accepted for [`MetaPhysicsOverrides::gravity_strength`].
+/// [`MetaPhysicsOverrides::gravity_strength`] 可接受的闭区间范围。
 pub const GRAVITY_STRENGTH_RANGE: (f64, f64) = (0.0, 10.0);
 
-/// Inclusive range accepted for [`MetaPhysicsOverrides::element_count`].
+/// [`MetaPhysicsOverrides::element_count`] 可接受的闭区间范围。
 pub const ELEMENT_COUNT_RANGE: (u16, u16) = (1, 200);
 
-/// Inclusive range accepted for the `0..=1` ratios in
-/// [`MetaPhysicsOverrides`].
+/// [`MetaPhysicsOverrides`] 中那些 `0..=1` 比例可接受的闭区间范围。
 pub const UNIT_RATIO_RANGE: (f64, f64) = (0.0, 1.0);
 
-/// Inclusive range accepted for the `~1.0` physical constants in
-/// [`MetaPhysicsOverrides`].
+/// [`MetaPhysicsOverrides`] 中那些 `~1.0` 物理常数可接受的闭区间范围。
 pub const PHYSICAL_CONSTANT_RANGE: (f64, f64) = (0.001, 100.0);
 
-/// Inclusive range accepted for [`MetaPhysicsOverrides::dimensions`], checked by
-/// membership in `{3, 4, 5}`.
+/// [`MetaPhysicsOverrides::dimensions`] 可接受的闭区间范围，按是否属于 `{3, 4, 5}` 校验。
 pub const DIMENSIONS_RANGE: (f64, f64) = (3.0, 5.0);
 
 fn check_range(
@@ -838,8 +820,8 @@ fn check_range(
     range: (f64, f64),
 ) -> Result<(), ConfigError> {
     if let Some(value) = value {
-        // `NaN` is not comparable, so it would fall through an inclusive-range test
-        // and reach the quantiser later; reject it here, where the field is known.
+        // `NaN` 不可比较，会漏过闭区间判断、稍后到达量化器；在此处、字段尚可识别时
+        // 就拒绝它。
         if !value.is_finite() {
             return Err(ConfigError::NotQuantisable { field });
         }
@@ -878,7 +860,7 @@ fn validate_name(field: &'static str, value: Option<&str>) -> Result<(), ConfigE
         return Ok(());
     };
     if value.trim().is_empty() {
-        // An all-whitespace name is a name the UI cannot show; treat it as unset.
+        // 全是空白的名字是 UI 无法显示的名字；当作未设置处理。
         return Err(ConfigError::EmptyField { field });
     }
     if value.len() > MAX_NAME_BYTES {

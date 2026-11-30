@@ -8,7 +8,7 @@
  * 每个数值配两条信息：细条宽度（`basisPointsWidth`）与数字（`formatBasisPoints`），
  * 两者同源，测试会核对「条宽 = 数值 × 1%」，避免条和数字各说一套。
  */
-import type { BeingRow, WorldOverviewRow } from '@worldcreation/contracts';
+import type { BeingRow, BirthRow, WorldOverviewRow } from '@worldcreation/contracts';
 
 import { PanelStatus } from '../panelStates';
 import { panelRows, type PanelState } from '../useProjectionPanel';
@@ -115,6 +115,7 @@ export function BeingListPanel({
               <tr>
                 <th scope="col">姓名</th>
                 <th scope="col">位置</th>
+                <th scope="col">出生</th>
                 <th scope="col">饥饿</th>
                 <th scope="col">能量</th>
                 <th scope="col">状态</th>
@@ -139,6 +140,9 @@ export function BeingListPanel({
                     <code className="facts__path" data-testid={`being-location-id-${being.being_id}`}>
                       {being.location_id}
                     </code>
+                  </td>
+                  <td>
+                    <BirthCell being={being} birth={being.birth} />
                   </td>
                   <td>
                     <BasisPointsMeter
@@ -180,6 +184,69 @@ export function BeingListPanel({
 
       <PanelPager panel="being-list" state={state} onLoadMore={loadMore} />
     </section>
+  );
+}
+
+/**
+ * 出生列：第一行性别、整岁与出生户，第二行四柱；没有台账时只显示“未登记”。
+ *
+ * `null` 与“没有出生记录”不是一回事：这里的 null 来自投影端，
+ * 表示该状态没有出生台账（例如 `census` 诊断路径），不是引擎编造了一个
+ * 无性别、无八字的人。户号 0 表示出生时没有立户，同样不伪造人数。
+ */
+function BirthCell({ being, birth }: { readonly being: BeingRow; readonly birth: BirthRow | null }) {
+  if (birth === null) {
+    return (
+      <span
+        className="world-table__birth"
+        data-testid={`being-birth-${being.being_id}`}
+        title="该投影没有出生台账（诊断状态或旧世界）"
+      >
+        未登记
+      </span>
+    );
+  }
+  const sex = birth.sex === 'male' ? '男' : '女';
+  const hour = String(birth.birth_hour).padStart(2, '0');
+  const minute = String(birth.birth_minute).padStart(2, '0');
+  const summary = birth.household;
+  const household =
+    birth.household_id === 0
+      ? '未立户'
+      : summary === null
+        ? `户 ${birth.household_id}（${birth.household_size} 人）`
+        : `户 ${birth.household_id}（${summary.alive_count} 存活 / ${summary.member_count} 出生）`;
+  const householdTitle =
+    birth.household_id === 0
+      ? '未立户'
+      : summary === null
+        ? `出生户 ${birth.household_id}，同户存活 ${birth.household_size} 人`
+        : summary.alive_count === 0
+          ? `出生户 ${birth.household_id}，共 ${summary.member_count} 人，当前无存活成员`
+          : `出生户 ${birth.household_id}，共 ${summary.member_count} 人；推定户主 ${summary.head_name ?? '未知'}；当前多住 ${summary.current_location_name ?? '未知'}`;
+  const householdNote =
+    summary === null || birth.household_id === 0
+      ? null
+      : summary.alive_count === 0
+        ? `无存活成员（共 ${summary.member_count} 人）`
+        : `推定户主 ${summary.head_name ?? '未知'} · 当前多住 ${summary.current_location_name ?? '未知'}`;
+  return (
+    <>
+      <span
+        data-testid={`being-birth-${being.being_id}`}
+        title={`出生：世界日 ${birth.birth_day} ${hour}:${minute} · 祖德 ${birth.ancestral_virtue} · ${householdTitle}（不是当前住址）`}
+      >
+        {sex} · {birth.age_years} 岁 · {household}
+      </span>
+      <span className="world-table__birth" data-testid={`being-pillars-${being.being_id}`}>
+        {birth.pillars.join(' ')}
+      </span>
+      {householdNote === null ? null : (
+        <span className="world-table__birth" data-testid={`being-household-${being.being_id}`}>
+          {householdNote}
+        </span>
+      )}
+    </>
   );
 }
 

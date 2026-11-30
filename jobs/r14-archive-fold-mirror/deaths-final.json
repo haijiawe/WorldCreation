@@ -1,0 +1,46 @@
+{
+  "through": 43676,
+  "records": 8583,
+  "deaths": [
+    {
+      "tick": 216,
+      "actor": {
+        "tag": "system",
+        "id": 33
+      },
+      "causedBy": null
+    },
+    {
+      "tick": 720,
+      "actor": {
+        "tag": "system",
+        "id": 33
+      },
+      "causedBy": null
+    },
+    {
+      "tick": 816,
+      "actor": {
+        "tag": "system",
+        "id": 33
+      },
+      "causedBy": null
+    },
+    {
+      "tick": 840,
+      "actor": {
+        "tag": "system",
+        "id": 33
+      },
+      "causedBy": null
+    },
+    {
+      "tick": 1008,
+      "actor": {
+        "tag": "system",
+        "id": 33
+      },
+      "causedBy": null
+    }
+  ]
+}

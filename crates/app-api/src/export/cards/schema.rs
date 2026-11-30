@@ -1,18 +1,16 @@
-//! The two card documents (`card.json`, `world-card.json`) and their validators.
+//! 两份卡片文档（`card.json`、`world-card.json`）及其校验器。
 //!
-//! Both are plain serde structs whose *declaration order is the JSON order*: a card document is
-//! written once and read back byte-for-byte, so field order is part of the format. The derived
-//! `card_id` is computed from an explicitly framed field list (`super::derive_card_id`), never
-//! from the serialised document, so hashing a document and hashing a document's id cannot
-//! disagree because of pretty-printing.
+//! 二者都是普通 serde 结构体，其 *声明顺序即 JSON 顺序*：卡片文档只写一次，再逐字节读回，
+//! 因此字段顺序是格式的一部分。派生的 `card_id` 由显式框定的字段列表
+//! （`super::derive_card_id`）计算，绝不来自序列化后的文档，因此哈希一份文档与哈希一份
+//! 文档的 id 不会因美化输出而出现分歧。
 //!
-//! Validation is deliberately split in two:
+//! 校验刻意分为两层：
 //!
-//! * [`CharacterCard::from_draft`] / [`WorldCard::from_state`] validate a caller's *draft* and
-//!   then derive the id.
-//! * [`CharacterCard::validate`] / [`WorldCard::validate`] re-validate a *document read from
-//!   disk*, including the id-versus-content check. That is what lets an import prove a
-//!   `card.json` was not hand-edited, instead of trusting whatever JSON it was handed.
+//! * [`CharacterCard::from_draft`] / [`WorldCard::from_state`] 校验调用方的 *草稿*，然后派生 id。
+//! * [`CharacterCard::validate`] / [`WorldCard::validate`] 重新校验 *从磁盘读回的文档*，
+//!   包括 id 与内容是否一致的检查。正是这一点让导入能够证明 `card.json` 未被手工改动，
+//!   而不是盲目信任交给它的任何 JSON。
 
 use serde::{Deserialize, Serialize};
 use world_domain::{EntityId, EntityKind, WorldId};
@@ -31,64 +29,64 @@ use super::{
 };
 use crate::ApiError;
 
-/// `created_by` value for a card a human wrote.
+/// 人类编写的卡片所用的 `created_by` 值。
 pub const CREATED_BY_MANUAL: &str = "manual";
 
-/// `created_by` value for a card the AI layer proposed.
+/// AI 层提议的卡片所用的 `created_by` 值。
 pub const CREATED_BY_AI: &str = "ai";
 
-/// Every accepted `created_by` value.
+/// 所有可接受的 `created_by` 取值。
 pub const CREATED_BY_VALUES: [&str; 2] = [CREATED_BY_MANUAL, CREATED_BY_AI];
 
-/// What a caller hands to `create_character_card`.
+/// 调用方交给 `create_character_card` 的内容。
 ///
-/// The optional fields are optional on the wire too: a caller may omit `epithet`, `tags` and
-/// `being_id`, and `created_by` is required because it is a provenance claim rather than a
-/// default. An exhaustive `deny_unknown_fields` keeps a typo'd key from being silently dropped.
+/// 可选字段在传输层同样可选：调用方可以省略 `epithet`、`tags` 与 `being_id`，而
+/// `created_by` 是必填的，因为它是来源声明而非默认值。穷举式的 `deny_unknown_fields`
+/// 可防止拼错的键被静默丢弃。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CharacterCardDraft {
-    /// Display name, at most [`MAX_NAME_BYTES`] bytes and never empty.
+    /// 显示名，最多 [`MAX_NAME_BYTES`] 字节，且不可为空。
     pub name: String,
-    /// Optional short title, at most [`MAX_EPITHET_BYTES`] bytes.
+    /// 可选短称号，最多 [`MAX_EPITHET_BYTES`] 字节。
     #[serde(default)]
     pub epithet: Option<String>,
-    /// Prose description, at most [`MAX_DESCRIPTION_BYTES`] bytes. Newlines and tabs are allowed.
+    /// 散文式描述，最多 [`MAX_DESCRIPTION_BYTES`] 字节。允许换行与制表符。
     pub description: String,
-    /// At most [`MAX_TAGS`] tags, each at most [`MAX_TAG_BYTES`] bytes, no duplicates.
+    /// 最多 [`MAX_TAGS`] 个标签，每个最多 [`MAX_TAG_BYTES`] 字节，且不可重复。
     #[serde(default)]
     pub tags: Vec<String>,
-    /// Optional binding to a being in the world the card is created in.
+    /// 可选地绑定到卡片创建所在世界中的一个 being。
     #[serde(default)]
     pub being_id: Option<String>,
-    /// Who wrote the card: [`CREATED_BY_MANUAL`] or [`CREATED_BY_AI`].
+    /// 卡片作者：[`CREATED_BY_MANUAL`] 或 [`CREATED_BY_AI`]。
     pub created_by: String,
 }
 
-/// A character card: the `card.json` document.
+/// 一张角色卡：即 `card.json` 文档。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CharacterCard {
-    /// Document schema version written (`1` today).
+    /// 写入的文档 schema 版本（当前为 `1`）。
     pub schema_version: u32,
-    /// Content-derived identity; also the directory name suffix.
+    /// 由内容派生的身份；也是目录名后缀。
     pub card_id: String,
-    /// Display name.
+    /// 显示名。
     pub name: String,
-    /// Optional short title.
+    /// 可选短称号。
     pub epithet: Option<String>,
-    /// Prose description.
+    /// 散文式描述。
     pub description: String,
-    /// Tags, in the order the author wrote them.
+    /// 标签，按作者书写顺序排列。
     pub tags: Vec<String>,
-    /// Optional binding to a being of the world the card was created in.
+    /// 可选地绑定到卡片创建所在世界中的一个 being。
     pub being_id: Option<String>,
-    /// Who wrote the card: `manual` or `ai`.
+    /// 卡片作者：`manual` 或 `ai`。
     pub created_by: String,
 }
 
 impl CharacterCard {
-    /// Validates a draft and derives the card id from its content.
+    /// 校验草稿，并据其内容派生卡片 id。
     pub fn from_draft(draft: &CharacterCardDraft, correlation_id: &str) -> Result<Self, ApiError> {
         validate_character_fields(
             draft.name.as_str(),
@@ -119,7 +117,7 @@ impl CharacterCard {
         })
     }
 
-    /// Parses and fully re-validates a `card.json` read from disk.
+    /// 解析并完整重新校验从磁盘读回的 `card.json`。
     pub fn from_bytes(bytes: &[u8], correlation_id: &str) -> Result<Self, ApiError> {
         let card: Self = serde_json::from_slice(bytes).map_err(|error| {
             reason_error(
@@ -132,7 +130,7 @@ impl CharacterCard {
         Ok(card)
     }
 
-    /// The exact bytes written to `card.json`: pretty JSON with one trailing newline.
+    /// 写入 `card.json` 的确切字节：美化后的 JSON，末尾带一个换行。
     pub fn to_bytes(&self, correlation_id: &str) -> Result<Vec<u8>, ApiError> {
         let mut bytes = serde_json::to_vec_pretty(self).map_err(|error| {
             ApiError::internal(
@@ -144,11 +142,10 @@ impl CharacterCard {
         Ok(bytes)
     }
 
-    /// Re-checks a document read from disk: schema version, field rules, and the id.
+    /// 重新检查从磁盘读回的文档：schema 版本、字段规则与 id。
     ///
-    /// The last check is the interesting one — it recomputes the id from the card's own fields and
-    /// refuses a document whose `card_id` does not match, so hand-editing `card.json` cannot
-    /// smuggle content past an import that only compares digests.
+    /// 最后一项检查最有意思——它依据卡片自身字段重算 id，并拒绝 `card_id` 不匹配的文档，
+    /// 因此手工编辑 `card.json` 无法把内容偷带过一个只比对摘要的导入。
     pub fn validate(&self, correlation_id: &str) -> Result<(), ApiError> {
         if self.schema_version != CARD_SCHEMA_VERSION {
             return Err(reason_error(
@@ -200,10 +197,9 @@ impl CharacterCard {
         Ok(())
     }
 
-    /// The being this card is bound to, when `being_id` is a canonical being id.
+    /// 本卡绑定的 being，前提是 `being_id` 是规范化的 being id。
     ///
-    /// Validation has already proved it parses, so this cannot disagree with
-    /// [`Self::being_id`] on a validated document.
+    /// 校验已证明它可解析，因此在已校验的文档上，它不会与 [`Self::being_id`] 不一致。
     pub fn bound_being(&self) -> Option<EntityId> {
         self.being_id
             .as_deref()
@@ -211,39 +207,37 @@ impl CharacterCard {
     }
 }
 
-/// A world card: the `world-card.json` document.
+/// 一张世界卡：即 `world-card.json` 文档。
 ///
-/// A world card is the *identity* of a world written down: which world it is, the seed it was
-/// generated from, the generator version that produced it, and a human title/summary. It exists so
-/// that a card found later can be compared with the world it claims to describe — importing a
-/// world card into a different world is refused, not silently accepted.
+/// 世界卡是一个世界被写下来的 *身份*：它是哪个世界、由什么种子生成、由哪个 generator 版本
+/// 产出，以及人类可读的标题/摘要。它存在的目的是让日后找到的卡片能与它所声称描述的世界
+/// 对比——把一张世界卡导入到另一个世界会被拒绝，而不是静默接受。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorldCard {
-    /// Document schema version written (`1` today).
+    /// 写入的文档 schema 版本（当前为 `1`）。
     pub schema_version: u32,
-    /// Content-derived identity; also the directory name (`world-card`).
+    /// 由内容派生的身份；也是目录名（`world-card`）。
     pub card_id: String,
-    /// The world's display name.
+    /// 世界的显示名。
     pub name: String,
-    /// Human summary of the world.
+    /// 世界的人类可读摘要。
     pub summary: String,
-    /// The world this card describes, 32 lowercase hex digits.
+    /// 本卡所描述的世界，32 位小写十六进制数字。
     pub world_id: String,
-    /// The world's root seed, as a canonical decimal string (`u64`).
+    /// 世界的根种子，以规范化十进制字符串表示（`u64`）。
     pub seed: String,
-    /// The generator version that produced the world, as a canonical decimal string.
+    /// 产出该世界的 generator 版本，以规范化十进制字符串表示。
     pub generator_version: String,
-    /// Who wrote the card: `manual` or `ai`.
+    /// 卡片作者：`manual` 或 `ai`。
     pub created_by: String,
 }
 
 impl WorldCard {
-    /// Builds a world card from a committed world state.
+    /// 依据已提交的世界状态构建一张世界卡。
     ///
-    /// `summary` is the caller's prose; when it is absent the card gets a deterministic one built
-    /// from the two immutable facts (seed and generator version), so a summary never depends on
-    /// the tick, the clock, or how much has happened in the world.
+    /// `summary` 是调用方的散文；当它缺席时，卡片会得到一个由两个不可变事实（种子与
+    /// generator 版本）构建的确定性摘要，因此摘要绝不依赖 tick、时钟或世界里已发生多少事。
     pub fn from_state(
         state: &WorldState,
         summary: Option<&str>,
@@ -286,7 +280,7 @@ impl WorldCard {
         })
     }
 
-    /// Parses and fully re-validates a `world-card.json` read from disk.
+    /// 解析并完整重新校验从磁盘读回的 `world-card.json`。
     pub fn from_bytes(bytes: &[u8], correlation_id: &str) -> Result<Self, ApiError> {
         let card: Self = serde_json::from_slice(bytes).map_err(|error| {
             reason_error(
@@ -299,7 +293,7 @@ impl WorldCard {
         Ok(card)
     }
 
-    /// The exact bytes written to `world-card.json`.
+    /// 写入 `world-card.json` 的确切字节。
     pub fn to_bytes(&self, correlation_id: &str) -> Result<Vec<u8>, ApiError> {
         let mut bytes = serde_json::to_vec_pretty(self).map_err(|error| {
             ApiError::internal(
@@ -311,7 +305,7 @@ impl WorldCard {
         Ok(bytes)
     }
 
-    /// Re-checks a document read from disk: schema version, field rules, and the id.
+    /// 重新检查从磁盘读回的文档：schema 版本、字段规则与 id。
     pub fn validate(&self, correlation_id: &str) -> Result<(), ApiError> {
         if self.schema_version != CARD_SCHEMA_VERSION {
             return Err(reason_error(
@@ -363,18 +357,17 @@ impl WorldCard {
         Ok(())
     }
 
-    /// Whether this card describes exactly `state`: same world, same seed, same generator version.
+    /// 本卡是否恰好描述 `state`：同一世界、同一种子、同一 generator 版本。
     ///
-    /// Comparing all three is what makes "not the same world" observable: a seed or generator
-    /// version that disagrees means the card and the world cannot describe the same run, even if
-    /// the ids were copied from somewhere.
+    /// 对比这三者才能让“不是同一个世界”变得可观测：种子或 generator 版本不一致，意味着
+    /// 卡片与世界无法描述同一次运行，即便这些 id 是从别处复制来的。
     pub fn describes(&self, state: &WorldState) -> bool {
         self.world_id == state.meta.world_id.to_hex()
             && self.seed == state.meta.world_seed.to_string()
             && self.generator_version == state.meta.generator_version.to_string()
     }
 
-    /// The machine-readable comparison this card lost, for `card-world-mismatch` details.
+    /// 记录本卡落败的机器可读对比，用于 `card-world-mismatch` 详情。
     pub fn mismatch_details(&self, state: &WorldState) -> serde_json::Value {
         serde_json::json!({
             "found": {
@@ -391,128 +384,126 @@ impl WorldCard {
     }
 }
 
-/// What `create_character_card` / `get_character_card` / `import_character_card` /
-/// `export_character_card` produced.
+/// `create_character_card` / `get_character_card` / `import_character_card` /
+/// `export_character_card` 产出的内容。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CharacterCardReport {
-    /// Manifest schema version written or read (`1` today).
+    /// 写入或读取的 manifest schema 版本（当前为 `1`）。
     pub manifest_schema_version: u32,
-    /// Card document schema version written or read (`1` today).
+    /// 写入或读取的卡片文档 schema 版本（当前为 `1`）。
     pub card_schema_version: u32,
-    /// Export kind of the artifact (`character-card`).
+    /// 产物的导出类型（`character-card`）。
     pub export_kind: String,
-    /// The world the card lives in, 32 hex digits.
+    /// 卡片所在的世界，32 位十六进制数字。
     pub world_id: String,
-    /// Content-derived card id.
+    /// 由内容派生的卡片 id。
     pub card_id: String,
-    /// Absolute path of the card directory this call touched.
+    /// 本次调用涉及的卡片目录的绝对路径。
     pub directory: String,
-    /// `manifest.json`'s `content_hash`.
+    /// `manifest.json` 的 `content_hash`。
     pub content_hash: String,
-    /// Whether this call wrote the card (false when an identical one already existed).
+    /// 本次调用是否写入了卡片（已存在相同卡片时为 false）。
     pub created: bool,
-    /// Whether the card names a being that exists in this world.
+    /// 卡片是否指名了本世界中存在的 being。
     pub being_bound: bool,
-    /// Frozen warning words ([`super::CARD_WARNINGS`]); never a failure.
+    /// 冻结的警告词（[`super::CARD_WARNINGS`]）；绝非失败。
     pub warnings: Vec<String>,
-    /// Correlation id of the command that produced this report.
+    /// 产出本报告的 command 的 correlation id。
     pub correlation_id: String,
 }
 
-/// What `get_character_card` returns: the document plus the report describing where it lives.
+/// `get_character_card` 返回的内容：文档，外加描述其所在位置的报告。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CharacterCardView {
-    /// The verified card document, exactly as stored.
+    /// 经校验的卡片文档，与存储内容完全一致。
     pub card: CharacterCard,
-    /// Where the card lives and whether the portable-card warnings apply.
+    /// 卡片所在位置，以及是否适用便携卡片警告。
     pub report: CharacterCardReport,
 }
 
-/// One row of [`CharacterCardList`]: the summary of one `character-<card_id>/` directory.
+/// [`CharacterCardList`] 中的一行：一个 `character-<card_id>/` 目录的摘要。
 ///
-/// This is a *read view*, not a document: it is derived from the artifact on every call and never
-/// written anywhere. It is deliberately not a `Vec<CharacterCard>`, because a card directory can
-/// be present and yet not verify — a truncated `card.json`, a hand-edited manifest, a symlinked
-/// directory. A list that skipped such an entry would make a broken card indistinguishable from an
-/// absent one in the UI, so the row stays and says `readable: false` plus the reason word.
+/// 这是一个 *读视图*，而非文档：它在每次调用时从产物派生，绝不写入任何地方。它刻意不是
+/// `Vec<CharacterCard>`，因为一个卡片目录可能还在、却无法通过校验——截断的 `card.json`、
+/// 手工改过的 manifest、符号链接的目录。一个跳过此类条目的列表会让损坏的卡片在 UI 中与
+/// 缺失的卡片无从区分，因此该行保留下来，并写明 `readable: false` 以及原因词。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CharacterCardSummary {
-    /// The card id, taken from the directory name (`character-<card_id>`), 32 base32 characters.
+    /// 卡片 id，取自目录名（`character-<card_id>`），32 个 base32 字符。
     pub card_id: String,
-    /// Whether the stored artifact verified and its document parsed.
+    /// 存储的产物是否通过校验、其文档是否解析成功。
     pub readable: bool,
-    /// Display name, exactly as stored; `None` exactly when `readable` is false.
+    /// 显示名，与存储内容完全一致；当且仅当 `readable` 为 false 时为 `None`。
     #[serde(default)]
     pub name: Option<String>,
-    /// Optional short title, exactly as stored.
+    /// 可选短称号，与存储内容完全一致。
     #[serde(default)]
     pub epithet: Option<String>,
-    /// The stored provenance word (`manual` or `ai`), never re-spelled.
+    /// 存储的来源词（`manual` 或 `ai`），从不改写。
     #[serde(default)]
     pub created_by: Option<String>,
-    /// Whether the card names a being that exists in this world (`false` when unreadable).
+    /// 卡片是否指名了本世界中存在的 being（不可读时为 `false`）。
     pub being_bound: bool,
-    /// Why the card does not read.
+    /// 卡片为何读不出来。
     ///
-    /// A card refusal carries its frozen [`super::CARD_REASONS`] word here; a failure with no card
-    /// reason (an IO error reported as `INTERNAL`, say) carries its [`crate::ErrorCode`] wire
-    /// spelling instead, so the value is always one of two closed vocabularies and never an
-    /// invented third. `None` exactly when `readable` is true.
+    /// 卡片拒绝会在此携带其冻结的 [`super::CARD_REASONS`] 词；没有卡片原因的失败
+    /// （例如以 `INTERNAL` 报告的 IO 错误）则携带其 [`crate::ErrorCode`] 的线上拼写，
+    /// 因此该值始终属于两种封闭词表之一，绝不会冒出第三种。当且仅当 `readable` 为 true 时为 `None`。
     #[serde(default)]
     pub problem: Option<String>,
 }
 
-/// What `list_character_cards` returns: every character card directory of one world.
+/// `list_character_cards` 返回的内容：一个世界的每个角色卡目录。
 ///
-/// `cards` is ordered by `card_id` ascending (byte order of the ASCII ids), so two calls against
-/// an unchanged world directory return the same sequence no matter what order `read_dir` walked.
+/// `cards` 按 `card_id` 升序排列（ASCII id 的字节序），因此对一个未变的世界目录调用两次，
+/// 无论 `read_dir` 以何种顺序遍历，都会返回相同的序列。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CharacterCardList {
-    /// The world this list was taken from, 32 hex digits.
+    /// 本列表取自的世界，32 位十六进制数字。
     pub world_id: String,
-    /// Number of character-card directories found, readable or not (`cards.len()`).
+    /// 找到的角色卡目录数量，无论是否可读（`cards.len()`）。
     pub total: u64,
-    /// How many of them do not read (`problem` is `Some` on exactly those).
+    /// 其中有多少读不出来（恰好这些条目的 `problem` 为 `Some`）。
     pub unreadable: u64,
-    /// The rows, by card id.
+    /// 各行，按卡片 id 排列。
     pub cards: Vec<CharacterCardSummary>,
-    /// Correlation id of the command that produced this list.
+    /// 产出本列表的 command 的 correlation id。
     pub correlation_id: String,
 }
 
-/// What `export_world_card` / `import_world_card` produced.
+/// `export_world_card` / `import_world_card` 产出的内容。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorldCardReport {
-    /// Manifest schema version written or read (`1` today).
+    /// 写入或读取的 manifest schema 版本（当前为 `1`）。
     pub manifest_schema_version: u32,
-    /// Card document schema version written or read (`1` today).
+    /// 写入或读取的卡片文档 schema 版本（当前为 `1`）。
     pub card_schema_version: u32,
-    /// Export kind of the artifact (`world-card`).
+    /// 产物的导出类型（`world-card`）。
     pub export_kind: String,
-    /// The world this card describes, 32 hex digits.
+    /// 本卡所描述的世界，32 位十六进制数字。
     pub world_id: String,
-    /// Content-derived card id.
+    /// 由内容派生的卡片 id。
     pub card_id: String,
-    /// The world's root seed, decimal string.
+    /// 世界的根种子，十进制字符串。
     pub seed: String,
-    /// The generator version that produced the world, decimal string.
+    /// 产出该世界的 generator 版本，十进制字符串。
     pub generator_version: String,
-    /// Absolute path of the world-card directory this call touched.
+    /// 本次调用涉及的 world-card 目录的绝对路径。
     pub directory: String,
-    /// `manifest.json`'s `content_hash`.
+    /// `manifest.json` 的 `content_hash`。
     pub content_hash: String,
-    /// Whether this call wrote the card (false when an identical one already existed).
+    /// 本次调用是否写入了卡片（已存在相同卡片时为 false）。
     pub created: bool,
-    /// Correlation id of the command that produced this report.
+    /// 产出本报告的 command 的 correlation id。
     pub correlation_id: String,
 }
 
-/// The id of a character card, derived from its content and nothing else.
+/// 一张角色卡的 id，仅由其内容派生，别无其他来源。
 fn character_card_id(
     name: &str,
     epithet: Option<&str>,
@@ -529,14 +520,14 @@ fn character_card_id(
     for tag in tags {
         fields.push(tag.clone());
     }
-    // A presence flag keeps "no being" distinct from "a being whose id is the empty string".
+    // 存在标志让“没有 being”与“id 为空字符串的 being”区分开来。
     fields.push(if being_id.is_some() { "1" } else { "0" }.to_owned());
     fields.push(being_id.unwrap_or_default().to_owned());
     fields.push(created_by.to_owned());
     derive_card_id(CHARACTER_CARD_KIND, &fields)
 }
 
-/// The id of a world card, derived from its content and nothing else.
+/// 一张世界卡的 id，仅由其内容派生，别无其他来源。
 fn world_card_id(
     name: &str,
     summary: &str,
@@ -556,12 +547,12 @@ fn world_card_id(
     derive_card_id(WORLD_CARD_KIND, &fields)
 }
 
-/// The deterministic default summary of a world card.
+/// 世界卡的确定性默认摘要。
 fn default_world_summary(seed: &str, generator_version: &str) -> String {
     format!("Generated from seed {seed} by generator version {generator_version}.")
 }
 
-/// Every rule a character card's fields must satisfy.
+/// 角色卡各字段必须满足的每一条规则。
 fn validate_character_fields(
     name: &str,
     epithet: Option<&str>,
@@ -571,8 +562,8 @@ fn validate_character_fields(
     created_by: &str,
     correlation_id: &str,
 ) -> Result<(), ApiError> {
-    // Emptiness is checked before control characters so a whitespace-only name is reported as the
-    // mistake it is ("you gave no name"), not as a character-level complaint.
+    // 先检查空值再检查控制字符，这样纯空白名称会被报告为它本来的错误（“你没给名字”），
+    // 而不是被当作字符层面的抱怨。
     if name.trim().is_empty() {
         return Err(reason_error(
             REASON_CARD_NAME_EMPTY,
@@ -665,7 +656,7 @@ fn validate_character_fields(
     Ok(())
 }
 
-/// Every rule a world card's fields must satisfy.
+/// 世界卡各字段必须满足的每一条规则。
 fn validate_world_fields(
     name: &str,
     summary: &str,
@@ -735,11 +726,11 @@ fn validate_world_fields(
     Ok(())
 }
 
-/// Refuses a control character in `text`.
+/// 拒绝 `text` 中的控制字符。
 ///
-/// `layout_allowed` is true for prose fields (`description`, `summary`), where a newline and a tab
-/// are ordinary text; every other card field is a single line, so any control character there
-/// would render the value unreadable in the UI that later displays it.
+/// `layout_allowed` 在散文类字段（`description`、`summary`）中为 true，其中换行与制表符
+/// 是普通文本；其余卡片字段都是单行，因此那里的任何控制字符都会让该值在后续显示它的 UI 中
+/// 变得不可读。
 fn reject_control(
     field: &str,
     text: &str,
@@ -763,7 +754,7 @@ fn reject_control(
     }
 }
 
-/// Refuses a UTF-8 byte length above `max`, with the field's own reason word.
+/// 拒绝超过 `max` 的 UTF-8 字节长度，并使用该字段自身的原因词。
 fn reject_over_long(
     field: &str,
     text: &str,

@@ -1,51 +1,51 @@
-//! The `diagnostics.enabled` switch (CAP-114).
+//! `diagnostics.enabled` 开关（CAP-114）。
 //!
-//! Diagnostics are useful exactly when they do not change behaviour, and useless when the
-//! user cannot turn them off. This module owns the one process-wide flag that decides
-//! whether *counting* happens, and the two seams production code is allowed to call:
-//! [`record`] for a §4.4 counter and [`record_op`] for a lifecycle operation.
+//! 诊断恰好在不改变行为的时候有用，在用户无法关闭的时候无用。
+//! 本模块拥有唯一一个进程级标志，决定是否发生*计数*，
+//! 以及生产代码允许调用的两个接缝：
+//! [`record`] 用于 §4.4 计数器，[`record_op`] 用于生命周期操作。
 //!
-//! The switch deliberately does **not** gate [`super::errors::record_error`]: the recent
-//! error ring is evidence about a failure, and a user who turns diagnostics off must still
-//! be able to see why the app refused their last action. Turning diagnostics off stops
-//! *growth of counters*, not the recording of faults.
+//! 这个开关刻意**不**给 [`super::errors::record_error`] 设门：最近的
+//! 错误环是失败的证据，关掉诊断的用户仍然
+//! 必须能看到应用为什么拒绝他上一次操作。关掉诊断只停止
+//! 只停止*计数器的增长*，不停止故障的记录。
 //!
-//! Default is **on**. Shipping this off by default would be indistinguishable from not
-//! having diagnostics at all: every counter would read `0` and the panel would have nothing
-//! to show.
+//! 默认是**开**。默认关闭出货与本就没有
+//! 诊断无法区分：每个计数器都会读 `0`，面板也就没东西
+//! 可显示。
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::metrics::{Metric, global as global_metrics};
 use super::ops::{DiagnosticsOp, global as global_operations};
 
-/// The environment variable that overrides the switch at startup.
+/// 启动时覆盖该开关的环境变量。
 ///
-/// Read once by the host process; the panel cannot change it, because a switch that the
-/// UI can flip is a switch a bug can flip.
+/// 由宿主进程读取一次；面板无法改动它，因为 UI 能翻转的
+/// 开关，bug 也能翻转。
 pub const ENV_VARIABLE: &str = "WORLDCREATION_DIAGNOSTICS";
 
-/// Whether diagnostics counting is on right now.
+/// 当前诊断计数是否开启。
 static ENABLED: AtomicBool = AtomicBool::new(true);
 
-/// Whether diagnostics counting is currently enabled.
+/// 诊断计数当前是否已启用。
 pub fn enabled() -> bool {
     ENABLED.load(Ordering::Relaxed)
 }
 
-/// Sets the switch and returns its **previous** value.
+/// 设置开关并返回其**先前**值。
 ///
-/// Returning the old value is what makes the flag testable: a test can flip it, assert the
-/// disabled behaviour, then restore whatever the process had before instead of assuming the
+/// 返回旧值才让该标志可测：测试能翻转它、断言
+/// 禁用后的行为，然后恢复进程原先的值，而不是假设
 /// default.
 pub fn set_enabled(value: bool) -> bool {
     ENABLED.swap(value, Ordering::Relaxed)
 }
 
-/// Parses the text of [`ENV_VARIABLE`] into a switch value.
+/// 把 [`ENV_VARIABLE`] 的文本解析成一个开关值。
 ///
-/// `None` means "no opinion": an unrecognised value must not silently disable
-/// diagnostics, so the caller keeps the current state.
+/// `None` 表示"没有意见"：无法识别的值绝不能静默禁用
+/// 诊断，所以调用方保留当前状态。
 pub fn parse_override(value: &str) -> Option<bool> {
     match value.trim().to_ascii_lowercase().as_str() {
         "0" | "false" | "off" | "no" => Some(false),
@@ -54,11 +54,11 @@ pub fn parse_override(value: &str) -> Option<bool> {
     }
 }
 
-/// Applies [`ENV_VARIABLE`] if it is set and parseable, returning the value it set.
+/// 若 [`ENV_VARIABLE`] 已设置且可解析就应用它，返回它设置的值。
 ///
-/// Called once from the host's startup path. Tests never mutate process environment (it is
-/// not thread-safe), so this function is thin enough that only `parse_override` is pinned
-/// by tests.
+/// 从宿主启动路径调用一次。测试从不修改进程环境（它不
+/// 是线程安全的），所以这个函数足够薄，只有 `parse_override` 被
+/// 测试锁定。
 pub fn apply_environment_override() -> Option<bool> {
     let raw = std::env::var(ENV_VARIABLE).ok()?;
     let value = parse_override(&raw)?;
@@ -66,24 +66,24 @@ pub fn apply_environment_override() -> Option<bool> {
     Some(value)
 }
 
-/// Counts one §4.4 metric, unless diagnostics are disabled.
+/// 计一次 §4.4 指标，除非诊断已禁用。
 ///
-/// This is the only counting seam production code calls. When the switch is off the call is
-/// a no-op: no increment, no panic, no allocation.
+/// 这是生产代码唯一调用的计数接缝。开关关闭时该调用
+/// 是空操作：不递增、不 panic、不分配。
 pub fn record(metric: Metric) {
     if enabled() {
         global_metrics().record(metric);
     }
 }
 
-/// Counts `by` occurrences of one §4.4 metric, unless diagnostics are disabled.
+/// 计某一 §4.4 指标的 `by` 次出现，除非诊断已禁用。
 pub fn record_by(metric: Metric, by: u64) {
     if enabled() {
         global_metrics().record_by(metric, by);
     }
 }
 
-/// Counts one lifecycle operation, unless diagnostics are disabled.
+/// 计一次生命周期操作，除非诊断已禁用。
 pub fn record_op(op: DiagnosticsOp) {
     if enabled() {
         global_operations().record(op);
@@ -94,9 +94,9 @@ pub fn record_op(op: DiagnosticsOp) {
 mod tests {
     use super::*;
 
-    // The "default is on" property is asserted by the integration tests in
-    // `tests/diagnostics_production.rs`, which run in their own process and therefore cannot
-    // observe another test's temporary flip.
+    // "默认开启"这一性质由 `tests/diagnostics_production.rs` 的
+    // 集成测试断言，它们在各自进程中运行，因而无法
+    // 观察到其他测试的临时翻转。
 
     #[test]
     fn recognised_overrides_are_parsed() {
@@ -117,8 +117,8 @@ mod tests {
 
     #[test]
     fn setting_the_switch_returns_the_previous_value() {
-        // Serialised by the crate-wide switch lock in `tests/diagnostics_export.rs`; a unit
-        // test may not assume it is the only one running, so it restores in a guard.
+        // 由 crate 级开关锁在 `tests/diagnostics_export.rs` 中串行化；单元
+        // 测试不能假设自己是唯一在跑的那个，所以用守卫恢复。
         struct Restore(bool);
         impl Drop for Restore {
             fn drop(&mut self) {

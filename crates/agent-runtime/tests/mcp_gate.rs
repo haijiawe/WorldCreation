@@ -1,8 +1,8 @@
-//! The MCP gate, exercised through the public surface of the crate and nothing else.
+//! MCP 闸门，只通过 crate 的公开表面来演练，不借助其他任何东西。
 //!
-//! This file is part of an `io_free` module, so it stays in memory on purpose: the dispatcher below
-//! is a recorder, not a process. That is the point of the split — the policy is testable without a
-//! single pipe, and the pipe is tested in `mcp-client`.
+//! 本文件属于 `io_free` 模块，因此它刻意留在内存中：下面的 dispatcher
+//! 是一个记录器，而不是一个进程。这正是拆分的目的——策略无需
+//! 任何管道即可测试，而管道在 `mcp-client` 中被测试。
 
 use agent_runtime::{
     CapabilityGrant, FsScope, MAX_MCP_SERVERS, ManifestErrorCode, McpCallError, McpServerRegistry,
@@ -11,7 +11,7 @@ use mcp_client::{McpDispatch, McpError, McpToolCall, ServerSpec, ToolCallResult,
 use serde_json::{Value, json};
 use world_domain::Tick;
 
-/// A dispatcher that remembers what it was asked and answers with a canned result.
+/// 一个记住被问了什么、并用现成结果作答的 dispatcher。
 #[derive(Debug, Default)]
 struct Recorder {
     calls: Vec<(String, Value)>,
@@ -37,7 +37,7 @@ impl McpDispatch for Recorder {
     }
 }
 
-/// A dispatcher that fails the way a dead connection fails.
+/// 一个以连接已死的方式失败的 dispatcher。
 #[derive(Debug)]
 struct Broken;
 
@@ -173,7 +173,7 @@ fn the_gate_audits_every_capability_it_decides_on() {
     registry
         .register(Tick::ZERO, "s1", "demo", fixture_spec())
         .expect("registration is permitted");
-    // Two capabilities were granted at registration: the directory and the process.
+    // 注册时授予了两项能力：目录与进程。
     assert_eq!(registry.audit().len(), 2);
     let before = registry.audit().hash();
 

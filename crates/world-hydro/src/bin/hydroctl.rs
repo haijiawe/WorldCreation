@@ -10,6 +10,7 @@
 use world_hydro::HydroError;
 use world_hydro::basin::Grid;
 use world_hydro::calibration::{self, Origin};
+use world_hydro::soil;
 use world_hydro::storm::run_design_storm;
 
 fn main() -> Result<(), HydroError> {
@@ -72,6 +73,28 @@ fn main() -> Result<(), HydroError> {
         count(Origin::DesignDefault),
         count(Origin::RepositoryChoice),
     );
+
+    // R48：15 档气候的土壤剖面与耕地侵蚀率。这里是「纯函数可复算」的入口——
+    // 不读文件、不读参数，同一份代码永远打印同一张表。
+    println!();
+    println!(
+        "土壤与侵蚀（R48；S6-E4 / S7-E4），耕地覆盖度 {} bp：",
+        soil::ARABLE_COVER_BP
+    );
+    println!("  code 质地         年降水mm  K×1e4  肥力bp  侵蚀 0.01t/(ha·yr)  耕地地力bp");
+    for code in 0..=14_u8 {
+        if let Some(profile) = soil::profile_for_climate(code) {
+            println!(
+                "  {code:>4} {:<12} {:>8} {:>6} {:>7} {:>18} {:>11}",
+                profile.texture.name(),
+                profile.annual_precip_mm,
+                profile.erodibility_k_x1e4,
+                profile.fertility_bp,
+                soil::annual_loss_t_per_ha_x100(profile, soil::ARABLE_COVER_BP),
+                soil::farming_soil_bp(code),
+            );
+        }
+    }
     Ok(())
 }
 

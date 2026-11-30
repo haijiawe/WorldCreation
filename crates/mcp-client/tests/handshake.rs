@@ -1,6 +1,6 @@
-//! The handshake, the tool surface, and the traffic that is not part of a call.
+//! 握手、工具面，以及不属于某次调用的流量。
 //!
-//! Every test here drives a real child process: the fixture server this crate builds.
+//! 这里每个测试都驱动一个真实的子进程：本 crate 构建的 fixture 服务器。
 
 mod support;
 
@@ -152,8 +152,8 @@ fn a_reply_for_an_unknown_id_is_reported_and_harmless() {
     assert_eq!(client.state(), ClientState::Ready);
 }
 
-/// A real third-party MCP server is allowed here only behind `#[ignore]` and only when the
-/// environment names it: the checked-in gates must pass on a machine with no MCP server at all.
+/// 真正的第三方 MCP 服务器只允许出现在 `#[ignore]` 之后，且只有在环境变量点名它时才允许：
+/// 入库的门禁必须在一台根本没有 MCP 服务器的机器上也能通过。
 ///
 /// ```text
 /// $env:WORLDCREATION_MCP_SERVER = "C:\path\to\server.exe"

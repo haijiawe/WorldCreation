@@ -147,7 +147,7 @@ export function WorldImportSection({ client, onImported }: WorldImportSectionPro
           <dd className="world-transfer__num" data-testid="world-import-files">
             {importing.report.file_count} 个文件，{importing.report.bytes_imported} 字节
           </dd>
-          {/* `json_mismatch` is the one field a reader must not skim: it means the human-readable
+          {/* `json_mismatch` 是读者绝不能略过的那一个字段：它意味着人类可读的
               copy and the snapshot disagreed and the snapshot won. */}
           <dt>world.json 与快照</dt>
           <dd className="world-transfer__text" data-testid="world-import-json">

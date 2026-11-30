@@ -1,10 +1,10 @@
 //! Integration tests for the daily chronicle: CAP-078 (daily chronicle / log), pure-logic side.
 //!
-//! What is pinned:
+//! 钉住的内容：
 //!
 //! * facts are merged per tick, so one tick has one entry, whatever order the caller recorded them
-//!   in — and inside an entry the facts sit in a canonical order, so a permutation of the same
-//!   input produces the same bytes;
+//!   之内——而在一条条目内，事实按规范顺序排列，所以同一批输入的
+//!   排列会产出同样的字节；
 //! * both collections are bounded: [`MAX_CHRONICLE_ENTRIES`] ticks (the oldest is evicted and
 //!   counted) and [`MAX_FACTS_PER_ENTRY`] facts per tick (the overflow is refused, not dropped);
 //! * a subject-scoped chronicle refuses another subject's fact instead of silently mixing diaries;
@@ -18,17 +18,17 @@ use agent_runtime::{
 };
 use world_domain::{EntityId, EntityKind, Tick};
 
-/// A tick from a plain number.
+/// 由普通数字构造的 tick。
 fn tick(value: u64) -> Tick {
     Tick::new(value)
 }
 
-/// A stable being id.
+/// 一个稳定的 being id。
 fn being(counter: u128) -> EntityId {
     EntityId::from_parts(EntityKind::Being, counter).expect("valid being id")
 }
 
-/// A validated fact.
+/// 一条通过校验的事实。
 fn fact(at: u64, kind: FactKind, subject: EntityId, text: &str) -> Fact {
     Fact::new(tick(at), kind, subject, text).expect("a valid fact")
 }
@@ -98,7 +98,7 @@ fn recording_order_does_not_change_the_bytes() {
         backward.record(fact).expect("recording is accepted");
     }
 
-    // A rotated permutation, to cover the "same set, different visit order" case as well.
+    // 一个轮转排列，同时也覆盖“同一集合、不同访问顺序”的情形。
     let mut rotated = DailyChronicle::new();
     for offset in 0..facts.len() {
         rotated
@@ -160,7 +160,7 @@ fn a_tick_holds_at_most_sixteen_facts() {
     assert_eq!(chronicle.len(), 1);
     assert_eq!(chronicle.dropped(), 0);
 
-    // A different tick still has room: the bound is per tick, not per chronicle.
+    // 另一个 tick 仍有空间：边界是按 tick 计的，不是按 chronicle 计的。
     chronicle
         .record(fact(8, FactKind::Action, being(1), "next tick"))
         .expect("another tick has its own budget");
@@ -253,7 +253,7 @@ fn from_facts_builds_a_chronicle_without_recording() {
     assert_eq!(chronicle.entry(tick(2)).expect("tick 2").len(), 2);
     assert_eq!(chronicle.dropped(), 0);
 
-    // The same facts are refused by a chronicle that covers another subject.
+    // 覆盖另一个 subject 的 chronicle 会拒绝同一批事实。
     let mut scoped = DailyChronicle::for_subject(being(9));
     scoped
         .record(fact(1, FactKind::Action, being(9), "own"))
@@ -291,7 +291,7 @@ fn fact_text_is_validated() {
         assert_eq!(error.code(), expected, "case {label}");
     }
 
-    // Exactly at the limit is accepted.
+    // 恰好在上限处会被接受。
     let at_limit = Fact::new(
         tick(1),
         FactKind::Action,

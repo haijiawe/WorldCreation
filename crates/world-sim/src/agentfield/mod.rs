@@ -1,60 +1,60 @@
-//! The agent field: what a being can do to what, and which of the kernel's actions that becomes
+//! agent field：一个 being 能对什么做什么，以及那变成内核的哪个动作。
 //! (CAP-058).
 //!
-//! # What the old engine did
+//! # 旧引擎做了什么
 //!
-//! `AgentEngine` (276 lines) was a thin scheduler around `agentModel.ts` (1,996 lines): it
-//! generated a whole dynasty world from a seed, simulated it once to a horizon, and then played
-//! the finished history back one game-year at a time, publishing semantic events
-//! (`dynasty.overthrown`, `rival.invade`, …) onto the world event bus. The part that matters for
-//! CAP-058 is not the dynasty — it is the middle of `agentModel`: an actor is given **drives**, a
-//! set of **capabilities**, and then picks from `objects × operations`, where each object carries
-//! **affordance tags** and each operation needs one **primitive**. The (tags, operation) pair
-//! derives the *intent*; the primitive decides whether the actor can afford it at all.
+//! `AgentEngine`（276 行）是 `agentModel.ts`（1,996 行）外面的薄调度器：它
+//! 从种子生成一整个王朝世界，模拟一次到某个视界，然后按游戏年
+//! 回放已完成的历史，把语义 event（`dynasty.overthrown`、`rival.invade`、……）
+//! 发到世界 event bus。CAP-058 重要的部分不是王朝 —— 而是
+//! `agentModel` 的中段：一个 actor 被赋予 **drives**、一组
+//! **capabilities**，然后从 `objects × operations` 中挑选，
+//! 每个 object 携带 **affordance tags**，每个 operation 需要一个 **primitive**。tags 与 operation 这一对
+//! 派生*intent*；primitive 决定该 actor 是否根本负担得起。
 //!
-//! # What is here
+//! # 这里有什么
 //!
-//! That middle, and only that middle:
+//! 那段中段，且只是那段中段：
 //!
-//! * [`field::Drive`] — six weights, the old `DRIVE_KEYS`;
-//! * [`field::Caps`] — six capabilities, the old `ActorView.caps`;
-//! * [`field::AffordTag`], [`field::ObjKey`], [`field::OpKey`], [`field::Primitive`] — the four
-//!   closed sets, each keeping the old numbers;
-//! * [`field::derive_intent`] — the old `deriveEffect`, which turns (tags, op) into an intent;
-//! * [`choice`] — the affordance gate and the utility ranking, the old `generateActions` /
-//!   `chooseAction`, in integer arithmetic.
+//! * [`field::Drive`] —— 六个权重，旧的 `DRIVE_KEYS`；
+//! * [`field::Caps`] —— 六个能力，旧的 `ActorView.caps`；
+//! * [`field::AffordTag`]、[`field::ObjKey`]、[`field::OpKey`]、[`field::Primitive`] —— 四个
+//!   封闭集合，各自保留旧数字；
+//! * [`field::derive_intent`] —— 旧的 `deriveEffect`，把 (tags, op) 变成 intent；
+//! * [`choice`] —— affordance 闸门和效用排序，旧的 `generateActions` /
+//!   `chooseAction`，用整数算术。
 //!
-//! # What is deliberately not here, and why
+//! # 刻意不在这里的，以及为什么
 //!
-//! **The fifteen old intents collapse onto the kernel's five.** `agentModel` had
+//! **旧引擎的十五个 intent 塌缩到内核的五个。** `agentModel` 有
 //! `IntentKey` = loyal / hedge / amass / ally / fortify / relief / petition / seize / rebel /
-//! defect / critique / hoard / collude / shelter / plunder. The kernel's
-//! [`BeingIntent`] has five: `Idle`, `Forage`, `Rest`, `Move`, `Socialize`, and
-//! [`crate::change::Mutation::SetBeingIntent`] accepts nothing else — correctly, because an
-//! intent is a *thing the mover can carry out*, and "petition the throne" is not.
+//! defect / critique / hoard / collude / shelter / plunder。内核的
+//! [`BeingIntent`] 有五个：`Idle`、`Forage`、`Rest`、`Move`、`Socialize`，
+//! [`crate::change::Mutation::SetBeingIntent`] 不接受别的 —— 正确地，因为
+//! intent 是*行动者能执行的事*，而"请愿王座"不是。
 //!
-//! So [`field::derive_intent`] is a **lossy projection**, and [`field::LostIntent`] records every
-//! distinction the projection destroys. That is the whole of CAP-058's acceptance, in fact:
-//! *an agent may choose freely among objects and operations, and what comes out the other side is
-//! still one of the five actions the kernel already knows how to run.* The freedom is in the
-//! choice; the vocabulary is the world's, not the model's.
+//! 所以 [`field::derive_intent`] 是一个**有损投影**，[`field::LostIntent`] 记录
+//! 该投影破坏的每一处区分。事实上 CAP-058 的验收全部就在这里：
+//! agent 可在 object 和 operation 间自由选择，而另一端出来的
+//! 仍是内核已经知道如何运行的五个动作之一。自由在
+//! 选择里；词汇表是世界的，不是模型的。
 //!
-//! **The dynasty simulation is not ported.** Factions, dynasties, rival states, refugee flows and
-//! the causal graph are a second simulator; running it inside `world-sim` would put a
-//! world-generator inside the world it generates, and every one of its outcomes would have to be
-//! re-derived as facts to be worth anything. `crates/world-sim/src/politics/` already owns
-//! dynasties and `military/` owns wars; what they lack is the *actor-level* choice this module
+//! **王朝模拟没有移植。** 派系、王朝、敌对国、难民潮和
+//! 因果图是第二个模拟器；在 `world-sim` 里运行它会把
+//! 世界生成器塞进它所生成的世界，它的每个结果都得
+//! 重新派生成事实才有价值。`crates/world-sim/src/politics/` 已经拥有
+//! 王朝，`military/` 拥有战争；它们缺少的是本模块所提供的 *actor 级*选择。
 //! supplies.
 //!
-//! **Nothing here writes.** This module has no system, no `Mutation`, and no state field: it is a
-//! pure function from a world view to a ranked list of actions. Whoever consumes it (a system, the
-//! proposal intake, a projection) decides what becomes a fact.
+//! **这里什么都不写。** 本模块没有 system、没有 `Mutation`、没有状态字段：它是
+//! 从世界视图到排序动作列表的纯函数。谁消费它（system、
+//! proposal 入口、投影）决定什么变成事实。
 //!
-//! # Determinism
+//! # 确定性
 //!
-//! No clock, no float, no `HashMap`. Every proportion is basis points in `i32`, every score is an
-//! `i64` built from integer products only, and every collection is an array whose order is the
-//! declaration order of a closed set. Two runs of the same world reach the same action.
+//! 无时钟、无浮点、无 `HashMap`。每个比例是 `i32` 的基点，每个分数是
+//! 只用整数乘积构造的 `i64`，每个集合是顺序即封闭集
+//! 声明顺序的数组。同一世界的两次运行到达同一动作。
 
 pub mod choice;
 pub mod field;
@@ -69,34 +69,34 @@ pub use field::{
 
 use world_domain::BeingIntent;
 
-/// The scale basis points are counted in: 10,000 is one whole.
+/// 尺度基点计入：10,000 就是一整份。
 pub const BP_SCALE: i32 = 10_000;
 
-/// The fewest basis points of affordability at which an action is worth considering.
+/// 一个动作值得考虑的最低可负担性基点。
 ///
-/// The old `generateActions` skipped anything below `0.08`, and the person-specific variant used
-/// `0.1`. One number is enough: below this an actor does not think of the deed at all.
+/// 旧的 `generateActions` 跳过低于 `0.08` 的一切，针对个人的变体用
+/// `0.1`。一个数字就够了：低于它 actor 根本想不到这一行为。
 pub const MIN_AFFORD_BP: i32 = 800;
 
-/// How much an actor prefers doing *something* over doing nothing.
+/// actor 更愿意做*某事*而不是什么都不做的程度。
 ///
-/// The old `chooseAction` added a flat `0.3` to every appeal so that a drive-less actor still
-/// acts rather than idling. Kept, because without it a being with no strong drive would sit still
-/// for ever, and the old engine's behaviour is the specification.
+/// 旧的 `chooseAction` 给每个吸引力加固定的 `0.3`，使没有 drive 的 actor
+/// 也会行动而不是闲着。保留，因为没有它一个没有强 drive 的 being 会永远
+/// 不动，而旧引擎的行为就是规范。
 pub const ACTION_BASELINE_BP: i32 = 3_000;
 
-/// The most actions one actor may be offered at once.
+/// 一次最多可给一个 actor 多少个动作。
 ///
-/// Seven objects times six operations is forty-two, and a caller that has to explain a choice
-/// wants a shortlist, not a table. The old engine generated all of them and kept the best; the cap
-/// is applied *after* ranking, so it cannot hide the best action.
+/// 七个 object 乘六个 operation 是四十二，而要解释一个选择的调用方
+/// 想要的是候选清单而不是表格。旧引擎生成全部并保留最好的；上限
+/// 在排名*之后*应用，所以它不能藏起最佳动作。
 pub const MAX_ACTIONS: usize = 8;
 
-/// Every intent this layer is allowed to produce.
+/// 本层允许产出的每个 intent。
 ///
-/// The list exists so a test can assert that the projection's image is contained in the kernel's
-/// closed set. It is derived from [`BeingIntent::ALL`] rather than written out, so a new kernel
-/// intent cannot leave this layer behind.
+/// 这份清单存在，使测试能断言投影的像包含于内核的
+/// 封闭集中。它从 [`BeingIntent::ALL`] 派生而不是写死，所以新的内核
+/// intent 无法把本层落在后面。
 pub const PRODUCIBLE_INTENTS: [BeingIntent; BeingIntent::ALL.len()] = BeingIntent::ALL;
 
 #[cfg(test)]
@@ -105,8 +105,8 @@ mod tests {
 
     #[test]
     fn every_producible_intent_is_a_kernel_intent() {
-        // The one promise CAP-058's acceptance is really about: this layer cannot invent an
-        // action the kernel would refuse.
+        // CAP-058 验收真正关乎的一个承诺：本层无法发明
+        // 内核会拒绝的动作。
         for intent in PRODUCIBLE_INTENTS {
             assert!(
                 BeingIntent::ALL.contains(&intent),
@@ -122,8 +122,8 @@ mod tests {
     fn the_scale_is_the_one_the_rest_of_the_kernel_uses() {
         assert_eq!(BP_SCALE, 10_000);
         assert_eq!(BP_SCALE, world_domain::BasisPoints::HUNDRED_PERCENT.get());
-        // Read through bindings so these are runtime assertions rather than constants the
-        // compiler could fold away: the arm is about the values the layer ships with.
+        // 通过绑定读取，使这些是运行时断言，而不是编译器能折叠掉的常量：
+        // 该分支是关于本层出货的值的。
         let floor = MIN_AFFORD_BP;
         let baseline = ACTION_BASELINE_BP;
         let cap = MAX_ACTIONS;
