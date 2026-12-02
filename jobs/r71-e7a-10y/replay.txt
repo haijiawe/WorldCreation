@@ -1,0 +1,9 @@
+small-10y seed=1 code=0 ok=true seconds=356.75
+worldctl: reconstructed the archive boundary at tick 78840 (6610 durable events)
+worldctl: reconstructed the archive boundary at tick 87600 (6586 durable events)
+worldctl: replayed 8760 ticks from the save at tick 78840 (cd2a6558ef097276249197751a22a9d7/3470154b8d3f5db0a51345f5c0e3ed8d7e12c3c56e051418b7811806beb7d9f4.wcsnap) and matched the trace
+
+thousand-10y seed=1 code=0 ok=true seconds=756.47
+worldctl: reconstructed the archive boundary at tick 78840 (9662 durable events)
+worldctl: reconstructed the archive boundary at tick 87600 (9195 durable events)
+worldctl: replayed 8760 ticks from the save at tick 78840 (cd2a6558ef097276249197751a22a9d7/765824ffcbe7d7b6d8fa64fe0cc00f9f15ac61552335491b6ed3248b7af9e57f.wcsnap) and matched the trace

@@ -1,0 +1,20 @@
+{
+  "out": "E:\\GitHub\\我的项目\\WorldCreation-main\\jobs\\r75-e7e-health-ledger\\health-aggregate.json",
+  "d3": true,
+  "gate": {
+    "ledger": true,
+    "sample": true,
+    "incidence": true,
+    "cfr": true,
+    "age_bands": true,
+    "nmr": true,
+    "mmr": null,
+    "d3": true
+  },
+  "totals": {
+    "infections": 6526,
+    "seir_deaths": 8,
+    "births": 710,
+    "infant_deaths": 2
+  }
+}

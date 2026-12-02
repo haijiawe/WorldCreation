@@ -94,6 +94,15 @@ pub const SNAPSHOT_DIR: &str = "snapshots";
 /// 存放重放输入段的子目录，相对于世界目录。
 pub const INPUT_DIR: &str = "inputs";
 
+/// 存放本地访问控制的子目录，相对于世界目录。
+///
+/// 它保存的是“谁能写这个世界”的本地声明，不是世界状态；删除它只会回到 R63 的
+/// 进程级角色，不会改变任何快照或命令日志。
+pub const ACCESS_DIR: &str = "access";
+
+/// 世界本地用户目录的文件名，位于 [`ACCESS_DIR`]。
+pub const ACCESS_USERS_FILE: &str = "users.json";
+
 /// 存放面向用户的导出文件的子目录，相对于世界目录。
 pub const EXPORT_DIR: &str = "exports";
 
@@ -217,6 +226,14 @@ impl WorldPaths {
     #[must_use]
     pub fn inputs(&self) -> PathBuf {
         self.root.join(INPUT_DIR)
+    }
+
+    /// `<root>/access/users.json`——世界本地用户目录（R67）。
+    ///
+    /// 这是可选的旁路：文件不存在时，调用方沿用进程级 `WORLD_ACCESS_ROLE`。
+    #[must_use]
+    pub fn access_users(&self) -> PathBuf {
+        self.root.join(ACCESS_DIR).join(ACCESS_USERS_FILE)
     }
 
     /// `<root>/exports`——面向用户的导出。

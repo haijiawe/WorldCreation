@@ -922,6 +922,42 @@ impl<S: SaveSink> WorldSession<S> {
         &self.command_history
     }
 
+    /// 撤回本会话刚裁决、尚未落地的命令；只用于提交后审计写失败的回滚（R68）。
+    ///
+    /// 只有 `fresh_decisions` 里存在该 id 时才动作：跨进程注入的原裁决、已经在
+    /// 之前落地过的命令不会被误删。撤回会同时移除队列、待写台账记录、幂等结果与
+    /// 输入历史，并按原结果回退接受/拒绝计数；不写世界状态，也不改
+    /// `landed_commands`，所以必须在 `advance` 之前调用。
+    ///
+    /// 返回 `true` 表示确实撤回了一条本会话新裁决的命令；`false` 表示该 id 不是
+    /// 本会话的新裁决，未做任何修改。
+    pub fn withdraw_command(&mut self, command_id: &CommandId) -> bool {
+        if !self
+            .fresh_decisions
+            .iter()
+            .any(|record| record.command_id() == command_id)
+        {
+            return false;
+        }
+        if let Some(outcome) = self.decided_commands.remove(command_id) {
+            match outcome {
+                crate::command::CommandOutcome::Accepted { .. } => {
+                    self.commands_applied = self.commands_applied.saturating_sub(1);
+                }
+                crate::command::CommandOutcome::Rejected { .. } => {
+                    self.commands_rejected = self.commands_rejected.saturating_sub(1);
+                }
+            }
+        }
+        self.queued_commands
+            .retain(|queued| &queued.command_id != command_id);
+        self.fresh_decisions
+            .retain(|record| record.command_id() != command_id);
+        self.command_history
+            .retain(|envelope| envelope.command_id() != command_id);
+        true
+    }
+
     /// 注入跨进程读回的裁决台账。
     ///
     /// 只接受属于这个世界的记录；同一个 `command_id` 以第一条为准。注入后

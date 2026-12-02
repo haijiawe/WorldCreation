@@ -726,18 +726,24 @@ impl Workspace {
         ticks: u32,
         correlation_id: &str,
     ) -> Result<AdvanceAnswer, ApiError> {
-        let role = crate::access::current_role();
-        if !role.can_write() {
-            return Err(crate::access::denied(
-                role,
-                "advance a world",
-                correlation_id,
-            ));
-        }
         // 在 worker 之前、在打开之前：被拒绝的回合数不能留下任何痕迹。
         crate::advance::check_ticks(ticks, correlation_id)?;
 
         let world_id = self.narrative_world(world_id, correlation_id)?;
+        // 每世界身份是唯一写入门禁：用户目录不存在时退化为 R63 的进程级角色；
+        // 存在时缺 token、错 token 或 observer 都直接拒绝。进程级角色不再是额外上限，
+        // 否则同一个世界在 CLI 与 Studio 会得到不同的授权结果。
+        let identity = crate::access::resolve_identity(
+            world_paths(data_dir, world_id).root(),
+            correlation_id,
+        )?;
+        if !identity.can_write() {
+            return Err(crate::access::denied_identity(
+                &identity,
+                "advance a world",
+                correlation_id,
+            ));
+        }
         self.ensure_worker(data_dir, correlation_id)?;
 
         let Some(worker) = self.worker.as_ref() else {
@@ -752,6 +758,7 @@ impl Workspace {
             .requests
             .send(Command::Advance {
                 world_id,
+                identity,
                 ticks,
                 correlation_id: correlation_id.to_string(),
                 reply,
@@ -805,6 +812,10 @@ impl Workspace {
         correlation_id: &str,
     ) -> Result<PlayerCommandAnswer, ApiError> {
         let world_id = self.narrative_world(world_id, correlation_id)?;
+        let identity = crate::access::resolve_identity(
+            world_paths(data_dir, world_id).root(),
+            correlation_id,
+        )?;
         self.ensure_worker(data_dir, correlation_id)?;
 
         let Some(worker) = self.worker.as_ref() else {
@@ -819,7 +830,8 @@ impl Workspace {
             .requests
             .send(Command::PlayerInput {
                 world_id,
-                request,
+                identity,
+                request: Box::new(request),
                 correlation_id: correlation_id.to_string(),
                 reply,
             })
@@ -1264,6 +1276,7 @@ enum Command {
     /// 唯一会写的命令；其它每一条都只是观察这个命令让会话保持 `Running` 的状态。
     Advance {
         world_id: WorldId,
+        identity: crate::access::Identity,
         ticks: u32,
         correlation_id: String,
         reply: SyncSender<Result<AdvanceAnswer, ApiError>>,
@@ -1271,7 +1284,8 @@ enum Command {
     /// 提交一条玩家命令（R31）：只排队，不移动时钟、不保存。
     PlayerInput {
         world_id: WorldId,
-        request: crate::command::PlayerCommandRequest,
+        identity: crate::access::Identity,
+        request: Box<crate::command::PlayerCommandRequest>,
         correlation_id: String,
         reply: SyncSender<Result<PlayerCommandAnswer, ApiError>>,
     },
@@ -1397,11 +1411,19 @@ fn serve(data_dir: &Path, inbox: &Receiver<Command>) {
             }
             Command::Advance {
                 world_id,
+                identity,
                 ticks,
                 correlation_id,
                 reply,
             } => {
-                let answer = advance_of(data_dir, &mut open, world_id, ticks, &correlation_id);
+                let answer = advance_of(
+                    data_dir,
+                    &mut open,
+                    world_id,
+                    &identity,
+                    ticks,
+                    &correlation_id,
+                );
                 // 接收端被丢弃意味着调用方已放弃（超时）；答案无人使用，
                 // 而它跑过的那些 ticks 仍然被保存 —— 一个已提交的 tick 就是事实，即便调用方
                 // 早已不再听，也不会为了对齐听到的结果而回滚任何 tick。
@@ -1409,12 +1431,19 @@ fn serve(data_dir: &Path, inbox: &Receiver<Command>) {
             }
             Command::PlayerInput {
                 world_id,
+                identity,
                 request,
                 correlation_id,
                 reply,
             } => {
-                let answer =
-                    player_command_of(data_dir, &mut open, world_id, request, &correlation_id);
+                let answer = player_command_of(
+                    data_dir,
+                    &mut open,
+                    world_id,
+                    &identity,
+                    *request,
+                    &correlation_id,
+                );
                 let _ = reply.send(answer);
             }
             Command::CreateWorld {
@@ -1734,9 +1763,17 @@ fn advance_of(
     data_dir: &Path,
     open: &mut Option<OpenWorld>,
     world_id: WorldId,
+    identity: &crate::access::Identity,
     ticks: u32,
     correlation_id: &str,
 ) -> Result<AdvanceAnswer, ApiError> {
+    if !identity.can_write() {
+        return Err(crate::access::denied_identity(
+            identity,
+            "advance a world",
+            correlation_id,
+        ));
+    }
     crate::advance::check_ticks(ticks, correlation_id)?;
     let used = open_world(data_dir, open, world_id, correlation_id)?;
 
@@ -1787,6 +1824,7 @@ fn player_command_of(
     data_dir: &Path,
     open: &mut Option<OpenWorld>,
     world_id: WorldId,
+    identity: &crate::access::Identity,
     request: crate::command::PlayerCommandRequest,
     correlation_id: &str,
 ) -> Result<PlayerCommandAnswer, ApiError> {
@@ -1800,7 +1838,9 @@ fn player_command_of(
     let mut request = request;
     request.world_id = world_id.to_hex();
     Ok(PlayerCommandAnswer {
-        result: crate::command::submit_player_command(
+        result: crate::command::submit_player_command_authenticated(
+            world_paths(data_dir, world_id).root(),
+            identity,
             &mut current.session,
             &request,
             correlation_id,
@@ -2821,6 +2861,9 @@ mod tests {
             intent: Some("forage".to_owned()),
             field: None,
             value: None,
+            parcel: None,
+            improved_bp: None,
+            practice: None,
         }
     }
 

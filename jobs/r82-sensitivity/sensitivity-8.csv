@@ -1,0 +1,6 @@
+climate_code,texture,slope_bp,cover_bp,practice_code,practice,improved_bp,practice_bp,topsoil_mm_x100,delta_bp,profile_fertility_bp,base_loss_x100,base_fertility_bp,base_farming_soil_bp,annual_topsoil_loss_mm_x100,years_to_shallow,years_to_minimum,parameter,base_value,low_value,high_value,low_loss_x100,high_loss_x100,loss_elasticity_bp,low_fertility_bp,high_fertility_bp,fertility_elasticity_bp
+8,silt_loam,300,8000,0,generic,0,10000,30000,1000,10000,14025,7195,7195,1078,10,24,R,2814,2532,3095,12619,15426,10007,7477,6915,-3905
+8,silt_loam,300,8000,0,generic,0,10000,30000,1000,10000,14025,7195,7195,1078,10,24,K,4500,4050,4950,12622,15428,10003,7476,6915,-3898
+8,silt_loam,300,8000,0,generic,0,10000,30000,1000,10000,14025,7195,7195,1078,10,24,LS,5538,4984,6091,12622,15426,9996,7476,6915,-3898
+8,silt_loam,300,8000,0,generic,0,10000,30000,1000,10000,14025,7195,7195,1078,10,24,C,2000,1800,2200,12622,15428,10003,7476,6915,-3898
+8,silt_loam,300,8000,0,generic,0,10000,30000,1000,10000,14025,7195,7195,1078,10,24,P,10000,9000,10000,12622,14025,10003,7476,7195,-3905

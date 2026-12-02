@@ -1,0 +1,2 @@
+worldctl: reconstructed the archive boundary at tick 8760 (6219 durable events)
+worldctl: replayed 8755 ticks from the save at tick 5 (cd2a6558ef097276249197751a22a9d7/f11b5e5fcc7b5b15972fdbd9a6d1ab915eb35ab33a8221d10e9d1efe7f0ffb61.wcsnap) and matched the trace

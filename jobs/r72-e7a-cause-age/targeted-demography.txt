@@ -1,0 +1,18 @@
+   Compiling app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 23.44s
+     Running unittests src\lib.rs (target\debug\deps\app_api-6a3a10b83b4adb3b.exe)
+
+running 11 tests
+test state_view::demography::tests::natural_cause_is_an_analysis_convention_not_a_medical_claim ... ok
+test state_view::demography::tests::missing_ages_are_counted_instead_of_becoming_zero ... ok
+test state_view::demography::tests::age_bands_split_living_and_dead_at_the_same_boundaries ... ok
+test state_view::demography::tests::period_births_come_from_the_newborn_id_in_the_event_payload ... ok
+test state_view::demography::tests::death_causes_are_read_from_the_one_byte_events ... ok
+test state_view::demography::tests::period_splits_exposure_when_a_person_crosses_a_band_boundary ... ok
+test state_view::demography::tests::period_exposure_uses_death_ticks_and_reports_crude_rates ... ok
+test state_view::demography::tests::period_cross_tab_reconciles_unknown_cause_and_missing_age ... ok
+test state_view::demography::tests::period_uses_negative_founder_birth_record_instead_of_inferring ... ok
+test state_view::demography::tests::dead_without_a_died_event_is_not_given_a_fake_exposure ... ok
+test state_view::demography::tests::period_cross_tab_splits_causes_by_age_and_reports_natural_rate ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 357 filtered out; finished in 0.01s

@@ -1,0 +1,1 @@
+worldctl: this caller may not write this world: PERMISSION_DENIED [worldctl.access]: user bob (observer) is not allowed to save a world

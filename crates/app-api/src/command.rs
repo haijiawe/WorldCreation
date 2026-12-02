@@ -11,15 +11,20 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use world_domain::{
-    BeingIntent, COMMAND_KIND_ORDER_BEING, COMMAND_KIND_SET_CENSORSHIP, COMMAND_KIND_SET_CIVIL_LAW,
-    COMMAND_KIND_SET_MARKET_TAX, COMMAND_KIND_TREASURY_GRANT, CivilLawField, CivilLawPayload,
-    CommandEnvelope, CommandId, EntityId, KindId, MAX_TAX_BP, OrderBeingPayload, Payload, Revision,
-    SetCensorshipPayload, SetMarketTaxPayload, Source, TreasuryGrantPayload,
+    BeingIntent, COMMAND_KIND_IMPROVE_PARCEL, COMMAND_KIND_ORDER_BEING,
+    COMMAND_KIND_SET_CENSORSHIP, COMMAND_KIND_SET_CIVIL_LAW, COMMAND_KIND_SET_MARKET_TAX,
+    COMMAND_KIND_SET_PARCEL_PRACTICE, COMMAND_KIND_TREASURY_GRANT, CivilLawField, CivilLawPayload,
+    CommandEnvelope, CommandId, EntityId, ImproveParcelPayload, KindId, MAX_IMPROVED_BP,
+    MAX_TAX_BP, OrderBeingPayload, Payload, Revision, SetCensorshipPayload, SetMarketTaxPayload,
+    SetParcelPracticePayload, Source, TreasuryGrantPayload,
 };
-use world_sim::{CommandOutcome, WorldSession};
+use world_sim::{CommandOutcome, ParcelPractice, WorldSession};
 use world_store::saves::SaveSink;
-use world_store::{CommandLog, DecisionLog, DecisionLogError, InputLogError};
+use world_store::{
+    CommandActorLog, CommandActorRecord, CommandLog, DecisionLog, DecisionLogError, InputLogError,
+};
 
+use crate::access::Identity;
 use crate::error::ApiError;
 
 /// 一条玩家命令的 JSON 请求。
@@ -34,7 +39,7 @@ pub struct PlayerCommandRequest {
     #[serde(default)]
     pub expected_revision: Option<u64>,
     /// `set_market_tax` / `treasury_grant` / `order_being` / `set_civil_law` /
-    /// `set_censorship`。
+    /// `set_censorship` / `improve_parcel`。
     pub kind: String,
     /// `set_market_tax` 的市场地点（地点 ID）。
     #[serde(default)]
@@ -45,6 +50,15 @@ pub struct PlayerCommandRequest {
     /// `set_censorship` 的新审查级别，万分比（R52）。
     #[serde(default)]
     pub censorship_bp: Option<u16>,
+    /// `improve_parcel` 的目标地块（地块 ID，R79）。
+    #[serde(default)]
+    pub parcel: Option<String>,
+    /// `improve_parcel` 的新改良度，万分比（R79）。
+    #[serde(default)]
+    pub improved_bp: Option<u16>,
+    /// `set_parcel_practice` 的措施名：`generic` / `contour`（R81）。
+    #[serde(default)]
+    pub practice: Option<String>,
     /// `set_market_tax` 的新税率，万分比。
     #[serde(default)]
     pub tax_bp: Option<u16>,
@@ -199,6 +213,48 @@ fn payload_for(
                 SetCensorshipPayload::new(region, level).to_bytes().to_vec(),
             ))
         }
+        COMMAND_KIND_IMPROVE_PARCEL => {
+            let parcel = entity(request.parcel.as_deref(), "parcel", correlation_id)?;
+            let improved_bp = request.improved_bp.ok_or_else(|| {
+                invalid(
+                    "improved_bp is required for improve_parcel".to_owned(),
+                    correlation_id,
+                )
+            })?;
+            if improved_bp > MAX_IMPROVED_BP {
+                return Err(invalid(
+                    format!("improved_bp must be at most {MAX_IMPROVED_BP}"),
+                    correlation_id,
+                ));
+            }
+            Ok((
+                COMMAND_KIND_IMPROVE_PARCEL.to_owned(),
+                ImproveParcelPayload::new(parcel, improved_bp)
+                    .to_bytes()
+                    .to_vec(),
+            ))
+        }
+        COMMAND_KIND_SET_PARCEL_PRACTICE => {
+            let parcel = entity(request.parcel.as_deref(), "parcel", correlation_id)?;
+            let name = request.practice.as_deref().ok_or_else(|| {
+                invalid(
+                    "practice is required for set_parcel_practice".to_owned(),
+                    correlation_id,
+                )
+            })?;
+            let practice = ParcelPractice::from_name(name).ok_or_else(|| {
+                invalid(
+                    format!("practice must be generic or contour, found '{name}'"),
+                    correlation_id,
+                )
+            })?;
+            Ok((
+                COMMAND_KIND_SET_PARCEL_PRACTICE.to_owned(),
+                SetParcelPracticePayload::new(parcel, practice.code())
+                    .to_bytes()
+                    .to_vec(),
+            ))
+        }
         other => Err(invalid(
             format!("unknown command kind {other}"),
             correlation_id,
@@ -210,31 +266,121 @@ fn payload_for(
 ///
 /// 命令只在下一个 tick 落地：这里报 `ACCEPTED` 表示"已排队且通过校验"，
 /// 世界状态要到 `advance` 之后才改变。
+///
+/// 这是没有世界目录的旧入口：身份取进程级 `WORLD_ACCESS_ROLE` / `WORLD_ACCESS_USER`，
+/// 不写提交者审计。需要每用户认证与审计的调用方必须走
+/// [`submit_player_command_authenticated`]。
 pub fn submit_player_command<S: SaveSink>(
     session: &mut WorldSession<S>,
     request: &PlayerCommandRequest,
     correlation_id: &str,
 ) -> Result<PlayerCommandResult, ApiError> {
-    submit_player_command_as(
-        crate::access::current_role(),
-        session,
-        request,
-        correlation_id,
-    )
+    let identity = crate::access::current_identity();
+    submit_player_command_identity(&identity, session, request, correlation_id)
 }
 
 /// 用显式角色提交一条玩家命令；公开入口从环境变量取角色。
 ///
 /// `observer` 在解析任何请求字段之前就被拒绝，因此不会留下任何痕迹。
+#[cfg(test)]
 pub(crate) fn submit_player_command_as<S: SaveSink>(
     role: crate::access::Role,
     session: &mut WorldSession<S>,
     request: &PlayerCommandRequest,
     correlation_id: &str,
 ) -> Result<PlayerCommandResult, ApiError> {
-    if !role.can_write() {
-        return Err(crate::access::denied(
-            role,
+    submit_player_command_identity(
+        &Identity::legacy_named("local", role),
+        session,
+        request,
+        correlation_id,
+    )
+}
+
+/// 用已解析身份提交，并把“谁提交了什么”追加到 `inputs/commands.actors`。
+///
+/// 拒绝也记审计：observer 的尝试、未知实体、非法 payload 都会留下一条
+/// `accepted=false` 的记录。审计按 `command_id` 去重，重试不会覆盖第一次的事实。
+/// 审计写失败时整次提交失败，且不返回 `ACCEPTED`——不能出现“世界改了但没有审计”；
+/// 本会话刚裁决的命令会被撤回队列与历史（R68），同 id 可以在修复故障后重试。
+///
+/// # Errors
+///
+/// 越权返回 `PermissionDenied`；请求字段非法返回 `InvalidArgument`；审计写失败返回
+/// `Internal`。
+pub fn submit_player_command_authenticated<S: SaveSink>(
+    world_root: &Path,
+    identity: &Identity,
+    session: &mut WorldSession<S>,
+    request: &PlayerCommandRequest,
+    correlation_id: &str,
+) -> Result<PlayerCommandResult, ApiError> {
+    let fresh_before = session.fresh_command_decisions().len();
+    let result = match submit_player_command_identity(identity, session, request, correlation_id) {
+        Ok(result) => result,
+        Err(error) => {
+            let record = CommandActorRecord {
+                command_id: request.command_id.clone(),
+                user: identity.name.clone(),
+                role: identity.role.as_str().to_owned(),
+                authenticated: identity.authenticated,
+                accepted: false,
+                code: error.code.as_str().to_owned(),
+                kind: request.kind.clone(),
+                issued_at_tick: session.tick().get(),
+            };
+            record_actor(world_root, &record, correlation_id)?;
+            return Err(error);
+        }
+    };
+    let record = CommandActorRecord {
+        command_id: result.command_id.clone(),
+        user: identity.name.clone(),
+        role: identity.role.as_str().to_owned(),
+        authenticated: identity.authenticated,
+        accepted: result.accepted,
+        code: result.code.clone(),
+        kind: result.kind.clone(),
+        issued_at_tick: result.tick,
+    };
+    if let Err(error) = record_actor(world_root, &record, correlation_id) {
+        // R68：审计写失败时不能留下一条“已裁决、未审计”的命令。撤回只对
+        // 本会话这次新裁决的 id 生效；重复提交返回的是缓存裁决，跨进程注入的
+        // 原裁决也不在 `fresh_decisions` 里，两类都不能在这里被误删。
+        if session.fresh_command_decisions().len() > fresh_before
+            && let Ok(command_id) = CommandId::new(result.command_id.as_str())
+        {
+            session.withdraw_command(&command_id);
+        }
+        return Err(error);
+    }
+    Ok(result)
+}
+
+fn record_actor(
+    world_root: &Path,
+    record: &CommandActorRecord,
+    correlation_id: &str,
+) -> Result<(), ApiError> {
+    CommandActorLog::new(world_root)
+        .append(std::slice::from_ref(record))
+        .map_err(|error| {
+            ApiError::internal(
+                format!("the command actor audit could not be written: {error}"),
+                correlation_id,
+            )
+        })
+}
+
+fn submit_player_command_identity<S: SaveSink>(
+    identity: &Identity,
+    session: &mut WorldSession<S>,
+    request: &PlayerCommandRequest,
+    correlation_id: &str,
+) -> Result<PlayerCommandResult, ApiError> {
+    if !identity.can_write() {
+        return Err(crate::access::denied_identity(
+            identity,
             "submit a player command",
             correlation_id,
         ));
@@ -357,20 +503,15 @@ pub(crate) fn record_command_decisions<S: SaveSink>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::access::{Role, denied};
-    use crate::test_support::{TempDataDir, load_world, seed_world};
+    use crate::access::Role;
+    use crate::test_support::{TempDataDir, load_world, seed_world, seed_world_with};
     use world_domain::WorldId;
+    use world_store::CommandActorLog;
 
-    #[test]
-    fn an_observer_cannot_submit_a_command() {
-        let dir = TempDataDir::new("observer-command");
-        let world = WorldId::from_bytes([0x51; 16]);
-        seed_world(dir.path(), world, "Observer", 0, 1);
-        let mut session = load_world(dir.path(), world);
-        session.start().expect("start");
-        let request = PlayerCommandRequest {
+    fn tax_request(world: WorldId, command_id: &str) -> PlayerCommandRequest {
+        PlayerCommandRequest {
             world_id: world.to_hex(),
-            command_id: "observer-1".to_owned(),
+            command_id: command_id.to_owned(),
             expected_revision: None,
             kind: COMMAND_KIND_SET_MARKET_TAX.to_owned(),
             location: None,
@@ -382,14 +523,253 @@ mod tests {
             value: None,
             region: None,
             censorship_bp: None,
-        };
+            parcel: None,
+            improved_bp: None,
+            practice: None,
+        }
+    }
+
+    #[test]
+    fn an_observer_cannot_submit_a_command() {
+        let dir = TempDataDir::new("observer-command");
+        let world = WorldId::from_bytes([0x51; 16]);
+        seed_world(dir.path(), world, "Observer", 0, 1);
+        let mut session = load_world(dir.path(), world);
+        session.start().expect("start");
+        let request = tax_request(world, "observer-1");
         let error = submit_player_command_as(Role::Observer, &mut session, &request, "corr")
             .expect_err("observer must be refused");
         assert_eq!(error.code, crate::error::ErrorCode::PermissionDenied);
-        assert_eq!(
-            error.message,
-            denied(Role::Observer, "submit a player command", "corr").message
-        );
+        assert!(error.message.contains("user local (observer)"), "{error}");
         assert!(session.command_history().is_empty());
+    }
+
+    #[test]
+    fn audit_write_failure_withdraws_the_fresh_command() {
+        let dir = TempDataDir::new("actor-audit-failure");
+        let world = WorldId::from_bytes([0x53; 16]);
+        let being_id = world_domain::EntityId::from_parts(world_domain::EntityKind::Being, 1)
+            .expect("being id");
+        let location_id = world_domain::EntityId::from_parts(world_domain::EntityKind::Location, 1)
+            .expect("location id");
+        seed_world_with(dir.path(), world, "Audit failure", 0, 1, |state| {
+            state.society.beings.insert(
+                being_id,
+                world_sim::state::Being {
+                    id: being_id,
+                    name: "A".to_owned(),
+                    location: location_id,
+                    hunger: world_domain::BasisPoints::ZERO,
+                    energy: world_domain::BasisPoints::HUNDRED_PERCENT,
+                    alive: true,
+                },
+            );
+        });
+        let mut session = load_world(dir.path(), world);
+        session.start().expect("start");
+
+        // 让审计追加失败：把本应是文件的路径做成目录。提交本身会成功裁决，
+        // 只有 record_actor 会失败，正好覆盖 R68 的回滚路径。
+        let inputs = dir.path().join("inputs");
+        std::fs::create_dir_all(&inputs).expect("inputs");
+        let actor_path = inputs.join(world_store::ACTOR_LOG_FILE);
+        std::fs::create_dir(&actor_path).expect("make audit path a directory");
+
+        let mut request = tax_request(world, "audit-failure");
+        request.kind = world_domain::COMMAND_KIND_ORDER_BEING.to_owned();
+        request.tax_bp = None;
+        request.being = Some(being_id.to_base32());
+        request.intent = Some("idle".to_owned());
+        let operator = Identity::legacy_named("alice", Role::Operator);
+        let error = submit_player_command_authenticated(
+            dir.path(),
+            &operator,
+            &mut session,
+            &request,
+            "corr",
+        )
+        .expect_err("audit write must fail");
+        assert_eq!(error.code, crate::error::ErrorCode::Internal);
+        assert!(
+            session.command_history().is_empty(),
+            "{}",
+            "审计失败后不能留下输入历史"
+        );
+        assert_eq!(session.commands_applied(), 0);
+        assert_eq!(session.commands_rejected(), 0);
+
+        // 修好审计路径后同 id 可以重新裁决，证明队列、历史与幂等缓存都被撤回。
+        std::fs::remove_dir(&actor_path).expect("remove broken audit path");
+        let result = submit_player_command_authenticated(
+            dir.path(),
+            &operator,
+            &mut session,
+            &request,
+            "corr",
+        )
+        .expect("retry after audit repair");
+        assert!(result.accepted);
+        assert_eq!(session.commands_applied(), 1);
+        assert_eq!(session.command_history().len(), 1);
+    }
+
+    #[test]
+    fn duplicate_audit_failure_keeps_the_original_fresh_command() {
+        let dir = TempDataDir::new("actor-audit-duplicate");
+        let world = WorldId::from_bytes([0x54; 16]);
+        let being_id = world_domain::EntityId::from_parts(world_domain::EntityKind::Being, 1)
+            .expect("being id");
+        let location_id = world_domain::EntityId::from_parts(world_domain::EntityKind::Location, 1)
+            .expect("location id");
+        seed_world_with(dir.path(), world, "Audit duplicate", 0, 1, |state| {
+            state.society.beings.insert(
+                being_id,
+                world_sim::state::Being {
+                    id: being_id,
+                    name: "A".to_owned(),
+                    location: location_id,
+                    hunger: world_domain::BasisPoints::ZERO,
+                    energy: world_domain::BasisPoints::HUNDRED_PERCENT,
+                    alive: true,
+                },
+            );
+        });
+        let mut session = load_world(dir.path(), world);
+        session.start().expect("start");
+        let operator = Identity::legacy_named("alice", Role::Operator);
+        let mut request = tax_request(world, "audit-duplicate");
+        request.kind = world_domain::COMMAND_KIND_ORDER_BEING.to_owned();
+        request.tax_bp = None;
+        request.being = Some(being_id.to_base32());
+        request.intent = Some("idle".to_owned());
+
+        let first = submit_player_command_authenticated(
+            dir.path(),
+            &operator,
+            &mut session,
+            &request,
+            "corr",
+        )
+        .expect("first submission");
+        assert!(first.accepted);
+        assert_eq!(session.commands_applied(), 1);
+        assert_eq!(session.fresh_command_decisions().len(), 1);
+
+        // 第一次审计已经成功；把文件换成目录，让同一 id 的重复提交在写审计时失败。
+        let actor_path = dir.path().join("inputs").join(world_store::ACTOR_LOG_FILE);
+        std::fs::remove_file(&actor_path).expect("remove audit file");
+        std::fs::create_dir(&actor_path).expect("make audit path a directory");
+        let error = submit_player_command_authenticated(
+            dir.path(),
+            &operator,
+            &mut session,
+            &request,
+            "corr",
+        )
+        .expect_err("duplicate audit write must fail");
+        assert_eq!(error.code, crate::error::ErrorCode::Internal);
+        // 重复提交没有产生新的 fresh decision；审计失败不能把原来那条已接受、
+        // 仍在队列里的命令一起撤回。
+        assert_eq!(session.commands_applied(), 1);
+        assert_eq!(session.fresh_command_decisions().len(), 1);
+        assert_eq!(session.command_history().len(), 1);
+    }
+
+    #[test]
+    fn authenticated_submission_writes_one_actor_record_per_attempt() {
+        let dir = TempDataDir::new("actor-audit");
+        let world = WorldId::from_bytes([0x52; 16]);
+        seed_world(dir.path(), world, "Audit", 0, 1);
+        let mut session = load_world(dir.path(), world);
+        session.start().expect("start");
+
+        let operator = Identity::legacy_named("alice", Role::Operator);
+        let mut request = tax_request(world, "actor-accepted");
+        request.kind = COMMAND_KIND_SET_CIVIL_LAW.to_owned();
+        request.location = None;
+        request.tax_bp = None;
+        request.field = Some("adult_from_years".to_owned());
+        request.value = Some(18);
+        let result = submit_player_command_authenticated(
+            dir.path(),
+            &operator,
+            &mut session,
+            &request,
+            "corr",
+        )
+        .expect("operator");
+        assert_eq!(result.command_id, "actor-accepted");
+
+        let observer = Identity::legacy_named("bob", Role::Observer);
+        let rejected = tax_request(world, "actor-rejected");
+        let error = submit_player_command_authenticated(
+            dir.path(),
+            &observer,
+            &mut session,
+            &rejected,
+            "corr",
+        )
+        .expect_err("observer");
+        assert_eq!(error.code, crate::error::ErrorCode::PermissionDenied);
+
+        let records = CommandActorLog::new(dir.path()).load().expect("audit");
+        assert_eq!(records.len(), 2);
+        assert_eq!(records[0].user, "alice");
+        assert_eq!(records[0].accepted, result.accepted);
+        assert_eq!(records[0].code, result.code);
+        assert_eq!(records[1].user, "bob");
+        assert!(!records[1].accepted);
+        assert_eq!(records[1].code, "PERMISSION_DENIED");
+    }
+
+    #[test]
+    fn an_improve_parcel_request_encodes_the_frozen_payload() {
+        let world = WorldId::from_bytes([0x54; 16]);
+        let parcel = EntityId::from_parts(world_domain::EntityKind::Parcel, 7).expect("parcel");
+        let mut request = tax_request(world, "improve-1");
+        request.kind = COMMAND_KIND_IMPROVE_PARCEL.to_owned();
+        request.tax_bp = None;
+        request.parcel = Some(parcel.to_base32());
+        request.improved_bp = Some(7_500);
+        let (kind, payload) = payload_for(&request, "corr").expect("payload");
+        assert_eq!(kind, COMMAND_KIND_IMPROVE_PARCEL);
+        let decoded = ImproveParcelPayload::from_bytes(&payload).expect("decodes");
+        assert_eq!(decoded.parcel(), parcel);
+        assert_eq!(decoded.improved_bp(), 7_500);
+
+        request.improved_bp = Some(MAX_IMPROVED_BP + 1);
+        let error = payload_for(&request, "corr").expect_err("over the cap");
+        assert!(error.message.contains("at most 10000"), "{}", error.message);
+    }
+
+    #[test]
+    fn a_set_parcel_practice_request_encodes_the_named_practice() {
+        let world = WorldId::from_bytes([0x55; 16]);
+        let parcel = EntityId::from_parts(world_domain::EntityKind::Parcel, 8).expect("parcel");
+        let mut request = tax_request(world, "practice-1");
+        request.kind = COMMAND_KIND_SET_PARCEL_PRACTICE.to_owned();
+        request.tax_bp = None;
+        request.parcel = Some(parcel.to_base32());
+        request.practice = Some("contour".to_owned());
+        let (kind, payload) = payload_for(&request, "corr").expect("payload");
+        assert_eq!(kind, COMMAND_KIND_SET_PARCEL_PRACTICE);
+        let decoded = SetParcelPracticePayload::from_bytes(&payload).expect("decodes");
+        assert_eq!(decoded.parcel(), parcel);
+        assert_eq!(decoded.practice(), ParcelPractice::CONTOUR.code());
+
+        request.practice = None;
+        let error = payload_for(&request, "corr").expect_err("missing practice");
+        assert!(
+            error.message.contains("practice is required"),
+            "{}",
+            error.message
+        );
+        request.practice = Some("terrace".to_owned());
+        let error = payload_for(&request, "corr").expect_err("unknown practice");
+        assert!(
+            error.message.contains("generic or contour"),
+            "{}",
+            error.message
+        );
     }
 }

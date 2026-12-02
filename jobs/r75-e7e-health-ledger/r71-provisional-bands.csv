@@ -1,0 +1,6 @@
+label,infections,deaths,observed_cfr_bp,cdc_cfr_bp,expected_deaths,ci_low_bp,ci_high_bp,evaluable,includes_cdc
+0-4,403,0,0,1,0.0403,0,91.5385,false,
+5-17,886,0,0,1,0.0886,0,41.6366,false,
+18-49,3560,0,0,1,0.356,0,10.3624,false,
+50-64,853,1,11,5,0.4265,0.1532,65.2269,false,
+65+,1062,4,37,90,9.558,10.133,96.4302,true,true

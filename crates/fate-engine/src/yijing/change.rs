@@ -69,8 +69,11 @@ pub fn primal_hex_evolution(reading: &HexagramReading) -> Vec<EraHexagram> {
     for (offset, line) in reading.lines.iter().enumerate() {
         cursor[offset] = line.yang;
     }
-    for slot in 0..usize::from(reading.changing_count) {
-        let position = reading.changing_lines[slot];
+    for (slot, position) in reading.changing_lines[..usize::from(reading.changing_count)]
+        .iter()
+        .enumerate()
+    {
+        let position = *position;
         cursor[position as usize - 1] = !cursor[position as usize - 1];
         chain.push(EraHexagram {
             era: u8::try_from(slot + 1).expect("动爻最多 6 个，纪元序号必可放进 u8"),

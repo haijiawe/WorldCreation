@@ -1,0 +1,1 @@
+{"action":"add","kind":"access","name":"alice","role":"operator","token_blake3":"f32ae29cf551a98749d751cba14469d2a9d0c38a63b5af418579f29daf4be197","user_count":1,"users":[{"name":"alice","role":"operator"}]}

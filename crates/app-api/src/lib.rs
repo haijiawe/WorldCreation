@@ -41,7 +41,11 @@ pub mod workspace;
 #[cfg(test)]
 mod test_support;
 
-pub use access::{ACCESS_ROLE_ENV, Role, current_role};
+pub use access::{
+    ACCESS_ROLE_ENV, ACCESS_TOKEN_ENV, ACCESS_USER_ENV, AccessError, AccessUserView, Identity,
+    Role, add_user, current_identity, current_role, denied, denied_identity, init_users,
+    list_users, resolve_identity, token_digest, users_path,
+};
 pub use advance::{
     ADVANCE_DEADLINE, ADVANCE_MAX_TICKS, ADVANCE_SLICE_TICKS, AdvanceReport,
     REASON_ADVANCE_NOTHING_TO_DO, REASON_ADVANCE_TOO_MANY_TICKS,
@@ -59,7 +63,10 @@ pub use approval_host::{
     ApprovalAttach, ApprovalHost, REASON_AGENT_STORE_INCONSISTENT, REASON_AGENT_STORE_UNAVAILABLE,
 };
 pub use catalog::SaveIndexCatalog;
-pub use command::{PlayerCommandRequest, PlayerCommandResult, submit_player_command};
+pub use command::{
+    PlayerCommandRequest, PlayerCommandResult, submit_player_command,
+    submit_player_command_authenticated,
+};
 pub use content::{
     ContentPackArchiveReport, ContentPackDetail, ContentPackFile, ContentPackFileContent,
     ContentPackList, ContentPackRejection, ContentPackSummary, ContentPackVerification,

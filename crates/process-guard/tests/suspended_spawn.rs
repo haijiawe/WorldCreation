@@ -159,6 +159,23 @@ fn expect_prefix(lines: &Receiver<String>, prefix: &str, label: &str) -> String 
     line
 }
 
+/// 等到 `SPAWNED pid=` 行；孙进程可能先于父进程的 `SPAWNED` 行
+/// 把自己的 `pid=... depth=1` 写进同一个继承的 stdout。两条流共享
+/// 管道，内核不保证父子两条 `println!` 的到达顺序；这里跳过那条
+/// 可识别的孙进程自述行，而不是把调度竞争当成 job 归属失败。
+fn expect_spawned(lines: &Receiver<String>, label: &str) -> String {
+    loop {
+        let line = next_line(lines, label);
+        if line.starts_with("SPAWNED pid=") {
+            return line;
+        }
+        assert!(
+            line.starts_with("pid=") && line.ends_with("depth=1"),
+            "expected {label} to start with \"SPAWNED pid=\", got {line:?}"
+        );
+    }
+}
+
 /// 直到 `terminal` 之前（含该行）的每一行。
 fn collect_until_line(lines: &Receiver<String>, terminal: &str, label: &str) -> Vec<String> {
     let mut seen: Vec<String> = Vec::new();
@@ -301,11 +318,7 @@ fn a_spawned_child_is_in_the_job_before_its_first_instruction() {
             "round {round}: the pid printed by the child must be the pid `spawn` returned"
         );
 
-        let spawned = expect_prefix(
-            &lines,
-            "SPAWNED pid=",
-            "the grandchild it created immediately",
-        );
+        let spawned = expect_spawned(&lines, "the grandchild it created immediately");
         let grandchild_pid = cleanup.track(number_after(&spawned, "SPAWNED pid="));
         assert!(
             is_alive(child_pid) && is_alive(grandchild_pid),
@@ -369,11 +382,7 @@ fn attaching_after_the_child_has_run_cannot_take_its_grandchild() {
         "the pid printed by the child must be the pid the plain spawn returned"
     );
 
-    let spawned = expect_prefix(
-        &lines,
-        "SPAWNED pid=",
-        "the grandchild it created immediately",
-    );
+    let spawned = expect_spawned(&lines, "the grandchild it created immediately");
     let grandchild_pid = cleanup.track(number_after(&spawned, "SPAWNED pid="));
     assert!(
         is_alive(child_pid) && is_alive(grandchild_pid),

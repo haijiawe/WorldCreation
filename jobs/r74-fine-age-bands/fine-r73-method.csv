@@ -1,0 +1,7 @@
+band,observed_natural_deaths,expected_natural_deaths,ratio,ratio_95_low,ratio_95_high,includes_one,note
+0-4,0,1.02,0,0,3.617,true,R73 18-band method, kept for explanation only
+5-39,3,3.26,0.92,0.185,2.689,true,R73 18-band method, kept for explanation only
+40-64,16,11.86,1.349,0.771,2.191,true,R73 18-band method, kept for explanation only
+65-74,24,21.57,1.113,0.713,1.656,true,R73 18-band method, kept for explanation only
+75-84,55,67.98,0.809,0.609,1.053,true,R73 18-band method, kept for explanation only
+85+,16,26.32,0.608,0.347,0.987,false,R73 18-band method, kept for explanation only

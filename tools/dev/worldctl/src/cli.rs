@@ -26,12 +26,15 @@ USAGE:
                    [--location <id>] [--tax-bp <n>] [--being <id>]
                    [--amount <n>] [--intent <text>]
                    [--field <name>] [--value <n>]
-                   [--region <id>] [--censorship-bp <n>] [--ticks <n>]
+                   [--region <id>] [--censorship-bp <n>]
+                   [--parcel <id>] [--improved-bp <n>] [--practice <name>] [--ticks <n>]
   worldctl astro  --world-dir <dir> --city <name|id> [--minute <n>]
   worldctl astro  --lat <deg> --lon <deg> --date <YYYY-MM-DD>
                   [--tz-minutes <n>] [--minute <n>]
   worldctl almanac --world-dir <dir> [--tick <n>]
   worldctl content --action <inspect|migrate|rules> --pack-dir <dir> [--out <dir>]
+  worldctl access --world-dir <dir> --action <init|add|list>
+                  [--name <user>] [--role <observer|operator>] [--token <token>]
 
   --dir <dir> is accepted as an alias of --world-dir.
 
@@ -57,7 +60,11 @@ NOTES:
   `replay` never writes: it re-simulates on a scratch copy and leaves the index untouched.
   `command` submits one player command and advances --ticks (default 1) in the same
   process before saving: the command queue is in memory only, so a command that is not
-  advanced in this process would be lost.";
+  advanced in this process would be lost.
+  `access` manages <world>/access/users.json. `add` stores only the BLAKE3 digest of
+  --token; the token itself is never echoed. Set WORLD_ACCESS_USER and
+  WORLD_ACCESS_TOKEN to authenticate; without that file the process role
+  (WORLD_ACCESS_ROLE) is used for compatibility.";
 
 /// One parsed invocation.
 #[derive(Debug, Clone, PartialEq)]
@@ -149,6 +156,12 @@ pub enum Command {
         region: Option<String>,
         /// `set_censorship` 的新审查级别，万分比（R52）。
         censorship_bp: Option<u16>,
+        /// `improve_parcel` 的目标地块 id（R79）。
+        parcel: Option<String>,
+        /// `improve_parcel` 的新改良度，万分比（R79）。
+        improved_bp: Option<u16>,
+        /// `set_parcel_practice` 的措施名：generic / contour（R81）。
+        practice: Option<String>,
         /// How many ticks to advance in this process (default 1).
         ticks: u32,
     },
@@ -188,14 +201,27 @@ pub enum Command {
         /// `migrate` 的输出目录；不覆盖源目录。
         out_dir: Option<PathBuf>,
     },
+    /// 管理世界本地的访问目录（R67）：初始化、添加用户、列出用户。
+    Access {
+        /// 已有的世界目录。
+        world_dir: PathBuf,
+        /// init / add / list。
+        action: String,
+        /// 用户名（`add` 必填）。
+        name: Option<String>,
+        /// observer / operator（`add` 必填）。
+        role: Option<String>,
+        /// 明文 token；只用于计算摘要，不落盘、不回显。
+        token: Option<String>,
+    },
     /// Print [`USAGE_TEXT`] and succeed.
     Help,
 }
 
 /// The subcommand names, in the order the usage text lists them.
-const SUBCOMMANDS: [&str; 11] = [
+const SUBCOMMANDS: [&str; 12] = [
     "new", "tick", "info", "save", "replay", "query", "explain", "command", "astro", "almanac",
-    "content",
+    "content", "access",
 ];
 
 /// Parses `argv` (without the program name) into a [`Command`].
@@ -369,9 +395,20 @@ pub fn parse(argv: &[String]) -> Result<Command, ToolError> {
                 }
                 None => None,
             };
+            let parcel = args.take(&["parcel"])?;
+            let improved_bp = match args.take(&["improved-bp"])? {
+                Some(text) => {
+                    let value = parse_u32(&text, "--improved-bp")?;
+                    Some(u16::try_from(value).map_err(|_| {
+                        ToolError::usage("--improved-bp must fit in 16 bits (0..=10000)")
+                    })?)
+                }
+                None => None,
+            };
+            let practice = args.take(&["practice"])?;
             args.finish(
                 "command",
-                "--world-dir/--dir, --kind, --command-id, --location, --tax-bp, --being, --amount, --intent, --field, --value, --region, --censorship-bp, --ticks",
+                "--world-dir/--dir, --kind, --command-id, --location, --tax-bp, --being, --amount, --intent, --field, --value, --region, --censorship-bp, --parcel, --improved-bp, --practice, --ticks",
             )?;
             Ok(Command::Command {
                 world_dir,
@@ -386,6 +423,9 @@ pub fn parse(argv: &[String]) -> Result<Command, ToolError> {
                 value,
                 region,
                 censorship_bp,
+                parcel,
+                improved_bp,
+                practice,
                 ticks,
             })
         }
@@ -480,6 +520,46 @@ pub fn parse(argv: &[String]) -> Result<Command, ToolError> {
                 action,
                 pack_dir: PathBuf::from(pack_dir),
                 out_dir,
+            })
+        }
+        "access" => {
+            let world_dir = args.world_dir("access")?;
+            let action = args.require("action", "access")?;
+            if !matches!(action.as_str(), "init" | "add" | "list") {
+                return Err(ToolError::usage(format!(
+                    "access --action must be init, add or list; got {action:?}"
+                )));
+            }
+            let name = args.take(&["name"])?;
+            let role = args.take(&["role"])?;
+            let token = args.take(&["token"])?;
+            match action.as_str() {
+                "add" => {
+                    if name.is_none() || role.is_none() || token.is_none() {
+                        return Err(ToolError::usage(
+                            "access --action add needs --name, --role and --token",
+                        ));
+                    }
+                }
+                "init" | "list" => {
+                    if name.is_some() || role.is_some() || token.is_some() {
+                        return Err(ToolError::usage(format!(
+                            "access --action {action} does not take --name/--role/--token"
+                        )));
+                    }
+                }
+                _ => unreachable!("action was validated above"),
+            }
+            args.finish(
+                "access",
+                "--world-dir/--dir, --action, --name, --role, --token",
+            )?;
+            Ok(Command::Access {
+                world_dir,
+                action,
+                name,
+                role,
+                token,
             })
         }
         other => Err(ToolError::usage(format!(
@@ -846,6 +926,9 @@ mod tests {
                 value: None,
                 region: None,
                 censorship_bp: None,
+                parcel: None,
+                improved_bp: None,
+                practice: None,
                 ticks: 1,
             }
         );
@@ -880,6 +963,83 @@ mod tests {
                 value: None,
                 region: Some("r".to_owned()),
                 censorship_bp: Some(6_000),
+                parcel: None,
+                improved_bp: None,
+                practice: None,
+                ticks: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn command_parses_the_improve_parcel_pair() {
+        let command = parse(&argv(&[
+            "command",
+            "--world-dir",
+            "w",
+            "--kind",
+            "improve_parcel",
+            "--parcel",
+            "p1",
+            "--improved-bp",
+            "10000",
+        ]))
+        .expect("parses");
+        assert_eq!(
+            command,
+            Command::Command {
+                world_dir: PathBuf::from("w"),
+                kind: "improve_parcel".to_owned(),
+                command_id: None,
+                location: None,
+                tax_bp: None,
+                being: None,
+                amount: None,
+                intent: None,
+                field: None,
+                value: None,
+                region: None,
+                censorship_bp: None,
+                parcel: Some("p1".to_owned()),
+                improved_bp: Some(10_000),
+                practice: None,
+                ticks: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn command_parses_the_parcel_practice_pair() {
+        let command = parse(&argv(&[
+            "command",
+            "--world-dir",
+            "w",
+            "--kind",
+            "set_parcel_practice",
+            "--parcel",
+            "p1",
+            "--practice",
+            "contour",
+        ]))
+        .expect("parses");
+        assert_eq!(
+            command,
+            Command::Command {
+                world_dir: PathBuf::from("w"),
+                kind: "set_parcel_practice".to_owned(),
+                command_id: None,
+                location: None,
+                tax_bp: None,
+                being: None,
+                amount: None,
+                intent: None,
+                field: None,
+                value: None,
+                region: None,
+                censorship_bp: None,
+                parcel: Some("p1".to_owned()),
+                improved_bp: None,
+                practice: Some("contour".to_owned()),
                 ticks: 1,
             }
         );
@@ -936,5 +1096,52 @@ mod tests {
                 tick: None,
             }
         );
+    }
+
+    #[test]
+    fn access_parses_management_actions() {
+        let add = parse(&argv(&[
+            "access",
+            "--world-dir",
+            "w",
+            "--action",
+            "add",
+            "--name",
+            "alice",
+            "--role",
+            "operator",
+            "--token",
+            "alice-token-0123456",
+        ]))
+        .expect("parses");
+        assert_eq!(
+            add,
+            Command::Access {
+                world_dir: PathBuf::from("w"),
+                action: "add".to_owned(),
+                name: Some("alice".to_owned()),
+                role: Some("operator".to_owned()),
+                token: Some("alice-token-0123456".to_owned()),
+            }
+        );
+
+        let list = parse(&argv(&["access", "--dir", "w", "--action", "list"])).expect("parses");
+        assert_eq!(
+            list,
+            Command::Access {
+                world_dir: PathBuf::from("w"),
+                action: "list".to_owned(),
+                name: None,
+                role: None,
+                token: None,
+            }
+        );
+
+        let error = parse(&argv(&[
+            "access", "--dir", "w", "--action", "add", "--name", "alice",
+        ]))
+        .expect_err("missing role/token");
+        assert_eq!(error.exit(), crate::Exit::Usage);
+        assert!(error.message().contains("--role"), "{}", error.message());
     }
 }

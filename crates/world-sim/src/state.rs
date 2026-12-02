@@ -208,6 +208,22 @@ pub struct WorldState {
     /// 没有登记过的区域读作中性（信任 5,000、传言 0、失真 0、审查 0），所以空段与
     /// 「全中性」是同一个世界；默认 28 人世界一年不该写任何一条舆论变更。
     pub public_opinion: crate::opinion::PublicOpinion,
+    /// 耕地表土的持久化厚度（R78）：每个区域一条，只有被侵蚀过的区域才登记。
+    ///
+    /// 追加在 `public_opinion` 之后，即第 17 个字段；postcard 按声明顺序编码，所以新段只能
+    /// 排在末尾。布局变了，`SchemaVersion::CURRENT` 从 38 升到 39。
+    ///
+    /// 空段与「所有区域都还是初始 300 mm」是同一个世界。厚度只在世界年边界被
+    /// `SoilSystem` 扣减；R78 之前没有这个字段，旧快照一律拒绝。
+    pub soil: crate::topsoil::SoilBook,
+    /// 地块水土保持措施（R81）：只登记非 `generic` 的地块。
+    ///
+    /// 追加在 `soil` 之后，即第 18 个字段；postcard 按声明顺序编码，所以新段只能排在
+    /// 末尾。布局变了，`SchemaVersion::CURRENT` 从 39 升到 40。
+    ///
+    /// 空段与「所有地块都是 `generic`（R79 旧行为）」是同一个世界；`contour` 才按
+    /// USDA AH-537 表 13 的坡度分档算 P。旧快照一律拒绝。
+    pub parcel_practices: crate::practice::PracticeBook,
 }
 
 impl WorldState {

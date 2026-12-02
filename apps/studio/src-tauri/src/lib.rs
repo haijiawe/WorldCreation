@@ -9,7 +9,7 @@
 //! `app_api`, and errors keep their stable wire shape (`ApiError`/`ErrorCode`)
 //! 在 IPC 边界上保持不变。
 //!
-//! 注册了四十条命令：[`get_app_info`]、[`list_worlds`]、
+//! 注册了四十四条命令：[`get_app_info`]、[`list_worlds`]、
 //! [`projection_query`], [`world_layer_view`], [`world_state_view`],
 //! [`entity_history`],
 //! [`narrative_query`],

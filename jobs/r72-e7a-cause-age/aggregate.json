@@ -1,0 +1,727 @@
+{
+  "generated_at": "2026-12-01T05:56:55.729Z",
+  "ok": 16,
+  "total": 16,
+  "by_arm": {
+    "small-10y": {
+      "worlds": 8,
+      "person_years_x100": 214906,
+      "person_years": 2149.06,
+      "births": 7,
+      "deaths": 20,
+      "cbr_per_1000_x100": 325,
+      "cdr_per_1000_x100": 930,
+      "natural_deaths": 20,
+      "natural_cdr_per_1000_x100": 930,
+      "war_deaths": 0,
+      "exploration_deaths": 0,
+      "unknown_death_causes": 0,
+      "death_age_missing": 0,
+      "cause_reconciled": true,
+      "natural_reconciled": true,
+      "age_bands": [
+        {
+          "band": "0-4",
+          "exposure_years_x100": 6490,
+          "deaths": 0,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 0,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "5-9",
+          "exposure_years_x100": 10516,
+          "deaths": 0,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 0,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "10-14",
+          "exposure_years_x100": 11900,
+          "deaths": 0,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 0,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "15-19",
+          "exposure_years_x100": 13300,
+          "deaths": 0,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 0,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "20-24",
+          "exposure_years_x100": 17300,
+          "deaths": 0,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 0,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "25-29",
+          "exposure_years_x100": 18900,
+          "deaths": 0,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 0,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "30-34",
+          "exposure_years_x100": 18500,
+          "deaths": 0,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 0,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "35-39",
+          "exposure_years_x100": 19500,
+          "deaths": 0,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 0,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "40-44",
+          "exposure_years_x100": 20600,
+          "deaths": 0,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 0,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "45-49",
+          "exposure_years_x100": 18000,
+          "deaths": 0,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 0,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "50-54",
+          "exposure_years_x100": 12900,
+          "deaths": 0,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 0,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "55-59",
+          "exposure_years_x100": 8800,
+          "deaths": 0,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 0,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "60-64",
+          "exposure_years_x100": 6800,
+          "deaths": 0,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 0,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "65-69",
+          "exposure_years_x100": 7500,
+          "deaths": 0,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 0,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "70-74",
+          "exposure_years_x100": 6700,
+          "deaths": 0,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 0,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "75-79",
+          "exposure_years_x100": 7800,
+          "deaths": 2,
+          "natural_deaths": 2,
+          "mortality_per_1000_x100": 2564,
+          "natural_mortality_per_1000_x100": 2564
+        },
+        {
+          "band": "80-84",
+          "exposure_years_x100": 7000,
+          "deaths": 10,
+          "natural_deaths": 10,
+          "mortality_per_1000_x100": 14285,
+          "natural_mortality_per_1000_x100": 14285
+        },
+        {
+          "band": "85+",
+          "exposure_years_x100": 2400,
+          "deaths": 8,
+          "natural_deaths": 8,
+          "mortality_per_1000_x100": 33333,
+          "natural_mortality_per_1000_x100": 33333
+        }
+      ],
+      "deaths_by_cause": [
+        {
+          "code": 7,
+          "cause": "fate",
+          "deaths": 20,
+          "age_bands": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            10,
+            8
+          ]
+        }
+      ]
+    },
+    "thousand-10y": {
+      "worlds": 8,
+      "person_years_x100": 7780411,
+      "person_years": 77804.11,
+      "births": 735,
+      "deaths": 921,
+      "cbr_per_1000_x100": 944,
+      "cdr_per_1000_x100": 1183,
+      "natural_deaths": 587,
+      "natural_cdr_per_1000_x100": 754,
+      "war_deaths": 334,
+      "exploration_deaths": 0,
+      "unknown_death_causes": 0,
+      "death_age_missing": 0,
+      "cause_reconciled": true,
+      "natural_reconciled": true,
+      "age_bands": [
+        {
+          "band": "0-4",
+          "exposure_years_x100": 413597,
+          "deaths": 22,
+          "natural_deaths": 4,
+          "mortality_per_1000_x100": 531,
+          "natural_mortality_per_1000_x100": 96
+        },
+        {
+          "band": "5-9",
+          "exposure_years_x100": 429237,
+          "deaths": 14,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 326,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "10-14",
+          "exposure_years_x100": 407893,
+          "deaths": 19,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 465,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "15-19",
+          "exposure_years_x100": 459193,
+          "deaths": 18,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 391,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "20-24",
+          "exposure_years_x100": 591158,
+          "deaths": 31,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 524,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "25-29",
+          "exposure_years_x100": 678908,
+          "deaths": 38,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 559,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "30-34",
+          "exposure_years_x100": 681407,
+          "deaths": 37,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 542,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "35-39",
+          "exposure_years_x100": 661041,
+          "deaths": 20,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 302,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "40-44",
+          "exposure_years_x100": 649617,
+          "deaths": 26,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 400,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "45-49",
+          "exposure_years_x100": 644863,
+          "deaths": 32,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 496,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "50-54",
+          "exposure_years_x100": 505025,
+          "deaths": 18,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 356,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "55-59",
+          "exposure_years_x100": 295856,
+          "deaths": 5,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 169,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "60-64",
+          "exposure_years_x100": 223294,
+          "deaths": 10,
+          "natural_deaths": 1,
+          "mortality_per_1000_x100": 447,
+          "natural_mortality_per_1000_x100": 44
+        },
+        {
+          "band": "65-69",
+          "exposure_years_x100": 251978,
+          "deaths": 14,
+          "natural_deaths": 0,
+          "mortality_per_1000_x100": 555,
+          "natural_mortality_per_1000_x100": 0
+        },
+        {
+          "band": "70-74",
+          "exposure_years_x100": 293513,
+          "deaths": 24,
+          "natural_deaths": 14,
+          "mortality_per_1000_x100": 817,
+          "natural_mortality_per_1000_x100": 476
+        },
+        {
+          "band": "75-79",
+          "exposure_years_x100": 300058,
+          "deaths": 148,
+          "natural_deaths": 135,
+          "mortality_per_1000_x100": 4932,
+          "natural_mortality_per_1000_x100": 4499
+        },
+        {
+          "band": "80-84",
+          "exposure_years_x100": 221269,
+          "deaths": 255,
+          "natural_deaths": 244,
+          "mortality_per_1000_x100": 11524,
+          "natural_mortality_per_1000_x100": 11027
+        },
+        {
+          "band": "85+",
+          "exposure_years_x100": 72479,
+          "deaths": 190,
+          "natural_deaths": 189,
+          "mortality_per_1000_x100": 26214,
+          "natural_mortality_per_1000_x100": 26076
+        }
+      ],
+      "deaths_by_cause": [
+        {
+          "code": 4,
+          "cause": "war",
+          "deaths": 334,
+          "age_bands": [
+            18,
+            14,
+            19,
+            18,
+            31,
+            38,
+            37,
+            20,
+            26,
+            32,
+            18,
+            5,
+            9,
+            14,
+            10,
+            13,
+            11,
+            1
+          ]
+        },
+        {
+          "code": 6,
+          "cause": "disease",
+          "deaths": 5,
+          "age_bands": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            1,
+            3,
+            0
+          ]
+        },
+        {
+          "code": 7,
+          "cause": "fate",
+          "deaths": 578,
+          "age_bands": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            14,
+            134,
+            241,
+            189
+          ]
+        },
+        {
+          "code": 9,
+          "cause": "infant",
+          "deaths": 4,
+          "age_bands": [
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  },
+  "combined": {
+    "worlds": 16,
+    "person_years_x100": 7995317,
+    "person_years": 79953.17,
+    "births": 742,
+    "deaths": 941,
+    "cbr_per_1000_x100": 928,
+    "cdr_per_1000_x100": 1176,
+    "natural_deaths": 607,
+    "natural_cdr_per_1000_x100": 759,
+    "war_deaths": 334,
+    "exploration_deaths": 0,
+    "unknown_death_causes": 0,
+    "death_age_missing": 0,
+    "cause_reconciled": true,
+    "natural_reconciled": true,
+    "age_bands": [
+      {
+        "band": "0-4",
+        "exposure_years_x100": 420087,
+        "deaths": 22,
+        "natural_deaths": 4,
+        "mortality_per_1000_x100": 523,
+        "natural_mortality_per_1000_x100": 95
+      },
+      {
+        "band": "5-9",
+        "exposure_years_x100": 439753,
+        "deaths": 14,
+        "natural_deaths": 0,
+        "mortality_per_1000_x100": 318,
+        "natural_mortality_per_1000_x100": 0
+      },
+      {
+        "band": "10-14",
+        "exposure_years_x100": 419793,
+        "deaths": 19,
+        "natural_deaths": 0,
+        "mortality_per_1000_x100": 452,
+        "natural_mortality_per_1000_x100": 0
+      },
+      {
+        "band": "15-19",
+        "exposure_years_x100": 472493,
+        "deaths": 18,
+        "natural_deaths": 0,
+        "mortality_per_1000_x100": 380,
+        "natural_mortality_per_1000_x100": 0
+      },
+      {
+        "band": "20-24",
+        "exposure_years_x100": 608458,
+        "deaths": 31,
+        "natural_deaths": 0,
+        "mortality_per_1000_x100": 509,
+        "natural_mortality_per_1000_x100": 0
+      },
+      {
+        "band": "25-29",
+        "exposure_years_x100": 697808,
+        "deaths": 38,
+        "natural_deaths": 0,
+        "mortality_per_1000_x100": 544,
+        "natural_mortality_per_1000_x100": 0
+      },
+      {
+        "band": "30-34",
+        "exposure_years_x100": 699907,
+        "deaths": 37,
+        "natural_deaths": 0,
+        "mortality_per_1000_x100": 528,
+        "natural_mortality_per_1000_x100": 0
+      },
+      {
+        "band": "35-39",
+        "exposure_years_x100": 680541,
+        "deaths": 20,
+        "natural_deaths": 0,
+        "mortality_per_1000_x100": 293,
+        "natural_mortality_per_1000_x100": 0
+      },
+      {
+        "band": "40-44",
+        "exposure_years_x100": 670217,
+        "deaths": 26,
+        "natural_deaths": 0,
+        "mortality_per_1000_x100": 387,
+        "natural_mortality_per_1000_x100": 0
+      },
+      {
+        "band": "45-49",
+        "exposure_years_x100": 662863,
+        "deaths": 32,
+        "natural_deaths": 0,
+        "mortality_per_1000_x100": 482,
+        "natural_mortality_per_1000_x100": 0
+      },
+      {
+        "band": "50-54",
+        "exposure_years_x100": 517925,
+        "deaths": 18,
+        "natural_deaths": 0,
+        "mortality_per_1000_x100": 347,
+        "natural_mortality_per_1000_x100": 0
+      },
+      {
+        "band": "55-59",
+        "exposure_years_x100": 304656,
+        "deaths": 5,
+        "natural_deaths": 0,
+        "mortality_per_1000_x100": 164,
+        "natural_mortality_per_1000_x100": 0
+      },
+      {
+        "band": "60-64",
+        "exposure_years_x100": 230094,
+        "deaths": 10,
+        "natural_deaths": 1,
+        "mortality_per_1000_x100": 434,
+        "natural_mortality_per_1000_x100": 43
+      },
+      {
+        "band": "65-69",
+        "exposure_years_x100": 259478,
+        "deaths": 14,
+        "natural_deaths": 0,
+        "mortality_per_1000_x100": 539,
+        "natural_mortality_per_1000_x100": 0
+      },
+      {
+        "band": "70-74",
+        "exposure_years_x100": 300213,
+        "deaths": 24,
+        "natural_deaths": 14,
+        "mortality_per_1000_x100": 799,
+        "natural_mortality_per_1000_x100": 466
+      },
+      {
+        "band": "75-79",
+        "exposure_years_x100": 307858,
+        "deaths": 150,
+        "natural_deaths": 137,
+        "mortality_per_1000_x100": 4872,
+        "natural_mortality_per_1000_x100": 4450
+      },
+      {
+        "band": "80-84",
+        "exposure_years_x100": 228269,
+        "deaths": 265,
+        "natural_deaths": 254,
+        "mortality_per_1000_x100": 11609,
+        "natural_mortality_per_1000_x100": 11127
+      },
+      {
+        "band": "85+",
+        "exposure_years_x100": 74879,
+        "deaths": 198,
+        "natural_deaths": 197,
+        "mortality_per_1000_x100": 26442,
+        "natural_mortality_per_1000_x100": 26309
+      }
+    ],
+    "deaths_by_cause": [
+      {
+        "code": 4,
+        "cause": "war",
+        "deaths": 334,
+        "age_bands": [
+          18,
+          14,
+          19,
+          18,
+          31,
+          38,
+          37,
+          20,
+          26,
+          32,
+          18,
+          5,
+          9,
+          14,
+          10,
+          13,
+          11,
+          1
+        ]
+      },
+      {
+        "code": 6,
+        "cause": "disease",
+        "deaths": 5,
+        "age_bands": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          3,
+          0
+        ]
+      },
+      {
+        "code": 7,
+        "cause": "fate",
+        "deaths": 598,
+        "age_bands": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          14,
+          136,
+          251,
+          197
+        ]
+      },
+      {
+        "code": 9,
+        "cause": "infant",
+        "deaths": 4,
+        "age_bands": [
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  }
+}

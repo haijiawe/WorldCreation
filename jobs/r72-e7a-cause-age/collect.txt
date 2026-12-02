@@ -1,0 +1,17 @@
+small-10y seed 1: ok
+small-10y seed 2: ok
+small-10y seed 3: ok
+small-10y seed 4: ok
+small-10y seed 5: ok
+small-10y seed 6: ok
+small-10y seed 7: ok
+small-10y seed 8: ok
+thousand-10y seed 1: ok
+thousand-10y seed 2: ok
+thousand-10y seed 3: ok
+thousand-10y seed 4: ok
+thousand-10y seed 5: ok
+thousand-10y seed 6: ok
+thousand-10y seed 7: ok
+thousand-10y seed 8: ok
+{"out":"E:\\GitHub\\我的项目\\WorldCreation-main\\jobs\\r72-e7a-cause-age\\cross.json","ok":16,"total":16}

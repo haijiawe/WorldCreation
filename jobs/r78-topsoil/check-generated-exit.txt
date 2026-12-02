@@ -1,0 +1,1 @@
+check_generated_exit=0

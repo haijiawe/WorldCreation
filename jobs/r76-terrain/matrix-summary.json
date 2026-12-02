@@ -1,0 +1,35 @@
+{
+  "total": {
+    "worlds": 16,
+    "beings": 8224,
+    "alive": 8253,
+    "being_count": 8284,
+    "births_during_run": 60,
+    "deaths": 31,
+    "events": 64903,
+    "mutations": 323811645,
+    "seconds": 1383.2
+  },
+  "small": {
+    "worlds": 8,
+    "beings": 224,
+    "alive": 224,
+    "being_count": 225,
+    "births_during_run": 1,
+    "deaths": 1,
+    "events": 32717,
+    "mutations": 15302912,
+    "seconds": 350.8
+  },
+  "thousand": {
+    "worlds": 8,
+    "beings": 8000,
+    "alive": 8029,
+    "being_count": 8059,
+    "births_during_run": 59,
+    "deaths": 30,
+    "events": 32186,
+    "mutations": 308508733,
+    "seconds": 1032.4
+  }
+}

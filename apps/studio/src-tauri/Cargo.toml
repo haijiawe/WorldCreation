@@ -2,7 +2,7 @@
 name = "studio-host"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.96"
+rust-version = "1.100"
 publish = false
 description = "WorldCreation Studio desktop host: Tauri 2 composition, permissions and adapters only."
 

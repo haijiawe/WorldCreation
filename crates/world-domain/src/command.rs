@@ -28,13 +28,21 @@ pub const COMMAND_KIND_SET_CIVIL_LAW: &str = "set_civil_law";
 /// `set_censorship` 的命令种类标签：改一个区域的审查级别（R52）。
 pub const COMMAND_KIND_SET_CENSORSHIP: &str = "set_censorship";
 
+/// `improve_parcel` 的命令种类标签：改一块地的水土保持改良度（R79）。
+pub const COMMAND_KIND_IMPROVE_PARCEL: &str = "improve_parcel";
+
+/// `set_parcel_practice` 的命令种类标签：改一块地的水土保持措施（R81）。
+pub const COMMAND_KIND_SET_PARCEL_PRACTICE: &str = "set_parcel_practice";
+
 /// 全部命令种类，按登记顺序排列。用于穷举测试与 CLI 帮助。
-pub const COMMAND_KINDS: [&str; 5] = [
+pub const COMMAND_KINDS: [&str; 7] = [
     COMMAND_KIND_SET_MARKET_TAX,
     COMMAND_KIND_TREASURY_GRANT,
     COMMAND_KIND_ORDER_BEING,
     COMMAND_KIND_SET_CIVIL_LAW,
     COMMAND_KIND_SET_CENSORSHIP,
+    COMMAND_KIND_IMPROVE_PARCEL,
+    COMMAND_KIND_SET_PARCEL_PRACTICE,
 ];
 
 /// 命令载荷的线格式 schema 版本。
@@ -591,6 +599,203 @@ impl SetCensorshipPayload {
     }
 }
 
+/// [`ImproveParcelPayload`] 编码后的总字节长度。
+pub const IMPROVE_PARCEL_PAYLOAD_LEN: usize = 19;
+
+/// 地块改良度上限，单位为基点（100%）。
+pub const MAX_IMPROVED_BP: u16 = 10_000;
+
+/// 改一块地的水土保持改良度（R79）。
+///
+/// 布局与税率/审查级别同形：`[schema][parcel 16][improved_bp 2]`，正好 19 字节。
+/// 范围校验在解码阶段做，地块是否存在由模拟侧的命令裁决判断。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ImproveParcelPayload {
+    schema_version: u8,
+    parcel: EntityId,
+    improved_bp: u16,
+}
+
+impl ImproveParcelPayload {
+    /// 以当前 schema 版本构造载荷。
+    #[must_use]
+    pub const fn new(parcel: EntityId, improved_bp: u16) -> Self {
+        Self {
+            schema_version: COMMAND_SCHEMA_VERSION,
+            parcel,
+            improved_bp,
+        }
+    }
+
+    /// 被改良的地块。
+    #[must_use]
+    pub const fn parcel(self) -> EntityId {
+        self.parcel
+    }
+
+    /// 新的改良度，单位为基点。
+    #[must_use]
+    pub const fn improved_bp(self) -> u16 {
+        self.improved_bp
+    }
+
+    /// 该载荷解码自（或创建于）的 schema 版本。
+    #[must_use]
+    pub const fn schema_version(self) -> u8 {
+        self.schema_version
+    }
+
+    /// 编码为冻结的 19 字节布局：`[schema][parcel 16][improved_bp 2]`。
+    #[must_use]
+    pub fn to_bytes(self) -> [u8; IMPROVE_PARCEL_PAYLOAD_LEN] {
+        let mut out = [0u8; IMPROVE_PARCEL_PAYLOAD_LEN];
+        out[0] = self.schema_version;
+        out[1..17].copy_from_slice(&self.parcel.raw().to_be_bytes());
+        out[17..19].copy_from_slice(&self.improved_bp.to_be_bytes());
+        out
+    }
+
+    /// 解码冻结的布局，拒绝任何偏差而不做猜测。
+    ///
+    /// # 错误
+    ///
+    /// 长度错误、schema 未知、`improved_bp > MAX_IMPROVED_BP` 或 16 字节没有
+    /// 编码出合法标识符时返回 [`DomainError`]。
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, DomainError> {
+        if bytes.len() != IMPROVE_PARCEL_PAYLOAD_LEN {
+            return Err(DomainError::InvalidPayload {
+                defect: PayloadDefect::WrongLength {
+                    expected: IMPROVE_PARCEL_PAYLOAD_LEN,
+                    found: bytes.len(),
+                },
+            });
+        }
+        let schema_version = bytes[0];
+        if schema_version != COMMAND_SCHEMA_VERSION {
+            return Err(DomainError::InvalidPayload {
+                defect: PayloadDefect::UnsupportedSchema {
+                    found: schema_version,
+                    expected: COMMAND_SCHEMA_VERSION,
+                },
+            });
+        }
+        let mut raw = [0u8; 16];
+        raw.copy_from_slice(&bytes[1..17]);
+        let parcel = EntityId::from_raw(u128::from_be_bytes(raw))?;
+        let mut improved = [0u8; 2];
+        improved.copy_from_slice(&bytes[17..19]);
+        let improved_bp = u16::from_be_bytes(improved);
+        if improved_bp > MAX_IMPROVED_BP {
+            return Err(DomainError::InvalidPayload {
+                defect: PayloadDefect::ValueOutOfRange {
+                    field: "improved_bp",
+                    found: i64::from(improved_bp),
+                },
+            });
+        }
+        Ok(Self {
+            schema_version,
+            parcel,
+            improved_bp,
+        })
+    }
+}
+
+/// [`SetParcelPracticePayload`] 编码后的总字节长度。
+pub const SET_PARCEL_PRACTICE_PAYLOAD_LEN: usize = 18;
+
+/// 本版认识的最高地块措施代码：0 = generic，1 = contour（R81）。
+pub const MAX_PARCEL_PRACTICE_CODE: u8 = 1;
+
+/// 改一块地的水土保持措施（R81）。
+///
+/// 布局：`[schema][parcel 16][practice 1]`，正好 18 字节。它只改措施类型，
+/// 不改 `improved_bp`；两项是独立事实，要满改良仍要另发 `improve_parcel`。
+/// 未知 code **不在解码阶段拒绝**（与 `set_censorship` 同口径）：命令层只认布局，
+/// 由模拟侧裁决成 `INVALID_PRACTICE`，这样越界有一个可读的语义拒绝码。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SetParcelPracticePayload {
+    schema_version: u8,
+    parcel: EntityId,
+    practice: u8,
+}
+
+impl SetParcelPracticePayload {
+    /// 以当前 schema 版本构造载荷。
+    #[must_use]
+    pub const fn new(parcel: EntityId, practice: u8) -> Self {
+        Self {
+            schema_version: COMMAND_SCHEMA_VERSION,
+            parcel,
+            practice,
+        }
+    }
+
+    /// 目标地块。
+    #[must_use]
+    pub const fn parcel(self) -> EntityId {
+        self.parcel
+    }
+
+    /// 新的措施代码：0 = generic，1 = contour。
+    #[must_use]
+    pub const fn practice(self) -> u8 {
+        self.practice
+    }
+
+    /// 该载荷解码自（或创建于）的 schema 版本。
+    #[must_use]
+    pub const fn schema_version(self) -> u8 {
+        self.schema_version
+    }
+
+    /// 编码为冻结的 18 字节布局：`[schema][parcel 16][practice 1]`。
+    #[must_use]
+    pub fn to_bytes(self) -> [u8; SET_PARCEL_PRACTICE_PAYLOAD_LEN] {
+        let mut out = [0u8; SET_PARCEL_PRACTICE_PAYLOAD_LEN];
+        out[0] = self.schema_version;
+        out[1..17].copy_from_slice(&self.parcel.raw().to_be_bytes());
+        out[17] = self.practice;
+        out
+    }
+
+    /// 解码冻结的布局，拒绝任何偏差而不做猜测。
+    ///
+    /// # 错误
+    ///
+    /// 长度错误、schema 未知或 16 字节没有编码出合法标识符时返回 [`DomainError`]。
+    /// `practice` 的语义范围不在这里判断；`<= MAX_PARCEL_PRACTICE_CODE` 由模拟侧
+    /// 的 `evaluate_set_parcel_practice` 裁决成 `INVALID_PRACTICE`。
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, DomainError> {
+        if bytes.len() != SET_PARCEL_PRACTICE_PAYLOAD_LEN {
+            return Err(DomainError::InvalidPayload {
+                defect: PayloadDefect::WrongLength {
+                    expected: SET_PARCEL_PRACTICE_PAYLOAD_LEN,
+                    found: bytes.len(),
+                },
+            });
+        }
+        let schema_version = bytes[0];
+        if schema_version != COMMAND_SCHEMA_VERSION {
+            return Err(DomainError::InvalidPayload {
+                defect: PayloadDefect::UnsupportedSchema {
+                    found: schema_version,
+                    expected: COMMAND_SCHEMA_VERSION,
+                },
+            });
+        }
+        let mut raw = [0u8; 16];
+        raw.copy_from_slice(&bytes[1..17]);
+        let parcel = EntityId::from_raw(u128::from_be_bytes(raw))?;
+        let practice = bytes[17];
+        Ok(Self {
+            schema_version,
+            parcel,
+            practice,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -694,7 +899,7 @@ mod tests {
 
     #[test]
     fn every_registered_reason_has_a_kind_tag() {
-        assert_eq!(COMMAND_KINDS.len(), 5);
+        assert_eq!(COMMAND_KINDS.len(), 7);
         for kind in COMMAND_KINDS {
             assert!(!kind.is_empty());
             assert!(kind.is_ascii());
@@ -722,6 +927,58 @@ mod tests {
         let mut unknown = bytes;
         unknown[0] = 2;
         assert!(SetCensorshipPayload::from_bytes(&unknown).is_err());
+    }
+
+    #[test]
+    fn the_set_parcel_practice_payload_round_trips_and_leaves_range_to_the_sim() {
+        let parcel = EntityId::from_parts(EntityKind::Parcel, 5).expect("parcel id");
+        let payload = SetParcelPracticePayload::new(parcel, 1);
+        let bytes = payload.to_bytes();
+        assert_eq!(bytes.len(), SET_PARCEL_PRACTICE_PAYLOAD_LEN);
+        let back = SetParcelPracticePayload::from_bytes(&bytes).expect("decodes");
+        assert_eq!(back.parcel(), parcel);
+        assert_eq!(back.practice(), 1);
+        assert!(SetParcelPracticePayload::from_bytes(&bytes[..17]).is_err());
+        let mut unknown_schema = bytes;
+        unknown_schema[0] = 2;
+        assert!(SetParcelPracticePayload::from_bytes(&unknown_schema).is_err());
+        // 与 `set_censorship` 同一口径：命令层只认布局，未知措施代码由模拟侧
+        // 拒绝成 `INVALID_PRACTICE`，这样越界有一个可读的语义拒绝码。
+        let mut unknown_practice = bytes;
+        unknown_practice[17] = MAX_PARCEL_PRACTICE_CODE + 1;
+        assert_eq!(
+            SetParcelPracticePayload::from_bytes(&unknown_practice)
+                .expect("layout is fine")
+                .practice(),
+            MAX_PARCEL_PRACTICE_CODE + 1
+        );
+    }
+
+    #[test]
+    fn the_improve_parcel_payload_round_trips_and_rejects_above_the_cap() {
+        let parcel = EntityId::from_parts(EntityKind::Parcel, 4).expect("parcel id");
+        let payload = ImproveParcelPayload::new(parcel, 7_500);
+        let bytes = payload.to_bytes();
+        assert_eq!(bytes.len(), IMPROVE_PARCEL_PAYLOAD_LEN);
+        let back = ImproveParcelPayload::from_bytes(&bytes).expect("decodes");
+        assert_eq!(back.parcel(), parcel);
+        assert_eq!(back.improved_bp(), 7_500);
+        assert!(ImproveParcelPayload::from_bytes(&bytes[..18]).is_err());
+        let mut unknown = bytes;
+        unknown[0] = 2;
+        assert!(ImproveParcelPayload::from_bytes(&unknown).is_err());
+        let over = ImproveParcelPayload::new(parcel, MAX_IMPROVED_BP + 1).to_bytes();
+        assert!(matches!(
+            ImproveParcelPayload::from_bytes(&over),
+            Err(DomainError::InvalidPayload {
+                defect: PayloadDefect::ValueOutOfRange {
+                    field: "improved_bp",
+                    found: 10_001
+                }
+            })
+        ));
+        let at_cap = ImproveParcelPayload::new(parcel, MAX_IMPROVED_BP).to_bytes();
+        assert!(ImproveParcelPayload::from_bytes(&at_cap).is_ok());
     }
 
     #[test]

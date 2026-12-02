@@ -169,11 +169,14 @@ just test-replay        # 确定性回放门禁：session 库路径 + worldctl �
 just test-fault-injection   # S1 三个崩溃窗口，真实 Stop-Process -Force；Windows only，不进 verify
 just test-model-e2e     # 真实 llama-server sidecar：schema 约束补全 + 空补全判定；缺二进制/GGUF 时 exit 3，不进 verify
 just bench              # 固定场景，不把结果当功能测试（JOB-0004 交付前不存在，缺命令即视为未实现）
-just verify             # 普通提交必需门禁汇总 = setup-check + check-generated + check-boundaries
-                        #   + check-assets + kernel-vectors + world-golden + lint + test
+just verify-fast        # 编辑循环：setup-check + 生成物/仓库地图/文档状态/边界/资产 + fmt + cargo check
+                        #   不跑全量测试、clippy、前端/Python 套件；不是收口门禁
+just verify             # 普通提交必需门禁汇总 = setup-check + check-generated + check-repo-map
+                        #   + check-doc-status + check-boundaries + check-assets
+                        #   + kernel-vectors + world-golden + lint + test
 ```
 
-**批次收口的完整门禁不是 `verify`**，而是 `just verify` + `just test-replay` + `just test-fault-injection`（Windows）+ `just test-e2e`。`verify` 刻意保持无副作用、可脱离桌面会话运行，所以杀进程与起真实窗口的两条留在外面；`verification.md` 必须逐条贴这四条的输出，缺一条就不能声明完成。
+**批次收口的完整门禁不是 `verify`**，而是 `just verify` + `just test-replay` + `just test-fault-injection`（Windows）+ `just test-e2e`。`verify` 刻意保持无副作用、可脱离桌面会话运行，所以杀进程与起真实窗口的两条留在外面；`verification.md` 必须逐条贴这四条的输出，缺一条就不能声明完成。`just verify-fast` 只用于编辑循环，不能拿来代替上述任何一条。
 
 需要真实模型的批次（JOB-0005 起）在这四条之外再加 `just test-model-e2e`。它**不把「没有模型」当成通过**：二进制或 GGUF 缺失时打印 `MODEL E2E: SKIPPED … exit=3` 并返回 3，与「跑了但断言失败」的 1、「缺产物」的 2 明确区分。这一条与 `cargo test --all-targets` 的分工是：单测里那些需要真端点的用例是 `#[ignore]`（普通跑不计入），显式跑又缺变量时 `process::exit(3)`——两者都不允许把「什么都没验证」显示成绿色。
 

@@ -1,0 +1,12 @@
+生态生产者链敏感度（R84；OAT ±1000 bp；E15 仍 D1）：
+  基准：food_capacity=500 g，output=10000 bp，maturity=10000 bp，growth=2000 bp，standing_crop=500 g
+  基准读数：capacity=1000 g，growth=100 g/日
+  parameter              base        low       high    low_cap   high_cap   E_capacity   low_grow  high_grow    E_growth
+  food_capacity           500        450        550        900       1100        10000         80        120       20000
+  output                10000       9000      10000        900       1000        10000         80        100       20000
+  maturity              10000       9000      10000        920       1000         8000         84        100       16000
+  growth                 2000       1800       2200       1000       1000            -         90        110       10000
+  standing_crop           500        450        550       1000       1000            -        110         90      -10000
+
+  参数顺序固定：food_capacity、output、maturity、growth、standing_crop
+  弹性是局部 OAT 系数，不是误差、置信区间或完整生态链。

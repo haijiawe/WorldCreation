@@ -1,0 +1,12 @@
+Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\tests\demography_calibration.rs:183:
+ #[test]
+ fn the_default_system_uses_the_real_age_table_and_tests_can_pin_a_flat_rate() {
+     let default = AgingSystem::new();
+[31m-    assert!(
+[0m[31m-        !default.uses_fate_lifespan(),
+[0m[31m-        "R73 起默认不再是命理寿元"
+[0m[31m-    );
+[0m[32m+    assert!(!default.uses_fate_lifespan(), "R73 起默认不再是命理寿元");
+[0m     assert!(
+         default.uses_age_specific_mortality(),
+         "R73 起年龄别表是默认自然死亡路径"

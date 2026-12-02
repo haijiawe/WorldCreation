@@ -11,7 +11,6 @@ description = "An MCP (Model Context Protocol) stdio client and process launcher
 #   `#![forbid(unsafe_code)]`, so it cannot create a job object itself, and a stdio MCP server
 #   must not be able to outlive the process that launched it.
 # - `serde_json` frames the JSON-RPC messages and nothing else.
-# - `thiserror` gives the two closed error vocabularies a Display impl without hand-written code.
 #
 # Deliberately absent: tokio (this is a blocking, thread-per-connection stdio client by design),
 # reqwest / any HTTP client (only stdio transport is implemented), rusqlite, tauri, and every
@@ -19,7 +18,6 @@ description = "An MCP (Model Context Protocol) stdio client and process launcher
 [dependencies]
 process-guard = { path = "../process-guard" }
 serde_json = { workspace = true }
-thiserror = { workspace = true }
 
 # A test fixture, not a product binary: a minimal MCP server that speaks the same JSON-RPC line
 # protocol over stdio, used by `tests/*.rs` to exercise the client without a real MCP server,

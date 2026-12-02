@@ -1,0 +1,3 @@
+warning: in the working copy of 'docs/15-144-grid-audit.csv', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'docs/16-remaining-work-queue.md', CRLF will be replaced by LF the next time Git touches it
+EXIT_CODE=0

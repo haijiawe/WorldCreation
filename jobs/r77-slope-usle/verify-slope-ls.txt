@@ -1,0 +1,15 @@
+PASS continental_dry 6 slope_bp=73 ls_bp=2163 expected=2163 delta=0
+PASS ice_cap 2 slope_bp=313 ls_bp=5775 expected=5775 delta=0
+PASS mediterranean 5 slope_bp=13 ls_bp=1510 expected=1510 delta=0
+PASS tropical_monsoon 3 slope_bp=2 ls_bp=1401 expected=1401 delta=0
+PASS tropical_rainforest 1 slope_bp=17 ls_bp=1550 expected=1551 delta=1
+PASS tropical_savanna 4 slope_bp=25 ls_bp=1632 expected=1633 delta=1
+PASS tundra 7 slope_bp=61 ls_bp=2024 expected=2025 delta=1
+PASS continental_dry 6 erosion=246 farming_soil_bp=4975 expected=4975
+PASS ice_cap 2 erosion=28 farming_soil_bp=0 expected=0
+PASS mediterranean 5 erosion=1418 farming_soil_bp=8745 expected=8745
+PASS tropical_monsoon 3 erosion=6721 farming_soil_bp=7790 expected=7790
+PASS tropical_rainforest 1 erosion=7418 farming_soil_bp=6387 expected=6387
+PASS tropical_savanna 4 erosion=1294 farming_soil_bp=5845 expected=5845
+PASS tundra 7 erosion=45 farming_soil_bp=2997 expected=2997
+RESULT PASS rows=7 reference_profiles=15 max_ls_bp=30000

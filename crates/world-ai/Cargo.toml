@@ -9,7 +9,6 @@ description = "Synchronous proposal shaping for AI-driven beings: context view, 
 [dependencies]
 world-domain = { path = "../world-domain" }
 world-rng = { path = "../world-rng" }
-world-math = { path = "../world-math" }
 model-client = { path = "../model-client" }
 serde = { workspace = true }
 serde_json = { workspace = true }

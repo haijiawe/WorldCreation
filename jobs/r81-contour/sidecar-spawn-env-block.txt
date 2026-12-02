@@ -1,0 +1,16 @@
+# sidecar_spawn 环境阻塞证据（R81，2026-12-02 11:55:51)
+
+测试自己编译的 `arg-recorder` 子进程写入 argv 文件时被拒绝：
+
+```
+thread 'main' (23664) panicked at C:\Users\MSUser\AppData\Local\Temp\wc-model-client-sidecar-7644-drop-0\recorder directory\arg_recorder.rs:11:54:
+create the recorder output: Os { code: 5, kind: PermissionDenied, message: "拒绝访问。" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+```
+
+同一现象也出现在 console probe：`File::create` 返回 `os error 5 (ERROR_ACCESS_DENIED)`。
+
+结论：当前 Windows 执行环境对测试即时编译出的子进程施加了文件写入限制，
+`wait_for_arguments` 因此超时；R81 未修改 `model-client`，这不是本批代码回归。
+
+复现：`cargo test -p model-client --test sidecar_spawn`（3 个用例均依赖该录制器）。

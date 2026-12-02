@@ -4,8 +4,9 @@
 //! 人口结果（78,000 出生 / 71,800 死亡 / 9,048,900 常住人口）与 World Bank
 //! WDI / FRED 的瑞士粗出生率 8.7‰、出生时预期寿命 84 岁。
 //!
-//! R18 起默认自然死亡改为命理寿元，年龄别表**不再是默认路径**；本文件保留它
-//! 作为参照数据回归与固定率诊断的证据，避免把“参照表还在”误读成“默认还在用”。
+//! R73 起默认自然死亡回到年龄别表，命理寿元只在显式 `with_fate_lifespan` 下使用；
+//! 本文件保留它作为参照数据回归与固定率诊断的证据，避免把“参照表还在”误读成
+//! “默认还在用”或反过来把“命理代码还在”误读成“默认仍是命理”。
 //! R25 起生育有了年龄形状：`FERTILITY_RATE_PER_MILLION_PER_YEAR` 与同一份 JSON
 //! 的 `age_specific_fertility_rates` 对齐，但总出生率仍由 9‰/年锚定，且没有
 //! 婴儿/孕产妇死亡、家庭户与迁移。这个测试只证明“代码里的整数与参照数据的
@@ -18,7 +19,7 @@ use serde_json::Value;
 use world_sim::aging::{
     AGE_DEATH_RATE_PER_MILLION_PER_YEAR, DAYS_PER_YEAR, FERTILITY_RATE_PER_MILLION_PER_YEAR,
     MAX_LIFESPAN_YEARS, age_band_index, annual_death_rate_per_million,
-    annual_fertility_rate_per_million, daily_death_chance_per_million,
+    annual_fertility_rate_per_million, daily_death_chance_per_billion,
 };
 use world_sim::systems::aging_system::{
     AgingSystem, DEATHS_PER_MILLE_PER_YEAR, mortality_chance_per_million,
@@ -46,8 +47,10 @@ fn rounded(value: f64) -> u32 {
 /// 从代码里的 22 段全因年率算 period life expectancy（出生时预期寿命）。
 ///
 /// 这是 R17 的口径：寿数曾只剩 98 岁硬上限，人均寿命由年龄别表本身决定。
-/// R18 把默认路径换成命理寿元后，本函数仍用来守住那张参照表没有被改坏，
-/// 但**不再代表默认世界的人均寿命**。0 段宽 1 年、1–4 段宽 4 年、其余每段宽 5 年。
+/// R18 曾把默认路径换成命理寿元，R73 又切回年龄别表；本函数继续守住那张参照表
+/// 没有被改坏，并且现在**重新代表默认自然死亡的年率形状**（不是默认世界的实际
+/// 人均寿命，后者还受出生、战争、疾病与年龄结构影响）。0 段宽 1 年、1–4 段宽 4 年、
+/// 其余每段宽 5 年。
 fn period_life_expectancy() -> f64 {
     let mut survival = 1.0_f64;
     let mut years = 0.0_f64;
@@ -133,7 +136,12 @@ fn the_age_specific_table_is_the_unisex_rounding_of_the_reference() {
     let young = annual_death_rate_per_million(5);
     let old = annual_death_rate_per_million(85);
     assert!(old > young, "85 岁的年率必须高于 5 岁");
-    assert!(daily_death_chance_per_million(85, DAYS_PER_YEAR) > 0);
+    assert!(daily_death_chance_per_billion(85, DAYS_PER_YEAR) > 0);
+    assert_eq!(
+        daily_death_chance_per_billion(5, DAYS_PER_YEAR),
+        137,
+        "5–9 岁 50/百万/年折日必须保留 137/十亿，不能被整数截断成 0"
+    );
 }
 
 #[test]
@@ -173,18 +181,21 @@ fn the_fertility_shape_is_the_rounded_swiss_2024_reference() {
 }
 
 #[test]
-fn the_default_system_uses_fate_lifespan_but_tests_can_pin_a_flat_rate() {
+fn the_default_system_uses_the_real_age_table_and_tests_can_pin_a_flat_rate() {
     let default = AgingSystem::new();
-    assert!(default.uses_fate_lifespan());
+    assert!(!default.uses_fate_lifespan(), "R73 起默认不再是命理寿元");
     assert!(
-        !default.uses_age_specific_mortality(),
-        "R18 起年龄别表不在默认自然死亡路径"
+        default.uses_age_specific_mortality(),
+        "R73 起年龄别表是默认自然死亡路径"
     );
     assert_eq!(
         default.mortality_rate_per_mille_per_year(),
         DEATHS_PER_MILLE_PER_YEAR,
-        "命理模式仍报告参照粗死亡率，便于台账对照"
+        "年龄别模式仍报告参照粗死亡率，便于台账对照"
     );
+    let fate = AgingSystem::with_fate_lifespan();
+    assert!(fate.uses_fate_lifespan());
+    assert!(!fate.uses_age_specific_mortality());
     assert!(!AgingSystem::with_mortality_rate_per_mille(0).uses_fate_lifespan());
     assert!(
         !AgingSystem::with_mortality_rate_per_mille(0).uses_age_specific_mortality(),

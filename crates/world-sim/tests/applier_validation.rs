@@ -537,3 +537,62 @@ fn immunity_is_written_cleared_and_rejected_for_unknown_beings() {
         }
     ));
 }
+
+#[test]
+fn soil_depth_is_bounded_and_resets_to_the_initial_blank() {
+    let state = common::sample_state(13);
+    let before = state_hash(&state);
+    let mut target = state.clone();
+    let region = common::region_north();
+
+    let mut thin = ChangeSet::new();
+    thin.push(Mutation::SetSoilDepth {
+        region,
+        topsoil_mm_x100: 12_900,
+    });
+    let report = apply(&mut target, &thin, &context(&state)).expect("薄土落地");
+    assert_eq!(report.applied, 1);
+    assert_eq!(target.soil.depth_of(region), 12_900);
+    assert_ne!(state_hash(&target), before);
+
+    for bad in [-1, world_hydro::soil::MAX_TOPSOIL_MM_X100 + 1] {
+        let mut changes = ChangeSet::new();
+        changes.push(Mutation::SetSoilDepth {
+            region,
+            topsoil_mm_x100: bad,
+        });
+        let error = apply(&mut target, &changes, &context(&state)).expect_err("越界");
+        assert!(matches!(
+            error,
+            ApplyError::ValueOutOfRange {
+                aggregate: "region",
+                field: "topsoil_mm_x100",
+                value,
+                ..
+            } if value == i64::from(bad)
+        ));
+    }
+
+    let mut missing = ChangeSet::new();
+    missing.push(Mutation::SetSoilDepth {
+        region: EntityId::from_parts(EntityKind::Region, 999).expect("valid id"),
+        topsoil_mm_x100: 20_000,
+    });
+    let error = apply(&mut target, &missing, &context(&state)).expect_err("未知区域");
+    assert!(matches!(
+        error,
+        ApplyError::UnknownEntity {
+            aggregate: "region",
+            ..
+        }
+    ));
+
+    let mut reset = ChangeSet::new();
+    reset.push(Mutation::SetSoilDepth {
+        region,
+        topsoil_mm_x100: world_hydro::soil::INITIAL_TOPSOIL_MM_X100,
+    });
+    apply(&mut target, &reset, &context(&state)).expect("回到初始厚度");
+    assert!(!target.soil.is_registered(region), "初始厚度不占键");
+    assert_eq!(state_hash(&target), before, "回到初始等于没改过");
+}

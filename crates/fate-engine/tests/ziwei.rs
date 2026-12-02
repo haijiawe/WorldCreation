@@ -242,9 +242,9 @@ fn forward_and_backward_palaces_are_mirrored() {
             let backward = ziwei_from_lunar(0, lunar_month, lunar_day, 3, false);
             assert_eq!(forward.palaces.len(), 12);
             assert_eq!(backward.palaces.len(), 12);
-            for index in 0..12usize {
+            for (index, palace) in forward.palaces.iter().enumerate() {
                 let mirror = (12 - index) % 12;
-                let mut left = forward.palaces[index].stars.clone();
+                let mut left = palace.stars.clone();
                 let mut right = backward.palaces[mirror].stars.clone();
                 left.sort_unstable();
                 right.sort_unstable();

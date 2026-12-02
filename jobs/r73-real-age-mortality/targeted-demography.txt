@@ -1,0 +1,18 @@
+   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.58s
+     Running tests\demography_calibration.rs (target\debug\deps\demography_calibration-254625feede185c0.exe)
+
+running 10 tests
+test fate_blocks_the_crude_death_roll_and_doubles_the_turning_birth_chance ... ok
+test the_age_specific_table_is_the_unisex_rounding_of_the_reference ... ok
+test the_chance_functions_are_bounded_at_every_edge ... ok
+test the_default_system_uses_the_real_age_table_and_tests_can_pin_a_flat_rate ... ok
+test the_default_systems_carry_the_reference_rates ... ok
+test the_fertility_shape_is_the_rounded_swiss_2024_reference ... ok
+test the_flat_reference_rate_is_a_quarter_of_a_person_for_twenty_eight_people ... ok
+test the_integer_rates_are_the_rounded_swiss_2024_reference ... ok
+test the_reference_rates_are_internally_consistent ... ok
+test twenty_eight_people_have_a_quarter_of_a_birth_a_year ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

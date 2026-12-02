@@ -1075,7 +1075,7 @@ impl ArchiveFile {
             return Ok(None);
         }
         let mut entries = Vec::with_capacity(expected);
-        for chunk in bytes[INDEX_HEADER_LEN..].chunks_exact(20) {
+        for chunk in bytes[INDEX_HEADER_LEN..].as_chunks::<20>().0 {
             entries.push(IndexEntry::decode(chunk));
         }
         // 偏移必须落在文件内且严格递增，否则索引不是本构建

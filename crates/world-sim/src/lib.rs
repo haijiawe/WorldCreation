@@ -71,6 +71,7 @@ pub mod military;
 pub mod nature;
 pub mod opinion;
 pub mod politics;
+pub mod practice;
 pub mod projection;
 pub mod proposal;
 pub mod registry;
@@ -85,7 +86,9 @@ pub mod stage;
 pub mod state;
 pub mod system;
 pub mod systems;
+pub mod terrain;
 pub mod tick;
+pub mod topsoil;
 pub mod underworld;
 pub mod water;
 
@@ -98,9 +101,9 @@ pub use cognition::{
 };
 pub use command::{
     AMOUNT_OVERFLOW, CommandOutcome, DUPLICATE_COMMAND, EVENT_COMMAND_ACCEPTED,
-    EVENT_COMMAND_REJECTED, FUTURE_COMMAND, MALFORMED_COMMAND, STALE_COMMAND,
-    SYSTEM_PLAYER_COMMAND, TREASURY_INSUFFICIENT, UNKNOWN_BEING, UNKNOWN_COMMAND_KIND,
-    UNKNOWN_INTENT, UNKNOWN_MARKET,
+    EVENT_COMMAND_REJECTED, EVENT_PARCEL_PRACTICE_CHANGED, FUTURE_COMMAND, INVALID_PRACTICE,
+    MALFORMED_COMMAND, STALE_COMMAND, SYSTEM_PLAYER_COMMAND, TREASURY_INSUFFICIENT, UNKNOWN_BEING,
+    UNKNOWN_COMMAND_KIND, UNKNOWN_INTENT, UNKNOWN_MARKET, UNKNOWN_PARCEL,
 };
 pub use economy::{DEFAULT_TAX_BP, GoodSpec, MAX_PRICE_STEP_BP, harvest_grams, next_price, tax_on};
 pub use error::{ApplyError, RegistryError, SimError, SystemError};
@@ -111,6 +114,13 @@ pub use fate_lifespan::{
     birth_input, current_civil_year, day_element, fate_lifespan_days, fate_profile,
     favorable_element, resource_element, unfavorable_element,
 };
+// R84：生态生产者链的 OAT 预设。与 R82/R83 同一个 `world-hydro::sensitivity` 引擎，
+// 只是模型换成 `nature::ecology` 的承载与增长纯函数。
+pub use nature::ecology_sensitivity::{
+    ECOLOGY_MAX_CAPACITY_G, ECOLOGY_PARAMETERS, EcologySensitivityInput, EcologySensitivityReport,
+    EcologySensitivityRow, ecology_sensitivity,
+};
+pub use practice::{ParcelPractice, PracticeBook};
 pub use projection::{
     BeingRow, EventRow, ProjectionCursor, ProjectionPage, ProjectionRow, ProjectionView,
     WorldOverviewRow, state_hash, try_state_hash,
@@ -143,8 +153,8 @@ pub use systems::{
     cognition_system, consumption_system, contact_system, culture_system, customs_system,
     default_registry, faction_system, information_system, law_system, life_cycle_system,
     market_system, movement_system, narrative_system, needs_system, population_system,
-    production_system, religion_system, resource_system, sports_system, technology_system,
-    trade_system, underworld_system,
+    production_system, religion_system, resource_system, soil_system, sports_system,
+    technology_system, trade_system, underworld_system,
 };
 pub use tick::{TickOutcome, advance_once};
 pub use world_hydro::soil;

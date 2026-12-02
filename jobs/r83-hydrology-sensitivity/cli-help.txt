@@ -1,0 +1,26 @@
+hydroctl — 10 km² 水文核心的独立入口
+
+用法：
+  hydroctl                         打印设计暴雨与 15 档土壤表
+  hydroctl sensitivity [选项]      土壤侵蚀链 OAT 敏感度
+  hydroctl hydrology-sensitivity [选项]  水文链 OAT 敏感度
+  hydroctl help                    本帮助
+
+sensitivity 选项：
+  --climate CODE          气候码 0…14；省略时汇总 15 档
+  --slope-bp BP           坡度，默认 300（3.00%）
+  --cover-bp BP           覆盖度，默认 8000（耕地）
+  --practice generic|contour  措施，默认 generic
+  --improved-bp BP        改良强度，默认 0，仅 contour 有意义
+  --topsoil-mm-x100 N     表土厚度，默认 30000（300.00 mm）
+  --delta-bp BP           扰动幅度，默认 1000（±10%）
+  --format table|csv      输出格式，默认 table
+
+hydrology-sensitivity 选项：
+  --rain-um N             日降雨，默认 80000（80 mm）
+  --coefficient-ppm N     产流系数，默认 735000（0.735）
+  --capacity-um N         土壤容量，默认 150000（150 mm）
+  --initial-um N          前期含水量，默认 60000（60 mm）
+  --et-um N               蒸散目标，默认 5000（5 mm）
+  --delta-bp BP           扰动幅度，默认 1000（±10%）
+  --format table|csv      输出格式，默认 table

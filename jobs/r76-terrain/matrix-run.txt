@@ -1,0 +1,17 @@
+[3/16] small seed=2 alive=28 deaths=0 hash=28295e0f 29.9s
+[1/16] small seed=1 alive=28 deaths=0 hash=0e07be51 35.1s
+[5/16] small seed=3 alive=28 deaths=0 hash=dff94694 36.3s
+[7/16] small seed=4 alive=27 deaths=1 hash=d8c79e7a 31.7s
+[4/16] thousand seed=2 alive=1007 deaths=1 hash=96d2c125 117.5s
+[2/16] thousand seed=1 alive=1002 deaths=6 hash=d5b841a5 120s
+[6/16] thousand seed=3 alive=1008 deaths=3 hash=b9db338c 121s
+[9/16] small seed=5 alive=28 deaths=0 hash=ced01710 63s
+[11/16] small seed=6 alive=29 deaths=0 hash=f446a31c 46.2s
+[8/16] thousand seed=4 alive=1000 deaths=4 hash=9fda3233 118s
+[13/16] small seed=7 alive=28 deaths=0 hash=e6870ba7 45.8s
+[10/16] thousand seed=5 alive=1002 deaths=7 hash=a5fce06f 165.6s
+[15/16] small seed=8 alive=28 deaths=0 hash=7b190da3 62.8s
+[12/16] thousand seed=6 alive=1006 deaths=3 hash=83cb23a9 131.2s
+[14/16] thousand seed=7 alive=1002 deaths=5 hash=9c842e60 142.3s
+[16/16] thousand seed=8 alive=1002 deaths=1 hash=98262b5d 116.8s
+DONE 16 worlds

@@ -25,16 +25,18 @@
 //! 因为“这条命令是否已经裁决过”是会话状态，不是世界状态。
 
 use world_domain::{
-    COMMAND_KIND_ORDER_BEING, COMMAND_KIND_SET_CENSORSHIP, COMMAND_KIND_SET_CIVIL_LAW,
-    COMMAND_KIND_SET_MARKET_TAX, COMMAND_KIND_TREASURY_GRANT, CausedBy, CivilLawField,
-    CivilLawPayload, CommandEnvelope, CommandId, EventActor, KindId, Money, OrderBeingPayload,
-    Payload, SetCensorshipPayload, SetMarketTaxPayload, Stage, SystemId, Tick,
-    TreasuryGrantPayload,
+    BasisPoints, COMMAND_KIND_IMPROVE_PARCEL, COMMAND_KIND_ORDER_BEING,
+    COMMAND_KIND_SET_CENSORSHIP, COMMAND_KIND_SET_CIVIL_LAW, COMMAND_KIND_SET_MARKET_TAX,
+    COMMAND_KIND_SET_PARCEL_PRACTICE, COMMAND_KIND_TREASURY_GRANT, CausedBy, CivilLawField,
+    CivilLawPayload, CommandEnvelope, CommandId, EventActor, ImproveParcelPayload, KindId, Money,
+    OrderBeingPayload, Payload, SetCensorshipPayload, SetMarketTaxPayload,
+    SetParcelPracticePayload, Stage, SystemId, Tick, TreasuryGrantPayload,
 };
 
 use crate::applier::{self, ApplyContext};
 use crate::change::{ChangeSet, EventDraft, Mutation};
 use crate::error::ApplyError;
+use crate::practice::ParcelPractice;
 use crate::state::WorldState;
 
 /// 玩家命令通道的标识符。
@@ -59,6 +61,18 @@ pub const EVENT_CENSORSHIP_CHANGED: &str = "information.censorship_changed";
 
 /// 审查级别的值越界（R52）。
 pub const CENSORSHIP_OUT_OF_RANGE: &str = "CENSORSHIP_OUT_OF_RANGE";
+
+/// 命令被接受时，地块改良度改动的事件类型（R79）。
+pub const EVENT_PARCEL_IMPROVED: &str = "parcel.improved";
+
+/// 命令被接受时，地块水土保持措施改动的事件类型（R81）。
+pub const EVENT_PARCEL_PRACTICE_CHANGED: &str = "parcel.practice_changed";
+
+/// 目标地块不存在（R79）。
+pub const UNKNOWN_PARCEL: &str = "UNKNOWN_PARCEL";
+
+/// 地块措施代码未登记（R81）。
+pub const INVALID_PRACTICE: &str = "INVALID_PRACTICE";
 
 /// 世界里没有区域可以挂法律事实（R47）。
 pub const UNKNOWN_REGION: &str = "UNKNOWN_REGION";
@@ -153,6 +167,7 @@ impl CommandOutcome {
             CIVIL_LAW_OUT_OF_RANGE => CIVIL_LAW_OUT_OF_RANGE,
             CENSORSHIP_OUT_OF_RANGE => CENSORSHIP_OUT_OF_RANGE,
             UNKNOWN_REGION => UNKNOWN_REGION,
+            UNKNOWN_PARCEL => UNKNOWN_PARCEL,
             _ => "REJECTED",
         }
     }
@@ -226,6 +241,8 @@ pub fn evaluate(state: &WorldState, envelope: &CommandEnvelope) -> Result<Decisi
         COMMAND_KIND_ORDER_BEING => evaluate_order_being(state, envelope),
         COMMAND_KIND_SET_CIVIL_LAW => evaluate_set_civil_law(state, envelope),
         COMMAND_KIND_SET_CENSORSHIP => evaluate_set_censorship(state, envelope),
+        COMMAND_KIND_IMPROVE_PARCEL => evaluate_improve_parcel(state, envelope),
+        COMMAND_KIND_SET_PARCEL_PRACTICE => evaluate_set_parcel_practice(state, envelope),
         other => Ok(refuse(
             envelope,
             UNKNOWN_COMMAND_KIND,
@@ -407,6 +424,125 @@ fn evaluate_set_censorship(
     payload.extend_from_slice(&level.to_le_bytes());
     changes.push(Mutation::AppendEvent {
         draft: EventDraft::new(kind_id(EVENT_CENSORSHIP_CHANGED)?, EventActor::User, region)
+            .with_payload(Payload::new(payload))
+            .with_caused_by(CausedBy::Command(envelope.command_id().clone())),
+    });
+    Ok(Decision {
+        outcome: accepted(envelope, state.meta.tick),
+        changes,
+    })
+}
+
+/// 改一块地的水土保持措施（R81）：解码 → 校验地块与代码 → 写变更与两条事实。
+///
+/// 事件载荷是旧/新两个 `u8`（3 字节含 schema），回放时不用再读状态就能解释
+/// “这块地从什么措施改到什么措施”。措施与改良度是两项独立事实，本命令不动
+/// `improved_bp`。
+fn evaluate_set_parcel_practice(
+    state: &WorldState,
+    envelope: &CommandEnvelope,
+) -> Result<Decision, ApplyError> {
+    let Ok(payload) = SetParcelPracticePayload::from_bytes(envelope.payload().as_bytes()) else {
+        return Ok(refuse(
+            envelope,
+            MALFORMED_COMMAND,
+            format!(
+                "payload of {} bytes is not a set_parcel_practice payload",
+                envelope.payload().len()
+            ),
+        ));
+    };
+    let parcel = payload.parcel();
+    if !state.material.parcels.contains_key(&parcel) {
+        return Ok(refuse_about(
+            state,
+            envelope,
+            parcel,
+            UNKNOWN_PARCEL,
+            format!("parcel {parcel} does not exist"),
+        ));
+    }
+    let new = ParcelPractice::new(payload.practice());
+    if !new.is_known() {
+        return Ok(refuse_about(
+            state,
+            envelope,
+            parcel,
+            INVALID_PRACTICE,
+            format!("practice code {} is not registered", payload.practice()),
+        ));
+    }
+    let old = state.parcel_practices.practice_of(parcel);
+
+    let mut changes = ChangeSet::new();
+    changes.push(Mutation::SetParcelPractice {
+        id: parcel,
+        practice: new,
+    });
+    changes.push(Mutation::AppendEvent {
+        draft: audit_draft(envelope, EVENT_COMMAND_ACCEPTED, parcel, None)?,
+    });
+    let payload = vec![1, old.code(), new.code()];
+    changes.push(Mutation::AppendEvent {
+        draft: EventDraft::new(
+            kind_id(EVENT_PARCEL_PRACTICE_CHANGED)?,
+            EventActor::User,
+            parcel,
+        )
+        .with_payload(Payload::new(payload))
+        .with_caused_by(CausedBy::Command(envelope.command_id().clone())),
+    });
+    Ok(Decision {
+        outcome: accepted(envelope, state.meta.tick),
+        changes,
+    })
+}
+
+/// 改一块地的水土保持改良度（R79）：解码 → 校验地块 → 写变更与两条事实。
+///
+/// 事件载荷是旧/新两个 `u16`（大端，5 字节含 schema），回放时不用再读状态
+/// 就能解释“这块地从多少改到多少”。
+fn evaluate_improve_parcel(
+    state: &WorldState,
+    envelope: &CommandEnvelope,
+) -> Result<Decision, ApplyError> {
+    let Ok(payload) = ImproveParcelPayload::from_bytes(envelope.payload().as_bytes()) else {
+        return Ok(refuse(
+            envelope,
+            MALFORMED_COMMAND,
+            format!(
+                "payload of {} bytes is not an improve_parcel payload",
+                envelope.payload().len()
+            ),
+        ));
+    };
+    let parcel = payload.parcel();
+    let Some(current) = state.material.parcels.get(&parcel) else {
+        return Ok(refuse_about(
+            state,
+            envelope,
+            parcel,
+            UNKNOWN_PARCEL,
+            format!("parcel {parcel} does not exist"),
+        ));
+    };
+    let old = current.improved_bp;
+    let new = BasisPoints::new(i32::from(payload.improved_bp()));
+
+    let mut changes = ChangeSet::new();
+    changes.push(Mutation::ImproveParcel {
+        id: parcel,
+        improved_bp: new,
+    });
+    changes.push(Mutation::AppendEvent {
+        draft: audit_draft(envelope, EVENT_COMMAND_ACCEPTED, parcel, None)?,
+    });
+    let mut payload = Vec::with_capacity(5);
+    payload.push(1);
+    payload.extend_from_slice(&u16::try_from(old.get()).unwrap_or(u16::MAX).to_be_bytes());
+    payload.extend_from_slice(&u16::try_from(new.get()).unwrap_or(u16::MAX).to_be_bytes());
+    changes.push(Mutation::AppendEvent {
+        draft: EventDraft::new(kind_id(EVENT_PARCEL_IMPROVED)?, EventActor::User, parcel)
             .with_payload(Payload::new(payload))
             .with_caused_by(CausedBy::Command(envelope.command_id().clone())),
     });
@@ -716,6 +852,10 @@ mod tests {
         id(EntityKind::Being, 1)
     }
 
+    fn parcel_id() -> world_domain::EntityId {
+        id(EntityKind::Parcel, 1)
+    }
+
     fn world_id() -> WorldId {
         WorldId::from_bytes([0x44; 16])
     }
@@ -759,6 +899,19 @@ mod tests {
                 hunger: BasisPoints::new(1_000),
                 energy: BasisPoints::new(5_000),
                 alive: true,
+            },
+        );
+        state.material.parcels.insert(
+            parcel_id(),
+            crate::material::Parcel {
+                id: parcel_id(),
+                location: location_id(),
+                kind: crate::material::ParcelKind::ARABLE,
+                area_bp: BasisPoints::new(1_000),
+                holder: None,
+                rent_bp: BasisPoints::new(0),
+                improved_bp: BasisPoints::new(0),
+                arrears_days: 0,
             },
         );
         state
@@ -1076,5 +1229,110 @@ mod tests {
             crate::rules::CivilLaw::default().adult_from_years,
             "被拒绝的法律不得留下任何改动"
         );
+    }
+
+    #[test]
+    fn an_improve_parcel_command_writes_the_improvement_and_an_audit_fact() {
+        let state = state();
+        let envelope = envelope(
+            &state,
+            COMMAND_KIND_IMPROVE_PARCEL,
+            ImproveParcelPayload::new(parcel_id(), 10_000)
+                .to_bytes()
+                .to_vec(),
+        );
+        let decision = evaluate(&state, &envelope).expect("evaluates");
+        assert!(decision.outcome.is_accepted());
+        assert_eq!(decision.changes.len(), 3);
+        assert!(matches!(
+            &decision.changes.as_slice()[0],
+            Mutation::ImproveParcel { id, improved_bp }
+                if *id == parcel_id() && improved_bp.get() == 10_000
+        ));
+        assert!(matches!(
+            &decision.changes.as_slice()[1],
+            Mutation::AppendEvent { draft } if draft.kind.as_str() == EVENT_COMMAND_ACCEPTED
+        ));
+        assert!(matches!(
+            &decision.changes.as_slice()[2],
+            Mutation::AppendEvent { draft }
+                if draft.kind.as_str() == EVENT_PARCEL_IMPROVED
+                    && draft.payload.as_bytes() == [1, 0, 0, 39, 16]
+        ));
+    }
+
+    #[test]
+    fn an_improve_parcel_command_for_an_unknown_parcel_is_refused() {
+        let state = state();
+        let envelope = envelope(
+            &state,
+            COMMAND_KIND_IMPROVE_PARCEL,
+            ImproveParcelPayload::new(id(EntityKind::Parcel, 99), 5_000)
+                .to_bytes()
+                .to_vec(),
+        );
+        let decision = evaluate(&state, &envelope).expect("evaluates");
+        assert_eq!(decision.outcome.code(), UNKNOWN_PARCEL);
+        assert!(decision.changes.is_empty());
+    }
+
+    #[test]
+    fn a_set_parcel_practice_command_writes_the_practice_and_an_audit_fact() {
+        let state = state();
+        let envelope = envelope(
+            &state,
+            COMMAND_KIND_SET_PARCEL_PRACTICE,
+            SetParcelPracticePayload::new(parcel_id(), ParcelPractice::CONTOUR.code())
+                .to_bytes()
+                .to_vec(),
+        );
+        let decision = evaluate(&state, &envelope).expect("evaluates");
+        assert!(decision.outcome.is_accepted());
+        assert_eq!(decision.changes.len(), 3);
+        assert!(matches!(
+            &decision.changes.as_slice()[0],
+            Mutation::SetParcelPractice { id, practice }
+                if *id == parcel_id() && *practice == ParcelPractice::CONTOUR
+        ));
+        assert!(matches!(
+            &decision.changes.as_slice()[1],
+            Mutation::AppendEvent { draft } if draft.kind.as_str() == EVENT_COMMAND_ACCEPTED
+        ));
+        assert!(matches!(
+            &decision.changes.as_slice()[2],
+            Mutation::AppendEvent { draft }
+                if draft.kind.as_str() == EVENT_PARCEL_PRACTICE_CHANGED
+                    && draft.payload.as_bytes() == [1, 0, 1]
+        ));
+    }
+
+    #[test]
+    fn a_set_parcel_practice_for_an_unknown_parcel_or_code_is_refused() {
+        let state = state();
+        let unknown = envelope(
+            &state,
+            COMMAND_KIND_SET_PARCEL_PRACTICE,
+            SetParcelPracticePayload::new(id(EntityKind::Parcel, 99), 1)
+                .to_bytes()
+                .to_vec(),
+        );
+        let decision = evaluate(&state, &unknown).expect("evaluates");
+        assert_eq!(decision.outcome.code(), UNKNOWN_PARCEL);
+        assert!(decision.changes.is_empty());
+
+        let bad_code = envelope(
+            &state,
+            COMMAND_KIND_SET_PARCEL_PRACTICE,
+            SetParcelPracticePayload::new(parcel_id(), 2)
+                .to_bytes()
+                .to_vec(),
+        );
+        let decision = evaluate(&state, &bad_code).expect("evaluates");
+        assert_eq!(decision.outcome.code(), INVALID_PRACTICE);
+        assert_eq!(decision.changes.len(), 1);
+        assert!(matches!(
+            &decision.changes.as_slice()[0],
+            Mutation::AppendEvent { draft } if draft.kind.as_str() == EVENT_COMMAND_REJECTED
+        ));
     }
 }

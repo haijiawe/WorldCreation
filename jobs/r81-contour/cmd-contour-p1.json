@@ -1,0 +1,2 @@
+{"accepted":true,"code":"ACCEPTED","command_id":"r81-contour-p1","command_kind":"set_parcel_practice","commands_applied":"1","commands_rejected":"0","detail":"","kind":"command","revision":"1","tick":"1"}
+{"command_id":"r81-contour-p1","from_tick":"1","generation":"3","kind":"command_summary","revision":"2","state_hash":"67d3449d8938e664c1f06bb99a6a562601102869389154a02a5985f61c8cbb7e","ticks_applied":1,"to_tick":"2"}

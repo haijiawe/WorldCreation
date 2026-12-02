@@ -1,0 +1,32 @@
+   Compiling world-domain v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-domain)
+   Compiling world-hydro v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-hydro)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.27s
+     Running unittests src\lib.rs (target\debug\deps\world_hydro-76d5985f8a3d8ee3.exe)
+
+running 24 tests
+test basin::tests::系数越界与初始含水量超容都被拒绝 ... ok
+test basin::tests::负降雨与负蒸散被拒绝 ... ok
+test basin::tests::超过土壤容量的部分全部变成深层下渗 ... ok
+test basin::tests::零降雨不产流也不蒸散出水 ... ok
+test calibration::encoding_tests::参数包编码不靠分隔符分词 ... ok
+test calibration::encoding_tests::参数包编码对每一项改动都敏感 ... ok
+test calibration::encoding_tests::生产参数包的编码可复算 ... ok
+test soil::tests::a_denser_cover_erodes_less ... ok
+test soil::tests::a_shallower_topsoil_yields_less ... ok
+test soil::tests::a_steeper_slope_erodes_more ... ok
+test soil::tests::dry_land_keeps_more_of_its_fertility_than_the_rainforest ... ok
+test soil::tests::every_climate_code_up_to_the_max_has_a_profile ... ok
+test soil::tests::flat_land_keeps_more_fertility_than_steep_land ... ok
+test soil::tests::rain_erosivity_rises_with_precipitation ... ok
+test soil::tests::slope_length_factor_is_monotone_and_capped ... ok
+test soil::tests::the_erosion_penalty_is_capped_at_forty_percent ... ok
+test basin::tests::子流域汇聚之和等于全流域折算体积 ... ok
+test basin::tests::逐格与全局水账误差都为零 ... ok
+test soil::tests::a_steeper_slope_loses_more_topsoil ... ok
+test soil::tests::rain_erosivity_hits_the_table_nodes ... ok
+test soil::tests::the_table_covers_all_five_textures ... ok
+test soil::tests::topsoil_depth_factor_has_the_declared_shape ... ok
+test soil::tests::the_legacy_fixed_ls_path_is_unchanged ... ok
+test soil::tests::topsoil_loss_and_depth_are_inverse ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

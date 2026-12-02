@@ -1783,6 +1783,27 @@ consumed_last_g: bigint,
 price: bigint, };
 
 /**
+ * 一个 CDC 年龄档的感染与病死账本。
+ */
+export type HealthAgeBand = {
+/**
+ * 年龄标签，`0-4`、`5-17`、`18-49`、`50-64`、`65+`。
+ */
+label: string,
+/**
+ * 该档累计感染数（`seir.exposed`）。
+ */
+infections: number,
+/**
+ * 该档累计 SEIR 病死数（`seir.died`）。
+ */
+deaths: number,
+/**
+ * 该档观察 CFR，基点；感染为 0 时是 `null`。
+ */
+case_fatality_bp: number | null, };
+
+/**
  * 健康层投影。
  */
 export type HealthView = {
@@ -1794,6 +1815,10 @@ immune_count: number,
  * 当前活跃病例总数（E+I）。
  */
 active_cases: number,
+/**
+ * 当前仍开着的 SEIR 病例总数（E+I），包含已因非 SEIR 原因死亡、但 SEIR 尚未收口的人。
+ */
+open_cases: number,
 /**
  * 其中潜伏期（E）人数。
  */
@@ -1817,7 +1842,51 @@ maternal_deaths: number,
 /**
  * 已经收口的婴儿死亡数（`Infant(9)`）。
  */
-infant_deaths: number, };
+infant_deaths: number,
+/**
+ * 累计感染数（`seir.exposed`），外部引入与传播都算。
+ */
+infections: number,
+/**
+ * 累计康复数（`seir.recovered`）。
+ */
+recoveries: number,
+/**
+ * 累计 SEIR 病死数（`seir.died`），不等于已收口的 `disease_deaths`。
+ */
+seir_deaths: number,
+/**
+ * 累计出生数（`being.born`），不含开局既有居民的出生台账。
+ */
+births: number,
+/**
+ * 观察 CFR，基点，`seir_deaths / infections`；无感染时为 `null`。
+ */
+case_fatality_bp: number | null,
+/**
+ * 观察孕产妇死亡率，每 10 万活产 ×100；无出生时为 `null`。
+ */
+maternal_mortality_per_100_000_x100: number | null,
+/**
+ * 观察婴儿死亡率，每千活产 ×100；无出生时为 `null`。
+ */
+infant_mortality_per_1000_x100: number | null,
+/**
+ * `seir.died` 还没有被日界收口成 `being.death_cause` 的数量。
+ */
+pending_disease_deaths: number,
+/**
+ * CDC 五档年龄别感染/病死账本。
+ */
+age_bands: Array<HealthAgeBand>,
+/**
+ * 找不到出生台账或 `Life` 的感染数；不猜年龄、不塞进 0 岁。
+ */
+age_missing_infections: number,
+/**
+ * 找不到出生台账或 `Life` 的 SEIR 病死数。
+ */
+age_missing_deaths: number, };
 
 /**
  * 一个品种的畜群合计。

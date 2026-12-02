@@ -135,7 +135,7 @@ fn a_small_run_parses_and_carries_every_documented_key() {
     // systems
     let systems = section(&report, "systems");
     let rows = systems["rows"].as_array().expect("rows");
-    assert_eq!(rows.len(), 52, "每个出货系统一行");
+    assert_eq!(rows.len(), 53, "每个出货系统一行");
     for row in rows {
         assert!(
             row["name"].as_str().is_some_and(|name| name != "unknown"),
@@ -164,8 +164,8 @@ fn a_small_run_parses_and_carries_every_documented_key() {
 
     // coverage
     let coverage = section(&report, "coverage");
-    assert_eq!(coverage["systems_total"], Value::from(52));
-    assert_eq!(coverage["systems_measured"], Value::from(52));
+    assert_eq!(coverage["systems_total"], Value::from(53));
+    assert_eq!(coverage["systems_measured"], Value::from(53));
     assert_eq!(coverage["stages_total"], Value::from(9));
     assert_eq!(coverage["stages_measured"], Value::from(5));
     assert_eq!(

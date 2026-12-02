@@ -1,0 +1,1 @@
+{"action":"add","kind":"access","name":"bob","role":"observer","token_blake3":"d6506e3306e537f09421fdd73514077c473f6b4ec201f4807bc4d71d03851352","user_count":2,"users":[{"name":"alice","role":"operator"},{"name":"bob","role":"observer"}]}

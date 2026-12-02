@@ -1,0 +1,3 @@
+cargo run --quiet -p repo-map -- --check docs/agent-map.md
+check-repo-map: OK (161 行, 与生成器字节一致)
+REPO_MAP_EXIT=0

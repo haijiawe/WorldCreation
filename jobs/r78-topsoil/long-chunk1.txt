@@ -1,0 +1,1 @@
+{"events":255560,"from_tick":"0","generation":"2","kind":"tick_summary","mutations":9558378,"revision":"43800","state_hash":"aebf7dfa50f8e636ae4765ff9b7e70881116cb475ee4b62f6ce1419339d2ebcc","ticks_applied":43800,"ticks_requested":43800,"to_tick":"43800"}

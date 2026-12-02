@@ -1,0 +1,9 @@
+   Compiling process-guard v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\process-guard)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 19.13s
+     Running tests\process_tree.rs (target\debug\deps\process_tree-2a46855ffb2608ad.exe)
+
+running 1 test
+test closing_the_job_handle_early_kills_the_tree_but_not_its_owner ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 14.22s
+

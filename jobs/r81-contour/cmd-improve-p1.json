@@ -1,0 +1,2 @@
+{"accepted":true,"code":"ACCEPTED","command_id":"r81-improve-p1","command_kind":"improve_parcel","commands_applied":"1","commands_rejected":"0","detail":"","kind":"command","revision":"3","tick":"3"}
+{"command_id":"r81-improve-p1","from_tick":"3","generation":"5","kind":"command_summary","revision":"4","state_hash":"a3ccca879adc6cc13f5676911269685578e4ab5c4d501a5ef6fed15328d81b61","ticks_applied":1,"to_tick":"4"}

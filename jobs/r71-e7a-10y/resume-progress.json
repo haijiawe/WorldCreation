@@ -1,0 +1,2276 @@
+{
+  "results": [
+    {
+      "arm": "small-10y",
+      "seed": 1,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r71\\small-10y-seed-1",
+      "ticks": 87600,
+      "resumed_from_tick": 87600,
+      "starting_beings": 28,
+      "alive": 27,
+      "beings": 30,
+      "births": 2,
+      "deaths": 3,
+      "expected_births": 2,
+      "expected_deaths": 3,
+      "reconciled": true,
+      "period_clean": true,
+      "birth_records": 30,
+      "newborns_by_sex": {
+        "female": 0,
+        "male": 2
+      },
+      "events": 4107,
+      "archive_records": 65523,
+      "archive_bytes": 6089820,
+      "state_hash": "c14e70322de5086de1c08b43d539ade67ed67d5ef2e481f2cf4888949b1fefec",
+      "person_years_x100": 26708,
+      "cbr_per_1000_x100": 748,
+      "cdr_per_1000_x100": 1123,
+      "birth_tick_inferred": 0,
+      "death_tick_missing": 0,
+      "age_bands": [
+        {
+          "band": "0-4",
+          "deaths": 0,
+          "exposure_years_x100": 508,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "5-9",
+          "deaths": 0,
+          "exposure_years_x100": 1000,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "10-14",
+          "deaths": 0,
+          "exposure_years_x100": 800,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "15-19",
+          "deaths": 0,
+          "exposure_years_x100": 400,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "20-24",
+          "deaths": 0,
+          "exposure_years_x100": 3000,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "25-29",
+          "deaths": 0,
+          "exposure_years_x100": 5100,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "30-34",
+          "deaths": 0,
+          "exposure_years_x100": 2600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "35-39",
+          "deaths": 0,
+          "exposure_years_x100": 1500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "40-44",
+          "deaths": 0,
+          "exposure_years_x100": 3300,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "45-49",
+          "deaths": 0,
+          "exposure_years_x100": 2500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "50-54",
+          "deaths": 0,
+          "exposure_years_x100": 900,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "55-59",
+          "deaths": 0,
+          "exposure_years_x100": 700,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "60-64",
+          "deaths": 0,
+          "exposure_years_x100": 700,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "65-69",
+          "deaths": 0,
+          "exposure_years_x100": 700,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "70-74",
+          "deaths": 0,
+          "exposure_years_x100": 500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "75-79",
+          "deaths": 0,
+          "exposure_years_x100": 600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "80-84",
+          "deaths": 0,
+          "exposure_years_x100": 1100,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "85+",
+          "deaths": 3,
+          "exposure_years_x100": 800,
+          "mortality_per_1000_x100": 37500
+        }
+      ],
+      "seconds": 0
+    },
+    {
+      "arm": "small-10y",
+      "seed": 2,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r71\\small-10y-seed-2",
+      "ticks": 87600,
+      "resumed_from_tick": 87600,
+      "starting_beings": 28,
+      "alive": 28,
+      "beings": 28,
+      "births": 0,
+      "deaths": 0,
+      "expected_births": 0,
+      "expected_deaths": 0,
+      "reconciled": true,
+      "period_clean": true,
+      "birth_records": 28,
+      "newborns_by_sex": {
+        "female": 0,
+        "male": 0
+      },
+      "events": 4122,
+      "archive_records": 56809,
+      "archive_bytes": 5272921,
+      "state_hash": "0bcef237fff08374a675f2e02f69f8e443ed6b3e5dfae111440914d03c2fbbb0",
+      "person_years_x100": 28000,
+      "cbr_per_1000_x100": 0,
+      "cdr_per_1000_x100": 0,
+      "birth_tick_inferred": 0,
+      "death_tick_missing": 0,
+      "age_bands": [
+        {
+          "band": "0-4",
+          "deaths": 0,
+          "exposure_years_x100": 800,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "5-9",
+          "deaths": 0,
+          "exposure_years_x100": 1500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "10-14",
+          "deaths": 0,
+          "exposure_years_x100": 1100,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "15-19",
+          "deaths": 0,
+          "exposure_years_x100": 1600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "20-24",
+          "deaths": 0,
+          "exposure_years_x100": 2600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "25-29",
+          "deaths": 0,
+          "exposure_years_x100": 2900,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "30-34",
+          "deaths": 0,
+          "exposure_years_x100": 2500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "35-39",
+          "deaths": 0,
+          "exposure_years_x100": 2300,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "40-44",
+          "deaths": 0,
+          "exposure_years_x100": 2000,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "45-49",
+          "deaths": 0,
+          "exposure_years_x100": 2500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "50-54",
+          "deaths": 0,
+          "exposure_years_x100": 2500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "55-59",
+          "deaths": 0,
+          "exposure_years_x100": 1000,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "60-64",
+          "deaths": 0,
+          "exposure_years_x100": 1000,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "65-69",
+          "deaths": 0,
+          "exposure_years_x100": 1200,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "70-74",
+          "deaths": 0,
+          "exposure_years_x100": 1000,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "75-79",
+          "deaths": 0,
+          "exposure_years_x100": 800,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "80-84",
+          "deaths": 0,
+          "exposure_years_x100": 500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "85+",
+          "deaths": 0,
+          "exposure_years_x100": 200,
+          "mortality_per_1000_x100": 0
+        }
+      ],
+      "seconds": 0
+    },
+    {
+      "arm": "small-10y",
+      "seed": 3,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r71\\small-10y-seed-3",
+      "ticks": 87600,
+      "resumed_from_tick": 87600,
+      "starting_beings": 28,
+      "alive": 24,
+      "beings": 28,
+      "births": 0,
+      "deaths": 4,
+      "expected_births": 0,
+      "expected_deaths": 4,
+      "reconciled": true,
+      "period_clean": true,
+      "birth_records": 28,
+      "newborns_by_sex": {
+        "female": 0,
+        "male": 0
+      },
+      "events": 4105,
+      "archive_records": 65522,
+      "archive_bytes": 6090615,
+      "state_hash": "1e37b16f35db7e03dcc8bfad1db48e448610ba1b70885a77272ed0c57ebd394d",
+      "person_years_x100": 24900,
+      "cbr_per_1000_x100": 0,
+      "cdr_per_1000_x100": 1606,
+      "birth_tick_inferred": 0,
+      "death_tick_missing": 0,
+      "age_bands": [
+        {
+          "band": "0-4",
+          "deaths": 0,
+          "exposure_years_x100": 300,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "5-9",
+          "deaths": 0,
+          "exposure_years_x100": 1400,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "10-14",
+          "deaths": 0,
+          "exposure_years_x100": 2900,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "15-19",
+          "deaths": 0,
+          "exposure_years_x100": 3100,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "20-24",
+          "deaths": 0,
+          "exposure_years_x100": 2400,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "25-29",
+          "deaths": 0,
+          "exposure_years_x100": 1800,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "30-34",
+          "deaths": 0,
+          "exposure_years_x100": 1600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "35-39",
+          "deaths": 0,
+          "exposure_years_x100": 2000,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "40-44",
+          "deaths": 0,
+          "exposure_years_x100": 1300,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "45-49",
+          "deaths": 0,
+          "exposure_years_x100": 400,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "50-54",
+          "deaths": 0,
+          "exposure_years_x100": 1100,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "55-59",
+          "deaths": 0,
+          "exposure_years_x100": 1800,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "60-64",
+          "deaths": 0,
+          "exposure_years_x100": 900,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "65-69",
+          "deaths": 0,
+          "exposure_years_x100": 0,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "70-74",
+          "deaths": 0,
+          "exposure_years_x100": 500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "75-79",
+          "deaths": 0,
+          "exposure_years_x100": 1600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "80-84",
+          "deaths": 2,
+          "exposure_years_x100": 1400,
+          "mortality_per_1000_x100": 14285
+        },
+        {
+          "band": "85+",
+          "deaths": 2,
+          "exposure_years_x100": 400,
+          "mortality_per_1000_x100": 50000
+        }
+      ],
+      "seconds": 0
+    },
+    {
+      "arm": "small-10y",
+      "seed": 4,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r71\\small-10y-seed-4",
+      "ticks": 87600,
+      "resumed_from_tick": 87600,
+      "starting_beings": 28,
+      "alive": 27,
+      "beings": 31,
+      "births": 3,
+      "deaths": 4,
+      "expected_births": 3,
+      "expected_deaths": 4,
+      "reconciled": true,
+      "period_clean": true,
+      "birth_records": 31,
+      "newborns_by_sex": {
+        "female": 1,
+        "male": 2
+      },
+      "events": 4143,
+      "archive_records": 50352,
+      "archive_bytes": 4676222,
+      "state_hash": "4d3e2a8f38731a0cd036cda14dc4394e23c9e1b5f7fed74838cc165f36eb1b4f",
+      "person_years_x100": 26910,
+      "cbr_per_1000_x100": 1114,
+      "cdr_per_1000_x100": 1486,
+      "birth_tick_inferred": 0,
+      "death_tick_missing": 0,
+      "age_bands": [
+        {
+          "band": "0-4",
+          "deaths": 0,
+          "exposure_years_x100": 1110,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "5-9",
+          "deaths": 0,
+          "exposure_years_x100": 0,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "10-14",
+          "deaths": 0,
+          "exposure_years_x100": 500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "15-19",
+          "deaths": 0,
+          "exposure_years_x100": 1600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "20-24",
+          "deaths": 0,
+          "exposure_years_x100": 2700,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "25-29",
+          "deaths": 0,
+          "exposure_years_x100": 2000,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "30-34",
+          "deaths": 0,
+          "exposure_years_x100": 1700,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "35-39",
+          "deaths": 0,
+          "exposure_years_x100": 2400,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "40-44",
+          "deaths": 0,
+          "exposure_years_x100": 2400,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "45-49",
+          "deaths": 0,
+          "exposure_years_x100": 2300,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "50-54",
+          "deaths": 0,
+          "exposure_years_x100": 1600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "55-59",
+          "deaths": 0,
+          "exposure_years_x100": 700,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "60-64",
+          "deaths": 0,
+          "exposure_years_x100": 500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "65-69",
+          "deaths": 0,
+          "exposure_years_x100": 2000,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "70-74",
+          "deaths": 0,
+          "exposure_years_x100": 2300,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "75-79",
+          "deaths": 1,
+          "exposure_years_x100": 1900,
+          "mortality_per_1000_x100": 5263
+        },
+        {
+          "band": "80-84",
+          "deaths": 3,
+          "exposure_years_x100": 1200,
+          "mortality_per_1000_x100": 25000
+        },
+        {
+          "band": "85+",
+          "deaths": 0,
+          "exposure_years_x100": 0,
+          "mortality_per_1000_x100": 0
+        }
+      ],
+      "seconds": 0
+    },
+    {
+      "arm": "small-10y",
+      "seed": 5,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r71\\small-10y-seed-5",
+      "ticks": 87600,
+      "resumed_from_tick": 87600,
+      "starting_beings": 28,
+      "alive": 24,
+      "beings": 28,
+      "births": 0,
+      "deaths": 4,
+      "expected_births": 0,
+      "expected_deaths": 4,
+      "reconciled": true,
+      "period_clean": true,
+      "birth_records": 28,
+      "newborns_by_sex": {
+        "female": 0,
+        "male": 0
+      },
+      "events": 4025,
+      "archive_records": 177210,
+      "archive_bytes": 15563031,
+      "state_hash": "8a6ee2dd953db75a64348113e73440e293c6168b5e2d3ca3619c55e9c121249d",
+      "person_years_x100": 25600,
+      "cbr_per_1000_x100": 0,
+      "cdr_per_1000_x100": 1562,
+      "birth_tick_inferred": 0,
+      "death_tick_missing": 0,
+      "age_bands": [
+        {
+          "band": "0-4",
+          "deaths": 0,
+          "exposure_years_x100": 1300,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "5-9",
+          "deaths": 0,
+          "exposure_years_x100": 2400,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "10-14",
+          "deaths": 0,
+          "exposure_years_x100": 1400,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "15-19",
+          "deaths": 0,
+          "exposure_years_x100": 1800,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "20-24",
+          "deaths": 0,
+          "exposure_years_x100": 2900,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "25-29",
+          "deaths": 0,
+          "exposure_years_x100": 2300,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "30-34",
+          "deaths": 0,
+          "exposure_years_x100": 1800,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "35-39",
+          "deaths": 0,
+          "exposure_years_x100": 1200,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "40-44",
+          "deaths": 0,
+          "exposure_years_x100": 1200,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "45-49",
+          "deaths": 0,
+          "exposure_years_x100": 1700,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "50-54",
+          "deaths": 0,
+          "exposure_years_x100": 2300,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "55-59",
+          "deaths": 0,
+          "exposure_years_x100": 1600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "60-64",
+          "deaths": 0,
+          "exposure_years_x100": 400,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "65-69",
+          "deaths": 0,
+          "exposure_years_x100": 900,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "70-74",
+          "deaths": 0,
+          "exposure_years_x100": 1200,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "75-79",
+          "deaths": 1,
+          "exposure_years_x100": 1000,
+          "mortality_per_1000_x100": 10000
+        },
+        {
+          "band": "80-84",
+          "deaths": 3,
+          "exposure_years_x100": 200,
+          "mortality_per_1000_x100": 150000
+        },
+        {
+          "band": "85+",
+          "deaths": 0,
+          "exposure_years_x100": 0,
+          "mortality_per_1000_x100": 0
+        }
+      ],
+      "seconds": 0
+    },
+    {
+      "arm": "small-10y",
+      "seed": 6,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r71\\small-10y-seed-6",
+      "ticks": 87600,
+      "resumed_from_tick": 87600,
+      "starting_beings": 28,
+      "alive": 29,
+      "beings": 30,
+      "births": 2,
+      "deaths": 1,
+      "expected_births": 2,
+      "expected_deaths": 1,
+      "reconciled": true,
+      "period_clean": true,
+      "birth_records": 30,
+      "newborns_by_sex": {
+        "female": 1,
+        "male": 1
+      },
+      "events": 4095,
+      "archive_records": 74462,
+      "archive_bytes": 6792637,
+      "state_hash": "9e3fa6646143f89b07e51509e3c54ec6260e91ab1f05fc02bbb3ec6fe71f5bee",
+      "person_years_x100": 28888,
+      "cbr_per_1000_x100": 692,
+      "cdr_per_1000_x100": 346,
+      "birth_tick_inferred": 0,
+      "death_tick_missing": 0,
+      "age_bands": [
+        {
+          "band": "0-4",
+          "deaths": 0,
+          "exposure_years_x100": 972,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "5-9",
+          "deaths": 0,
+          "exposure_years_x100": 816,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "10-14",
+          "deaths": 0,
+          "exposure_years_x100": 1500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "15-19",
+          "deaths": 0,
+          "exposure_years_x100": 1300,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "20-24",
+          "deaths": 0,
+          "exposure_years_x100": 1100,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "25-29",
+          "deaths": 0,
+          "exposure_years_x100": 2500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "30-34",
+          "deaths": 0,
+          "exposure_years_x100": 4400,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "35-39",
+          "deaths": 0,
+          "exposure_years_x100": 4800,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "40-44",
+          "deaths": 0,
+          "exposure_years_x100": 3400,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "45-49",
+          "deaths": 0,
+          "exposure_years_x100": 2100,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "50-54",
+          "deaths": 0,
+          "exposure_years_x100": 1400,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "55-59",
+          "deaths": 0,
+          "exposure_years_x100": 1200,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "60-64",
+          "deaths": 0,
+          "exposure_years_x100": 700,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "65-69",
+          "deaths": 0,
+          "exposure_years_x100": 200,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "70-74",
+          "deaths": 0,
+          "exposure_years_x100": 0,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "75-79",
+          "deaths": 0,
+          "exposure_years_x100": 600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "80-84",
+          "deaths": 0,
+          "exposure_years_x100": 1100,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "85+",
+          "deaths": 1,
+          "exposure_years_x100": 800,
+          "mortality_per_1000_x100": 12500
+        }
+      ],
+      "seconds": 0
+    },
+    {
+      "arm": "small-10y",
+      "seed": 7,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r71\\small-10y-seed-7",
+      "ticks": 87600,
+      "resumed_from_tick": 87600,
+      "starting_beings": 28,
+      "alive": 25,
+      "beings": 28,
+      "births": 0,
+      "deaths": 3,
+      "expected_births": 0,
+      "expected_deaths": 3,
+      "reconciled": true,
+      "period_clean": true,
+      "birth_records": 28,
+      "newborns_by_sex": {
+        "female": 0,
+        "male": 0
+      },
+      "events": 4076,
+      "archive_records": 91639,
+      "archive_bytes": 8540982,
+      "state_hash": "cb40ce8aa0485b0439c16a7fed4f2619a33a971b3aa3e12bed599c1328fdc039",
+      "person_years_x100": 26000,
+      "cbr_per_1000_x100": 0,
+      "cdr_per_1000_x100": 1153,
+      "birth_tick_inferred": 0,
+      "death_tick_missing": 0,
+      "age_bands": [
+        {
+          "band": "0-4",
+          "deaths": 0,
+          "exposure_years_x100": 1400,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "5-9",
+          "deaths": 0,
+          "exposure_years_x100": 2500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "10-14",
+          "deaths": 0,
+          "exposure_years_x100": 2400,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "15-19",
+          "deaths": 0,
+          "exposure_years_x100": 2100,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "20-24",
+          "deaths": 0,
+          "exposure_years_x100": 1200,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "25-29",
+          "deaths": 0,
+          "exposure_years_x100": 1300,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "30-34",
+          "deaths": 0,
+          "exposure_years_x100": 1800,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "35-39",
+          "deaths": 0,
+          "exposure_years_x100": 1600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "40-44",
+          "deaths": 0,
+          "exposure_years_x100": 3100,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "45-49",
+          "deaths": 0,
+          "exposure_years_x100": 3400,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "50-54",
+          "deaths": 0,
+          "exposure_years_x100": 1300,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "55-59",
+          "deaths": 0,
+          "exposure_years_x100": 600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "60-64",
+          "deaths": 0,
+          "exposure_years_x100": 800,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "65-69",
+          "deaths": 0,
+          "exposure_years_x100": 1000,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "70-74",
+          "deaths": 0,
+          "exposure_years_x100": 500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "75-79",
+          "deaths": 0,
+          "exposure_years_x100": 100,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "80-84",
+          "deaths": 1,
+          "exposure_years_x100": 700,
+          "mortality_per_1000_x100": 14285
+        },
+        {
+          "band": "85+",
+          "deaths": 2,
+          "exposure_years_x100": 200,
+          "mortality_per_1000_x100": 100000
+        }
+      ],
+      "seconds": 0
+    },
+    {
+      "arm": "small-10y",
+      "seed": 8,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r71\\small-10y-seed-8",
+      "ticks": 87600,
+      "resumed_from_tick": 87600,
+      "starting_beings": 28,
+      "alive": 27,
+      "beings": 28,
+      "births": 0,
+      "deaths": 1,
+      "expected_births": 0,
+      "expected_deaths": 1,
+      "reconciled": true,
+      "period_clean": true,
+      "birth_records": 28,
+      "newborns_by_sex": {
+        "female": 0,
+        "male": 0
+      },
+      "events": 4063,
+      "archive_records": 111856,
+      "archive_bytes": 10078259,
+      "state_hash": "48b8557550da0301b3bb8bec05888d5978ef4839740f69b125fff403330c121e",
+      "person_years_x100": 27900,
+      "cbr_per_1000_x100": 0,
+      "cdr_per_1000_x100": 358,
+      "birth_tick_inferred": 0,
+      "death_tick_missing": 0,
+      "age_bands": [
+        {
+          "band": "0-4",
+          "deaths": 0,
+          "exposure_years_x100": 100,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "5-9",
+          "deaths": 0,
+          "exposure_years_x100": 900,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "10-14",
+          "deaths": 0,
+          "exposure_years_x100": 1300,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "15-19",
+          "deaths": 0,
+          "exposure_years_x100": 1400,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "20-24",
+          "deaths": 0,
+          "exposure_years_x100": 1400,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "25-29",
+          "deaths": 0,
+          "exposure_years_x100": 1000,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "30-34",
+          "deaths": 0,
+          "exposure_years_x100": 2100,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "35-39",
+          "deaths": 0,
+          "exposure_years_x100": 3700,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "40-44",
+          "deaths": 0,
+          "exposure_years_x100": 3900,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "45-49",
+          "deaths": 0,
+          "exposure_years_x100": 3100,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "50-54",
+          "deaths": 0,
+          "exposure_years_x100": 1800,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "55-59",
+          "deaths": 0,
+          "exposure_years_x100": 1200,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "60-64",
+          "deaths": 0,
+          "exposure_years_x100": 1800,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "65-69",
+          "deaths": 0,
+          "exposure_years_x100": 1500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "70-74",
+          "deaths": 0,
+          "exposure_years_x100": 700,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "75-79",
+          "deaths": 0,
+          "exposure_years_x100": 1200,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "80-84",
+          "deaths": 1,
+          "exposure_years_x100": 800,
+          "mortality_per_1000_x100": 12500
+        },
+        {
+          "band": "85+",
+          "deaths": 0,
+          "exposure_years_x100": 0,
+          "mortality_per_1000_x100": 0
+        }
+      ],
+      "seconds": 0
+    },
+    {
+      "arm": "thousand-10y",
+      "seed": 1,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r71\\thousand-10y-seed-1",
+      "ticks": 87600,
+      "resumed_from_tick": 87600,
+      "starting_beings": 1000,
+      "alive": 1009,
+      "beings": 1087,
+      "births": 87,
+      "deaths": 78,
+      "expected_births": 87,
+      "expected_deaths": 78,
+      "reconciled": true,
+      "period_clean": true,
+      "birth_records": 1087,
+      "newborns_by_sex": {
+        "female": 46,
+        "male": 41
+      },
+      "events": 4077,
+      "archive_records": 101938,
+      "archive_bytes": 9606538,
+      "state_hash": "228ed74ca23b68ac889e35e42cf54949f3e57ebc5915093b710d375791fe3c4c",
+      "person_years_x100": 1000434,
+      "cbr_per_1000_x100": 869,
+      "cdr_per_1000_x100": 779,
+      "birth_tick_inferred": 0,
+      "death_tick_missing": 0,
+      "age_bands": [
+        {
+          "band": "0-4",
+          "deaths": 0,
+          "exposure_years_x100": 44089,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "5-9",
+          "deaths": 0,
+          "exposure_years_x100": 44010,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "10-14",
+          "deaths": 0,
+          "exposure_years_x100": 47200,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "15-19",
+          "deaths": 0,
+          "exposure_years_x100": 57700,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "20-24",
+          "deaths": 0,
+          "exposure_years_x100": 76600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "25-29",
+          "deaths": 0,
+          "exposure_years_x100": 94600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "30-34",
+          "deaths": 0,
+          "exposure_years_x100": 94200,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "35-39",
+          "deaths": 0,
+          "exposure_years_x100": 80200,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "40-44",
+          "deaths": 0,
+          "exposure_years_x100": 82300,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "45-49",
+          "deaths": 0,
+          "exposure_years_x100": 91300,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "50-54",
+          "deaths": 0,
+          "exposure_years_x100": 72800,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "55-59",
+          "deaths": 0,
+          "exposure_years_x100": 43100,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "60-64",
+          "deaths": 0,
+          "exposure_years_x100": 30300,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "65-69",
+          "deaths": 0,
+          "exposure_years_x100": 32600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "70-74",
+          "deaths": 0,
+          "exposure_years_x100": 35900,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "75-79",
+          "deaths": 20,
+          "exposure_years_x100": 33731,
+          "mortality_per_1000_x100": 5929
+        },
+        {
+          "band": "80-84",
+          "deaths": 29,
+          "exposure_years_x100": 28302,
+          "mortality_per_1000_x100": 10246
+        },
+        {
+          "band": "85+",
+          "deaths": 29,
+          "exposure_years_x100": 11500,
+          "mortality_per_1000_x100": 25217
+        }
+      ],
+      "seconds": 0
+    },
+    {
+      "arm": "thousand-10y",
+      "seed": 2,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r71\\thousand-10y-seed-2",
+      "ticks": 87600,
+      "resumed_from_tick": 87600,
+      "starting_beings": 1000,
+      "alive": 1024,
+      "beings": 1093,
+      "births": 93,
+      "deaths": 69,
+      "expected_births": 93,
+      "expected_deaths": 69,
+      "reconciled": true,
+      "period_clean": true,
+      "birth_records": 1093,
+      "newborns_by_sex": {
+        "female": 51,
+        "male": 42
+      },
+      "events": 4087,
+      "archive_records": 91492,
+      "archive_bytes": 8591909,
+      "state_hash": "6b7f97c073fdc9512a62cff32e622b2f801ad3bd0c3709b99aa0ee3ad65b4c8e",
+      "person_years_x100": 1003190,
+      "cbr_per_1000_x100": 927,
+      "cdr_per_1000_x100": 687,
+      "birth_tick_inferred": 0,
+      "death_tick_missing": 0,
+      "age_bands": [
+        {
+          "band": "0-4",
+          "deaths": 1,
+          "exposure_years_x100": 51578,
+          "mortality_per_1000_x100": 193
+        },
+        {
+          "band": "5-9",
+          "deaths": 0,
+          "exposure_years_x100": 56308,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "10-14",
+          "deaths": 0,
+          "exposure_years_x100": 56600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "15-19",
+          "deaths": 0,
+          "exposure_years_x100": 63700,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "20-24",
+          "deaths": 0,
+          "exposure_years_x100": 71000,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "25-29",
+          "deaths": 0,
+          "exposure_years_x100": 81400,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "30-34",
+          "deaths": 0,
+          "exposure_years_x100": 87700,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "35-39",
+          "deaths": 0,
+          "exposure_years_x100": 88700,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "40-44",
+          "deaths": 0,
+          "exposure_years_x100": 84600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "45-49",
+          "deaths": 0,
+          "exposure_years_x100": 81700,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "50-54",
+          "deaths": 0,
+          "exposure_years_x100": 64500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "55-59",
+          "deaths": 0,
+          "exposure_years_x100": 37400,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "60-64",
+          "deaths": 0,
+          "exposure_years_x100": 31700,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "65-69",
+          "deaths": 0,
+          "exposure_years_x100": 35600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "70-74",
+          "deaths": 3,
+          "exposure_years_x100": 38600,
+          "mortality_per_1000_x100": 777
+        },
+        {
+          "band": "75-79",
+          "deaths": 12,
+          "exposure_years_x100": 38800,
+          "mortality_per_1000_x100": 3092
+        },
+        {
+          "band": "80-84",
+          "deaths": 28,
+          "exposure_years_x100": 26902,
+          "mortality_per_1000_x100": 10408
+        },
+        {
+          "band": "85+",
+          "deaths": 25,
+          "exposure_years_x100": 6400,
+          "mortality_per_1000_x100": 39062
+        }
+      ],
+      "seconds": 0
+    },
+    {
+      "arm": "thousand-10y",
+      "seed": 3,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r71\\thousand-10y-seed-3",
+      "ticks": 87600,
+      "resumed_from_tick": 78840,
+      "starting_beings": 1000,
+      "alive": 1032,
+      "beings": 1093,
+      "births": 93,
+      "deaths": 61,
+      "expected_births": 93,
+      "expected_deaths": 61,
+      "reconciled": true,
+      "period_clean": true,
+      "birth_records": 1093,
+      "newborns_by_sex": {
+        "female": 43,
+        "male": 50
+      },
+      "events": 4081,
+      "archive_records": 100389,
+      "archive_bytes": 9448031,
+      "state_hash": "d7eaf00f537d4f1894118b14b540a6ad2a6c1ac90209023220c9741e405a4c1b",
+      "person_years_x100": 1018061,
+      "cbr_per_1000_x100": 913,
+      "cdr_per_1000_x100": 599,
+      "birth_tick_inferred": 0,
+      "death_tick_missing": 0,
+      "age_bands": [
+        {
+          "band": "0-4",
+          "deaths": 0,
+          "exposure_years_x100": 56071,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "5-9",
+          "deaths": 0,
+          "exposure_years_x100": 62488,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "10-14",
+          "deaths": 0,
+          "exposure_years_x100": 51600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "15-19",
+          "deaths": 0,
+          "exposure_years_x100": 51700,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "20-24",
+          "deaths": 0,
+          "exposure_years_x100": 72000,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "25-29",
+          "deaths": 0,
+          "exposure_years_x100": 84500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "30-34",
+          "deaths": 0,
+          "exposure_years_x100": 79100,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "35-39",
+          "deaths": 0,
+          "exposure_years_x100": 80400,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "40-44",
+          "deaths": 0,
+          "exposure_years_x100": 86800,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "45-49",
+          "deaths": 0,
+          "exposure_years_x100": 85100,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "50-54",
+          "deaths": 0,
+          "exposure_years_x100": 67600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "55-59",
+          "deaths": 0,
+          "exposure_years_x100": 42500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "60-64",
+          "deaths": 0,
+          "exposure_years_x100": 31300,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "65-69",
+          "deaths": 0,
+          "exposure_years_x100": 37000,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "70-74",
+          "deaths": 0,
+          "exposure_years_x100": 43100,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "75-79",
+          "deaths": 14,
+          "exposure_years_x100": 40600,
+          "mortality_per_1000_x100": 3448
+        },
+        {
+          "band": "80-84",
+          "deaths": 24,
+          "exposure_years_x100": 33601,
+          "mortality_per_1000_x100": 7142
+        },
+        {
+          "band": "85+",
+          "deaths": 23,
+          "exposure_years_x100": 12600,
+          "mortality_per_1000_x100": 18253
+        }
+      ],
+      "seconds": 398.3
+    },
+    {
+      "arm": "thousand-10y",
+      "seed": 4,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r71\\thousand-10y-seed-4",
+      "ticks": 87600,
+      "resumed_from_tick": 87600,
+      "starting_beings": 1000,
+      "alive": 1031,
+      "beings": 1104,
+      "births": 104,
+      "deaths": 73,
+      "expected_births": 104,
+      "expected_deaths": 73,
+      "reconciled": true,
+      "period_clean": true,
+      "birth_records": 1104,
+      "newborns_by_sex": {
+        "female": 48,
+        "male": 56
+      },
+      "events": 4096,
+      "archive_records": 84465,
+      "archive_bytes": 7903792,
+      "state_hash": "b0f49b902a711d1b433d379816259d72ee10c53860147f6d37163c2f2534043a",
+      "person_years_x100": 1004747,
+      "cbr_per_1000_x100": 1035,
+      "cdr_per_1000_x100": 726,
+      "birth_tick_inferred": 0,
+      "death_tick_missing": 0,
+      "age_bands": [
+        {
+          "band": "0-4",
+          "deaths": 0,
+          "exposure_years_x100": 56717,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "5-9",
+          "deaths": 0,
+          "exposure_years_x100": 56333,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "10-14",
+          "deaths": 0,
+          "exposure_years_x100": 54800,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "15-19",
+          "deaths": 0,
+          "exposure_years_x100": 66700,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "20-24",
+          "deaths": 0,
+          "exposure_years_x100": 85500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "25-29",
+          "deaths": 0,
+          "exposure_years_x100": 83900,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "30-34",
+          "deaths": 0,
+          "exposure_years_x100": 81800,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "35-39",
+          "deaths": 0,
+          "exposure_years_x100": 92300,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "40-44",
+          "deaths": 0,
+          "exposure_years_x100": 89900,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "45-49",
+          "deaths": 0,
+          "exposure_years_x100": 82200,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "50-54",
+          "deaths": 0,
+          "exposure_years_x100": 61900,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "55-59",
+          "deaths": 0,
+          "exposure_years_x100": 32600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "60-64",
+          "deaths": 0,
+          "exposure_years_x100": 25500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "65-69",
+          "deaths": 0,
+          "exposure_years_x100": 29300,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "70-74",
+          "deaths": 2,
+          "exposure_years_x100": 36100,
+          "mortality_per_1000_x100": 554
+        },
+        {
+          "band": "75-79",
+          "deaths": 15,
+          "exposure_years_x100": 37600,
+          "mortality_per_1000_x100": 3989
+        },
+        {
+          "band": "80-84",
+          "deaths": 36,
+          "exposure_years_x100": 23795,
+          "mortality_per_1000_x100": 15129
+        },
+        {
+          "band": "85+",
+          "deaths": 20,
+          "exposure_years_x100": 7800,
+          "mortality_per_1000_x100": 25641
+        }
+      ],
+      "seconds": 0
+    },
+    {
+      "arm": "thousand-10y",
+      "seed": 5,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r71\\thousand-10y-seed-5",
+      "ticks": 87600,
+      "resumed_from_tick": 52560,
+      "starting_beings": 1000,
+      "alive": 1004,
+      "beings": 1086,
+      "births": 86,
+      "deaths": 82,
+      "expected_births": 86,
+      "expected_deaths": 82,
+      "reconciled": true,
+      "period_clean": true,
+      "birth_records": 1086,
+      "newborns_by_sex": {
+        "female": 45,
+        "male": 41
+      },
+      "events": 3875,
+      "archive_records": 215966,
+      "archive_bytes": 19213100,
+      "state_hash": "12f4f348665523b54fdc6275971c2c1097d5f347915912c94f58404128917dde",
+      "person_years_x100": 997472,
+      "cbr_per_1000_x100": 862,
+      "cdr_per_1000_x100": 822,
+      "birth_tick_inferred": 0,
+      "death_tick_missing": 0,
+      "age_bands": [
+        {
+          "band": "0-4",
+          "deaths": 0,
+          "exposure_years_x100": 47031,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "5-9",
+          "deaths": 0,
+          "exposure_years_x100": 49090,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "10-14",
+          "deaths": 0,
+          "exposure_years_x100": 48600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "15-19",
+          "deaths": 0,
+          "exposure_years_x100": 55800,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "20-24",
+          "deaths": 0,
+          "exposure_years_x100": 79100,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "25-29",
+          "deaths": 0,
+          "exposure_years_x100": 95500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "30-34",
+          "deaths": 0,
+          "exposure_years_x100": 91700,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "35-39",
+          "deaths": 0,
+          "exposure_years_x100": 89800,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "40-44",
+          "deaths": 0,
+          "exposure_years_x100": 86900,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "45-49",
+          "deaths": 0,
+          "exposure_years_x100": 80800,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "50-54",
+          "deaths": 0,
+          "exposure_years_x100": 62500,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "55-59",
+          "deaths": 0,
+          "exposure_years_x100": 38900,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "60-64",
+          "deaths": 0,
+          "exposure_years_x100": 27200,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "65-69",
+          "deaths": 0,
+          "exposure_years_x100": 27200,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "70-74",
+          "deaths": 1,
+          "exposure_years_x100": 34300,
+          "mortality_per_1000_x100": 291
+        },
+        {
+          "band": "75-79",
+          "deaths": 15,
+          "exposure_years_x100": 42200,
+          "mortality_per_1000_x100": 3554
+        },
+        {
+          "band": "80-84",
+          "deaths": 41,
+          "exposure_years_x100": 31750,
+          "mortality_per_1000_x100": 12913
+        },
+        {
+          "band": "85+",
+          "deaths": 25,
+          "exposure_years_x100": 9100,
+          "mortality_per_1000_x100": 27472
+        }
+      ],
+      "seconds": 1507.83
+    },
+    {
+      "arm": "thousand-10y",
+      "seed": 6,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r71\\thousand-10y-seed-6",
+      "ticks": 87600,
+      "resumed_from_tick": 70080,
+      "starting_beings": 1000,
+      "alive": 871,
+      "beings": 1088,
+      "births": 88,
+      "deaths": 217,
+      "expected_births": 88,
+      "expected_deaths": 217,
+      "reconciled": true,
+      "period_clean": true,
+      "birth_records": 1088,
+      "newborns_by_sex": {
+        "female": 40,
+        "male": 48
+      },
+      "events": 4073,
+      "archive_records": 112971,
+      "archive_bytes": 10474946,
+      "state_hash": "18c1ec5e24047992d2fbd0d4a42d7aca042d79a767ead41049f165ed42f9db74",
+      "person_years_x100": 914740,
+      "cbr_per_1000_x100": 962,
+      "cdr_per_1000_x100": 2372,
+      "birth_tick_inferred": 0,
+      "death_tick_missing": 0,
+      "age_bands": [
+        {
+          "band": "0-4",
+          "deaths": 4,
+          "exposure_years_x100": 51265,
+          "mortality_per_1000_x100": 780
+        },
+        {
+          "band": "5-9",
+          "deaths": 4,
+          "exposure_years_x100": 55358,
+          "mortality_per_1000_x100": 722
+        },
+        {
+          "band": "10-14",
+          "deaths": 9,
+          "exposure_years_x100": 49720,
+          "mortality_per_1000_x100": 1810
+        },
+        {
+          "band": "15-19",
+          "deaths": 4,
+          "exposure_years_x100": 48550,
+          "mortality_per_1000_x100": 823
+        },
+        {
+          "band": "20-24",
+          "deaths": 11,
+          "exposure_years_x100": 61542,
+          "mortality_per_1000_x100": 1787
+        },
+        {
+          "band": "25-29",
+          "deaths": 15,
+          "exposure_years_x100": 76295,
+          "mortality_per_1000_x100": 1966
+        },
+        {
+          "band": "30-34",
+          "deaths": 19,
+          "exposure_years_x100": 84693,
+          "mortality_per_1000_x100": 2243
+        },
+        {
+          "band": "35-39",
+          "deaths": 7,
+          "exposure_years_x100": 82866,
+          "mortality_per_1000_x100": 844
+        },
+        {
+          "band": "40-44",
+          "deaths": 10,
+          "exposure_years_x100": 81894,
+          "mortality_per_1000_x100": 1221
+        },
+        {
+          "band": "45-49",
+          "deaths": 16,
+          "exposure_years_x100": 75780,
+          "mortality_per_1000_x100": 2111
+        },
+        {
+          "band": "50-54",
+          "deaths": 6,
+          "exposure_years_x100": 51749,
+          "mortality_per_1000_x100": 1159
+        },
+        {
+          "band": "55-59",
+          "deaths": 1,
+          "exposure_years_x100": 31183,
+          "mortality_per_1000_x100": 320
+        },
+        {
+          "band": "60-64",
+          "deaths": 4,
+          "exposure_years_x100": 26601,
+          "mortality_per_1000_x100": 1503
+        },
+        {
+          "band": "65-69",
+          "deaths": 5,
+          "exposure_years_x100": 31254,
+          "mortality_per_1000_x100": 1599
+        },
+        {
+          "band": "70-74",
+          "deaths": 6,
+          "exposure_years_x100": 32950,
+          "mortality_per_1000_x100": 1820
+        },
+        {
+          "band": "75-79",
+          "deaths": 30,
+          "exposure_years_x100": 36867,
+          "mortality_per_1000_x100": 8137
+        },
+        {
+          "band": "80-84",
+          "deaths": 36,
+          "exposure_years_x100": 28685,
+          "mortality_per_1000_x100": 12550
+        },
+        {
+          "band": "85+",
+          "deaths": 30,
+          "exposure_years_x100": 7479,
+          "mortality_per_1000_x100": 40112
+        }
+      ],
+      "seconds": 779.25
+    },
+    {
+      "arm": "thousand-10y",
+      "seed": 7,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r71\\thousand-10y-seed-7",
+      "ticks": 87600,
+      "resumed_from_tick": 61320,
+      "starting_beings": 1000,
+      "alive": 804,
+      "beings": 1085,
+      "births": 85,
+      "deaths": 281,
+      "expected_births": 85,
+      "expected_deaths": 281,
+      "reconciled": true,
+      "period_clean": true,
+      "birth_records": 1085,
+      "newborns_by_sex": {
+        "female": 36,
+        "male": 49
+      },
+      "events": 4063,
+      "archive_records": 126127,
+      "archive_bytes": 11874320,
+      "state_hash": "04b1363a37d899c132e2a1413c40a74791a3912544fd0bae1ada01c9f435458e",
+      "person_years_x100": 824194,
+      "cbr_per_1000_x100": 1031,
+      "cdr_per_1000_x100": 3409,
+      "birth_tick_inferred": 0,
+      "death_tick_missing": 0,
+      "age_bands": [
+        {
+          "band": "0-4",
+          "deaths": 17,
+          "exposure_years_x100": 48708,
+          "mortality_per_1000_x100": 3490
+        },
+        {
+          "band": "5-9",
+          "deaths": 10,
+          "exposure_years_x100": 47084,
+          "mortality_per_1000_x100": 2123
+        },
+        {
+          "band": "10-14",
+          "deaths": 10,
+          "exposure_years_x100": 45573,
+          "mortality_per_1000_x100": 2194
+        },
+        {
+          "band": "15-19",
+          "deaths": 14,
+          "exposure_years_x100": 51643,
+          "mortality_per_1000_x100": 2710
+        },
+        {
+          "band": "20-24",
+          "deaths": 20,
+          "exposure_years_x100": 61516,
+          "mortality_per_1000_x100": 3251
+        },
+        {
+          "band": "25-29",
+          "deaths": 23,
+          "exposure_years_x100": 66013,
+          "mortality_per_1000_x100": 3484
+        },
+        {
+          "band": "30-34",
+          "deaths": 18,
+          "exposure_years_x100": 65414,
+          "mortality_per_1000_x100": 2751
+        },
+        {
+          "band": "35-39",
+          "deaths": 13,
+          "exposure_years_x100": 63175,
+          "mortality_per_1000_x100": 2057
+        },
+        {
+          "band": "40-44",
+          "deaths": 16,
+          "exposure_years_x100": 63823,
+          "mortality_per_1000_x100": 2506
+        },
+        {
+          "band": "45-49",
+          "deaths": 16,
+          "exposure_years_x100": 68183,
+          "mortality_per_1000_x100": 2346
+        },
+        {
+          "band": "50-54",
+          "deaths": 12,
+          "exposure_years_x100": 55376,
+          "mortality_per_1000_x100": 2167
+        },
+        {
+          "band": "55-59",
+          "deaths": 4,
+          "exposure_years_x100": 30173,
+          "mortality_per_1000_x100": 1325
+        },
+        {
+          "band": "60-64",
+          "deaths": 5,
+          "exposure_years_x100": 25026,
+          "mortality_per_1000_x100": 1997
+        },
+        {
+          "band": "65-69",
+          "deaths": 9,
+          "exposure_years_x100": 32324,
+          "mortality_per_1000_x100": 2784
+        },
+        {
+          "band": "70-74",
+          "deaths": 9,
+          "exposure_years_x100": 37563,
+          "mortality_per_1000_x100": 2395
+        },
+        {
+          "band": "75-79",
+          "deaths": 26,
+          "exposure_years_x100": 32660,
+          "mortality_per_1000_x100": 7960
+        },
+        {
+          "band": "80-84",
+          "deaths": 39,
+          "exposure_years_x100": 20933,
+          "mortality_per_1000_x100": 18630
+        },
+        {
+          "band": "85+",
+          "deaths": 20,
+          "exposure_years_x100": 9000,
+          "mortality_per_1000_x100": 22222
+        }
+      ],
+      "seconds": 1065.91
+    },
+    {
+      "arm": "thousand-10y",
+      "seed": 8,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r71\\thousand-10y-seed-8",
+      "ticks": 87600,
+      "resumed_from_tick": 35040,
+      "starting_beings": 1000,
+      "alive": 1039,
+      "beings": 1099,
+      "births": 99,
+      "deaths": 60,
+      "expected_births": 99,
+      "expected_deaths": 60,
+      "reconciled": true,
+      "period_clean": true,
+      "birth_records": 1099,
+      "newborns_by_sex": {
+        "female": 43,
+        "male": 56
+      },
+      "events": 4053,
+      "archive_records": 142466,
+      "archive_bytes": 12996323,
+      "state_hash": "15711fa77c0c66cd5ec6c04147ec9edd086a7265b8dc89c08f4d29e264bc4f75",
+      "person_years_x100": 1017573,
+      "cbr_per_1000_x100": 972,
+      "cdr_per_1000_x100": 589,
+      "birth_tick_inferred": 0,
+      "death_tick_missing": 0,
+      "age_bands": [
+        {
+          "band": "0-4",
+          "deaths": 0,
+          "exposure_years_x100": 58138,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "5-9",
+          "deaths": 0,
+          "exposure_years_x100": 58566,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "10-14",
+          "deaths": 0,
+          "exposure_years_x100": 53800,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "15-19",
+          "deaths": 0,
+          "exposure_years_x100": 63400,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "20-24",
+          "deaths": 0,
+          "exposure_years_x100": 83900,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "25-29",
+          "deaths": 0,
+          "exposure_years_x100": 96700,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "30-34",
+          "deaths": 0,
+          "exposure_years_x100": 96800,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "35-39",
+          "deaths": 0,
+          "exposure_years_x100": 83600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "40-44",
+          "deaths": 0,
+          "exposure_years_x100": 73400,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "45-49",
+          "deaths": 0,
+          "exposure_years_x100": 79800,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "50-54",
+          "deaths": 0,
+          "exposure_years_x100": 68600,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "55-59",
+          "deaths": 0,
+          "exposure_years_x100": 40000,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "60-64",
+          "deaths": 1,
+          "exposure_years_x100": 25667,
+          "mortality_per_1000_x100": 389
+        },
+        {
+          "band": "65-69",
+          "deaths": 0,
+          "exposure_years_x100": 26700,
+          "mortality_per_1000_x100": 0
+        },
+        {
+          "band": "70-74",
+          "deaths": 3,
+          "exposure_years_x100": 35000,
+          "mortality_per_1000_x100": 857
+        },
+        {
+          "band": "75-79",
+          "deaths": 16,
+          "exposure_years_x100": 37600,
+          "mortality_per_1000_x100": 4255
+        },
+        {
+          "band": "80-84",
+          "deaths": 22,
+          "exposure_years_x100": 27301,
+          "mortality_per_1000_x100": 8058
+        },
+        {
+          "band": "85+",
+          "deaths": 18,
+          "exposure_years_x100": 8600,
+          "mortality_per_1000_x100": 20930
+        }
+      ],
+      "seconds": 1560.97
+    }
+  ]
+}

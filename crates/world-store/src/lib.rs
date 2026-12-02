@@ -41,6 +41,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod actor_log;
 pub mod agent;
 pub mod archive;
 mod bits;
@@ -55,6 +56,10 @@ pub mod saves;
 mod snapshot;
 mod synthetic;
 
+pub use actor_log::{
+    ACTOR_LOG_FILE, ACTOR_LOG_MAGIC, ACTOR_LOG_VERSION, ActorLogError, ActorLogReport,
+    ActorLogStatus, CommandActorLog, CommandActorRecord,
+};
 pub use agent::{
     AGENT_APPROVAL_SCOPES, AGENT_APPROVAL_STATES, AGENT_SCHEMA_VERSION, AgentApprovalRow,
     AgentStore,
@@ -78,9 +83,10 @@ pub use input_log::{
     CommandLogStatus, InputLogError,
 };
 pub use layout::{
-    AGENT_DB_FILE, AGENT_DIR, ARTIFACT_DIR, AgentPaths, CONTENT_PACKS_DIR, EXPORT_DIR, GROWTH_DIR,
-    GROWTH_JOURNAL_FILE, GROWTH_NAMES_FILE, INPUT_DIR, INPUT_SUFFIX, LOG_DIR, NARRATIVE_FILE,
-    SNAPSHOT_DIR, SNAPSHOT_SUFFIX, WORLD_INDEX_FILE, WORLDS_DIR, WorldPaths,
+    ACCESS_DIR, ACCESS_USERS_FILE, AGENT_DB_FILE, AGENT_DIR, ARTIFACT_DIR, AgentPaths,
+    CONTENT_PACKS_DIR, EXPORT_DIR, GROWTH_DIR, GROWTH_JOURNAL_FILE, GROWTH_NAMES_FILE, INPUT_DIR,
+    INPUT_SUFFIX, LOG_DIR, NARRATIVE_FILE, SNAPSHOT_DIR, SNAPSHOT_SUFFIX, WORLD_INDEX_FILE,
+    WORLDS_DIR, WorldPaths,
 };
 pub use narrative::{NARRATIVE_SCHEMA_VERSION, NarrativeError, NarrativeRow, NarrativeStore};
 pub use saves::{

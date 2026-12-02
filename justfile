@@ -15,7 +15,7 @@ setup-check:
     node --version
     pnpm --version
     @Write-Host "== rust toolchain pin =="
-    @if (-not (Select-String -Path rust-toolchain.toml -Pattern '1\.96\.0' -Quiet)) { Write-Error "rust-toolchain.toml is not pinned to 1.96.0"; exit 1 }
+    @if (-not (Select-String -Path rust-toolchain.toml -Pattern '1\.100\.1' -Quiet)) { Write-Error "rust-toolchain.toml is not pinned to 1.100.1"; exit 1 }
     @Write-Host "== workspace resolves =="
     cargo metadata --no-deps --format-version 1 | Out-Null
     @Write-Host "== node workspace installed =="
@@ -49,6 +49,10 @@ repo-map:
 # starts lying about where things are, and a liar is worse than no map.
 check-repo-map:
     cargo run --quiet -p repo-map -- --check docs/agent-map.md
+
+# Fail if active docs disagree with docs/status.json (single source of truth).
+check-doc-status:
+    node tools/dev/doc-status-check/main.mjs
 
 # Machine-check docs/dependency-rules.json against the real workspace.
 check-boundaries:
@@ -288,11 +292,25 @@ test-version-skew:
 test-performance:
     pwsh -NoProfile -File tests/performance/run-ab.ps1; exit $LASTEXITCODE
 
+# 快速迭代门禁：配置/文档/静态检查 + workspace 编译。
+# 不跑全量测试、clippy、前端/Python 套件。用于编辑循环；
+# 合并/发布前仍跑 `just verify`，因为它不是完成门禁。
+verify-fast:
+    just setup-check
+    just check-generated
+    just check-repo-map
+    just check-doc-status
+    just check-boundaries
+    just check-assets
+    cargo fmt --all --check
+    cargo check --workspace --all-targets
+
 # Full gate used before a job is reported done.
 verify:
     just setup-check
     just check-generated
     just check-repo-map
+    just check-doc-status
     just check-boundaries
     just check-assets
     just kernel-vectors

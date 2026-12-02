@@ -1,0 +1,3242 @@
+{
+  "source": {
+    "api": "OpenTopoData v1 (https://api.opentopodata.org/v1/)",
+    "datasets": {
+      "srtm90m": "SRTM 90m, NASA/USGS, 60°N–56°S",
+      "aster30m": "ASTER GDEM 30m, METI/NASA, 83°N–83°S"
+    },
+    "sampled_at": "2026-12-01T00:00:00+08:00",
+    "grid": "5x5 points around each reference city centre, offsets -0.25/-0.125/0/+0.125/+0.25 degrees",
+    "aggregation": "lowland=p10, inland=p50, highland=p90; slopes=median of 3x3 central-difference gradients by elevation tertile",
+    "note": "15 个气候代表城市中心 ±0.25° 的局部样本，不是气候带全域统计，也不是世界坐标；只用于给每个气候码一套可复算的地形量级。"
+  },
+  "profiles": [
+    {
+      "climate_code": 0,
+      "city": "Manaus",
+      "dataset": "srtm90m",
+      "sample_count": 25,
+      "lowland_elevation_m": 8,
+      "inland_elevation_m": 32,
+      "highland_elevation_m": 88,
+      "relief_m": 80,
+      "lowland_slope_bp": 17,
+      "inland_slope_bp": 18,
+      "highland_slope_bp": 26,
+      "min_elevation_m": 7,
+      "max_elevation_m": 115
+    },
+    {
+      "climate_code": 1,
+      "city": "Mumbai",
+      "dataset": "srtm90m",
+      "sample_count": 25,
+      "lowland_elevation_m": 0,
+      "inland_elevation_m": 0,
+      "highland_elevation_m": 37,
+      "relief_m": 37,
+      "lowland_slope_bp": 2,
+      "inland_slope_bp": 3,
+      "highland_slope_bp": 7,
+      "min_elevation_m": -1,
+      "max_elevation_m": 171
+    },
+    {
+      "climate_code": 2,
+      "city": "Dar es Salaam",
+      "dataset": "srtm90m",
+      "sample_count": 25,
+      "lowland_elevation_m": 0,
+      "inland_elevation_m": 27,
+      "highland_elevation_m": 125,
+      "relief_m": 125,
+      "lowland_slope_bp": 10,
+      "inland_slope_bp": 25,
+      "highland_slope_bp": 52,
+      "min_elevation_m": 0,
+      "max_elevation_m": 199
+    },
+    {
+      "climate_code": 3,
+      "city": "Riyadh",
+      "dataset": "srtm90m",
+      "sample_count": 25,
+      "lowland_elevation_m": 551,
+      "inland_elevation_m": 653,
+      "highland_elevation_m": 772,
+      "relief_m": 221,
+      "lowland_slope_bp": 35,
+      "inland_slope_bp": 78,
+      "highland_slope_bp": 49,
+      "min_elevation_m": 521,
+      "max_elevation_m": 801
+    },
+    {
+      "climate_code": 4,
+      "city": "Urumqi",
+      "dataset": "srtm90m",
+      "sample_count": 25,
+      "lowland_elevation_m": 521,
+      "inland_elevation_m": 907,
+      "highland_elevation_m": 1453,
+      "relief_m": 932,
+      "lowland_slope_bp": 137,
+      "inland_slope_bp": 202,
+      "highland_slope_bp": 257,
+      "min_elevation_m": 496,
+      "max_elevation_m": 1595
+    },
+    {
+      "climate_code": 5,
+      "city": "Ulaanbaatar",
+      "dataset": "srtm90m",
+      "sample_count": 25,
+      "lowland_elevation_m": 1286,
+      "inland_elevation_m": 1496,
+      "highland_elevation_m": 1740,
+      "relief_m": 454,
+      "lowland_slope_bp": 60,
+      "inland_slope_bp": 136,
+      "highland_slope_bp": 205,
+      "min_elevation_m": 1265,
+      "max_elevation_m": 2004
+    },
+    {
+      "climate_code": 6,
+      "city": "Barcelona",
+      "dataset": "srtm90m",
+      "sample_count": 25,
+      "lowland_elevation_m": 0,
+      "inland_elevation_m": 35,
+      "highland_elevation_m": 312,
+      "relief_m": 312,
+      "lowland_slope_bp": 13,
+      "inland_slope_bp": 113,
+      "highland_slope_bp": 96,
+      "min_elevation_m": 0,
+      "max_elevation_m": 525
+    },
+    {
+      "climate_code": 7,
+      "city": "Suzhou",
+      "dataset": "srtm90m",
+      "sample_count": 25,
+      "lowland_elevation_m": 22,
+      "inland_elevation_m": 27,
+      "highland_elevation_m": 31,
+      "relief_m": 9,
+      "lowland_slope_bp": 2,
+      "inland_slope_bp": 1,
+      "highland_slope_bp": 4,
+      "min_elevation_m": 17,
+      "max_elevation_m": 67
+    },
+    {
+      "climate_code": 8,
+      "city": "London",
+      "dataset": "srtm90m",
+      "sample_count": 25,
+      "lowland_elevation_m": 11,
+      "inland_elevation_m": 65,
+      "highland_elevation_m": 110,
+      "relief_m": 99,
+      "lowland_slope_bp": 30,
+      "inland_slope_bp": 36,
+      "highland_slope_bp": 28,
+      "min_elevation_m": 4,
+      "max_elevation_m": 185
+    },
+    {
+      "climate_code": 9,
+      "city": "Chicago",
+      "dataset": "srtm90m",
+      "sample_count": 25,
+      "lowland_elevation_m": 175,
+      "inland_elevation_m": 185,
+      "highland_elevation_m": 203,
+      "relief_m": 28,
+      "lowland_slope_bp": 17,
+      "inland_slope_bp": 11,
+      "highland_slope_bp": 11,
+      "min_elevation_m": 175,
+      "max_elevation_m": 229
+    },
+    {
+      "climate_code": 10,
+      "city": "Denver",
+      "dataset": "srtm90m",
+      "sample_count": 25,
+      "lowland_elevation_m": 1569,
+      "inland_elevation_m": 1683,
+      "highland_elevation_m": 1935,
+      "relief_m": 366,
+      "lowland_slope_bp": 34,
+      "inland_slope_bp": 73,
+      "highland_slope_bp": 197,
+      "min_elevation_m": 1546,
+      "max_elevation_m": 2625
+    },
+    {
+      "climate_code": 11,
+      "city": "Yakutsk",
+      "dataset": "aster30m",
+      "sample_count": 25,
+      "lowland_elevation_m": 81,
+      "inland_elevation_m": 120,
+      "highland_elevation_m": 206,
+      "relief_m": 125,
+      "lowland_slope_bp": 10,
+      "inland_slope_bp": 88,
+      "highland_slope_bp": 44,
+      "min_elevation_m": 76,
+      "max_elevation_m": 249
+    },
+    {
+      "climate_code": 12,
+      "city": "Norilsk",
+      "dataset": "aster30m",
+      "sample_count": 25,
+      "lowland_elevation_m": 18,
+      "inland_elevation_m": 161,
+      "highland_elevation_m": 389,
+      "relief_m": 371,
+      "lowland_slope_bp": 61,
+      "inland_slope_bp": 191,
+      "highland_slope_bp": 168,
+      "min_elevation_m": 14,
+      "max_elevation_m": 464
+    },
+    {
+      "climate_code": 13,
+      "city": "Ilulissat",
+      "dataset": "aster30m",
+      "sample_count": 25,
+      "lowland_elevation_m": 0,
+      "inland_elevation_m": 0,
+      "highland_elevation_m": 236,
+      "relief_m": 236,
+      "lowland_slope_bp": 6,
+      "inland_slope_bp": 32,
+      "highland_slope_bp": 313,
+      "min_elevation_m": 0,
+      "max_elevation_m": 374
+    },
+    {
+      "climate_code": 14,
+      "city": "Lhasa",
+      "dataset": "srtm90m",
+      "sample_count": 25,
+      "lowland_elevation_m": 3650,
+      "inland_elevation_m": 4163,
+      "highland_elevation_m": 5238,
+      "relief_m": 1588,
+      "lowland_slope_bp": 379,
+      "inland_slope_bp": 103,
+      "highland_slope_bp": 261,
+      "min_elevation_m": 3613,
+      "max_elevation_m": 5323
+    }
+  ],
+  "samples": [
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -3.35,
+      "lon": -60.27,
+      "elevation_m": 27,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -3.35,
+      "lon": -60.145,
+      "elevation_m": 14,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -3.35,
+      "lon": -60.02,
+      "elevation_m": 20,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -3.35,
+      "lon": -59.895,
+      "elevation_m": 19,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -3.35,
+      "lon": -59.77,
+      "elevation_m": 25,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -3.225,
+      "lon": -60.27,
+      "elevation_m": 59,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -3.225,
+      "lon": -60.145,
+      "elevation_m": 56,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -3.225,
+      "lon": -60.02,
+      "elevation_m": 33,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -3.225,
+      "lon": -59.895,
+      "elevation_m": 7,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -3.225,
+      "lon": -59.77,
+      "elevation_m": 7,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -3.1,
+      "lon": -60.27,
+      "elevation_m": 30,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -3.1,
+      "lon": -60.145,
+      "elevation_m": 8,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -3.1,
+      "lon": -60.02,
+      "elevation_m": 29,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -3.1,
+      "lon": -59.895,
+      "elevation_m": 60,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -3.1,
+      "lon": -59.77,
+      "elevation_m": 14,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -2.975,
+      "lon": -60.27,
+      "elevation_m": 32,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -2.975,
+      "lon": -60.145,
+      "elevation_m": 88,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -2.975,
+      "lon": -60.02,
+      "elevation_m": 27,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -2.975,
+      "lon": -59.895,
+      "elevation_m": 89,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -2.975,
+      "lon": -59.77,
+      "elevation_m": 88,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -2.85,
+      "lon": -60.27,
+      "elevation_m": 80,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -2.85,
+      "lon": -60.145,
+      "elevation_m": 80,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -2.85,
+      "lon": -60.02,
+      "elevation_m": 97,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -2.85,
+      "lon": -59.895,
+      "elevation_m": 72,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 0,
+      "city": "Manaus",
+      "lat": -2.85,
+      "lon": -59.77,
+      "elevation_m": 115,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 18.83,
+      "lon": 72.63,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 18.83,
+      "lon": 72.755,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 18.83,
+      "lon": 72.88,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 18.83,
+      "lon": 73.005,
+      "elevation_m": 72,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 18.83,
+      "lon": 73.13,
+      "elevation_m": 171,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 18.955,
+      "lon": 72.63,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 18.955,
+      "lon": 72.755,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 18.955,
+      "lon": 72.88,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 18.955,
+      "lon": 73.005,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 18.955,
+      "lon": 73.13,
+      "elevation_m": 15,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 19.08,
+      "lon": 72.63,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 19.08,
+      "lon": 72.755,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 19.08,
+      "lon": 72.88,
+      "elevation_m": 6,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 19.08,
+      "lon": 73.005,
+      "elevation_m": 5,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 19.08,
+      "lon": 73.13,
+      "elevation_m": 12,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 19.205,
+      "lon": 72.63,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 19.205,
+      "lon": 72.755,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 19.205,
+      "lon": 72.88,
+      "elevation_m": 37,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 19.205,
+      "lon": 73.005,
+      "elevation_m": 6,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 19.205,
+      "lon": 73.13,
+      "elevation_m": 18,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 19.33,
+      "lon": 72.63,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 19.33,
+      "lon": 72.755,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 19.33,
+      "lon": 72.88,
+      "elevation_m": -1,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 19.33,
+      "lon": 73.005,
+      "elevation_m": 8,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 1,
+      "city": "Mumbai",
+      "lat": 19.33,
+      "lon": 73.13,
+      "elevation_m": 126,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -7.04,
+      "lon": 39.03,
+      "elevation_m": 199,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -7.04,
+      "lon": 39.155,
+      "elevation_m": 95,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -7.04,
+      "lon": 39.28,
+      "elevation_m": 70,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -7.04,
+      "lon": 39.405,
+      "elevation_m": 39,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -7.04,
+      "lon": 39.53,
+      "elevation_m": 32,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -6.915,
+      "lon": 39.03,
+      "elevation_m": 190,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -6.915,
+      "lon": 39.155,
+      "elevation_m": 66,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -6.915,
+      "lon": 39.28,
+      "elevation_m": 50,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -6.915,
+      "lon": 39.405,
+      "elevation_m": 24,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -6.915,
+      "lon": 39.53,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -6.79,
+      "lon": 39.03,
+      "elevation_m": 125,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -6.79,
+      "lon": 39.155,
+      "elevation_m": 122,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -6.79,
+      "lon": 39.28,
+      "elevation_m": 15,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -6.79,
+      "lon": 39.405,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -6.79,
+      "lon": 39.53,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -6.665,
+      "lon": 39.03,
+      "elevation_m": 125,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -6.665,
+      "lon": 39.155,
+      "elevation_m": 98,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -6.665,
+      "lon": 39.28,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -6.665,
+      "lon": 39.405,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -6.665,
+      "lon": 39.53,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -6.54,
+      "lon": 39.03,
+      "elevation_m": 27,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -6.54,
+      "lon": 39.155,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -6.54,
+      "lon": 39.28,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -6.54,
+      "lon": 39.405,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 2,
+      "city": "Dar es Salaam",
+      "lat": -6.54,
+      "lon": 39.53,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.46,
+      "lon": 46.43,
+      "elevation_m": 616,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.46,
+      "lon": 46.555,
+      "elevation_m": 725,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.46,
+      "lon": 46.68,
+      "elevation_m": 703,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.46,
+      "lon": 46.805,
+      "elevation_m": 547,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.46,
+      "lon": 46.93,
+      "elevation_m": 521,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.585,
+      "lon": 46.43,
+      "elevation_m": 796,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.585,
+      "lon": 46.555,
+      "elevation_m": 772,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.585,
+      "lon": 46.68,
+      "elevation_m": 623,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.585,
+      "lon": 46.805,
+      "elevation_m": 563,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.585,
+      "lon": 46.93,
+      "elevation_m": 551,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.71,
+      "lon": 46.43,
+      "elevation_m": 801,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.71,
+      "lon": 46.555,
+      "elevation_m": 653,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.71,
+      "lon": 46.68,
+      "elevation_m": 622,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.71,
+      "lon": 46.805,
+      "elevation_m": 604,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.71,
+      "lon": 46.93,
+      "elevation_m": 706,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.835,
+      "lon": 46.43,
+      "elevation_m": 778,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.835,
+      "lon": 46.555,
+      "elevation_m": 683,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.835,
+      "lon": 46.68,
+      "elevation_m": 654,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.835,
+      "lon": 46.805,
+      "elevation_m": 594,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.835,
+      "lon": 46.93,
+      "elevation_m": 620,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.96,
+      "lon": 46.43,
+      "elevation_m": 738,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.96,
+      "lon": 46.555,
+      "elevation_m": 665,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.96,
+      "lon": 46.68,
+      "elevation_m": 621,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.96,
+      "lon": 46.805,
+      "elevation_m": 600,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 3,
+      "city": "Riyadh",
+      "lat": 24.96,
+      "lon": 46.93,
+      "elevation_m": 681,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 43.58,
+      "lon": 87.37,
+      "elevation_m": 1453,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 43.58,
+      "lon": 87.495,
+      "elevation_m": 1320,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 43.58,
+      "lon": 87.62,
+      "elevation_m": 1176,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 43.58,
+      "lon": 87.745,
+      "elevation_m": 1122,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 43.58,
+      "lon": 87.87,
+      "elevation_m": 1183,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 43.705,
+      "lon": 87.37,
+      "elevation_m": 1192,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 43.705,
+      "lon": 87.495,
+      "elevation_m": 1142,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 43.705,
+      "lon": 87.62,
+      "elevation_m": 1006,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 43.705,
+      "lon": 87.745,
+      "elevation_m": 1595,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 43.705,
+      "lon": 87.87,
+      "elevation_m": 1536,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 43.83,
+      "lon": 87.37,
+      "elevation_m": 907,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 43.83,
+      "lon": 87.495,
+      "elevation_m": 840,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 43.83,
+      "lon": 87.62,
+      "elevation_m": 832,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 43.83,
+      "lon": 87.745,
+      "elevation_m": 946,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 43.83,
+      "lon": 87.87,
+      "elevation_m": 1486,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 43.955,
+      "lon": 87.37,
+      "elevation_m": 625,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 43.955,
+      "lon": 87.495,
+      "elevation_m": 589,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 43.955,
+      "lon": 87.62,
+      "elevation_m": 612,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 43.955,
+      "lon": 87.745,
+      "elevation_m": 726,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 43.955,
+      "lon": 87.87,
+      "elevation_m": 899,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 44.08,
+      "lon": 87.37,
+      "elevation_m": 521,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 44.08,
+      "lon": 87.495,
+      "elevation_m": 496,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 44.08,
+      "lon": 87.62,
+      "elevation_m": 502,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 44.08,
+      "lon": 87.745,
+      "elevation_m": 645,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 4,
+      "city": "Urumqi",
+      "lat": 44.08,
+      "lon": 87.87,
+      "elevation_m": 705,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 47.64,
+      "lon": 106.66,
+      "elevation_m": 1307,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 47.64,
+      "lon": 106.785,
+      "elevation_m": 1340,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 47.64,
+      "lon": 106.91,
+      "elevation_m": 1395,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 47.64,
+      "lon": 107.035,
+      "elevation_m": 1512,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 47.64,
+      "lon": 107.16,
+      "elevation_m": 1562,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 47.765,
+      "lon": 106.66,
+      "elevation_m": 1318,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 47.765,
+      "lon": 106.785,
+      "elevation_m": 1413,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 47.765,
+      "lon": 106.91,
+      "elevation_m": 1593,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 47.765,
+      "lon": 107.035,
+      "elevation_m": 2004,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 47.765,
+      "lon": 107.16,
+      "elevation_m": 1740,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 47.89,
+      "lon": 106.66,
+      "elevation_m": 1292,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 47.89,
+      "lon": 106.785,
+      "elevation_m": 1265,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 47.89,
+      "lon": 106.91,
+      "elevation_m": 1286,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 47.89,
+      "lon": 107.035,
+      "elevation_m": 1319,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 47.89,
+      "lon": 107.16,
+      "elevation_m": 1568,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 48.015,
+      "lon": 106.66,
+      "elevation_m": 1496,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 48.015,
+      "lon": 106.785,
+      "elevation_m": 1496,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 48.015,
+      "lon": 106.91,
+      "elevation_m": 1447,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 48.015,
+      "lon": 107.035,
+      "elevation_m": 1513,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 48.015,
+      "lon": 107.16,
+      "elevation_m": 1616,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 48.14,
+      "lon": 106.66,
+      "elevation_m": 1275,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 48.14,
+      "lon": 106.785,
+      "elevation_m": 1581,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 48.14,
+      "lon": 106.91,
+      "elevation_m": 1663,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 48.14,
+      "lon": 107.035,
+      "elevation_m": 1830,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 5,
+      "city": "Ulaanbaatar",
+      "lat": 48.14,
+      "lon": 107.16,
+      "elevation_m": 1892,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.14,
+      "lon": 1.92,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.14,
+      "lon": 2.045,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.14,
+      "lon": 2.17,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.14,
+      "lon": 2.295,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.14,
+      "lon": 2.42,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.265,
+      "lon": 1.92,
+      "elevation_m": 90,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.265,
+      "lon": 2.045,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.265,
+      "lon": 2.17,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.265,
+      "lon": 2.295,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.265,
+      "lon": 2.42,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.39,
+      "lon": 1.92,
+      "elevation_m": 410,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.39,
+      "lon": 2.045,
+      "elevation_m": 57,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.39,
+      "lon": 2.17,
+      "elevation_m": 35,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.39,
+      "lon": 2.295,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.39,
+      "lon": 2.42,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.515,
+      "lon": 1.92,
+      "elevation_m": 78,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.515,
+      "lon": 2.045,
+      "elevation_m": 219,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.515,
+      "lon": 2.17,
+      "elevation_m": 124,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.515,
+      "lon": 2.295,
+      "elevation_m": 312,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.515,
+      "lon": 2.42,
+      "elevation_m": 0,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.64,
+      "lon": 1.92,
+      "elevation_m": 377,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.64,
+      "lon": 2.045,
+      "elevation_m": 525,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.64,
+      "lon": 2.17,
+      "elevation_m": 272,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.64,
+      "lon": 2.295,
+      "elevation_m": 190,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 6,
+      "city": "Barcelona",
+      "lat": 41.64,
+      "lon": 2.42,
+      "elevation_m": 216,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.38,
+      "lon": 116.73,
+      "elevation_m": 26,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.38,
+      "lon": 116.855,
+      "elevation_m": 26,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.38,
+      "lon": 116.98,
+      "elevation_m": 26,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.38,
+      "lon": 117.105,
+      "elevation_m": 17,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.38,
+      "lon": 117.23,
+      "elevation_m": 18,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.505,
+      "lon": 116.73,
+      "elevation_m": 29,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.505,
+      "lon": 116.855,
+      "elevation_m": 30,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.505,
+      "lon": 116.98,
+      "elevation_m": 25,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.505,
+      "lon": 117.105,
+      "elevation_m": 25,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.505,
+      "lon": 117.23,
+      "elevation_m": 24,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.63,
+      "lon": 116.73,
+      "elevation_m": 31,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.63,
+      "lon": 116.855,
+      "elevation_m": 29,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.63,
+      "lon": 116.98,
+      "elevation_m": 30,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.63,
+      "lon": 117.105,
+      "elevation_m": 22,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.63,
+      "lon": 117.23,
+      "elevation_m": 27,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.755,
+      "lon": 116.73,
+      "elevation_m": 28,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.755,
+      "lon": 116.855,
+      "elevation_m": 28,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.755,
+      "lon": 116.98,
+      "elevation_m": 31,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.755,
+      "lon": 117.105,
+      "elevation_m": 27,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.755,
+      "lon": 117.23,
+      "elevation_m": 29,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.88,
+      "lon": 116.73,
+      "elevation_m": 31,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.88,
+      "lon": 116.855,
+      "elevation_m": 41,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.88,
+      "lon": 116.98,
+      "elevation_m": 67,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.88,
+      "lon": 117.105,
+      "elevation_m": 25,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 7,
+      "city": "Suzhou",
+      "lat": 33.88,
+      "lon": 117.23,
+      "elevation_m": 27,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.26,
+      "lon": -0.38,
+      "elevation_m": 144,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.26,
+      "lon": -0.255,
+      "elevation_m": 181,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.26,
+      "lon": -0.13,
+      "elevation_m": 110,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.26,
+      "lon": -0.005,
+      "elevation_m": 109,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.26,
+      "lon": 0.12,
+      "elevation_m": 185,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.385,
+      "lon": -0.38,
+      "elevation_m": 11,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.385,
+      "lon": -0.255,
+      "elevation_m": 22,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.385,
+      "lon": -0.13,
+      "elevation_m": 36,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.385,
+      "lon": -0.005,
+      "elevation_m": 58,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.385,
+      "lon": 0.12,
+      "elevation_m": 60,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.51,
+      "lon": -0.38,
+      "elevation_m": 33,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.51,
+      "lon": -0.255,
+      "elevation_m": 11,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.51,
+      "lon": -0.13,
+      "elevation_m": 27,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.51,
+      "lon": -0.005,
+      "elevation_m": 15,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.51,
+      "lon": 0.12,
+      "elevation_m": 4,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.635,
+      "lon": -0.38,
+      "elevation_m": 93,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.635,
+      "lon": -0.255,
+      "elevation_m": 105,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.635,
+      "lon": -0.13,
+      "elevation_m": 65,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.635,
+      "lon": -0.005,
+      "elevation_m": 63,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.635,
+      "lon": 0.12,
+      "elevation_m": 65,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.76,
+      "lon": -0.38,
+      "elevation_m": 108,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.76,
+      "lon": -0.255,
+      "elevation_m": 74,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.76,
+      "lon": -0.13,
+      "elevation_m": 84,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.76,
+      "lon": -0.005,
+      "elevation_m": 34,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 8,
+      "city": "London",
+      "lat": 51.76,
+      "lon": 0.12,
+      "elevation_m": 78,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 41.63,
+      "lon": -87.88,
+      "elevation_m": 229,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 41.63,
+      "lon": -87.755,
+      "elevation_m": 199,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 41.63,
+      "lon": -87.63,
+      "elevation_m": 185,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 41.63,
+      "lon": -87.505,
+      "elevation_m": 181,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 41.63,
+      "lon": -87.38,
+      "elevation_m": 185,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 41.755,
+      "lon": -87.88,
+      "elevation_m": 201,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 41.755,
+      "lon": -87.755,
+      "elevation_m": 189,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 41.755,
+      "lon": -87.63,
+      "elevation_m": 180,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 41.755,
+      "lon": -87.505,
+      "elevation_m": 175,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 41.755,
+      "lon": -87.38,
+      "elevation_m": 175,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 41.88,
+      "lon": -87.88,
+      "elevation_m": 195,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 41.88,
+      "lon": -87.755,
+      "elevation_m": 187,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 41.88,
+      "lon": -87.63,
+      "elevation_m": 218,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 41.88,
+      "lon": -87.505,
+      "elevation_m": 175,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 41.88,
+      "lon": -87.38,
+      "elevation_m": 175,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 42.005,
+      "lon": -87.88,
+      "elevation_m": 201,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 42.005,
+      "lon": -87.755,
+      "elevation_m": 189,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 42.005,
+      "lon": -87.63,
+      "elevation_m": 175,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 42.005,
+      "lon": -87.505,
+      "elevation_m": 175,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 42.005,
+      "lon": -87.38,
+      "elevation_m": 175,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 42.13,
+      "lon": -87.88,
+      "elevation_m": 203,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 42.13,
+      "lon": -87.755,
+      "elevation_m": 209,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 42.13,
+      "lon": -87.63,
+      "elevation_m": 175,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 42.13,
+      "lon": -87.505,
+      "elevation_m": 175,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 9,
+      "city": "Chicago",
+      "lat": 42.13,
+      "lon": -87.38,
+      "elevation_m": 175,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.49,
+      "lon": -105.24,
+      "elevation_m": 2625,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.49,
+      "lon": -105.115,
+      "elevation_m": 1845,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.49,
+      "lon": -104.99,
+      "elevation_m": 1780,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.49,
+      "lon": -104.865,
+      "elevation_m": 1935,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.49,
+      "lon": -104.74,
+      "elevation_m": 1878,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.615,
+      "lon": -105.24,
+      "elevation_m": 2152,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.615,
+      "lon": -105.115,
+      "elevation_m": 1738,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.615,
+      "lon": -104.99,
+      "elevation_m": 1663,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.615,
+      "lon": -104.865,
+      "elevation_m": 1743,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.615,
+      "lon": -104.74,
+      "elevation_m": 1789,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.74,
+      "lon": -105.24,
+      "elevation_m": 2022,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.74,
+      "lon": -105.115,
+      "elevation_m": 1702,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.74,
+      "lon": -104.99,
+      "elevation_m": 1602,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.74,
+      "lon": -104.865,
+      "elevation_m": 1637,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.74,
+      "lon": -104.74,
+      "elevation_m": 1683,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.865,
+      "lon": -105.24,
+      "elevation_m": 1903,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.865,
+      "lon": -105.115,
+      "elevation_m": 1680,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.865,
+      "lon": -104.99,
+      "elevation_m": 1619,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.865,
+      "lon": -104.865,
+      "elevation_m": 1569,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.865,
+      "lon": -104.74,
+      "elevation_m": 1615,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.99,
+      "lon": -105.24,
+      "elevation_m": 1637,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.99,
+      "lon": -105.115,
+      "elevation_m": 1621,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.99,
+      "lon": -104.99,
+      "elevation_m": 1589,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.99,
+      "lon": -104.865,
+      "elevation_m": 1549,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 10,
+      "city": "Denver",
+      "lat": 39.99,
+      "lon": -104.74,
+      "elevation_m": 1546,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 61.78,
+      "lon": 129.43,
+      "elevation_m": 172,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 61.78,
+      "lon": 129.555,
+      "elevation_m": 176,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 61.78,
+      "lon": 129.68,
+      "elevation_m": 84,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 61.78,
+      "lon": 129.805,
+      "elevation_m": 106,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 61.78,
+      "lon": 129.93,
+      "elevation_m": 134,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 61.905,
+      "lon": 129.43,
+      "elevation_m": 249,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 61.905,
+      "lon": 129.555,
+      "elevation_m": 87,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 61.905,
+      "lon": 129.68,
+      "elevation_m": 76,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 61.905,
+      "lon": 129.805,
+      "elevation_m": 84,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 61.905,
+      "lon": 129.93,
+      "elevation_m": 120,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 62.03,
+      "lon": 129.43,
+      "elevation_m": 239,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 62.03,
+      "lon": 129.555,
+      "elevation_m": 190,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 62.03,
+      "lon": 129.68,
+      "elevation_m": 92,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 62.03,
+      "lon": 129.805,
+      "elevation_m": 81,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 62.03,
+      "lon": 129.93,
+      "elevation_m": 82,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 62.155,
+      "lon": 129.43,
+      "elevation_m": 201,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 62.155,
+      "lon": 129.555,
+      "elevation_m": 125,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 62.155,
+      "lon": 129.68,
+      "elevation_m": 149,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 62.155,
+      "lon": 129.805,
+      "elevation_m": 100,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 62.155,
+      "lon": 129.93,
+      "elevation_m": 115,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 62.28,
+      "lon": 129.43,
+      "elevation_m": 218,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 62.28,
+      "lon": 129.555,
+      "elevation_m": 206,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 62.28,
+      "lon": 129.68,
+      "elevation_m": 203,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 62.28,
+      "lon": 129.805,
+      "elevation_m": 91,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 11,
+      "city": "Yakutsk",
+      "lat": 62.28,
+      "lon": 129.93,
+      "elevation_m": 79,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.1,
+      "lon": 87.95,
+      "elevation_m": 248,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.1,
+      "lon": 88.075,
+      "elevation_m": 306,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.1,
+      "lon": 88.2,
+      "elevation_m": 389,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.1,
+      "lon": 88.325,
+      "elevation_m": 464,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.1,
+      "lon": 88.45,
+      "elevation_m": 364,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.225,
+      "lon": 87.95,
+      "elevation_m": 388,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.225,
+      "lon": 88.075,
+      "elevation_m": 401,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.225,
+      "lon": 88.2,
+      "elevation_m": 292,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.225,
+      "lon": 88.325,
+      "elevation_m": 161,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.225,
+      "lon": 88.45,
+      "elevation_m": 107,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.35,
+      "lon": 87.95,
+      "elevation_m": 168,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.35,
+      "lon": 88.075,
+      "elevation_m": 191,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.35,
+      "lon": 88.2,
+      "elevation_m": 69,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.35,
+      "lon": 88.325,
+      "elevation_m": 30,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.35,
+      "lon": 88.45,
+      "elevation_m": 26,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.475,
+      "lon": 87.95,
+      "elevation_m": 18,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.475,
+      "lon": 88.075,
+      "elevation_m": 27,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.475,
+      "lon": 88.2,
+      "elevation_m": 21,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.475,
+      "lon": 88.325,
+      "elevation_m": 41,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.475,
+      "lon": 88.45,
+      "elevation_m": 54,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.6,
+      "lon": 87.95,
+      "elevation_m": 18,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.6,
+      "lon": 88.075,
+      "elevation_m": 14,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.6,
+      "lon": 88.2,
+      "elevation_m": 54,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.6,
+      "lon": 88.325,
+      "elevation_m": 214,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 12,
+      "city": "Norilsk",
+      "lat": 69.6,
+      "lon": 88.45,
+      "elevation_m": 390,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 68.97,
+      "lon": -51.35,
+      "elevation_m": 0,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 68.97,
+      "lon": -51.225,
+      "elevation_m": 0,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 68.97,
+      "lon": -51.1,
+      "elevation_m": 22,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 68.97,
+      "lon": -50.975,
+      "elevation_m": 297,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 68.97,
+      "lon": -50.85,
+      "elevation_m": 17,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 69.095,
+      "lon": -51.35,
+      "elevation_m": 0,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 69.095,
+      "lon": -51.225,
+      "elevation_m": 0,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 69.095,
+      "lon": -51.1,
+      "elevation_m": 6,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 69.095,
+      "lon": -50.975,
+      "elevation_m": 32,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 69.095,
+      "lon": -50.85,
+      "elevation_m": 316,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 69.22,
+      "lon": -51.35,
+      "elevation_m": 0,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 69.22,
+      "lon": -51.225,
+      "elevation_m": 0,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 69.22,
+      "lon": -51.1,
+      "elevation_m": 19,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 69.22,
+      "lon": -50.975,
+      "elevation_m": 236,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 69.22,
+      "lon": -50.85,
+      "elevation_m": 374,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 69.345,
+      "lon": -51.35,
+      "elevation_m": 0,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 69.345,
+      "lon": -51.225,
+      "elevation_m": 0,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 69.345,
+      "lon": -51.1,
+      "elevation_m": 0,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 69.345,
+      "lon": -50.975,
+      "elevation_m": 0,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 69.345,
+      "lon": -50.85,
+      "elevation_m": 182,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 69.47,
+      "lon": -51.35,
+      "elevation_m": 0,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 69.47,
+      "lon": -51.225,
+      "elevation_m": 0,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 69.47,
+      "lon": -51.1,
+      "elevation_m": 0,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 69.47,
+      "lon": -50.975,
+      "elevation_m": 0,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 13,
+      "city": "Ilulissat",
+      "lat": 69.47,
+      "lon": -50.85,
+      "elevation_m": 0,
+      "dataset": "aster30m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.4,
+      "lon": 90.89,
+      "elevation_m": 3613,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.4,
+      "lon": 91.015,
+      "elevation_m": 4681,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.4,
+      "lon": 91.14,
+      "elevation_m": 4112,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.4,
+      "lon": 91.265,
+      "elevation_m": 3782,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.4,
+      "lon": 91.39,
+      "elevation_m": 4293,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.525,
+      "lon": 90.89,
+      "elevation_m": 4381,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.525,
+      "lon": 91.015,
+      "elevation_m": 3650,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.525,
+      "lon": 91.14,
+      "elevation_m": 4562,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.525,
+      "lon": 91.265,
+      "elevation_m": 5238,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.525,
+      "lon": 91.39,
+      "elevation_m": 5255,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.65,
+      "lon": 90.89,
+      "elevation_m": 3937,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.65,
+      "lon": 91.015,
+      "elevation_m": 3647,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.65,
+      "lon": 91.14,
+      "elevation_m": 3655,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.65,
+      "lon": 91.265,
+      "elevation_m": 3762,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.65,
+      "lon": 91.39,
+      "elevation_m": 3770,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.775,
+      "lon": 90.89,
+      "elevation_m": 5290,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.775,
+      "lon": 91.015,
+      "elevation_m": 5323,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.775,
+      "lon": 91.14,
+      "elevation_m": 4846,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.775,
+      "lon": 91.265,
+      "elevation_m": 5125,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.775,
+      "lon": 91.39,
+      "elevation_m": 4420,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.9,
+      "lon": 90.89,
+      "elevation_m": 4536,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.9,
+      "lon": 91.015,
+      "elevation_m": 4163,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.9,
+      "lon": 91.14,
+      "elevation_m": 3827,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.9,
+      "lon": 91.265,
+      "elevation_m": 3756,
+      "dataset": "srtm90m"
+    },
+    {
+      "code": 14,
+      "city": "Lhasa",
+      "lat": 29.9,
+      "lon": 91.39,
+      "elevation_m": 3973,
+      "dataset": "srtm90m"
+    }
+  ]
+}

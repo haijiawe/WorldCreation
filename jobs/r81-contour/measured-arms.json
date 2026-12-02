@@ -1,0 +1,201 @@
+[
+  {
+    "arm": "trade_off",
+    "report": {
+      "alive": 752,
+      "births": 0,
+      "deaths": 248,
+      "deaths_by_location": {
+        "continental_dry site 1": 15,
+        "continental_dry site 2": 18,
+        "ice_cap site 1": 72,
+        "ice_cap site 2": 72,
+        "tundra site 1": 35,
+        "tundra site 2": 36
+      },
+      "grain_by_location": {
+        "continental_dry site 1": 0,
+        "continental_dry site 2": 0,
+        "ice_cap site 1": 0,
+        "ice_cap site 2": 0,
+        "mediterranean site 1": 4729,
+        "mediterranean site 2": 4790,
+        "tropical_monsoon site 1": 13074,
+        "tropical_monsoon site 2": 11696,
+        "tropical_rainforest site 1": 35287,
+        "tropical_rainforest site 2": 35328,
+        "tropical_savanna site 1": 3049,
+        "tropical_savanna site 2": 2866,
+        "tundra site 1": 0,
+        "tundra site 2": 0
+      },
+      "state_hash": "9d5ff2e1d5ab10a1c28cc88a3e487bb2cb77835ad02ccefb24e3739af0bbe00f",
+      "transport": {
+        "burned": 0,
+        "delivered": 0,
+        "levy": 0,
+        "shipped": 0
+      }
+    }
+  },
+  {
+    "arm": "trade_on",
+    "report": {
+      "alive": 1000,
+      "births": 0,
+      "deaths": 0,
+      "deaths_by_location": {},
+      "grain_by_location": {
+        "continental_dry site 1": 599,
+        "continental_dry site 2": 599,
+        "ice_cap site 1": 599,
+        "ice_cap site 2": 599,
+        "mediterranean site 1": 1090,
+        "mediterranean site 2": 4746,
+        "tropical_monsoon site 1": 11995,
+        "tropical_monsoon site 2": 10837,
+        "tropical_rainforest site 1": 13245,
+        "tropical_rainforest site 2": 31205,
+        "tropical_savanna site 1": 3204,
+        "tropical_savanna site 2": 3144,
+        "tundra site 1": 599,
+        "tundra site 2": 599
+      },
+      "state_hash": "0de1171289daabdfe0e49c519aaec31695b31d814f9e2ee627e3ab9a2e06dbf3",
+      "transport": {
+        "burned": 4458,
+        "delivered": 33347,
+        "levy": 810,
+        "shipped": 37805
+      }
+    }
+  },
+  {
+    "arm": "movement_on",
+    "report": {
+      "alive": 1000,
+      "births": 0,
+      "deaths": 0,
+      "deaths_by_location": {},
+      "grain_by_location": {
+        "continental_dry site 1": 599,
+        "continental_dry site 2": 599,
+        "ice_cap site 1": 599,
+        "ice_cap site 2": 599,
+        "mediterranean site 1": 1090,
+        "mediterranean site 2": 4746,
+        "tropical_monsoon site 1": 11995,
+        "tropical_monsoon site 2": 10837,
+        "tropical_rainforest site 1": 13245,
+        "tropical_rainforest site 2": 31205,
+        "tropical_savanna site 1": 3204,
+        "tropical_savanna site 2": 3144,
+        "tundra site 1": 599,
+        "tundra site 2": 599
+      },
+      "state_hash": "d7729fde2caafc80b461f795b27ed80e86f60e23f236653d423045f8284cafe6",
+      "transport": {
+        "burned": 4458,
+        "delivered": 33347,
+        "levy": 810,
+        "shipped": 37805
+      }
+    }
+  },
+  {
+    "arm": "world_live",
+    "report": {
+      "alive": 1000,
+      "births": 0,
+      "deaths": 0,
+      "deaths_by_location": {},
+      "grain_by_location": {
+        "continental_dry site 1": 599,
+        "continental_dry site 2": 599,
+        "ice_cap site 1": 599,
+        "ice_cap site 2": 599,
+        "mediterranean site 1": 1546,
+        "mediterranean site 2": 5870,
+        "tropical_monsoon site 1": 13622,
+        "tropical_monsoon site 2": 12303,
+        "tropical_rainforest site 1": 17647,
+        "tropical_rainforest site 2": 33935,
+        "tropical_savanna site 1": 3280,
+        "tropical_savanna site 2": 3220,
+        "tundra site 1": 599,
+        "tundra site 2": 599
+      },
+      "state_hash": "abb833ca7877d62e0905e4bb9b39101908813de817c3299501f02c76d92ea0e3",
+      "transport": {
+        "burned": 3728,
+        "delivered": 28319,
+        "levy": 54,
+        "shipped": 32047
+      }
+    }
+  },
+  {
+    "arm": "forage_only",
+    "report": {
+      "alive": 1000,
+      "births": 0,
+      "deaths": 0,
+      "deaths_by_location": {},
+      "grain_by_location": {
+        "continental_dry site 1": 599,
+        "continental_dry site 2": 599,
+        "ice_cap site 1": 599,
+        "ice_cap site 2": 599,
+        "mediterranean site 1": 1546,
+        "mediterranean site 2": 5870,
+        "tropical_monsoon site 1": 13622,
+        "tropical_monsoon site 2": 12303,
+        "tropical_rainforest site 1": 17647,
+        "tropical_rainforest site 2": 33935,
+        "tropical_savanna site 1": 3280,
+        "tropical_savanna site 2": 3220,
+        "tundra site 1": 599,
+        "tundra site 2": 599
+      },
+      "state_hash": "6a7756d016f6d232e62c99579934819fc300855e23dcc6624642a83b3e871f6d",
+      "transport": {
+        "burned": 3728,
+        "delivered": 28319,
+        "levy": 54,
+        "shipped": 32047
+      }
+    }
+  },
+  {
+    "arm": "nature_live",
+    "report": {
+      "alive": 1000,
+      "births": 0,
+      "deaths": 0,
+      "deaths_by_location": {},
+      "grain_by_location": {
+        "continental_dry site 1": 599,
+        "continental_dry site 2": 599,
+        "ice_cap site 1": 599,
+        "ice_cap site 2": 599,
+        "mediterranean site 1": 4546,
+        "mediterranean site 2": 9563,
+        "tropical_monsoon site 1": 21290,
+        "tropical_monsoon site 2": 20052,
+        "tropical_rainforest site 1": 35530,
+        "tropical_rainforest site 2": 52642,
+        "tropical_savanna site 1": 6892,
+        "tropical_savanna site 2": 6656,
+        "tundra site 1": 599,
+        "tundra site 2": 599
+      },
+      "state_hash": "cd2ec411653829499f4179e3e8c8445775c620ddb105ecf3ea256d86ddbe6c72",
+      "transport": {
+        "burned": 3952,
+        "delivered": 29950,
+        "levy": 946,
+        "shipped": 33902
+      }
+    }
+  }
+]

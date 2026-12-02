@@ -1,0 +1,127 @@
+{
+  "out": "E:\\GitHub\\我的项目\\WorldCreation-main\\jobs\\r75-e7e-health-ledger\\replay.json",
+  "results": [
+    {
+      "arm": "small-10y",
+      "seed": 1,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r75\\small-10y-seed-1",
+      "ticks": 87600,
+      "expected_hash": "7259f21f68e6fd87c8cf26c5eb6d4ca7bbda0acc4fe701ee6b292bd76536c40b",
+      "before": {
+        "infections": 26,
+        "recoveries": 26,
+        "seir_deaths": 0,
+        "births": 1,
+        "disease_deaths": 0,
+        "maternal_deaths": 0,
+        "infant_deaths": 0,
+        "active_cases": 0,
+        "open_cases": 0,
+        "age_missing_infections": 0,
+        "age_missing_deaths": 0,
+        "age_bands": [
+          {
+            "case_fatality_bp": null,
+            "deaths": 0,
+            "infections": 0,
+            "label": "0-4"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 2,
+            "label": "5-17"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 18,
+            "label": "18-49"
+          },
+          {
+            "case_fatality_bp": null,
+            "deaths": 0,
+            "infections": 0,
+            "label": "50-64"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 6,
+            "label": "65+"
+          }
+        ]
+      },
+      "ok": true,
+      "code": 0,
+      "baseline_tick": "78840",
+      "ticks_compared": 8760,
+      "first_divergence": "unparsed",
+      "state_hash": "7259f21f68e6fd87c8cf26c5eb6d4ca7bbda0acc4fe701ee6b292bd76536c40b",
+      "ledger_same": true,
+      "stderr": "worldctl: reconstructed the archive boundary at tick 78840 (6664 durable events)\nworldctl: reconstructed the archive boundary at tick 87600 (6643 durable events)\nworldctl: replayed 8760 ticks from the save at tick 78840 (cd2a6558ef097276249197751a22a9d7/ce8eb5ada0c4d7a0accfdb44a17f0567b78e032fe431edafa6c4985ffcb35648.wcsnap) and matched the trace\n",
+      "seconds": 230.67
+    },
+    {
+      "arm": "thousand-10y",
+      "seed": 1,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r75\\thousand-10y-seed-1",
+      "ticks": 87600,
+      "expected_hash": "602ffffd4c7e5764435015eee0833ca4e5f6e91b7ac58cfd3728263e83e9eaae",
+      "before": {
+        "infections": 437,
+        "recoveries": 433,
+        "seir_deaths": 2,
+        "births": 91,
+        "disease_deaths": 2,
+        "maternal_deaths": 0,
+        "infant_deaths": 0,
+        "active_cases": 0,
+        "open_cases": 2,
+        "age_missing_infections": 0,
+        "age_missing_deaths": 0,
+        "age_bands": [
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 18,
+            "label": "0-4"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 67,
+            "label": "5-17"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 230,
+            "label": "18-49"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 51,
+            "label": "50-64"
+          },
+          {
+            "case_fatality_bp": 281,
+            "deaths": 2,
+            "infections": 71,
+            "label": "65+"
+          }
+        ]
+      },
+      "ok": true,
+      "code": 0,
+      "baseline_tick": "78840",
+      "ticks_compared": 8760,
+      "first_divergence": "unparsed",
+      "state_hash": "602ffffd4c7e5764435015eee0833ca4e5f6e91b7ac58cfd3728263e83e9eaae",
+      "ledger_same": true,
+      "stderr": "worldctl: reconstructed the archive boundary at tick 78840 (9072 durable events)\nworldctl: reconstructed the archive boundary at tick 87600 (9283 durable events)\nworldctl: replayed 8760 ticks from the save at tick 78840 (cd2a6558ef097276249197751a22a9d7/2ef4b0d5ac589baa9ba5ab7183bf3cb3624656cc7c3ded7afd5ddc2668fce2d8.wcsnap) and matched the trace\n",
+      "seconds": 641.18
+    }
+  ]
+}

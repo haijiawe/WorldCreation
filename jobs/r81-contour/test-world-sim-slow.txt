@@ -1,0 +1,115 @@
+### industry
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s
+     Running tests\industry.rs (D:\hearth-target\debug\deps\industry-d25ce01326928a4b.exe)
+
+running 10 tests
+test a_location_without_surplus_gets_no_workshop ... ok
+test a_workshop_expands_upward_and_only_once_per_year ... ok
+test a_workshop_is_filed_under_its_location_and_never_as_a_subject ... ok
+test a_world_that_never_found_steam_never_builds_a_workshop ... ok
+test an_upgrade_needs_the_inventions_the_old_engine_priced_it_at ... ok
+test industry_writes_nothing_but_facts ... ok
+test the_ceilings_are_the_old_numbers ... ok
+test the_payloads_are_the_frozen_lengths ... ok
+test the_world_climbs_one_rung_at_a_time_and_stops_at_the_top ... ok
+test the_yearly_budget_is_a_year_not_a_day ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.23s
+
+### industry exit=0
+### cognition
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.17s
+     Running tests\cognition.rs (D:\hearth-target\debug\deps\cognition-9394163bfe62905e.exe)
+
+running 30 tests
+test a_crowd_never_stands_above_the_ceiling_of_its_land ... ok
+test a_dead_being_keeps_its_mind_but_gains_no_memories ... ok
+test a_full_meal_in_the_larder_counts_as_food ... ok
+test a_full_meal_on_the_ledger_counts_as_food ... ok
+test a_goal_for_a_dead_being_is_refused ... ok
+test a_goal_for_an_unknown_being_is_refused ... ok
+test a_hungry_crowd_migrates_into_the_room_the_granary_has ... ok
+test a_landed_model_proposal_survives_the_cognition_pass ... ok
+test a_memory_for_a_dead_being_is_refused ... ok
+test a_memory_for_an_unknown_being_is_refused ... ok
+test a_memory_lands_and_the_cap_drops_the_oldest ... ok
+test a_memory_with_impossible_salience_is_refused ... ok
+test a_mind_goal_lands_on_a_living_being ... ok
+test a_stale_intent_is_replaced_on_the_next_tick ... ok
+test an_anchor_outranks_the_body ... ok
+test belonging_needs_both_the_goal_and_the_company ... ok
+test decide_intent_is_pure ... ok
+test exhaustion_outranks_belonging ... ok
+test hunger_outranks_exhaustion ... ok
+test landing_an_intent_stamps_the_decision_ledger ... ok
+test neither_source_means_no_food ... ok
+test one_unit_in_the_larder_is_a_meal_under_the_one_kilogram_cap ... ok
+test one_unit_on_the_ledger_is_a_meal_under_the_one_kilogram_cap ... ok
+test only_the_intake_and_cognition_channels_may_speak_for_a_being ... ok
+test ten_thousand_ticks_keep_every_mind_under_the_cap ... ok
+test the_decision_table_is_walked_in_order ... ok
+test the_mood_meters_follow_the_body_and_the_crowd ... ok
+test the_observation_step_records_at_most_one_memory_per_tick ... ok
+test the_world_keeps_deciding_without_a_model ... ok
+test two_runs_of_the_same_seed_agree_on_every_tick ... ok
+
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.75s
+
+### cognition exit=0
+### rain_persistence
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s
+     Running tests\rain_persistence.rs (D:\hearth-target\debug\deps\rain_persistence-af84a8d1de86549a.exe)
+
+running 3 tests
+test the_block_length_covers_the_longest_dry_spell ... ok
+test the_chain_reproduces_the_wet_dry_run_lengths ... ok
+test the_same_day_is_bit_identical_and_block_edges_do_not_panic ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.73s
+
+### rain_persistence exit=0
+### rain_seasonality
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s
+     Running tests\rain_seasonality.rs (D:\hearth-target\debug\deps\rain_seasonality-c817eab27b027344.exe)
+
+running 6 tests
+test a_zero_year_length_falls_back_to_365_without_panicking ... ok
+test each_month_tracks_the_alptal_wet_fraction ... ok
+test monthly_rain_totals_stay_close_to_the_record ... ok
+test the_360_day_default_keeps_the_alptal_seasons ... ok
+test the_empirical_intensity_has_the_observed_tail ... ok
+test the_same_day_is_bit_identical_and_block_edges_do_not_panic ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 36.25s
+
+### rain_seasonality exit=0
+### catalog
+error: no test target named `catalog` in `world-sim` package
+help: available test in `world-gen` package:
+    catalog
+### catalog exit=101
+### population
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s
+     Running tests\population.rs (D:\hearth-target\debug\deps\population-50a5175b95d76b6a.exe)
+
+running 16 tests
+test a_birth_and_its_grain_land_together_or_not_at_all ... ok
+test a_birth_is_paid_for_at_the_location_it_happens_in ... ok
+test a_birth_must_use_the_next_issued_id ... ok
+test a_newborn_id_of_the_wrong_kind_is_refused ... ok
+test a_newborn_must_be_placed_at_a_location_that_exists ... ok
+test a_newborn_needs_a_name_and_a_state_inside_the_scale ... ok
+test a_population_is_deterministic_across_two_runs ... ok
+test no_grain_means_no_birth ... ok
+test several_births_in_one_change_set_take_consecutive_ids ... ok
+test the_beings_map_only_ever_grows ... ok
+test the_carrying_capacity_and_the_rate_limit_both_bind ... ok
+test the_conservation_identity_holds_on_every_tick ... ok
+test the_documented_constants_are_what_the_module_docs_say ... ok
+test the_formation_population_is_reachable_from_births_alone ... ok
+test the_newborn_starts_healthy_and_the_mother_location_is_unchanged_in_count ... ok
+test the_society_systems_never_kill_anyone ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.33s
+
+### population exit=0

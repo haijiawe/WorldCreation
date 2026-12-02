@@ -1,0 +1,18 @@
+ecoctl — 生态生产者链的独立只读诊断入口（R84）
+
+用法：
+  ecoctl                                         打印默认生态生产者表
+  ecoctl ecology-sensitivity [选项]              对生产者链做 OAT 扫描
+  ecoctl help | --help | -h                      打印本页
+
+ecology-sensitivity 选项：
+  --food-capacity-g N      区域食物承载力，默认 500
+  --output-bp BP          退化修正，默认 10000
+  --maturity-bp BP        演替成熟度，默认 10000
+  --growth-bp BP          生产者日增长率，默认 2000
+  --standing-crop-g N     现有生产者生物量，默认 500
+  --delta-bp BP           扰动幅度，默认 1000
+  --format table|csv      默认 table
+
+只读分析：不读世界目录、不写文件、不推进 tick；E15 仍 D1。
+EXIT=0

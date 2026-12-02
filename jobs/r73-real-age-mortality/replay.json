@@ -1,0 +1,77 @@
+{
+  "generated_at": "2026-12-01T07:29:21.322Z",
+  "results": [
+    {
+      "arm": "small-10y",
+      "seed": 1,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r73\\small-10y-seed-1",
+      "ticks": 26280,
+      "expected_hash": "4ebb00fc512542ba742cd28307f9a765ebbaee4f05e77a4dfa0fec17f9188809",
+      "ok": true,
+      "code": 0,
+      "stdout": {
+        "baseline_generation": "3",
+        "baseline_tick": "17520",
+        "final_hash": "a985ec761ee102ff0a958d7af6a9144269c07fb85a8692441fc2820ac2d7b87b",
+        "final_revision": "26280",
+        "first_divergence": null,
+        "kind": "replay",
+        "oldest_baseline_tick": "8760",
+        "saves_verified": [
+          {
+            "generation": "3",
+            "state_hash": "6097d299cc8529ac1f3a9618a4bee8577d37509ca8a8ccedf49aff3849855279",
+            "tick": "17520"
+          },
+          {
+            "generation": "4",
+            "state_hash": "4ebb00fc512542ba742cd28307f9a765ebbaee4f05e77a4dfa0fec17f9188809",
+            "tick": "26280"
+          }
+        ],
+        "state_hash": "4ebb00fc512542ba742cd28307f9a765ebbaee4f05e77a4dfa0fec17f9188809",
+        "target_tick": "26280",
+        "ticks_compared": 8760,
+        "world_id": "cd2a6558ef097276249197751a22a9d7"
+      },
+      "stderr": "worldctl: reconstructed the archive boundary at tick 17520 (6640 durable events)\nworldctl: reconstructed the archive boundary at tick 26280 (6549 durable events)\nworldctl: replayed 8760 ticks from the save at tick 17520 (cd2a6558ef097276249197751a22a9d7/6097d299cc8529ac1f3a9618a4bee8577d37509ca8a8ccedf49aff3849855279.wcsnap) and matched the trace\n",
+      "seconds": 221.97
+    },
+    {
+      "arm": "thousand-10y",
+      "seed": 1,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r73\\thousand-10y-seed-1",
+      "ticks": 26280,
+      "expected_hash": "c6999b2f75b85006bf186102b5549682e99d71a2c95b0293201e4372efbfa68a",
+      "ok": true,
+      "code": 0,
+      "stdout": {
+        "baseline_generation": "3",
+        "baseline_tick": "17520",
+        "final_hash": "3f6b4ee77780cfd12ac24231a4a51c884989716e83f70947663d5bf433c420d2",
+        "final_revision": "26280",
+        "first_divergence": null,
+        "kind": "replay",
+        "oldest_baseline_tick": "8760",
+        "saves_verified": [
+          {
+            "generation": "3",
+            "state_hash": "bc2064f368ff10b3c97f189be4babcfc593a60594c327fdbf8552f23512f10dd",
+            "tick": "17520"
+          },
+          {
+            "generation": "4",
+            "state_hash": "c6999b2f75b85006bf186102b5549682e99d71a2c95b0293201e4372efbfa68a",
+            "tick": "26280"
+          }
+        ],
+        "state_hash": "c6999b2f75b85006bf186102b5549682e99d71a2c95b0293201e4372efbfa68a",
+        "target_tick": "26280",
+        "ticks_compared": 8760,
+        "world_id": "cd2a6558ef097276249197751a22a9d7"
+      },
+      "stderr": "worldctl: reconstructed the archive boundary at tick 17520 (10990 durable events)\nworldctl: reconstructed the archive boundary at tick 26280 (9766 durable events)\nworldctl: replayed 8760 ticks from the save at tick 17520 (cd2a6558ef097276249197751a22a9d7/bc2064f368ff10b3c97f189be4babcfc593a60594c327fdbf8552f23512f10dd.wcsnap) and matched the trace\n",
+      "seconds": 465.54
+    }
+  ]
+}

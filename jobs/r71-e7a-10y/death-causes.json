@@ -1,0 +1,146 @@
+[
+  {
+    "arm": "small-10y",
+    "seed": 1,
+    "deaths": 3,
+    "war": 0,
+    "fate": 3,
+    "disease": 0,
+    "infant": 0
+  },
+  {
+    "arm": "small-10y",
+    "seed": 2,
+    "deaths": 0,
+    "war": 0,
+    "fate": 0,
+    "disease": 0,
+    "infant": 0
+  },
+  {
+    "arm": "small-10y",
+    "seed": 3,
+    "deaths": 4,
+    "war": 0,
+    "fate": 4,
+    "disease": 0,
+    "infant": 0
+  },
+  {
+    "arm": "small-10y",
+    "seed": 4,
+    "deaths": 4,
+    "war": 0,
+    "fate": 4,
+    "disease": 0,
+    "infant": 0
+  },
+  {
+    "arm": "small-10y",
+    "seed": 5,
+    "deaths": 4,
+    "war": 0,
+    "fate": 4,
+    "disease": 0,
+    "infant": 0
+  },
+  {
+    "arm": "small-10y",
+    "seed": 6,
+    "deaths": 1,
+    "war": 0,
+    "fate": 1,
+    "disease": 0,
+    "infant": 0
+  },
+  {
+    "arm": "small-10y",
+    "seed": 7,
+    "deaths": 3,
+    "war": 0,
+    "fate": 3,
+    "disease": 0,
+    "infant": 0
+  },
+  {
+    "arm": "small-10y",
+    "seed": 8,
+    "deaths": 1,
+    "war": 0,
+    "fate": 1,
+    "disease": 0,
+    "infant": 0
+  },
+  {
+    "arm": "thousand-10y",
+    "seed": 1,
+    "deaths": 78,
+    "war": 0,
+    "fate": 77,
+    "disease": 1,
+    "infant": 0
+  },
+  {
+    "arm": "thousand-10y",
+    "seed": 2,
+    "deaths": 69,
+    "war": 0,
+    "fate": 67,
+    "disease": 1,
+    "infant": 1
+  },
+  {
+    "arm": "thousand-10y",
+    "seed": 3,
+    "deaths": 61,
+    "war": 0,
+    "fate": 61,
+    "disease": 0,
+    "infant": 0
+  },
+  {
+    "arm": "thousand-10y",
+    "seed": 4,
+    "deaths": 73,
+    "war": 0,
+    "fate": 72,
+    "disease": 1,
+    "infant": 0
+  },
+  {
+    "arm": "thousand-10y",
+    "seed": 5,
+    "deaths": 82,
+    "war": 0,
+    "fate": 81,
+    "disease": 1,
+    "infant": 0
+  },
+  {
+    "arm": "thousand-10y",
+    "seed": 6,
+    "deaths": 217,
+    "war": 124,
+    "fate": 92,
+    "disease": 0,
+    "infant": 1
+  },
+  {
+    "arm": "thousand-10y",
+    "seed": 7,
+    "deaths": 281,
+    "war": 210,
+    "fate": 69,
+    "disease": 0,
+    "infant": 2
+  },
+  {
+    "arm": "thousand-10y",
+    "seed": 8,
+    "deaths": 60,
+    "war": 0,
+    "fate": 59,
+    "disease": 1,
+    "infant": 0
+  }
+]

@@ -1,0 +1,1 @@
+world_golden_exit=0

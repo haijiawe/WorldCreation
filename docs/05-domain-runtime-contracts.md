@@ -246,7 +246,9 @@ CommandEnvelope {
 
 裁决台账是 `inputs/commands.decisions`（R63）：magic `WCDECSN\0`、版本 1，逐条 `len(u32) + postcard(CommandDecisionRecord)`；每条记录原样保存命令信封，裁决只记 `Accepted{kind, decided_at_tick}` / `Rejected{code, detail}`，不复制 `ChangeSet`。`load_committed(baseline)` 对已接受记录只保留 `issued_at_tick < 快照 tick`，拒绝记录不受水位限制（拒绝不改变世界，是同一 `command_id` 的幂等墓碑）；写入按 `command_id` 去重，坏记录/截断/重复 id 均报错。推进顺序因此是「裁决台账 → 命令日志 → 推进 → 保存」，已接受记录用快照 tick 过滤水位。
 
-访问角色是进程级的（R63）：环境变量 `WORLD_ACCESS_ROLE` 未设时是 Operator；显式 `observer` / `readonly` / `read-only` 是 Observer，`operator` / `owner` / `write` 是 Operator，无法识别时按 Observer 处理。Observer 在解析请求前拒绝命令，并拒绝 `Workspace::create_world` / `advance_world`。这不是用户目录、认证或每用户策略，也不记录“谁提交了什么”。
+提交者审计是 `inputs/commands.actors`（R67）：magic `WCACTOR\0`、版本 1，逐条 `len(u32) + postcard(CommandActorRecord)`；每条记录 `command_id`、`user`、`role`、`authenticated`、`accepted`、`code`、`kind`、`issued_at_tick`。它与命令日志、裁决台账是三份独立旁证：不进入世界状态、不参与 `state_hash`、不改 `CommandEnvelope` 或 `commands.wcin` 的字节布局。被拒绝的提交也记录（审计要能回答“谁尝试了什么”），按 `command_id` 去重（重试不覆盖第一次），坏记录/截断/重复 id 严格报错。审计写失败时整次提交返回 `INTERNAL`，并用 `WorldSession::withdraw_command` 撤回本会话刚裁决的命令（队列、待写台账、输入历史与计数，R68）；只有本次提交新增了 `fresh_decisions` 才撤回，同一 `command_id` 的重复提交不会误删先前已接受的命令，修复故障后同 id 可重试。`worldctl info.command_actors` 只读报告存在性、字节数、记录数、不同用户与最后一条；`info.access` 报告用户目录是否存在、用户数与 `missing` / `ok` / `invalid`。
+
+访问身份分两层（R63/R67）。没有 `<world>/access/users.json` 时是 R63 兼容路径：`WORLD_ACCESS_USER`（缺省 `local`）声明名字，`WORLD_ACCESS_ROLE` 未设时是 Operator；显式 `observer` / `readonly` / `read-only` 是 Observer，`operator` / `owner` / `write` 是 Operator，无法识别时按 Observer 处理。文件存在时必须同时提供 `WORLD_ACCESS_USER` 与 `WORLD_ACCESS_TOKEN`；未知用户、错 token、坏 JSON 或不支持的 `schema_version` 一律 `PERMISSION_DENIED`，**不回退**到环境角色。用户目录只保存 token 的 BLAKE3 摘要（`token_blake3`），不保存明文；`worldctl access --action init|add|list` 管理它，`add` 在已有用户时要求已认证的 operator。Observer 在解析请求前拒绝命令，并拒绝推进、保存与建世界；`Workspace::advance_world` 和命令入口都按世界身份复核，因此同一个进程里不同用户可以有不同的角色。这不是 OAuth、网络认证或多租户安全：能改世界目录的人本来就能改 `users.json`。
 
 规则命令不允许携带任意表达式或脚本。配置类能力用封闭枚举，未知 kind 拒绝。
 

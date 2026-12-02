@@ -100,7 +100,8 @@ use crate::header::{HEADER_LEN, SnapshotHeader, decode_header};
 /// `37` 是 `Polity` 追加合法性、税收遵从、动荡度与上一世界日税入（R51，政治 v1）之后的布局；
 /// `36` 及更旧一律拒绝：按 `37` 去读 `36` 的字节会把四个新标量吃成 `treasury` 之后的
 /// 垃圾，而按 `36` 读 `37` 会把四个标量当成后面聚合的前缀——两者都不是那份存档当时的世界。
-pub const SUPPORTED_SCHEMA_VERSIONS: &[u32] = &[38];
+/// R81 把 `40`（`WorldState` 追加 `parcel_practices`）变成唯一支持版本。
+pub const SUPPORTED_SCHEMA_VERSIONS: &[u32] = &[40];
 
 /// 放弃前尝试原子替换的次数。
 const REPLACE_ATTEMPTS: u32 = 6;
@@ -642,14 +643,14 @@ mod tests {
         // R19 把 26 变成了自己支持的版本；R22 把 27 变成支持版本；R26 再把 28 变成支持版本，
         // R27 把 29 变成支持版本，R28 再把 30 变成支持版本，R29 把 31 变成支持版本，R35 把 32
         // 变成支持版本，R38 把 33 变成支持版本，R46 把 34、R47 把 35、R49 把 36 变成支持版本，
-        // R51 把 37、R52 把 38 变成支持版本。
+        // R51 把 37、R52 把 38、R78 把 39、R81 把 40 变成支持版本。
         // 这条用例原本钉的是 9
         // （后来是 10、11），于是它跟着变成「支持 11 却断言被拒」。往后每次升版本都必须同步
         // 挪这个数字，否则这里会先于真实缺陷变红/变绿。
-        let bytes = container_bytes(b"payload", 39);
+        let bytes = container_bytes(b"payload", 41);
         let header = Snapshot::inspect_header(&bytes).expect("header");
         let error = check_schema_version(header.schema_version, SUPPORTED_SCHEMA_VERSIONS)
-            .expect_err("schema 39 must be rejected");
+            .expect_err("schema 41 must be rejected");
         match error {
             SnapshotError::VersionUnsupported {
                 field,
@@ -657,7 +658,7 @@ mod tests {
                 supported,
             } => {
                 assert_eq!(field, Field::SchemaVersion);
-                assert_eq!(found, 39);
+                assert_eq!(found, 41);
                 let expected: Vec<u64> = SUPPORTED_SCHEMA_VERSIONS
                     .iter()
                     .map(|version| u64::from(*version))
@@ -698,10 +699,12 @@ mod tests {
                 other => panic!("expected VersionUnsupported, got {other:?}"),
             }
         }
-        // 支持集里只应有当前版本；R26–R50 的 28–36 都不能再被旧版本兼容逻辑误收。
-        assert_eq!(SUPPORTED_SCHEMA_VERSIONS, &[38]);
+        // 支持集里只应有当前版本；R26–R78 的 28–39 都不能再被旧版本兼容逻辑误收。
+        assert_eq!(SUPPORTED_SCHEMA_VERSIONS, &[40]);
         assert!(!SUPPORTED_SCHEMA_VERSIONS.contains(&36));
         assert!(!SUPPORTED_SCHEMA_VERSIONS.contains(&37));
+        assert!(!SUPPORTED_SCHEMA_VERSIONS.contains(&38));
+        assert!(!SUPPORTED_SCHEMA_VERSIONS.contains(&39));
         assert!(!SUPPORTED_SCHEMA_VERSIONS.contains(&21));
         assert!(!SUPPORTED_SCHEMA_VERSIONS.contains(&22));
         assert!(!SUPPORTED_SCHEMA_VERSIONS.contains(&23));
@@ -727,7 +730,7 @@ mod tests {
             fs::write(&target, container_bytes(b"old layout payload", stale))
                 .expect("write fixture");
             let error =
-                read_snapshot(&target).expect_err("a stale snapshot must not be read as 35");
+                read_snapshot(&target).expect_err("a stale snapshot must not be read as 40");
             match error {
                 SnapshotError::VersionUnsupported {
                     field,
@@ -736,7 +739,7 @@ mod tests {
                 } => {
                     assert_eq!(field, Field::SchemaVersion);
                     assert_eq!(found, u64::from(stale));
-                    assert_eq!(supported, vec![38]);
+                    assert_eq!(supported, vec![40]);
                 }
                 other => panic!("expected VersionUnsupported, got {other:?}"),
             }
@@ -767,7 +770,7 @@ mod tests {
                     "拒绝理由必须是版本，而不是别处"
                 );
                 assert_eq!(found, 23);
-                assert_eq!(supported, vec![38]);
+                assert_eq!(supported, vec![40]);
             }
             other => panic!("expected VersionUnsupported, got {other:?}"),
         }
@@ -797,7 +800,7 @@ mod tests {
                     "拒绝理由必须是版本，而不是别处"
                 );
                 assert_eq!(found, 24);
-                assert_eq!(supported, vec![38]);
+                assert_eq!(supported, vec![40]);
             }
             other => panic!("expected VersionUnsupported, got {other:?}"),
         }
@@ -826,7 +829,7 @@ mod tests {
                     "拒绝理由必须是版本，而不是别处"
                 );
                 assert_eq!(found, 26);
-                assert_eq!(supported, vec![38]);
+                assert_eq!(supported, vec![40]);
             }
             other => panic!("expected VersionUnsupported, got {other:?}"),
         }
@@ -855,7 +858,7 @@ mod tests {
                     "拒绝理由必须是版本，而不是别处"
                 );
                 assert_eq!(found, 30);
-                assert_eq!(supported, vec![38]);
+                assert_eq!(supported, vec![40]);
             }
             other => panic!("expected VersionUnsupported, got {other:?}"),
         }
@@ -884,7 +887,7 @@ mod tests {
                     "拒绝理由必须是版本，而不是别处"
                 );
                 assert_eq!(found, 29);
-                assert_eq!(supported, vec![38]);
+                assert_eq!(supported, vec![40]);
             }
             other => panic!("expected VersionUnsupported, got {other:?}"),
         }

@@ -10,16 +10,17 @@
 //!    `being.died` + `DeathCause::Infant(9)`；
 //! 3. **登记**：谁的表里没有年龄，就按世界种子抽一条命（生成期的人由此得到零到八十五岁的
 //!    起始年龄）；
-//! 4. **年龄别随机死亡**：已登记的人每天按 [`crate::aging::AGE_DEATH_RATE_PER_MILLION_PER_YEAR`]
-//!    中该年龄段的年率抽一次“无名死亡”；有开放命运锚点的人跳过这一次（命运护命，见 R12）；
+//! 4. **年龄别随机死亡**：已登记且满 1 岁的人每天按
+//!    [`crate::aging::AGE_DEATH_RATE_PER_MILLION_PER_YEAR`] 中该年龄段的年率抽一次
+//!    “无名死亡”；0 岁留给 R29 的婴儿通道，避免双重计算；
 //! 5. **变老**：还活着的人年龄加一天；
-//! 6. **寿终**：年龄到了寿数的人，翻 alive = false 并发一条 being.died，负载与
-//!    [crate::systems::needs_system] 饿死时写的完全一样（8 字节 tick + 4 字节饥饿度），
-//!    所以下游（编年史、丧亲、法律、体育）不需要知道这个人是怎么死的。
+//! 6. **寿终**：年龄到了 98 岁生理硬上限的人，翻 alive = false 并发一条 being.died，
+//!    负载与 [crate::systems::needs_system] 饿死时写的完全一样（8 字节 tick + 4 字节
+//!    饥饿度），所以下游（编年史、丧亲、法律、体育）不需要知道这个人是怎么死的。
 //!
-//! 默认构造使用 R18 的命理寿元；`with_mortality_rate_per_mille` 的固定率与
-//! `with_maternal_and_infant_chance` 的高概率只留给测试与诊断，不把全国 8‰ 或
-//! 百万分级风险直接套到每个年龄的人身上。
+//! R73 起默认构造走现实年龄别表；`with_fate_lifespan` 才回到 R18 的四柱命理寿元，
+//! `with_mortality_rate_per_mille` 的固定率与 `with_maternal_and_infant_chance`
+//! 的高概率只留给测试与诊断，不把全国 8‰ 或百万分级风险直接套到每个年龄的人身上。
 //!
 //! # 它为什么不改别的表
 //!
@@ -126,21 +127,36 @@ pub const META: SystemMetaDescriptor = SystemMetaDescriptor::new(
     false,
 );
 
-/// 给每个人分配年龄，按命理寿元或显式固定率带走自然死亡，并在各自寿数到了的时候把人带走。
+/// 给每个人分配年龄，按现实年龄别表、命理寿元或显式固定率带走自然死亡，并在各自寿数到了的时候把人带走。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AgingSystem {
-    /// 测试显式指定的全年龄固定率；`None` 表示使用 R18 的命理寿元。
+    /// 测试显式指定的全年龄固定率；`None` 表示年龄别表或命理寿元。
     fixed_mortality_per_mille_per_year: Option<u32>,
+    /// 是否使用 R18 的命理寿元；`false` 是 R73 起的默认现实年龄别表。
+    fate_lifespan: bool,
     /// 测试/诊断用的孕产妇与婴儿单次概率（百万分）；`None` 表示用 R29 默认。
     diagnostic_maternal_infant_chance: Option<(u32, u32)>,
 }
 
 impl AgingSystem {
-    /// 创建使用命理寿元的系统（默认注册表用这个）。
+    /// 创建使用 UN WPP 2024 瑞士年龄别表的系统（R73 起默认注册表用这个）。
     #[must_use]
     pub const fn new() -> Self {
         Self {
             fixed_mortality_per_mille_per_year: None,
+            fate_lifespan: false,
+            diagnostic_maternal_infant_chance: None,
+        }
+    }
+
+    /// 用 R18 的四柱命理寿元创建系统。
+    ///
+    /// 这是显式变化轴/诊断模式：默认 `new()` 不再走命理寿元，`Fate` 也不会在默认世界出现。
+    #[must_use]
+    pub const fn with_fate_lifespan() -> Self {
+        Self {
+            fixed_mortality_per_mille_per_year: None,
+            fate_lifespan: true,
             diagnostic_maternal_infant_chance: None,
         }
     }
@@ -152,6 +168,7 @@ impl AgingSystem {
     pub const fn with_mortality_rate_per_mille(mortality_per_mille_per_year: u32) -> Self {
         Self {
             fixed_mortality_per_mille_per_year: Some(mortality_per_mille_per_year),
+            fate_lifespan: false,
             diagnostic_maternal_infant_chance: None,
         }
     }
@@ -166,11 +183,12 @@ impl AgingSystem {
     ) -> Self {
         Self {
             fixed_mortality_per_mille_per_year: None,
+            fate_lifespan: false,
             diagnostic_maternal_infant_chance: Some((maternal_per_million, infant_per_million)),
         }
     }
 
-    /// 这个系统使用的固定率；命理模式下返回参照粗死亡率 [`DEATHS_PER_MILLE_PER_YEAR`]。
+    /// 这个系统使用的固定率；年龄别/命理模式下返回参照粗死亡率 [`DEATHS_PER_MILLE_PER_YEAR`]。
     #[must_use]
     pub const fn mortality_rate_per_mille_per_year(&self) -> u32 {
         match self.fixed_mortality_per_mille_per_year {
@@ -179,16 +197,16 @@ impl AgingSystem {
         }
     }
 
-    /// 是否使用 R18 的命理寿元（默认 `true`）。
+    /// 是否使用 R18 的命理寿元（默认 `false`，只有 [`Self::with_fate_lifespan`] 为 `true`）。
     #[must_use]
     pub const fn uses_fate_lifespan(&self) -> bool {
-        self.fixed_mortality_per_mille_per_year.is_none()
+        self.fate_lifespan
     }
 
-    /// R18 起年龄别表已不在默认自然死亡路径；本方法恒为 `false`，只为旧调用方保留。
+    /// 是否使用年龄别表：没有固定率、也不是命理模式时成立。
     #[must_use]
     pub const fn uses_age_specific_mortality(&self) -> bool {
-        false
+        self.fixed_mortality_per_mille_per_year.is_none() && !self.fate_lifespan
     }
 }
 
@@ -412,6 +430,7 @@ impl System for AgingSystem {
         // 作为寿元事件，不用“开放故事线”当免死金牌。
         let anchors = AnchorLedger::fold(cx.state, cx.tick);
         let fate_mode = self.uses_fate_lifespan();
+        let age_specific = self.uses_age_specific_mortality();
         let days_per_year = cx.state.rules.days_per_year.max(1);
 
         // 这一 tick 走掉的人。分两趟做：先定生死，再分遗产——分遗产时只能给「这一 tick 之后
@@ -477,20 +496,33 @@ impl System for AgingSystem {
                 }
             };
 
-            // 固定率诊断路径：只对已登记的人抽，刚登记的人这一 tick 不再挨一刀。
-            // 命理路径不抽这一刀；自然死亡只由寿元到点产生。
+            // 年龄别默认路径：只对已登记且满 1 岁的人抽；0 岁留给婴儿通道。
+            // 固定率诊断路径保留原来的“开放命运锚点免抽”语义；命理路径不抽这一刀，
+            // 自然死亡只由寿元到点产生。
             if seen.is_some() && !fate_mode {
-                let chance = mortality_chance_per_million(
-                    self.fixed_mortality_per_mille_per_year.unwrap_or(0),
-                    cx.state.rules.days_per_year,
-                );
-                let chance =
-                    mortality_chance_with_fate(chance, anchors.open_for(being.id).is_some());
+                let chance = if age_specific {
+                    let age = before.age_days / days_per_year;
+                    if age > 0 {
+                        crate::aging::daily_death_chance_per_billion(
+                            age,
+                            cx.state.rules.days_per_year,
+                        )
+                    } else {
+                        0
+                    }
+                } else {
+                    let base = mortality_chance_per_million(
+                        self.fixed_mortality_per_mille_per_year.unwrap_or(0),
+                        cx.state.rules.days_per_year,
+                    );
+                    mortality_chance_with_fate(base, anchors.open_for(being.id).is_some())
+                        .saturating_mul(1_000)
+                };
                 if chance > 0 {
                     let roll = cx
                         .rng
                         .stream(being.id, Purpose::Population)
-                        .next_u32_below(1_000_000)
+                        .next_u32_below(1_000_000_000)
                         .map_err(|source| SystemError::Rng {
                             system: SYSTEM_ID,
                             source,
@@ -732,7 +764,21 @@ mod tests {
         };
         AgingSystem::new()
             .run(&context, &mut changes)
-            .expect("the default fate system runs");
+            .expect("the default age-specific system runs");
+        changes.as_slice().to_vec()
+    }
+
+    fn run_with_fate(state: &WorldState) -> Vec<Mutation> {
+        let mut changes = ChangeSet::new();
+        let context = SystemContext {
+            state,
+            tick: state.meta.tick,
+            rng: RngScope::new(state.meta.world_seed, SYSTEM_ID, state.meta.tick),
+            events: &[],
+        };
+        AgingSystem::with_fate_lifespan()
+            .run(&context, &mut changes)
+            .expect("the explicit fate system runs");
         changes.as_slice().to_vec()
     }
 
@@ -889,9 +935,10 @@ mod tests {
     }
 
     #[test]
-    fn the_default_system_writes_a_fate_lifespan_not_a_fixed_ninety_eight() {
+    fn the_fate_system_writes_a_fate_lifespan_not_a_fixed_ninety_eight() {
         let state = state_with(3);
-        let changes = run_default(&state);
+        let changes = run_with_fate(&state);
+        let mut written = 0;
         for mutation in &changes {
             let Mutation::SetBeingLife {
                 id,
@@ -901,6 +948,7 @@ mod tests {
             else {
                 continue;
             };
+            written += 1;
             let life = aging::Life::new(*age_days, *lifespan_days);
             let expected = crate::fate_lifespan::fate_lifespan_days(
                 &state,
@@ -912,7 +960,7 @@ mod tests {
             .expect("fate lifespan");
             assert_eq!(
                 *lifespan_days, expected,
-                "默认系统登记时写入的寿数必须与命理重算一致"
+                "显式命理系统登记时写入的寿数必须与命理重算一致"
             );
             assert!(
                 *lifespan_days
@@ -920,6 +968,26 @@ mod tests {
                 "命理寿元不得超过 98 岁生理上限"
             );
         }
+        assert_eq!(written, 3, "三个人都必须登记");
+    }
+
+    #[test]
+    fn the_default_system_writes_a_ninety_eight_year_cap() {
+        let state = state_with(3);
+        let changes = run_default(&state);
+        let mut written = 0;
+        for mutation in &changes {
+            let Mutation::SetBeingLife { lifespan_days, .. } = mutation else {
+                continue;
+            };
+            written += 1;
+            assert_eq!(
+                *lifespan_days,
+                aging::MAX_LIFESPAN_YEARS * DAYS_PER_YEAR,
+                "R73 默认路径只写 98 岁生理硬上限，不再写命理寿元"
+            );
+        }
+        assert_eq!(written, 3, "三个人都必须登记");
     }
 
     #[test]
@@ -930,7 +998,7 @@ mod tests {
             being,
             aging::Life::new(40 * DAYS_PER_YEAR, 40 * DAYS_PER_YEAR + 1),
         );
-        let changes = run_default(&state);
+        let changes = run_with_fate(&state);
         assert!(
             changes.iter().any(|mutation| matches!(
                 mutation,
@@ -954,22 +1022,12 @@ mod tests {
     }
 
     #[test]
-    fn the_default_system_never_writes_a_natural_cause() {
-        let state = state_with(28);
-        let changes = run_default(&state);
-        for mutation in &changes {
-            let Mutation::AppendEvent { draft } = mutation else {
-                continue;
-            };
-            if draft.kind.as_str() != crate::death::EVENT_KIND_DEATH_CAUSE {
-                continue;
-            }
-            assert_ne!(
-                draft.payload.as_bytes(),
-                &[DeathCause::Natural.code()],
-                "R18 默认自然死亡只能由命理寿元产生 Fate"
-            );
-        }
+    fn the_default_system_is_age_specific_and_not_fate() {
+        let default = AgingSystem::new();
+        assert!(!default.uses_fate_lifespan());
+        assert!(default.uses_age_specific_mortality());
+        assert!(!AgingSystem::with_fate_lifespan().uses_age_specific_mortality());
+        assert!(AgingSystem::with_fate_lifespan().uses_fate_lifespan());
     }
 
     #[test]

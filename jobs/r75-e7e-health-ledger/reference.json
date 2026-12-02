@@ -1,0 +1,24 @@
+{
+  "source": "CDC 2016-17 influenza burden (symptomatic illnesses and deaths) and US Census 2016 population",
+  "cdc_table": "jobs/r65-age-specific-mortality/verification.md §1.2",
+  "cdc_cfr_file": "crates/world-sim/tests/data/influenza_cfr_cdc_2016_2017.json",
+  "symptomatic_illnesses": 29220522,
+  "deaths": 38229,
+  "us_population_2016": 323127513,
+  "incidence_per_1000_per_year": 90.4303,
+  "cfr_bp": 13.0829,
+  "age_bands": [
+    { "label": "0-4", "symptomatic_illnesses": 2381218, "deaths": 126, "cfr_bp": 1 },
+    { "label": "5-17", "symptomatic_illnesses": 6452110, "deaths": 125, "cfr_bp": 1 },
+    { "label": "18-49", "symptomatic_illnesses": 9292804, "deaths": 1365, "cfr_bp": 1 },
+    { "label": "50-64", "symptomatic_illnesses": 7448184, "deaths": 3780, "cfr_bp": 5 },
+    { "label": "65+", "symptomatic_illnesses": 3646206, "deaths": 32833, "cfr_bp": 90 }
+  ],
+  "maternal_mortality_per_100000": 5,
+  "infant_mortality_per_1000": 2.4,
+  "notes": [
+    "发病率分母是 2016 年美国常住人口；CDC 的 29,220,522 是有症状病例估计，模拟把一次感染当一例有症状病例。",
+    "年龄别 CFR 取 R65 表逐档四舍五入后的 bp；总计 13.0829 bp 只作校验，不是五档平均。",
+    "MMR 5/100000 与 NMR 2.4/1000 是 WHO 2020 / UN IGME 2023 量级，不是瑞士逐年同口径序列。"
+  ]
+}

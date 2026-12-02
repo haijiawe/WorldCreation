@@ -1,0 +1,17 @@
+[3/16] small seed=2 alive=28 deaths=0 hash=484c53db soil=4975 32s
+[1/16] small seed=1 alive=28 deaths=0 hash=a5bd6bd8 soil=4975 36s
+[5/16] small seed=3 alive=28 deaths=0 hash=25bc14d6 soil=4975 35s
+[7/16] small seed=4 alive=27 deaths=1 hash=1264d85b soil=null 27s
+[4/16] thousand seed=2 alive=1007 deaths=1 hash=31ee26ac soil=4975 111.8s
+[2/16] thousand seed=1 alive=1002 deaths=6 hash=60b2767c soil=4975 114.3s
+[6/16] thousand seed=3 alive=1008 deaths=3 hash=d54319f9 soil=4975 109.5s
+[9/16] small seed=5 alive=28 deaths=0 hash=7e760b39 soil=null 56.3s
+[11/16] small seed=6 alive=29 deaths=0 hash=58907ea6 soil=null 41.1s
+[8/16] thousand seed=4 alive=1000 deaths=4 hash=642319e2 soil=null 109.3s
+[13/16] small seed=7 alive=28 deaths=0 hash=f85ec9c3 soil=4975 35.9s
+[10/16] thousand seed=5 alive=1002 deaths=7 hash=848f17c3 soil=null 137.8s
+[15/16] small seed=8 alive=28 deaths=0 hash=3f90b254 soil=null 37.3s
+[12/16] thousand seed=6 alive=1006 deaths=3 hash=4140bfd8 soil=null 103.6s
+[14/16] thousand seed=7 alive=1002 deaths=5 hash=fc7b10ca soil=4975 101s
+[16/16] thousand seed=8 alive=1002 deaths=1 hash=49c0c2a5 soil=null 95.6s
+DONE 16 worlds

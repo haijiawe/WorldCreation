@@ -1,0 +1,19 @@
+   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.67s
+     Running tests\applier_validation.rs (D:\hearth-target\debug\deps\applier_validation-a016a5d67e343aa4.exe)
+
+running 12 tests
+test immunity_is_written_cleared_and_rejected_for_unknown_beings ... ok
+test a_workshop_has_no_room_for_anything ... ok
+test applier_rejects_two_conflicting_writes_to_the_same_field ... ok
+test applier_refuses_a_repeated_identical_write_and_leaves_state_identical ... ok
+test a_departure_cannot_arrive_before_it_leaves ... ok
+test a_cart_refuses_more_than_it_can_carry ... ok
+test a_departure_keeps_the_cart_where_it_left ... ok
+test applier_rejects_a_tick_that_does_not_match ... ok
+test a_granary_refuses_more_than_its_capacity ... ok
+test a_departure_refuses_more_than_the_cart_can_carry ... ok
+test applier_validates_before_mutating ... ok
+test soil_depth_is_bounded_and_resets_to_the_initial_blank ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s

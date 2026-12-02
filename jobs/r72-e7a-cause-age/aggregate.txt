@@ -1,0 +1,17 @@
+{
+  "aggregate": "E:\\GitHub\\我的项目\\WorldCreation-main\\jobs\\r72-e7a-cause-age\\aggregate.json",
+  "comparison": "E:\\GitHub\\我的项目\\WorldCreation-main\\jobs\\r72-e7a-cause-age\\swiss-comparison.json",
+  "summary": "E:\\GitHub\\我的项目\\WorldCreation-main\\jobs\\r72-e7a-cause-age\\summary.md",
+  "csv": "E:\\GitHub\\我的项目\\WorldCreation-main\\jobs\\r72-e7a-cause-age\\cause-age.csv",
+  "combined": {
+    "person_years": 79953.17,
+    "births": 742,
+    "deaths": 941,
+    "natural_deaths": 607,
+    "cbr": 928,
+    "cdr": 1176,
+    "natural_cdr": 759,
+    "smr": 1.469,
+    "expected_natural": 413.26
+  }
+}

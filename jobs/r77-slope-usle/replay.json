@@ -1,0 +1,22 @@
+[
+  {
+    "arm": "small",
+    "baseline_tick": "4380",
+    "target_tick": "8760",
+    "ticks_compared": 4380,
+    "first_divergence": null,
+    "state_hash": "a5bd6bd8a572d8e42db9057a2ec0ea9b0f27be6208a5a8d1daff39077f41caec",
+    "final_hash": "02a4023c6c72e295128efcb6490c25d2aa9c69540bb116170af7ec90c3cd24bf",
+    "exit": 0
+  },
+  {
+    "arm": "thousand",
+    "baseline_tick": "4380",
+    "target_tick": "8760",
+    "ticks_compared": 4380,
+    "first_divergence": null,
+    "state_hash": "60b2767c9a2320a205eb1cc93da08add50606db25c2e238bc21d248ddecfdbe0",
+    "final_hash": "b9fe03d0e501041b8c9d592eba6aa4c2dda055d50993a2a192eb6d4899ffd798",
+    "exit": 0
+  }
+]

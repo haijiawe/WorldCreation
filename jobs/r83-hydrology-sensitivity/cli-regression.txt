@@ -1,0 +1,3 @@
+sensitivity --climate 0 vs R82/cli-default.txt: IDENTICAL lines=8
+sensitivity --climate 0 --format csv vs R82/cli-csv.txt: IDENTICAL lines=6
+sensitivity vs R82/cli-all-table.txt: IDENTICAL lines=17

@@ -1,0 +1,55 @@
+   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 18.81s
+     Running unittests src\lib.rs (target\debug\deps\world_sim-486f1c4f1550b9d4.exe)
+
+running 47 tests
+test aging::tests::a_life_grows_a_day_and_keeps_its_lifespan ... ok
+test aging::tests::a_newborn_starts_at_zero_years_with_a_drawable_lifespan ... ok
+test aging::tests::an_unknown_being_counts_as_a_working_adult ... ok
+test aging::tests::children_do_not_work_and_the_dead_do_not_work ... ok
+test aging::tests::fertile_at_counts_only_the_living_fertile_on_that_land ... ok
+test aging::tests::fertility_rate_is_age_specific_and_peaks_at_thirty_to_thirty_four ... ok
+test aging::tests::fertility_weight_uses_the_ledger_and_has_an_explicit_fallback ... ok
+test aging::tests::low_age_daily_rates_are_not_truncated_to_zero ... ok
+test aging::tests::moving_the_fertile_window_moves_who_can_bear_children ... ok
+test aging::tests::reaching_the_lifespan_spends_the_life ... ok
+test aging::tests::starting_ages_look_like_a_pyramid_not_a_uniform_band ... ok
+test aging::tests::the_fertile_window_follows_days_per_year_not_a_frozen_day_count ... ok
+test aging::tests::the_fertile_window_is_sixteen_to_fifty ... ok
+test aging::tests::the_same_being_gets_the_same_life_every_time ... ok
+test nature::ecology::tests::aging_moves_mass_from_juvenile_to_adult_to_elder ... ok
+test systems::aging_system::tests::a_being_without_an_anchor_dies_when_the_crude_rate_is_guaranteed ... ok
+test systems::aging_system::tests::a_corpse_inherits_nothing_even_if_it_dies_the_same_day ... ok
+test systems::aging_system::tests::a_known_being_grows_exactly_one_day ... ok
+test systems::aging_system::tests::a_minors_share_goes_to_the_guardian ... ok
+test systems::aging_system::tests::a_mother_who_gave_birth_yesterday_can_die_of_maternal_cause ... ok
+test systems::aging_system::tests::a_newborn_with_a_birth_record_is_registered_at_zero ... ok
+test systems::aging_system::tests::a_seir_death_is_not_double_counted ... ok
+test systems::aging_system::tests::a_seir_death_is_settled_by_aging_on_the_next_day ... ok
+test systems::aging_system::tests::a_spouse_inherits_before_the_children ... ok
+test systems::aging_system::tests::a_starved_body_still_settles_its_purse_on_the_next_day ... ok
+test systems::aging_system::tests::a_stranger_gets_an_age_and_is_not_aged_twice_on_the_same_day ... ok
+test systems::aging_system::tests::an_estate_without_heirs_goes_to_the_treasury ... ok
+test systems::aging_system::tests::an_infant_under_one_can_die_of_infant_cause ... ok
+test systems::aging_system::tests::an_inheritance_tax_lands_in_the_treasury_before_the_heirs ... ok
+test systems::aging_system::tests::an_open_fate_anchor_skips_the_crude_death_roll ... ok
+test systems::aging_system::tests::reaching_a_fate_lifespan_files_fate_not_old_age ... ok
+test systems::aging_system::tests::reaching_the_lifespan_kills_and_files_a_death_event ... ok
+test systems::aging_system::tests::the_dead_are_left_alone ... ok
+test systems::aging_system::tests::the_dead_hand_their_purse_to_the_living_and_it_is_not_burned ... ok
+test systems::aging_system::tests::the_default_system_is_age_specific_and_not_fate ... ok
+test systems::aging_system::tests::the_default_system_writes_a_ninety_eight_year_cap ... ok
+test systems::aging_system::tests::the_fate_system_writes_a_fate_lifespan_not_a_fixed_ninety_eight ... ok
+test systems::aging_system::tests::the_first_look_is_the_same_life_whatever_the_tick ... ok
+test systems::aging_system::tests::the_meta_names_the_four_layers_a_death_touches ... ok
+test systems::family_system::tests::family_system_ends_a_marriage_when_a_spouse_dies_outside_aging ... ok
+test systems::movement_system::tests::a_foraging_being_already_at_the_richest_location_stays_put ... ok
+test systems::movement_system::tests::a_foraging_being_does_not_cross_into_another_region ... ok
+test systems::movement_system::tests::a_foraging_being_stays_when_its_region_has_nothing_richer ... ok
+test systems::movement_system::tests::a_foraging_being_walks_to_the_most_stocked_location ... ok
+test systems::needs_system::tests::a_foraging_being_where_food_grows_loses_hunger_faster_than_an_idle_one ... ok
+test systems::needs_system::tests::foraging_from_the_market_granary_counts_as_food_in_reach ... ok
+test systems::needs_system::tests::foraging_on_empty_ground_makes_a_being_hungrier_not_fed ... ok
+
+test result: ok. 47 passed; 0 failed; 0 ignored; 0 measured; 970 filtered out; finished in 0.02s
+

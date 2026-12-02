@@ -1,0 +1,3909 @@
+{
+  "generated_at": "2026-12-01T11:01:05.653Z",
+  "arms": [
+    {
+      "name": "small-10y",
+      "beings": 28,
+      "ticks": 87600,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "name": "thousand-10y",
+      "beings": 1000,
+      "ticks": 87600,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "arm": "small-10y",
+      "seed": 1,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r75\\small-10y-seed-1",
+      "ticks": 87600,
+      "starting_beings": 28,
+      "alive": 27,
+      "beings": 29,
+      "state_hash": "7259f21f68e6fd87c8cf26c5eb6d4ca7bbda0acc4fe701ee6b292bd76536c40b",
+      "archive_records": 65906,
+      "archive_bytes": 6123516,
+      "health": {
+        "active_cases": 0,
+        "age_bands": [
+          {
+            "case_fatality_bp": null,
+            "deaths": 0,
+            "infections": 0,
+            "label": "0-4"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 2,
+            "label": "5-17"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 18,
+            "label": "18-49"
+          },
+          {
+            "case_fatality_bp": null,
+            "deaths": 0,
+            "infections": 0,
+            "label": "50-64"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 6,
+            "label": "65+"
+          }
+        ],
+        "age_missing_deaths": 0,
+        "age_missing_infections": 0,
+        "births": 1,
+        "case_fatality_bp": 0,
+        "clinics": [
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAB",
+            "location_name": "tropical_rainforest site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAC",
+            "location_name": "tropical_rainforest site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAD",
+            "location_name": "ice_cap site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAE",
+            "location_name": "ice_cap site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAF",
+            "location_name": "tropical_monsoon site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAG",
+            "location_name": "tropical_monsoon site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAH",
+            "location_name": "tropical_savanna site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAI",
+            "location_name": "tropical_savanna site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAJ",
+            "location_name": "mediterranean site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAK",
+            "location_name": "mediterranean site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAL",
+            "location_name": "continental_dry site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAM",
+            "location_name": "continental_dry site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAN",
+            "location_name": "tundra site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAO",
+            "location_name": "tundra site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          }
+        ],
+        "disease_deaths": 0,
+        "exposed": 0,
+        "immune_count": 2,
+        "infant_deaths": 0,
+        "infant_mortality_per_1000_x100": 0,
+        "infections": 26,
+        "infectious": 0,
+        "maternal_deaths": 0,
+        "maternal_mortality_per_100_000_x100": 0,
+        "open_cases": 0,
+        "pending_disease_deaths": 0,
+        "recoveries": 26,
+        "seir_deaths": 0
+      },
+      "period": {
+        "person_years_x100": 27797,
+        "births": 1,
+        "deaths": 2,
+        "natural_deaths": 2,
+        "unknown_death_causes": 0,
+        "death_age_missing": 0,
+        "birth_tick_inferred": 0,
+        "death_tick_missing": 0,
+        "deaths_by_cause": [
+          {
+            "age_bands": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              2,
+              0,
+              0
+            ],
+            "cause": "natural",
+            "code": 3,
+            "deaths": 2
+          }
+        ]
+      },
+      "seconds": 1681.35
+    },
+    {
+      "arm": "small-10y",
+      "seed": 2,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r75\\small-10y-seed-2",
+      "ticks": 87600,
+      "starting_beings": 28,
+      "alive": 27,
+      "beings": 28,
+      "state_hash": "e94fd9353657ae6c095f368416a9c7628efb8bf461a1dd7b4dacaa1d321b4c93",
+      "archive_records": 56667,
+      "archive_bytes": 5260267,
+      "health": {
+        "active_cases": 0,
+        "age_bands": [
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 1,
+            "label": "0-4"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 4,
+            "label": "5-17"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 26,
+            "label": "18-49"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 7,
+            "label": "50-64"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 5,
+            "label": "65+"
+          }
+        ],
+        "age_missing_deaths": 0,
+        "age_missing_infections": 0,
+        "births": 0,
+        "case_fatality_bp": 0,
+        "clinics": [
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAB",
+            "location_name": "tropical_rainforest site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAC",
+            "location_name": "tropical_rainforest site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAD",
+            "location_name": "ice_cap site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAE",
+            "location_name": "ice_cap site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAF",
+            "location_name": "tropical_monsoon site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAG",
+            "location_name": "tropical_monsoon site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAH",
+            "location_name": "tropical_savanna site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAI",
+            "location_name": "tropical_savanna site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAJ",
+            "location_name": "oceanic site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAK",
+            "location_name": "oceanic site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAL",
+            "location_name": "continental_dry site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAM",
+            "location_name": "continental_dry site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          }
+        ],
+        "disease_deaths": 0,
+        "exposed": 0,
+        "immune_count": 0,
+        "infant_deaths": 0,
+        "infant_mortality_per_1000_x100": null,
+        "infections": 43,
+        "infectious": 0,
+        "maternal_deaths": 0,
+        "maternal_mortality_per_100_000_x100": null,
+        "open_cases": 0,
+        "pending_disease_deaths": 0,
+        "recoveries": 43,
+        "seir_deaths": 0
+      },
+      "period": {
+        "person_years_x100": 27713,
+        "births": 0,
+        "deaths": 1,
+        "natural_deaths": 1,
+        "unknown_death_causes": 0,
+        "death_age_missing": 0,
+        "birth_tick_inferred": 0,
+        "death_tick_missing": 0,
+        "deaths_by_cause": [
+          {
+            "age_bands": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0
+            ],
+            "cause": "natural",
+            "code": 3,
+            "deaths": 1
+          }
+        ]
+      },
+      "seconds": 1482.79
+    },
+    {
+      "arm": "small-10y",
+      "seed": 3,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r75\\small-10y-seed-3",
+      "ticks": 87600,
+      "starting_beings": 28,
+      "alive": 25,
+      "beings": 28,
+      "state_hash": "fb4dddf4c26c38b3d8857b203d840c15873c4582453f01bc189a000a83036da8",
+      "archive_records": 68372,
+      "archive_bytes": 6360416,
+      "health": {
+        "active_cases": 0,
+        "age_bands": [
+          {
+            "case_fatality_bp": null,
+            "deaths": 0,
+            "infections": 0,
+            "label": "0-4"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 10,
+            "label": "5-17"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 14,
+            "label": "18-49"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 7,
+            "label": "50-64"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 5,
+            "label": "65+"
+          }
+        ],
+        "age_missing_deaths": 0,
+        "age_missing_infections": 0,
+        "births": 0,
+        "case_fatality_bp": 0,
+        "clinics": [
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAB",
+            "location_name": "tropical_rainforest site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAC",
+            "location_name": "tropical_rainforest site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAD",
+            "location_name": "tundra site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAE",
+            "location_name": "tundra site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAF",
+            "location_name": "tropical_monsoon site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAG",
+            "location_name": "tropical_monsoon site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAH",
+            "location_name": "tropical_savanna site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAI",
+            "location_name": "tropical_savanna site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAJ",
+            "location_name": "mediterranean site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAK",
+            "location_name": "mediterranean site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAL",
+            "location_name": "continental_dry site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAM",
+            "location_name": "continental_dry site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAN",
+            "location_name": "ice_cap site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAO",
+            "location_name": "ice_cap site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          }
+        ],
+        "disease_deaths": 0,
+        "exposed": 0,
+        "immune_count": 2,
+        "infant_deaths": 0,
+        "infant_mortality_per_1000_x100": null,
+        "infections": 36,
+        "infectious": 0,
+        "maternal_deaths": 0,
+        "maternal_mortality_per_100_000_x100": null,
+        "open_cases": 0,
+        "pending_disease_deaths": 0,
+        "recoveries": 36,
+        "seir_deaths": 0
+      },
+      "period": {
+        "person_years_x100": 26274,
+        "births": 0,
+        "deaths": 3,
+        "natural_deaths": 3,
+        "unknown_death_causes": 0,
+        "death_age_missing": 0,
+        "birth_tick_inferred": 0,
+        "death_tick_missing": 0,
+        "deaths_by_cause": [
+          {
+            "age_bands": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0
+            ],
+            "cause": "natural",
+            "code": 3,
+            "deaths": 3
+          }
+        ]
+      },
+      "seconds": 1719.79
+    },
+    {
+      "arm": "small-10y",
+      "seed": 4,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r75\\small-10y-seed-4",
+      "ticks": 87600,
+      "starting_beings": 28,
+      "alive": 27,
+      "beings": 31,
+      "state_hash": "d8241f19932631fd9db53ba481c8437ef4a58b216691c732ebf255dfa23a7e48",
+      "archive_records": 48359,
+      "archive_bytes": 4483514,
+      "health": {
+        "active_cases": 0,
+        "age_bands": [
+          {
+            "case_fatality_bp": null,
+            "deaths": 0,
+            "infections": 0,
+            "label": "0-4"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 2,
+            "label": "5-17"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 19,
+            "label": "18-49"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 2,
+            "label": "50-64"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 11,
+            "label": "65+"
+          }
+        ],
+        "age_missing_deaths": 0,
+        "age_missing_infections": 0,
+        "births": 3,
+        "case_fatality_bp": 0,
+        "clinics": [
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAB",
+            "location_name": "tropical_rainforest site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAC",
+            "location_name": "tropical_rainforest site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAD",
+            "location_name": "tundra site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAE",
+            "location_name": "tundra site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAF",
+            "location_name": "tropical_monsoon site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAG",
+            "location_name": "tropical_monsoon site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAH",
+            "location_name": "humid_subtropical site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAI",
+            "location_name": "humid_subtropical site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAJ",
+            "location_name": "ice_cap site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAK",
+            "location_name": "ice_cap site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          }
+        ],
+        "disease_deaths": 0,
+        "exposed": 0,
+        "immune_count": 0,
+        "infant_deaths": 0,
+        "infant_mortality_per_1000_x100": 0,
+        "infections": 34,
+        "infectious": 0,
+        "maternal_deaths": 0,
+        "maternal_mortality_per_100_000_x100": 0,
+        "open_cases": 0,
+        "pending_disease_deaths": 0,
+        "recoveries": 34,
+        "seir_deaths": 0
+      },
+      "period": {
+        "person_years_x100": 27313,
+        "births": 3,
+        "deaths": 4,
+        "natural_deaths": 4,
+        "unknown_death_causes": 0,
+        "death_age_missing": 0,
+        "birth_tick_inferred": 0,
+        "death_tick_missing": 0,
+        "deaths_by_cause": [
+          {
+            "age_bands": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              3,
+              0,
+              0,
+              0,
+              0
+            ],
+            "cause": "natural",
+            "code": 3,
+            "deaths": 4
+          }
+        ]
+      },
+      "seconds": 1294.42
+    },
+    {
+      "arm": "small-10y",
+      "seed": 5,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r75\\small-10y-seed-5",
+      "ticks": 87600,
+      "starting_beings": 28,
+      "alive": 24,
+      "beings": 28,
+      "state_hash": "de749e0a306c7a6dbd8de9f1c0b1eb0aed22244cbfa498a39b0cc064570a8919",
+      "archive_records": 180466,
+      "archive_bytes": 15870540,
+      "health": {
+        "active_cases": 0,
+        "age_bands": [
+          {
+            "case_fatality_bp": null,
+            "deaths": 0,
+            "infections": 0,
+            "label": "0-4"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 7,
+            "label": "5-17"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 27,
+            "label": "18-49"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 6,
+            "label": "50-64"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 6,
+            "label": "65+"
+          }
+        ],
+        "age_missing_deaths": 0,
+        "age_missing_infections": 0,
+        "births": 0,
+        "case_fatality_bp": 0,
+        "clinics": [
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAB",
+            "location_name": "tropical_rainforest site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAC",
+            "location_name": "tropical_rainforest site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAD",
+            "location_name": "tundra site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAE",
+            "location_name": "tundra site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAF",
+            "location_name": "tropical_monsoon site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAG",
+            "location_name": "tropical_monsoon site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAH",
+            "location_name": "humid_subtropical site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAI",
+            "location_name": "humid_subtropical site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAJ",
+            "location_name": "ice_cap site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAK",
+            "location_name": "ice_cap site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          }
+        ],
+        "disease_deaths": 0,
+        "exposed": 0,
+        "immune_count": 0,
+        "infant_deaths": 0,
+        "infant_mortality_per_1000_x100": null,
+        "infections": 46,
+        "infectious": 0,
+        "maternal_deaths": 0,
+        "maternal_mortality_per_100_000_x100": null,
+        "open_cases": 0,
+        "pending_disease_deaths": 0,
+        "recoveries": 46,
+        "seir_deaths": 0
+      },
+      "period": {
+        "person_years_x100": 25655,
+        "births": 0,
+        "deaths": 4,
+        "natural_deaths": 4,
+        "unknown_death_causes": 0,
+        "death_age_missing": 0,
+        "birth_tick_inferred": 0,
+        "death_tick_missing": 0,
+        "deaths_by_cause": [
+          {
+            "age_bands": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0
+            ],
+            "cause": "natural",
+            "code": 3,
+            "deaths": 4
+          }
+        ]
+      },
+      "seconds": 3697.49
+    },
+    {
+      "arm": "small-10y",
+      "seed": 6,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r75\\small-10y-seed-6",
+      "ticks": 87600,
+      "starting_beings": 28,
+      "alive": 28,
+      "beings": 30,
+      "state_hash": "7da27d76183c891b52404ae6062b4f7540e60d5a00e4ef5c2a5e3842760ecde6",
+      "archive_records": 74443,
+      "archive_bytes": 6792010,
+      "health": {
+        "active_cases": 0,
+        "age_bands": [
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 2,
+            "label": "0-4"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 4,
+            "label": "5-17"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 35,
+            "label": "18-49"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 4,
+            "label": "50-64"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 3,
+            "label": "65+"
+          }
+        ],
+        "age_missing_deaths": 0,
+        "age_missing_infections": 0,
+        "births": 2,
+        "case_fatality_bp": 0,
+        "clinics": [
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAB",
+            "location_name": "tropical_rainforest site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAC",
+            "location_name": "tropical_rainforest site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAD",
+            "location_name": "tundra site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAE",
+            "location_name": "tundra site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAF",
+            "location_name": "tropical_monsoon site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAG",
+            "location_name": "tropical_monsoon site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAH",
+            "location_name": "tropical_savanna site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAI",
+            "location_name": "tropical_savanna site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAJ",
+            "location_name": "ice_cap site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAK",
+            "location_name": "ice_cap site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAL",
+            "location_name": "steppe site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAM",
+            "location_name": "steppe site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          }
+        ],
+        "disease_deaths": 0,
+        "exposed": 0,
+        "immune_count": 0,
+        "infant_deaths": 0,
+        "infant_mortality_per_1000_x100": 0,
+        "infections": 48,
+        "infectious": 0,
+        "maternal_deaths": 0,
+        "maternal_mortality_per_100_000_x100": 0,
+        "open_cases": 0,
+        "pending_disease_deaths": 0,
+        "recoveries": 48,
+        "seir_deaths": 0
+      },
+      "period": {
+        "person_years_x100": 28553,
+        "births": 2,
+        "deaths": 2,
+        "natural_deaths": 2,
+        "unknown_death_causes": 0,
+        "death_age_missing": 0,
+        "birth_tick_inferred": 0,
+        "death_tick_missing": 0,
+        "deaths_by_cause": [
+          {
+            "age_bands": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              0
+            ],
+            "cause": "natural",
+            "code": 3,
+            "deaths": 2
+          }
+        ]
+      },
+      "seconds": 1871.23
+    },
+    {
+      "arm": "small-10y",
+      "seed": 7,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r75\\small-10y-seed-7",
+      "ticks": 87600,
+      "starting_beings": 28,
+      "alive": 25,
+      "beings": 28,
+      "state_hash": "d77d381f057e0e54bfeef7c75a85505216ef35402731ade0bb2d7eb318946ca2",
+      "archive_records": 91919,
+      "archive_bytes": 8566284,
+      "health": {
+        "active_cases": 0,
+        "age_bands": [
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 3,
+            "label": "0-4"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 4,
+            "label": "5-17"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 14,
+            "label": "18-49"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 2,
+            "label": "50-64"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 1,
+            "label": "65+"
+          }
+        ],
+        "age_missing_deaths": 0,
+        "age_missing_infections": 0,
+        "births": 0,
+        "case_fatality_bp": 0,
+        "clinics": [
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAB",
+            "location_name": "tropical_rainforest site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAC",
+            "location_name": "tropical_rainforest site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAD",
+            "location_name": "oceanic site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAE",
+            "location_name": "oceanic site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAF",
+            "location_name": "tropical_monsoon site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAG",
+            "location_name": "tropical_monsoon site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAH",
+            "location_name": "tropical_savanna site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAI",
+            "location_name": "tropical_savanna site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAJ",
+            "location_name": "humid_subtropical site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAK",
+            "location_name": "humid_subtropical site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAL",
+            "location_name": "mediterranean site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAM",
+            "location_name": "mediterranean site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAN",
+            "location_name": "continental_dry site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAO",
+            "location_name": "continental_dry site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAP",
+            "location_name": "tundra site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAQ",
+            "location_name": "tundra site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAR",
+            "location_name": "ice_cap site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAS",
+            "location_name": "ice_cap site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          }
+        ],
+        "disease_deaths": 0,
+        "exposed": 0,
+        "immune_count": 0,
+        "infant_deaths": 0,
+        "infant_mortality_per_1000_x100": null,
+        "infections": 24,
+        "infectious": 0,
+        "maternal_deaths": 0,
+        "maternal_mortality_per_100_000_x100": null,
+        "open_cases": 0,
+        "pending_disease_deaths": 0,
+        "recoveries": 24,
+        "seir_deaths": 0
+      },
+      "period": {
+        "person_years_x100": 26274,
+        "births": 0,
+        "deaths": 3,
+        "natural_deaths": 3,
+        "unknown_death_causes": 0,
+        "death_age_missing": 0,
+        "birth_tick_inferred": 0,
+        "death_tick_missing": 0,
+        "deaths_by_cause": [
+          {
+            "age_bands": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              2,
+              0,
+              0,
+              0
+            ],
+            "cause": "natural",
+            "code": 3,
+            "deaths": 3
+          }
+        ]
+      },
+      "seconds": 2258.2
+    },
+    {
+      "arm": "small-10y",
+      "seed": 8,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r75\\small-10y-seed-8",
+      "ticks": 87600,
+      "starting_beings": 28,
+      "alive": 27,
+      "beings": 28,
+      "state_hash": "ba34b773f46118664efbf9baf431381f41c609840a6c1d93c1a41ee6984f9468",
+      "archive_records": 111883,
+      "archive_bytes": 10080944,
+      "health": {
+        "active_cases": 0,
+        "age_bands": [
+          {
+            "case_fatality_bp": null,
+            "deaths": 0,
+            "infections": 0,
+            "label": "0-4"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 8,
+            "label": "5-17"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 27,
+            "label": "18-49"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 6,
+            "label": "50-64"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 10,
+            "label": "65+"
+          }
+        ],
+        "age_missing_deaths": 0,
+        "age_missing_infections": 0,
+        "births": 0,
+        "case_fatality_bp": 0,
+        "clinics": [
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAB",
+            "location_name": "tropical_rainforest site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAC",
+            "location_name": "tropical_rainforest site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAD",
+            "location_name": "tropical_monsoon site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAE",
+            "location_name": "tropical_monsoon site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAF",
+            "location_name": "humid_subtropical site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAG",
+            "location_name": "humid_subtropical site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAH",
+            "location_name": "tundra site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAI",
+            "location_name": "tundra site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAJ",
+            "location_name": "tropical_savanna site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAK",
+            "location_name": "tropical_savanna site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAL",
+            "location_name": "ice_cap site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAM",
+            "location_name": "ice_cap site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          }
+        ],
+        "disease_deaths": 0,
+        "exposed": 0,
+        "immune_count": 2,
+        "infant_deaths": 0,
+        "infant_mortality_per_1000_x100": null,
+        "infections": 51,
+        "infectious": 0,
+        "maternal_deaths": 0,
+        "maternal_mortality_per_100_000_x100": null,
+        "open_cases": 0,
+        "pending_disease_deaths": 0,
+        "recoveries": 51,
+        "seir_deaths": 0
+      },
+      "period": {
+        "person_years_x100": 27881,
+        "births": 0,
+        "deaths": 1,
+        "natural_deaths": 1,
+        "unknown_death_causes": 0,
+        "death_age_missing": 0,
+        "birth_tick_inferred": 0,
+        "death_tick_missing": 0,
+        "deaths_by_cause": [
+          {
+            "age_bands": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "cause": "natural",
+            "code": 3,
+            "deaths": 1
+          }
+        ]
+      },
+      "seconds": 2617.74
+    },
+    {
+      "arm": "thousand-10y",
+      "seed": 1,
+      "ok": false,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r75\\thousand-10y-seed-1",
+      "ticks": 87600,
+      "starting_beings": 1000,
+      "alive": 1018,
+      "beings": 1091,
+      "state_hash": "602ffffd4c7e5764435015eee0833ca4e5f6e91b7ac58cfd3728263e83e9eaae",
+      "archive_records": 98820,
+      "archive_bytes": 9285865,
+      "health": {
+        "active_cases": 0,
+        "age_bands": [
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 18,
+            "label": "0-4"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 67,
+            "label": "5-17"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 230,
+            "label": "18-49"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 51,
+            "label": "50-64"
+          },
+          {
+            "case_fatality_bp": 281,
+            "deaths": 2,
+            "infections": 71,
+            "label": "65+"
+          }
+        ],
+        "age_missing_deaths": 0,
+        "age_missing_infections": 0,
+        "births": 91,
+        "case_fatality_bp": 45,
+        "clinics": [
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAB",
+            "location_name": "tropical_rainforest site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAC",
+            "location_name": "tropical_rainforest site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAD",
+            "location_name": "ice_cap site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAE",
+            "location_name": "ice_cap site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAF",
+            "location_name": "tropical_monsoon site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAG",
+            "location_name": "tropical_monsoon site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAH",
+            "location_name": "tropical_savanna site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAI",
+            "location_name": "tropical_savanna site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAJ",
+            "location_name": "mediterranean site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAK",
+            "location_name": "mediterranean site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAL",
+            "location_name": "continental_dry site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAM",
+            "location_name": "continental_dry site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAN",
+            "location_name": "tundra site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAO",
+            "location_name": "tundra site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          }
+        ],
+        "disease_deaths": 2,
+        "exposed": 0,
+        "immune_count": 0,
+        "infant_deaths": 0,
+        "infant_mortality_per_1000_x100": 0,
+        "infections": 437,
+        "infectious": 0,
+        "maternal_deaths": 0,
+        "maternal_mortality_per_100_000_x100": 0,
+        "open_cases": 2,
+        "pending_disease_deaths": 0,
+        "recoveries": 433,
+        "seir_deaths": 2
+      },
+      "period": {
+        "person_years_x100": 1016455,
+        "births": 91,
+        "deaths": 73,
+        "natural_deaths": 73,
+        "unknown_death_causes": 0,
+        "death_age_missing": 0,
+        "birth_tick_inferred": 0,
+        "death_tick_missing": 0,
+        "deaths_by_cause": [
+          {
+            "age_bands": [
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              1,
+              0,
+              1,
+              0,
+              1,
+              1,
+              3,
+              0,
+              4,
+              3,
+              7,
+              16,
+              27,
+              6,
+              0,
+              0
+            ],
+            "cause": "natural",
+            "code": 3,
+            "deaths": 71
+          },
+          {
+            "age_bands": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "cause": "disease",
+            "code": 6,
+            "deaths": 2
+          }
+        ]
+      },
+      "seconds": 3356.41
+    },
+    {
+      "arm": "thousand-10y",
+      "seed": 2,
+      "ok": false,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r75\\thousand-10y-seed-2",
+      "ticks": 87600,
+      "starting_beings": 1000,
+      "alive": 1021,
+      "beings": 1089,
+      "state_hash": "64225f92e41d98b16350dff68740422c7474980da5bc14a88ecb8426a2820974",
+      "archive_records": 93192,
+      "archive_bytes": 8758095,
+      "health": {
+        "active_cases": 0,
+        "age_bands": [
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 34,
+            "label": "0-4"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 69,
+            "label": "5-17"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 205,
+            "label": "18-49"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 44,
+            "label": "50-64"
+          },
+          {
+            "case_fatality_bp": 142,
+            "deaths": 1,
+            "infections": 70,
+            "label": "65+"
+          }
+        ],
+        "age_missing_deaths": 0,
+        "age_missing_infections": 0,
+        "births": 89,
+        "case_fatality_bp": 23,
+        "clinics": [
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAB",
+            "location_name": "tropical_rainforest site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAC",
+            "location_name": "tropical_rainforest site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAD",
+            "location_name": "ice_cap site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAE",
+            "location_name": "ice_cap site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAF",
+            "location_name": "tropical_monsoon site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAG",
+            "location_name": "tropical_monsoon site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAH",
+            "location_name": "tropical_savanna site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAI",
+            "location_name": "tropical_savanna site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAJ",
+            "location_name": "oceanic site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAK",
+            "location_name": "oceanic site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAL",
+            "location_name": "continental_dry site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAM",
+            "location_name": "continental_dry site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          }
+        ],
+        "disease_deaths": 1,
+        "exposed": 0,
+        "immune_count": 0,
+        "infant_deaths": 1,
+        "infant_mortality_per_1000_x100": 1123,
+        "infections": 422,
+        "infectious": 0,
+        "maternal_deaths": 0,
+        "maternal_mortality_per_100_000_x100": 0,
+        "open_cases": 1,
+        "pending_disease_deaths": 0,
+        "recoveries": 420,
+        "seir_deaths": 1
+      },
+      "period": {
+        "person_years_x100": 1019633,
+        "births": 89,
+        "deaths": 68,
+        "natural_deaths": 68,
+        "unknown_death_causes": 0,
+        "death_age_missing": 0,
+        "birth_tick_inferred": 0,
+        "death_tick_missing": 0,
+        "deaths_by_cause": [
+          {
+            "age_bands": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              3,
+              0,
+              2,
+              1,
+              2,
+              3,
+              6,
+              6,
+              18,
+              16,
+              9,
+              0,
+              0
+            ],
+            "cause": "natural",
+            "code": 3,
+            "deaths": 66
+          },
+          {
+            "age_bands": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "cause": "disease",
+            "code": 6,
+            "deaths": 1
+          },
+          {
+            "age_bands": [
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "cause": "infant",
+            "code": 9,
+            "deaths": 1
+          }
+        ]
+      },
+      "seconds": 3242.27
+    },
+    {
+      "arm": "thousand-10y",
+      "seed": 3,
+      "ok": false,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r75\\thousand-10y-seed-3",
+      "ticks": 87600,
+      "starting_beings": 1000,
+      "alive": 1028,
+      "beings": 1097,
+      "state_hash": "3cdf0fea9179c93f8cd426c289d0ef728cdabb24b2465c7fce19106268e764f8",
+      "archive_records": 100327,
+      "archive_bytes": 9429369,
+      "health": {
+        "active_cases": 0,
+        "age_bands": [
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 38,
+            "label": "0-4"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 63,
+            "label": "5-17"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 265,
+            "label": "18-49"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 59,
+            "label": "50-64"
+          },
+          {
+            "case_fatality_bp": 114,
+            "deaths": 1,
+            "infections": 87,
+            "label": "65+"
+          }
+        ],
+        "age_missing_deaths": 0,
+        "age_missing_infections": 0,
+        "births": 97,
+        "case_fatality_bp": 19,
+        "clinics": [
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAB",
+            "location_name": "tropical_rainforest site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAC",
+            "location_name": "tropical_rainforest site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAD",
+            "location_name": "tundra site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAE",
+            "location_name": "tundra site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAF",
+            "location_name": "tropical_monsoon site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAG",
+            "location_name": "tropical_monsoon site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAH",
+            "location_name": "tropical_savanna site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAI",
+            "location_name": "tropical_savanna site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAJ",
+            "location_name": "mediterranean site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAK",
+            "location_name": "mediterranean site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAL",
+            "location_name": "continental_dry site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAM",
+            "location_name": "continental_dry site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAN",
+            "location_name": "ice_cap site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAO",
+            "location_name": "ice_cap site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          }
+        ],
+        "disease_deaths": 1,
+        "exposed": 0,
+        "immune_count": 0,
+        "infant_deaths": 0,
+        "infant_mortality_per_1000_x100": 0,
+        "infections": 512,
+        "infectious": 0,
+        "maternal_deaths": 0,
+        "maternal_mortality_per_100_000_x100": 0,
+        "open_cases": 1,
+        "pending_disease_deaths": 0,
+        "recoveries": 510,
+        "seir_deaths": 1
+      },
+      "period": {
+        "person_years_x100": 1022241,
+        "births": 97,
+        "deaths": 69,
+        "natural_deaths": 69,
+        "unknown_death_causes": 0,
+        "death_age_missing": 0,
+        "birth_tick_inferred": 0,
+        "death_tick_missing": 0,
+        "deaths_by_cause": [
+          {
+            "age_bands": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              2,
+              0,
+              2,
+              1,
+              5,
+              7,
+              9,
+              14,
+              19,
+              6,
+              0,
+              0
+            ],
+            "cause": "natural",
+            "code": 3,
+            "deaths": 68
+          },
+          {
+            "age_bands": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0
+            ],
+            "cause": "disease",
+            "code": 6,
+            "deaths": 1
+          }
+        ]
+      },
+      "seconds": 3274.78
+    },
+    {
+      "arm": "thousand-10y",
+      "seed": 4,
+      "ok": false,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r75\\thousand-10y-seed-4",
+      "ticks": 87600,
+      "starting_beings": 1000,
+      "alive": 1022,
+      "beings": 1088,
+      "state_hash": "1722fccabd4638e85bab85b7227183f8c1e3f617b1221301cb2ec12474009726",
+      "archive_records": 85977,
+      "archive_bytes": 8062763,
+      "health": {
+        "active_cases": 0,
+        "age_bands": [
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 36,
+            "label": "0-4"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 90,
+            "label": "5-17"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 332,
+            "label": "18-49"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 65,
+            "label": "50-64"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 87,
+            "label": "65+"
+          }
+        ],
+        "age_missing_deaths": 0,
+        "age_missing_infections": 0,
+        "births": 88,
+        "case_fatality_bp": 0,
+        "clinics": [
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAB",
+            "location_name": "tropical_rainforest site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAC",
+            "location_name": "tropical_rainforest site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAD",
+            "location_name": "tundra site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAE",
+            "location_name": "tundra site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAF",
+            "location_name": "tropical_monsoon site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAG",
+            "location_name": "tropical_monsoon site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAH",
+            "location_name": "humid_subtropical site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAI",
+            "location_name": "humid_subtropical site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAJ",
+            "location_name": "ice_cap site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAK",
+            "location_name": "ice_cap site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          }
+        ],
+        "disease_deaths": 0,
+        "exposed": 0,
+        "immune_count": 0,
+        "infant_deaths": 1,
+        "infant_mortality_per_1000_x100": 1136,
+        "infections": 610,
+        "infectious": 0,
+        "maternal_deaths": 0,
+        "maternal_mortality_per_100_000_x100": 0,
+        "open_cases": 1,
+        "pending_disease_deaths": 0,
+        "recoveries": 609,
+        "seir_deaths": 0
+      },
+      "period": {
+        "person_years_x100": 1012173,
+        "births": 88,
+        "deaths": 66,
+        "natural_deaths": 66,
+        "unknown_death_causes": 0,
+        "death_age_missing": 0,
+        "birth_tick_inferred": 0,
+        "death_tick_missing": 0,
+        "deaths_by_cause": [
+          {
+            "age_bands": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1,
+              3,
+              0,
+              1,
+              2,
+              1,
+              3,
+              6,
+              16,
+              24,
+              7,
+              0,
+              0
+            ],
+            "cause": "natural",
+            "code": 3,
+            "deaths": 65
+          },
+          {
+            "age_bands": [
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "cause": "infant",
+            "code": 9,
+            "deaths": 1
+          }
+        ]
+      },
+      "seconds": 3042.13
+    },
+    {
+      "arm": "thousand-10y",
+      "seed": 5,
+      "ok": false,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r75\\thousand-10y-seed-5",
+      "ticks": 87600,
+      "starting_beings": 1000,
+      "alive": 1024,
+      "beings": 1087,
+      "state_hash": "369e94575b3a233586d1081c6c6491044d59534f122e2582ddea10e55c40a0d0",
+      "archive_records": 215997,
+      "archive_bytes": 19233274,
+      "health": {
+        "active_cases": 0,
+        "age_bands": [
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 17,
+            "label": "0-4"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 40,
+            "label": "5-17"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 173,
+            "label": "18-49"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 28,
+            "label": "50-64"
+          },
+          {
+            "case_fatality_bp": 454,
+            "deaths": 2,
+            "infections": 44,
+            "label": "65+"
+          }
+        ],
+        "age_missing_deaths": 0,
+        "age_missing_infections": 0,
+        "births": 87,
+        "case_fatality_bp": 66,
+        "clinics": [
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAB",
+            "location_name": "tropical_rainforest site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAC",
+            "location_name": "tropical_rainforest site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAD",
+            "location_name": "tundra site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAE",
+            "location_name": "tundra site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAF",
+            "location_name": "tropical_monsoon site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAG",
+            "location_name": "tropical_monsoon site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAH",
+            "location_name": "humid_subtropical site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAI",
+            "location_name": "humid_subtropical site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAJ",
+            "location_name": "ice_cap site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAK",
+            "location_name": "ice_cap site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          }
+        ],
+        "disease_deaths": 2,
+        "exposed": 0,
+        "immune_count": 0,
+        "infant_deaths": 0,
+        "infant_mortality_per_1000_x100": 0,
+        "infections": 302,
+        "infectious": 0,
+        "maternal_deaths": 0,
+        "maternal_mortality_per_100_000_x100": 0,
+        "open_cases": 2,
+        "pending_disease_deaths": 0,
+        "recoveries": 298,
+        "seir_deaths": 2
+      },
+      "period": {
+        "person_years_x100": 1012849,
+        "births": 87,
+        "deaths": 63,
+        "natural_deaths": 63,
+        "unknown_death_causes": 0,
+        "death_age_missing": 0,
+        "birth_tick_inferred": 0,
+        "death_tick_missing": 0,
+        "deaths_by_cause": [
+          {
+            "age_bands": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              1,
+              1,
+              1,
+              3,
+              1,
+              2,
+              4,
+              6,
+              20,
+              16,
+              5,
+              0,
+              0
+            ],
+            "cause": "natural",
+            "code": 3,
+            "deaths": 61
+          },
+          {
+            "age_bands": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0
+            ],
+            "cause": "disease",
+            "code": 6,
+            "deaths": 2
+          }
+        ]
+      },
+      "seconds": 4187.82
+    },
+    {
+      "arm": "thousand-10y",
+      "seed": 6,
+      "ok": false,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r75\\thousand-10y-seed-6",
+      "ticks": 87600,
+      "starting_beings": 1000,
+      "alive": 892,
+      "beings": 1085,
+      "state_hash": "63d5393c4ba979f1cda11e23f1eaef50dcec3a71e39cdbe60a20252690d70781",
+      "archive_records": 109849,
+      "archive_bytes": 10158714,
+      "health": {
+        "active_cases": 0,
+        "age_bands": [
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 24,
+            "label": "0-4"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 36,
+            "label": "5-17"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 178,
+            "label": "18-49"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 42,
+            "label": "50-64"
+          },
+          {
+            "case_fatality_bp": 158,
+            "deaths": 1,
+            "infections": 63,
+            "label": "65+"
+          }
+        ],
+        "age_missing_deaths": 0,
+        "age_missing_infections": 0,
+        "births": 85,
+        "case_fatality_bp": 29,
+        "clinics": [
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAB",
+            "location_name": "tropical_rainforest site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAC",
+            "location_name": "tropical_rainforest site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAD",
+            "location_name": "tundra site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAE",
+            "location_name": "tundra site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAF",
+            "location_name": "tropical_monsoon site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAG",
+            "location_name": "tropical_monsoon site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAH",
+            "location_name": "tropical_savanna site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAI",
+            "location_name": "tropical_savanna site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAJ",
+            "location_name": "ice_cap site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAK",
+            "location_name": "ice_cap site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAL",
+            "location_name": "steppe site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAM",
+            "location_name": "steppe site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          }
+        ],
+        "disease_deaths": 1,
+        "exposed": 0,
+        "immune_count": 0,
+        "infant_deaths": 0,
+        "infant_mortality_per_1000_x100": 0,
+        "infections": 343,
+        "infectious": 0,
+        "maternal_deaths": 0,
+        "maternal_mortality_per_100_000_x100": 0,
+        "open_cases": 1,
+        "pending_disease_deaths": 0,
+        "recoveries": 341,
+        "seir_deaths": 1
+      },
+      "period": {
+        "person_years_x100": 932224,
+        "births": 85,
+        "deaths": 193,
+        "natural_deaths": 63,
+        "unknown_death_causes": 0,
+        "death_age_missing": 0,
+        "birth_tick_inferred": 0,
+        "death_tick_missing": 0,
+        "deaths_by_cause": [
+          {
+            "age_bands": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              2,
+              0,
+              0,
+              2,
+              0,
+              0,
+              0,
+              4,
+              10,
+              19,
+              20,
+              4,
+              0,
+              0
+            ],
+            "cause": "natural",
+            "code": 3,
+            "deaths": 62
+          },
+          {
+            "age_bands": [
+              0,
+              4,
+              4,
+              8,
+              4,
+              11,
+              17,
+              18,
+              6,
+              11,
+              16,
+              6,
+              1,
+              4,
+              5,
+              4,
+              5,
+              3,
+              3,
+              0,
+              0,
+              0
+            ],
+            "cause": "war",
+            "code": 4,
+            "deaths": 130
+          },
+          {
+            "age_bands": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "cause": "disease",
+            "code": 6,
+            "deaths": 1
+          }
+        ]
+      },
+      "seconds": 3013.06
+    },
+    {
+      "arm": "thousand-10y",
+      "seed": 7,
+      "ok": false,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r75\\thousand-10y-seed-7",
+      "ticks": 87600,
+      "starting_beings": 1000,
+      "alive": 811,
+      "beings": 1072,
+      "state_hash": "3fdb3a34675202a7cd36065ee7435a0ef97099d2dc49b7bbf5fd1b2986d77483",
+      "archive_records": 124941,
+      "archive_bytes": 11762203,
+      "health": {
+        "active_cases": 0,
+        "age_bands": [
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 64,
+            "label": "0-4"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 165,
+            "label": "5-17"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 524,
+            "label": "18-49"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 166,
+            "label": "50-64"
+          },
+          {
+            "case_fatality_bp": 49,
+            "deaths": 1,
+            "infections": 203,
+            "label": "65+"
+          }
+        ],
+        "age_missing_deaths": 0,
+        "age_missing_infections": 0,
+        "births": 72,
+        "case_fatality_bp": 8,
+        "clinics": [
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAB",
+            "location_name": "tropical_rainforest site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAC",
+            "location_name": "tropical_rainforest site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAD",
+            "location_name": "oceanic site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAE",
+            "location_name": "oceanic site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAF",
+            "location_name": "tropical_monsoon site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAG",
+            "location_name": "tropical_monsoon site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAH",
+            "location_name": "tropical_savanna site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAI",
+            "location_name": "tropical_savanna site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAJ",
+            "location_name": "humid_subtropical site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAK",
+            "location_name": "humid_subtropical site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAL",
+            "location_name": "mediterranean site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAM",
+            "location_name": "mediterranean site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAN",
+            "location_name": "continental_dry site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAO",
+            "location_name": "continental_dry site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAP",
+            "location_name": "tundra site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAQ",
+            "location_name": "tundra site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAR",
+            "location_name": "ice_cap site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAS",
+            "location_name": "ice_cap site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          }
+        ],
+        "disease_deaths": 1,
+        "exposed": 0,
+        "immune_count": 0,
+        "infant_deaths": 0,
+        "infant_mortality_per_1000_x100": 0,
+        "infections": 1122,
+        "infectious": 0,
+        "maternal_deaths": 0,
+        "maternal_mortality_per_100_000_x100": 0,
+        "open_cases": 1,
+        "pending_disease_deaths": 0,
+        "recoveries": 1120,
+        "seir_deaths": 1
+      },
+      "period": {
+        "person_years_x100": 834939,
+        "births": 72,
+        "deaths": 261,
+        "natural_deaths": 51,
+        "unknown_death_causes": 0,
+        "death_age_missing": 0,
+        "birth_tick_inferred": 0,
+        "death_tick_missing": 0,
+        "deaths_by_cause": [
+          {
+            "age_bands": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              2,
+              4,
+              4,
+              2,
+              13,
+              18,
+              5,
+              0,
+              0
+            ],
+            "cause": "natural",
+            "code": 3,
+            "deaths": 50
+          },
+          {
+            "age_bands": [
+              1,
+              13,
+              10,
+              10,
+              14,
+              20,
+              23,
+              18,
+              13,
+              16,
+              16,
+              12,
+              4,
+              5,
+              9,
+              6,
+              9,
+              11,
+              0,
+              0,
+              0,
+              0
+            ],
+            "cause": "war",
+            "code": 4,
+            "deaths": 210
+          },
+          {
+            "age_bands": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0
+            ],
+            "cause": "disease",
+            "code": 6,
+            "deaths": 1
+          }
+        ]
+      },
+      "seconds": 3034.06
+    },
+    {
+      "arm": "thousand-10y",
+      "seed": 8,
+      "ok": true,
+      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r75\\thousand-10y-seed-8",
+      "ticks": 87600,
+      "starting_beings": 1000,
+      "alive": 1038,
+      "beings": 1095,
+      "state_hash": "d3b5d5dd3d3e780c76e66f2a839c5eee8ff234fda2751e3e0b11714b120c7d26",
+      "archive_records": 150104,
+      "archive_bytes": 13806256,
+      "health": {
+        "active_cases": 125,
+        "age_bands": [
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 138,
+            "label": "0-4"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 348,
+            "label": "5-17"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 1325,
+            "label": "18-49"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 310,
+            "label": "50-64"
+          },
+          {
+            "case_fatality_bp": 0,
+            "deaths": 0,
+            "infections": 349,
+            "label": "65+"
+          }
+        ],
+        "age_missing_deaths": 0,
+        "age_missing_infections": 0,
+        "births": 95,
+        "case_fatality_bp": 0,
+        "clinics": [
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAB",
+            "location_name": "tropical_rainforest site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAC",
+            "location_name": "tropical_rainforest site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAD",
+            "location_name": "tropical_monsoon site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAE",
+            "location_name": "tropical_monsoon site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAF",
+            "location_name": "humid_subtropical site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAG",
+            "location_name": "humid_subtropical site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAH",
+            "location_name": "tundra site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAI",
+            "location_name": "tundra site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAJ",
+            "location_name": "tropical_savanna site 1",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAK",
+            "location_name": "tropical_savanna site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          },
+          {
+            "active_cases": 125,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAL",
+            "location_name": "ice_cap site 1",
+            "medical_level": 1,
+            "treated": 1,
+            "untreated": 124
+          },
+          {
+            "active_cases": 0,
+            "capacity": 1,
+            "location": "AJAAAAAAAAAAAAAAAAAAAAAAAM",
+            "location_name": "ice_cap site 2",
+            "medical_level": 1,
+            "treated": 0,
+            "untreated": 0
+          }
+        ],
+        "disease_deaths": 0,
+        "exposed": 116,
+        "immune_count": 52,
+        "infant_deaths": 0,
+        "infant_mortality_per_1000_x100": 0,
+        "infections": 2470,
+        "infectious": 9,
+        "maternal_deaths": 0,
+        "maternal_mortality_per_100_000_x100": 0,
+        "open_cases": 125,
+        "pending_disease_deaths": 0,
+        "recoveries": 2345,
+        "seir_deaths": 0
+      },
+      "period": {
+        "person_years_x100": 1022524,
+        "births": 95,
+        "deaths": 57,
+        "natural_deaths": 57,
+        "unknown_death_causes": 0,
+        "death_age_missing": 0,
+        "birth_tick_inferred": 0,
+        "death_tick_missing": 0,
+        "deaths_by_cause": [
+          {
+            "age_bands": [
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1,
+              2,
+              2,
+              1,
+              5,
+              9,
+              18,
+              13,
+              2,
+              0,
+              0
+            ],
+            "cause": "natural",
+            "code": 3,
+            "deaths": 57
+          }
+        ]
+      },
+      "seconds": 2644.63
+    }
+  ],
+  "ok": 9,
+  "total": 16
+}

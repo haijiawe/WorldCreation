@@ -669,7 +669,6 @@ version = "0.1.0"
 dependencies = [
  "process-guard",
  "serde_json",
- "thiserror",
 ]
 
 [[package]]
@@ -1622,7 +1621,6 @@ dependencies = [
  "serde_json",
  "thiserror",
  "world-domain",
- "world-math",
  "world-rng",
 ]
 
@@ -1641,7 +1639,6 @@ name = "world-domain"
 version = "0.1.0"
 dependencies = [
  "serde",
- "serde_json",
  "thiserror",
 ]
 

@@ -202,9 +202,9 @@ impl System for FarmingSystem {
             }
             let supply = water_supply_bp(cx.state, field.location);
             // R48：这块地的地力由它所在区域的气候决定（纯函数，不进状态）。
-            let soil_bp = climate_code(cx.state, field.location)
-                .map(world_hydro::soil::farming_soil_bp)
-                .unwrap_or(world_hydro::soil::UNKNOWN_SOIL_BP);
+            // R77：同一气候下，R76 派生的坡度越陡，USLE 的 LS 越大、地力越低。
+            // R78：再乘该区域当前表土厚度的折减；厚度在 `WorldState.soil` 里，缺省 300 mm。
+            let soil_bp = farming_soil_bp_at(cx.state, field.parcel);
             let grams = material::harvest_grams(
                 crop.harvest_grams.get(),
                 field.area_bp,
@@ -291,6 +291,47 @@ fn climate_code(state: &WorldState, location: EntityId) -> Option<u8> {
         .regions
         .get(&region)
         .map(|region| region.climate_code)
+}
+
+/// 这个地点的区域派生坡度（基点）；地点没有区域或气候未知时返回 `None`/0。
+fn region_slope_bp(state: &WorldState, location: EntityId) -> Option<i32> {
+    let region = state.physical.locations.get(&location)?.region;
+    state
+        .physical
+        .regions
+        .get(&region)
+        .map(|region| i32::try_from(crate::terrain::region_slope_bp(region)).unwrap_or(i32::MAX))
+}
+
+/// 这个地块当前应使用的地力：气候 + 坡度 + 表土厚度 + 地块措施/改良度。
+///
+/// 地块/地点/区域/气候任一缺失时返回 [`world_hydro::soil::UNKNOWN_SOIL_BP`]；
+/// `soil` 没登记时 [`crate::topsoil::SoilBook::depth_of`] 读作初始 300 mm，
+/// 措施没登记读作 `generic`、改良度缺省为 0（`P=1`），所以 R79 之前的世界
+/// 与“还没被侵蚀、没改良”的世界走同一条路径。
+fn farming_soil_bp_at(state: &WorldState, parcel: EntityId) -> i32 {
+    let Some(parcel) = state.material.parcels.get(&parcel) else {
+        return world_hydro::soil::UNKNOWN_SOIL_BP;
+    };
+    let Some(location) = state.physical.locations.get(&parcel.location) else {
+        return world_hydro::soil::UNKNOWN_SOIL_BP;
+    };
+    let Some(region) = state.physical.regions.get(&location.region) else {
+        return world_hydro::soil::UNKNOWN_SOIL_BP;
+    };
+    let slope_bp = region_slope_bp(state, location.id).unwrap_or(0);
+    let practice = state.parcel_practices.practice_of(parcel.id);
+    let practice_bp = world_hydro::soil::support_practice_factor_bp_with_practice(
+        parcel.improved_bp.get(),
+        practice.code(),
+        slope_bp,
+    );
+    world_hydro::soil::farming_soil_bp_with_slope_depth_and_practice(
+        region.climate_code,
+        slope_bp,
+        state.soil.depth_of(region.id),
+        practice_bp,
+    )
 }
 
 /// 挑一种这里能长、种子也够的作物：按目录 id 升序取第一种，所以结果只取决于状态。
@@ -670,9 +711,7 @@ mod tests {
         // 小麦每满额地块 4,285 公斤（R9：6 t/ha × 14.29 ha），两千份额收五分之一，
         // 再乘季节系数与这块地的地力（R48；地力的数值由 world-hydro 自己的单测钉住，
         // 这条测试管的是「收成进账本、田清零、编年记一笔」）。
-        let soil = climate_code(&state, place())
-            .map(world_hydro::soil::farming_soil_bp)
-            .unwrap_or(world_hydro::soil::UNKNOWN_SOIL_BP);
+        let soil = expected_soil_bp(&state);
         let expected =
             material::harvest_grams(4_285, BasisPoints::new(2_000), season, 6_000, 6_000, soil);
         let changes = run(&state);
@@ -698,6 +737,20 @@ mod tests {
         let payload = harvested.expect("收割要记一笔");
         let grams = i64::from_le_bytes(payload.as_slice().try_into().expect("八字节"));
         assert_eq!(grams, expected.get());
+    }
+
+    #[test]
+    fn a_thinner_topsoil_lowers_the_same_fields_harvest() {
+        let mut state = state_with(5, vec![parcel(1, ParcelKind::ARABLE)]);
+        add_field(&mut state, 1, 0, 10_000);
+        employ_farmer(&mut state);
+        let deep = harvest_grams_of(&state).expect("厚土要收一季");
+        let deep_soil = expected_soil_bp(&state);
+        state.soil.set_depth(id(EntityKind::Region, 1), 12_900);
+        let thin_soil = expected_soil_bp(&state);
+        let thin = harvest_grams_of(&state).expect("薄土也要收一季");
+        assert!(thin_soil < deep_soil, "12,900 的折产因子应低于 10,000");
+        assert!(thin < deep, "同一块地薄土收成 {thin} 应低于厚土 {deep}");
     }
 
     #[test]
@@ -931,6 +984,11 @@ mod tests {
         );
     }
 
+    /// 这一块地当前应该用的地力（与系统同一条气候+坡度+厚度+改良度路径）。
+    fn expected_soil_bp(state: &WorldState) -> i32 {
+        super::farming_soil_bp_at(state, id(EntityKind::Parcel, 1))
+    }
+
     /// 一场收割进账本的克数（没有收成时是 `None`）。
     fn harvest_grams_of(state: &WorldState) -> Option<i64> {
         let changes = run(state);
@@ -983,10 +1041,9 @@ mod tests {
             water_account(&mut state, 1_000, 0);
             harvest_grams_of(&state)
         };
-        // 满额供水时乘积就是上限本身（再乘地力，R48）。
-        let soil = climate_code(&state_with(5, vec![parcel(1, ParcelKind::ARABLE)]), place())
-            .map(world_hydro::soil::farming_soil_bp)
-            .unwrap_or(world_hydro::soil::UNKNOWN_SOIL_BP);
+        // 满额供水时乘积就是上限本身（再乘地力，R48/R77）。
+        let probe = state_with(5, vec![parcel(1, ParcelKind::ARABLE)]);
+        let soil = expected_soil_bp(&probe);
         assert_eq!(
             full,
             material::harvest_grams(4_285, BasisPoints::new(2_000), season, 6_000, 6_000, soil)
@@ -1004,6 +1061,23 @@ mod tests {
             "R5b 收成实测：满足率 100% → {full} g；50% → {half} g；0% → 0 g\
              （季节系数 {season}，小麦 4,285 公斤/满额地块，2,000 份额，上限 6,000）",
         );
+    }
+
+    /// 同一块地搬到高地，收成必须因为 R76 派生的坡度而下降。
+    #[test]
+    fn a_highland_field_harvests_less_than_a_coastal_field() {
+        let at_y = |y: u16| {
+            let mut state = state_with(5, vec![parcel(1, ParcelKind::ARABLE)]);
+            add_field(&mut state, 1, 0, 10_000);
+            employ_farmer(&mut state);
+            for region in state.physical.regions.values_mut() {
+                region.y = y;
+            }
+            harvest_grams_of(&state).expect("这块地能收")
+        };
+        let coast = at_y(0);
+        let highland = at_y(2);
+        assert!(highland < coast, "高地收成 {highland} 必须低于海岸 {coast}");
     }
 
     /// 干旱气候与「有没有水面地块」这两条历史语义一条都不许丢（R5b 把它们降为上限）。

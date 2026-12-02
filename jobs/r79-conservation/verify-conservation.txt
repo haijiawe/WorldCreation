@@ -1,0 +1,22 @@
+PASS P(0): 10000
+PASS P(2500): 8750
+PASS P(5000): 7500
+PASS P(10000): 5000
+PASS P(-1) clamps: 10000
+PASS P(20000) clamps: 5000
+PASS weighted 1:1: 5000
+PASS weighted 2500:7500: 2500
+PASS non-arable ignored: 0
+PASS zero area: 0
+PASS R(2400): 13294
+PASS A(P=1): 7418
+PASS A(P=0.75): 5563
+PASS A(P=0.50): 3709
+PASS mm(P=1): 570
+PASS mm(P=0.50): 285
+PASS depth default: 29430
+PASS depth improved: 29715
+PASS fertility(P=1): 6387
+PASS fertility(P=0.50): 6944
+PASS depth factor >=200mm: 10000
+RESULT PASS checks=21 pass=21 fail=0

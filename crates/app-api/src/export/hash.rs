@@ -177,14 +177,12 @@ impl Sha256 {
             }
         }
 
-        let mut blocks = data.chunks_exact(64);
-        for chunk in &mut blocks {
-            let mut block = [0u8; 64];
-            block.copy_from_slice(chunk);
-            compress(&mut self.state, &block);
+        let blocks = data.as_chunks::<64>();
+        for chunk in blocks.0 {
+            compress(&mut self.state, chunk);
         }
 
-        let remainder = blocks.remainder();
+        let remainder = blocks.1;
         if !remainder.is_empty() {
             self.buffer[..remainder.len()].copy_from_slice(remainder);
             self.buffered = remainder.len();
@@ -195,8 +193,8 @@ impl Sha256 {
 /// 对单个 64 字节块做一轮 SHA-256 压缩（FIPS 180-4 §6.2.2）。
 fn compress(state: &mut [u32; 8], block: &[u8; 64]) {
     let mut schedule = [0u32; 64];
-    for (index, word) in block.chunks_exact(4).enumerate() {
-        schedule[index] = u32::from_be_bytes([word[0], word[1], word[2], word[3]]);
+    for (index, word) in block.as_chunks::<4>().0.iter().enumerate() {
+        schedule[index] = u32::from_be_bytes(*word);
     }
     for index in 16..64 {
         let s0 = schedule[index - 15].rotate_right(7)

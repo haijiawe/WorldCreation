@@ -1,6 +1,6 @@
 # WorldCreation 总体架构
 
-- 状态：工程已可运行（25 个 workspace 成员、48 个出货系统、`SchemaVersion` 23、`GeneratorVersion` 3）；2026-11-25 起进入核心重写，批次与当前进度见 `docs/13-world-engine-core-rewrite.md`。本文件只保留稳定架构，不记流水账
+- 状态：工程已可运行（25 个 workspace 成员、15 个产品 crate、53 个出货系统、`SchemaVersion` 40、`GeneratorVersion` 4）；2026-11-25 起进入核心重写，批次与当前进度见 `docs/13-world-engine-core-rewrite.md`。本文件只保留稳定架构，不记流水账
 - 范围：全功能目标架构
 - 决策记录：ADR-0001 / ADR-0002 / ADR-0003
 

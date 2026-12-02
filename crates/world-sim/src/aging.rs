@@ -110,8 +110,9 @@ pub const MAX_LIFESPAN_YEARS: u32 = 98;
 /// 2024 年瑞士死亡页读出；`0` 段男女合计 3.175‰，`100+` 段 517.385‰。
 ///
 /// 这不是「所有人同一个 8‰」：R12 的粗死亡 8‰ 是全国年龄结构的合计，不能直接套到
-/// 一个 28 人的年轻聚落。年龄别表让 5 岁与 85 岁按各自的年率抽签；`AgingSystem::new()`
-/// 默认用它，`with_mortality_rate_per_mille` 保留旧的固定率只给测试与诊断。
+/// 一个 28 人的年轻聚落。年龄别表让 5 岁与 85 岁按各自的年率抽签；R73 起
+/// `AgingSystem::new()` 默认用它，`with_fate_lifespan` 才回到 R18 的命理模式，
+/// `with_mortality_rate_per_mille` 保留固定率只给测试与诊断。
 pub const AGE_DEATH_RATE_PER_MILLION_PER_YEAR: [u32; 22] = [
     3_175,   // 0
     110,     // 1–4
@@ -161,6 +162,10 @@ pub const fn annual_death_rate_per_million(age_years: u32) -> u32 {
 /// 把年龄别年率折成「这个人今天死」的百万分概率。
 ///
 /// `days_per_year` 为 0 时按 365 兜底；结果夹在百万分分母内。
+///
+/// **百万分粒度对低年龄不够用**：5–9 岁 50/百万/年折到一天是 0.137/百万，
+/// 整数除法会变成 0。生产路径改用 [`daily_death_chance_per_billion`]；本函数保留
+/// 给旧调用方与粗粒度诊断，不用于默认年龄别死亡。
 #[must_use]
 pub fn daily_death_chance_per_million(age_years: u32, days_per_year: u32) -> u32 {
     let days = u64::from(if days_per_year == 0 {
@@ -170,6 +175,24 @@ pub fn daily_death_chance_per_million(age_years: u32, days_per_year: u32) -> u32
     });
     let raw = u64::from(annual_death_rate_per_million(age_years)) / days;
     u32::try_from(raw.min(1_000_000)).unwrap_or(1_000_000)
+}
+
+/// 把年龄别年率折成「这个人今天死」的十亿分概率。
+///
+/// 年率是「每百万人每年」，所以 `rate_per_million * 1_000 / days` 就是每日十亿分概率；
+/// 四舍五入后夹在十亿分分母内。5–9 岁 50/百万/年 → 137/十亿/日，不会像百万分版本
+/// 那样被整数截断成 0。生产年龄别路径用这个粒度抽签。
+#[must_use]
+pub fn daily_death_chance_per_billion(age_years: u32, days_per_year: u32) -> u32 {
+    const DENOMINATOR: u64 = 1_000_000_000;
+    let days = u64::from(if days_per_year == 0 {
+        365
+    } else {
+        days_per_year
+    });
+    let numerator = u64::from(annual_death_rate_per_million(age_years)).saturating_mul(1_000);
+    let raw = numerator.saturating_add(days / 2) / days;
+    u32::try_from(raw.min(DENOMINATOR)).unwrap_or(1_000_000_000)
 }
 
 /// 生成期年龄的上限（岁）。
@@ -423,6 +446,17 @@ mod tests {
         assert_eq!(after.age_days, before.age_days + 1);
         assert_eq!(after.lifespan_days, before.lifespan_days);
         assert_eq!(after.years(DAYS_PER_YEAR), 30, "一天不改变整岁数");
+    }
+
+    #[test]
+    fn low_age_daily_rates_are_not_truncated_to_zero() {
+        // 5–9 岁 50/百万/年折日 = 0.137/百万，百万分整数除法会变成 0；
+        // 十亿分粒度必须保留它，否则 5–34 岁永远不自然死亡。
+        assert_eq!(daily_death_chance_per_million(5, DAYS_PER_YEAR), 0);
+        assert_eq!(daily_death_chance_per_billion(5, DAYS_PER_YEAR), 137);
+        assert_eq!(daily_death_chance_per_billion(10, DAYS_PER_YEAR), 178);
+        assert_eq!(daily_death_chance_per_billion(20, DAYS_PER_YEAR), 726);
+        assert!(daily_death_chance_per_billion(80, DAYS_PER_YEAR) > 60_000);
     }
 
     #[test]

@@ -154,7 +154,15 @@ impl SchemaVersion {
     ///   失真与审查级别）。舆论从 facts-only 的折叠账本变成可读回的状态：信任会回头
     ///   修合法性，审查会压传言、抬失真；布局变了，旧 payload 一律拒绝，理由与
     ///   前几次相同。
-    pub const CURRENT: Self = Self::new(38);
+    /// * `39` — R78: `WorldState` 末尾追加 `soil`（每个区域的耕地表土厚度）。侵蚀从
+    ///   “只折当年地力”变成有存量的多年过程：厚度跨世界年扣减，薄到 200 mm 以下折产；
+    ///   重放必须读回厚度，否则同一块地会在读档后回到 300 mm。布局变了，旧 payload
+    ///   一律拒绝，理由与前几次相同。
+    /// * `40` — R81: `WorldState` 末尾追加 `parcel_practices`（只登记非 `generic`
+    ///   的地块措施；`contour` 按 USDA AH-537 表 13 的坡度分档算 P）。措施是状态，
+    ///   不是从改良度猜出来的：同一改良度在 `generic` 与 `contour` 下 P 不同，重放
+    ///   必须读回。布局变了，旧 payload 一律拒绝，理由与前几次相同。
+    pub const CURRENT: Self = Self::new(40);
 
     /// 本构建能否解释声明版本为 `self` 的载荷。
     ///

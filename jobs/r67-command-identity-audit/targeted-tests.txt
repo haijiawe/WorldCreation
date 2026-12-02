@@ -1,0 +1,522 @@
+   Compiling world-store v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-store)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.26s
+     Running unittests src\lib.rs (target\debug\deps\world_store-18349c171c6b0e49.exe)
+
+running 3 tests
+test actor_log::tests::inspect_reports_users_and_the_last_record ... ok
+test actor_log::tests::a_truncated_record_is_reported_instead_of_silently_ignored ... ok
+test actor_log::tests::append_load_round_trip_and_deduplicates_by_id ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 121 filtered out; finished in 0.02s
+
+     Running tests\saves_sqlite.rs (target\debug\deps\saves_sqlite-a2e56462d205fab8.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.00s
+
+     Running tests\snapshot_container.rs (target\debug\deps\snapshot_container-000c8a7936af453c.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 17 filtered out; finished in 0.00s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.92s
+     Running unittests src\lib.rs (target\debug\deps\app_api-6a3a10b83b4adb3b.exe)
+
+running 7 tests
+test access::tests::only_operator_can_write ... ok
+test access::tests::roles_parse_case_insensitively_and_reject_unknown_values ... ok
+test access::tests::invalid_names_and_short_tokens_are_refused ... ok
+test access::tests::a_missing_file_keeps_the_legacy_process_role ... ok
+test access::tests::a_corrupt_file_fails_closed_instead_of_falling_back ... ok
+test access::tests::adding_a_user_is_idempotent_and_never_stores_the_token ... ok
+test access::tests::token_authentication_controls_the_role_and_rejects_bad_credentials ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 348 filtered out; finished in 0.01s
+
+     Running tests\advance.rs (target\debug\deps\advance-da99b9f63c9953d3.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests\ai_isolation.rs (target\debug\deps\ai_isolation-8333bad95b7fd167.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests\ai_pump.rs (target\debug\deps\ai_pump-7416e9203a68e00d.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+     Running tests\approval.rs (target\debug\deps\approval-44123c040ce220ce.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests\approval_host.rs (target\debug\deps\approval_host-4fdba3957836fb85.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests\card_export.rs (target\debug\deps\card_export-ea2bf96cb055ef04.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+     Running tests\diagnostics.rs (target\debug\deps\diagnostics-236d14a975485975.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+     Running tests\diagnostics_export.rs (target\debug\deps\diagnostics_export-5dc8eff765064c6a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+     Running tests\diagnostics_production.rs (target\debug\deps\diagnostics_production-2dcfa8b3803f0d61.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+     Running tests\export_import_safety.rs (target\debug\deps\export_import_safety-b4d00f1e9a0ff6f0.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s
+
+     Running tests\export_round_trip.rs (target\debug\deps\export_round_trip-3174d560608499fa.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests\fate_chart_export.rs (target\debug\deps\fate_chart_export-2ed6d6828958a241.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests\growth.rs (target\debug\deps\growth-8019da80d6bdbcdf.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\media.rs (target\debug\deps\media-ef36873061599fce.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\narrative.rs (target\debug\deps\narrative-4b17c4c9bac7b856.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\narrative_determinism.rs (target\debug\deps\narrative_determinism-039345c8bab8e98e.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests\narrative_read.rs (target\debug\deps\narrative_read-469d613d3c946d40.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.00s
+
+     Running tests\narrative_real_model.rs (target\debug\deps\narrative_real_model-871f94078029cb2a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests\projection.rs (target\debug\deps\projection-200fea417a95d4a5.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 26 filtered out; finished in 0.00s
+
+     Running tests\sky_view.rs (target\debug\deps\sky_view-81df5c4ea9e649ef.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests\state_view.rs (target\debug\deps\state_view-30b1b97b066d79cf.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.00s
+
+     Running tests\tech_identity.rs (target\debug\deps\tech_identity-471638d78dc9ce14.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests\universe_map.rs (target\debug\deps\universe_map-dd09716b5a736104.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.00s
+
+     Running tests\views_culture.rs (target\debug\deps\views_culture-aebbc64016a4d1ea.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests\views_exploration.rs (target\debug\deps\views_exploration-0578ab911963ca95.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests\views_industry.rs (target\debug\deps\views_industry-c1eed8150a2a5339.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests\views_military.rs (target\debug\deps\views_military-039d32659d3cfbfc.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests\views_politics.rs (target\debug\deps\views_politics-531ae2700d66b320.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests\views_stage.rs (target\debug\deps\views_stage-537e75d9e1cb425b.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.17s
+     Running unittests src\lib.rs (target\debug\deps\app_api-6a3a10b83b4adb3b.exe)
+
+running 6 tests
+test command::tests::an_observer_cannot_submit_a_command ... ok
+test command::tests::authenticated_submission_writes_one_actor_record_per_attempt ... ok
+test workspace::tests::a_command_log_write_failure_leaves_the_world_at_its_tick ... ok
+test workspace::tests::advancing_a_world_without_commands_does_not_create_a_command_log ... ok
+test workspace::tests::reopening_a_world_returns_the_original_command_decision ... ok
+test workspace::tests::advance_world_records_submitted_commands_before_the_advance ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 349 filtered out; finished in 0.09s
+
+     Running tests\advance.rs (target\debug\deps\advance-da99b9f63c9953d3.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests\ai_isolation.rs (target\debug\deps\ai_isolation-8333bad95b7fd167.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests\ai_pump.rs (target\debug\deps\ai_pump-7416e9203a68e00d.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+     Running tests\approval.rs (target\debug\deps\approval-44123c040ce220ce.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests\approval_host.rs (target\debug\deps\approval_host-4fdba3957836fb85.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests\card_export.rs (target\debug\deps\card_export-ea2bf96cb055ef04.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+     Running tests\diagnostics.rs (target\debug\deps\diagnostics-236d14a975485975.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+     Running tests\diagnostics_export.rs (target\debug\deps\diagnostics_export-5dc8eff765064c6a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+     Running tests\diagnostics_production.rs (target\debug\deps\diagnostics_production-2dcfa8b3803f0d61.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+     Running tests\export_import_safety.rs (target\debug\deps\export_import_safety-b4d00f1e9a0ff6f0.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s
+
+     Running tests\export_round_trip.rs (target\debug\deps\export_round_trip-3174d560608499fa.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests\fate_chart_export.rs (target\debug\deps\fate_chart_export-2ed6d6828958a241.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests\growth.rs (target\debug\deps\growth-8019da80d6bdbcdf.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\media.rs (target\debug\deps\media-ef36873061599fce.exe)
+
+running 1 test
+test the_status_command_reports_an_unconfigured_endpoint ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+     Running tests\narrative.rs (target\debug\deps\narrative-4b17c4c9bac7b856.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests\narrative_determinism.rs (target\debug\deps\narrative_determinism-039345c8bab8e98e.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests\narrative_read.rs (target\debug\deps\narrative_read-469d613d3c946d40.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.00s
+
+     Running tests\narrative_real_model.rs (target\debug\deps\narrative_real_model-871f94078029cb2a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests\projection.rs (target\debug\deps\projection-200fea417a95d4a5.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 26 filtered out; finished in 0.00s
+
+     Running tests\sky_view.rs (target\debug\deps\sky_view-81df5c4ea9e649ef.exe)
+
+running 1 test
+test the_command_reads_civil_time_and_three_kinds_of_daylight ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.03s
+
+     Running tests\state_view.rs (target\debug\deps\state_view-30b1b97b066d79cf.exe)
+
+running 1 test
+test the_command_reads_the_open_world_and_reports_its_layer_and_tick ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 26 filtered out; finished in 0.03s
+
+     Running tests\tech_identity.rs (target\debug\deps\tech_identity-471638d78dc9ce14.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests\universe_map.rs (target\debug\deps\universe_map-dd09716b5a736104.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.00s
+
+     Running tests\views_culture.rs (target\debug\deps\views_culture-aebbc64016a4d1ea.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests\views_exploration.rs (target\debug\deps\views_exploration-0578ab911963ca95.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests\views_industry.rs (target\debug\deps\views_industry-c1eed8150a2a5339.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests\views_military.rs (target\debug\deps\views_military-039d32659d3cfbfc.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests\views_politics.rs (target\debug\deps\views_politics-531ae2700d66b320.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests\views_stage.rs (target\debug\deps\views_stage-537e75d9e1cb425b.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.20s
+     Running unittests src\lib.rs (target\debug\deps\worldctl-f8d7a310209955f2.exe)
+
+running 49 tests
+test census::tests::spawn_names_round_trip_and_list_the_legal_set ... ok
+test census::tests::impossible_parameters_are_refused_as_usage_errors ... ok
+test census::tests::the_market_only_arm_differs_from_the_default_in_two_switches ... ok
+test census::tests::the_identity_notices_a_lost_being ... ok
+test census::tests::the_event_histogram_keeps_nature_events_separate ... ok
+test cli::tests::a_repeated_flag_is_refused_instead_of_silently_resolved ... ok
+test cli::tests::a_bad_number_is_a_usage_error ... ok
+test cli::tests::a_blank_region_is_a_usage_error ... ok
+test cli::tests::a_missing_required_flag_is_a_usage_error_naming_it ... ok
+test cli::tests::a_dangling_flag_is_refused ... ok
+test cli::tests::access_parses_management_actions ... ok
+test census::tests::the_census_registry_is_the_shipped_batch_minus_this_list ... ok
+test cli::tests::almanac_requires_a_world_dir ... ok
+test census::tests::the_layers_add_exactly_what_they_name ... ok
+test census::tests::the_timing_object_carries_the_rate_and_the_tick_distribution ... ok
+test cli::tests::an_unknown_flag_is_refused_with_the_accepted_set ... ok
+test cli::tests::command_parses_every_field_with_a_default_tick ... ok
+test cli::tests::almanac_accepts_an_optional_tick ... ok
+test census::tests::the_json_line_carries_every_field_the_baseline_pins ... ok
+test cli::tests::command_parses_the_censorship_pair ... ok
+test cli::tests::an_unknown_subcommand_names_the_known_ones ... ok
+test cli::tests::new_accepts_both_directory_spellings ... ok
+test cli::tests::new_accepts_start_population_and_regions ... ok
+test cli::tests::query_parses_limit_and_cursor ... ok
+test cli::tests::no_arguments_prints_the_usage_text ... ok
+test cli::tests::the_equals_form_is_accepted ... ok
+test commands::tests::every_projection_view_is_listed_in_the_diagnostic ... ok
+test commands::tests::a_replay_divergence_maps_to_exit_one ... ok
+test explain::tests::a_missing_target_is_a_usage_error ... ok
+test explain::tests::a_different_calibration_pack_is_refused ... ok
+test manifest::tests::the_save_layout_is_world_stores_answer_not_ours ... ok
+test manifest::tests::the_manifest_round_trips_through_json ... ok
+test manifest::tests::a_missing_manifest_names_the_directory_and_refuses ... ok
+test explain::tests::a_missing_ring_is_reported_as_missing_and_never_invented ... ok
+test explain::tests::the_depth_limit_is_reported_as_truncation ... ok
+test explain::tests::a_chain_walks_the_recorded_cause_and_reports_the_missing_link ... ok
+test world::tests::a_digest_is_printed_as_sixty_four_lowercase_hex_digits ... ok
+test wire::tests::a_digest_is_lowercase_hex_of_32_bytes ... ok
+test explain::tests::the_water_chain_reports_every_ring_with_its_evidence_kind ... ok
+test explain::tests::a_command_cause_is_reported_as_broken ... ok
+test explain::tests::the_withdrawal_cap_is_reported_as_an_open_decision ... ok
+test world::tests::an_invalid_argument_maps_to_usage_and_an_internal_failure_to_contradiction ... ok
+test world::tests::every_archetype_name_round_trips_through_the_parser ... ok
+test world::tests::an_unknown_archetype_lists_the_legal_set ... ok
+test world::tests::the_legal_archetype_list_names_every_archetype ... ok
+test world::tests::a_zero_seed_is_refused_as_a_usage_error ... ok
+test world::tests::materialised_state_has_regions_locations_and_a_clock ... ok
+test world::tests::a_named_world_carries_the_name_into_the_state ... ok
+test world::tests::generation_is_deterministic_for_a_seed_and_archetype ... ok
+
+test result: ok. 49 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src\bin\census.rs (target\debug\deps\census-2384611c1ea303f1.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\main.rs (target\debug\deps\worldctl-2785c29e1cb0d6d3.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\census.rs (target\debug\deps\census-1e989633b7695539.exe)
+
+running 6 tests
+test the_report_is_a_structure_and_the_identity_balances ... ok
+test help_names_the_exit_codes_and_the_defaults ... ok
+test the_same_parameters_are_bit_identical ... ok
+test the_switches_actually_change_the_world ... ok
+test the_binary_writes_one_json_object_to_stdout_and_nothing_else ... ok
+test unusable_invocations_exit_two_and_keep_stdout_clean ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests\cli.rs (target\debug\deps\cli-af7818f0ce6b9ddc.exe)
+
+running 16 tests
+test help_goes_to_stderr_and_succeeds ... ok
+test a_directory_that_is_not_a_world_is_a_usage_error ... ok
+test an_unknown_archetype_is_a_usage_error_that_names_the_legal_set ... ok
+test an_unknown_view_is_a_usage_error_that_names_the_legal_set ... ok
+test creating_a_world_twice_is_refused ... ok
+test info_reports_the_contract_fields_for_a_fresh_world ... ok
+test the_dash_dir_alias_is_accepted ... ok
+test info_reports_missing_and_valid_command_log ... ok
+test replay_outside_the_retained_history_is_a_usage_error ... ok
+test info_reports_truncated_and_invalid_logs_without_failing ... ok
+test a_tick_past_the_first_day_advances_the_calendar ... ok
+test a_tampered_save_is_reported_as_a_replay_divergence ... ok
+test the_same_seed_and_archetype_produce_the_same_world ... ok
+test explain_reports_a_chain_and_refuses_a_different_parameter_pack ... ok
+test unusable_arguments_exit_two_and_print_nothing_on_stdout ... ok
+test the_whole_lifecycle_runs_and_agrees_with_itself ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
+
+     Running tests\golden.rs (target\debug\deps\golden-c3f5224311c6c3f6.exe)
+
+running 4 tests
+test the_golden_file_is_where_the_task_says_it_is ... ok
+test realistic_earth_seed_one_matches_the_golden_digest ... ok
+test the_cli_reports_the_golden_digest ... ok
+test every_golden_world_agrees_with_worldctl ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+   Doc-tests worldctl
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

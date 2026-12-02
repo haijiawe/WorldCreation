@@ -36,7 +36,11 @@ use world_sim::astro::{self, GeoPoint, PolarState};
 use world_sim::session::{SessionError, WorldSession};
 use world_sim::state::WorldState;
 use world_sim::systems::default_registry;
-use world_store::{CommandLog, DecisionLog, SaveError, SaveMeta, SaveSink, SqliteSaveSink};
+use world_store::{
+    CommandActorLog, CommandLog, DecisionLog, SaveError, SaveMeta, SaveSink, SqliteSaveSink,
+};
+
+use app_api::access;
 
 use crate::cli::{self, Command};
 use crate::error::{Exit, ToolError};
@@ -103,6 +107,9 @@ pub fn dispatch(command: Command) -> Result<Exit, ToolError> {
             value,
             region,
             censorship_bp,
+            parcel,
+            improved_bp,
+            practice,
             ticks,
         } => player_command(
             &world_dir,
@@ -117,6 +124,9 @@ pub fn dispatch(command: Command) -> Result<Exit, ToolError> {
             value,
             region.as_deref(),
             censorship_bp,
+            parcel.as_deref(),
+            improved_bp,
+            practice.as_deref(),
             ticks,
         ),
         Command::Almanac { world_dir, tick } => run_almanac(&world_dir, tick),
@@ -125,6 +135,19 @@ pub fn dispatch(command: Command) -> Result<Exit, ToolError> {
             pack_dir,
             out_dir,
         } => content(&action, &pack_dir, out_dir.as_deref()),
+        Command::Access {
+            world_dir,
+            action,
+            name,
+            role,
+            token,
+        } => access_command(
+            &world_dir,
+            &action,
+            name.as_deref(),
+            role.as_deref(),
+            token.as_deref(),
+        ),
         Command::Astro {
             world_dir,
             city,
@@ -402,6 +425,7 @@ fn new(
     beings: Option<u32>,
     regions: &[String],
 ) -> Result<Exit, ToolError> {
+    ensure_access_process_operator()?;
     let dir = WorldDir::new(world_dir);
     if dir.is_world() {
         return Err(ToolError::usage(format!(
@@ -506,6 +530,7 @@ fn tick(world_dir: &Path, ticks: u32) -> Result<Exit, ToolError> {
             "--ticks must be at least 1 (a zero-tick advance persists nothing)",
         ));
     }
+    ensure_world_write(world_dir, "advance a world")?;
     let opened = open(world_dir)?;
     let mut session = opened.session;
     let start_tick = session.tick();
@@ -636,6 +661,12 @@ fn info(world_dir: &Path) -> Result<Exit, ToolError> {
     // R61：命令输入日志的只读诊断。`WorldSession::open` 不读日志，所以坏日志不会让
     // `info` 失败；这里把“能不能安全打开”与“日志本身长什么样”分开报告。
     let command_log = CommandLog::new(world_dir).inspect();
+    let actor_log = CommandActorLog::new(world_dir).inspect();
+    let access_users = access::list_users(world_dir);
+    let (access_user_count, access_error) = match &access_users {
+        Ok(users) => (users.len(), None),
+        Err(error) => (0, Some(error.to_string())),
+    };
 
     emit(&json!({
         "kind": "info",
@@ -680,6 +711,27 @@ fn info(world_dir: &Path) -> Result<Exit, ToolError> {
             "status": command_log.status.as_str(),
             "error": command_log.error,
         },
+        "command_actors": {
+            "exists": actor_log.exists,
+            "bytes": actor_log.bytes,
+            "records": actor_log.records,
+            "users": actor_log.users,
+            "last": actor_log.last,
+            "status": actor_log.status.as_str(),
+            "error": actor_log.error,
+        },
+        "access": {
+            "users_file_exists": access::users_path(world_dir).exists(),
+            "user_count": access_user_count,
+            "status": if access_error.is_some() {
+                "invalid"
+            } else if access::users_path(world_dir).exists() {
+                "ok"
+            } else {
+                "missing"
+            },
+            "error": access_error,
+        },
         "treasury": state.polity.treasury.get().to_string(),
         "polity": {
             "legitimacy_bp": state.polity.legitimacy_bp,
@@ -721,8 +773,12 @@ fn info(world_dir: &Path) -> Result<Exit, ToolError> {
             })
             .collect::<Vec<_>>(),
         "health": app_api::state_view::health::build(state),
+        // R69：只读人口诊断。年龄带与死因全账本不进入 Snapshot/DTO 契约，
+        // 只给 CLI 与 E7a/E7e 的证据核对用；缺失年龄/死因单独计数，不猜。
+        "demography": app_api::state_view::demography::build(state),
         "civil_law": civil_law_wire(&state.rules.civil),
         "soil": soil_wire(state),
+        "terrain": terrain_wire(state),
         "ecology": ecology_wire(state),
         "calendar": calendar_wire(state),
         "latest_save": meta.map(save_wire),
@@ -749,6 +805,9 @@ fn player_command(
     value: Option<i64>,
     region: Option<&str>,
     censorship_bp: Option<u16>,
+    parcel: Option<&str>,
+    improved_bp: Option<u16>,
+    practice: Option<&str>,
     ticks: u32,
 ) -> Result<Exit, ToolError> {
     if ticks == 0 {
@@ -756,6 +815,7 @@ fn player_command(
             "--ticks must be at least 1: the command queue does not survive this process",
         ));
     }
+    let identity = world_identity(world_dir)?;
     let opened = open(world_dir)?;
     let mut session = opened.session;
     // R60/R62：命令日志是输入历史，不是世界状态。先注入再接收新命令，
@@ -799,9 +859,18 @@ fn player_command(
         value,
         region: region.map(str::to_owned),
         censorship_bp,
+        parcel: parcel.map(str::to_owned),
+        improved_bp,
+        practice: practice.map(str::to_owned),
     };
-    let outcome = app_api::submit_player_command(&mut session, &request, "worldctl.command")
-        .map_err(|error| api_error("could not submit the player command", &error))?;
+    let outcome = app_api::submit_player_command_authenticated(
+        world_dir,
+        &identity,
+        &mut session,
+        &request,
+        "worldctl.command",
+    )
+    .map_err(|error| api_error("could not submit the player command", &error))?;
     emit(&json!({
         "kind": "command",
         "command_id": outcome.command_id,
@@ -902,6 +971,7 @@ fn record_command_decisions(world_dir: &Path, session: &Session) -> Result<(), T
 
 /// `worldctl save` — commit the current state as a new generation.
 fn save(world_dir: &Path) -> Result<Exit, ToolError> {
+    ensure_world_write(world_dir, "save a world")?;
     let opened = open(world_dir)?;
     let mut session = opened.session;
     let meta = session
@@ -1309,6 +1379,19 @@ fn soil_wire(state: &WorldState) -> Value {
         .map(|region| {
             let code = region.climate_code;
             let profile = world_sim::soil::profile_for_climate(code);
+            let slope_bp = world_sim::terrain::region_slope_bp(region);
+            let slope_bp_i32 = i32::try_from(slope_bp).unwrap_or(i32::MAX);
+            let topsoil_mm_x100 = state.soil.depth_of(region.id);
+            let arable_improved_bp =
+                world_sim::systems::soil_system::region_arable_improved_bp(state, region.id);
+            let support_practice_bp =
+                world_sim::systems::soil_system::region_arable_support_practice_bp(
+                    state,
+                    region.id,
+                    slope_bp_i32,
+                );
+            let arable_contour_area_bp =
+                world_sim::systems::soil_system::region_arable_contour_area_bp(state, region.id);
             let row = json!({
                 "region": region.name,
                 "climate_code": code,
@@ -1316,15 +1399,58 @@ fn soil_wire(state: &WorldState) -> Value {
                 "annual_precip_mm": profile.map(|p| p.annual_precip_mm).unwrap_or(0),
                 "erodibility_k_x1e4": profile.map(|p| p.erodibility_k_x1e4).unwrap_or(0),
                 "fertility_bp": profile.map(|p| p.fertility_bp).unwrap_or(0),
+                "slope_bp": slope_bp,
+                "ls_bp": world_sim::soil::slope_length_factor_bp(slope_bp_i32),
+                "arable_improved_bp": arable_improved_bp,
+                "arable_practice_bp": support_practice_bp,
+                "arable_contour_area_bp": arable_contour_area_bp,
+                "support_practice_bp": support_practice_bp,
                 "erosion_t_per_ha_x100": profile
                     .map(|p| {
-                        world_sim::soil::annual_loss_t_per_ha_x100(
+                        world_sim::soil::annual_loss_t_per_ha_x100_with_slope_and_practice(
                             p,
                             world_sim::soil::ARABLE_COVER_BP,
+                            slope_bp_i32,
+                            support_practice_bp,
                         )
                     })
                     .unwrap_or(0),
-                "farming_soil_bp": world_sim::soil::farming_soil_bp(code),
+                "topsoil_mm_x100": topsoil_mm_x100,
+                "topsoil_loss_t_per_ha_x100": state.soil.cumulative_loss_t_per_ha_x100(region.id),
+                "topsoil_depth_factor_bp": state.soil.depth_factor_bp(region.id),
+                "farming_soil_bp": world_sim::soil::farming_soil_bp_with_slope_depth_and_practice(
+                    code,
+                    slope_bp_i32,
+                    topsoil_mm_x100,
+                    support_practice_bp,
+                ),
+            });
+            (region.name.clone(), row)
+        })
+        .collect();
+    rows.sort_by(|left, right| left.0.cmp(&right.0));
+    Value::Array(rows.into_iter().map(|(_, row)| row).collect())
+}
+
+/// 地形的投影（R76）：每个区域一条，高程/坡度都是气候码与离海档位的纯函数。
+fn terrain_wire(state: &WorldState) -> Value {
+    let mut rows: Vec<(String, Value)> = state
+        .physical
+        .regions
+        .values()
+        .map(|region| {
+            let profile = world_sim::terrain::profile_for_climate(region.climate_code);
+            let row = json!({
+                "region": region.name,
+                "climate_code": region.climate_code,
+                "x": region.x,
+                "y": region.y,
+                "band": world_sim::terrain::band_name(region.y),
+                "elevation_m": world_sim::terrain::region_elevation_m(region),
+                "slope_bp": world_sim::terrain::region_slope_bp(region),
+                "relief_m": profile.map(|p| p.relief_m).unwrap_or(0),
+                "reference_city": profile.map(|p| p.city).unwrap_or("unknown"),
+                "dataset": profile.map(|p| p.dataset).unwrap_or("unknown"),
             });
             (region.name.clone(), row)
         })
@@ -1398,6 +1524,108 @@ fn save_error(context: &str, error: &SaveError) -> ToolError {
     }
 }
 
+/// `worldctl access` —— 管理 `<world>/access/users.json`（R67）。
+///
+/// `init` 只建空文件；`add` 在已有用户时要求调用方先以某个 operator 认证，避免
+/// 任何本地进程都能往一个已启用的世界里塞新用户；`list` 只读，不需要认证。
+fn access_command(
+    world_dir: &Path,
+    action: &str,
+    name: Option<&str>,
+    role: Option<&str>,
+    token: Option<&str>,
+) -> Result<Exit, ToolError> {
+    match action {
+        "init" => {
+            if !access::users_path(world_dir).exists() {
+                ensure_access_process_operator()?;
+            }
+            let path = access::init_users(world_dir)
+                .map_err(|error| ToolError::usage(format!("access init: {error}")))?;
+            let users = access::list_users(world_dir)
+                .map_err(|error| ToolError::usage(format!("access init: {error}")))?;
+            emit(&json!({
+                "kind": "access",
+                "action": "init",
+                "path": path.display().to_string().replace('\\', "/"),
+                "user_count": users.len(),
+                "users": users,
+            }))?;
+            Ok(Exit::Success)
+        }
+        "add" => {
+            ensure_access_admin(world_dir)?;
+            let name = name.ok_or_else(|| ToolError::usage("access add needs --name"))?;
+            let role = role.ok_or_else(|| ToolError::usage("access add needs --role"))?;
+            let token = token.ok_or_else(|| ToolError::usage("access add needs --token"))?;
+            let role = access::Role::parse(role).ok_or_else(|| {
+                ToolError::usage(format!(
+                    "access --role must be observer or operator; got {role:?}"
+                ))
+            })?;
+            let digest = access::add_user(world_dir, name, role, token)
+                .map_err(|error| ToolError::usage(format!("access add: {error}")))?;
+            let users = access::list_users(world_dir)
+                .map_err(|error| ToolError::usage(format!("access add: {error}")))?;
+            emit(&json!({
+                "kind": "access",
+                "action": "add",
+                "name": name,
+                "role": role.as_str(),
+                "token_blake3": digest,
+                "user_count": users.len(),
+                "users": users,
+            }))?;
+            Ok(Exit::Success)
+        }
+        "list" => {
+            let users = access::list_users(world_dir)
+                .map_err(|error| ToolError::usage(format!("access list: {error}")))?;
+            emit(&json!({
+                "kind": "access",
+                "action": "list",
+                "users_exist": access::users_path(world_dir).exists(),
+                "user_count": users.len(),
+                "users": users,
+            }))?;
+            Ok(Exit::Success)
+        }
+        other => Err(ToolError::usage(format!(
+            "unknown access action {other:?}; expected init, add or list"
+        ))),
+    }
+}
+
+fn ensure_access_process_operator() -> Result<(), ToolError> {
+    let role = access::current_role();
+    if role.can_write() {
+        Ok(())
+    } else {
+        Err(api_error(
+            "an observer may not initialise the access directory",
+            &access::denied(role, "initialise the access directory", "worldctl.access"),
+        ))
+    }
+}
+
+/// 已启用的用户目录只允许已认证的 operator 继续添加用户；空目录用进程级角色引导。
+fn ensure_access_admin(world_dir: &Path) -> Result<(), ToolError> {
+    let users = access::list_users(world_dir)
+        .map_err(|error| ToolError::usage(format!("access: {error}")))?;
+    if users.is_empty() {
+        return ensure_access_process_operator();
+    }
+    let identity = access::resolve_identity(world_dir, "worldctl.access")
+        .map_err(|error| api_error("could not authenticate the access administrator", &error))?;
+    if !identity.can_write() {
+        return Err(api_error(
+            "only an operator may add users",
+            &access::denied_identity(&identity, "add an access user", "worldctl.access"),
+        ));
+    }
+    Ok(())
+}
+
 /// Maps an [`ApiError`] onto the §5.4 exit-code split.
 fn api_error(context: &str, error: &app_api::error::ApiError) -> ToolError {
     if error.code.as_str() == "INVALID_ARGUMENT" {
@@ -1405,6 +1633,26 @@ fn api_error(context: &str, error: &app_api::error::ApiError) -> ToolError {
     } else {
         ToolError::contradiction(format!("{context}: {error}"))
     }
+}
+
+/// 解析世界身份并确认它可写；`worldctl tick/save/command` 在打开世界之前调用。
+///
+/// 用户目录不存在时沿用 R63 的进程级角色；存在时缺 token、错 token、坏文件都拒绝。
+fn ensure_world_write(world_dir: &Path, action: &str) -> Result<access::Identity, ToolError> {
+    let identity = world_identity(world_dir)?;
+    if !identity.can_write() {
+        return Err(api_error(
+            "this caller may not write this world",
+            &access::denied_identity(&identity, action, "worldctl.access"),
+        ));
+    }
+    Ok(identity)
+}
+
+/// 只解析身份，不检查写权限；`command` 用它把 observer 的尝试也写进审计。
+fn world_identity(world_dir: &Path) -> Result<access::Identity, ToolError> {
+    access::resolve_identity(world_dir, "worldctl.access")
+        .map_err(|error| api_error("could not authenticate the caller for this world", &error))
 }
 
 /// 内容包的格式、能力与规则集编译（R50）。

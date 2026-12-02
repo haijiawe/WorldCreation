@@ -1,0 +1,64 @@
+{
+  "small": {
+    "worlds": 8,
+    "start_beings": 224,
+    "alive": 224,
+    "being_count": 225,
+    "births": 1,
+    "deaths": 1,
+    "events": 32717,
+    "mutations": 15302912,
+    "archive_records": 65362,
+    "archive_bytes": 5929239,
+    "seconds": 300.6,
+    "soil_continental_missing": 4,
+    "rainforest_ls_values": [
+      1550,
+      1643
+    ],
+    "rainforest_farming_values": [
+      6321,
+      6387
+    ]
+  },
+  "thousand": {
+    "worlds": 8,
+    "start_beings": 8000,
+    "alive": 8029,
+    "being_count": 8059,
+    "births": 59,
+    "deaths": 30,
+    "events": 32186,
+    "mutations": 308508782,
+    "archive_records": 122172,
+    "archive_bytes": 11458013,
+    "seconds": 882.9,
+    "soil_continental_missing": 4,
+    "rainforest_ls_values": [
+      1550,
+      1643
+    ],
+    "rainforest_farming_values": [
+      6321,
+      6387
+    ]
+  },
+  "all": {
+    "worlds": 16,
+    "start_beings": 8224,
+    "alive": 8253,
+    "being_count": 8284,
+    "births": 60,
+    "deaths": 31,
+    "events": 64903,
+    "mutations": 323811694,
+    "archive_records": 187534,
+    "archive_bytes": 17387252
+  },
+  "checks": {
+    "all_tick_8760": true,
+    "all_hash_64": true,
+    "all_identity": true,
+    "all_births_nonnegative": true
+  }
+}

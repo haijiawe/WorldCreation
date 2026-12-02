@@ -1,0 +1,57 @@
+1/16 small-10y seed=1
+2/16 small-10y seed=2
+4/16 small-10y seed=4
+3/16 small-10y seed=3
+small-10y seed=6 chunk 8760/26280 ok 41.6s
+small-10y seed=7 chunk 8760/26280 ok 47.2s
+small-10y seed=8 chunk 8760/26280 ok 50.5s
+small-10y seed=5 chunk 8760/26280 ok 62.7s
+small-10y seed=6 chunk 17520/26280 ok 53.2s
+small-10y seed=7 chunk 17520/26280 ok 61.2s
+small-10y seed=8 chunk 17520/26280 ok 73.6s
+small-10y seed=6 chunk 26280/26280 ok 105.2s
+6/16 small-10y seed=6
+small-10y seed=5 chunk 17520/26280 ok 139.0s
+small-10y seed=7 chunk 26280/26280 ok 133.6s
+7/16 small-10y seed=7
+small-10y seed=8 chunk 26280/26280 ok 130.7s
+8/16 small-10y seed=8
+small-10y seed=5 chunk 26280/26280 ok 108.6s
+5/16 small-10y seed=5
+thousand-10y seed=1 chunk 8760/26280 ok 119.5s
+thousand-10y seed=2 chunk 8760/26280 ok 101.1s
+thousand-10y seed=3 chunk 8760/26280 ok 104.4s
+thousand-10y seed=4 chunk 8760/26280 ok 103.7s
+thousand-10y seed=1 chunk 17520/26280 ok 113.6s
+thousand-10y seed=2 chunk 17520/26280 ok 109.5s
+thousand-10y seed=3 chunk 17520/26280 ok 111.3s
+thousand-10y seed=4 chunk 17520/26280 ok 163.6s
+thousand-10y seed=1 chunk 26280/26280 ok 189.4s
+9/16 thousand-10y seed=1
+thousand-10y seed=2 chunk 26280/26280 ok 186.5s
+10/16 thousand-10y seed=2
+thousand-10y seed=3 chunk 26280/26280 ok 225.8s
+11/16 thousand-10y seed=3
+thousand-10y seed=4 chunk 26280/26280 ok 185.4s
+12/16 thousand-10y seed=4
+thousand-10y seed=6 chunk 8760/26280 ok 178.0s
+thousand-10y seed=5 chunk 8760/26280 ok 207.7s
+thousand-10y seed=7 chunk 8760/26280 ok 191.7s
+thousand-10y seed=8 chunk 8760/26280 ok 208.9s
+thousand-10y seed=6 chunk 17520/26280 ok 197.0s
+thousand-10y seed=7 chunk 17520/26280 ok 207.4s
+thousand-10y seed=5 chunk 17520/26280 ok 276.6s
+thousand-10y seed=8 chunk 17520/26280 ok 211.8s
+thousand-10y seed=6 chunk 26280/26280 ok 200.1s
+14/16 thousand-10y seed=6
+thousand-10y seed=7 chunk 26280/26280 ok 167.2s
+15/16 thousand-10y seed=7
+thousand-10y seed=5 chunk 26280/26280 ok 211.2s
+13/16 thousand-10y seed=5
+thousand-10y seed=8 chunk 26280/26280 ok 146.7s
+16/16 thousand-10y seed=8
+{
+  "out": "E:\\GitHub\\我的项目\\WorldCreation-main\\jobs\\r73-real-age-mortality\\matrix.json",
+  "ok": 16,
+  "total": 16
+}

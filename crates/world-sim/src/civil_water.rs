@@ -333,9 +333,7 @@ mod tests {
     #[test]
     fn no_surplus_means_no_transfer() {
         let mut water = WaterNet::default();
-        for block in 0..SUBCATCHMENTS {
-            water.stored_ml[block] = 0;
-        }
+        water.stored_ml.fill(0);
         let mut sites = BTreeMap::new();
         sites.insert(site_id(1), site_at(1, 1_000_000, 0));
         water.sites = sites;

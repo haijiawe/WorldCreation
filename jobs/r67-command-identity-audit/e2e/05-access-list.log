@@ -1,0 +1,1 @@
+{"action":"list","kind":"access","user_count":2,"users":[{"name":"alice","role":"operator"},{"name":"bob","role":"observer"}],"users_exist":true}

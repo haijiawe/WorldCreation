@@ -1,0 +1,5 @@
+check-generated=0
+check-repo-map=0
+check-boundaries=0
+check-assets=0
+kernel-vectors=0

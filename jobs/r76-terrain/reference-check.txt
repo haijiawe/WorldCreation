@@ -1,0 +1,2 @@
+PASS profiles=15 samples=375 empty=0 lowland<=inland<=highland=15/15
+EXIT=0

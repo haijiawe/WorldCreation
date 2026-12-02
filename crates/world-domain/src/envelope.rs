@@ -99,7 +99,7 @@ impl Payload {
             });
         }
         let mut out = Vec::with_capacity(bytes.len() / 2);
-        for pair in bytes.chunks_exact(2) {
+        for pair in bytes.as_chunks::<2>().0 {
             let high = crate::id::decode_hex(pair[0]).ok_or(DomainError::InvalidIdentifier {
                 field: "Payload",
                 reason: "contains a non-hexadecimal character",

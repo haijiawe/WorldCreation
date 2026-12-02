@@ -1,0 +1,21 @@
+[PASS] shape-30000 深度 30000 → 10000 bp（应为 10000）
+[PASS] shape-20000 深度 20000 → 10000 bp（应为 10000）
+[PASS] shape-12500 深度 12500 → 5000 bp（应为 5000）
+[PASS] shape-5000 深度 5000 → 0 bp（应为 0）
+[PASS] shape-0 深度 0 → 0 bp（应为 0）
+[PASS] inverse-30000 深度 30000 → 累计 0 → 回算 30000
+[PASS] inverse-29891 深度 29891 → 累计 1417 → 回算 29891
+[PASS] inverse-27150 深度 27150 → 累计 37050 → 回算 27150
+[PASS] inverse-12900 深度 12900 → 累计 222300 → 回算 12900
+[PASS] inverse-5000 深度 5000 → 累计 325000 → 回算 5000
+[PASS] inverse-0 深度 0 → 累计 390000 → 回算 0
+[PASS] loss-mediterranean A=1418 → 109 mm_x100/年（1.09 mm/年）
+[PASS] loss-tropical_monsoon A=6721 → 517 mm_x100/年（5.17 mm/年）
+[PASS] loss-tropical_rainforest A=7418 → 570 mm_x100/年（5.70 mm/年）
+[PASS] loss-tropical_savanna A=1294 → 99 mm_x100/年（0.99 mm/年）
+[PASS] rainforest-30y 雨林 30 年：12900 mm_x100，因子 5266 bp
+[PASS] farming-300 雨林 300 mm → 6387 bp
+[PASS] farming-129 雨林 129 mm → 3363 bp
+[PASS] monotone 同一地力下薄土不会更高产，50 mm 归零
+
+RESULT PASS checks=19 pass=19 fail=0

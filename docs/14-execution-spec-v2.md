@@ -1,8 +1,8 @@
 # 14. 执行规范 v2（Rust 仓当前口径）
 
-> 状态：生效（2026-11-25 起；R0–R66 主线批次已收口，最近一批为 2026-11-30 的 R66 多 seed 矩阵；R32 已由 R45 恢复收口）
-> 当前基线：`SchemaVersion` **38**、`GeneratorVersion` **4**、15 个 crate、52 个出货系统、**207 段 / 4,138 passed / 9 ignored / 1 filtered**（2026-11-30 R66 全量实测，exit 0；R40 为 206 段 / 4,004，R43 新增 `command_replay` 2 条与 `input_log` 5 条，R46 新增 `civil_water` 5 条，R47 新增文明法 9 条，R48 新增 `soil` 7 条，R49 新增 `ecology` 10 条，R50 新增规则集编译 9 条、格式迁移 9 条与导入集成 2 条，R51 新增合法性 9 条、政治系统 6 条、遵从抽税 1 条与变更/命令 2 条，R52 新增舆论 10 条、舆论系统 9 条、信任修正 1 条、审查载荷 1 条与注册表/金样换钉，R55 新增折叠窗口失败夹具 3 条，R56 新增二分等价性 1 条，R59 新增 Studio 命令日志 2 条，R60 新增跨进程重复 id 2 条，R61 新增 `input_log` 6 条与 `worldctl` 2 条，R62 新增 `input_log` 4 条与 `app-api` 日志失败 1 条，R63 新增 `decision_log` 3 条、`access` 2 条与 `app-api` 原裁决/角色 2 条，R64 改出生性别桶（净增 1 条），R65 新增 CFR/MMR-NMR 2 条，R66 新增 session 调用边界 1 条；R57/R58 只改矩阵/台账，不增测试）
-> 上位文件：`docs/13-world-engine-core-rewrite.md`（为什么改、改哪些、R0–R66 批次与状态）
+> 状态：生效（2026-11-25 起；R0–R84 主线批次已收口，最近一批为 2026-12-02 的 R84 生态生产者链敏感度 v1；R32 已由 R45 恢复收口）
+> 当前基线：`SchemaVersion` **40**、`GeneratorVersion` **4**、15 个 crate、53 个出货系统、**208 段 / 4,241 passed / 0 failed / 9 ignored / 4 filtered**（2026-12-02 R84 全量实测，exit 0；R83 为 4,230，R84 新增 `world-sim::nature::ecology_sensitivity` 的 11 条生态生产者测试；4 filtered 含标准 `mcp-client` 白名单 1 条与 `model-client --test sidecar_spawn` 的 3 条 Windows 子进程写盘环境阻塞，证据见 `jobs/r81-contour/sidecar-spawn-env-block.txt`）
+> 上位文件：`docs/13-world-engine-core-rewrite.md`（为什么改、改哪些、R0–R84 批次与状态）
 > 本文件回答：每一批怎么做、怎么证明、什么情况算没做完。
 > 历史文件：`docs/03-implementation-plan.md`（JOB-0000–0122 交付记录，不再追加）
 > 设计原件：`docs/design/world-engine-20261124/`（只读参照；其中的 Python P0.4 不是本仓运行结果）
@@ -64,7 +64,7 @@
 
 **2026-11-28 历史记录（R11c3 口径）**：当前仓是 `SchemaVersion` **25**、`GeneratorVersion` **4**、`crates/` 下 15 个 crate、**49 个出货系统**、**200 段 / 3,840 passed / 9 ignored**（R11c3 后 `cargo test --all-targets` 实测；本机 `just verify` 在 ruff 缓存初始化处受环境阻塞，其余检查全过）。**R0–R11c3 批次链已收口**（R7 的含意是：SEIR 与 S0–S2 已交付，生境斑块经判定不做；R8 物理账已落地，R8 时默认「部分供给」仍 0 天、R9 后许可成为约束才出现；R9 自身记录 partial，其 baseline / golden 红项由 R10 收掉）。**R11a 已收口**：Alptal 48 年数据已进 `world-hydro` 测试，0.735 可由数据复算。**R11b 已收口**：默认日雨改为 `572‰ / 21 mm`；反解公式的年雨 2,296.58 mm、湿润日 57.2% 成立，但 R11b 实现直接在 `1..=21_000 µm` 上抽，实际湿润日均 10.5 mm，R11c1 已改为整毫米采样修正。**R11c1 已收口**：256 天一块的二态 Markov（743‰/333‰）把湿日比例 56.43%、平均连旱 2.99 天、平均湿段 3.87 天带进默认世界；六臂计数/粮食/运输逐位未变，只有六条哈希全换。**R11c2 已收口**：月度初始/转移 + 160 桶经验强度把逐月湿日 48.59–67.86%（±3pp）、P99 60.00 mm、最大 160 mm、年雨 2,320.4 mm（+0.99%）带进默认世界；六臂计数/粮食/运输仍逐位未变，只有六条哈希全换；48,000 天样本最大连旱 28 天（真实 36），长旱尾仍未解决。**R11c3 已收口**：干段第 15 天起改用 Alptal 15–36 天经验转湿风险，240,000 天最大连旱 **36 天**、平均连旱 3.01 天、湿日 56.20%；六臂 1,000 tick 未触发长旱尾，计数与哈希逐位未变。OPEN-34 的取水许可 13,699 m³/日 仍天天约束。已知待决项见 `docs/11` §3.0 与 OPEN-34。
 
-**环境说明（2026-11-26 复核）**：`rust-toolchain.toml` pin 1.96.0，实测 `cargo 1.96.0` / `rustc 1.96.0` 可用；`just verify` 整链 exit 0。R1 当时那条「本机该工具链安装不完整、用 stable 1.100.0 代跑」的记录已不成立，保留原文在下方作为历史。
+**环境说明（2026-12-02 升级）**：`rust-toolchain.toml` pin **1.100.1**，本机 Node **26.14.0**、Python **3.15.2**；实际门禁结果见 `jobs/toolchain-upgrade/verification.md`。裸 `just verify` 仍会被本机沙箱注入的 `SBOX_SHARED_DATA_NAME` 在 `mcp-client` 环境测试处阻断，按 `AGENTS.md` §4.1 的 4 条跳过参数跑全量测试。R1 当时那条「本机该工具链安装不完整、用 stable 1.100.0 代跑」的记录已不成立，保留原文在下方作为历史。
 
 > 历史记录（R1 时期）：`rust-toolchain.toml` pin 的是 1.96.0，但本机该工具链本轮安装不完整（缺 `rustc.exe`），R1 的实测使用 stable 1.100.0；`clippy` 全量 `-D warnings` 被 `crates/world-domain/src/envelope.rs:107` 的一条既有 lint（`chunks_exact_to_as_chunks`）阻断，R1 只在命令里放行这一条，没有改那条既有代码。这是环境差异，不是本规范的口径；有完整 1.96.0 的机器应按 `justfile` 原命令跑。
 

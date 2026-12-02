@@ -48,9 +48,11 @@ use worldctl::census::{registry_with_layers, run_with_layers, Layers, Parameters
 /// 少了它，抽税永远按初始的 75% 遵从率收，六组读数描述的就不是一个人口与财政互相咬合的世界。
 /// R52 加了 55 (opinion)：它每个世界日写各区域的舆论三刻度，信任再回头修合法性；
 /// 少了它，六组读数描述的是一个永远中性信任、也永远不会压低合法性的世界。
-const CORE: [u16; 29] = [
+/// R78 加了 56 (soil)：它每个世界日写 `SetLastRun`，并在世界年日界记表土损失；
+/// 六组只跑 41 个世界日，所以只贡献 `SetLastRun` 与 schema 39 的哈希位移。
+const CORE: [u16; 30] = [
     1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 38, 39, 43, 44, 45, 46, 47, 48, 49, 50, 51,
-    53, 54, 55,
+    53, 54, 55, 56,
 ];
 
 /// The id of `MovementSystem`, the switch that JOB-0023 rewrote.

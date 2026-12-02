@@ -3,25 +3,27 @@
 > 由 just repo-map 生成，just check-repo-map 校验。手改必红。
 > 用法：按 §1 找到你的任务类型 → 按 §2/§3 定位文件 → 按 §6 跑门禁。
 
-> 真源：ALL_META（52 个系统）、Stage（9 个阶段，5 个有系统）、根 Cargo.toml、justfile、AGENTS.md §3。
+> 真源：ALL_META（53 个系统）、Stage（9 个阶段，5 个有系统）、根 Cargo.toml、justfile、AGENTS.md §3。
 
 ## 1. 按任务路由
 
 [//]: # (repo-map:routing:begin)
 | 我要做什么 | 先读这几个 | 门禁 |
 |---|---|---|
-| 改某个**系统**的行为（生成/演化规则） | 按 §3 查 crates/world-sim/src/systems/<system>.rs；它调用的纯函数模块在同名的 crates/world-sim/src/<domain>.rs（economy/society/law/life/nature/material/politics…） | cargo test -p world-sim |
-| 新增或改**系统 id/顺序/读写/cadence** | crates/world-sim/src/systems/mod.rs（ALL_META 唯一真源）、crates/world-sim/src/registry.rs、crates/world-sim/tests/registry_validation.rs | cargo test -p world-sim；just repo-map |
-| 改**世界状态字段或快照格式**（不可逆边界） | crates/world-sim/src/state.rs、crates/world-store/src/snapshot.rs、crates/world-store/src/codec.rs、docs/10-performance-budgets-and-transport.md | just kernel-vectors；just world-golden；cargo test -p world-store |
-| 改 tick / RNG / 确定性裁决 | crates/world-domain/src/time.rs、crates/world-domain/src/stage.rs、crates/world-rng/src/lib.rs、crates/world-sim/src/tick.rs、crates/world-sim/tests/determinism.rs | cargo test -p world-sim --test determinism；just kernel-vectors |
-| 改 **Tauri/IPC 命令或事件**（会改生成契约） | crates/app-api/src/api.rs、apps/studio/src-tauri/src/lib.rs、packages/contracts/src/generated/bindings.ts（生成物，勿手改） | just check-generated；just check-boundaries |
-| 改 **UI** | packages/contracts/src/generated/bindings.ts（只读）、apps/studio/src/、docs/07-studio-ui-and-projection.md | pnpm -r lint；just check-ui-classes；just test-e2e |
-| 改**存档 / 会话 / 崩溃恢复** | crates/world-store/src/、crates/world-sim/src/session.rs、crates/world-sim/tests/session_persistence.rs | just test-replay；just test-fault-injection |
-| 改**模型调用 / AI 系统** | crates/model-client/、crates/world-ai/、crates/agent-runtime/、docs/08-security-capabilities.md | cargo test -p world-ai；just test-model-e2e |
-| 改**依赖方向或目录归属** | docs/dependency-rules.json、tools/dev/boundary-check/src/ | just check-boundaries |
-| 改**人口 / 经济数值并按数值验收** | crates/world-sim/src/population.rs、crates/world-sim/src/economy.rs、tests/population/baseline.json | just test-population；just test-seed-scan |
-| 查**某个领域概念在哪实现** | 先看 crates/world-domain/src/lib.rs 的 pub use 清单，再进 crates/world-sim/src/ 同名模块 | cargo doc -p world-domain --no-deps |
-| 不确定改哪里 | 本表 §1 → §2（哪个 crate）→ §3（哪个系统）→ §6（改了会破什么） | just verify |
+| 改某个**系统**的行为，或新增一个系统 | 系统文件按 §3 查 `crates/world-sim/src/systems/<system>.rs`；纯规则看它调用的 `crate::...` 模块：`economy.rs`/`society.rs`/`law.rs`/`life.rs` 是单文件，`nature/`/`politics/` 是目录；新增系统用 `just new-system world-sim <name> <stage>`，再把 `META` 加进 `systems/mod.rs::ALL_META` | `cargo test -p world-sim`；`just repo-map`；`just check-repo-map` |
+| 新增或改**系统 id/顺序/读写/cadence** | `crates/world-sim/src/systems/mod.rs`（`ALL_META` 唯一真源）、`crates/world-sim/src/registry.rs`、`crates/world-sim/tests/registry_validation.rs` | `cargo test -p world-sim`；`just repo-map`；`just check-repo-map` |
+| 改**世界状态字段或快照格式**（不可逆边界） | `crates/world-sim/src/state.rs`、`crates/world-store/src/snapshot.rs`、`crates/world-store/src/codec.rs`、`docs/10-performance-budgets-and-transport.md` | `just kernel-vectors`；`just world-golden`；`cargo test -p world-store` |
+| 改 **tick / RNG / 确定性裁决** | `crates/world-domain/src/time.rs`、`crates/world-domain/src/stage.rs`、`crates/world-rng/src/lib.rs`、`crates/world-sim/src/tick.rs`、`crates/world-sim/tests/determinism.rs` | `cargo test -p world-sim --test determinism`；`just kernel-vectors` |
+| 改**玩家命令 / 提案 / 裁决** | `crates/world-domain/src/command.rs`、`crates/world-sim/src/command.rs`、`crates/app-api/src/command.rs`、`apps/studio/src-tauri/src/lib.rs`、`tools/dev/worldctl/src/`、`crates/world-sim/tests/command*.rs` | `cargo test -p world-sim`；`just test-replay`；`just check-generated` |
+| 改 **app-api 用例 / 查询 / 投影**，或 **Tauri/IPC 契约** | `crates/app-api/src/state_view/`、`crates/app-api/src/views/`、`crates/app-api/src/projection.rs`、`crates/app-api/src/api.rs`、`apps/studio/src-tauri/src/lib.rs`、`packages/contracts/src/generated/bindings.ts`（生成物，勿手改） | `cargo test -p app-api`；`just check-generated`；`just check-boundaries` |
+| 改 **UI** | `packages/contracts/src/generated/bindings.ts`（只读）、`apps/studio/src/`、`docs/07-studio-ui-and-projection.md` | `pnpm -r lint`；`just check-ui-classes`；`just test-e2e` |
+| 查**产品能力 / CAP 状态** | `docs/06-feature-matrix.md`（107 行紧凑表）、`docs/06-cap-evidence.md`（证据附录）、`docs/15-144-grid-audit.csv`/`docs/19-universe-grid-ledger.md`（D 级） | 无（文档；改后跑 `just check-doc-status`） |
+| 改**存档 / 会话 / 崩溃恢复** | `crates/world-store/src/`、`crates/world-sim/src/session.rs`、`crates/world-sim/src/persist/`、`crates/world-sim/tests/session_persistence.rs` | `just test-replay`；`just test-fault-injection` |
+| 改**模型调用 / AI / Agent 运行时** | `crates/model-client/`、`crates/world-ai/`、`crates/agent-runtime/`、`docs/08-security-capabilities.md` | `cargo test -p world-ai`；`just test-model-e2e` |
+| 改**人口 / 经济数值并按数值验收** | `crates/world-sim/src/population.rs`、`crates/world-sim/src/economy.rs`、`tests/population/baseline.json` | `just test-population`；`just test-seed-scan` |
+| 改**依赖方向或目录归属** | `docs/dependency-rules.json`、`tools/dev/boundary-check/src/`、`docs/02-directory-rules.md` | `just check-boundaries` |
+
+查概念：先看 `crates/world-domain/src/lib.rs` 的 `pub use`，再进 `crates/world-sim/src/` 的同名文件或目录。仍不确定：本表 §1 → §2（哪个 crate）→ §3（哪个系统）→ §6（改了会破什么）；开工前把 `owned_paths` 写进当前 job 的 `contract.md`。
 [//]: # (repo-map:routing:end)
 
 ## 2. Workspace 成员（25 个）
@@ -39,7 +41,7 @@
 | world-sim | WorldCreation 世界的确定性模拟内核 | world-domain, world-rng, world-math, world-store, world-hydro, fate-engine |
 | model-client | 通往语言模型的唯一一道门 | process-guard |
 | process-guard | 一棵活不过其创建者的子进程树 | (无) |
-| world-ai | 把模型的回复变成一份世界「可以接受也可以拒绝」的 proposal | world-domain, world-rng, world-math, model-client |
+| world-ai | 把模型的回复变成一份世界「可以接受也可以拒绝」的 proposal | world-domain, world-rng, model-client |
 | agent-runtime | 一个世界的 agent 边界 | world-domain, model-client, mcp-client |
 | mcp-client | 基于 stdio 的 Model Context Protocol 客户端，以及隔离它所对话的那台服务器的启动器 | process-guard |
 | app-api | WorldCreation Studio 的应用层 API | world-domain, world-content, world-sim, world-gen, world-store, world-ai, model-client, fate-engine, agent-runtime |
@@ -54,7 +56,7 @@
 | perf-baseline | the C1 performance recorder for the simulation slice | world-domain, world-gen, world-sim, world-store |
 | fault-harness | the crash-injection harness for the WorldCreation save path | world-domain, world-sim, world-store |
 
-## 3. 出货系统（52 个）
+## 3. 出货系统（53 个）
 
 | id | 系统 | 文件 | stage | cadence | 读 | 写 |
 |---|---|---|---|---|---|---|
@@ -110,6 +112,7 @@
 | 16 | chronicle_system | crates/world-sim/src/systems/chronicle_system.rs | CommitFacts | 每tick | society,narrative | narrative |
 | 54 | polity_system | crates/world-sim/src/systems/polity_system.rs | CommitFacts | 每24tick | polity,society,economy,narrative | polity,narrative |
 | 55 | opinion_system | crates/world-sim/src/systems/opinion_system.rs | CommitFacts | 每24tick | society,polity,narrative | society,narrative |
+| 56 | soil_system | crates/world-sim/src/systems/soil_system.rs | CommitFacts | 每24tick | physical,material | physical |
 
 ## 4. 阶段与系统分布（9 个阶段 / 5 个有系统）
 
@@ -121,7 +124,7 @@
 | DecideLocal | 4 | 是（id 3,15,44,46） |
 | ApplyAcceptedProposals | 0 | — |
 | ResolveDomains | 40 | 是（id 2,4,7,8,9,10,11,12,13,14,17,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,43,45,47,48,49,50,52,53） |
-| CommitFacts | 5 | 是（id 1,6,16,54,55） |
+| CommitFacts | 6 | 是（id 1,6,16,54,55,56） |
 | BuildProjections | 0 | — |
 | SnapshotBoundary | 0 | — |
 

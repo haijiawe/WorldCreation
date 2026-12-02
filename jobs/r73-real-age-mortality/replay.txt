@@ -1,0 +1,9 @@
+small-10y seed=1 code=0 ok=true seconds=221.97 divergence=null hash=4ebb00fc512542ba742cd28307f9a765ebbaee4f05e77a4dfa0fec17f9188809
+worldctl: reconstructed the archive boundary at tick 17520 (6640 durable events)
+worldctl: reconstructed the archive boundary at tick 26280 (6549 durable events)
+worldctl: replayed 8760 ticks from the save at tick 17520 (cd2a6558ef097276249197751a22a9d7/6097d299cc8529ac1f3a9618a4bee8577d37509ca8a8ccedf49aff3849855279.wcsnap) and matched the trace
+
+thousand-10y seed=1 code=0 ok=true seconds=465.54 divergence=null hash=c6999b2f75b85006bf186102b5549682e99d71a2c95b0293201e4372efbfa68a
+worldctl: reconstructed the archive boundary at tick 17520 (10990 durable events)
+worldctl: reconstructed the archive boundary at tick 26280 (9766 durable events)
+worldctl: replayed 8760 ticks from the save at tick 17520 (cd2a6558ef097276249197751a22a9d7/bc2064f368ff10b3c97f189be4babcfc593a60594c327fdbf8552f23512f10dd.wcsnap) and matched the trace

@@ -46,9 +46,7 @@
 
 use world_domain::{EntityId, EventEnvelope, Tick};
 
-use crate::politics::{
-    BP_SCALE, LEDGER_WINDOW_YEARS, event_matches, faction_at, half, id_at, word4,
-};
+use crate::politics::{BP_SCALE, LEDGER_WINDOW_YEARS, event_matches, faction_at, half, word4};
 use crate::state::WorldState;
 
 /// 事实类型：一个王朝掌权。
@@ -933,12 +931,6 @@ fn trim_to_newest<T>(list: &mut Vec<T>, cap: usize) {
 /// 王朝事实归档到的实体：世界的 subject 区域。
 pub fn world_subject(state: &WorldState) -> Option<EntityId> {
     crate::politics::world_subject(state)
-}
-
-/// 从 payload 块中读出一个 being 标识符，供下面的测试使用。
-#[allow(dead_code)]
-fn _being_at(payload: &[u8], offset: usize) -> Option<EntityId> {
-    id_at(payload, offset)
 }
 
 #[cfg(test)]

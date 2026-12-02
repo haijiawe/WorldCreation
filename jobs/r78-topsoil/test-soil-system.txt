@@ -1,0 +1,11 @@
+    Blocking waiting for file lock on build directory
+   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 46s
+     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_sim-486f1c4f1550b9d4.exe)
+
+running 3 tests
+test systems::soil_system::tests::thirty_years_thin_the_topsoil_and_lower_the_yield ... ok
+test systems::soil_system::tests::non_arable_land_does_not_erode ... ok
+test systems::soil_system::tests::a_year_end_erodes_arable_land_once ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 1027 filtered out; finished in 0.00s

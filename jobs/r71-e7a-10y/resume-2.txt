@@ -1,0 +1,39 @@
+START 2026-12-01T12:18:24.3839145+08:00
+4/16 small-10y seed=4
+2/16 small-10y seed=2
+1/16 small-10y seed=1
+3/16 small-10y seed=3
+6/16 small-10y seed=6
+7/16 small-10y seed=7
+8/16 small-10y seed=8
+5/16 small-10y seed=5
+10/16 thousand-10y seed=2
+9/16 thousand-10y seed=1
+12/16 thousand-10y seed=4
+thousand-10y seed=8 resumed 43800/87600 323.6s
+thousand-10y seed=7 resumed 70080/87600 383.9s
+thousand-10y seed=6 resumed 78840/87600 393.1s
+thousand-10y seed=3 resumed 87600/87600 398.3s
+11/16 thousand-10y seed=3
+thousand-10y seed=5 resumed 61320/87600 496.1s
+thousand-10y seed=8 resumed 52560/87600 352.5s
+thousand-10y seed=7 resumed 78840/87600 391.2s
+thousand-10y seed=6 resumed 87600/87600 386.2s
+14/16 thousand-10y seed=6
+thousand-10y seed=5 resumed 70080/87600 460.6s
+thousand-10y seed=8 resumed 61320/87600 289.3s
+thousand-10y seed=7 resumed 87600/87600 290.8s
+15/16 thousand-10y seed=7
+thousand-10y seed=8 resumed 70080/87600 212.9s
+thousand-10y seed=5 resumed 78840/87600 288.9s
+thousand-10y seed=8 resumed 78840/87600 189.1s
+thousand-10y seed=5 resumed 87600/87600 262.3s
+13/16 thousand-10y seed=5
+thousand-10y seed=8 resumed 87600/87600 193.6s
+16/16 thousand-10y seed=8
+{
+  "out": "E:\\GitHub\\我的项目\\WorldCreation-main\\jobs\\r71-e7a-10y\\summary.json",
+  "ok": 16,
+  "total": 16
+}
+EXIT_CODE=0

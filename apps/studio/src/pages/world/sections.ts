@@ -23,7 +23,7 @@ export type WorldSectionId =
   | 'outputs'
   | 'ops';
 
-/** 语义组：一级导航里的六个分区按这四组理解，不额外占一行。 */
+/** 语义组：一级导航里的七个分区按这五组理解，不额外占一行。 */
 export type WorldSectionGroupId = 'now' | 'world' | 'structure' | 'artifacts' | 'system';
 
 export interface WorldSectionGroup {
@@ -58,9 +58,9 @@ export interface WorldSectionMeta {
 }
 
 /**
- * 六个分区，顺序即一级导航顺序。
+ * 七个分区，顺序即一级导航顺序。
  *
- * 从 8 个塌成 6 个的取舍见 `apps/studio/docs/world-page-ia.md`：合并的只有
+ * 从 8 个塌成 7 个的取舍见 `apps/studio/docs/world-page-ia.md`：合并的只有
  * 「叙事 + 卡片」与「成长 + 转账 + 模型 + AI + 诊断」这两组本来就是同一类的东西，
  * 没有把两个都要频繁读的数据视图并到一起。
  */

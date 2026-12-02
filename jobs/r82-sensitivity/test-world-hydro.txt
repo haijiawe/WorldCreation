@@ -1,0 +1,49 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.04s
+     Running unittests src\lib.rs (target\debug\deps\world_hydro-76d5985f8a3d8ee3.exe)
+
+running 42 tests
+test basin::tests::子流域汇聚之和等于全流域折算体积 ... ok
+test basin::tests::系数越界与初始含水量超容都被拒绝 ... ok
+test basin::tests::负降雨与负蒸散被拒绝 ... ok
+test basin::tests::超过土壤容量的部分全部变成深层下渗 ... ok
+test basin::tests::逐格与全局水账误差都为零 ... ok
+test basin::tests::零降雨不产流也不蒸散出水 ... ok
+test calibration::encoding_tests::参数包编码不靠分隔符分词 ... ok
+test calibration::encoding_tests::参数包编码对每一项改动都敏感 ... ok
+test calibration::encoding_tests::生产参数包的编码可复算 ... ok
+test sensitivity::tests::a_multiplicative_model_has_unit_elasticity ... ok
+test sensitivity::tests::a_parameter_at_its_upper_bound_uses_the_lower_side ... ok
+test sensitivity::tests::a_saturated_output_halves_the_upper_elasticity ... ok
+test sensitivity::tests::an_unknown_climate_is_none_not_a_default_soil ... ok
+test sensitivity::tests::elasticity_of_a_linear_model_matches_the_share_of_each_term ... ok
+test sensitivity::tests::full_practice_halves_the_loss_and_keeps_the_p_elasticity_near_one ... ok
+test sensitivity::tests::parameters_are_clamped_non_negative_and_keep_their_order ... ok
+test sensitivity::tests::the_factor_path_matches_the_legacy_path_across_the_table ... ok
+test sensitivity::tests::the_ice_cap_has_no_fertility_elasticity ... ok
+test sensitivity::tests::the_soil_preset_matches_the_existing_erosion_path_at_the_base_point ... ok
+test sensitivity::tests::the_soil_preset_reports_unit_elasticity_for_the_multiplicative_factors ... ok
+test sensitivity::tests::topsoil_threshold_years_are_ceilinged ... ok
+test sensitivity::tests::undefined_ratios_are_none_instead_of_zero ... ok
+test soil::tests::a_denser_cover_erodes_less ... ok
+test soil::tests::a_shallower_topsoil_yields_less ... ok
+test soil::tests::a_steeper_slope_erodes_more ... ok
+test soil::tests::a_steeper_slope_loses_more_topsoil ... ok
+test soil::tests::contour_interpolates_from_one_to_the_table_and_generic_is_unchanged ... ok
+test soil::tests::contour_p_table_matches_the_usda_slope_bands ... ok
+test soil::tests::dry_land_keeps_more_of_its_fertility_than_the_rainforest ... ok
+test soil::tests::every_climate_code_up_to_the_max_has_a_profile ... ok
+test soil::tests::flat_land_keeps_more_fertility_than_steep_land ... ok
+test soil::tests::full_practice_halves_the_annual_loss ... ok
+test soil::tests::practice_raises_the_fertility_and_the_harvest_soil_bp ... ok
+test soil::tests::rain_erosivity_hits_the_table_nodes ... ok
+test soil::tests::rain_erosivity_rises_with_precipitation ... ok
+test soil::tests::slope_length_factor_is_monotone_and_capped ... ok
+test soil::tests::support_practice_maps_improvement_to_the_declared_p_factor ... ok
+test soil::tests::the_erosion_penalty_is_capped_at_forty_percent ... ok
+test soil::tests::the_legacy_fixed_ls_path_is_unchanged ... ok
+test soil::tests::the_table_covers_all_five_textures ... ok
+test soil::tests::topsoil_depth_factor_has_the_declared_shape ... ok
+test soil::tests::topsoil_loss_and_depth_are_inverse ... ok
+
+test result: ok. 42 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

@@ -1,0 +1,2 @@
+   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 14.24s

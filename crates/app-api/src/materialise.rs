@@ -1529,8 +1529,12 @@ mod tests {
     /// `unrest_bp`/`treasury_at_last_day` 四个标量，`SchemaVersion` 36→37；开局取
     /// 中性值（合法性 5000、遵从 7500、动荡 3000、上一日国库 0），生成器、地点、
     /// 城市数、物种、钱包、人口与户都没动，差异只来自这四个标量的字节。
+    ///
+    /// R81 第二十三次重钉：`WorldState` 末尾追加 `parcel_practices`（空的地块措施簿），
+    /// `SchemaVersion` 39→40；生成器、地点、城市数、物种、钱包、人口与户都没动，差异只
+    /// 来自这个空表的长度前缀与 schema 号。
     const REALISTIC_EARTH_SEED_ONE_STATE_HASH: &str =
-        "a5a1d13b9925872c22ce4086b321ba45e2816ff9d2a6900f558a2491e2c7feaa";
+        "221ef1ba50bfa8fcf8df166500bec34b563b21b291eaeddff78f6855ecc7e1b7";
 
     /// R10 的量化锚点：一块 17.86 ha 的雨养耕地，年产 107 吨谷，够养 1,468 人。
     ///

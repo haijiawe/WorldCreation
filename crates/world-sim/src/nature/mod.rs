@@ -31,6 +31,7 @@
 
 pub mod climate;
 pub mod ecology;
+pub mod ecology_sensitivity;
 pub mod environment;
 pub mod geography;
 pub mod hazard;

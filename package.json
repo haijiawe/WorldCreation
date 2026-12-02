@@ -4,7 +4,7 @@
   "private": true,
   "packageManager": "pnpm@9.15.0",
   "engines": {
-    "node": ">=22 <25"
+    "node": ">=26 <27"
   },
   "scripts": {
     "typecheck": "pnpm -r run typecheck",

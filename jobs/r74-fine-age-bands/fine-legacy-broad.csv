@@ -1,0 +1,7 @@
+band,observed_natural_deaths,expected_natural_deaths,ratio,ratio_95_low,ratio_95_high,includes_one,note
+0-4,0,1.04,0,0,3.547,true,continuity only; not the R74 gate
+5-39,3,3.21,0.935,0.188,2.731,true,continuity only; not the R74 gate
+40-64,16,11.85,1.35,0.771,2.193,true,continuity only; not the R74 gate
+65-74,24,21.56,1.113,0.713,1.656,true,continuity only; not the R74 gate
+75-84,55,67.97,0.809,0.61,1.053,true,continuity only; not the R74 gate
+85+,16,17.85,0.896,0.512,1.456,true,continuity only; not the R74 gate

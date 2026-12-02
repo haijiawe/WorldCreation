@@ -1,0 +1,1 @@
+worldctl: only an operator may add users: PERMISSION_DENIED [worldctl.access]: user bob (observer) is not allowed to add an access user

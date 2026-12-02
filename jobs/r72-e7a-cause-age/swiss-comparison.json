@@ -1,0 +1,524 @@
+{
+  "generated_at": "2026-12-01T05:56:55.729Z",
+  "reference": {
+    "source": "Switzerland 2024, permanent resident population",
+    "age_specific_source": "UN World Population Prospects 2024 (medium variant), Switzerland 2024, via PopulationPyramid.net",
+    "url": "https://www.populationpyramid.net/mortality/switzerland/2024/",
+    "crude_birth_rate_per_1000": 8.7,
+    "crude_death_rate_per_1000": 7.93,
+    "life_expectancy_at_birth_years": 84.2,
+    "note": "瑞士 CDR 是全因、含外部原因但不含战争；本视图 natural 只排除 War/Exploration。"
+  },
+  "by_arm": {
+    "small-10y": {
+      "observed_natural_deaths": 20,
+      "expected_natural_deaths_x100": 1185,
+      "expected_natural_deaths": 11.85,
+      "smr": 1.688,
+      "bands": [
+        {
+          "band": "0-4",
+          "exposure_years_x100": 6490,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 72,
+          "expected_deaths_x100": 5,
+          "ratio": 0
+        },
+        {
+          "band": "5-9",
+          "exposure_years_x100": 10516,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 5,
+          "expected_deaths_x100": 1,
+          "ratio": 0
+        },
+        {
+          "band": "10-14",
+          "exposure_years_x100": 11900,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 7,
+          "expected_deaths_x100": 1,
+          "ratio": 0
+        },
+        {
+          "band": "15-19",
+          "exposure_years_x100": 13300,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 18,
+          "expected_deaths_x100": 2,
+          "ratio": 0
+        },
+        {
+          "band": "20-24",
+          "exposure_years_x100": 17300,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 27,
+          "expected_deaths_x100": 5,
+          "ratio": 0
+        },
+        {
+          "band": "25-29",
+          "exposure_years_x100": 18900,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 28,
+          "expected_deaths_x100": 5,
+          "ratio": 0
+        },
+        {
+          "band": "30-34",
+          "exposure_years_x100": 18500,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 33,
+          "expected_deaths_x100": 6,
+          "ratio": 0
+        },
+        {
+          "band": "35-39",
+          "exposure_years_x100": 19500,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 45,
+          "expected_deaths_x100": 9,
+          "ratio": 0
+        },
+        {
+          "band": "40-44",
+          "exposure_years_x100": 20600,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 71,
+          "expected_deaths_x100": 15,
+          "ratio": 0
+        },
+        {
+          "band": "45-49",
+          "exposure_years_x100": 18000,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 119,
+          "expected_deaths_x100": 21,
+          "ratio": 0
+        },
+        {
+          "band": "50-54",
+          "exposure_years_x100": 12900,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 201,
+          "expected_deaths_x100": 26,
+          "ratio": 0
+        },
+        {
+          "band": "55-59",
+          "exposure_years_x100": 8800,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 329,
+          "expected_deaths_x100": 29,
+          "ratio": 0
+        },
+        {
+          "band": "60-64",
+          "exposure_years_x100": 6800,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 545,
+          "expected_deaths_x100": 37,
+          "ratio": 0
+        },
+        {
+          "band": "65-69",
+          "exposure_years_x100": 7500,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 877,
+          "expected_deaths_x100": 66,
+          "ratio": 0
+        },
+        {
+          "band": "70-74",
+          "exposure_years_x100": 6700,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 1414,
+          "expected_deaths_x100": 95,
+          "ratio": 0
+        },
+        {
+          "band": "75-79",
+          "exposure_years_x100": 7800,
+          "natural_deaths": 2,
+          "natural_mortality_per_1000_x100": 2564,
+          "swiss_per_1000_x100": 2404,
+          "expected_deaths_x100": 188,
+          "ratio": 1.067
+        },
+        {
+          "band": "80-84",
+          "exposure_years_x100": 7000,
+          "natural_deaths": 10,
+          "natural_mortality_per_1000_x100": 14285,
+          "swiss_per_1000_x100": 4721,
+          "expected_deaths_x100": 330,
+          "ratio": 3.026
+        },
+        {
+          "band": "85+",
+          "exposure_years_x100": 2400,
+          "natural_deaths": 8,
+          "natural_mortality_per_1000_x100": 33333,
+          "swiss_per_1000_x100": 14331,
+          "expected_deaths_x100": 344,
+          "ratio": 2.326
+        }
+      ]
+    },
+    "thousand-10y": {
+      "observed_natural_deaths": 587,
+      "expected_natural_deaths_x100": 40142,
+      "expected_natural_deaths": 401.42,
+      "smr": 1.462,
+      "bands": [
+        {
+          "band": "0-4",
+          "exposure_years_x100": 413597,
+          "natural_deaths": 4,
+          "natural_mortality_per_1000_x100": 96,
+          "swiss_per_1000_x100": 72,
+          "expected_deaths_x100": 298,
+          "ratio": 1.333
+        },
+        {
+          "band": "5-9",
+          "exposure_years_x100": 429237,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 5,
+          "expected_deaths_x100": 21,
+          "ratio": 0
+        },
+        {
+          "band": "10-14",
+          "exposure_years_x100": 407893,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 7,
+          "expected_deaths_x100": 29,
+          "ratio": 0
+        },
+        {
+          "band": "15-19",
+          "exposure_years_x100": 459193,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 18,
+          "expected_deaths_x100": 83,
+          "ratio": 0
+        },
+        {
+          "band": "20-24",
+          "exposure_years_x100": 591158,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 27,
+          "expected_deaths_x100": 160,
+          "ratio": 0
+        },
+        {
+          "band": "25-29",
+          "exposure_years_x100": 678908,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 28,
+          "expected_deaths_x100": 190,
+          "ratio": 0
+        },
+        {
+          "band": "30-34",
+          "exposure_years_x100": 681407,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 33,
+          "expected_deaths_x100": 225,
+          "ratio": 0
+        },
+        {
+          "band": "35-39",
+          "exposure_years_x100": 661041,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 45,
+          "expected_deaths_x100": 297,
+          "ratio": 0
+        },
+        {
+          "band": "40-44",
+          "exposure_years_x100": 649617,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 71,
+          "expected_deaths_x100": 461,
+          "ratio": 0
+        },
+        {
+          "band": "45-49",
+          "exposure_years_x100": 644863,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 119,
+          "expected_deaths_x100": 767,
+          "ratio": 0
+        },
+        {
+          "band": "50-54",
+          "exposure_years_x100": 505025,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 201,
+          "expected_deaths_x100": 1015,
+          "ratio": 0
+        },
+        {
+          "band": "55-59",
+          "exposure_years_x100": 295856,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 329,
+          "expected_deaths_x100": 973,
+          "ratio": 0
+        },
+        {
+          "band": "60-64",
+          "exposure_years_x100": 223294,
+          "natural_deaths": 1,
+          "natural_mortality_per_1000_x100": 44,
+          "swiss_per_1000_x100": 545,
+          "expected_deaths_x100": 1217,
+          "ratio": 0.081
+        },
+        {
+          "band": "65-69",
+          "exposure_years_x100": 251978,
+          "natural_deaths": 0,
+          "natural_mortality_per_1000_x100": 0,
+          "swiss_per_1000_x100": 877,
+          "expected_deaths_x100": 2210,
+          "ratio": 0
+        },
+        {
+          "band": "70-74",
+          "exposure_years_x100": 293513,
+          "natural_deaths": 14,
+          "natural_mortality_per_1000_x100": 476,
+          "swiss_per_1000_x100": 1414,
+          "expected_deaths_x100": 4150,
+          "ratio": 0.337
+        },
+        {
+          "band": "75-79",
+          "exposure_years_x100": 300058,
+          "natural_deaths": 135,
+          "natural_mortality_per_1000_x100": 4499,
+          "swiss_per_1000_x100": 2404,
+          "expected_deaths_x100": 7213,
+          "ratio": 1.871
+        },
+        {
+          "band": "80-84",
+          "exposure_years_x100": 221269,
+          "natural_deaths": 244,
+          "natural_mortality_per_1000_x100": 11027,
+          "swiss_per_1000_x100": 4721,
+          "expected_deaths_x100": 10446,
+          "ratio": 2.336
+        },
+        {
+          "band": "85+",
+          "exposure_years_x100": 72479,
+          "natural_deaths": 189,
+          "natural_mortality_per_1000_x100": 26076,
+          "swiss_per_1000_x100": 14331,
+          "expected_deaths_x100": 10387,
+          "ratio": 1.82
+        }
+      ]
+    }
+  },
+  "combined": {
+    "observed_natural_deaths": 607,
+    "expected_natural_deaths_x100": 41326,
+    "expected_natural_deaths": 413.26,
+    "smr": 1.469,
+    "bands": [
+      {
+        "band": "0-4",
+        "exposure_years_x100": 420087,
+        "natural_deaths": 4,
+        "natural_mortality_per_1000_x100": 95,
+        "swiss_per_1000_x100": 72,
+        "expected_deaths_x100": 302,
+        "ratio": 1.319
+      },
+      {
+        "band": "5-9",
+        "exposure_years_x100": 439753,
+        "natural_deaths": 0,
+        "natural_mortality_per_1000_x100": 0,
+        "swiss_per_1000_x100": 5,
+        "expected_deaths_x100": 22,
+        "ratio": 0
+      },
+      {
+        "band": "10-14",
+        "exposure_years_x100": 419793,
+        "natural_deaths": 0,
+        "natural_mortality_per_1000_x100": 0,
+        "swiss_per_1000_x100": 7,
+        "expected_deaths_x100": 29,
+        "ratio": 0
+      },
+      {
+        "band": "15-19",
+        "exposure_years_x100": 472493,
+        "natural_deaths": 0,
+        "natural_mortality_per_1000_x100": 0,
+        "swiss_per_1000_x100": 18,
+        "expected_deaths_x100": 85,
+        "ratio": 0
+      },
+      {
+        "band": "20-24",
+        "exposure_years_x100": 608458,
+        "natural_deaths": 0,
+        "natural_mortality_per_1000_x100": 0,
+        "swiss_per_1000_x100": 27,
+        "expected_deaths_x100": 164,
+        "ratio": 0
+      },
+      {
+        "band": "25-29",
+        "exposure_years_x100": 697808,
+        "natural_deaths": 0,
+        "natural_mortality_per_1000_x100": 0,
+        "swiss_per_1000_x100": 28,
+        "expected_deaths_x100": 195,
+        "ratio": 0
+      },
+      {
+        "band": "30-34",
+        "exposure_years_x100": 699907,
+        "natural_deaths": 0,
+        "natural_mortality_per_1000_x100": 0,
+        "swiss_per_1000_x100": 33,
+        "expected_deaths_x100": 231,
+        "ratio": 0
+      },
+      {
+        "band": "35-39",
+        "exposure_years_x100": 680541,
+        "natural_deaths": 0,
+        "natural_mortality_per_1000_x100": 0,
+        "swiss_per_1000_x100": 45,
+        "expected_deaths_x100": 306,
+        "ratio": 0
+      },
+      {
+        "band": "40-44",
+        "exposure_years_x100": 670217,
+        "natural_deaths": 0,
+        "natural_mortality_per_1000_x100": 0,
+        "swiss_per_1000_x100": 71,
+        "expected_deaths_x100": 476,
+        "ratio": 0
+      },
+      {
+        "band": "45-49",
+        "exposure_years_x100": 662863,
+        "natural_deaths": 0,
+        "natural_mortality_per_1000_x100": 0,
+        "swiss_per_1000_x100": 119,
+        "expected_deaths_x100": 789,
+        "ratio": 0
+      },
+      {
+        "band": "50-54",
+        "exposure_years_x100": 517925,
+        "natural_deaths": 0,
+        "natural_mortality_per_1000_x100": 0,
+        "swiss_per_1000_x100": 201,
+        "expected_deaths_x100": 1041,
+        "ratio": 0
+      },
+      {
+        "band": "55-59",
+        "exposure_years_x100": 304656,
+        "natural_deaths": 0,
+        "natural_mortality_per_1000_x100": 0,
+        "swiss_per_1000_x100": 329,
+        "expected_deaths_x100": 1002,
+        "ratio": 0
+      },
+      {
+        "band": "60-64",
+        "exposure_years_x100": 230094,
+        "natural_deaths": 1,
+        "natural_mortality_per_1000_x100": 43,
+        "swiss_per_1000_x100": 545,
+        "expected_deaths_x100": 1254,
+        "ratio": 0.079
+      },
+      {
+        "band": "65-69",
+        "exposure_years_x100": 259478,
+        "natural_deaths": 0,
+        "natural_mortality_per_1000_x100": 0,
+        "swiss_per_1000_x100": 877,
+        "expected_deaths_x100": 2276,
+        "ratio": 0
+      },
+      {
+        "band": "70-74",
+        "exposure_years_x100": 300213,
+        "natural_deaths": 14,
+        "natural_mortality_per_1000_x100": 466,
+        "swiss_per_1000_x100": 1414,
+        "expected_deaths_x100": 4245,
+        "ratio": 0.33
+      },
+      {
+        "band": "75-79",
+        "exposure_years_x100": 307858,
+        "natural_deaths": 137,
+        "natural_mortality_per_1000_x100": 4450,
+        "swiss_per_1000_x100": 2404,
+        "expected_deaths_x100": 7401,
+        "ratio": 1.851
+      },
+      {
+        "band": "80-84",
+        "exposure_years_x100": 228269,
+        "natural_deaths": 254,
+        "natural_mortality_per_1000_x100": 11127,
+        "swiss_per_1000_x100": 4721,
+        "expected_deaths_x100": 10777,
+        "ratio": 2.357
+      },
+      {
+        "band": "85+",
+        "exposure_years_x100": 74879,
+        "natural_deaths": 197,
+        "natural_mortality_per_1000_x100": 26309,
+        "swiss_per_1000_x100": 14331,
+        "expected_deaths_x100": 10731,
+        "ratio": 1.836
+      }
+    ]
+  }
+}

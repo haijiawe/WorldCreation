@@ -1,0 +1,6 @@
+food_capacity_g,output_bp,maturity_bp,growth_bp,standing_crop_g,delta_bp,base_capacity_g,base_growth_g,parameter,base_value,low_value,high_value,low_capacity_g,high_capacity_g,capacity_elasticity_bp,low_growth_g,high_growth_g,growth_elasticity_bp
+500,6000,7000,2000,300,1000,456,31,food_capacity,500,450,550,410,501,9978,22,40,29032
+500,6000,7000,2000,300,1000,456,31,output,6000,5400,6600,410,501,9978,22,40,29032
+500,6000,7000,2000,300,1000,456,31,maturity,7000,6300,7700,422,489,7346,24,37,20967
+500,6000,7000,2000,300,1000,456,31,growth,2000,1800,2200,456,456,,28,34,9677
+500,6000,7000,2000,300,1000,456,31,standing_crop,300,270,330,456,456,,37,25,-19354

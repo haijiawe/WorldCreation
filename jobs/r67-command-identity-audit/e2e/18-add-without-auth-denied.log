@@ -1,0 +1,1 @@
+worldctl: could not authenticate the access administrator: PERMISSION_DENIED [worldctl.access]: authentication failed: WORLD_ACCESS_USER is required while access/users.json exists; provide WORLD_ACCESS_USER and WORLD_ACCESS_TOKEN for this world

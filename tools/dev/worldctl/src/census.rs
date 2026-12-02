@@ -1226,7 +1226,7 @@ mod tests {
         let wide = registry_with_layers(true, true, Layers::WithNatureAndLaw).expect("valid");
         // Every shipped id outside ABSENT_SYSTEM_IDS, minus the four optional layer systems
         // (18/19 nature, 20/21 law), with movement and trade both switched on.
-        assert_eq!(core.len(), 31);
+        assert_eq!(core.len(), 32);
         // The natural layer is the two systems `--nature on` adds, and nothing else.
         assert_eq!(nature.len(), core.len() + 2);
         // The law/information layer is the other two.
@@ -1257,10 +1257,10 @@ mod tests {
         );
         assert_eq!(
             shipped.len(),
-            ABSENT_SYSTEM_IDS.len() + 35,
+            ABSENT_SYSTEM_IDS.len() + 36,
             "world-sim shipped a system this tool has not classified as `absent` (ids \
              {ABSENT_SYSTEM_IDS:?}) or as kept: the mandatory batch, movement(3), trade(17), \
-             nature(18,19), law(20,21) and every post-baseline system (38, 39, 43, 44, 45, 46, 47, 48, 49, 50, 51, 53, 54, 55). \
+             nature(18,19), law(20,21) and every post-baseline system (38, 39, 43, 44, 45, 46, 47, 48, 49, 50, 51, 53, 54, 55, 56). \
              Decide which it is, then update this count."
         );
         // With every switch on, the census must register exactly what is left.

@@ -1,0 +1,31 @@
+R80 P-factor envelope check
+reference: USDA Agriculture Handbook 537 (1978), Table 13, contour farming
+model: support_practice_factor_bp(10_000) = 5_000 bp = P 0.50; slope-blind
+
+slope%   USDA P   model P   delta      model erosion vs reference
+ 1-2    0.60     0.50      -10.00%    -16.67%
+ 3-5    0.50     0.50       +0.00%     +0.00%
+ 6-8    0.50     0.50       +0.00%     +0.00%
+ 9-12   0.60     0.50      -10.00%    -16.67%
+13-16   0.70     0.50      -20.00%    -28.57%
+17-20   0.80     0.50      -30.00%    -37.50%
+21-25   0.90     0.50      -40.00%    -44.44%
+
+note: this is an envelope check at maximum improvement, not a per-value calibration.
+      a lower improved_bp can hit a higher P, but the model has no slope/practice dimension,
+      so the same 10_000 means P=0.50 on every slope, including slopes where USDA says 0.90.
+
+default world slopes (jobs/r79-conservation/info-default-8760.json):
+region                  climate  slope_bp  slope%   farming_soil_bp  inside USDA 1-25%?
+continental_dry 6            10        73     0.73             4975   no
+ice_cap 2                    13       313     3.13                0   yes
+mediterranean 5               6        13     0.13             8745   no
+tropical_monsoon 3            1         2     0.02             7790   no
+tropical_rainforest 1         0        17     0.17             6387   no
+tropical_savanna 4            2        25     0.25             5845   no
+tundra 7                     12        61     0.61             2997   no
+
+outside-domain regions: 6/7
+conclusion: 6/7 default regions are below the 1% lower bound of AH-537 Table 13;
+            the only in-domain region is ice_cap at 3.13%, and its farming_soil_bp is 0.
+            there is no default-world point with positive farming_soil_bp inside 1-25%.

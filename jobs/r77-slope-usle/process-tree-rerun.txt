@@ -1,0 +1,9 @@
+
+running 1 test
+early-close tree: owner=9284 level2=24864 level3=31876 armed=true attached=true
+the owner closed the job handle and is still running
+early-close result: level2 pid=24864 was gone 101.1061ms after the kill; level3 pid=31876 was gone 114.0959ms after the kill
+test closing_the_job_handle_early_kills_the_tree_but_not_its_owner ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 1.19s
+

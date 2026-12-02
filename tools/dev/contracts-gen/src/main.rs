@@ -3,7 +3,7 @@
 //! # Generator decision: `ts-rs` 12.0.1, not `specta`
 //!
 //! `ts-rs` 12.0.1 is a stable release (MIT) that compiles against this
-//! workspace's pinned Rust 1.96 / edition 2024, and it derives `TS` from the
+//! workspace's pinned Rust 1.100 / edition 2024, and it derives `TS` from the
 //! same `Serialize`/`Deserialize` types that already define the wire shape, with
 //! `serde-compat` (on by default) reading the real `#[serde(...)]` attributes —
 //! so `rename_all = "SCREAMING_SNAKE_CASE"`, `skip_serializing_if` and `default`
@@ -68,7 +68,7 @@ use app_api::state_view::economy::{EconomyView, GoodDefRow, GoodRow, MarketRow, 
 use app_api::state_view::geography::{
     CityRow, GeographyView, LocationRow, RegionFlowRow, RegionRow,
 };
-use app_api::state_view::health::{ClinicRow, HealthView};
+use app_api::state_view::health::{ClinicRow, HealthAgeBand, HealthView};
 use app_api::state_view::material::{
     DepositGoodRow, FieldCropRow, HerdBreedRow, LocationMaterialRow, MaterialEntityRow,
     MaterialView, ParcelKindRow, RegionMaterialRow, StructureWorkRow, VehicleWorkRow,
@@ -633,9 +633,10 @@ fn exported_types(config: &Config) -> Result<BTreeMap<String, TsType>, Error> {
     insert(&mut types, type_of::<LocationRow>(config, Vec::new()))?;
     insert(&mut types, type_of::<RegionFlowRow>(config, Vec::new()))?;
 
-    // 健康（R29）：只读摘要，不占 `StateView` 第六层。
+    // 健康（R29，R75 补账本）：只读摘要，不占 `StateView` 第六层。
     insert(&mut types, type_of::<HealthView>(config, Vec::new()))?;
     insert(&mut types, type_of::<ClinicRow>(config, Vec::new()))?;
+    insert(&mut types, type_of::<HealthAgeBand>(config, Vec::new()))?;
 
     // 经济。
     insert(&mut types, type_of::<EconomyView>(config, Vec::new()))?;
@@ -916,6 +917,7 @@ mod tests {
                 "GeographyView".to_owned(),
                 "GoodDefRow".to_owned(),
                 "GoodRow".to_owned(),
+                "HealthAgeBand".to_owned(),
                 "HealthView".to_owned(),
                 "HerdBreedRow".to_owned(),
                 "HistoryRequest".to_owned(),

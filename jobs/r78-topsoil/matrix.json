@@ -1,0 +1,370 @@
+{
+  "rows": [
+    {
+      "year": "1y",
+      "tick": "8760",
+      "state_hash": "8d7efe63d9baec72866aa8ea8747e4691d46ee156e2af4ac7344a14ad66326be",
+      "alive": 28,
+      "being": 28,
+      "events": 4106,
+      "treasury": "1885",
+      "archive_records": 6211,
+      "archive_bytes": 572582,
+      "period": {
+        "person_years_x100": 2800,
+        "births": 0,
+        "deaths": 0,
+        "natural_deaths": 0
+      },
+      "soil": {
+        "continental_dry 6": {
+          "depth_mm_x100": 30000,
+          "loss_t_per_ha_x100": 0,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 4975
+        },
+        "ice_cap 2": {
+          "depth_mm_x100": 30000,
+          "loss_t_per_ha_x100": 0,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 0
+        },
+        "mediterranean 5": {
+          "depth_mm_x100": 29891,
+          "loss_t_per_ha_x100": 1417,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 8745
+        },
+        "tropical_monsoon 3": {
+          "depth_mm_x100": 29483,
+          "loss_t_per_ha_x100": 6721,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 7790
+        },
+        "tropical_rainforest 1": {
+          "depth_mm_x100": 29430,
+          "loss_t_per_ha_x100": 7410,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 6387
+        },
+        "tropical_savanna 4": {
+          "depth_mm_x100": 29901,
+          "loss_t_per_ha_x100": 1287,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 5845
+        },
+        "tundra 7": {
+          "depth_mm_x100": 30000,
+          "loss_t_per_ha_x100": 0,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 2997
+        }
+      }
+    },
+    {
+      "year": "5y",
+      "tick": "43800",
+      "state_hash": "aebf7dfa50f8e636ae4765ff9b7e70881116cb475ee4b62f6ce1419339d2ebcc",
+      "alive": 28,
+      "being": 28,
+      "events": 4103,
+      "treasury": "1694",
+      "archive_records": 32735,
+      "archive_bytes": 3039372,
+      "period": {
+        "person_years_x100": 14000,
+        "births": 0,
+        "deaths": 0,
+        "natural_deaths": 0
+      },
+      "soil": {
+        "continental_dry 6": {
+          "depth_mm_x100": 30000,
+          "loss_t_per_ha_x100": 0,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 4975
+        },
+        "ice_cap 2": {
+          "depth_mm_x100": 30000,
+          "loss_t_per_ha_x100": 0,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 0
+        },
+        "mediterranean 5": {
+          "depth_mm_x100": 29455,
+          "loss_t_per_ha_x100": 7085,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 8745
+        },
+        "tropical_monsoon 3": {
+          "depth_mm_x100": 27415,
+          "loss_t_per_ha_x100": 33605,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 7790
+        },
+        "tropical_rainforest 1": {
+          "depth_mm_x100": 27150,
+          "loss_t_per_ha_x100": 37050,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 6387
+        },
+        "tropical_savanna 4": {
+          "depth_mm_x100": 29505,
+          "loss_t_per_ha_x100": 6435,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 5845
+        },
+        "tundra 7": {
+          "depth_mm_x100": 30000,
+          "loss_t_per_ha_x100": 0,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 2997
+        }
+      }
+    },
+    {
+      "year": "10y",
+      "tick": "87600",
+      "state_hash": "7e45a4b1bff2ab45fea80c724c84fac11c0c4514f0f47ca94af93ad00dcbcdb2",
+      "alive": 27,
+      "being": 29,
+      "events": 4106,
+      "treasury": "1488",
+      "archive_records": 65905,
+      "archive_bytes": 6123429,
+      "period": {
+        "person_years_x100": 27797,
+        "births": 1,
+        "deaths": 2,
+        "natural_deaths": 2
+      },
+      "soil": {
+        "continental_dry 6": {
+          "depth_mm_x100": 30000,
+          "loss_t_per_ha_x100": 0,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 4975
+        },
+        "ice_cap 2": {
+          "depth_mm_x100": 30000,
+          "loss_t_per_ha_x100": 0,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 0
+        },
+        "mediterranean 5": {
+          "depth_mm_x100": 28910,
+          "loss_t_per_ha_x100": 14170,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 8745
+        },
+        "tropical_monsoon 3": {
+          "depth_mm_x100": 24830,
+          "loss_t_per_ha_x100": 67210,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 7790
+        },
+        "tropical_rainforest 1": {
+          "depth_mm_x100": 24300,
+          "loss_t_per_ha_x100": 74100,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 6387
+        },
+        "tropical_savanna 4": {
+          "depth_mm_x100": 29010,
+          "loss_t_per_ha_x100": 12870,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 5845
+        },
+        "tundra 7": {
+          "depth_mm_x100": 30000,
+          "loss_t_per_ha_x100": 0,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 2997
+        }
+      }
+    },
+    {
+      "year": "20y",
+      "tick": "175200",
+      "state_hash": "1b17921c460842db56f65c737969342ea88aa7fe1fe3bc10b5f51cdeb1b660e4",
+      "alive": 25,
+      "being": 30,
+      "events": 4113,
+      "treasury": "921",
+      "archive_records": 129725,
+      "archive_bytes": 12059452,
+      "period": {
+        "person_years_x100": 53757,
+        "births": 2,
+        "deaths": 5,
+        "natural_deaths": 5
+      },
+      "soil": {
+        "continental_dry 6": {
+          "depth_mm_x100": 30000,
+          "loss_t_per_ha_x100": 0,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 4975
+        },
+        "ice_cap 2": {
+          "depth_mm_x100": 30000,
+          "loss_t_per_ha_x100": 0,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 0
+        },
+        "mediterranean 5": {
+          "depth_mm_x100": 27820,
+          "loss_t_per_ha_x100": 28340,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 8745
+        },
+        "tropical_monsoon 3": {
+          "depth_mm_x100": 19660,
+          "loss_t_per_ha_x100": 134420,
+          "depth_factor_bp": 9773,
+          "farming_soil_bp": 7613
+        },
+        "tropical_rainforest 1": {
+          "depth_mm_x100": 18600,
+          "loss_t_per_ha_x100": 148200,
+          "depth_factor_bp": 9066,
+          "farming_soil_bp": 5790
+        },
+        "tropical_savanna 4": {
+          "depth_mm_x100": 28020,
+          "loss_t_per_ha_x100": 25740,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 5845
+        },
+        "tundra 7": {
+          "depth_mm_x100": 30000,
+          "loss_t_per_ha_x100": 0,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 2997
+        }
+      }
+    },
+    {
+      "year": "25y",
+      "tick": "219000",
+      "state_hash": "baefae8afd320b4eda929be3d2e4f364a7ca1aeb888965111cc58adc5e939400",
+      "alive": 26,
+      "being": 31,
+      "events": 4112,
+      "treasury": "699",
+      "archive_records": 160896,
+      "archive_bytes": 14956766,
+      "period": {
+        "person_years_x100": 66281,
+        "births": 3,
+        "deaths": 5,
+        "natural_deaths": 5
+      },
+      "soil": {
+        "continental_dry 6": {
+          "depth_mm_x100": 30000,
+          "loss_t_per_ha_x100": 0,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 4975
+        },
+        "ice_cap 2": {
+          "depth_mm_x100": 30000,
+          "loss_t_per_ha_x100": 0,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 0
+        },
+        "mediterranean 5": {
+          "depth_mm_x100": 27275,
+          "loss_t_per_ha_x100": 35425,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 8745
+        },
+        "tropical_monsoon 3": {
+          "depth_mm_x100": 17075,
+          "loss_t_per_ha_x100": 168025,
+          "depth_factor_bp": 8050,
+          "farming_soil_bp": 6270
+        },
+        "tropical_rainforest 1": {
+          "depth_mm_x100": 15750,
+          "loss_t_per_ha_x100": 185250,
+          "depth_factor_bp": 7166,
+          "farming_soil_bp": 4576
+        },
+        "tropical_savanna 4": {
+          "depth_mm_x100": 27525,
+          "loss_t_per_ha_x100": 32175,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 5845
+        },
+        "tundra 7": {
+          "depth_mm_x100": 30000,
+          "loss_t_per_ha_x100": 0,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 2997
+        }
+      }
+    },
+    {
+      "year": "30y",
+      "tick": "262800",
+      "state_hash": "a402574a4404dd28915c56775bbdbc667a2568bc73975333171a7f2db7b36469",
+      "alive": 25,
+      "being": 31,
+      "events": 4113,
+      "treasury": "465",
+      "archive_records": 191918,
+      "archive_bytes": 17839193,
+      "period": {
+        "person_years_x100": 78798,
+        "births": 3,
+        "deaths": 6,
+        "natural_deaths": 6
+      },
+      "soil": {
+        "continental_dry 6": {
+          "depth_mm_x100": 30000,
+          "loss_t_per_ha_x100": 0,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 4975
+        },
+        "ice_cap 2": {
+          "depth_mm_x100": 30000,
+          "loss_t_per_ha_x100": 0,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 0
+        },
+        "mediterranean 5": {
+          "depth_mm_x100": 26730,
+          "loss_t_per_ha_x100": 42510,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 8745
+        },
+        "tropical_monsoon 3": {
+          "depth_mm_x100": 14490,
+          "loss_t_per_ha_x100": 201630,
+          "depth_factor_bp": 6326,
+          "farming_soil_bp": 4927
+        },
+        "tropical_rainforest 1": {
+          "depth_mm_x100": 12900,
+          "loss_t_per_ha_x100": 222300,
+          "depth_factor_bp": 5266,
+          "farming_soil_bp": 3363
+        },
+        "tropical_savanna 4": {
+          "depth_mm_x100": 27030,
+          "loss_t_per_ha_x100": 38610,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 5845
+        },
+        "tundra 7": {
+          "depth_mm_x100": 30000,
+          "loss_t_per_ha_x100": 0,
+          "depth_factor_bp": 10000,
+          "farming_soil_bp": 2997
+        }
+      }
+    }
+  ]
+}

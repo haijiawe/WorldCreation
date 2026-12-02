@@ -1,0 +1,5 @@
+{
+  "checked": 16,
+  "mismatched": [],
+  "note": "R74 只读投影改动后，16 个 R73 世界的 state_hash 与 jobs/r73-real-age-mortality/matrix.json 逐位相同。"
+}

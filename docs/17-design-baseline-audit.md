@@ -1,5 +1,7 @@
 # 17. 设计文档基线审计（2026-11-29）
 
+> **历史快照**：本文主体停在 R31，追记只到 R54；它不是当前实现地图。当前状态看 `docs/status.json`，前后端落地入口看 [`docs/20-current-implementation-map.md`](20-current-implementation-map.md)。
+>
 > 目的：回答“设计文档现在是否自洽”。它不是新的设计权威：格的 D 级仍以 `docs/15-144-grid-audit.csv` 为准，OPEN 仍以 `docs/09-open-decisions.md` 为准，批次状态仍以 `docs/13-world-engine-core-rewrite.md` 为准。
 > **2026-11-30 追记（R53/R54）**：`docs/13` 已到 R54 收口；`docs/15` 当前 **D1 63 / D2 36 / D3 1 / N/A 44**；`docs/16` 队列已到 R54，世界层 36 格的 A/B/C 类全部有终局判定。R54 把审计脚本的 `7-d3-zero` 升级为 `7-d3-evidence`、补齐 40 处证据指针，`node jobs/grid-audit-v2/verify-grid-audit.mjs` = **15 PASS / 0 FAIL**。下表 §1 保留 2026-11-29 的原始读数。
 

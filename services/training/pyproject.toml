@@ -7,7 +7,7 @@ name = "worldcreation-training"
 version = "0.1.0"
 description = "WorldCreation SFT dataset export and training-job planning (plan only; never starts training)"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.15"
 dependencies = []
 
 [project.optional-dependencies]

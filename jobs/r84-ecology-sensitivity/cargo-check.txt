@@ -1,0 +1,9 @@
+    Checking world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+    Checking app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
+    Checking worldctl v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl)
+    Checking perf-baseline v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\performance)
+    Checking contracts-gen v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\contracts-gen)
+    Checking repo-map v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\repo-map)
+    Checking fault-harness v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\fault-injection\harness)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 09s
+EXIT=0

@@ -101,7 +101,7 @@ impl Output {
             self.flags | ROOT,
         );
         let mut out = [0u8; OUT_LEN];
-        for (bytes, word) in out.chunks_exact_mut(4).zip(words.iter()) {
+        for (bytes, word) in out.as_chunks_mut::<4>().0.iter_mut().zip(words.iter()) {
             bytes.copy_from_slice(&word.to_le_bytes());
         }
         out

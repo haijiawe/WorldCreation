@@ -526,14 +526,14 @@ fn target_stock(state: &WorldState) -> Grams {
 /// 从 `origin` 到 `destination` 的路线跳数（若两者都有区域）。
 ///
 /// 区域内部路线花一跳。两个区域之间的路线花一跳，
-/// 再加上它们在世界网格上的曼哈顿距离，并以 [`MAX_EXTRA_HOPS`] 封顶，使
-/// 下面的征税与途中损失界限保住其证明。
+/// 再加上它们在世界网格上的曼哈顿距离，以及 [`crate::terrain::extra_hops`] 给出的
+/// 地形额外跳数，并以 [`MAX_EXTRA_HOPS`] 封顶，使下面的征税与途中损失界限保住其证明。
 ///
 /// 网格是真实的：[`Region::x`]/[`Region::y`] 是该区域所由生成的
 /// 气候单元的纬度带与内陆列（JOB-0064），且没有两个
 /// 区域共享同一点。它*不是*的东西是道路网络：仍然没有
 /// 邻接、没有容量、也没有路线实体，本函数不假装
-/// 相反。它把距离测作粗网格上的直线距离。
+/// 相反。它把距离测作粗网格上的直线距离，地形只按 250 米一档加阻力。
 fn hops_between(state: &WorldState, origin: EntityId, destination: EntityId) -> Option<u32> {
     let from = state.physical.locations.get(&origin)?.region;
     let to = state.physical.locations.get(&destination)?.region;
@@ -544,6 +544,7 @@ fn hops_between(state: &WorldState, origin: EntityId, destination: EntityId) -> 
     let destination = state.physical.regions.get(&to)?;
     let distance =
         u32::from(origin.x.abs_diff(destination.x)) + u32::from(origin.y.abs_diff(destination.y));
+    let distance = distance.saturating_add(crate::terrain::extra_hops(origin, destination));
     // 两个区域从不共享同一点，因此距离至少为一，
     // 跨区域路线总是比本地路线贵。
     // 额外跳数上限是规则（JOB-0120）。内容包可能把它配成零，clamp 的上下界反过来会 panic，
@@ -976,6 +977,39 @@ mod tests {
         assert_eq!(local, 1);
         assert!(far > local, "far {far} must cost more than local {local}");
         assert!(far <= MAX_HOPS);
+    }
+
+    #[test]
+    fn a_highland_route_costs_more_than_the_same_manhattan_distance_on_the_coast() {
+        let flat = world(&[(1, 1, 0), (2, 2, 1_000)]);
+        let mut highland = flat.clone();
+        let region = id(EntityKind::Region, 2);
+        let region = highland
+            .physical
+            .regions
+            .get_mut(&region)
+            .expect("second region");
+        region.climate_code = 10;
+        region.y = 2;
+
+        let flat_hops = hops_between(
+            &flat,
+            id(EntityKind::Location, 1),
+            id(EntityKind::Location, 2),
+        )
+        .expect("flat route");
+        let highland_hops = hops_between(
+            &highland,
+            id(EntityKind::Location, 1),
+            id(EntityKind::Location, 2),
+        )
+        .expect("highland route");
+        assert_eq!(flat_hops, 2, "同坐标、同气候：1 + 曼哈顿 0 的下限 1");
+        assert!(
+            highland_hops > flat_hops,
+            "高地路线 {highland_hops} 应比同距离的平地 {flat_hops} 贵"
+        );
+        assert!(highland_hops <= 1 + MAX_EXTRA_HOPS);
     }
 
     #[test]

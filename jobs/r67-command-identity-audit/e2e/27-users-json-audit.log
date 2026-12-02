@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "user_count": 2,
+  "rows": [
+    {
+      "name": "alice",
+      "role": "operator",
+      "fields": "name,role,token_blake3",
+      "digest_len": 64,
+      "digest_hex": true
+    },
+    {
+      "name": "bob",
+      "role": "observer",
+      "fields": "name,role,token_blake3",
+      "digest_len": 64,
+      "digest_hex": true
+    }
+  ],
+  "plaintext_key_present": false
+}

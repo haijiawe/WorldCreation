@@ -1,4 +1,9 @@
-//! 当前状态读模型（state views）：五块直接读 [`WorldState`] 字段的世界状态。
+//! 当前状态读模型（state views）：五块直接读 [`WorldState`] 字段的世界状态，外加一个人口诊断视图。
+//!
+//! `demography` 是 R69 追加的只读诊断，不是 `StateLayerKind` 的第六层，也不进入
+//! 产品契约生成物；它只服务 `worldctl info` 与 E7a/E7e 的证据核对。R70 在同一个视图里
+//! 追加 `period`，用出生/死亡事件 tick 累计暴露人年；R72 再追加死因 × 年龄带交叉计数与
+//! 排除战争/探险的自然口径，仍然只读、不写状态、不升 D3。
 //!
 //! # 为什么和 [`crate::views`] 分家
 //!
@@ -36,6 +41,7 @@ use world_sim::state::WorldState;
 use crate::error::ApiError;
 
 pub mod civilization;
+pub mod demography;
 pub mod ecology;
 pub mod economy;
 pub mod geography;
@@ -48,7 +54,7 @@ pub use economy::{EconomyView, GoodDefRow, GoodRow, MAX_PURSE_ROWS, MarketRow, P
 pub use geography::{
     CityRow, FLOW_WINDOW_TICKS, GeographyView, LocationRow, MAX_FLOWS, RegionFlowRow, RegionRow,
 };
-pub use health::{ClinicRow, HealthView};
+pub use health::{ClinicRow, HealthAgeBand, HealthView};
 pub use material::{
     DepositGoodRow, FieldCropRow, HerdBreedRow, LocationMaterialRow, MaterialEntityRow,
     MaterialView, ParcelKindRow, RegionMaterialRow, StructureWorkRow, VehicleWorkRow,

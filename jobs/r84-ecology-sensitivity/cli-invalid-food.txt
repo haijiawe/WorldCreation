@@ -1,0 +1,2 @@
+Error: Usage("--food-capacity-g 必须在 0..=1000000000 克内，收到 -1")
+EXIT=1

@@ -1,0 +1,137 @@
+pwsh -NoProfile -File tests/population/run.ps1; exit $LASTEXITCODE
+   Compiling population-baseline v0.0.0 (E:\GitHub\我的项目\WorldCreation-main\tests\population)
+    Finished `test` profile [optimized + debuginfo] target(s) in 7.94s
+     Running unittests src\lib.rs (.tmp\target-population\debug\deps\population_baseline-cb5c838d28526f98.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\dump-six-arms.rs (.tmp\target-population\debug\deps\dump_six_arms-3a4479e4980bd011.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\baseline.rs (.tmp\target-population\debug\deps\baseline-2e07c4f67e9f6b8f.exe)
+
+running 8 tests
+trade effect: alive 752 → 1000 (+248), deaths 248 → 0, frontier deaths 248 → 0
+frontier reduction: 248 → 0 deaths (100.0%), expected at least 10.0%
+tundra reduction: 71 → 0 deaths (100.0%), expected at least 0.0%
+trade_off: alive=752 births=0 deaths=248 identity="1000 + 0 - 248 = 752" tick=1000 locations=14 state_hash=2f635b64ad882324cb3864b3d927ffa8f92aacacecde55ef7dfbb331bd567eef deaths_by_location={"continental_dry site 1":15,"continental_dry site 2":18,"ice_cap site 1":72,"ice_cap site 2":72,"tundra site 1":35,"tundra site 2":36} transport=0/0/0/0
+trade_off/baseline: alive=752 births=0 deaths=248 state_hash=2f635b64ad882324cb3864b3d927ffa8f92aacacecde55ef7dfbb331bd567eef
+trade_off/provenance: measured hash is BIT-IDENTICAL to the recorded hash
+trade_off/run1: alive=752 births=0 deaths=248 identity="1000 + 0 - 248 = 752" tick=1000 locations=14 state_hash=2f635b64ad882324cb3864b3d927ffa8f92aacacecde55ef7dfbb331bd567eef deaths_by_location={"continental_dry site 1":15,"continental_dry site 2":18,"ice_cap site 1":72,"ice_cap site 2":72,"tundra site 1":35,"tundra site 2":36} transport=0/0/0/0
+trade_on: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=451ccda4110452f0c1cc6d064a71c74ddd1257e7f69f6fe696cce4c2e28a3266 deaths_by_location={} transport=37351/33476/3875/802
+trade_on/baseline: alive=1000 births=0 deaths=0 state_hash=451ccda4110452f0c1cc6d064a71c74ddd1257e7f69f6fe696cce4c2e28a3266
+trade_on/provenance: measured hash is BIT-IDENTICAL to the recorded hash
+trade_off/run2: alive=752 births=0 deaths=248 identity="1000 + 0 - 248 = 752" tick=1000 locations=14 state_hash=2f635b64ad882324cb3864b3d927ffa8f92aacacecde55ef7dfbb331bd567eef deaths_by_location={"continental_dry site 1":15,"continental_dry site 2":18,"ice_cap site 1":72,"ice_cap site 2":72,"tundra site 1":35,"tundra site 2":36} transport=0/0/0/0
+trade_off/settlement: largest site tropical_rainforest site 2 (72) = 9.57% of 752 survivors
+trade_on/settlement: largest site tropical_rainforest site 2 (72) = 7.20% of 1000 survivors
+movement_on/settlement: largest site tropical_rainforest site 2 (72) = 7.20% of 1000 survivors
+world_live/settlement: largest site tropical_rainforest site 2 (72) = 7.20% of 1000 survivors
+movement_on: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=7971228fe3ea3e16c908f9dbea4f6057c4e4708c7482630e35f8c0ce49558cc7 deaths_by_location={} transport=37351/33476/3875/802
+movement_on/baseline: alive=1000 births=0 deaths=0 state_hash=7971228fe3ea3e16c908f9dbea4f6057c4e4708c7482630e35f8c0ce49558cc7
+movement_on/provenance: measured hash is BIT-IDENTICAL to the recorded hash
+world_live: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=2ffa4fb1a8adf260f36405a702ca681a01f8930e09f8f3ee5ffff0d034d40775 deaths_by_location={} transport=31532/28392/3140/50
+world_live/baseline: alive=1000 births=0 deaths=0 state_hash=2ffa4fb1a8adf260f36405a702ca681a01f8930e09f8f3ee5ffff0d034d40775
+world_live/provenance: measured hash is BIT-IDENTICAL to the recorded hash
+forage_only: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=1ab40180723899eba080da9f3319caafbeea4f0d713d3d11b37b8f6af27bb749 deaths_by_location={} transport=31532/28392/3140/50
+forage_only/baseline: alive=1000 births=0 deaths=0 state_hash=1ab40180723899eba080da9f3319caafbeea4f0d713d3d11b37b8f6af27bb749
+forage_only/provenance: measured hash is BIT-IDENTICAL to the recorded hash
+test a_pile_up_is_reported_by_the_gate_and_not_only_by_this_file ... forage_only/settlement: largest site tropical_rainforest site 2 (72) = 7.20% of 1000 survivors
+nature_live/settlement: largest site tropical_rainforest site 2 (72) = 7.20% of 1000 survivors
+ok
+trade_on/run1: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=451ccda4110452f0c1cc6d064a71c74ddd1257e7f69f6fe696cce4c2e28a3266 deaths_by_location={} transport=37351/33476/3875/802
+nature_live: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=263cd83d77dd06a2f12a83d0ea79306e25c97070ae05791ed7008d214565c7b1 deaths_by_location={} transport=33567/30007/3560/884
+nature_live/baseline: alive=1000 births=0 deaths=0 state_hash=263cd83d77dd06a2f12a83d0ea79306e25c97070ae05791ed7008d214565c7b1
+nature_live/provenance: measured hash is BIT-IDENTICAL to the recorded hash
+trade_on/run2: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=451ccda4110452f0c1cc6d064a71c74ddd1257e7f69f6fe696cce4c2e28a3266 deaths_by_location={} transport=37351/33476/3875/802
+test the_baseline_documents_the_ablation_it_claims ... ok
+movement_on/run1: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=7971228fe3ea3e16c908f9dbea4f6057c4e4708c7482630e35f8c0ce49558cc7 deaths_by_location={} transport=37351/33476/3875/802
+movement_on/run2: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=7971228fe3ea3e16c908f9dbea4f6057c4e4708c7482630e35f8c0ce49558cc7 deaths_by_location={} transport=37351/33476/3875/802
+test the_market_only_arms_still_produce_their_recorded_hashes ... ok
+world_live/run1: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=2ffa4fb1a8adf260f36405a702ca681a01f8930e09f8f3ee5ffff0d034d40775 deaths_by_location={} transport=31532/28392/3140/50
+world_live/run2: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=2ffa4fb1a8adf260f36405a702ca681a01f8930e09f8f3ee5ffff0d034d40775 deaths_by_location={} transport=31532/28392/3140/50
+test no_band_is_wider_than_the_claim_it_guards ... ok
+forage_only/run1: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=1ab40180723899eba080da9f3319caafbeea4f0d713d3d11b37b8f6af27bb749 deaths_by_location={} transport=31532/28392/3140/50
+forage_only/run2: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=1ab40180723899eba080da9f3319caafbeea4f0d713d3d11b37b8f6af27bb749 deaths_by_location={} transport=31532/28392/3140/50
+test the_trade_slice_still_saves_lives_on_the_cold_frontier ... ok
+nature_live/run1: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=263cd83d77dd06a2f12a83d0ea79306e25c97070ae05791ed7008d214565c7b1 deaths_by_location={} transport=33567/30007/3560/884
+nature_live/run2: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=263cd83d77dd06a2f12a83d0ea79306e25c97070ae05791ed7008d214565c7b1 deaths_by_location={} transport=33567/30007/3560/884
+test the_world_does_not_pack_itself_into_one_settlement ... ok
+test every_arm_stays_inside_the_committed_baseline_bands ... ok
+test two_runs_of_the_same_seed_are_bit_identical ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 32.85s
+
+     Running tests\budget.rs (.tmp\target-population\debug\deps\budget-bb506ad228833991.exe)
+
+running 3 tests
+test a_short_run_is_bounded_in_absolute_terms ... ok
+test the_peak_is_one_day_above_the_kept_count ... ok
+test the_log_stops_growing_with_the_tick_count ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.02s
+
+     Running tests\coverage.rs (.tmp\target-population\debug\deps\coverage-55768a6971fa2d4b.exe)
+
+running 4 tests
+test the_layered_registry_adds_exactly_the_layer_systems ... ok
+test the_census_registry_never_contains_a_layer_system ... ok
+test the_default_run_registers_the_natural_layer ... ok
+census-only: alive=400 births=0 deaths=0 hash=b2cab5d360790bea58fab9685034e2882572c2be0d6d8f2f68a2c5f94bf13b48
+with-nature-and-law: alive=400 births=0 deaths=0 hash=707816aefd154a355e12ae184c780d3318f8fe811cba317bcab6bdd6b518c643
+test adding_the_layers_changes_the_world ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.79s
+
+     Running tests\migration.rs (.tmp\target-population\debug\deps\migration-902d8514d0b2e0ee.exe)
+
+running 2 tests
+migrations=35 bounce=0 top=[((10633823966279326983230456482242756613, 10633823966279326983230456482242756612), 9), ((10633823966279326983230456482242756609, 10633823966279326983230456482242756610), 8), ((10633823966279326983230456482242756615, 10633823966279326983230456482242756614), 8)]
+test regions_stop_shuttling_the_same_band_back_and_forth ... ok
+world realistic_earth seed 1: migrations=36 bounce=2 alive=3228
+world realistic_earth seed 3: migrations=35 bounce=0 alive=3229
+test many_worlds_stop_shuttling_too has been running for over 60 seconds
+world realistic_earth seed 7: migrations=42 bounce=0 alive=4038
+world ocean_world seed 5: migrations=24 bounce=0 alive=2420
+world desert_world seed 11: migrations=0 bounce=0 alive=804
+world ice_world seed 2: migrations=0 bounce=0 alive=804
+world jungle_world seed 9: migrations=24 bounce=0 alive=2421
+world high_fantasy seed 4: migrations=24 bounce=0 alive=2420
+test many_worlds_stop_shuttling_too ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 115.99s
+
+     Running tests\money.rs (.tmp\target-population\debug\deps\money-5eb31655e36db32d.exe)
+
+running 1 test
+test the_money_supply_grows_by_exactly_nothing ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s
+
+     Running tests\movement.rs (.tmp\target-population\debug\deps\movement-4b7fc3c37768df11.exe)
+
+running 1 test
+Walk { total: 12, crossing: 8, ping_pong: 0, migrations: 2 }
+test the_world_stops_walking_in_circles ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.55s
+
+     Running tests\stages.rs (.tmp\target-population\debug\deps\stages-712b9f7aeb0dabeb.exe)
+
+running 2 tests
+test every_rung_is_passed_by_a_measured_world_and_the_top_one_is_rare ... ok
+test the_largest_generated_world_can_hold_the_top_rung ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests population_baseline
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+test-population: 171.4 s wall, exit 0

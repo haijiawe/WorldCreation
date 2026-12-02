@@ -1,6 +1,6 @@
 //! 第一批（batch-1）系统集。
 //!
-//! 48 个出货系统构成了这段模拟切片（`ALL_META` 是唯一权威清单）。每个系统住在自己的模块里，暴露一个稳定的
+//! 53 个出货系统构成了这段模拟切片（`ALL_META` 是唯一权威清单）。每个系统住在自己的模块里，暴露一个稳定的
 //! [`META`](SystemMetaDescriptor) 常量（见模块级 `META`），并且是无状态的，因此注册表可以
 //! 只持有一个装箱实例，在每个到期的 tick 上运行它。
 //!
@@ -212,6 +212,7 @@ pub mod relief_system;
 pub mod religion_system;
 pub mod resource_system;
 pub mod seir_system;
+pub mod soil_system;
 pub mod sports_system;
 pub mod technology_system;
 pub mod trade_system;
@@ -268,6 +269,7 @@ pub use relief_system::ReliefSystem;
 pub use religion_system::ReligionSystem;
 pub use resource_system::ResourceSystem;
 pub use seir_system::SeirSystem;
+pub use soil_system::SoilSystem;
 pub use sports_system::SportsSystem;
 pub use technology_system::TechnologySystem;
 pub use trade_system::TradeSystem;
@@ -278,7 +280,7 @@ pub use crate::stage::ambiance::StageSystem;
 pub use crate::stage::anchor::FateSystem;
 
 /// 本批每个系统的元数据，按 `(stage, SystemId)` 升序排列。
-pub const ALL_META: [SystemMetaDescriptor; 52] = [
+pub const ALL_META: [SystemMetaDescriptor; 53] = [
     nature_world_system::META,
     hydrology_system::META,
     contact_system::META,
@@ -332,9 +334,11 @@ pub const ALL_META: [SystemMetaDescriptor; 52] = [
     polity_system::META,
     // R52：舆论排在政治之后——信任读的是当天合法性，两者同在 CommitFacts。
     opinion_system::META,
+    // R78：表土在舆论之后——它只在世界年边界读物理/物质层，不依赖当天的社会状态。
+    soil_system::META,
 ];
 
-/// 建出全部五十一个系统的注册表。
+/// 建出全部五十三个系统的注册表。
 ///
 /// # Errors
 ///
@@ -412,6 +416,7 @@ pub fn default_registry_where(
         Box::new(FamilySystem::new()),
         Box::new(crate::systems::polity_system::PolitySystem::new()),
         Box::new(crate::systems::opinion_system::OpinionSystem::new()),
+        Box::new(crate::systems::soil_system::SoilSystem::new()),
     ];
     systems.retain(|system| keep(system.meta()));
     SystemRegistry::new(systems)
@@ -426,7 +431,7 @@ mod tests {
     #[test]
     fn the_default_registry_holds_every_system() {
         let registry = default_registry().expect("default registry");
-        assert_eq!(registry.len(), 52);
+        assert_eq!(registry.len(), 53);
         assert_eq!(ALL_META.len(), registry.len());
     }
 

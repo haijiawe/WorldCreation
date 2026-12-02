@@ -1,0 +1,1 @@
+Error: --initial-um 与 --capacity-um 的组合过湿：要求 initial × 11 ≤ capacity × 9，收到 initial=140000 / capacity=150000

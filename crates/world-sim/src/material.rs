@@ -248,7 +248,7 @@ pub struct Parcel {
     pub holder: Option<EntityId>,
     /// 地租，按产出的千分之一计。
     pub rent_bp: BasisPoints,
-    /// 改良度，0 到 10_000；影响产量。
+    /// 水土保持改良度，0 到 10_000；越小侵蚀越强、地力与产量越低（R79）。
     pub improved_bp: BasisPoints,
     /// 欠租天数；连着欠满 [`ARREARS_DAYS_BEFORE_SEIZURE`] 天就被收回。
     pub arrears_days: u32,

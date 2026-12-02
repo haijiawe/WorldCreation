@@ -907,6 +907,20 @@ fn validate(
             require_parcel(state, *id)?;
             require_basis_points("parcel", *id, "improved_bp", *improved_bp)
         }
+        Mutation::SetParcelPractice { id, practice } => {
+            require_parcel(state, *id)?;
+            if !practice.is_known() {
+                return Err(ApplyError::ValueOutOfRange {
+                    aggregate: "parcel",
+                    id: *id,
+                    field: "practice",
+                    value: i64::from(practice.code()),
+                    min: 0,
+                    max: i64::from(crate::practice::ParcelPractice::CONTOUR.code()),
+                });
+            }
+            Ok(())
+        }
         Mutation::SetParcelArrears { id, arrears_days } => {
             require_parcel(state, *id)?;
             // 欠租天数只增不跳：一次写入一年欠租等于跳过 360 次收租，所以上限就是收回
@@ -1315,6 +1329,29 @@ fn validate(
                     value: i64::from(*level_bp),
                     min: 0,
                     max: 10_000,
+                });
+            }
+            Ok(())
+        }
+        Mutation::SetSoilDepth {
+            region,
+            topsoil_mm_x100,
+        } => {
+            if !state.physical.regions.contains_key(region) {
+                return Err(ApplyError::UnknownEntity {
+                    aggregate: "region",
+                    id: *region,
+                });
+            }
+            let max = i64::from(world_hydro::soil::MAX_TOPSOIL_MM_X100);
+            if !(0..=max).contains(&i64::from(*topsoil_mm_x100)) {
+                return Err(ApplyError::ValueOutOfRange {
+                    aggregate: "region",
+                    id: *region,
+                    field: "topsoil_mm_x100",
+                    value: i64::from(*topsoil_mm_x100),
+                    min: 0,
+                    max,
                 });
             }
             Ok(())
@@ -2452,6 +2489,16 @@ fn land(
             parcel.improved_bp = *improved_bp;
             Ok(())
         }
+        Mutation::SetParcelPractice { id, practice } => {
+            let Some(_parcel) = state.material.parcels.get(id) else {
+                return Err(ApplyError::UnknownEntity {
+                    aggregate: "parcel",
+                    id: *id,
+                });
+            };
+            state.parcel_practices.set_practice(*id, *practice);
+            Ok(())
+        }
         Mutation::SetParcelArrears { id, arrears_days } => {
             let Some(parcel) = state.material.parcels.get_mut(id) else {
                 return Err(ApplyError::UnknownEntity {
@@ -2620,6 +2667,14 @@ fn land(
             } else {
                 state.public_opinion.censorship.insert(*region, *level_bp);
             }
+            Ok(())
+        }
+        Mutation::SetSoilDepth {
+            region,
+            topsoil_mm_x100,
+        } => {
+            // 区域存在与 `0..=30_000` 已在 plan 阶段查过；回到初始值由 `set_depth` 删键。
+            state.soil.set_depth(*region, *topsoil_mm_x100);
             Ok(())
         }
         Mutation::SetImmunity { id, until_day } => {

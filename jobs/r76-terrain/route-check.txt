@@ -1,0 +1,6 @@
+PASS regions=7 short_pairs=4 continental_dry->tropical_savanna trade=2->4 logistics=2->3
+continental_dry 6 -> mediterranean 5: manhattan=1 extra=2 trade=2->4 logistics=2->3
+continental_dry 6 -> tropical_monsoon 3: manhattan=2 extra=2 trade=3->4 logistics=3->3
+continental_dry 6 -> tropical_savanna 4: manhattan=1 extra=2 trade=2->4 logistics=2->3
+continental_dry 6 -> tundra 7: manhattan=2 extra=2 trade=3->4 logistics=3->3
+EXIT=0

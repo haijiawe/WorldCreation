@@ -206,7 +206,7 @@ fn the_shipped_registry_has_no_parallel_safe_system() {
     // 诚实地声明它能与该阶段的同类系统并发运行：这个标志只有
     // 在调度器真正尊重它之后才有意义，而目前还没有这样的调度器。
     let registry = world_sim::default_registry().expect("the shipped registry builds");
-    assert_eq!(registry.len(), 52);
+    assert_eq!(registry.len(), 53);
     for system in registry.systems() {
         let meta = system.meta();
         assert!(
@@ -455,14 +455,19 @@ fn the_shipped_registry_has_no_parallel_safe_system() {
 /// `WriteRead`（`(1,55)`/`(6,55)`/`(16,55)`/`(54,55)` 的 `Society` 与 `(54,55)` 的 `Polity`）。
 /// 合计新增 **9** 条，冲突数从 996 涨到 1005。九条都是真的会撞：55 与四家写同一份
 /// `Narrative`，而它的舆论状态又会被 54 的合法性读到。
+///
+/// R78 让 `SoilSystem`（56）也进 `CommitFacts`，只读写 `Physical`（表土厚度）。
+/// 同阶段的 `CalendarSystem`（1）与 `NarrativeSystem`（6）都读 `Physical`，因此各成
+/// 一对 `WriteRead`，共新增 **2** 条，冲突数从 1005 涨到 1007。两条也是真的：
+/// 日界结算读当天日历，叙事要读物理现场，而 56 在年尾日界改写 `Physical.soil`。
 #[test]
 fn the_shipped_registry_pins_its_exact_conflict_set() {
     let registry = world_sim::default_registry().expect("the shipped registry builds");
     let conflicts = registry.parallel_conflicts();
     assert_eq!(
         conflicts.len(),
-        1005,
-        "出货注册表必须恰好声明 1005 条镜头冲突，实际得到 {conflicts:?}"
+        1007,
+        "出货注册表必须恰好声明 1007 条镜头冲突，实际得到 {conflicts:?}"
     );
     assert_eq!(
         conflicts,
@@ -7434,6 +7439,13 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
             },
             ParallelConflict {
                 stage: Stage::CommitFacts,
+                a: SystemId::new(1),
+                b: SystemId::new(56),
+                lens: StateLens::Physical,
+                kind: ConflictKind::WriteRead,
+            },
+            ParallelConflict {
+                stage: Stage::CommitFacts,
                 a: SystemId::new(6),
                 b: SystemId::new(16),
                 lens: StateLens::Narrative,
@@ -7459,6 +7471,13 @@ fn the_shipped_registry_pins_its_exact_conflict_set() {
                 b: SystemId::new(55),
                 lens: StateLens::Narrative,
                 kind: ConflictKind::WriteWrite,
+            },
+            ParallelConflict {
+                stage: Stage::CommitFacts,
+                a: SystemId::new(6),
+                b: SystemId::new(56),
+                lens: StateLens::Physical,
+                kind: ConflictKind::WriteRead,
             },
             ParallelConflict {
                 stage: Stage::CommitFacts,

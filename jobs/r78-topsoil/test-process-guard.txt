@@ -1,0 +1,11 @@
+   Compiling process-guard v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\process-guard)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.90s
+     Running tests\suspended_spawn.rs (D:\hearth-target\debug\deps\suspended_spawn-d9cd902c9379feca.exe)
+
+running 4 tests
+test a_callers_creation_flags_reach_the_process_creator ... ok
+test a_spawned_child_is_in_the_job_before_its_first_instruction ... ok
+test attaching_after_the_child_has_run_cannot_take_its_grandchild ... ok
+test terminating_the_job_leaves_no_descendant_pids ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.63s

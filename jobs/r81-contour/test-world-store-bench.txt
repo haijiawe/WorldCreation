@@ -1,0 +1,154 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_store-18349c171c6b0e49.exe)
+
+running 124 tests
+test agent::tests::the_schema_checksum_is_a_stable_blake3_hex_digest ... ok
+test archive::tests::one_flipped_payload_byte_changes_the_chain ... ok
+test agent::tests::rows_that_cannot_be_approvals_are_refused_before_the_database_sees_them ... ok
+test agent::tests::a_decision_replaces_the_pending_row_instead_of_adding_one ... ok
+test agent::tests::a_row_round_trips_with_its_state ... ok
+test actor_log::tests::inspect_reports_users_and_the_last_record ... ok
+test bits::tests::bits_are_encoded_as_fixed_width_little_endian_bytes ... ok
+test bits::tests::bits_round_trip_exactly ... ok
+test bits::tests::negative_zero_is_canonicalised_so_equal_values_hash_equally ... ok
+test actor_log::tests::a_truncated_record_is_reported_instead_of_silently_ignored ... ok
+test bits::tests::raw_bits_constructor_keeps_the_pattern ... ok
+test bits::tests::rejects_nan_and_infinity ... ok
+test codec::tests::codec_tags_are_frozen ... ok
+test codec::tests::bincode_byte_layout_is_explicit_and_locked ... ok
+test codec::tests::debug_only_flag_tracks_the_frozen_default ... ok
+test codec::tests::encoding_is_repeatable_for_both_codecs ... ok
+test codec::tests::postcard_byte_layout_is_explicit_and_locked ... ok
+test codec::tests::round_trip_preserves_values_for_both_codecs ... ok
+test codec::tests::truncated_payload_is_a_decode_error_not_a_panic ... ok
+test codec::tests::trailing_bytes_are_rejected_by_both_codecs ... ok
+test codec::tests::unknown_tag_is_a_classified_error ... ok
+test actor_log::tests::append_load_round_trip_and_deduplicates_by_id ... ok
+test archive::tests::open_never_creates_the_file_it_reads ... ok
+test error::tests::every_error_names_its_field ... ok
+test error::tests::interrupted_io_is_retryable ... ok
+test error::tests::io_failure_names_operation_and_path ... ok
+test error::tests::windows_sharing_violation_is_retryable_but_access_denied_is_not ... ok
+test header::tests::bad_magic_is_corrupt ... ok
+test header::tests::hash_covers_payload_and_is_stable ... ok
+test header::tests::header_fields_are_little_endian_and_in_documented_order ... ok
+test header::tests::header_is_55_bytes_and_round_trips ... ok
+test header::tests::require_codec_reports_expected_and_found ... ok
+test header::tests::short_header_is_corrupt_and_names_the_file ... ok
+test header::tests::unknown_codec_tag_is_codec_mismatch ... ok
+test header::tests::unknown_format_version_is_version_unsupported ... ok
+test agent::tests::a_file_that_is_not_a_database_is_refused ... ok
+test archive::tests::a_reader_limit_refuses_an_oversized_archive_before_allocating_it ... ok
+test archive::tests::caused_by_survives_the_v3_round_trip ... ok
+test archive::tests::every_actor_and_place_shape_survives_a_round_trip ... ok
+test input_log::tests::empty_append_does_not_create_the_file ... ok
+test archive::tests::old_format_versions_are_refused_rather_than_guessed ... ok
+test archive::tests::load_verified_checks_the_file_against_the_state ... ok
+test archive::tests::append_rejects_a_sequence_that_does_not_continue_the_file ... ok
+test decision_log::tests::a_truncated_record_is_reported_instead_of_silently_ignored ... ok
+test decision_log::tests::load_committed_drops_accepted_records_at_the_watermark_but_keeps_rejections ... ok
+test input_log::tests::inspect_reports_missing_log ... ok
+test archive::tests::records_round_trip_including_empty_and_large_payloads ... ok
+test input_log::tests::corrupted_magic_is_rejected ... ok
+test decision_log::tests::append_load_round_trip_and_deduplicates_by_id ... ok
+test archive::tests::verify_rejects_a_foreign_world ... ok
+test agent::tests::the_database_lives_where_the_layout_says ... ok
+test layout::tests::content_packs_live_beside_the_worlds_and_never_inside_one ... ok
+test layout::tests::the_agent_database_lives_beside_the_worlds_and_never_inside_one ... ok
+test layout::tests::the_archive_sits_beside_the_save_index_and_never_in_it ... ok
+test archive::tests::verify_rejects_a_truncated_file ... ok
+test layout::tests::the_layout_matches_the_documented_tree ... ok
+test layout::tests::the_side_channel_is_its_own_file_beside_the_save_index ... ok
+test layout::tests::under_data_dir_puts_the_world_where_the_document_says ... ok
+test archive::tests::page_before_walks_backwards_across_blocks_and_then_stops ... ok
+test narrative::tests::a_row_round_trips_with_its_hash ... ok
+test input_log::tests::missing_file_reads_as_empty ... ok
+test narrative::tests::rows_come_back_per_tick_and_per_world_in_order ... ok
+test narrative::tests::sequences_are_per_tick_and_allocated_after_the_highest_one ... ok
+test narrative::tests::the_layout_file_lives_beside_the_save_index ... ok
+test narrative::tests::the_same_proposal_is_refused_even_in_a_new_slot ... ok
+test narrative::tests::the_same_slot_is_refused ... ok
+test input_log::tests::inspect_reports_short_header_and_bad_magic_as_invalid ... ok
+test saves::sqlite::tests::container_failures_keep_their_case_when_mapped ... ok
+test saves::sqlite::tests::integer_columns_refuse_values_sqlite_cannot_hold ... ok
+test saves::sqlite::tests::relative_paths_are_accepted_and_escapes_are_refused ... ok
+test saves::sqlite::tests::schema_checksum_is_a_stable_blake3_hex_digest ... ok
+test agent::tests::a_foreign_database_is_refused_rather_than_adopted ... ok
+test saves::sqlite::tests::snapshot_paths_are_content_addressed_and_relative ... ok
+test saves::sqlite::tests::transient_failures_are_classified_as_retryable_but_structural_ones_are_not ... ok
+test saves::tests::a_pointer_refusal_names_the_path_and_the_failed_check ... ok
+test layout::tests::create_save_dirs_creates_only_what_this_crate_writes ... ok
+test input_log::tests::truncated_record_is_rejected ... ok
+test saves::tests::an_unsupported_schema_is_refused_by_version ... ok
+test input_log::tests::inspect_reports_unknown_version_and_bad_record_as_invalid ... ok
+test input_log::tests::inspect_reports_truncated_record_body ... ok
+test layout::tests::the_growth_export_is_a_directory_beside_the_save_index ... ok
+test input_log::tests::inspect_names_the_bad_segment_and_keeps_earlier_records ... ok
+test archive::tests::a_missing_or_corrupt_index_is_rebuilt_from_the_archive ... ok
+test saves::tests::errors_name_the_thing_that_failed ... ok
+test input_log::tests::inspect_reports_valid_log_and_duplicates ... ok
+test saves::tests::every_error_variant_has_a_pinned_retry_classification ... ok
+test input_log::tests::inspect_reports_truncated_length_field_and_keeps_valid_prefix ... ok
+test saves::tests::save_meta_compares_by_its_fields ... ok
+test agent::tests::a_database_written_by_a_newer_schema_is_refused ... ok
+test agent::tests::an_on_disk_store_survives_reopening ... ok
+test saves::tests::the_retention_floor_keeps_the_previous_generation ... ok
+test input_log::tests::round_trip_preserves_order_and_fields ... ok
+test snapshot::tests::empty_payload_is_a_valid_snapshot ... ok
+test snapshot::tests::encode_and_decode_round_trip_without_a_file ... ok
+test snapshot::tests::hash_mismatch_is_corrupt ... ok
+test snapshot::tests::longer_body_than_declared_is_a_length_mismatch ... ok
+test input_log::tests::load_reads_archived_segments_without_an_active_segment ... ok
+test snapshot::tests::temp_names_are_unique_and_share_the_target_directory ... ok
+test snapshot::tests::the_schema_22_layout_is_refused_at_the_header ... ok
+test input_log::tests::load_committed_drops_records_at_or_after_the_snapshot ... ok
+test snapshot::tests::truncated_body_is_corrupt_and_names_the_file ... ok
+test snapshot::tests::truncated_header_is_corrupt_not_a_panic ... ok
+test snapshot::tests::unknown_schema_version_is_version_unsupported ... ok
+test synthetic::tests::small_instance_is_about_a_kilobyte ... ok
+test synthetic::tests::encoded_payloads_are_byte_stable_across_runs ... ok
+test synthetic::tests::synthetic_worlds_are_deterministic ... ok
+test tests::default_codec_is_a_known_codec ... ok
+test synthetic::tests::every_codec_round_trips_the_synthetic_payload ... ok
+test tests::header_layout_constant_matches_the_documented_size ... ok
+test input_log::tests::segments_rotate_and_load_in_order ... ok
+test snapshot::tests::writer_refuses_a_schema_its_reader_would_reject ... ok
+test snapshot::tests::a_written_schema_29_file_is_refused_by_the_public_reader ... ok
+test snapshot::tests::a_written_schema_23_file_is_refused_by_the_public_reader ... ok
+test snapshot::tests::a_written_schema_24_file_is_refused_by_the_public_reader ... ok
+test snapshot::tests::a_written_schema_26_file_is_refused_by_the_public_reader ... ok
+test snapshot::tests::a_written_schema_30_file_is_refused_by_the_public_reader ... ok
+test snapshot::tests::non_retryable_replace_failure_keeps_previous_generation ... ok
+test snapshot::tests::a_written_schema_22_file_is_refused_by_the_public_reader ... ok
+test narrative::tests::an_on_disk_store_survives_reopening ... ok
+test saves::sqlite::tests::an_index_from_another_build_is_refused_at_open ... ok
+test snapshot::tests::replace_retries_retryable_failures_then_succeeds ... ok
+test synthetic::tests::large_instance_is_about_a_megabyte ... ok
+test synthetic::tests::sized_batches_reach_their_target_within_granularity ... ok
+test snapshot::tests::exhausted_retries_surface_a_retryable_error ... ok
+
+test result: ok. 124 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running benches\snapshot_bench.rs (D:\hearth-target\debug\deps\snapshot_bench-722546633e984cfd.exe)
+## Codec measurement: postcard vs bincode
+
+- machine: windows x86_64
+- profile: bench (release-like optimizations, `cargo bench`)
+- target: `benches/snapshot_bench.rs` (dev-only measurement, not linked into the library)
+- warmup: 3 iterations per codec per scenario; medians reported (p50)
+- payload: `world_store::synthetic::AggregateBatch` (world-state aggregate shape, deterministic filler)
+
+| scenario | instances | codec | payload | encode p50 | encode | decode p50 | decode |
+|---|---:|---|---:|---:|---:|---:|---:|
+| small(1 KiB) → target 1.00 MiB | 1176 | postcard (v1) | 1.01 MiB | 20.17 ms | 49.9 MiB/s | 42.88 ms | 23.5 MiB/s |
+| small(1 KiB) → target 1.00 MiB | 1176 | bincode (debug) | 1.06 MiB | 24.72 ms | 43.0 MiB/s | 38.08 ms | 27.9 MiB/s |
+| small(1 KiB) → target 1.00 MiB | | size ratio bincode / postcard = 1.057× | | | | |
+
+| large(1 MiB) → target 1.00 MiB | 1 | postcard (v1) | 788.37 KiB | 15.03 ms | 51.2 MiB/s | 32.85 ms | 23.4 MiB/s |
+| large(1 MiB) → target 1.00 MiB | 1 | bincode (debug) | 880.56 KiB | 19.47 ms | 44.2 MiB/s | 28.84 ms | 29.8 MiB/s |
+| large(1 MiB) → target 1.00 MiB | | size ratio bincode / postcard = 1.117× | | | | |
+
+| large(1 MiB) → target 64.00 MiB | 84 | postcard (v1) | 66.59 MiB | 1315.00 ms | 50.6 MiB/s | 2700.49 ms | 24.7 MiB/s |
+| large(1 MiB) → target 64.00 MiB | 84 | bincode (debug) | 75.20 MiB | 1692.66 ms | 44.4 MiB/s | 2459.10 ms | 30.6 MiB/s |
+| large(1 MiB) → target 64.00 MiB | | size ratio bincode / postcard = 1.129× | | | | |
+

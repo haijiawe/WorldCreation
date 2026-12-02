@@ -1,0 +1,1 @@
+worldctl: could not authenticate the caller for this world: PERMISSION_DENIED [worldctl.access]: authentication failed: the supplied credentials do not match this user; provide WORLD_ACCESS_USER and WORLD_ACCESS_TOKEN for this world

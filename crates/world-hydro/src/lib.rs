@@ -42,11 +42,18 @@
 
 pub mod basin;
 pub mod calibration;
+pub mod sensitivity;
 pub mod soil;
 pub mod storm;
 
 pub use basin::{Basin, CellFlux, Grid, RunoffCoefficient};
 pub use calibration::{ALPTAL_RUNOFF_PPM, Origin};
+pub use sensitivity::{
+    ErosionSensitivityInput, ErosionSensitivityReport, ErosionSensitivityRow,
+    HydrologySensitivityInput, HydrologySensitivityReport, HydrologySensitivityRow, Parameter,
+    SensitivityReport, SensitivityRow, erosion_sensitivity, hydrology_sensitivity, one_at_a_time,
+    one_at_a_time_bounded, years_to_depth,
+};
 pub use soil::{SoilProfile, SoilTexture};
 pub use storm::{Channel, StormReport, run_design_storm, run_storm, state_hash};
 

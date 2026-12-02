@@ -1,6 +1,6 @@
 # 13. 世界引擎核心重写：设计基线、映射与批次
 
-> 状态：执行中（R0–R66 批次链已推进；R10 收口，R11a–R11c3 收口，R12/R13 已由 R40 复核收口，R14–R66 passed；R9 以 partial 记录、红项由 R10 收掉，2026-11-30）
+> 状态：执行中（R0–R84 批次链已推进；R10 收口，R11a–R11c3 收口，R12/R13 已由 R40 复核收口，R14–R81 passed，R80 为只读 D3 审计 completed，R82 为敏感度工具 v1 passed，R83 为水文链敏感度 v1 passed，R84 为生态生产者链敏感度 v1 passed；R9 以 partial 记录、红项由 R10 收掉，2026-12-02）
 > 权威：本文件定义“为什么改、改哪些、按什么顺序改”；`docs/14-execution-spec-v2.md` 定义“每批怎么验收”；`docs/03-implementation-plan.md` 只保留 JOB-0000–0122 的交付历史，不再追加。
 > 设计来源：`docs/design/world-engine-20261124/`（2026-11-24 设计包，只读参照）。
 
@@ -39,7 +39,9 @@
 - **M0–M8**：状态/事件/账本 → 调度 → 地形/气候/水文 → 生态 → 社会 → 供水网 → SEIR/生境 → 宇宙 → 多人/模组。
 - **第一完整切片**：10 km²、1 年、100–1,000 个智能体、1 个市场、1 张供水网、1 个 SEIR、1 个生境。
 
-## 3. 现有仓库基线（重写起点）
+## 3. 现有仓库基线（重写起点，历史）
+
+> 当前值（R84）见 `docs/14-execution-spec-v2.md` 顶部：15 个 crate / 53 个出货系统 / `SchemaVersion` 40 / 208 段 / 4,241 passed。以下保留 2026-11-25 重写起点，不是当前读数。
 
 以下为仓库内可核对的事实，来自 `README.md`、`HANDOVER.md`、`docs/02`、`docs/05`、`docs/10` 与 `crates/`：
 
@@ -93,10 +95,10 @@
 | 设计系统 | 本仓最强证据 | 覆盖尺度 | 粗判 | 主要缺口 |
 |---|---|---|---|---|
 | E0 时间 | `WorldClock`、`Tick`、历法、年长 | S0–S7 | D2* | 宇宙时/红移、Gyr 尺度；历法与天文时间未接 |
-| E1 空间 | `Region{x,y}`、`Location`、地块 | S5–S7 | D1+ | 无经纬度/高程/GIS；距离是曼哈顿；无流域边界 |
+| E1 空间 | `Region{x,y}`、`Location`、地块、气候参照地形剖面 | S5–S7 | D2 | 无真实经纬度/DEM/GIS；每区按气候+`y` 派生高程/坡度，距离仍是曼哈顿+地形跳数；无流域边界 |
 | E2 物质/能量 | 26 种货物、质量账、配方 | S6–S7 | D2* | 无能量/功率流；水、热、燃料未作为守恒量 |
 | E3 气候/海洋/水文 | 15 个气候码、季节产量、天气 | S5–S7 | D1 | **无流域、土壤水、产流、河道、峰值、用水许可** |
-| E4 地质/地貌 | 矿脉、矿床、地形由气候间接表达 | S4–S6 | D1+ | 无板块、侵蚀、土壤类型、数字高程 |
+| E4 地质/地貌 | 矿脉、矿床、气候参照地形剖面、USLE 坡度、表土存量、水土保持改良度 | S4–S6 | D1+ | 无板块、侵蚀形态、DEM 栅格、真实流域坡度；R76 有每区高程/坡度，R77 把坡度接进 USLE，R78 给耕地表土厚度与多年折产，R79 让改良度进 `P` 因子，R80 审计判定整格无 D3 路径（E4 含未建模的地质/地貌；土壤子机制缺真实剖面/DEM/多年实测，且 P 包络与 USDA 表 13 对不上） |
 | E5 生态/演化 | 47 个物种模板、生物量账 | S5–S7 | D1+ | 无个体/种群结构、演替、生境斑块、食物网 |
 | E6 生命/感知/认知 | 需求、认知、记忆、技能、命理 | S6–S7 | D2* | 感知→信念→效用→计划→行动未全链；LLM 提议未入环 |
 | E7 社会/人口/健康 | 人口、年龄、寿命、生育、迁移 | S6–S7 | D1+ | 无家庭/户、SEIR、医疗资源、接触网络 |
@@ -783,7 +785,7 @@ R5a 不是 R5b 的减配版，是它的前置条件：R6 验证「水/钱/货三
 - **现实参照**：`world-sim/src/geo.rs` 给 15 个气候码各配一座现实城市（马瑙斯/孟买/达累斯萨拉姆/利雅得/乌鲁木齐/乌兰巴托/巴塞罗那/宿州/伦敦/芝加哥/丹佛/雅库茨克/诺里尔斯克/伊卢利萨特/拉萨），坐标是整数微度；`CITY_REFERENCE_NOTE` 明写“作者选取的 15 个气候代表城市，坐标为公开城市中心近似值（±0.01°），不是世界坐标”。未知气候码返回 `None`。
 - **投影/UI**：`GeographyView.cities` 与 `CityRow{id, region, region_name, name, founded_tick, location_count, alive_beings, reference_*}`；`LocationRow` 追加 `city`/`city_name`。Studio 地理面板加城市指标、城市表、地点“所属城市”列；无参照显示“无现实参照”，无城市显示“未归属城市”。`worldctl info` 追加只读 `city_count`。
 - **门禁与真实世界**：全量 Rust 与 `kernel-vectors`/`world-golden`/边界/资产/生成物/网格见 `gates.txt`；`kernel-vectors` 50 向量 4,086 字节、只有 `domain.envelope.command` 因 schema 30 换值；`world-golden` 234 向量不变。28 人 seed 1 初始 `d1698d50…`、一年 8,760 tick `30d50da0…`、28 alive / 28 being / 7 城 / 14 地点；1000 人 seed 20261129 初始 `8d5a0f96…`、1,000 tick `0ca40d8c…`、1001 being / 986 alive / 7 城。两档 `replay` 均 `first_divergence=null`；事件与变更计数和 R27 逐位相同（28 人 54,845 / 1,856,570；1000 人 7,829 / 4,403,465），只有 `state_hash` 因 schema+`cities` 换新。
-- **未达成 / 遗留**：没有真实高程/地形（`elevation_m`/`heightmap` 零命中），跨区域路程仍是曼哈顿距离加一跳；城市无边界/政府/财政/人口普查/建城拆城迁城；现实参照不是世界坐标，也不是全球城市抽样；`--region` 仍只选引擎 Region 名。`S6-E1`/`S7-E1` 升 D2（城市层），真实地理仍缺；OPEN-46 只收窄“有无 City”，未关闭真实行政区/经纬度。
+- **未达成 / 遗留**：没有真实 DEM 栅格/heightmap；跨区域路程仍是曼哈顿距离加 0–2 个地形跳（R76 按高程差派生），不是真实路网；城市无边界/政府/财政/人口普查/建城拆城迁城；现实参照不是世界坐标，也不是全球城市抽样；`--region` 仍只选引擎 Region 名。`S6-E1`/`S7-E1` 保持 D2（R76 深化地形派生），真实地理仍缺；OPEN-46 只收窄“有无 City”，未关闭真实行政区/经纬度。
 
 ### R29 疾病与医疗（r29-disease-medical，2026-11-29）
 
@@ -845,7 +847,7 @@ R5a 不是 R5b 的减配版，是它的前置条件：R6 验证「水/钱/货三
 - **投影**：`world_sim::astro::city_solar(clock, tick, city)` = `civil_date_at` + `daylight`，返回 `CitySolar { civil_date, utc_offset_minutes, daylight }`；城市无 `reference` 返回 `CitySolarError::NoReference`。入口 `worldctl astro --world-dir <dir> --city <name|id>`。
 - **证据**：`astro` 单测 8 条（新增 city_solar 正向 + 无参照拒绝）；28 人 seed 1 世界 7 城 tick 0 全部投影成功（马瑙斯 355/1092/738、孟买 432/1092/660、达累斯萨拉姆 371/1122/750、巴塞罗那 498/1052/555、丹佛 441/1006/565，伊卢利萨特与诺里尔斯克 1978-01-01 为极夜、日出日落 `null`）；未知城市 exit 2 并列出 7 城、`--city` 缺 `--world-dir` exit 2。
 - **重钉**：28 人初始 `d925f981…` / 一年 8,760 tick `6788cdbd…`（1979-01-01，debug 158.74 秒）；1000 人 seed 20261129 初始 `ff89d713…` / 1,000 tick `0abf9c22…`（1978-02-11，7 城）；六臂计数逐位不变（trade_off 746/0/254，其余 988/0/12），只有六条 `state_hash` 换新；`world-golden` 234 vectors 不变（生成器未动），`kernel-vectors` 4 条 envelope 的 `schema_version` 31→32。
-- **未达成 / 遗留**：夏令时、地形遮挡、海拔修正未做；城市坐标是 15 个代表城市，不是世界网格坐标；运输仍是曼哈顿距离；7 城 tick 0 只有 5 城有正常日出（另 2 城极夜）；`S6-E0`/`S7-E0` 仍 D2。
+- **未达成 / 遗留**：夏令时、地形遮挡、海拔修正未做；城市坐标是 15 个代表城市，不是世界网格坐标；运输在 R76 后是曼哈顿距离加 0–2 个地形跳，仍不是真实路程；7 城 tick 0 只有 5 城有正常日出（另 2 城极夜）；`S6-E0`/`S7-E0` 仍 D2。
 
 ### R36 二十四节气与月相（r36-almanac，2026-11-29）
 
@@ -986,7 +988,7 @@ R5a 不是 R5b 的减配版，是它的前置条件：R6 验证「水/钱/货三
   `SoilProfile{texture, annual_precip_mm, erodibility_k_x1e4, fertility_bp}`，质地五类
   （sand / loamy_sand / silt_loam / clay_loam / clay），年降水 100–2,400 mm、`K` 300–4,500、
   肥力 0–10,000 bp。侵蚀走 USLE 简化式 `A = R·K·LS·C·P`：`R` 用 8 个节点的分段线性插值逼近
-  `0.0489·P^1.61`（禁 `pow`，表下沿过原点、表上沿续最后一段斜率），`LS` 固定 0.3（没有地形），
+  `0.0489·P^1.61`（禁 `pow`，表下沿过原点、表上沿续最后一段斜率），`LS` 在 R48 固定 0.3（R77 已换成由 R76 `slope_bp` 计算的 USLE 坡度坡长因子，见下文 R77；本段保留 R48 历史读数），
   `P = 1`（没有水保措施），`C = 1 − cover_bp/10_000`（耕地 8000、林地 9950）。
 - **接进行为**：`material::harvest_grams` 追加第 6 个参数 `soil_bp`，`farming_system` 按田块
   所在区域的气候取 `farming_soil_bp`（`fertility_bp × (10_000 − min(4_000, loss/5)) / 10_000`）。
@@ -1570,6 +1572,219 @@ R5a 不是 R5b 的减配版，是它的前置条件：R6 验证「水/钱/货三
   这不是 8 seed × 10 年两档，也不含分年龄生育率、真实生命表、家庭户迁移；`S6-E7a` 仍 D2，
   除非用户另行裁定。
 
+### R67 命令身份、认证与提交者审计（r67-command-identity-audit，2026-11-30）
+
+- **状态**：`passed`（输入旁证与本地权限；不改 schema 38、快照格式、`CommandEnvelope`、`commands.wcin`、`commands.decisions`、RNG、tick 顺序）。
+- **问题**：R63 只有进程级 `WORLD_ACCESS_ROLE`，不能回答“是谁提交的”，也不能让同一进程里两个用户有不同的角色；`worldctl tick/save/new` 还没有按世界身份门禁；`command.accepted` 事件里的 actor 只有 `User` 一层。
+- **做法**：
+  - `crates/app-api/src/access.rs` 新增 `<world>/access/users.json`（`schema_version=1`、`users[{name,role,token_blake3}]`）与 `Identity{name,role,authenticated}`；文件不存在时保持 R63 兼容（`WORLD_ACCESS_USER` 缺省 `local` + `WORLD_ACCESS_ROLE`），文件存在时必须 `WORLD_ACCESS_USER` + `WORLD_ACCESS_TOKEN`，未知用户/错 token/坏 JSON/不支持的版本一律 `PERMISSION_DENIED`，**不回退**。
+  - token 只存 BLAKE3 摘要；`worldctl access --action init|add|list` 管理用户，`add` 在已有用户时要求已认证 operator，空目录才允许进程级 operator 引导。
+  - `crates/world-store/src/actor_log.rs` 新增 `inputs/commands.actors`（magic `WCACTOR\0`、version 1、逐条 `len(u32)+postcard(CommandActorRecord)`），字段 `command_id/user/role/authenticated/accepted/code/kind/issued_at_tick`；按 `command_id` 去重，拒绝也记，坏记录/截断/重复 id 严格报错；不进入 `state_hash`。
+  - `submit_player_command_authenticated` 先裁决再写审计；observer 与领域拒绝都留下 `accepted=false`。`Workspace::advance_world`、命令入口、`worldctl tick/save/command` 都按世界身份复核；`worldctl new` 仍用进程级角色（尚无世界用户目录）。`worldctl info` 追加 `command_actors` 与 `access` 只读块。
+- **证据**：`jobs/r67-command-identity-audit/e2e/` 与 `verification.md`。3 人 seed 1 世界 `cd2a6558…`，alice operator / bob observer：
+  - tick 1 `2ad46ace…`；bob 的 `tick`/`save`/`command` 均 exit 1 `PERMISSION_DENIED`，world hash 仍 `2ad46ace…`；缺凭据与错 token 同样 exit 1。
+  - alice 的 `set_market_tax`（tax 900）accepted，tick 2 `d12d678c…`；同 id 重试 `commands_applied=0`、tick 3 `068c77bd…`，`commands.wcin` 仍 1 条 91 字节、actor 台账仍 2 条。
+  - alice 的 `order_being` 指向不存在 being → `UNKNOWN_BEING`；actor 台账 3 条（bob 拒绝、alice 接受、alice 领域拒绝），world hash 仍 `068c77bd…`。
+  - `replay --to 3` `first_divergence=null`、`ticks_compared=1`；`access/users.json` 不含明文 token；无凭据/observer 不能扩展用户目录。
+- **边界**：这不是 OAuth、网络认证、多租户或 SSO；它只保护本机世界目录，能改 `users.json` 的人本来就能改世界文件。没有 token 轮换/吊销/过期、每用户配额、审计导出 UI，也没有把用户身份写进 `CommandEnvelope` 或 `command.accepted` 事件；`commands.actors` 未分段、追加时读全文件去重，命令量很大时是 O(n)；`access add --token` 走命令行参数，未做 stdin/交互式隐藏输入。`S6-E12`/`S7-E12` 仍是 D2：权限分级是软件能力，不是真实世界校准。
+- **门禁**：全量 **207 段 / 4,148 passed / 9 ignored / 1 filtered**（exit 0）；`just test-population` **200.6 秒 exit 0**，六臂 alive/births/deaths/逐地点/粮食/运输与 R66 逐位相同，六条 hash 全部不变（`e5729176`/`ec4eaf57`/`014663d3`/`eb9f7123`/`a606e5c0`/`9abc1b6d`）；`clippy -D warnings`、`fmt --check`、`git diff --check`、`check-generated`/`check-boundaries`/`check-repo-map`/`check-assets` 全 0，144 格审计 **16 PASS / 0 FAIL**。见 `jobs/r67-command-identity-audit/verification.md`。
+
+### R68 审计失败回滚（r68-audit-rollback，2026-12-01）
+
+- **状态**：`passed`（软件可靠性补丁；不改 schema 38、快照格式、`CommandEnvelope`、三份输入旁证的字节布局、RNG、tick 顺序）。
+- **问题**：R67 的 `submit_player_command_authenticated` 在 `WorldSession::submit_command` 成功之后才写 `inputs/commands.actors`。审计写失败时调用方拿到 `INTERNAL`、不会拿到 `ACCEPTED`，但命令已经进入 `queued_commands` / `fresh_decisions` / `decided_commands` / `command_history`，下一次 `advance` 仍可能把它落地。
+- **做法**：
+  - `crates/world-sim/src/session.rs` 新增 `WorldSession::withdraw_command(&CommandId) -> bool`：只有 `fresh_decisions` 存在该 id 时才动作，移除队列、待写台账、幂等结果与输入历史，并按原结果回退 `commands_applied`/`commands_rejected`；不写世界状态、不改 `landed_commands`，必须在 `advance` 之前调用。
+  - `submit_player_command_authenticated` 在审计追加失败时，只有本次提交确实新增了一条 `fresh_decisions` 才调用 `withdraw_command`，再返回原来的 `INTERNAL`；同一 `command_id` 的重复提交返回缓存裁决、不新增记录，不能把先前已接受且仍在队列里的命令撤掉。修复故障后同 `command_id` 可重新裁决。
+- **证据**：`jobs/r68-audit-rollback/`。夹具把 `<world>/inputs/commands.actors` 做成目录，operator 的 `order_being` 先被接受、审计追加失败，断言 `INTERNAL`、`command_history` 为空、`commands_applied=0`、`commands_rejected=0`；删掉故障目录后同 id 重试 `accepted=true`、`commands_applied=1`、历史 1 条。第二条夹具先让同 id 接受并成功审计，再把审计文件换成目录重复提交，断言 `INTERNAL` 后原命令的 `commands_applied`、`fresh_decisions` 与 `command_history` 都仍是 1。
+- **边界**：只回滚当前会话内存；`commands.actors` 仍未分段、无上限、追加 O(n)；`access add --token` 仍走命令行参数。`S6-E12`/`S7-E12` 仍 D2。
+- **门禁**：全量 **207 段 / 4,150 passed / 9 ignored / 1 filtered**（exit 0）；`just test-population` **145.3 秒 exit 0**，六条 hash 与 R67 逐位相同；`clippy -D warnings`、`fmt --check`、`git diff --check`、`check-generated`/`check-boundaries`/`check-repo-map`/`check-assets` 全 0，144 格审计 **16 PASS / 0 FAIL**。见 `jobs/r68-audit-rollback/verification.md`。
+
+### R69 人口年龄结构与死因全账本（r69-demography-ledger，2026-12-01）
+
+- **状态**：`passed`（只读投影；不改 schema 38、快照格式、RNG、tick、任何系统调度或概率）。
+- **问题**：R66 的 16 个世界合计 96 死、CDR 11.070‰，但只有粗率和 `health.disease_deaths/maternal_deaths/infant_deaths` 三个聚合，无法回答“96 个死者分布在哪些年龄、由哪些通道贡献”。E7a/E7e 的 D3 核对缺少这一层。
+- **做法**：
+  - `crates/app-api/src/state_view/demography.rs` 新增 `DemographyView`：18 个 5 岁年龄带的 `alive/dead`、存活者平均/中位年龄、出生台账条数、`age_missing`、`unknown_death_cause` 与按原因码升序的 `deaths_by_cause`。
+  - 年龄读 `Society.lives` 的 `Life.age_days`；死者不再老化，所以死者的 `age_days` 是死亡时年龄。死因读 `being.death_cause` 的 1 字节事件并按 `subject` 关联；坏 payload、未知码、无原因事件都进 `unknown_death_cause`，不猜。
+  - `worldctl info` 增加 `demography` 字段；不加入 `StateLayerKind`、不改 `HealthView`、不生成新的 DTO 合同。
+- **证据**：`jobs/r69-demography-ledger/`。16 个 R66 世界合计 **8,292 条出生台账 / 8,196 存活 / 96 死亡 / 年龄缺失 0 / 死因未知 0**；死因 **Fate 94、Disease 2**；死亡年龄 **95/96 在 75+**（75–79 16、80–84 76、85+ 3），另 1 人在 60–64。这把 R66 的高 CDR 定位到“命理寿元在老年段集中收口”，而不是疾病或婴儿/孕产妇通道。逐世界与年龄带见 `summary.json` / `summary.md`。
+- **边界**：这是**终点状态的横截面**，`alive/dead` 不是期间人年，不能直接重算 CBR/CDR；它只解释死亡构成与年龄位置，不构成 D3 的校准或回放。`S6-E7a`/`S6-E7e` 仍 D2，是否升 D3 仍需用户裁定。
+- **门禁**：全量 **207 段 / 4,153 passed / 9 ignored / 1 filtered**（exit 0）；`just test-population` **163.7 秒 exit 0**，六条 hash 与 R68 逐位相同（`e5729176` / `ec4eaf57` / `014663d3` / `eb9f7123` / `a606e5c0` / `9abc1b6d`）；`clippy --workspace --all-targets -- -D warnings`、`fmt --check`、`git diff --check`、`check-generated`/`check-boundaries`/`check-repo-map`/`check-assets` 全 0，144 格审计 **16 PASS / 0 FAIL**。见 `jobs/r69-demography-ledger/verification.md`。
+
+### R70 人口期间账本与暴露人年（r70-demography-period，2026-12-01）
+
+- **状态**：`passed`（只读投影；不改 schema 38、快照格式、RNG、tick、任何系统调度或概率）。
+- **问题**：R66 的 CBR/CDR 分母是“初始人口 × 年数”，千人一年臂忽略了 86 个死者与 67 个新生儿的中间暴露；R69 又只有终点横截面，不能给出“每个年龄带暴露了多少人年、死亡发生在哪个带”。E7a 要核对年龄别死亡率，缺的是暴露分母。
+- **改动**：
+  - `DemographyView` 追加 `period`：`from_tick=0`、`to_tick`、`person_years_x100`、`births`、`deaths`、CBR/CDR、`birth_tick_inferred`、`death_tick_missing`，以及 18 个年龄带的 `exposure_years_x100` / `deaths` / `mortality_per_1000_x100`。
+  - 出生 tick 从 `being.born` payload `tick(8) ‖ newborn_id(16)` 读，死亡 tick 从 `being.died` 的 subject + tick 读；开局既有居民读 `BirthRecord.birth_day`（权威出生日；出生日早于纪元的保留负 tick，窗口起点才截到 0）。
+  - 每个 being 的 `[max(birth_tick,0), min(death_tick,end)]` 累计暴露，再按 0/5/…/85 岁边界切成 18 段；CBR/CDR 与年龄别死亡率都用整数 `events × 10_000_000 / person_years_x100`，不引入浮点。
+  - 不新增 `worldctl` 子命令、不新增 Studio 面板、不加入 `StateLayerKind`、不生成 DTO 合同。
+- **证据**：`jobs/r70-demography-period/`。16 个 R66 世界合计 **8,599.93 暴露人年 / 68 出生 / 96 死亡**；CBR **7.90‰**、CDR **11.16‰**，与 R66 的 7.841‰ / 11.070‰ 同量级，说明 R66 的粗略分母只差约 0.8%。分臂：28 人 × 3 年 × 8 为 654.16 人年 / 1 出生 / 10 死亡（CBR 1.52‰、CDR 15.28‰，小样本且年龄结构偏老）；1000 人 × 1 年 × 8 为 7,945.77 人年 / 67 出生 / 86 死亡（CBR 8.43‰、CDR 10.82‰）。合并年龄带死亡 **96/96 在 60+**：60–64 1、75–79 16、80–84 76、85+ 3；75–79 死亡率 **45.58‰**、80–84 **290.48‰**、85+ **500.00‰**，0–59 各带为 0。逐世界与年龄带见 `summary.json` / `summary.md`。
+- **边界**：仍是“世界一生到当前 tick”的单一窗口，不能按任意区间查询；死亡率是期间横截面，不是真实生命表，也没有分年龄生育率、婴儿/孕产妇死亡的分母或家庭户迁移。16 个世界里 `birth_tick_inferred=0`：出生 tick 全部来自 `being.born` 或 `BirthRecord.birth_day`，没有只能靠年龄回推的人；`death_tick_missing=0`。R66 的 68 出生 / 96 死亡与期间账本逐世界一致。`S6-E7a`/`S6-E7e` 仍 D2，不升 D3。
+- **门禁**：见 §R70 verification；全量 **207 段 / 4,158 passed** exit 0，六臂 **227.1 秒** exit 0 且六条 hash 与 R69 逐位相同，clippy/fmt/边界/生成物/144 格审计（16 PASS / 0 FAIL）均 0。
+
+### R71 E7a 十年多 seed 矩阵（r71-e7a-10y，2026-12-01）
+
+- **状态**：`passed`（只补证据；不改任何 Rust 源码、`WorldState`、schema 38、快照格式、RNG、tick、系统调度或 UI/DTO）。
+- **问题**：R66 是 28 人 × 3 年 × 8 seed 与 1000 人 × 1 年 × 8 seed，R70 只把 R66 的分母换成暴露人年；E7a 仍缺 8 seed × 10 年两档矩阵，无法回答“十年后 CBR/CDR 是否仍稳定、死亡是否仍以老年命理收口为主”。
+- **做法**：两臂各 8 个独立世界——`small-10y` 28 人 × 87,600 tick × seed 1–8，`thousand-10y` 1000 人 × 87,600 tick × seed 1–8；每个世界 `worldctl new --archetype realistic_earth --seed S --beings N`，按 8,760 tick 分 10 段推进并保存（中途因宿主/会话终止用 `resume.mjs` 从快照续跑），最后 `worldctl info` 读 `demography.period`。世界目录在 `.tmp/r71/`，不进入仓库。逐世界对账 `period.births == being_count - starting_beings`、`period.deaths == starting_beings + births - alive`，并要求 `birth_tick_inferred=0`、`death_tick_missing=0`；不等的世界不进入合并。合并率只用合计 `person_years_x100` 与合计事件重算，年龄带按暴露与死亡相加后重算，不做率平均。
+- **证据**：`jobs/r71-e7a-10y/`。16/16 世界 ok、逐世界对账通过；合计 **79,953.17 暴露人年 / 742 出生 / 941 死亡 / CBR 9.28‰ / CDR 11.76‰**。分臂：28 人档 2,149.06 人年 / 7 出生 / 20 死亡（CBR 3.25‰、CDR 9.30‰，小样本）；1000 人档 77,804.11 人年 / 735 出生 / 921 死亡（CBR 9.44‰、CDR 11.83‰）。18 个年龄带全因死亡：0–4 22、5–9 14、10–14 19、15–19 18、20–24 31、25–29 38、30–34 37、35–39 20、40–44 26、45–49 32、50–54 18、55–59 5、60–64 10、65–69 14、70–74 24、75–79 150、80–84 265、85+ 198；0–59 的死亡不是自然死亡，主要来自 War。
+- **死因与口径**：合计 **Fate 598 / War 334 / Disease 5 / Infant 4**。334 个战死只出现在千人档 seed 6（124，CDR 23.72‰）与 seed 7（210，CDR 34.09‰）；剔除战死后千人档 CDR **7.54‰**、合计 **7.59‰**，与瑞士参照 7.93‰ 同量级。全因 CDR 11.76‰ 不能直接与瑞士 7.93‰ 比；`demography.period` 目前不提供“死因 × 年龄带”交叉，所以 18 个年龄带仍是全因死亡率，0–59 各带不能当自然死亡率。
+- **回放**：每臂 seed 1 做 `worldctl replay --to 87600`；两臂都从 tick 78,840 的保存重放到 87,600（`ticks_compared=8,760`），`first_divergence=null`，终点 `state_hash` 等于矩阵行（small `c14e7032…`、thousand `228ed74c…`），耗时 356.75 / 756.47 秒。它证明最后 8,760 tick 与记录历史一致，**不是从创世重放 87,600 tick**；结果见 `jobs/r71-e7a-10y/replay.json`。
+- **边界**：窗口仍是 `0..87600` 的单一区间；没有分年龄生育率（ASFR）分母、真实生命表、家庭户迁移、任意区间查询或死因 × 年龄交叉。28 人档 10 年只有 7 个出生 / 20 个死亡，率仍受小样本支配；千人档 8 个 seed 的死亡方差从 60 到 281，不能只报合并率。`S6-E7a`/`E7e` 仍 D2，是否接受该矩阵为 D3 由用户裁定；R71 不自行升格。
+- **门禁**：见 `jobs/r71-e7a-10y/verification.md`；全量 **207 段 / 4,158 passed / 9 ignored / 1 filtered** exit 0，六臂 **158.1 秒 exit 0** 且六条 hash 与 R70 逐位相同，clippy/fmt/`git diff --check`/`check-generated`/`check-boundaries`/`check-repo-map`/`check-assets` 全 0，144 格审计 **16 PASS / 0 FAIL**（D1 63 / D2 36 / D3 1 / N/A 44）；R71 不增 Rust 测试，段数/条数等于 R70。
+
+### R72 E7a 死因 × 年龄交叉账本（r72-e7a-cause-age，2026-12-01）
+
+- **状态**：`passed`（只改只读投影与证据；不改 `WorldState`、schema 38、快照、RNG、tick、系统调度、概率或 UI/DTO）。
+- **问题**：R71 已给出“全因 CDR 11.76‰、剔除 War 后 7.59‰”，但 `demography.period` 只有“总死亡按年龄带”和“总死亡按原因”两张表，没有“死因 × 年龄带”交叉。0–59 各带的全因死亡含战死，无法判断自然死亡到底落在哪些年龄；也无法回答“7.59‰ 与瑞士 7.93‰ 同量级”是年龄别校准成立，还是年龄结构造成的合计巧合。
+- **做法**：`PeriodView` 追加 `natural_deaths`、`natural_cdr_per_1000_x100`、`unknown_death_causes`、`death_age_missing` 与 `deaths_by_cause: Vec<PeriodCauseRow>`；`PeriodAgeBandRow` 追加 `natural_deaths`、`natural_mortality_per_1000_x100`。`natural` 只排除 `War` 与 `Exploration`，`Hunger`/`Fate`/`OldAge`/`Natural`/`Disease`/`Maternal`/`Infant` 计入；`Unknown` 不猜，进未知原因。对账式 `deaths == 死因合计 + 未知原因 + 缺年龄` 与 `natural_deaths == 18 带自然死亡合计` 为硬条件。
+- **证据**：对 R71 的 16 个十年世界只跑一次 `worldctl info`，16/16 ok、逐世界两条对账 pass、`unknown_death_causes=0`、`death_age_missing=0`。合计仍是 **79,953.17 暴露人年 / 742 出生 / 941 死亡 / CBR 9.28‰ / 全因 CDR 11.76‰**；自然死亡 **607**、自然 CDR **7.59‰**，War 334 全部在千人档 seed 6/7。自然死亡的年龄分布：0–4 4、5–59 0（60–64 仅 1）、70–74 14、75–79 137、80–84 254、85+ 197；对应自然死亡率 0–4 0.95‰、70–74 4.66‰、75–79 44.50‰、80–84 111.27‰、85+ 263.09‰。
+- **现实对照**：用瑞士 2024 的 22 段年龄别率（UN WPP 2024，男女两列取合计；0 与 1–4、85–89…100+ 的合并权重显式写在 `jobs/r72-e7a-cause-age/reference-weights.json`）乘在本世界暴露人年上，期望自然死亡 **413.26** 人，实测 **607**，SMR **1.469**。逐带比值：0–4 1.32、5–69 除 60–64 外全为 0、70–74 0.33、75–79 1.85、80–84 2.36、85+ 1.84。**合计自然 CDR 只差 −0.34‰，但年龄别形状不成立**：模型在 5–69 岁几乎不产生自然死亡，75+ 又显著高于瑞士。E7a 因此**不升 D3**，仍 D2；`S6-E7` 的整格等级与 `subcells` 不变。
+- **边界**：本批只做读数与对照，不改 `AgingSystem` 的命理寿元，也不把瑞士年龄别率写进世界状态。`natural` 是“非战争、非探险”的分析口径，不是医学分类；瑞士 CDR 含外部原因但不含战争，两边仍有小口径差。回放仍只有 R71 的最近保存段（tick 78,840 → 87,600），不是从创世重放 87,600 tick；若 E7a 要走 D3，下一步必须先把“真实年龄别死亡路径”做成可回放的机制，而不是继续调合计率。
+- **门禁**：见 `jobs/r72-e7a-cause-age/verification.md`；全量 **207 段 / 4,161 passed / 9 ignored / 1 filtered**，六臂 **186.7 秒 exit 0** 且六条 hash 与 R71 逐位相同，clippy/fmt/check-* 全 0，144 格审计 16 PASS / 0 FAIL（分布不变）。
+
+### R73 默认自然死亡切回真实年龄别表（r73-real-age-mortality，2026-12-01）
+
+- **状态**：`passed`（行为变化；不改 `SchemaVersion` 38、`GeneratorVersion` 4、快照/归档/命令日志格式、`DeathCause` 编码与 `Life` 字段）。
+- **问题**：R72 证明默认自然死亡仍由 R18 的命理寿元主导——5–69 岁几乎不产生自然死亡，75+ 是瑞士 2024 年龄别率的 1.8–2.4 倍。用户要求默认世界“都按照现实世界为参考”，而 `AgingSystem::new()` 的命理默认与这一诉求相反。审计同时发现 UN WPP 2024 瑞士 22 段年龄别表一直保留在 `aging.rs`，只是 R18 让默认路径不用它；原 `daily_death_chance_per_million` 对 5–9 岁的日概率做整数除法会截断为 0。
+- **做法**：`AgingSystem::new()` 默认改用 22 段年龄别表；命理寿元保留为 `AgingSystem::with_fate_lifespan()` 的显式模式；固定率仍只给测试/诊断。1 岁及以上按年龄别年率折日抽 `Natural`，0 岁仍由 R29 的 `Infant` 通道负责，98 岁到期写 `OldAge`；命理模式才重写 `lifespan_days` 并只在寿元到点写 `Fate`。新增 `daily_death_chance_per_billion`（年率 × 1,000 ÷ 天数、四舍五入、夹十亿分），5–9 岁 **137/十亿/日**、10–14 **178**、20–24 **726**，不再被截断为 0；旧百万分函数保留并注明只用于粗粒度诊断。
+- **证据**：3 年 × 16 世界矩阵（`small-10y` 28 人 / `thousand-10y` 1000 人 × seed 1–8，`TARGET_TICKS=26,280`、`CHUNK_TICKS=8,760`、并发 4）16/16 ok，逐世界 `demography.period` 对账通过。合计 **24,530.66 暴露人年 / 234 出生 / 385 死亡 / CBR 9.53‰ / 全因 CDR 15.69‰**；死因 **自然 114 / War 271 / Disease 4 / Fate 0 / 未知 0 / 缺年龄 0**，自然 CDR **4.64‰**。自然死亡的 18 带分布：0–4 0、5–39 3、40–64 16、65–74 24、75–84 55、85+ 16；5–39 不再是 0，说明年龄别表已在年轻段生效。
+- **现实对照**：把瑞士 2024 的 18 段年龄别率乘在本世界暴露人年上，期望自然死亡 **131.99**、实测 **114**，SMR **0.864（95% 0.712–1.038）**。六个粗带中 5 个的 95% Poisson 区间含 1（0–4、5–39、40–64、65–74、75–84）；**85+ 是 16 vs 26.32，比值 0.608（0.347–0.987），不含 1**。按契约六个硬门禁必须全部含 1，所以 **E7a 仍 D2，不升 D3**，144 格分布不变（**D1 63 / D2 36 / D3 1 / N/A 44**）。85+ 偏低的主因是组内年龄构成：本世界 85+ 只有 183.64 暴露人年、绝大多数是 85–89 岁，而瑞士 85+ 合并率包含 90–99 与 100+ 的高率；98 岁硬上限又切掉了 100+。这是合并带口径与组内构成问题，不是年龄别表没接上；既有门禁不能事后改口径。
+- **回放**：两臂 seed 1 各做 `worldctl replay --to 26280`，都从 tick 17,520 的保存重放最后 8,760 tick，`ticks_compared=8,760`、`first_divergence=null`；`small-10y` 终点 `4ebb00fc…`，`thousand-10y` 终点 `c6999b2f…`。这不是从创世重放 26,280 tick。
+- **边界**：矩阵是 3 年、不是 10 年；臂名沿用 R71 目录命名（`small-10y` / `thousand-10y`），实际 tick 以 `matrix.json` 的 `target_ticks` 为准，不能与 R71 的十年读数逐位比较。旧快照若已存 R18 命理 `lifespan_days`，新代码不会重写它，仍按已存寿数读；新世界从 98 岁硬上限开始，没有 schema 迁移。“现实地球 / 奇幻世界”的按原型分流本批没做，命理模式只能由 Rust 构造器显式选择。
+- **门禁**：见 `jobs/r73-real-age-mortality/verification.md`；全量 **207 段 / 4,163 passed / 9 ignored / 1 filtered** exit 0；六臂按新默认重钉后 `just test-population` **171.4 秒 exit 0**（`trade_off` 752/0/248，其余 1000/0/0；hash `2f635b64` / `451ccda4` / `7971228f` / `2ffa4fb1` / `1ab40180` / `263cd83d`）；clippy/fmt/check-* 与 144 格审计见验证文档。
+
+### R74 E7a 22 段细年龄带与 85+ 拆分（r74-fine-age-bands，2026-12-01）
+
+- **状态**：`passed`（只读投影；不改 `SchemaVersion` 38、`GeneratorVersion` 4、快照/归档/命令日志、`WorldState`、`DeathCause`、`Life` 与 `AgingSystem`）。
+- **问题**：R73 的 18 带把 `85+` 合成一格，得到 16 vs 26.32（0.608，0.347–0.987），按“六粗带全含 1”判 E7a D2。但该期望用含 90+ 的 85+ 加权率 143.306‰ 乘 183.64 人年，隐含假设 90+ 也有暴露；实际 16 个世界在 90–94、95–99、100+ 的暴露都是 0，8.47 个期望被摊给了不存在的 90+ 人口。用户裁决“接受，改吧，细节一些是吧”，要求改细带后重判。
+- **做法**：`AGE_BAND_LABELS` 从 18 段改为 22 段：`0`、`1-4`、`5-9`、…、`80-84`、`85-89`、`90-94`、`95-99`、`100+`。`0` 是 `[0,1)`、`1-4` 是 `[1,5)`、其余 5 岁、`100+` 无上界；横截面、期间暴露、死因×年龄交叉三个数组同步从 18 维变 22 维，字段名不变。暴露按新上下界切带，0 岁只计 1 年，不再把 0 岁并进 5 年带稀释婴儿段。
+- **证据**：R73 的 16 个 3 年世界只读重采，16/16 ok，`state_hash` 与 R73 `matrix.json` 逐位相同；合计 **24,530.66 暴露人年 / 234 出生 / 385 死亡 / 自然 114 / War 271 / Disease 4 / Fate 0 / 未知 0 / 缺年龄 0**。自然 CDR 4.64‰。22 段合计期望 **123.48**、SMR **0.923（95% 0.762–1.109）**。五个可判定细带（暴露 ≥100 人年且期望 ≥5）全部含 1：65–69 9 vs 7.98（1.128，0.515–2.141）、70–74 15 vs 13.58（1.105，0.618–1.822）、75–79 19 vs 24.66（0.770，0.464–1.203）、80–84 36 vs 43.31（0.831，0.582–1.151）、85–89 16 vs 17.85（0.896，0.512–1.456）。**E7a 按 R74 §4 预注册门禁升 D3**。
+- **85+ 旧口径**：同一批数据用 R73 的 18 带加权率仍是 16 vs 26.32（0.608，0.347–0.987）；差别完全来自 90+ 零暴露，不是“换算法把失败改成通过”。R74 把 85+ 拆开后，实际有暴露的 85–89 用 97.225‰ 得 17.85，区间含 1。
+- **缺口**：90–94、95–99、100+ 在本矩阵的暴露为 **0**，三段的 0 死亡不是“率匹配”，是**未观测**；98 岁硬上限仍在。E7a 的 D3 只覆盖有暴露的 0–89 岁，不声称 90+ 已校准；要补 90+ 需更长窗口或更大开局人口，属于后续批次。
+- **回放**：两臂 seed 1 各做 `worldctl replay --to 26280`，都从 tick 17,520 重放最后 8,760 tick，`ticks_compared=8,760`、`first_divergence=null`；`small-10y` 终点 `4ebb00fc…`、`thousand-10y` 终点 `c6999b2f…`。不是从创世重放 26,280 tick。
+- **门禁**：见 `jobs/r74-fine-age-bands/verification.md`；单测覆盖 22 标签、0/1/4/5/84/85/90/95/99/100 边界与 0–1/1–5/5–6 暴露拆分；全量测试、clippy/fmt、六臂与 144 格审计见验证文档。
+
+### R75 E7e 健康账本、观察率与年龄别 CFR（r75-e7e-health-ledger，2026-12-01）
+
+- **状态**：`passed`（只读投影；不改 `SchemaVersion` 38、`GeneratorVersion` 4、快照/归档/命令日志、`WorldState`/`Health` 字段、`DeathCause`、`seir_system.rs` 的引入/传播/潜伏/传染/免疫/治疗/上限、`AgingSystem` 22 段死亡表）。
+- **问题**：R65 已把默认疾病 CFR 换成 CDC 2016–17 五档年龄表，并把瑞士 MMR/NMR 量级写进常量与单测；但 `HealthView` 只有当前免疫/活跃病例与三类死亡计数，没有累计感染/康复/出生，也没有观察 CFR/MMR/NMR 和年龄别分母。E7e 因此一直停在 D2。
+- **做法**：`HealthView` 追加 `infections`、`recoveries`、`seir_deaths`、`births`、`case_fatality_bp`、`maternal_mortality_per_100_000_x100`、`infant_mortality_per_1000_x100`、`pending_disease_deaths`、`age_bands`、`age_missing_infections`、`age_missing_deaths` 与 `open_cases`；新增 `HealthAgeBand` 五档。账本只扫一次 `folded_events()`，年龄优先读 `BirthRecord.birth_day`，缺台账回退 `Life.age_days`，两者都没有才记缺失；观察率全用 `u64` 整数乘除，无浮点。`open_cases` 是仍开着的 E+I 总数，包含已因非 SEIR 原因死亡、但 SEIR 尚未收口的人，账本闭合式用 `open_cases` 而不是 `active_cases`。
+- **证据**：两臂 16 个**当前默认**十年世界（28/1000 人 × seed 1–8、87,600 tick）合计 **80,904.98 暴露人年 / 6,526 感染 / 6,384 康复 / 8 SEIR 病死 / 710 出生 / 8 已收口疾病死 / 2 婴儿死 / 0 孕产妇死**；结束时 `active_cases=125`、`open_cases=134`、`pending_disease_deaths=0`、`age_missing_*=0`，逐世界账本闭合。观察发病率 **80.660/1,000/年**（CDC 90.4303，−10.8%，过 ±15%），总 CFR **12 bp**（95% 5.278–24.156，含 CDC 13.083），NMR **2.810/1,000**（95% 0.316–10.170，含 UN IGME 2.4）；CDC 五档中只有 65+ 同时满足 `infections>=100` 与期望死亡 `>=5`：8/1,021 = **78 bp**（95% 33.738–154.399，含 CDC 90）。MMR 因孕产妇死亡为 0 记未观测；0–64 四档期望死亡 <5，只报告不判定。
+- **判定**：按 R75 采数前固定的 §4 门禁，**E7e 升 D3**。D3 只覆盖合计发病率、总 CFR、NMR 与可判定的 65+ 档；0–64 四档、MMR、真实接触网络、无症状比例、治疗折减与外部引入率仍是 gap。整格 `S6-E7` 仍 D2（E7b–E7d 是作者规则），144 格整格分布仍 **D1 63 / D2 36 / D3 1 / N/A 44**，只有 `subcells` 的 E7a/E7e 为 D3。
+- **回放**：两臂 seed 1 各做 `worldctl replay --to 87600`，都从 tick 78,840 的保存重放最后 8,760 tick，`first_divergence=null`；small 终点 `7259f21f…`、thousand 终点 `602ffffd…`，回放后账本字段与回放前逐位相同。不是从创世重放 87,600 tick。
+- **边界**：`thousand-10y seed=8` 一次爆发占合计感染 37.8%、全部 125 个 active 病例；合计门禁过，但不能据此声称每个 seed 的发病率都稳定在 CDC 附近。实现阶段用 R71 旧默认十年世界做过临时字段核对（6,764 感染 / 5 SEIR 病死），只用于确认 `open_cases` 与分母语义，不作为最终 D3 证据。`matrix.json.ok=9` 是旧脚本用 `active_cases` 判定的残留，聚合脚本按 `health`/`period` 收满 16 行并逐行复核账本。
+- **门禁**：见 `jobs/r75-e7e-health-ledger/verification.md`；`state_view::health` 8 passed / 0 failed / 366 filtered，clippy/fmt/check-generated 全 0，144 格审计 16 PASS / 0 FAIL，全量测试、六臂与 world-golden 见验证文档。
+
+### R76 地形派生与运输阻力：S6-E1 / S7-E1 深化（r76-terrain，2026-12-01）
+
+- **状态**：`passed`（D2 深化，不升 D3；不改 `SchemaVersion` 38、`GeneratorVersion` 4、`WorldState` 布局、快照/归档/命令日志格式）。
+- **问题**：`Region{x,y}` 只是 5×5 抽象气候格，`Location` 没有高程/坡度，`logistics_system::route_hops` 与 `trade_system::hops_between` 对「翻 1,500 米」和「走平地」收同样跳数；`WorldState` 没有区域地形（`heightmap` 缺，`elevation_m` 只有一个行星最高点标量），R48 的 USLE `LS` 只能固定 0.3。
+- **做法**：对 `geo.rs` 的 15 个气候参照城市各取中心 ±0.25° 的 5×5 网格（步长 0.125°），用 OpenTopoData v1 `srtm90m` 采样；雅库茨克、诺里尔斯克、伊卢利萨特 3 城 SRTM 无覆盖，改用 `aster30m`。每城 25 点、共 375 点、0 空值；p10/p50/p90 作低地/内陆/高地，`relief=p90−p10`，坡度是三分位组内 3×3 中心差分中位数。`terrain.rs` 写死 `TERRAIN_BY_CLIMATE`，`Region.y` 0/1/2+ 选低地/内陆/高地，未知气候码返回 `None` 由调用方降级 0。`extra_hops = min(2, |Δelevation|/250)`，logistics 加在曼哈顿后、`clamp(1,3)` 前，trade 加在曼哈顿后、按 `trade_max_extra_hops` 封顶前。`worldctl info.terrain` 输出每区 `climate_code/x/y/band/elevation_m/slope_bp/relief_m/reference_city/dataset`。
+- **证据**：`verify-reference.mjs` 从 375 点复算 15 条剖面，`PASS profiles=15 samples=375 empty=0 lowland<=inland<=highland=15/15`。默认 7 区：丹佛 `continental_dry` 内陆 1,683 m、巴塞罗那 0 m、孟买 0 m、马瑙斯 8 m、达累斯萨拉姆 27 m、诺里尔斯克 18 m、伊卢利萨特 236 m。`continental_dry 6→tropical_savanna 4` 曼哈顿 1、extra 2，贸易跳数 2→4、logistics 2→3；另 3 条短路线也因丹佛高程多跳。新增 logistics 单测 `a_highland_destination_adds_a_hop_to_a_one_step_crossing`（同气候同曼哈顿 1，低地 route_hops=2、高地 312 m=3），新增 trade 高地测试证明同曼哈顿距离高地更贵。
+- **真实世界**：8 个 28 人 + 8 个 1000 人世界各 8,760 tick，16/16 成功；合计 8,224 起始 beings / 8,253 alive / 8,284 being / 60 出生 / 31 死亡 / 64,903 events / 323,811,645 mutations；small 8 世界 224 alive / 1 死，thousand 8 世界 8,029 alive / 30 死。逐世界 `tick=8760`、`alive=being_count-deaths`、64 位 hash 全部校验。
+- **回放**：两档 seed 1 从 tick 4,380 的保存 `replay --to 8,760`，`ticks_compared=4,380`、`first_divergence=null`；small `0e07be51…`、thousand `d5b841a5…`，终点 `dac8829d…` / `da43f6be…`。不是从创世重放 8,760 tick。
+- **六臂**：地形改变贸易路线后，`trade_off`（无贸易）hash/计数逐位不变 `2f635b64…`、752 alive/248 deaths；其余五臂 1000 alive/0 deaths，但 hash 全换（`trade_on b74396c3…`、`movement_on 5225fe38…`、`world_live 0ddfcae1…`、`forage_only 9259f632…`、`nature_live dd9555d7…`）。`trade_on` 运量 37,351/33,476/3,875/802 → 37,805/33,347/4,458/810；粮食从雨林回摆草原（trade_on 雨林 site1 19,132→13,130、草原 site1 817→3,194；world_live 23,892→17,532、848→3,230；nature_live 39,586→35,415、3,487→6,842）。alive/births/deaths 与逐地点死亡未变，只重钉 hash、粮食、运输；band 宽度一条未改。
+- **判定**：`S6-E1`/`S7-E1` 保持 **D2**。有 15 个真实参照城市的局部 DEM 统计、有区域高程/坡度与运输阻力，但没有世界真实经纬度、没有 heightmap/DEM 栅格、没有道路网络或真实路程时间；15 条剖面是参照城市中心 ±0.25° 的局部样本，不是气候带全域统计，也不是这个世界的地形测绘。144 格整格分布仍 **D1 63 / D2 36 / D3 1 / N/A 44**。
+- **门禁**：见 `jobs/r76-terrain/verification.md` §7；全量 207 段 / 4,175 passed / 9 ignored / 1 filtered、六臂 295.1 秒 exit 0、world-golden 234 向量、144 格审计 16 PASS、clippy 0、fmt 0、`check-*` 与 kernel-vectors 均 0。
+
+### R77 坡度接入 USLE：S6-E4 / S7-E4 深化（r77-slope-usle，2026-12-01）
+
+- **状态**：`passed`（D2 深化，不升 D3；不改 `SchemaVersion` 38、`GeneratorVersion` 4、`WorldState` 布局、快照/归档/命令日志格式）。
+- **问题**：R48 的 USLE 把 `LS` 固定 0.3，R76 已能给出每个区域的 `slope_bp`，但坡度只用于运输额外跳数；山区与平原的侵蚀、耕地地力仍一样，这是 R48、R76 与 `docs/15` 三处都写明的缺口。
+- **做法**：`crates/world-hydro/src/soil.rs` 新增 `slope_length_factor_bp(slope_bp)`，按 `LS = (100/22.13)^0.5 · (65.41 sin²θ + 4.56 sinθ + 0.065)`、`sinθ = s/sqrt(1+s²)`、`s = slope_bp/10_000` 计算，坡长 `L=100 m`、指数 `m=0.5`、`LS` 夹到 `0…30_000`（0…3.0）。整数实现用 `i64::isqrt` 与 `i128` 中间量，不调 libm；根号内先乘 `1e6`、`sinθ` 用 `1e9` 定点，避免低坡度两次截断（第一版在 `ice_cap` 313 bp 得 5,759，浮点为 5,775，返工后 5,775）。`annual_loss_t_per_ha_x100_with_slope`、`fertility_after_erosion_bp_with_slope`、`farming_soil_bp_with_slope` 是带坡度路径，旧 `annual_loss_t_per_ha_x100` / `fertility_after_erosion_bp` / `farming_soil_bp` 保留固定 `LS=0.3` 作为兼容/诊断。`farming_system` 的田块收成改读 `farming_soil_bp_with_slope(climate, region_slope_bp(state, location))`，`worldctl info.soil` 每区域追加 `slope_bp` / `ls_bp` / `erosion_t_per_ha_x100` / `farming_soil_bp`。坡长、指数、上限写进契约与 CALIBRATION，明确是模型假设。
+- **投影**：默认 seed 1 的 `info.soil` 七行 `slope_bp` 2–313、`ls_bp` 1,401–5,775、耕地地力 0–8,745 bp。与 R48 固定 `LS=0.3` 相比，除 `ice_cap`（313 bp、`LS` 0.5775、侵蚀 14→28，但地力仍 0）外，默认区域坡度都低于 4%、`LS` 都低于 0.3，侵蚀下降、地力上升：continental 342→246 / 4,966→4,975、mediterranean 2,817→1,418 / 8,493→8,745、monsoon 14,392→6,721 / 6,409→7,790、rainforest 14,357→7,418 / 5,346→6,387、savanna 2,380→1,294 / 5,714→5,845、tundra 67→45 / 2,996→2,997。`verify-slope-ls.mjs` 用独立浮点复算 7 行，`RESULT PASS rows=7 reference_profiles=15 max_ls_bp=30000`，`ls_bp` 差 0–1 bp、地力逐行相等。
+- **真实世界**：16 个一年世界（28/1000 人 × seed 1–8）16/16 成功；合计 8,224 起始 / 8,253 alive / 8,284 being / 60 出生 / 31 死亡 / 64,903 events / 323,811,694 mutations / 187,534 归档条 / 17,387,252 字节；small 8 世界 224 alive / 1 死，thousand 8 世界 8,029 alive / 30 死。与 R76 对照，**alive / births / deaths / events 四项计数逐位相同，16/16 条 `state_hash` 全换**，`mutations` 多 49；`continental_dry` 在 4/8 个 small 与 4/8 个 thousand 世界不存在，所以对应土壤字段为 `null`（不是读取失败）；雨林区在同气候不同 `Region.y` 下出现 `ls_bp` 1,550 / 1,643、地力 6,387 / 6,321 两档，证明坡度不是只在一个 seed 上生效。最终 build 另重跑 small1 / thousand1，终点 `a5bd6bd8…` / `60b2767c…` 与矩阵一致；其余受影响区域只有 tundra 168 bp（侵蚀 76、地力 2,995 不变）与 ice_cap 313 bp（地力 0），不改变状态字节。
+- **回放**：两档 seed 1 从 tick 4,380 的保存 `replay --to 8,760`，`ticks_compared=4,380`、`first_divergence=null`，均 exit 0；small 目标 `a5bd6bd8…`、thousand `60b2767c…`，回放后 scratch 终点 `02a4023c…` / `b9fe03d0…`。不是从创世重放 8,760 tick。
+- **六臂**：改前 `just test-population` exit 101，7 个测试通过，唯一失败是 `the_market_only_arms_still_produce_their_recorded_hashes`，band 测试已过；重钉只换六条 hash 与粮食锚点，`tolerance`/band 一个数未改。重钉后 **163.7 秒 exit 0，8 passed**：`trade_off` 752/0/248 `b1e4a1b5…`、`trade_on` 1,000/0/0 `ffcc164d…`、`movement_on` 1,000/0/0 `f01e734f…`、`world_live` 1,000/0/0 `2ab7025c…`、`forage_only` 1,000/0/0 `a61ffddf…`、`nature_live` 1,000/0/0 `d11a9d9a…`。alive/births/deaths、逐地点死亡、transport 四项与 R76 逐位不变；粮食小幅上移（`trade_off` 雨林 site1 35,172→35,287 g、季风 site1 12,919→13,074 g，`trade_on` 雨林 site1 13,130→13,245 g）。
+- **判定**：`S6-E4`/`S7-E4` 保持 **D2**。有 15 个气候码的土壤参照、R76 的 15 条现实参照坡度剖面、可复算的 USLE 与 16 个真实世界；但没有真实流域坡度分布、没有土壤质地/`K` 实测、没有多年侵蚀量/产量对照；坡长 100 m、`m=0.5`、`LS` 上限 3.0 都是模型假设，R76 的坡度是 15 个参照城市中心 ±0.25° 的局部 SRTM/ASTER 统计，不是这个世界的地形测绘。144 格整格分布仍 **D1 63 / D2 36 / D3 1 / N/A 44**。
+- **门禁**：见 `jobs/r77-slope-usle/verification.md` §7；全量 **207 段 / 4,180 passed / 9 ignored / 1 filtered，exit 0**（复跑 `test-all-rerun.txt`；首跑 1 条 `process_tree` 启动顺序竞态由隔离与全量复跑排除），world-golden 234 向量 / 33 世界、clippy、`cargo fmt --all --check`、`check-*`、kernel-vectors 均 0，144 格审计 **16 PASS / 0 FAIL**。
+
+### R78 表土存量与多年侵蚀—产量响应：S6-E4 / S7-E4 深化（r78-topsoil，2026-12-01）
+
+- **状态**：`passed`（D2 深化，不升 D3；`WorldState` 末尾追加第 17 个字段 `soil`，`SchemaVersion` 38→39，旧 38 快照拒绝）。
+- **问题**：R48 的 USLE 与 R77 的坡度路径只把侵蚀折进**当年**地力，侵蚀量不累积；一块地今年少收多少、明年仍按同一地力重算，没有“表土被冲走之后越来越薄”的世界状态。这是 R48、R77 与 `docs/15` 都写明的缺口。
+- **做法**：`crates/world-sim/src/topsoil.rs` 新增 `SoilBook`/`SoilCell`，只登记被侵蚀过的区域，`topsoil_mm_x100` 以 0.01 mm 存厚度；缺省读 `INITIAL_TOPSOIL_MM_X100=30_000`（300.00 mm），回到初始值时删键。`world-hydro/src/soil.rs` 新增 `annual_topsoil_loss_mm_x100`（`loss_mm_x100 = A / 13`，容重 `BULK_DENSITY_X10=13` 即 1.3 t/m³，1 mm 表土 = 13 t/ha）、`cumulative_topsoil_loss_t_per_ha_x100`（由厚度反算 `(30_000−depth)×13`，不另存累计账）、`topsoil_depth_factor_bp`（≥200 mm 为 10,000；≤50 mm 为 0；中间 `(depth−5_000)×10_000/15_000`）与 `farming_soil_bp_with_slope_and_depth`（R77 地力 × 厚度因子 / 10_000）。`SoilSystem`（id **56**，`Stage::CommitFacts`，`Cadence::every(24)`）在本年最后一个日界运行（`day_index % days_per_year == days_per_year−1`），只处理至少一块 `ParcelKind::ARABLE` 的区域，年边界写一次 `SetSoilDepth`；不写事件、不抽随机数。`farming_system::farming_soil_bp_at` 把区域坡度与表土厚度一起送进收成，`worldctl info.soil` 每区域追加 `topsoil_mm_x100`/`topsoil_loss_t_per_ha_x100`/`topsoil_depth_factor_bp`。
+- **为什么是年尾**：`advance_once` 在 tick `T` 跑完系统后才把状态推进到 `T+1`，若写成“下一年第一天”，8,760 tick 的存档要等到 tick 8,760 之后才结算第一年，终点反而不带损失。改在“本年最后一个日界”（首年 tick 8,736 / day 364）后，`--ticks 8760` 的存档已带第一年损失；这是 1 天分辨率内的模型选择，契约 §5 已写明。
+- **投影**：28 人 seed 1 首年四个有耕地区域：`mediterranean 5` 29,891 / 累计 1,417 / 因子 10,000 / 地力 8,745；`tropical_monsoon 3` 29,483 / 6,721 / 10,000 / 7,790；`tropical_rainforest 1` 29,430 / 7,410 / 10,000 / 6,387；`tropical_savanna 4` 29,901 / 1,287 / 10,000 / 5,845。其余三区无耕地，仍是 30,000。首年四个区域都在 200 mm 以上，折产因子全 10,000，所以收成与 R77 逐位相同，变化只在表土状态、`state_hash` 与 4 条年末 `SetSoilDepth`。
+- **真实世界**：28 人 seed 1 一年 8,760 tick `state_hash=8d7efe63…`、28 alive / 28 being、events 4,106、treasury 1,885、归档 6,211 条 / 572,582 B、payload 488,183、mutations 1,966,859（比 R77 多 369 = 365 条 `SetLastRun` + 4 条 `SetSoilDepth`）。同一世界从 5 年按 `43,800×4 + 35,040 + 8,760` 六段推进到 30 年（tick 262,800）：5 年 `aebf7dfa…`、10 年 `7e45a4b1…`、20 年 `1b17921c…`、25 年 `baefae8a…`、30 年 `a402574a…`；30 年终点 25 alive / 31 being、3 出生 / 6 死（全部自然）、treasury 465、events 4,113、归档 191,918 条 / 17,839,193 B、暴露 787.98 人年、CBR 3.80‰ / CDR 7.61‰。雨林 30 年厚度 **12,900**（129.00 mm）、累计损失 222,300（2,223.00 t/ha）、因子 **5,266**、地力 **3,363 bp**，与 `30,000−30×570=12,900`、`(12,900−5,000)×10,000/15,000=5,266`、`6,387×5,266/10,000=3,363` 逐位一致；季风 14,490 / 6,326 / 4,927，地中海 26,730 / 10,000 / 8,745，萨瓦纳 27,030 / 10,000 / 5,845。高耕作区地力降到初始的 52.7%（雨林）与 63.2%（季风），世界仍能推进、保存、回放；但 30 年只有 3 出生 / 6 死，**不能把人口差异单独归因于表土**，只能声明“产量响应已进入世界”。1000 人 schema 39 世界只跑 1,000 tick（`404e0131…`、1,001 alive / 1,001 being、0 死、events 3,931、treasury 2,976、归档 686 条 / 70,760 B），7 区表土仍 30,000、因子全 10,000，不能据此声明千人多年响应。
+- **回放**：30 年世界 `replay --to 262800` exit 0，`ticks_compared=8,760`、`first_divergence=null`、终态 `state_hash=a402574a…` 与保存逐位相同。`baseline_tick=254,040`（gen 7）、`oldest_baseline_tick=219,000`（gen 6），只保留最近 3 代快照，**不是从创世重放 262,800 tick**；`final_hash=2e0a6f01…` 是重建归档边界后的 scratch 终值，不是分叉。
+- **六臂**：改前 `just test-population` exit 101，7 passed / 1 failed，唯一失败是 hash；重钉只换六条 `state_hash`，alive/births/deaths、逐地点死亡、`grain_by_location` 与 transport 四项与 R77 逐位相同，`tolerance`/band 一个数未改。重钉后 **183.8 秒 exit 0，8 passed**：`trade_off` 752/0/248 `3a7f1112…`、`trade_on` 1,000/0/0 `7c8e960c…`、`movement_on` 1,000/0/0 `6b0d32f5…`、`world_live` 1,000/0/0 `a0110639…`、`forage_only` 1,000/0/0 `62942935…`、`nature_live` 1,000/0/0 `23efd61f…`。六臂 1,000 tick 只有 41 个世界日，没有跨年边界，所以没有表土损失与折产；哈希位移来自 schema 39 与 `SoilSystem` 的 `SetLastRun`。第一次复跑还暴露 `tests/population/tests/coverage.rs` 的核心系统表仍是 29 个 id，已把 56 登记进去（30 个）后重跑。
+- **判定**：`S6-E4`/`S7-E4` 保持 **D2**。已有可复算的 USLE、坡度、每区表土厚度、真实一年与 30 年世界、回放；但没有真实土壤剖面、土壤质地/`K` 实测、多年侵蚀量/产量实测对照，300 mm 初始厚度、1.3 t/m³、200 mm 起折产、50 mm 归零都是模型假设，`P=1`、坡长 100 m、`m=0.5`、`LS` 上限 3.0 也未变。144 格整格分布仍 **D1 63 / D2 36 / D3 1 / N/A 44**。
+- **门禁**：见 `jobs/r78-topsoil/verification.md` §7；`world-hydro` 24 passed、`world-sim` 1,031 passed、`applier_validation` 12 passed、clippy 0、`cargo fmt --all --check` 0，六臂 183.8 秒 exit 0，144 格审计 **16 PASS / 0 FAIL**；全量 `cargo test` **207 段 / 4,192 passed / 9 ignored / 1 filtered，exit 0**，`world-golden` 234 向量 / 33 世界、`kernel-vectors` 50 向量、`check-generated`/`check-repo-map`/`check-boundaries`/`check-assets` 均 0（`repo-map` 已由 52 个系统重生成到 53）。全量首跑 4,191 passed / 1 failed 是 `process-guard` 的 stdout 到达顺序竞态，已改为允许孙进程自述行先到再等 `SPAWNED`，复跑全绿。
+
+### R79 水土保持 v1：改良度进 USLE 的 P 因子（r79-conservation，2026-12-02）
+
+- **状态**：`passed`（D2 深化，不升 D3；不新增世界状态，`SchemaVersion` 仍 39、`GeneratorVersion` 4、快照/归档格式不变；复用 `Parcel.improved_bp`）。
+- **问题**：R48/R77/R78 的 USLE 一直把 `P` 固定为 1，`Parcel.improved_bp`（“改良度，影响产量”）从 JOB-0102 起没有任何生产者或消费者；`docs/15` 的 `S6-E4`/`S7-E4` gap 明写“没有水土保持措施（P=1）”。但 `agriculture_system` 的容量不能按表土折减——那会与 `farming_system` 的田块产量双重打折，是设计上故意不做的。
+- **做法**：`world-domain/src/command.rs` 新增 `COMMAND_KIND_IMPROVE_PARCEL="improve_parcel"`（19 字节 `[schema 1][parcel 16][improved_bp 2]`，大端），`COMMAND_KINDS` 5→6，`MAX_IMPROVED_BP=10_000`；越界/错长度 `MALFORMED_COMMAND`，未知地块 `UNKNOWN_PARCEL`。接受时写 `Mutation::ImproveParcel` + `command.accepted` + 5 字节 `parcel.improved`（`[schema][old u16][new u16]`，大端）。`world-hydro/src/soil.rs` 新增 `support_practice_factor_bp`（`P=10_000−improved/2`，0→1、5,000→0.75、10,000→0.50，夹到 0.5…1）、`annual_loss_t_per_ha_x100_with_slope_and_practice`、`fertility_after_erosion_bp_with_slope_and_practice`、`farming_soil_bp_with_slope_depth_and_practice`，旧函数保留 `practice=10_000` 兼容。`SoilSystem`（id 56）先按**耕地面积加权**求区域改良度再进 `P`；`farming_system::farming_soil_bp_at` 改收地块 id，读该地块自己的改良度；`worldctl info.soil` 追加 `arable_improved_bp`/`support_practice_bp`，命令入口加 `--parcel`/`--improved-bp`。`app-api` 的 `PlayerCommandRequest` 变大后把 `Command::PlayerInput.request` 装箱，修掉 `large_enum_variant`。
+- **独立数学**：`verify-conservation.mjs` 不链接 Rust，P 映射/面积加权/USLE/表土/地力 **21/21 PASS**；雨林 `R(2,400)=13,294`、`A(P=1)=7,418`、`A(P=0.75)=5,563`、`A(P=0.50)=3,709`，`A/13` 得 570/285 个 0.01 mm。
+- **真实世界**：默认 28 人 seed 1 一年 `8d7efe63…`（与 R78 逐位相同；28 alive / 28 being、events 4,106、treasury 1,885、归档 6,211 条 / 572,582 B、mutations 1,966,859，`info.soil` 七区 `arable_improved_bp=0` / `P=10,000`）。同 seed 改良世界在 tick 1 后对雨林两块耕地各发一次 `improve_parcel 10,000`：只改一块时区域加权 5,000 / `P=7,500` / 侵蚀 5,563 / 地力 6,666；两块都改后 10,000 / `P=5,000` / 侵蚀 3,709 / 地力 6,944。跑到 8,760：`state_hash=6068f47c…`、28 alive / 28 being、events 4,106、treasury 1,885、归档 6,215 条 / 573,022 B；雨林累计损失 3,705（默认 7,410）、表土 29,715（默认 29,430）、地力 6,944（默认 6,387），年损失正好减半。
+- **回放**：`replay --to 8760` 从 tick 3（`0ab67b1a…`）重放 8,757 tick，`first_divergence=null`、终态 `6068f47c…` 与保存逐位相同；`final_hash=b61ae70f…` 是重建归档边界后的 scratch 终值，不是分叉；stderr 重建 6,215 条 durable events。
+- **六臂**：`just test-population` **187.0 秒 exit 0 / 8 passed**，六条 hash 与 R78 **逐位相同**（`trade_off 3a7f1112…` 752/0/248，其余五臂 1,000/0/0）。1,000 tick 只有 41 个世界日、未跨年，且默认 `P=1`，hash 不动是预期，**不重钉 baseline**。
+- **判定**：`S6-E4`/`S7-E4` 保持 **D2**。已有可复算的 `P` 因子、面积加权、真实一年、回放与六臂；但 `10,000→0.50` 是模型假设（接近 RUSLE 梯田/等高耕作量级），没有田间水土保持实测，也没有 `P<0.5` 档；不做梯田/等高耕作实体、造价/维护/报废、轮作/休耕/有机质、每地块独立表土厚度、真实土壤剖面与田间实测。144 格整格分布仍 **D1 63 / D2 36 / D3 1 / N/A 44**。
+- **门禁**：见 `jobs/r79-conservation/verification.md` §7；全量 **207 段 / 4,202 passed / 9 ignored / 1 filtered，exit 0**，`cargo fmt --all --check` 0，clippy 0（`large_enum_variant` 已修），`world-golden` 234 向量 / 33 世界、`kernel-vectors` 4,086 B / 50 向量、`check-generated`/`check-repo-map`/`check-boundaries`/`check-assets` 均 0，144 格审计 **16 PASS / 0 FAIL**，分布 **D1 63 / D2 36 / D3 1 / N/A 44**。
+
+### R80 E4 的 D3 可行性审计（r80-e4-d3-audit，2026-12-02）
+
+- **状态**：`completed`（只读；零代码、零 schema、零存档变更，`S6-E4`/`S7-E4` 等级不变）。
+- **问题**：R79 刚把 `Parcel.improved_bp` 接成 USLE 的 `P` 因子，`S6-E4`/`S7-E4` 是否可以从 D2 升 D3？`docs/18` 的 2026-11-29 首版审计只覆盖当时的 24 个 D2，E4 到 R48 才升 D2，未被审过。
+- **结论**：**整格无 D3 路径，保持 D2**。① E4 是“地质/地貌”，`docs/13` 的 E4 行明确无板块、侵蚀形态、DEM 栅格、真实流域坡度；土壤侵蚀只是子机制，不能冒充整格。② `world-hydro/CALIBRATION.md` §8 已写明 `K`/`LS`/`P`/表土厚度全是参照或模型假设，没有真实土壤剖面、`K` 实测、DEM 坡度分布、多年侵蚀—产量对照。③ R79 的 `P=10_000−improved/2` 不看坡度/措施；与 USDA AH-537 表 13 的等高耕作 `P` 对照，在 1–2%、9–25% 系统偏低（侵蚀 −16.67% 到 −44.44%），默认 7 区中 6 区坡度 0.02–0.73% 落在表 13 的 1–25% 定义域外，唯一在域内的 `ice_cap` 是 3.13% 但 `farming_soil_bp=0`。
+- **外部数据**：逐条筛过 USDA AH-537/703（参数表/平均值）、SoilErosionDB（站点尺度、无措施配对）、EUSEDcollab（集水区出口泥沙、登记/限制再分发）、Walnut Gulch（半干旱草地人工降雨）、巴西小区（单一 9% 坡度、无 P 处理），均不能映射到 15 个气候码 × 措施类型 × 坡度。
+- **下一步**：若继续 E4，先拆 `E4a 土壤侵蚀/地力` 与 `E4b 地质/地貌`，或做 `P v2` 的 D2 深化（措施类型 + 坡度/土壤组），不能直接写 D3；R80 不建议先改代码，否则会把“缺数据”伪装成“已校准”。
+- **证据**：`jobs/r80-e4-d3-audit/feasibility.md`、`source-audit.csv`、`compare-p-factor.mjs/.txt`；`docs/18` §6。
+- **门禁**：只跑 144 格审计 **16 PASS / 0 FAIL**，分布仍 **D1 63 / D2 36 / D3 1 / N/A 44**；本批不改代码，不重跑 Rust 全量。
+
+### R81 等高耕作 v1：`P` 因子的措施类型与坡度档（r81-contour，2026-12-02）
+
+- **状态**：`passed`（D2 深化，不升 D3；`WorldState` 末尾追加 `parcel_practices`，`SchemaVersion` 39→40，旧 39 快照拒绝）。
+- **问题**：R79 的 `P=10_000−improved/2` 不看坡度、不看措施类型，与 USDA AH-537 表 13 的等高耕作包络对不上；R80 判定 E4 整格无 D3 路径，但允许 `P v2` 做 D2 深化。
+- **做法**：`crates/world-sim/src/practice.rs` 新增 `ParcelPractice`（`generic=0`、`contour=1`）与 `PracticeBook`（`BTreeMap<EntityId, ParcelPractice>`，只登记非 `generic`，缺省读 `generic`）；`WorldState` 末尾追加 `parcel_practices`。`world-hydro/src/soil.rs` 新增 `contour_p_bp`（表 13：1–2% 6,000、3–8% 5,000、9–12% 6,000、13–16% 7,000、17–20% 8,000、21–25% 9,000；`<1%`/`>25%` 返回 10,000）与 `support_practice_factor_bp_with_practice`：`Contour` 从 `P=1` 线性插到表值，**表外回退 `Generic`**（不是把改良判成无效）；`Generic` 与 R79 逐位相同。`SoilSystem` 按每块耕地自己的 practice + improved + 区域坡度算 `P`，再按 `area_bp` 加权；全 `Generic` 区域仍走旧的“先加权改良度再算 P”以避开整数除法差 1。`farming_system` 读该地块的 practice。新命令 `set_parcel_practice`（18 字节 `[schema][parcel 16][practice 1]`，`COMMAND_KINDS` 6→7）；解码只认布局，未知地块/越界 code 由模拟侧拒绝 `UNKNOWN_PARCEL`/`INVALID_PRACTICE`；接受写 `Mutation::SetParcelPractice`（序数 69）+ `command.accepted` + 3 字节 `parcel.practice_changed`。`worldctl info.soil` 追加 `arable_practice_bp`/`arable_contour_area_bp`；旧 `support_practice_bp` 保留并改为面积加权 `P`。
+- **数学复算**：`jobs/r81-contour/verify-contour.mjs` 不链接 Rust，独立复算表 13 边界、插值、表外回退、`Generic` 等价与面积加权 **40/40 PASS**。
+- **真实世界（默认）**：28 人 seed 1 一年 8,760 tick `state_hash=09b8f012…`；28 alive / 28 being、`event_count=4,106`、treasury 1,885、归档 6,211 条 / 572,582 B、mutations 1,966,859，与 R79 逐位相同；七区 `arable_practice_bp` 等于 R79 的 `support_practice_bp`（0 或 10,000），`arable_contour_area_bp` 全 0。与 R79 的差别只有 schema 40 的 `parcel_practices` 空表带来的 `state_hash`。
+- **等高耕作世界**：默认 7 区中 6 区坡度 <1%，唯一在表 13 定义域的 `ice_cap` 3.13% 没有 ARABLE 地块（`arable_practice_bp=0`、侵蚀 0），所以**默认世界没有“有耕地且坡度 1–25%”的组合**。同 seed 雨林两块耕地（坡度 0.17%，表外）各发 `set_parcel_practice contour` + `improve_parcel 10,000` 后，`arable_contour_area_bp=10,000`、`arable_improved_bp=10,000`，`P=5,000` 来自表外回退 `Generic`；8,760 tick 后雨林侵蚀 7,418→3,709、累计损失 7,410→3,705、表土 29,430→29,715、地力 6,387→6,944，与 R79 的改良雨林逐位相同。这证明命令/状态/聚合/产量链是通的，但不是表 13 数值的实世界证据。
+- **表值证据**：`soil_system::tests::contour_practice_is_weighted_per_parcel_not_after_averaging` 用 3% 坡度、2,500 面积 `Contour` 满改良（`P=5,000`）+ 7,500 面积 `Generic` 未改良（`P=10,000`），面积加权 `P=8,750`，`arable_contour_area_bp=2,500`；这是合成夹具，不是默认世界。表 13 的每个边界与插值由 `world-hydro` 单测和 `verify-contour.mjs` 双侧守住。
+- **回放**：等高耕作世界 `replay --to 8760` 从 tick 5（`f11b5e5f…`）重放 8,755 tick，`first_divergence=null`，终态 `87055623…` 与保存逐位相同；`final_hash=314ae654…` 是重建归档边界后的 scratch 终值，不是分叉。
+- **判定**：`S6-E4`/`S7-E4` 保持 **D2**。只完成 `Generic + Contour`，USDA 表 13 是参照不是实测，没有条带/梯田/土壤水文组/本地小区试验；默认世界没有表内可耕组合，表值只在合成夹具里出现。144 格整格分布仍 **D1 63 / D2 36 / D3 1 / N/A 44**。
+- **门禁**：见 `jobs/r81-contour/verification.md` §6；全量 **207 段 / 4,210 passed / 0 failed / 9 ignored / 4 filtered，exit 0**（`model-client --test sidecar_spawn` 的 3 条子进程写盘被当前 Windows 执行环境拒绝，已单独列证据并 `--skip`，不计入 passed），`cargo fmt --all --check` 0、clippy 0，`world-golden` 234 向量 / 33 世界、`kernel-vectors` 4,086 B / 50 向量、`check-generated`/`check-repo-map`/`check-boundaries`/`check-assets` 均 0，144 格审计 **16 PASS / 0 FAIL**。
+
+### R82 敏感度工具 v1：土壤侵蚀链的 OAT 与独立复算（r82-sensitivity，2026-12-02）
+
+- **状态**：`passed`（横切验证/校准/不确定性工具，**不升 D 级**；不改 `WorldState`、`SchemaVersion` 40、快照、RNG、tick 或系统调度）。
+- **问题**：`OPEN-49` 记录全仓没有参数敏感度扫描、误差传播链、置信区间与不确定度报表；R80/R81 刚给土壤链加了一层参照与模型假设，但没有工具回答“哪个因子最影响侵蚀、扰动 ±10% 会变多少”。
+- **做法**：`crates/world-hydro/src/sensitivity.rs` 新增通用 OAT 引擎 `one_at_a_time` / `one_at_a_time_bounded`：每个参数单独乘 `(1 ± delta_bp/10_000)`，值夹在 `(min, max)`，未夹住时用中心弹性 `E_bp=(y_high−y_low)×50,000,000/(y_base×delta_bp)`；参数在某一侧被界夹住时用未夹住一侧的单边弹性 `E_bp=(y_base−y_low)×100,000,000/(y_base×delta_bp)`（上界夹住换 `y_high−y_base`），避免 `P=10,000` 的弹性被对称差分错误减半。`erosion_sensitivity` 固定 `R/K/LS/C/P` 五参数：`C=10,000−cover`，`P` 走 R81 的 `support_practice_factor_bp_with_practice`，输出年侵蚀 `A`、侵蚀后地力、耕地地力、表土年损失 `A/13`、到 200 mm / 50 mm 的 `ceil` 年数；表外气候返回 `None`。`soil.rs` 抽出 `annual_loss_from_factors` / `fertility_after_loss_bp`，旧包装改为调用它们，公式与旧路径逐位一致。`hydroctl sensitivity` 支持 `--climate/--slope-bp/--cover-bp/--practice/--improved-bp/--topsoil-mm-x100/--delta-bp` 与 `--format table|csv`；无参 `hydroctl` 仍打印 R3 暴雨与 R48 土壤表。
+- **测试**：`world-hydro` lib **42 passed / 0 failed**（R81 为 29；新增 13 条），覆盖线性/乘法/饱和模型弹性、参数上界单边弹性、未定义比值、15 档 × 4 坡度 × 3 `P` 的旧路径逐位一致、`R/K/LS/C` 单位弹性、`P=5,000` 半侵蚀、冰盖地力 `None`、表土阈值 18/44 年、表外气候 `None`。
+- **独立复算**：`jobs/r82-sensitivity/verify-sensitivity.mjs` 不链接 Rust，用 BigInt 复算 `A=R·K·LS·C·P/1e14`（`C/P` 先夹 0…10,000）、地力、表土年损失、阈值年数、双弹性（含界上单边），检查表头/每气候 5 参数/顺序/行数；对 `sensitivity-all.csv`（15 档 × 5 参数 = 75 行）与 `sensitivity-0/8/13.csv` 得 **`RESULT PASS checks=1142 failures=0 files=4`**。
+- **读数**：默认 3% 坡、耕地覆盖、`generic` 时气候 0 `base_loss=26,503`、`fertility=4,500`、年表土损失 2,038（0.01 mm）、到 200 mm 5 年、到 50 mm 13 年；`P` 行基准 10,000，上侧被界夹住，单边弹性 ≈10,000（不是 5,000）。雨林 `climate=0`、坡度 17 bp、`generic`：`base_loss=7,418`、`fertility=6,387`、年表土损失 570、到 200 mm 18 年、到 50 mm 44 年；`R/K/LS/C` 侵蚀弹性 9,995–10,002，地力弹性约 −1,737。冰盖 `climate=13` 的地力弹性为 `None`。
+- **判定**：`S6-E15`/`S7-E15` 仍 **D1**。OAT 只覆盖土壤侵蚀一条链，是局部单参数弹性，不是置信区间、先验、蒙特卡洛或全局方差分解；`R/K/LS/C/P` 仍是 §8 的参照/模型假设，敏感度不能把假设变成实测；表土阈值年数是按当前年侵蚀量线性外推的算术，不是世界预测。144 格分布仍 **D1 63 / D2 36 / D3 1 / N/A 44**。
+- **门禁**：`cargo fmt --all --check` 0、`cargo clippy --workspace --all-targets --jobs 1 -- -D warnings` 0、`world-golden` 234 向量 / 33 世界、`kernel-vectors` 4,086 B / 50 向量、`check-generated`/`check-repo-map`/`check-boundaries`/`check-assets` 均 0、144 格审计 **16 PASS / 0 FAIL**；`just test-population` 六条 hash 与 R81 逐位相同（本批不改世界，不重钉基线）。全量见 `jobs/r82-sensitivity/verification.md` §5。
+
+### R83 水文链敏感度 v1：同一 OAT 引擎的第二条链（r83-hydrology-sensitivity，2026-12-02）
+
+- **状态**：`passed`（横切验证/校准/不确定性工具，**不升 D 级**；不改 `WorldState`、`SchemaVersion` 40、快照、RNG、tick 或系统调度）。
+- **问题**：R82 的 OAT 只覆盖土壤侵蚀链 `R/K/LS/C/P`；`OPEN-49` 要求验证同一引擎在另一条链上也能复算，而不是把“一个链条的工具”当成 E15 完成。
+- **做法**：在 `crates/world-hydro/src/sensitivity.rs` 追加 `HydrologySensitivityInput` / `HydrologySensitivityRow` / `HydrologySensitivityReport` 与 `hydrology_sensitivity`，固定五参数 `rain, coefficient, capacity, initial, et`，复用 `one_at_a_time_bounded`；`hydrology_outputs` 用 R3/R4 的整数日账（`runoff=floor(rain×coefficient/1e6)`、入渗、蒸散、深层下渗、土壤末值）与 `Millilitres::from_depth_and_area` + `Grid::cell_area()` + `Grid::CELLS` 算 `runoff_ml`，不写第二份面积常数。参数界 `rain/coefficient/et=(0,1_000_000)`、`capacity=(1,1_000_000)`、`initial=(0,capacity)`；`initial×11>capacity×9` 返回 `None`。`hydroctl hydrology-sensitivity` 支持五项输入、`--delta-bp` 与 `--format table|csv`；table 按 `|runoff_elasticity_bp|` 降序，CSV 固定 20 列。
+- **测试**：`world-hydro` lib **49 passed / 0 failed**（R82 为 42；新增 7 条），覆盖默认点与 `storm::run_design_storm` 的 `runoff_um/runoff_ml/soil_end/deep` 逐位一致、`rain/coefficient` 单位弹性、`initial` 正/`et` 负、默认 `capacity` 结构性 `None`、溢流时 `capacity` 对 `soil_end` 弹性 10,000 bp、过湿基准 `None`、`delta_bp=0` 全 `None`、3 组参数与 `Basin::apply_day` + `route_subcatchments` 小矩阵逐位一致。
+- **独立复算**：`jobs/r83-hydrology-sensitivity/verify-hydrology.mjs` 不链接 Rust，用 BigInt 复算日账、`runoff_ml=runoff_um×10,000×1,000`、界上扰动与两条弹性；对 `hydrology-default.csv`、`hydrology-wet.csv`、`hydrology-dry.csv`、`hydrology-boundary.csv` 得 **`RESULT PASS checks=284 failures=0 files=4`**。
+- **读数**：默认 80 mm / 0.735 / 150 mm / 60 mm / 5 mm：`base_runoff_um=58,800`、`base_runoff_ml=588,000,000,000`（588,000 m³）、`base_soil_end_um=76,200`、`base_deep_percolation_um=0`；`rain` 与 `coefficient` 的产流弹性均 10,000 bp，`initial` 对 `soil_end` +7,874 bp、`et` −656 bp；`capacity` 在默认点桶未溢流，对产流与土壤末值均 `None`（结构性 0）。溢流点（200 mm 雨、100 mm 容量、80 mm 前期含水、3 mm 蒸散）：`runoff=147,000 µm`（1,470,000 m³）、`soil_end=100,000`、`deep=30,000`，`capacity` 对 `soil_end` 弹性 10,000 bp。小雨点（10 mm 雨）`runoff=7,350 µm`、`soil_end=57,650`，`rain` 对土壤末值 +459 bp；零值边界全部产流/土壤为 0、弹性全 `None`。
+- **判定**：`S6-E15`/`S7-E15` 仍 **D1**。OAT 只覆盖均匀 1,000 格日账，不是完整供水网、水库调度、取水许可、需求覆盖、跨子流域汇流、河道峰值或年际气候序列；它是局部单参数弹性，不是置信区间、先验、蒙特卡洛或全局方差分解；五个参数仍是设计默认/模型参数，`runoff_ml` 不是供水保证。144 格分布仍 **D1 63 / D2 36 / D3 1 / N/A 44**。
+- **门禁**：`cargo fmt --all --check` 0、`cargo check --workspace --all-targets --jobs 1` 0、`cargo clippy --workspace --all-targets --jobs 1 -- -D warnings` 0；全量 **207 段 / 4,230 passed / 0 failed / 9 ignored / 4 filtered**、`world-golden` 234 向量 / 33 世界、`kernel-vectors` 4,086 B / 50 向量、`check-*` 全 0、144 格审计 **16 PASS / 0 FAIL**；`just test-population` **426.4 秒 exit 0 / 8 passed**，六条 `state_hash` 与 R82 逐位相同（本批不改世界）。见 `jobs/r83-hydrology-sensitivity/verification.md`。
+
+
+### R84 生态生产者链敏感度 v1：同一 OAT 引擎的第三条链（r84-ecology-sensitivity，2026-12-02）
+
+- **状态**：`passed`（横切验证/校准/不确定性工具，**不升 D 级**；不改 `WorldState`、`SchemaVersion` 40、快照、RNG、tick 或系统调度）。
+- **问题**：R82/R83 只覆盖土壤侵蚀与水文两条链；R48/R49 的生态模型有 `producer_capacity` / `growth_grams` / `succession_coefficient_bp` 等纯函数，但没有可复算的敏感度入口。`OPEN-49` 要求继续接生态/人口/政治链，而不是把两条链的工具当成 E15 完成。
+- **做法**：新增 `crates/world-sim/src/nature/ecology_sensitivity.rs`，复用 `world_hydro::sensitivity::one_at_a_time_bounded`，固定五参数 `food_capacity, output, maturity, growth, standing_crop`；模型顺序与 `nature::ecology` 一致：`base_capacity=food×2`、`after_output=floor(base_capacity×output/10,000)`、`coefficient=2,000+8,000×maturity/10,000`、`capacity=floor(after_output×coefficient/10,000)`、`growth` 走 `growth_grams` 的剩余空间比例、至少 1 克、钳到 `headroom`。新增独立 bin `crates/world-sim/src/bin/ecoctl.rs`：`ecoctl ecology-sensitivity` 支持五项输入、`--delta-bp` 与 `--format table|csv`；table 按 `|growth_elasticity_bp|` 降序，CSV 固定 19 列。**不并进 `worldctl` 的 JSON 命令面**，避免改 R31–R83 的 CLI 契约。
+- **测试**：`world-sim` lib **1,052 passed / 0 failed**（R83 为 1,041；新增 11 条），覆盖默认点与 `ecology::producer_capacity` + `growth_grams` 逐位一致、`food_capacity`/`output` 的单位承载弹性与双倍增长弹性、`maturity=10,000` 的单边弹性（承载 8,000 / 增长 16,000，不是 4,000/8,000）、`growth` 只动增长、`standing_crop` 负增长弹性、退化点、饱和点、零值边界、`delta=0`、3 组参数矩阵与输入夹取。
+- **独立复算**：`jobs/r84-ecology-sensitivity/verify-ecology.mjs` 不链接 Rust，用 BigInt 复算承载、增长（含至少 1 克下限与钳制）、界上扰动与两条弹性；对 `ecology-default.csv`、`ecology-degraded.csv`、`ecology-saturated.csv`、`ecology-barren.csv` 得 **`RESULT PASS checks=456 failures=0 files=4`**。
+- **读数**：默认 500 g / 10,000 bp / 10,000 bp / 2,000 bp / 500 g：`base_capacity_g=1,000`、`base_growth_g=100`；`food_capacity` 与 `output` 的承载弹性 10,000 bp、增长弹性 20,000 bp；`maturity` 单边承载 8,000 bp、增长 16,000 bp（低值 9,000 → 承载 920 g、增长 84 g，高值被 10,000 夹住）；`growth` 增长弹性 10,000 bp、承载 `None`；`standing_crop` 增长弹性 −10,000 bp、承载 `None`。退化点（`output=6,000`、`maturity=7,000`、`standing=300`）`base_capacity_g=456`、`base_growth_g=31`；饱和点（`standing=1,000`）增长 0、增长弹性全 `None`；零值边界（`food_capacity=0`）承载/增长全 0、弹性全 `None`。
+- **判定**：`S6-E15`/`S7-E15` 仍 **D1**。这条链只覆盖**生产者承载与日增长**，不含消费者、捕食、繁殖、三龄级老化、灾害、物种分化或迁移；OAT 是基准点附近的局部单参数弹性，不是置信区间、先验、蒙特卡洛或全局方差分解；`growth_g` 是一天的生产者增量，不是净初级生产力、总生物量或食物供给保证。144 格分布仍 **D1 63 / D2 36 / D3 1 / N/A 44**。
+- **门禁**：`cargo fmt --all --check` 0、`cargo check --workspace --all-targets --jobs 1` 0、`cargo clippy --workspace --all-targets --jobs 1 -- -D warnings` 0；全量 **208 段 / 4,241 passed / 0 failed / 9 ignored / 4 filtered**、`world-golden` 234 向量 / 33 世界、`kernel-vectors` 4,086 B / 50 向量、`check-*` 全 0、144 格审计 **16 PASS / 0 FAIL**；`just test-population` **414.4 秒 exit 0 / 8 passed**（wall 412.8 s），六条 `state_hash` 与 R83 逐位相同（本批不改世界）。见 `jobs/r84-ecology-sensitivity/verification.md`。
+
 
 ## 8. 执行文档要改什么（结论）
 
@@ -1584,7 +1799,7 @@ R5a 不是 R5b 的减配版，是它的前置条件：R6 验证「水/钱/货三
 
 ## 9. 不许声称的事
 
-- 不许说“144 格已经跑通”：当前只有 `S6-E3` 一格 D3，其余 35 个世界层格是 D2，63 格仍是 D1（其中宇宙层 64 格里 57 格 D1），44 格 N/A。也不许把某个 D2 格说成“已校准”——D3 必须有真实数据或明确参照、校准记录与回放。
+- 不许说“144 格已经跑通”：当前整格 D3 只有 `S6-E3`，子格 `S6-E7a`/`S6-E7e` 是 D3、`S6-E7` 整格仍是 D2；其余世界层格是 D2，63 格仍是 D1（其中宇宙层 64 格里 57 格 D1），44 格 N/A。也不许把某个 D2 格说成“已校准”——D3 必须有真实数据或明确参照、校准记录与回放；`S6-E7a` 的 D3 只覆盖 0–89 岁有暴露部分。
 - 不许把 Python P0.4 的 0.735、80 mm、5 个居民、25 块地当成本仓结果。
 - 不许把 `docs/12` 的“管网明确不做”当成当前口径；R6 之前可以说“尚未做”，不能说“决定不做”。
 - 不许把 facts-only 的政治/文化/军事系统说成 D2；它们目前最多 D1+。
@@ -1609,19 +1824,27 @@ R5a 不是 R5b 的减配版，是它的前置条件：R6 验证「水/钱/货三
 - 不许把 R20 的 `--beings N` 说成“用户能选命”：用户只选人数与 Region；年龄、性别、出生时刻与四柱仍由引擎自动生成，本批不接收外部八字清单，也不逐人挑命。
 - 不许说“98 岁是人均寿命”：98 只是生理硬上限；R18 的命基均值锚在 R17 的 period e0=84.07 附近，但具体分布由命盘决定。
 - 不许把 R26/R27 的家庭 v1 说成“家庭法已完成”：R26 只有户号、成立 tick 与成员表（含死者）；R27 只有同地点贪心婚姻、丧偶收口、同户孤儿监护与“第一非空层独占”的无遗嘱继承；没有户主/住址、离婚/再婚/收养/遗嘱/遗产税、迁出/分家/合并，婚姻不是意愿模型，`heirs` 不是中国/瑞士继承法校准。`[2,2,3,2,1,3,2,4,2,1]` 是作者设定/SEEDED，不是住户调查校准。D 级仍是 D2。
-- 不许把 R28 的 `City` 说成“真实城市/行政区”：它只是区域内的地点集合，没有边界、政府、财政、人口普查、建城/拆城/迁城与真实经纬度；15 个现实参照城市只是气候带类比标签，不是世界坐标、不是全球城市抽样，也不能用来做现实城市统计。`S6-E1`/`S7-E1` 的 D2 只覆盖城市层级，`elevation_m`/`heightmap` 与真实路程仍是缺口。
+- 不许把 R28 的 `City` 说成“真实城市/行政区”：它只是区域内的地点集合，没有边界、政府、财政、人口普查、建城/拆城/迁城与真实经纬度；15 个现实参照城市只是气候带类比标签，不是世界坐标、不是全球城市抽样，也不能用来做现实城市统计。`S6-E1`/`S7-E1` 的 D2 覆盖城市层级与 R76 的气候参照地形剖面（每区高程/坡度、运输额外跳），但 `heightmap`/真实 DEM、世界经纬度与真实路程仍是缺口；不能把 15 个参照城市的局部 SRTM/ASTER 统计说成“这个世界的地形测绘”。
 - 不许把 R29 的 `Health` 说成“完整健康系统”：它只存免疫到期日。没有 `health` 标量、慢性病、伤残、营养/心理状态、医院/医生实体、药品、疫苗、隔离、多种疾病并行或接触网络；医疗容量只是按 `food_capacity` 推出的 1–5 个治疗位，不是真实床位/医护。`CFR=[10,2,5,15,60]` bp、MMR 5/100000、NMR 2.4/1000 都是公开参照附近的 D2 参数，不是年龄别真实校准；28 人默认年没有病例，孕产妇/婴儿死亡只由诊断夹具证明，不能说“默认世界跑通了这些路径”。
 - 不许把 R18 首版六臂 census 的 161 条 `Fate` 写成“命限已过所以正常”：那暴露的是命基均值 62 岁与开局年龄金字塔 65–84 岁的结构性冲突；锚点改到 84 后同一六臂五臂降到 12 条，记录在 `jobs/r18-fate-lifespan/verification.md`，不是放宽断言。
 - 不许说“365 天历的所有季节/季界消费点都已统一”：`customs_system` 仍 90 天窗口、`underworld::season_of` 仍 91 天除、`is_season_start` 仍按 `days_per_year/4` 的整数边界，与 `economy::season_of` 的 floor 在 365 天边界可差一天；这是 R18 已记录的残差，不能当成“日历全部改完”。
 - 不许把 R13 的 `MAX_SPECIES_IN_WORLD=128` 说成真实生物多样性或性能主因：它是运行期名册守卫；只加上限的 one-shot 对照是 97.35 秒，提速来自会话日裁剪。
-- 不许把 R59 的 Studio 命令日志说成“OPEN-48 已完全解决”：它只让 `advance_world` 在保存成功后写同一份 `commands.wcin`，没有日志分段、保存与日志的原子提交、跨进程幂等或权限分级；日志写失败时世界已经前进，错误只说明可重放性没有落盘。也不许把 28 人 tick 0→2 的 `studio-host.exe` 证据说成 1000 人或长跑场景已覆盖。
-- 不许把 R60 说成“跨进程命令完全幂等”：它只做到“打开时注入日志、同一个 `command_id` 再来返回 `DUPLICATE_COMMAND` 且不二次落地”；日志只存信封、不存裁决结果，所以重启后重试拿到的是拒绝，不是第一次的 `ACCEPTED` 载荷。日志分段、保存/日志原子性、权限分级仍未做。
-- 不许把 R61 说成“命令日志可修复”或“坏日志可以安全打开”：它只做只读诊断，`truncated`/`invalid` 仍会被 `worldctl command` 与 Studio 拒绝；R62 之后日志可以分段，R63 已能持久化原裁决并做进程级角色门禁，但仍不是多人/认证/每用户身份。
-- 不许把 R63 说成“多用户权限已完成”：它只有进程级 `WORLD_ACCESS_ROLE`（Observer/Operator），没有用户目录、认证、每用户策略与“谁提交了什么”的审计；Observer 只是本进程拒绝命令、推进与建世界。
+- 不许把 R59 的 Studio 命令日志说成“OPEN-48 已完全解决”：它只让 `advance_world` 在保存成功后写同一份 `commands.wcin`；R62 补了分段与顺序、R63 补了原裁决、R67 补了身份与提交者审计，但仍不是网络多租户。也不许把 28 人 tick 0→2 的 `studio-host.exe` 证据说成 1000 人或长跑场景已覆盖。
+- 不许把 R60 说成“跨进程命令完全幂等”：它只做到“打开时注入日志、同一个 `command_id` 再来返回 `DUPLICATE_COMMAND` 且不二次落地”；R63 已补原裁决，R67 已补提交者审计，但 `CommandEnvelope` 仍不含用户身份。
+- 不许把 R61 说成“命令日志可修复”或“坏日志可以安全打开”：它只做只读诊断，`truncated`/`invalid` 仍会被 `worldctl command` 与 Studio 拒绝；R62 之后日志可以分段，R63 已能持久化原裁决，R67 已能按世界用户认证，但仍没有日志修复工具。
+- 不许把 R67 说成“生产级多租户安全”：它只有本机 `access/users.json` 与 BLAKE3 摘要，没有 OAuth/SSO/网络认证、中心化用户库、token 轮换/吊销/过期、每用户配额或审计导出 UI；能改世界目录的人本来就能改 `users.json`。也不许把用户身份说成已进入世界状态或 `command.accepted` 事件——审计是 `inputs/commands.actors` 旁证。R68 只补了审计写失败时当前会话的回滚，不改变这些边界。
 - 不许把 R63 的重复 id 语义说成“命令没生效”：重开世界后同 id 返回原 `ACCEPTED`、`commands_applied=0`，但 CLI 仍会推进请求的 `ticks`；这与 R60 的 `DUPLICATE_COMMAND` 不同，是 R63 的显式语义变化。
 - 不许把 R64 的 131/256 说成“出生性别比已按真实登记校准”：它是十八字混合桶的作者规则，256 桶 51.17% 男；R66 v3 的 68 个出生 34 男 / 34 女只是描述统计，不能证明下一年仍 105:100。
 - 不许把 R65 的 CDC 表说成“完整感染病死率”：CDC 2016–17 的分母是“有症状病例”，模拟把一次感染当有症状病例，是上界口径；治疗折减 40%、孕产妇年龄倍数、婴儿日风险折算仍是作者规则。
 - 不许把 R66 的 16 个世界说成“人口率 D3 或 8 seed × 10 年”：它只跑 28 人 × 3 年 + 1000 人 × 1 年，合计 8,672 人年；CBR 7.841‰ 与瑞士 8.7‰ 接近但 67 个出生的抽样波动约 ±2.4‰，CDR 11.07‰ 高于 7.93‰，不是校准通过。
+- 不许把 R69 的 `demography` 横截面说成“人年表”或“CDR 已校准”：它数的是终点状态里的存活者与死者，`dead` 不是期间死亡人数除以人年；94 条 Fate / 95 条 75+ 只解释死因与年龄位置，不改变 `S6-E7a`/`S6-E7e` 的 D2 等级，也不替代 8 seed × 10 年或真实生命表。
+- 不许把 R70 的 `period` 说成“D3 或真实生命表”：它只把 R66 的粗略分母换成出生/死亡 tick 的暴露人年，窗口仍是 0..当前 tick；出生 tick 全部来自 `being.born` 或 `BirthRecord.birth_day`（`birth_tick_inferred=0`），年龄带死亡率仍是作者规则下的期间读数，不做 8 seed × 10 年、分年龄生育率或生命表对照。
+- 不许把 R73 的默认年龄别表说成“E7a 已升 D3”：R73 当时用 18 带 `85+` 合并口径，16 vs 26.32（0.608，0.347–0.987），按当时六粗带门禁仍 D2；R74 已把 18 带拆成 22 段并重判。
+- 不许把 R74 的 E7a D3 说成“90+ 已校准”：D3 只覆盖有暴露的 0–89 岁；90–94、95–99、100+ 在 16 个 3 年世界的暴露都是 0，是未观测，不是通过。也不许把 R74 说成“换算法把 R73 的失败改成通过”：85+ 旧口径的 26.32 期望里有 8.47 个落在 90+，而世界没有 90+ 暴露；85–89 单独用 97.225‰ 得 17.85，区间含 1。90+ 仍需更长窗口或更大开局人口。
+- 不许把 R77 的坡度/USLE 说成 D3 或“真实流域侵蚀”：`slope_bp` 来自 R76 的 15 个气候参照城市 ±0.25° 局部 SRTM/ASTER 统计，不是本世界 DEM；坡长 100 m、`m=0.5`、`LS` 上限 3.0 是模型假设，`P=1` 没有水土保持，侵蚀只折当年地力、没有表土存量；`S6-E4`/`S7-E4` 仍是 D2。
+- 不许把 R82 的 OAT 说成“E15 升 D2/D3”或“误差传播已完成”：它只对土壤侵蚀链的 `R/K/LS/C/P` 做 ±10% 单参数局部扰动，不是置信区间、先验、蒙特卡洛或全局方差分解；`R/K/LS/C/P` 仍是参照/模型假设，表土阈值年数是线性外推的算术，不是世界预测。`S6-E15`/`S7-E15` 仍 D1。
+- 不许把 R83 的水文链 OAT 说成“第二条链已校准”或“E15 完成”：它只对均匀 1,000 格日账的 `rain/coefficient/capacity/initial/et` 做 ±10% 局部扰动，不是完整供水网、水库调度、需求覆盖、跨子流域汇流、河道峰值或年际气候序列；默认点 `capacity` 对产流/土壤末值是结构性 `None`（桶未溢流），不能读成“容量不重要”；`runoff_ml` 不是供水保证。`S6-E15`/`S7-E15` 仍 D1。
+- 不许把 R84 的生态生产者链 OAT 说成“生态链已校准”或“E15 完成”：它只覆盖 `food_capacity/output/maturity/growth/standing_crop` 的生产者承载与日增长，不含消费者、捕食、繁殖、三龄级老化、灾害、物种分化或迁移；`growth_g` 不是净初级生产力、总生物量或食物供给保证；`maturity=10,000` 与 `output=10,000` 的高扰动是单边弹性，不能读成对称的 4,000/8,000。`S6-E15`/`S7-E15` 仍 D1。
 - 不许在没有跑命令的情况下写“测试通过”；每次引用必须带命令、退出码、日期。
 
 ## 10. 风险与回滚

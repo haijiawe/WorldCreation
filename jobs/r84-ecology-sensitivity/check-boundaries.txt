@@ -1,0 +1,22 @@
+cargo run --quiet -p boundary-check -- --rules docs/dependency-rules.json
+boundary-check: OK modules=28 modules_present=28 packages=25 dependency_edges=56 npm_edges=0 files_scanned=898 violations=0
+note: boundary-check's own package tools/dev/boundary-check/ is excluded from content scans (its rule tables and fixtures contain the literal patterns it searches for); dependency-edge checks still apply to it
+note: content scan scope: 898 files under 30 module path roots (skipping target/, node_modules/, generated output dirs)
+note: outside the checked graph: apps/studio/src-tauri/Cargo.toml belongs to module 'studio-host' but is not a member of this cargo workspace; its dependencies are not enforced by this run
+note: deterministic-code red-line needles are an EXTRA rule set not expressible in docs/dependency-rules.json (rules: deterministic-async, nondeterministic-clock, deterministic-sleep, deterministic-rng, deterministic-allowlist, deterministic-io, module-ownership); the scan scope, the wall-clock allowances and their reasons come from the rules file's deterministic_scan block (defaults when absent); scanned 301 files under crates/world-*/{src,tests,benches,examples,<crate root>}
+note: deterministic-scan allowance rationale: an allowance is a reviewed exception, never a silent switch: each entry names a repo-relative file or directory, a mandatory reason, and a mandatory max_sites bound (a missing bound is a tool error); the checker prints every entry with its reason, its bound and the exact file:line sites it excuses, a stale or typo entry that excuses nothing is a violation, an entry without a reason is a violation, and exceeding max_sites is a violation. The scan covers crates/world-*/{src,tests,benches,examples} and the crate root's own files (path entry "."), so build.rs and examples are world code too
+note: deterministic-scan allowance crates/world-store/benches/snapshot_bench.rs: 2 time site(s) in 1 file(s) at [crates/world-store/benches/snapshot_bench.rs:165 [nondeterministic-clock], crates/world-store/benches/snapshot_bench.rs:174 [nondeterministic-clock]] (max_sites 2); reason: a benchmark measures wall clock by definition; without a timer it cannot report the numbers it exists to report, and it is not part of any world tick or replayable computation
+note: deterministic-scan allowance crates/world-store/src/snapshot.rs: 1 time site(s) in 1 file(s) at [crates/world-store/src/snapshot.rs:463 [deterministic-sleep]] (max_sites 1); reason: retry backoff between filesystem replace attempts; a sleep cannot change a computed value and save is not on the tick path
+note: deterministic-code scan matched 0 red-line token(s)
+note: io-free scan world-domain: 18 .rs file(s) under [crates/world-domain/**], 0 io hit(s)
+note: io-free scan world-rng: 12 .rs file(s) under [crates/world-rng/**], 0 io hit(s)
+note: io-free scan world-math: 5 .rs file(s) under [crates/world-math/**], 0 io hit(s)
+note: io-free scan world-hydro: 9 .rs file(s) under [crates/world-hydro/**], 0 io hit(s)
+note: io-free scan world-gen: 41 .rs file(s) under [crates/world-gen/**], 0 io hit(s)
+note: io-free scan world-sim: 178 .rs file(s) under [crates/world-sim/**], 0 io hit(s)
+note: io-free scan world-ai: 14 .rs file(s) under [crates/world-ai/**], 0 io hit(s)
+note: io-free scan fate-engine: 37 .rs file(s) under [crates/fate-engine/**], 0 io hit(s)
+note: io-free scan agent-runtime: 55 .rs file(s) under [crates/agent-runtime/**], 0 io hit(s)
+note: io-free red line: 9 module(s) declare io_free: true, 369 .rs file(s) scanned, 0 io site(s) found, 0 excused by deterministic_scan.io_allow; text approximation: an aliased path (`use std::fs as f; f::read(..)`), a needle re-exported under another name, a macro that expands to an IO call, or a path built at runtime is not detected; comments, string/character literals and include!/include_str!/include_bytes! lines are excluded, so a denylist of IO names held in a string does not fire
+note: database_ownership scan: 13 database-file reference(s), 20 owned-table reference(s), 0 forbidden_tables hit(s) across 2 owner(s) [training, world-store]; database code is present, so these matches are real bindings seen by a text scan, not a proof that every query is owned correctly
+note: ui-world-state-writes scan: 257 UI source file(s) checked, 0 hit(s); UI must reach world state only through app-api commands

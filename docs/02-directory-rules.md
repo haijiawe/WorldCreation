@@ -122,6 +122,14 @@ WorldCreation/
 | 跨 crate 确定性基线、kernel 金样 | `tests/kernel-vectors`（workspace 成员，`publish = false`，不随产品发布） | 各 crate 内散落的 probe、产品 crate 的测试数据目录 |
 | 世界生成输出金样 | `tests/world-golden`（workspace 成员，`publish = false`，不随产品发布） | 把生成结果手工贴进 docs 或测试文件 |
 
+### 2.1 先问三个问题
+
+1. **它写 `WorldState` 吗？** 是 → `crates/world-sim`，且只有它能写；不是 → 继续。
+2. **它碰外部世界吗？** 快照/持久化 → `world-store`；模型/HTTP/子进程 → `model-client`；内容包读盘 → `world-content`；目录/会话/跨模块编排 → `app-api`；都不碰 → 优先放进已声明 `io_free` 的 crate，新 crate 先改 `docs/dependency-rules.json`。
+3. **它是产品、证据还是工具？** 产品 → `crates/` 或 `apps/`；可复用测试 → `tests/`；开发工具 → `tools/dev/`；批次证据 → `jobs/<batch>/`；稳定知识 → `docs/`。
+
+新增系统最短路径：`just new-system world-sim <name> <stage>` → 把 `META` 加进 `crates/world-sim/src/systems/mod.rs::ALL_META` → `cargo test -p world-sim` → `just repo-map` + `just check-repo-map`。**不要复制 system 样板**；stage 决定提交顺序，填错不会立刻报错，只会让回放分叉。
+
 ## 3. 命名规则
 
 ### 3.1 领域名词

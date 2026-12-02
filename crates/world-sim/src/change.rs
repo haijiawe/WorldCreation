@@ -417,6 +417,13 @@ pub enum Mutation {
         /// 新改良度，0 到 10_000。
         improved_bp: BasisPoints,
     },
+    /// 改水土保持措施（R81）。
+    SetParcelPractice {
+        /// 地块。
+        id: EntityId,
+        /// 新措施；只允许 `generic` / `contour`。
+        practice: crate::practice::ParcelPractice,
+    },
     /// 记欠租天数；清零即还清。
     SetParcelArrears {
         /// 地块。
@@ -763,6 +770,17 @@ pub enum Mutation {
         /// 新的审查级别，`0..=10_000`。
         level_bp: u32,
     },
+    /// 写一个区域的耕地表土厚度（R78）。
+    ///
+    /// 只由 [`crate::systems::soil_system`] 在世界年边界发出。绝对值，单位
+    /// `0.01 mm`；`30_000` 表示回到初始厚度，applier 会删键而不是留一条等于初始值的记录。
+    /// 厚度不能为负，也不能超过初始值——侵蚀只能让土变薄，不能凭空造土。
+    SetSoilDepth {
+        /// 区域。
+        region: EntityId,
+        /// 新的表土厚度，`0..=30_000`，单位 `0.01 mm`。
+        topsoil_mm_x100: i32,
+    },
 }
 
 /// event 中允许系统决定的部分。
@@ -954,6 +972,7 @@ impl Mutation {
             Self::TransferParcel { .. } => "TransferParcel",
             Self::SetParcelRent { .. } => "SetParcelRent",
             Self::ImproveParcel { .. } => "ImproveParcel",
+            Self::SetParcelPractice { .. } => "SetParcelPractice",
             Self::SetParcelArrears { .. } => "SetParcelArrears",
             Self::FoundStructure { .. } => "FoundStructure",
             Self::AdvanceConstruction { .. } => "AdvanceConstruction",
@@ -983,6 +1002,7 @@ impl Mutation {
             Self::SetCivilLaw { .. } => "SetCivilLaw",
             Self::SetOpinion { .. } => "SetOpinion",
             Self::SetCensorship { .. } => "SetCensorship",
+            Self::SetSoilDepth { .. } => "SetSoilDepth",
             Self::SetBeingTrade { .. } => "SetBeingTrade",
             Self::SetBeingWorkplace { .. } => "SetBeingWorkplace",
             Self::SetBeingHome { .. } => "SetBeingHome",
@@ -1031,6 +1051,7 @@ impl Mutation {
             | Self::TransferParcel { .. }
             | Self::SetParcelRent { .. }
             | Self::ImproveParcel { .. }
+            | Self::SetParcelPractice { .. }
             | Self::SetParcelArrears { .. } => "parcel",
             Self::FoundStructure { .. }
             | Self::AdvanceConstruction { .. }
@@ -1045,6 +1066,7 @@ impl Mutation {
             // 舆论与审查记在 `WorldState.public_opinion`，归的是区域；`Society` 透镜的
             // 定义本来就含「文化」，不为它新开第六个状态段名。
             Self::SetOpinion { .. } | Self::SetCensorship { .. } => "region",
+            Self::SetSoilDepth { .. } => "region",
             Self::AddMarriage { .. } | Self::EndMarriage { .. } | Self::SetGuardian { .. } => {
                 "society"
             }
@@ -1109,6 +1131,7 @@ impl Mutation {
             | Self::TransferParcel { id, .. }
             | Self::SetParcelRent { id, .. }
             | Self::ImproveParcel { id, .. }
+            | Self::SetParcelPractice { id, .. }
             | Self::SetParcelArrears { id, .. } => Some(*id),
             Self::FoundStructure { id, .. }
             | Self::AdvanceConstruction { id, .. }
@@ -1121,6 +1144,7 @@ impl Mutation {
             Self::SetImmunity { id, .. } => Some(*id),
             Self::SetCivilLaw { .. } => None,
             Self::SetOpinion { region, .. } | Self::SetCensorship { region, .. } => Some(*region),
+            Self::SetSoilDepth { region, .. } => Some(*region),
             Self::FoundField { id, .. } | Self::SetFieldGrowth { id, .. } => Some(*id),
             Self::FoundHerd { id, .. }
             | Self::SetHerdVitals { id, .. }
@@ -1200,6 +1224,7 @@ impl Mutation {
             Self::TransferParcel { .. } => "holder",
             Self::SetParcelRent { .. } => "rent_bp",
             Self::ImproveParcel { .. } => "improved_bp",
+            Self::SetParcelPractice { .. } => "practice",
             Self::SetParcelArrears { .. } => "arrears_days",
             Self::FoundStructure { .. } => "structure",
             Self::AdvanceConstruction { .. } => "progress_bp",
@@ -1213,6 +1238,7 @@ impl Mutation {
             Self::SetCivilLaw { .. } => "civil_law",
             Self::SetOpinion { .. } => "opinion",
             Self::SetCensorship { .. } => "censorship",
+            Self::SetSoilDepth { .. } => "topsoil_mm_x100",
             Self::FoundField { .. } => "field",
             Self::SetFieldGrowth { .. } => "growth_bp",
             Self::FoundHerd { .. } => "field",
@@ -1341,6 +1367,11 @@ impl Mutation {
             // 审查排在它后面，因为它只由命令写，不参与日频结算。
             Self::SetOpinion { .. } => 66,
             Self::SetCensorship { .. } => 67,
+            // 68：R78 追加。表土厚度排在舆论/审查之后：它只由年边界结算，不参与日频，
+            // 也不依赖任何社会状态。
+            Self::SetSoilDepth { .. } => 68,
+            // 69：R81 追加。地块措施排在同一组地块写入之后（27..31），不重编号。
+            Self::SetParcelPractice { .. } => 69,
         }
     }
 
@@ -1478,6 +1509,9 @@ impl Mutation {
             Self::ImproveParcel { improved_bp, .. } => {
                 format!("improved_bp={}", improved_bp.get())
             }
+            Self::SetParcelPractice { practice, .. } => {
+                format!("practice={}", practice.as_str())
+            }
             Self::SetParcelArrears { arrears_days, .. } => {
                 format!("arrears_days={arrears_days}")
             }
@@ -1613,6 +1647,9 @@ impl Mutation {
                 ..
             } => format!("trust_bp={trust_bp} rumor_bp={rumor_bp} distortion_bp={distortion_bp}"),
             Self::SetCensorship { level_bp, .. } => format!("censorship_bp={level_bp}"),
+            Self::SetSoilDepth {
+                topsoil_mm_x100, ..
+            } => format!("topsoil_mm_x100={topsoil_mm_x100}"),
         }
     }
 }

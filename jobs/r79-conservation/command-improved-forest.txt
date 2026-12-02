@@ -1,0 +1,2 @@
+{"accepted":true,"code":"ACCEPTED","command_id":"improve-forest-1","command_kind":"improve_parcel","commands_applied":"1","commands_rejected":"0","detail":"","kind":"command","revision":"1","tick":"1"}
+{"command_id":"improve-forest-1","from_tick":"1","generation":"3","kind":"command_summary","revision":"2","state_hash":"a57f0b18eee783eead8e691b20032bbf93085e28b893b57f4fdce4f3f5211ede","ticks_applied":1,"to_tick":"2"}

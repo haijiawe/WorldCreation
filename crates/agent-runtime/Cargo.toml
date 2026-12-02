@@ -21,3 +21,8 @@ mcp-client = { path = "../mcp-client" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
+
+# `model-client` 是契约冻结的边界声明，本切片只用其类型名、不调用 `complete`；
+# Cargo 1.100 的 `unused_dependencies` 只按 lib 代码判断，这里显式保留该依赖。
+[lints.cargo]
+unused_dependencies = "allow"

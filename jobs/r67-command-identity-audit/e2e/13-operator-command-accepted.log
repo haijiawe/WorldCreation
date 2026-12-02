@@ -1,0 +1,2 @@
+{"accepted":true,"code":"ACCEPTED","command_id":"r67-operator-accepted","command_kind":"set_market_tax","commands_applied":"1","commands_rejected":"0","detail":"","kind":"command","revision":"1","tick":"1"}
+{"command_id":"r67-operator-accepted","from_tick":"1","generation":"3","kind":"command_summary","revision":"2","state_hash":"d12d678cdafa964234d87360a8c8fcdb3ab7e7cd52fcd919d7de5f774d7077a8","ticks_applied":1,"to_tick":"2"}

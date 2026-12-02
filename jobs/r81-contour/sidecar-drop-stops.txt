@@ -1,0 +1,25 @@
+    Blocking waiting for file lock on build directory
+   Compiling serde_core v1.0.229
+   Compiling serde v1.0.229
+   Compiling serde_json v1.0.154
+   Compiling serde_urlencoded v0.7.1
+   Compiling reqwest v0.12.28
+   Compiling model-client v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\model-client)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 37.22s
+     Running tests\sidecar_spawn.rs (D:\hearth-target\debug\deps\sidecar_spawn-d6303d46370b7892.exe)
+
+running 1 test
+
+thread 'drop_stops_the_child_without_a_panic' (4016) panicked at crates\model-client\tests\sidecar_spawn.rs:551:5:
+the recorder must be running before the handle is dropped
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test drop_stops_the_child_without_a_panic ... FAILED
+
+failures:
+
+failures:
+    drop_stops_the_child_without_a_panic
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.59s
+
+error: test failed, to rerun pass `-p model-client --test sidecar_spawn`

@@ -430,17 +430,20 @@ fn route_hops(state: &WorldState, origin: EntityId, destination: EntityId) -> u3
     if from == to {
         return 1;
     }
-    let distance = match (
+    let (distance, terrain) = match (
         state.physical.regions.get(&from),
         state.physical.regions.get(&to),
     ) {
-        (Some(a), Some(b)) => {
-            u32::from(a.x.abs_diff(b.x)).saturating_add(u32::from(a.y.abs_diff(b.y)))
-        }
+        (Some(a), Some(b)) => (
+            u32::from(a.x.abs_diff(b.x)).saturating_add(u32::from(a.y.abs_diff(b.y))),
+            crate::terrain::extra_hops(a, b),
+        ),
         // 两边都查不到区域：按一跳算，别把车卡死。
-        _ => 0,
+        _ => (0, 0),
     };
-    1u32.saturating_add(distance).clamp(1, 3)
+    1u32.saturating_add(distance)
+        .saturating_add(terrain)
+        .clamp(1, 3)
 }
 
 /// 把车斗里的货削到 `capacity` 以内，返回削完的总重。
@@ -1071,6 +1074,42 @@ mod tests {
             arrive_tick,
             Tick::new(72),
             "曼哈顿距离十格，钳到三跳；三跳三天"
+        );
+    }
+
+    /// 同一气候、同一曼哈顿距离，高地目的地要多走一跳。
+    #[test]
+    fn a_highland_destination_adds_a_hop_to_a_one_step_crossing() {
+        let mut state = state_with(2_000, 0, 100);
+        let near = id(EntityKind::Region, 2);
+        state.physical.regions.insert(
+            near,
+            Region {
+                id: near,
+                name: "near".to_owned(),
+                climate_code: 6,
+                food_capacity: Grams::new(10_000),
+                x: 1,
+                y: 0,
+            },
+        );
+        state
+            .physical
+            .locations
+            .get_mut(&there())
+            .expect("目的地")
+            .region = near;
+        assert_eq!(
+            route_hops(&state, here(), there()),
+            2,
+            "同气候低地：1 + 曼哈顿 1 + 地形 0"
+        );
+
+        state.physical.regions.get_mut(&near).expect("新区域").y = 2;
+        assert_eq!(
+            route_hops(&state, here(), there()),
+            3,
+            "同气候高地：0 → 312 米，多一跳"
         );
     }
 

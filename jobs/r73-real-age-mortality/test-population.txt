@@ -1,0 +1,119 @@
+pwsh -NoProfile -File tests/population/run.ps1; exit $LASTEXITCODE
+   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+   Compiling app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
+   Compiling worldctl v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl)
+   Compiling population-baseline v0.0.0 (E:\GitHub\我的项目\WorldCreation-main\tests\population)
+    Finished `test` profile [optimized + debuginfo] target(s) in 46.96s
+     Running unittests src\lib.rs (.tmp\target-population\debug\deps\population_baseline-cb5c838d28526f98.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\baseline.rs (.tmp\target-population\debug\deps\baseline-6bbaaf2cf87fab5f.exe)
+
+running 8 tests
+
+trade_off/settlement: largest site tropical_rainforest site 2 (72) = 9.57% of 752 survivors
+thread 'the_market_only_arms_still_produce_their_recorded_hashes' (19768) panicked at tests\baseline.rs:343:9:
+assertion `left == right` failed: trade_off: the recorded hash is e5729176af81fdaa8a15fee9abb2b7114fd9fd7537d7b9b980dce52aabc0bcbc but this harness measured 2f635b64ad882324cb3864b3d927ffa8f92aacacecde55ef7dfbb331bd567eef; the arm's switches or the census registry changed, so every number quoted from the JOB-0014 ablation is now measuring a different world
+  left: "2f635b64ad882324cb3864b3d927ffa8f92aacacecde55ef7dfbb331bd567eef"
+ right: "e5729176af81fdaa8a15fee9abb2b7114fd9fd7537d7b9b980dce52aabc0bcbc"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+trade_on/settlement: largest site tropical_rainforest site 2 (72) = 7.20% of 1000 survivors
+trade effect: alive 752 → 1000 (+248), deaths 248 → 0, frontier deaths 248 → 0
+frontier reduction: 248 → 0 deaths (100.0%), expected at least 10.0%
+tundra reduction: 71 → 0 deaths (100.0%), expected at least 0.0%
+movement_on/settlement: largest site tropical_rainforest site 2 (72) = 7.20% of 1000 survivors
+world_live/settlement: largest site tropical_rainforest site 2 (72) = 7.20% of 1000 survivors
+trade_off/run1: alive=752 births=0 deaths=248 identity="1000 + 0 - 248 = 752" tick=1000 locations=14 state_hash=2f635b64ad882324cb3864b3d927ffa8f92aacacecde55ef7dfbb331bd567eef deaths_by_location={"continental_dry site 1":15,"continental_dry site 2":18,"ice_cap site 1":72,"ice_cap site 2":72,"tundra site 1":35,"tundra site 2":36} transport=0/0/0/0
+trade_off/run2: alive=752 births=0 deaths=248 identity="1000 + 0 - 248 = 752" tick=1000 locations=14 state_hash=2f635b64ad882324cb3864b3d927ffa8f92aacacecde55ef7dfbb331bd567eef deaths_by_location={"continental_dry site 1":15,"continental_dry site 2":18,"ice_cap site 1":72,"ice_cap site 2":72,"tundra site 1":35,"tundra site 2":36} transport=0/0/0/0
+trade_off: alive=752 births=0 deaths=248 identity="1000 + 0 - 248 = 752" tick=1000 locations=14 state_hash=2f635b64ad882324cb3864b3d927ffa8f92aacacecde55ef7dfbb331bd567eef deaths_by_location={"continental_dry site 1":15,"continental_dry site 2":18,"ice_cap site 1":72,"ice_cap site 2":72,"tundra site 1":35,"tundra site 2":36} transport=0/0/0/0
+trade_off/baseline: alive=746 births=0 deaths=254 state_hash=e5729176af81fdaa8a15fee9abb2b7114fd9fd7537d7b9b980dce52aabc0bcbc
+trade_off/provenance: measured hash is different from the recorded hash
+trade_on/run1: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=451ccda4110452f0c1cc6d064a71c74ddd1257e7f69f6fe696cce4c2e28a3266 deaths_by_location={} transport=37351/33476/3875/802
+trade_on/run2: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=451ccda4110452f0c1cc6d064a71c74ddd1257e7f69f6fe696cce4c2e28a3266 deaths_by_location={} transport=37351/33476/3875/802
+forage_only/settlement: largest site tropical_rainforest site 2 (72) = 7.20% of 1000 survivors
+nature_live/settlement: largest site tropical_rainforest site 2 (72) = 7.20% of 1000 survivors
+trade_on: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=451ccda4110452f0c1cc6d064a71c74ddd1257e7f69f6fe696cce4c2e28a3266 deaths_by_location={} transport=37351/33476/3875/802
+trade_on/baseline: alive=988 births=0 deaths=12 state_hash=ec4eaf579be457df9eb76256dd0832b6b006287d6499fa1410ee1808593c5c24
+movement_on/run1: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=7971228fe3ea3e16c908f9dbea4f6057c4e4708c7482630e35f8c0ce49558cc7 deaths_by_location={} transport=37351/33476/3875/802
+movement_on/run2: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=7971228fe3ea3e16c908f9dbea4f6057c4e4708c7482630e35f8c0ce49558cc7 deaths_by_location={} transport=37351/33476/3875/802
+trade_on/provenance: measured hash is different from the recorded hash
+world_live/run1: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=2ffa4fb1a8adf260f36405a702ca681a01f8930e09f8f3ee5ffff0d034d40775 deaths_by_location={} transport=31532/28392/3140/50
+world_live/run2: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=2ffa4fb1a8adf260f36405a702ca681a01f8930e09f8f3ee5ffff0d034d40775 deaths_by_location={} transport=31532/28392/3140/50
+movement_on: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=7971228fe3ea3e16c908f9dbea4f6057c4e4708c7482630e35f8c0ce49558cc7 deaths_by_location={} transport=37351/33476/3875/802
+movement_on/baseline: alive=988 births=0 deaths=12 state_hash=014663d3c740e509e8f789916a12bfca67b7fbdbc793731bb25fcff2e962cff2
+movement_on/provenance: measured hash is different from the recorded hash
+test the_baseline_documents_the_ablation_it_claims ... forage_only/run1: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=1ab40180723899eba080da9f3319caafbeea4f0d713d3d11b37b8f6af27bb749 deaths_by_location={} transport=31532/28392/3140/50
+
+ok
+forage_only/run2: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=1ab40180723899eba080da9f3319caafbeea4f0d713d3d11b37b8f6af27bb749 deaths_by_location={} transport=31532/28392/3140/50
+world_live: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=2ffa4fb1a8adf260f36405a702ca681a01f8930e09f8f3ee5ffff0d034d40775 deaths_by_location={} transport=31532/28392/3140/50
+world_live/baseline: alive=988 births=0 deaths=12 state_hash=eb9f7123ffc89d06ae2e891eaba20d4107dcc05005b700ab2bcdda87c8016910
+world_live/provenance: measured hash is different from the recorded hash
+thread 'every_arm_stays_inside_the_committed_baseline_bands' (30036) panicked at tests\baseline.rs:124:5:
+population baseline drift (34 problem(s)):
+trade_on: deaths: measured 0, baseline 12, delta -12 (-100.0%), allowed ±2.5% (±0.3) — deaths = beings + births − alive, so this band is the complement of the alive band and is measured on the same runs. The tightest anchor is a ±1% cohort change moving deaths by 1.9% (312 → 306), which ±2.5% (±8 of 312) absorbs with margin; opening the forage channel moves deaths by 17% (312 → 259) and turning trade off by 20% (259 → 312), both far outside.
+test no_band_is_wider_than_the_claim_it_guards ... nature_live/run1: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=263cd83d77dd06a2f12a83d0ea79306e25c97070ae05791ed7008d214565c7b1 deaths_by_location={} transport=33567/30007/3560/884
+oknature_live/run2: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=263cd83d77dd06a2f12a83d0ea79306e25c97070ae05791ed7008d214565c7b1 deaths_by_location={} transport=33567/30007/3560/884
+
+forage_only: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=1ab40180723899eba080da9f3319caafbeea4f0d713d3d11b37b8f6af27bb749 deaths_by_location={} transport=31532/28392/3140/50
+test the_trade_slice_still_saves_lives_on_the_cold_frontier ... forage_only/baseline: alive=988 births=0 deaths=12 state_hash=a606e5c062aeba9906a93ddde9ee09c2b2a4e42af4fca5e79e085f47bde2b035
+okforage_only/provenance: measured hash is different from the recorded hash
+
+trade_on: grain_by_location[mediterranean site 1]: measured 1079, baseline 1284, delta -205, allowed ±64 — Market GRAIN stocks split into two regimes: nearly empty frontier markets (0–9 g at seed 1) and stocked ones (599, 1,170, 2,377, 4,613, 21,004 g). A percentage band is meaningless on a two-gram stock — 150% drift is 3 grams — so a market may move by max(5% of its stock, 40 g). 40 g is below the smallest stocked market (599 g) and above the 3 g noise a ±1% cohort change produced; the trade arm's re-distribution (frontier 2–7 g → 599 g) is orders of magnitude outside either bound.
+trade_on: grain_by_location[tropical_savanna site 1]: measured 817, baseline 877, delta -60, allowed ±44 — Market GRAIN stocks split into two regimes: nearly empty frontier markets (0–9 g at seed 1) and stocked ones (599, 1,170, 2,377, 4,613, 21,004 g). A percentage band is meaningless on a two-gram stock — 150% drift is 3 grams — so a market may move by max(5% of its stock, 40 g). 40 g is below the smallest stocked market (599 g) and above the 3 g noise a ±1% cohort change produced; the trade arm's re-distribution (frontier 2–7 g → 599 g) is orders of magnitude outside either bound.
+trade_on: frontier: the run recorded no deaths at all
+nature_live: alive=1000 births=0 deaths=0 identity="1000 + 0 - 0 = 1000" tick=1000 locations=14 state_hash=263cd83d77dd06a2f12a83d0ea79306e25c97070ae05791ed7008d214565c7b1 deaths_by_location={} transport=33567/30007/3560/884
+nature_live/baseline: alive=988 births=0 deaths=12 state_hash=9abc1b6d8c36166655f4178b21a34a3200e23a07bd747fc44113e030b4c569f3
+nature_live/provenance: measured hash is different from the recorded hash
+test a_pile_up_is_reported_by_the_gate_and_not_only_by_this_file ... ok
+test the_world_does_not_pack_itself_into_one_settlement ... ok
+test the_market_only_arms_still_produce_their_recorded_hashes ... FAILED
+test two_runs_of_the_same_seed_are_bit_identical ... ok
+movement_on: deaths: measured 0, baseline 12, delta -12 (-100.0%), allowed ±8.0% (±1.0) — 210 measured (was 205), and deaths = beings + births − alive, so this band is the complement of the alive band measured on harder numbers. A ±1% cohort change moved deaths by 6.21%, so 8.0% (±17) absorbs it. The claims the gate protects are coarser: JOB-0023's breeding gate took the market-only arms to 312/259 deaths and the full world to 117, all far outside; a walking-path regression that stops the exodus shows up here as the ice-cap death toll climbing by dozens. JOB-0097 re-pinned this band at 115 deaths; specialisation put more food on the table, so the older range no longer describes this world.
+movement_on: grain_by_location[mediterranean site 1]: measured 1079, baseline 4666, delta -3587, allowed ±747 — This arm has a market whose stock is small enough that a percentage band needs its own width, and the frontier is where it bites: after JOB-0091 the tundra site 2 stock is 131 g instead of 316 g while every stocked site is unchanged at 583–600 g, so 16% (±21 there, ±96 on a stocked site) absorbs it and `max(16%, 40 g)` still catches the trade claims — a trade slice that stops shipping moves those by hundreds. JOB-0097 re-pinned the grain table on the same run: with milling limited to millers the surplus stays in the market as grain instead of being ground away.
+movement_on: grain_by_location[mediterranean site 2]: measured 4697, baseline 1737, delta +2960, allowed ±278 — This arm has a market whose stock is small enough that a percentage band needs its own width, and the frontier is where it bites: after JOB-0091 the tundra site 2 stock is 131 g instead of 316 g while every stocked site is unchanged at 583–600 g, so 16% (±21 there, ±96 on a stocked site) absorbs it and `max(16%, 40 g)` still catches the trade claims — a trade slice that stops shipping moves those by hundreds. JOB-0097 re-pinned the grain table on the same run: with milling limited to millers the surplus stays in the market as grain instead of being ground away.
+movement_on: grain_by_location[tropical_savanna site 1]: measured 817, baseline 1030, delta -213, allowed ±165 — This arm has a market whose stock is small enough that a percentage band needs its own width, and the frontier is where it bites: after JOB-0091 the tundra site 2 stock is 131 g instead of 316 g while every stocked site is unchanged at 583–600 g, so 16% (±21 there, ±96 on a stocked site) absorbs it and `max(16%, 40 g)` still catches the trade claims — a trade slice that stops shipping moves those by hundreds. JOB-0097 re-pinned the grain table on the same run: with milling limited to millers the surplus stays in the market as grain instead of being ground away.
+movement_on: burned: measured 3875, baseline 3577, delta +298 (+8.3%), allowed ±5.0% (±178.8) — Same shape as the file-level band: shipped/delivered/burned/levy are sums over 1,000 ticks of small clearing payloads, here 51,575 / 45,064 / 6,511 / 61,308 — within a fraction of a percent of the JOB-0047 readings, because trade does not care whether beings walk. 5% covers cohort noise and a trade regression is orders of magnitude larger. JOB-0097 re-pinned the transport totals on the same run.
+movement_on: levy: measured 802, baseline 681, delta +121 (+17.8%), allowed ±5.0% (±34.0) — Same shape as the file-level band: shipped/delivered/burned/levy are sums over 1,000 ticks of small clearing payloads, here 51,575 / 45,064 / 6,511 / 61,308 — within a fraction of a percent of the JOB-0047 readings, because trade does not care whether beings walk. 5% covers cohort noise and a trade regression is orders of magnitude larger. JOB-0097 re-pinned the transport totals on the same run.
+movement_on: frontier: the run recorded no deaths at all
+world_live: deaths: measured 0, baseline 12, delta -12 (-100.0%), allowed ±16.0% (±1.9) — 117 measured (was 121), the lowest death toll in the file, so a percentage band on it is coarse by nature. A ±1% cohort change moved deaths by 14.29%, so 16.0% (±19) absorbs it. The failure this arm catches is not subtle: trade_off sits at 323 deaths and movement_on at 210, both far outside. JOB-0097 re-pinned this band at 27 deaths; specialisation put more food on the table, so the older range no longer describes this world.
+world_live: grain_by_location[mediterranean site 1]: measured 1520, baseline 4937, delta -3417, allowed ±247 — The tightest grain band in the file: this arm's markets are the best supplied, so the stocked sites sit at 583–600 g and the frontier ones at 0–205 g (tundra site 1 is 102 g after JOB-0096, down from 205 g because material goods now flow through the same markets and their tax lifts wages). max(5%, 40 g) absorbs a cohort change — ±1% moved one site by at most 6 g — and still catches a supply collapse. JOB-0097 re-pinned the grain table on the same run: with milling limited to millers the surplus stays in the market as grain instead of being ground away.
+world_live: grain_by_location[mediterranean site 2]: measured 5835, baseline 3106, delta +2729, allowed ±155 — The tightest grain band in the file: this arm's markets are the best supplied, so the stocked sites sit at 583–600 g and the frontier ones at 0–205 g (tundra site 1 is 102 g after JOB-0096, down from 205 g because material goods now flow through the same markets and their tax lifts wages). max(5%, 40 g) absorbs a cohort change — ±1% moved one site by at most 6 g — and still catches a supply collapse. JOB-0097 re-pinned the grain table on the same run: with milling limited to millers the surplus stays in the market as grain instead of being ground away.
+world_live: grain_by_location[tropical_savanna site 1]: measured 848, baseline 1030, delta -182, allowed ±52 — The tightest grain band in the file: this arm's markets are the best supplied, so the stocked sites sit at 583–600 g and the frontier ones at 0–205 g (tundra site 1 is 102 g after JOB-0096, down from 205 g because material goods now flow through the same markets and their tax lifts wages). max(5%, 40 g) absorbs a cohort change — ±1% moved one site by at most 6 g — and still catches a supply collapse. JOB-0097 re-pinned the grain table on the same run: with milling limited to millers the surplus stays in the market as grain instead of being ground away.
+world_live: burned: measured 3140, baseline 2865, delta +275 (+9.6%), allowed ±5.0% (±143.2) — Same shape as the file-level band. This arm ships the most grain of the four (52,318 g shipped, 45,586 delivered, 6,732 burned, 63,394 levy) because the walking and foraging channels create demand elsewhere; 5% covers cohort noise and a trade regression is orders of magnitude larger. JOB-0097 re-pinned the transport totals on the same run.
+world_live: frontier: the run recorded no deaths at all
+forage_only: deaths: measured 0, baseline 12, delta -12 (-100.0%), allowed ±3.0% (±0.4) — 129 measured, and deaths = beings + births − alive, so this band is the complement of the alive band on harder numbers. A ±1% cohort change moved deaths by 2.3%; 3.0% (±4) absorbs it. Reopening movement drops deaths to 107 (17% below), which spills out. JOB-0097 re-pinned this band at 55 deaths; specialisation put more food on the table, so the older range no longer describes this world.
+forage_only: grain_by_location[mediterranean site 1]: measured 1520, baseline 1836, delta -316, allowed ±92 — Same two-regime argument as the other arms: frontier markets sit at 0–9 g and stocked ones at 583–600 g, so the band is max(5% of the stock, 40 g). JOB-0097 re-pinned the grain table on the same run: with milling limited to millers the surplus stays in the market as grain instead of being ground away.
+forage_only: frontier: the run recorded no deaths at all
+nature_live: deaths: measured 0, baseline 12, delta -12 (-100.0%), allowed ±0.0% (±0.0) — 0.0（精确比对），理由已经换过两次。JOB-0069 那次测出来自然层下一个人都不死，所以写的是「第一次死亡就是真实的模型变更」。JOB-0080 把营养级带进来之后这个世界真的在死人（181），JOB-0091 修掉传送带后是 228。仍然精确比对，理由同样成立：自然层的死亡总数是它食物预算的直接读数，挪动就说明模型变了；真要改，就按老规矩重钉并在这里写新理由。 JOB-0097 re-pinned this band at 196 deaths; specialisation put more food on the table, so the older range no longer describes this world.
+nature_live: deaths_by_location[continental_dry site 1]: measured 0, baseline 1, delta -1, allowed ±0 — 同样精确：现在是 continental_dry 两站点 35/34、ice_cap 两站点 14/15、tundra 两站点 65/65。旧理由写的「没有地点报死亡」只对 JOB-0069 之前的世界成立，营养级落地后这句已经不作数；冰原现在也死人了（14/15），因为营养级让冰原上的人吃不到东西。 JOB-0097 re-pinned the per-location table on the same run.
+nature_live: deaths_by_location[ice_cap site 1]: measured 0, baseline 2, delta -2, allowed ±0 — 同样精确：现在是 continental_dry 两站点 35/34、ice_cap 两站点 14/15、tundra 两站点 65/65。旧理由写的「没有地点报死亡」只对 JOB-0069 之前的世界成立，营养级落地后这句已经不作数；冰原现在也死人了（14/15），因为营养级让冰原上的人吃不到东西。 JOB-0097 re-pinned the per-location table on the same run.
+nature_live: deaths_by_location[ice_cap site 2]: measured 0, baseline 1, delta -1, allowed ±0 — 同样精确：现在是 continental_dry 两站点 35/34、ice_cap 两站点 14/15、tundra 两站点 65/65。旧理由写的「没有地点报死亡」只对 JOB-0069 之前的世界成立，营养级落地后这句已经不作数；冰原现在也死人了（14/15），因为营养级让冰原上的人吃不到东西。 JOB-0097 re-pinned the per-location table on the same run.
+nature_live: deaths_by_location[mediterranean site 1]: measured 0, baseline 1, delta -1, allowed ±0 — 同样精确：现在是 continental_dry 两站点 35/34、ice_cap 两站点 14/15、tundra 两站点 65/65。旧理由写的「没有地点报死亡」只对 JOB-0069 之前的世界成立，营养级落地后这句已经不作数；冰原现在也死人了（14/15），因为营养级让冰原上的人吃不到东西。 JOB-0097 re-pinned the per-location table on the same run.
+nature_live: deaths_by_location[tropical_monsoon site 1]: measured 0, baseline 1, delta -1, allowed ±0 — 同样精确：现在是 continental_dry 两站点 35/34、ice_cap 两站点 14/15、tundra 两站点 65/65。旧理由写的「没有地点报死亡」只对 JOB-0069 之前的世界成立，营养级落地后这句已经不作数；冰原现在也死人了（14/15），因为营养级让冰原上的人吃不到东西。 JOB-0097 re-pinned the per-location table on the same run.
+nature_live: deaths_by_location[tropical_monsoon site 2]: measured 0, baseline 1, delta -1, allowed ±0 — 同样精确：现在是 continental_dry 两站点 35/34、ice_cap 两站点 14/15、tundra 两站点 65/65。旧理由写的「没有地点报死亡」只对 JOB-0069 之前的世界成立，营养级落地后这句已经不作数；冰原现在也死人了（14/15），因为营养级让冰原上的人吃不到东西。 JOB-0097 re-pinned the per-location table on the same run.
+nature_live: deaths_by_location[tropical_rainforest site 1]: measured 0, baseline 1, delta -1, allowed ±0 — 同样精确：现在是 continental_dry 两站点 35/34、ice_cap 两站点 14/15、tundra 两站点 65/65。旧理由写的「没有地点报死亡」只对 JOB-0069 之前的世界成立，营养级落地后这句已经不作数；冰原现在也死人了（14/15），因为营养级让冰原上的人吃不到东西。 JOB-0097 re-pinned the per-location table on the same run.
+nature_live: deaths_by_location[tropical_rainforest site 2]: measured 0, baseline 1, delta -1, allowed ±0 — 同样精确：现在是 continental_dry 两站点 35/34、ice_cap 两站点 14/15、tundra 两站点 65/65。旧理由写的「没有地点报死亡」只对 JOB-0069 之前的世界成立，营养级落地后这句已经不作数；冰原现在也死人了（14/15），因为营养级让冰原上的人吃不到东西。 JOB-0097 re-pinned the per-location table on the same run.
+nature_live: deaths_by_location[tundra site 1]: measured 0, baseline 1, delta -1, allowed ±0 — 同样精确：现在是 continental_dry 两站点 35/34、ice_cap 两站点 14/15、tundra 两站点 65/65。旧理由写的「没有地点报死亡」只对 JOB-0069 之前的世界成立，营养级落地后这句已经不作数；冰原现在也死人了（14/15），因为营养级让冰原上的人吃不到东西。 JOB-0097 re-pinned the per-location table on the same run.
+nature_live: deaths_by_location[tundra site 2]: measured 0, baseline 2, delta -2, allowed ±0 — 同样精确：现在是 continental_dry 两站点 35/34、ice_cap 两站点 14/15、tundra 两站点 65/65。旧理由写的「没有地点报死亡」只对 JOB-0069 之前的世界成立，营养级落地后这句已经不作数；冰原现在也死人了（14/15），因为营养级让冰原上的人吃不到东西。 JOB-0097 re-pinned the per-location table on the same run.
+nature_live: grain_by_location[mediterranean site 1]: measured 4481, baseline 11330, delta -6849, allowed ±566 — 荒野库存是自然层每一轮抬起来的地板，微调自然层就会把它挪动几百克；在这个注册表里它不是可测的经济量。这条带子是形状检查——粮食仍落在同样的地方——不是精度主张。现值里 continental_dry site 1 是 6 g、oceanic 与 tundra 两站点是个位数，所以实际起作用的往往是 40 g 那一半。 JOB-0097 re-pinned the grain table on the same run: with milling limited to millers the surplus stays in the market as grain instead of being ground away.
+nature_live: grain_by_location[mediterranean site 2]: measured 9406, baseline 5910, delta +3496, allowed ±296 — 荒野库存是自然层每一轮抬起来的地板，微调自然层就会把它挪动几百克；在这个注册表里它不是可测的经济量。这条带子是形状检查——粮食仍落在同样的地方——不是精度主张。现值里 continental_dry site 1 是 6 g、oceanic 与 tundra 两站点是个位数，所以实际起作用的往往是 40 g 那一半。 JOB-0097 re-pinned the grain table on the same run: with milling limited to millers the surplus stays in the market as grain instead of being ground away.
+nature_live: grain_by_location[tropical_savanna site 1]: measured 3487, baseline 4238, delta -751, allowed ±212 — 荒野库存是自然层每一轮抬起来的地板，微调自然层就会把它挪动几百克；在这个注册表里它不是可测的经济量。这条带子是形状检查——粮食仍落在同样的地方——不是精度主张。现值里 continental_dry site 1 是 6 g、oceanic 与 tundra 两站点是个位数，所以实际起作用的往往是 40 g 那一半。 JOB-0097 re-pinned the grain table on the same run: with milling limited to millers the surplus stays in the market as grain instead of being ground away.
+
+The bands and their reasons live in tests/population/baseline.json. If the change that moved these numbers is intended, update the baseline in the same commit and say which design decision moved it; if it is not intended, the cause is in world-sim.
+test every_arm_stays_inside_the_committed_baseline_bands ... FAILED
+
+failures:
+
+failures:
+    every_arm_stays_inside_the_committed_baseline_bands
+    the_market_only_arms_still_produce_their_recorded_hashes
+
+test result: FAILED. 6 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 33.52s
+
+error: test failed, to rerun pass `--test baseline`
+test-population: 80.8 s wall, exit 101
+error: recipe `test-population` failed on line 166 with exit code 101

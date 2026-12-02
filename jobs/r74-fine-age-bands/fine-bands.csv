@@ -1,0 +1,23 @@
+band,exposure_years,natural_deaths,natural_mortality_per_1000,swiss_per_1000,expected_deaths,ratio,ratio_95_low,ratio_95_high,evaluable,includes_one,gate_reason
+0,290.97,0,0.00,3.17,0.92,0,0,4.01,false,true,expected<5 deaths
+1-4,1125.53,0,0.00,0.11,0.12,0,0,30.742,false,true,expected<5 deaths
+5-9,1271.92,0,0.00,0.05,0.06,0,0,61.483,false,true,expected<5 deaths
+10-14,1274.55,0,0.00,0.07,0.08,0,0,46.112,false,true,expected<5 deaths
+15-19,1797.23,0,0.00,0.17,0.31,0,0,11.9,false,true,expected<5 deaths
+20-24,2075.35,0,0.00,0.27,0.55,0,0,6.707,false,true,expected<5 deaths
+25-29,2188.17,1,0.45,0.28,0.60,1.667,0.022,9.273,false,true,expected<5 deaths
+30-34,2153.26,0,0.00,0.33,0.71,0,0,5.196,false,true,expected<5 deaths
+35-39,1974.16,2,1.01,0.46,0.90,2.222,0.25,8.023,false,true,expected<5 deaths
+40-44,2075.95,3,1.44,0.71,1.47,2.041,0.41,5.963,false,true,expected<5 deaths
+45-49,1973.92,6,3.03,1.19,2.34,2.564,0.936,5.581,false,true,expected<5 deaths
+50-54,926.42,3,3.23,2.00,1.86,1.613,0.324,4.713,false,true,expected<5 deaths
+55-59,682.94,2,2.92,3.29,2.25,0.889,0.1,3.209,false,true,expected<5 deaths
+60-64,721.51,2,2.77,5.45,3.93,0.509,0.057,1.837,false,true,expected<5 deaths
+65-69,910.22,9,9.88,8.77,7.98,1.128,0.515,2.141,true,true,exposure>=100 and expected>=5
+70-74,961.06,15,15.60,14.13,13.58,1.105,0.618,1.822,true,true,exposure>=100 and expected>=5
+75-79,1025.96,19,18.51,24.04,24.66,0.77,0.464,1.203,true,true,exposure>=100 and expected>=5
+80-84,917.51,36,39.23,47.20,43.31,0.831,0.582,1.151,true,true,exposure>=100 and expected>=5
+85-89,183.64,16,87.12,97.22,17.85,0.896,0.512,1.456,true,true,exposure>=100 and expected>=5
+90-94,0.00,0,0.00,188.99,0.00,0,0,0,false,NA,exposure<100 person-years
+95-99,0.00,0,0.00,328.82,0.00,0,0,0,false,NA,exposure<100 person-years
+100+,0.00,0,0.00,517.38,0.00,0,0,0,false,NA,exposure<100 person-years

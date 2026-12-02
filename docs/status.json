@@ -1,0 +1,42 @@
+{
+  "updated": "2026-12-02",
+  "baseline": "R84",
+  "schema_version": 40,
+  "generator_version": 4,
+  "workspace_members": 25,
+  "product_crates": 15,
+  "shipped_systems": 53,
+  "registry_conflicts": 1007,
+  "tauri_ipc": 44,
+  "caps": 105,
+  "tests": {
+    "sections": 208,
+    "passed": 4241,
+    "failed": 0,
+    "ignored": 9,
+    "filtered": 4
+  },
+  "test_population": {
+    "seconds": 414.4,
+    "passed": 8
+  },
+  "grid": {
+    "d1": 63,
+    "d2": 36,
+    "d3": 1,
+    "na": 44
+  },
+  "world_layer": {
+    "total": 36,
+    "d1": 6,
+    "d2": 29,
+    "d3": 1,
+    "advanceable": 31
+  },
+  "universe_layer": {
+    "total": 108,
+    "na": 44,
+    "d1": 57,
+    "d2": 7
+  }
+}

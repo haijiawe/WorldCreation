@@ -1,0 +1,2109 @@
+{
+  "schema": 1,
+  "source": ".tmp/r66",
+  "generated_by": "jobs/r69-demography-ledger/collect.mjs",
+  "note": "只读 demography 快照；alive/dead 是终点状态，不是期间人年，不能直接当 CBR/CDR。",
+  "totals": {
+    "worlds": 16,
+    "alive_count": 8196,
+    "dead_count": 96,
+    "birth_records": 8292,
+    "age_missing": 0,
+    "unknown_death_cause": 0,
+    "deaths_by_cause": [
+      {
+        "cause": "disease",
+        "code": 6,
+        "count": 2
+      },
+      {
+        "cause": "fate",
+        "code": 7,
+        "count": 94
+      }
+    ],
+    "age_bands": [
+      {
+        "band": "0-4",
+        "alive": 533,
+        "dead": 0
+      },
+      {
+        "band": "5-9",
+        "alive": 407,
+        "dead": 0
+      },
+      {
+        "band": "10-14",
+        "alive": 435,
+        "dead": 0
+      },
+      {
+        "band": "15-19",
+        "alive": 660,
+        "dead": 0
+      },
+      {
+        "band": "20-24",
+        "alive": 694,
+        "dead": 0
+      },
+      {
+        "band": "25-29",
+        "alive": 751,
+        "dead": 0
+      },
+      {
+        "band": "30-34",
+        "alive": 722,
+        "dead": 0
+      },
+      {
+        "band": "35-39",
+        "alive": 659,
+        "dead": 0
+      },
+      {
+        "band": "40-44",
+        "alive": 701,
+        "dead": 0
+      },
+      {
+        "band": "45-49",
+        "alive": 664,
+        "dead": 0
+      },
+      {
+        "band": "50-54",
+        "alive": 239,
+        "dead": 0
+      },
+      {
+        "band": "55-59",
+        "alive": 231,
+        "dead": 0
+      },
+      {
+        "band": "60-64",
+        "alive": 256,
+        "dead": 1
+      },
+      {
+        "band": "65-69",
+        "alive": 318,
+        "dead": 0
+      },
+      {
+        "band": "70-74",
+        "alive": 346,
+        "dead": 0
+      },
+      {
+        "band": "75-79",
+        "alive": 330,
+        "dead": 16
+      },
+      {
+        "band": "80-84",
+        "alive": 247,
+        "dead": 76
+      },
+      {
+        "band": "85+",
+        "alive": 3,
+        "dead": 3
+      }
+    ]
+  },
+  "by_tier": {
+    "small_3y": {
+      "worlds": 8,
+      "alive_count": 215,
+      "dead_count": 10,
+      "birth_records": 225,
+      "age_missing": 0,
+      "unknown_death_cause": 0,
+      "deaths_by_cause": [
+        {
+          "cause": "fate",
+          "code": 7,
+          "count": 10
+        }
+      ],
+      "age_bands": [
+        {
+          "band": "0-4",
+          "alive": 9,
+          "dead": 0
+        },
+        {
+          "band": "5-9",
+          "alive": 13,
+          "dead": 0
+        },
+        {
+          "band": "10-14",
+          "alive": 11,
+          "dead": 0
+        },
+        {
+          "band": "15-19",
+          "alive": 15,
+          "dead": 0
+        },
+        {
+          "band": "20-24",
+          "alive": 18,
+          "dead": 0
+        },
+        {
+          "band": "25-29",
+          "alive": 20,
+          "dead": 0
+        },
+        {
+          "band": "30-34",
+          "alive": 16,
+          "dead": 0
+        },
+        {
+          "band": "35-39",
+          "alive": 23,
+          "dead": 0
+        },
+        {
+          "band": "40-44",
+          "alive": 22,
+          "dead": 0
+        },
+        {
+          "band": "45-49",
+          "alive": 13,
+          "dead": 0
+        },
+        {
+          "band": "50-54",
+          "alive": 13,
+          "dead": 0
+        },
+        {
+          "band": "55-59",
+          "alive": 4,
+          "dead": 0
+        },
+        {
+          "band": "60-64",
+          "alive": 9,
+          "dead": 0
+        },
+        {
+          "band": "65-69",
+          "alive": 9,
+          "dead": 0
+        },
+        {
+          "band": "70-74",
+          "alive": 2,
+          "dead": 0
+        },
+        {
+          "band": "75-79",
+          "alive": 13,
+          "dead": 0
+        },
+        {
+          "band": "80-84",
+          "alive": 2,
+          "dead": 7
+        },
+        {
+          "band": "85+",
+          "alive": 3,
+          "dead": 3
+        }
+      ]
+    },
+    "thousand_1y": {
+      "worlds": 8,
+      "alive_count": 7981,
+      "dead_count": 86,
+      "birth_records": 8067,
+      "age_missing": 0,
+      "unknown_death_cause": 0,
+      "deaths_by_cause": [
+        {
+          "cause": "disease",
+          "code": 6,
+          "count": 2
+        },
+        {
+          "cause": "fate",
+          "code": 7,
+          "count": 84
+        }
+      ],
+      "age_bands": [
+        {
+          "band": "0-4",
+          "alive": 524,
+          "dead": 0
+        },
+        {
+          "band": "5-9",
+          "alive": 394,
+          "dead": 0
+        },
+        {
+          "band": "10-14",
+          "alive": 424,
+          "dead": 0
+        },
+        {
+          "band": "15-19",
+          "alive": 645,
+          "dead": 0
+        },
+        {
+          "band": "20-24",
+          "alive": 676,
+          "dead": 0
+        },
+        {
+          "band": "25-29",
+          "alive": 731,
+          "dead": 0
+        },
+        {
+          "band": "30-34",
+          "alive": 706,
+          "dead": 0
+        },
+        {
+          "band": "35-39",
+          "alive": 636,
+          "dead": 0
+        },
+        {
+          "band": "40-44",
+          "alive": 679,
+          "dead": 0
+        },
+        {
+          "band": "45-49",
+          "alive": 651,
+          "dead": 0
+        },
+        {
+          "band": "50-54",
+          "alive": 226,
+          "dead": 0
+        },
+        {
+          "band": "55-59",
+          "alive": 227,
+          "dead": 0
+        },
+        {
+          "band": "60-64",
+          "alive": 247,
+          "dead": 1
+        },
+        {
+          "band": "65-69",
+          "alive": 309,
+          "dead": 0
+        },
+        {
+          "band": "70-74",
+          "alive": 344,
+          "dead": 0
+        },
+        {
+          "band": "75-79",
+          "alive": 317,
+          "dead": 16
+        },
+        {
+          "band": "80-84",
+          "alive": 245,
+          "dead": 69
+        },
+        {
+          "band": "85+",
+          "alive": 0,
+          "dead": 0
+        }
+      ]
+    }
+  },
+  "worlds": [
+    {
+      "world": "small-3y-seed-1",
+      "tier": "small_3y",
+      "seed": 1,
+      "alive_count": 27,
+      "dead_count": 1,
+      "birth_records": 28,
+      "mean_age_years_x100": 3910,
+      "median_age_years_x100": 3699,
+      "age_missing": 0,
+      "unknown_death_cause": 0,
+      "deaths_by_cause": [
+        {
+          "cause": "fate",
+          "code": 7,
+          "count": 1
+        }
+      ],
+      "age_bands": [
+        {
+          "alive": 0,
+          "band": "0-4",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "5-9",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "10-14",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "15-19",
+          "dead": 0
+        },
+        {
+          "alive": 4,
+          "band": "20-24",
+          "dead": 0
+        },
+        {
+          "alive": 6,
+          "band": "25-29",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "30-34",
+          "dead": 0
+        },
+        {
+          "alive": 3,
+          "band": "35-39",
+          "dead": 0
+        },
+        {
+          "alive": 5,
+          "band": "40-44",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "45-49",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "50-54",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "55-59",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "60-64",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "65-69",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "70-74",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "75-79",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "80-84",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "85+",
+          "dead": 1
+        }
+      ]
+    },
+    {
+      "world": "small-3y-seed-2",
+      "tier": "small_3y",
+      "seed": 2,
+      "alive_count": 28,
+      "dead_count": 0,
+      "birth_records": 28,
+      "mean_age_years_x100": 3692,
+      "median_age_years_x100": 3549,
+      "age_missing": 0,
+      "unknown_death_cause": 0,
+      "deaths_by_cause": [],
+      "age_bands": [
+        {
+          "alive": 2,
+          "band": "0-4",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "5-9",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "10-14",
+          "dead": 0
+        },
+        {
+          "alive": 3,
+          "band": "15-19",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "20-24",
+          "dead": 0
+        },
+        {
+          "alive": 3,
+          "band": "25-29",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "30-34",
+          "dead": 0
+        },
+        {
+          "alive": 3,
+          "band": "35-39",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "40-44",
+          "dead": 0
+        },
+        {
+          "alive": 3,
+          "band": "45-49",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "50-54",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "55-59",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "60-64",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "65-69",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "70-74",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "75-79",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "80-84",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "85+",
+          "dead": 0
+        }
+      ]
+    },
+    {
+      "world": "small-3y-seed-3",
+      "tier": "small_3y",
+      "seed": 3,
+      "alive_count": 25,
+      "dead_count": 3,
+      "birth_records": 28,
+      "mean_age_years_x100": 3591,
+      "median_age_years_x100": 2999,
+      "age_missing": 0,
+      "unknown_death_cause": 0,
+      "deaths_by_cause": [
+        {
+          "cause": "fate",
+          "code": 7,
+          "count": 3
+        }
+      ],
+      "age_bands": [
+        {
+          "alive": 1,
+          "band": "0-4",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "5-9",
+          "dead": 0
+        },
+        {
+          "alive": 4,
+          "band": "10-14",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "15-19",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "20-24",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "25-29",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "30-34",
+          "dead": 0
+        },
+        {
+          "alive": 3,
+          "band": "35-39",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "40-44",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "45-49",
+          "dead": 0
+        },
+        {
+          "alive": 3,
+          "band": "50-54",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "55-59",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "60-64",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "65-69",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "70-74",
+          "dead": 0
+        },
+        {
+          "alive": 3,
+          "band": "75-79",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "80-84",
+          "dead": 2
+        },
+        {
+          "alive": 1,
+          "band": "85+",
+          "dead": 1
+        }
+      ]
+    },
+    {
+      "world": "small-3y-seed-4",
+      "tier": "small_3y",
+      "seed": 4,
+      "alive_count": 26,
+      "dead_count": 2,
+      "birth_records": 28,
+      "mean_age_years_x100": 4515,
+      "median_age_years_x100": 4249,
+      "age_missing": 0,
+      "unknown_death_cause": 0,
+      "deaths_by_cause": [
+        {
+          "cause": "fate",
+          "code": 7,
+          "count": 2
+        }
+      ],
+      "age_bands": [
+        {
+          "alive": 0,
+          "band": "0-4",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "5-9",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "10-14",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "15-19",
+          "dead": 0
+        },
+        {
+          "alive": 4,
+          "band": "20-24",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "25-29",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "30-34",
+          "dead": 0
+        },
+        {
+          "alive": 3,
+          "band": "35-39",
+          "dead": 0
+        },
+        {
+          "alive": 3,
+          "band": "40-44",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "45-49",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "50-54",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "55-59",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "60-64",
+          "dead": 0
+        },
+        {
+          "alive": 4,
+          "band": "65-69",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "70-74",
+          "dead": 0
+        },
+        {
+          "alive": 3,
+          "band": "75-79",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "80-84",
+          "dead": 2
+        },
+        {
+          "alive": 0,
+          "band": "85+",
+          "dead": 0
+        }
+      ]
+    },
+    {
+      "world": "small-3y-seed-5",
+      "tier": "small_3y",
+      "seed": 5,
+      "alive_count": 26,
+      "dead_count": 2,
+      "birth_records": 28,
+      "mean_age_years_x100": 3442,
+      "median_age_years_x100": 3049,
+      "age_missing": 0,
+      "unknown_death_cause": 0,
+      "deaths_by_cause": [
+        {
+          "cause": "fate",
+          "code": 7,
+          "count": 2
+        }
+      ],
+      "age_bands": [
+        {
+          "alive": 2,
+          "band": "0-4",
+          "dead": 0
+        },
+        {
+          "alive": 3,
+          "band": "5-9",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "10-14",
+          "dead": 0
+        },
+        {
+          "alive": 3,
+          "band": "15-19",
+          "dead": 0
+        },
+        {
+          "alive": 3,
+          "band": "20-24",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "25-29",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "30-34",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "35-39",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "40-44",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "45-49",
+          "dead": 0
+        },
+        {
+          "alive": 3,
+          "band": "50-54",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "55-59",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "60-64",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "65-69",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "70-74",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "75-79",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "80-84",
+          "dead": 2
+        },
+        {
+          "alive": 0,
+          "band": "85+",
+          "dead": 0
+        }
+      ]
+    },
+    {
+      "world": "small-3y-seed-6",
+      "tier": "small_3y",
+      "seed": 6,
+      "alive_count": 29,
+      "dead_count": 0,
+      "birth_records": 29,
+      "mean_age_years_x100": 3807,
+      "median_age_years_x100": 3599,
+      "age_missing": 0,
+      "unknown_death_cause": 0,
+      "deaths_by_cause": [],
+      "age_bands": [
+        {
+          "alive": 1,
+          "band": "0-4",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "5-9",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "10-14",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "15-19",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "20-24",
+          "dead": 0
+        },
+        {
+          "alive": 3,
+          "band": "25-29",
+          "dead": 0
+        },
+        {
+          "alive": 5,
+          "band": "30-34",
+          "dead": 0
+        },
+        {
+          "alive": 5,
+          "band": "35-39",
+          "dead": 0
+        },
+        {
+          "alive": 3,
+          "band": "40-44",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "45-49",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "50-54",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "55-59",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "60-64",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "65-69",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "70-74",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "75-79",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "80-84",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "85+",
+          "dead": 0
+        }
+      ]
+    },
+    {
+      "world": "small-3y-seed-7",
+      "tier": "small_3y",
+      "seed": 7,
+      "alive_count": 26,
+      "dead_count": 2,
+      "birth_records": 28,
+      "mean_age_years_x100": 3276,
+      "median_age_years_x100": 3349,
+      "age_missing": 0,
+      "unknown_death_cause": 0,
+      "deaths_by_cause": [
+        {
+          "cause": "fate",
+          "code": 7,
+          "count": 2
+        }
+      ],
+      "age_bands": [
+        {
+          "alive": 3,
+          "band": "0-4",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "5-9",
+          "dead": 0
+        },
+        {
+          "alive": 3,
+          "band": "10-14",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "15-19",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "20-24",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "25-29",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "30-34",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "35-39",
+          "dead": 0
+        },
+        {
+          "alive": 5,
+          "band": "40-44",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "45-49",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "50-54",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "55-59",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "60-64",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "65-69",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "70-74",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "75-79",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "80-84",
+          "dead": 1
+        },
+        {
+          "alive": 0,
+          "band": "85+",
+          "dead": 1
+        }
+      ]
+    },
+    {
+      "world": "small-3y-seed-8",
+      "tier": "small_3y",
+      "seed": 8,
+      "alive_count": 28,
+      "dead_count": 0,
+      "birth_records": 28,
+      "mean_age_years_x100": 4164,
+      "median_age_years_x100": 4049,
+      "age_missing": 0,
+      "unknown_death_cause": 0,
+      "deaths_by_cause": [],
+      "age_bands": [
+        {
+          "alive": 0,
+          "band": "0-4",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "5-9",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "10-14",
+          "dead": 0
+        },
+        {
+          "alive": 3,
+          "band": "15-19",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "20-24",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "25-29",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "30-34",
+          "dead": 0
+        },
+        {
+          "alive": 5,
+          "band": "35-39",
+          "dead": 0
+        },
+        {
+          "alive": 3,
+          "band": "40-44",
+          "dead": 0
+        },
+        {
+          "alive": 3,
+          "band": "45-49",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "50-54",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "55-59",
+          "dead": 0
+        },
+        {
+          "alive": 3,
+          "band": "60-64",
+          "dead": 0
+        },
+        {
+          "alive": 1,
+          "band": "65-69",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "70-74",
+          "dead": 0
+        },
+        {
+          "alive": 2,
+          "band": "75-79",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "80-84",
+          "dead": 0
+        },
+        {
+          "alive": 0,
+          "band": "85+",
+          "dead": 0
+        }
+      ]
+    },
+    {
+      "world": "thousand-1y-seed-1",
+      "tier": "thousand_1y",
+      "seed": 1,
+      "alive_count": 997,
+      "dead_count": 12,
+      "birth_records": 1009,
+      "mean_age_years_x100": 3801,
+      "median_age_years_x100": 3599,
+      "age_missing": 0,
+      "unknown_death_cause": 0,
+      "deaths_by_cause": [
+        {
+          "cause": "fate",
+          "code": 7,
+          "count": 12
+        }
+      ],
+      "age_bands": [
+        {
+          "alive": 45,
+          "band": "0-4",
+          "dead": 0
+        },
+        {
+          "alive": 47,
+          "band": "5-9",
+          "dead": 0
+        },
+        {
+          "alive": 55,
+          "band": "10-14",
+          "dead": 0
+        },
+        {
+          "alive": 75,
+          "band": "15-19",
+          "dead": 0
+        },
+        {
+          "alive": 102,
+          "band": "20-24",
+          "dead": 0
+        },
+        {
+          "alive": 94,
+          "band": "25-29",
+          "dead": 0
+        },
+        {
+          "alive": 80,
+          "band": "30-34",
+          "dead": 0
+        },
+        {
+          "alive": 76,
+          "band": "35-39",
+          "dead": 0
+        },
+        {
+          "alive": 97,
+          "band": "40-44",
+          "dead": 0
+        },
+        {
+          "alive": 84,
+          "band": "45-49",
+          "dead": 0
+        },
+        {
+          "alive": 35,
+          "band": "50-54",
+          "dead": 0
+        },
+        {
+          "alive": 29,
+          "band": "55-59",
+          "dead": 0
+        },
+        {
+          "alive": 32,
+          "band": "60-64",
+          "dead": 0
+        },
+        {
+          "alive": 39,
+          "band": "65-69",
+          "dead": 0
+        },
+        {
+          "alive": 29,
+          "band": "70-74",
+          "dead": 0
+        },
+        {
+          "alive": 43,
+          "band": "75-79",
+          "dead": 2
+        },
+        {
+          "alive": 35,
+          "band": "80-84",
+          "dead": 10
+        },
+        {
+          "alive": 0,
+          "band": "85+",
+          "dead": 0
+        }
+      ]
+    },
+    {
+      "world": "thousand-1y-seed-2",
+      "tier": "thousand_1y",
+      "seed": 2,
+      "alive_count": 996,
+      "dead_count": 10,
+      "birth_records": 1006,
+      "mean_age_years_x100": 3710,
+      "median_age_years_x100": 3499,
+      "age_missing": 0,
+      "unknown_death_cause": 0,
+      "deaths_by_cause": [
+        {
+          "cause": "fate",
+          "code": 7,
+          "count": 10
+        }
+      ],
+      "age_bands": [
+        {
+          "alive": 69,
+          "band": "0-4",
+          "dead": 0
+        },
+        {
+          "alive": 49,
+          "band": "5-9",
+          "dead": 0
+        },
+        {
+          "alive": 63,
+          "band": "10-14",
+          "dead": 0
+        },
+        {
+          "alive": 78,
+          "band": "15-19",
+          "dead": 0
+        },
+        {
+          "alive": 65,
+          "band": "20-24",
+          "dead": 0
+        },
+        {
+          "alive": 101,
+          "band": "25-29",
+          "dead": 0
+        },
+        {
+          "alive": 80,
+          "band": "30-34",
+          "dead": 0
+        },
+        {
+          "alive": 90,
+          "band": "35-39",
+          "dead": 0
+        },
+        {
+          "alive": 83,
+          "band": "40-44",
+          "dead": 0
+        },
+        {
+          "alive": 78,
+          "band": "45-49",
+          "dead": 0
+        },
+        {
+          "alive": 26,
+          "band": "50-54",
+          "dead": 0
+        },
+        {
+          "alive": 31,
+          "band": "55-59",
+          "dead": 0
+        },
+        {
+          "alive": 36,
+          "band": "60-64",
+          "dead": 0
+        },
+        {
+          "alive": 37,
+          "band": "65-69",
+          "dead": 0
+        },
+        {
+          "alive": 43,
+          "band": "70-74",
+          "dead": 0
+        },
+        {
+          "alive": 43,
+          "band": "75-79",
+          "dead": 3
+        },
+        {
+          "alive": 24,
+          "band": "80-84",
+          "dead": 7
+        },
+        {
+          "alive": 0,
+          "band": "85+",
+          "dead": 0
+        }
+      ]
+    },
+    {
+      "world": "thousand-1y-seed-3",
+      "tier": "thousand_1y",
+      "seed": 3,
+      "alive_count": 1004,
+      "dead_count": 8,
+      "birth_records": 1012,
+      "mean_age_years_x100": 3791,
+      "median_age_years_x100": 3599,
+      "age_missing": 0,
+      "unknown_death_cause": 0,
+      "deaths_by_cause": [
+        {
+          "cause": "fate",
+          "code": 7,
+          "count": 8
+        }
+      ],
+      "age_bands": [
+        {
+          "alive": 78,
+          "band": "0-4",
+          "dead": 0
+        },
+        {
+          "alive": 47,
+          "band": "5-9",
+          "dead": 0
+        },
+        {
+          "alive": 50,
+          "band": "10-14",
+          "dead": 0
+        },
+        {
+          "alive": 71,
+          "band": "15-19",
+          "dead": 0
+        },
+        {
+          "alive": 87,
+          "band": "20-24",
+          "dead": 0
+        },
+        {
+          "alive": 76,
+          "band": "25-29",
+          "dead": 0
+        },
+        {
+          "alive": 78,
+          "band": "30-34",
+          "dead": 0
+        },
+        {
+          "alive": 86,
+          "band": "35-39",
+          "dead": 0
+        },
+        {
+          "alive": 90,
+          "band": "40-44",
+          "dead": 0
+        },
+        {
+          "alive": 83,
+          "band": "45-49",
+          "dead": 0
+        },
+        {
+          "alive": 29,
+          "band": "50-54",
+          "dead": 0
+        },
+        {
+          "alive": 31,
+          "band": "55-59",
+          "dead": 0
+        },
+        {
+          "alive": 39,
+          "band": "60-64",
+          "dead": 0
+        },
+        {
+          "alive": 41,
+          "band": "65-69",
+          "dead": 0
+        },
+        {
+          "alive": 48,
+          "band": "70-74",
+          "dead": 0
+        },
+        {
+          "alive": 34,
+          "band": "75-79",
+          "dead": 3
+        },
+        {
+          "alive": 36,
+          "band": "80-84",
+          "dead": 5
+        },
+        {
+          "alive": 0,
+          "band": "85+",
+          "dead": 0
+        }
+      ]
+    },
+    {
+      "world": "thousand-1y-seed-4",
+      "tier": "thousand_1y",
+      "seed": 4,
+      "alive_count": 991,
+      "dead_count": 14,
+      "birth_records": 1005,
+      "mean_age_years_x100": 3642,
+      "median_age_years_x100": 3399,
+      "age_missing": 0,
+      "unknown_death_cause": 0,
+      "deaths_by_cause": [
+        {
+          "cause": "fate",
+          "code": 7,
+          "count": 14
+        }
+      ],
+      "age_bands": [
+        {
+          "alive": 66,
+          "band": "0-4",
+          "dead": 0
+        },
+        {
+          "alive": 50,
+          "band": "5-9",
+          "dead": 0
+        },
+        {
+          "alive": 58,
+          "band": "10-14",
+          "dead": 0
+        },
+        {
+          "alive": 94,
+          "band": "15-19",
+          "dead": 0
+        },
+        {
+          "alive": 77,
+          "band": "20-24",
+          "dead": 0
+        },
+        {
+          "alive": 86,
+          "band": "25-29",
+          "dead": 0
+        },
+        {
+          "alive": 91,
+          "band": "30-34",
+          "dead": 0
+        },
+        {
+          "alive": 95,
+          "band": "35-39",
+          "dead": 0
+        },
+        {
+          "alive": 77,
+          "band": "40-44",
+          "dead": 0
+        },
+        {
+          "alive": 77,
+          "band": "45-49",
+          "dead": 0
+        },
+        {
+          "alive": 26,
+          "band": "50-54",
+          "dead": 0
+        },
+        {
+          "alive": 21,
+          "band": "55-59",
+          "dead": 0
+        },
+        {
+          "alive": 32,
+          "band": "60-64",
+          "dead": 0
+        },
+        {
+          "alive": 38,
+          "band": "65-69",
+          "dead": 0
+        },
+        {
+          "alive": 43,
+          "band": "70-74",
+          "dead": 0
+        },
+        {
+          "alive": 27,
+          "band": "75-79",
+          "dead": 3
+        },
+        {
+          "alive": 33,
+          "band": "80-84",
+          "dead": 11
+        },
+        {
+          "alive": 0,
+          "band": "85+",
+          "dead": 0
+        }
+      ]
+    },
+    {
+      "world": "thousand-1y-seed-5",
+      "tier": "thousand_1y",
+      "seed": 5,
+      "alive_count": 999,
+      "dead_count": 11,
+      "birth_records": 1010,
+      "mean_age_years_x100": 3745,
+      "median_age_years_x100": 3399,
+      "age_missing": 0,
+      "unknown_death_cause": 0,
+      "deaths_by_cause": [
+        {
+          "cause": "disease",
+          "code": 6,
+          "count": 1
+        },
+        {
+          "cause": "fate",
+          "code": 7,
+          "count": 10
+        }
+      ],
+      "age_bands": [
+        {
+          "alive": 64,
+          "band": "0-4",
+          "dead": 0
+        },
+        {
+          "alive": 41,
+          "band": "5-9",
+          "dead": 0
+        },
+        {
+          "alive": 50,
+          "band": "10-14",
+          "dead": 0
+        },
+        {
+          "alive": 76,
+          "band": "15-19",
+          "dead": 0
+        },
+        {
+          "alive": 102,
+          "band": "20-24",
+          "dead": 0
+        },
+        {
+          "alive": 88,
+          "band": "25-29",
+          "dead": 0
+        },
+        {
+          "alive": 101,
+          "band": "30-34",
+          "dead": 0
+        },
+        {
+          "alive": 78,
+          "band": "35-39",
+          "dead": 0
+        },
+        {
+          "alive": 83,
+          "band": "40-44",
+          "dead": 0
+        },
+        {
+          "alive": 78,
+          "band": "45-49",
+          "dead": 0
+        },
+        {
+          "alive": 29,
+          "band": "50-54",
+          "dead": 0
+        },
+        {
+          "alive": 29,
+          "band": "55-59",
+          "dead": 0
+        },
+        {
+          "alive": 26,
+          "band": "60-64",
+          "dead": 0
+        },
+        {
+          "alive": 28,
+          "band": "65-69",
+          "dead": 0
+        },
+        {
+          "alive": 51,
+          "band": "70-74",
+          "dead": 0
+        },
+        {
+          "alive": 47,
+          "band": "75-79",
+          "dead": 1
+        },
+        {
+          "alive": 28,
+          "band": "80-84",
+          "dead": 10
+        },
+        {
+          "alive": 0,
+          "band": "85+",
+          "dead": 0
+        }
+      ]
+    },
+    {
+      "world": "thousand-1y-seed-6",
+      "tier": "thousand_1y",
+      "seed": 6,
+      "alive_count": 996,
+      "dead_count": 12,
+      "birth_records": 1008,
+      "mean_age_years_x100": 3780,
+      "median_age_years_x100": 3499,
+      "age_missing": 0,
+      "unknown_death_cause": 0,
+      "deaths_by_cause": [
+        {
+          "cause": "fate",
+          "code": 7,
+          "count": 12
+        }
+      ],
+      "age_bands": [
+        {
+          "alive": 61,
+          "band": "0-4",
+          "dead": 0
+        },
+        {
+          "alive": 59,
+          "band": "5-9",
+          "dead": 0
+        },
+        {
+          "alive": 41,
+          "band": "10-14",
+          "dead": 0
+        },
+        {
+          "alive": 74,
+          "band": "15-19",
+          "dead": 0
+        },
+        {
+          "alive": 76,
+          "band": "20-24",
+          "dead": 0
+        },
+        {
+          "alive": 97,
+          "band": "25-29",
+          "dead": 0
+        },
+        {
+          "alive": 97,
+          "band": "30-34",
+          "dead": 0
+        },
+        {
+          "alive": 85,
+          "band": "35-39",
+          "dead": 0
+        },
+        {
+          "alive": 86,
+          "band": "40-44",
+          "dead": 0
+        },
+        {
+          "alive": 79,
+          "band": "45-49",
+          "dead": 0
+        },
+        {
+          "alive": 21,
+          "band": "50-54",
+          "dead": 0
+        },
+        {
+          "alive": 31,
+          "band": "55-59",
+          "dead": 0
+        },
+        {
+          "alive": 29,
+          "band": "60-64",
+          "dead": 0
+        },
+        {
+          "alive": 37,
+          "band": "65-69",
+          "dead": 0
+        },
+        {
+          "alive": 44,
+          "band": "70-74",
+          "dead": 0
+        },
+        {
+          "alive": 48,
+          "band": "75-79",
+          "dead": 2
+        },
+        {
+          "alive": 31,
+          "band": "80-84",
+          "dead": 10
+        },
+        {
+          "alive": 0,
+          "band": "85+",
+          "dead": 0
+        }
+      ]
+    },
+    {
+      "world": "thousand-1y-seed-7",
+      "tier": "thousand_1y",
+      "seed": 7,
+      "alive_count": 995,
+      "dead_count": 12,
+      "birth_records": 1007,
+      "mean_age_years_x100": 3771,
+      "median_age_years_x100": 3499,
+      "age_missing": 0,
+      "unknown_death_cause": 0,
+      "deaths_by_cause": [
+        {
+          "cause": "fate",
+          "code": 7,
+          "count": 12
+        }
+      ],
+      "age_bands": [
+        {
+          "alive": 70,
+          "band": "0-4",
+          "dead": 0
+        },
+        {
+          "alive": 49,
+          "band": "5-9",
+          "dead": 0
+        },
+        {
+          "alive": 54,
+          "band": "10-14",
+          "dead": 0
+        },
+        {
+          "alive": 81,
+          "band": "15-19",
+          "dead": 0
+        },
+        {
+          "alive": 79,
+          "band": "20-24",
+          "dead": 0
+        },
+        {
+          "alive": 89,
+          "band": "25-29",
+          "dead": 0
+        },
+        {
+          "alive": 86,
+          "band": "30-34",
+          "dead": 0
+        },
+        {
+          "alive": 64,
+          "band": "35-39",
+          "dead": 0
+        },
+        {
+          "alive": 82,
+          "band": "40-44",
+          "dead": 0
+        },
+        {
+          "alive": 85,
+          "band": "45-49",
+          "dead": 0
+        },
+        {
+          "alive": 31,
+          "band": "50-54",
+          "dead": 0
+        },
+        {
+          "alive": 26,
+          "band": "55-59",
+          "dead": 0
+        },
+        {
+          "alive": 35,
+          "band": "60-64",
+          "dead": 0
+        },
+        {
+          "alive": 48,
+          "band": "65-69",
+          "dead": 0
+        },
+        {
+          "alive": 44,
+          "band": "70-74",
+          "dead": 0
+        },
+        {
+          "alive": 36,
+          "band": "75-79",
+          "dead": 1
+        },
+        {
+          "alive": 36,
+          "band": "80-84",
+          "dead": 11
+        },
+        {
+          "alive": 0,
+          "band": "85+",
+          "dead": 0
+        }
+      ]
+    },
+    {
+      "world": "thousand-1y-seed-8",
+      "tier": "thousand_1y",
+      "seed": 8,
+      "alive_count": 1003,
+      "dead_count": 7,
+      "birth_records": 1010,
+      "mean_age_years_x100": 3591,
+      "median_age_years_x100": 3299,
+      "age_missing": 0,
+      "unknown_death_cause": 0,
+      "deaths_by_cause": [
+        {
+          "cause": "disease",
+          "code": 6,
+          "count": 1
+        },
+        {
+          "cause": "fate",
+          "code": 7,
+          "count": 6
+        }
+      ],
+      "age_bands": [
+        {
+          "alive": 71,
+          "band": "0-4",
+          "dead": 0
+        },
+        {
+          "alive": 52,
+          "band": "5-9",
+          "dead": 0
+        },
+        {
+          "alive": 53,
+          "band": "10-14",
+          "dead": 0
+        },
+        {
+          "alive": 96,
+          "band": "15-19",
+          "dead": 0
+        },
+        {
+          "alive": 88,
+          "band": "20-24",
+          "dead": 0
+        },
+        {
+          "alive": 100,
+          "band": "25-29",
+          "dead": 0
+        },
+        {
+          "alive": 93,
+          "band": "30-34",
+          "dead": 0
+        },
+        {
+          "alive": 62,
+          "band": "35-39",
+          "dead": 0
+        },
+        {
+          "alive": 81,
+          "band": "40-44",
+          "dead": 0
+        },
+        {
+          "alive": 87,
+          "band": "45-49",
+          "dead": 0
+        },
+        {
+          "alive": 29,
+          "band": "50-54",
+          "dead": 0
+        },
+        {
+          "alive": 29,
+          "band": "55-59",
+          "dead": 0
+        },
+        {
+          "alive": 18,
+          "band": "60-64",
+          "dead": 1
+        },
+        {
+          "alive": 41,
+          "band": "65-69",
+          "dead": 0
+        },
+        {
+          "alive": 42,
+          "band": "70-74",
+          "dead": 0
+        },
+        {
+          "alive": 39,
+          "band": "75-79",
+          "dead": 1
+        },
+        {
+          "alive": 22,
+          "band": "80-84",
+          "dead": 5
+        },
+        {
+          "alive": 0,
+          "band": "85+",
+          "dead": 0
+        }
+      ]
+    }
+  ]
+}
