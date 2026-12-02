@@ -483,6 +483,19 @@ table[data-testid='ecology-species-table'] :is(td, thead th):is(:nth-child(4), :
   cursor: not-allowed;
 }
 
+/* 同一组动作横排，按钮之间的上边距由行容器统一清掉。 */
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-top: var(--space-2);
+}
+
+.button-row > .button {
+  margin-top: 0;
+}
+
 /* --- Navigation (world page + app-info page, no router) --- */
 
 /* 顶栏：当前在哪 → 世界上下文 → 右侧状态位。三块靠一条 1px 边框与页面分开，

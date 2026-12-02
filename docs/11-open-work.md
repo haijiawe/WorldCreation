@@ -129,14 +129,14 @@ G1 是唯一会动存档格式的。world-gen 里有现成的种子（气候的�
 | 模型下载 | sidecar 不发现已下载的文件、无更新清单、无自动更新 | JOB-0055 / CAP-111 |
 | 叙事 | **前半句过期、后半句属实（2026-11-27 由 `jobs/p2-studio-frontend` 复核订正）**。散文 UI 已交付（JOB-0025）：`apps/studio/src/narrative/NarrativePanel.tsx` + `chronicle.ts`（编年史分组），挂载在 `apps/studio/src/pages/WorldPage.tsx:534`（`<NarrativePanel client={narrativeClient} worldId={worldId} />`，导入在 `:45`）；宿主命令 `narrative_query` 在 `apps/studio/src-tauri/src/lib.rs:1340`，`:199` 已进 handler 表。**仍属实**：`narrative.sqlite` 只增不删——`crates/world-store/src/narrative.rs` 里 `delete` / `prune` / `vacuum` / `retention` **零命中**，`NarrativeStore` 只有 `open`(`:180`)/`append`(`:231`)/`rows_for_*`/`count`/`contains_proposal` 一类读写入方法 | JOB-0009 / **0025** |
 
-### 3.3 真机 / 真实环境取证（本机做不到）
+### 3.3 真机 / 真实环境取证（已做与缺口）
 
 | 缺口 | 现状 |
 | --- | --- |
-| 真实 Tauri IPC 端到端 | **一处都没有**。每个面板都对着注入的 stub client 测（JOB-0027/0028/0052/0053/0055） |
+| 真实 Tauri IPC 端到端 | **已由 `dependency-refresh` 覆盖**（2026-12-02）：`tests/smoke/e2e-smoke.ps1` 在真实 Tauri + WebView2 下跑通 `list_worlds`、`approval_list`、`ai_status` 三条 IPC，窗口正常关闭、exit 0；其余面板仍主要对着注入的 stub client 测（JOB-0027/0028/0052/0053/0055） |
 | 真实模型往返 | AI 泵没有真模型往返；P5a（本地 CPU 1B）不达标，只有 P5b 云端达标 |
-| 打包链 | `pnpm tauri build` 未跑、干净机安装/升级/回滚未做、无代码签名、无 MSI、无自动更新；便携包只在本机验证过（JOB-0050） |
-| CI | `git remote -v` 为空，**CI 从未真跑** |
+| 打包链 | `tauri build`（debug/release + NSIS）与安装包的安装/启动/卸载已在本机验证（`dependency-refresh`，2026-12-02；`verify-installer.ps1 -InstallCheck -SmokeInstalled` 为 `PACKAGING: PASS`）；`clean-machine.ps1` 也为 `PACKAGING: PASS`，`upgrade-rollback.ps1` 的 0.1.0→0.1.1 升级/回滚同样 PASS（回滚以 schema 999 模拟未来存档）；仍无代码签名、无 MSI、无自动更新；便携包只在本机验证过（JOB-0050） |
+| CI | `git remote -v` 为空，**CI 从未真跑**；2026-12-02 已在正常用户会话跑通 `just verify`（4,245 passed / 0 failed / 9 ignored / 0 filtered），并本地等价验证 node job 命令 |
 | 跨平台确定性 D1 | 无 WSL 发行版、无 docker，至今无法取证 |
 | `process-guard` | `CREATE_SUSPENDED` 窗口**已由 JOB-0059 关掉**（`ResumeThread` 在 assign 之后，决定性证据见该 job §3.1）；仍未覆盖：session 0、Job 内限额（内存/CPU/进程数）、三层以上更深进程树的行为性验证（继承语义覆盖任意深度是**推断**） |
 | 采样语义 | `window_seconds` 是采样窗口不是进程真实年龄；真年龄要 FFI，全仓只有 `process-guard` 可碰 |
@@ -265,7 +265,9 @@ G4 一上线就让五条人口臂全红。我最初判断「吃下去不扣库�
 
 ### 不派发（卡在环境上，写代码解决不了）
 
-真实 Tauri IPC 端到端、真实模型往返（P5a 不达标）、`pnpm tauri build` 与干净机安装/升级/回滚、代码签名、MSI、自动更新、CI（无 remote）、跨平台确定性 D1（无 WSL/docker）、第三方 MCP server、https/TLS 真实端点、GPU 训练实测。
+真实模型往返（P5a 不达标）、代码签名、MSI、自动更新、CI（无 remote）、跨平台确定性 D1（无 WSL/docker）、第三方 MCP server、https/TLS 真实端点、GPU 训练实测。
+
+真实 Tauri IPC、`tauri build`/NSIS 安装包、clean-machine 与 0.1.0→0.1.1 升级/回滚已由 `dependency-refresh` 在本机收口（2026-12-02），不再列在这里。
 
 ### 媒体通路（JOB-0076，2026-11-21）
 

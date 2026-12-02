@@ -554,7 +554,15 @@ mod tests {
         fn replace(&self, temp: &Path, target: &Path) -> io::Result<()> {
             let attempt = self.attempts.fetch_add(1, Ordering::Relaxed);
             if attempt < self.failures {
-                return Err(io::Error::from_raw_os_error(32)); // ERROR_SHARING_VIOLATION
+                // ERROR_SHARING_VIOLATION 在 Windows 是 32；Unix 的 32 是 EPIPE，
+                // 会被正确地判为不可重试，因此注入平台自己的瞬时锁错误。
+                #[cfg(windows)]
+                let code = 32; // ERROR_SHARING_VIOLATION
+                #[cfg(unix)]
+                let code = 16; // EBUSY
+                #[cfg(not(any(windows, unix)))]
+                let code = 32;
+                return Err(io::Error::from_raw_os_error(code));
             }
             fs::rename(temp, target)
         }
@@ -565,7 +573,13 @@ mod tests {
 
     impl ReplaceFile for DeniedRename {
         fn replace(&self, _temp: &Path, _target: &Path) -> io::Result<()> {
-            Err(io::Error::from_raw_os_error(5)) // ERROR_ACCESS_DENIED
+            #[cfg(windows)]
+            let code = 5; // ERROR_ACCESS_DENIED
+            #[cfg(unix)]
+            let code = 13; // EACCES
+            #[cfg(not(any(windows, unix)))]
+            let code = 5;
+            Err(io::Error::from_raw_os_error(code))
         }
     }
 

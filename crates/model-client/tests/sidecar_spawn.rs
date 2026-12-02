@@ -22,6 +22,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+#[cfg(windows)]
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -31,6 +32,7 @@ use model_client::sidecar::{
 
 /// 由 `cmd.exe` 替身写入其 stderr，这样就能检查超时是否引用了子进程自己的
 /// 最后几句话，而不是一句笼统的套话。
+#[cfg(windows)]
 const STDERR_MARKER: &str = "SIDECAR-STDERR-MARKER";
 
 /// 系统临时目录下的一个唯一目录，测试结束时删除。
@@ -82,6 +84,7 @@ fn find_on_path(exe: &str) -> Option<PathBuf> {
 ///
 /// 用于让"子进程向 stderr 写入了内容"变得确定：这个等待有一个宽松的上限，
 /// 只证明进程仍然存活，因此下游断言不依赖进程在繁忙机器上的启动速度。
+#[cfg(windows)]
 fn wait_until_log_contains(path: &Path, needle: &str) {
     let deadline = Instant::now() + Duration::from_secs(60);
     loop {
@@ -852,6 +855,7 @@ fn a_child_that_dies_while_the_probe_is_in_flight_is_not_ready() {
 ///
 /// 它把结果发布到其最后一个参数所指的文件，采用与 [`RECORDER_SOURCE`] 相同的
 /// 先写后重命名方式：文件一旦存在就是完整的。
+#[cfg(windows)]
 const CONSOLE_PROBE_SOURCE: &str = r#"
 use std::io::Write;
 use std::process::{Command, Stdio};

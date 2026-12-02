@@ -711,6 +711,21 @@ fn snapshot_relative_path(world_id: WorldId, payload_hash: &[u8; 32]) -> String 
 
 /// 把 `relative` 拼接到 `root` 之下，拒绝任何可能解析到其外部的路径。
 fn resolve_relative(root: &Path, relative: &str) -> Result<PathBuf, SaveError> {
+    // 索引可能在 Windows 上写、在 Linux 上读，因此盘符前缀必须按字符串拒绝：
+    // 在 Unix 上 `Path::new("C:/...")` 只是一个普通相对路径，`components()` 不会
+    // 把它识别成 Prefix，单靠组件遍历会放过跨平台逃逸。
+    let has_drive_prefix = {
+        let bytes = relative.as_bytes();
+        bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
+    };
+    if has_drive_prefix || relative.contains('\\') {
+        return Err(SaveError::Index {
+            reason: format!(
+                "snapshot path {relative:?} is not a plain relative path; the index must only store paths below the snapshot root"
+            ),
+        });
+    }
+
     let mut depth = 0_usize;
     for component in Path::new(relative).components() {
         match component {

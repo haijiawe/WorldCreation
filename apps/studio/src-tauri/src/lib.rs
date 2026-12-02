@@ -77,6 +77,7 @@ use app_api::{
     SaveIndexCatalog, StateView, StateViewRequest, Workspace, WorldLayerViewDto, WorldStateViewDto,
 };
 use tauri::Manager;
+use tauri_plugin_updater::UpdaterExt;
 
 /// `tauri.conf.json` 中声明的唯一窗口的标签。
 pub const MAIN_WINDOW_LABEL: &str = "main";
@@ -187,6 +188,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let builder = tauri::Builder::default()
         .plugin(log_plugin())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         // 每个应用一个 workspace：它拥有唯一那个已打开的世界会话。
         .manage(Mutex::new(Workspace::new()))
         // One transfer per process (JOB-0055). A shared slot, not a per-call value: the
@@ -195,6 +198,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         .manage(std::sync::Arc::new(app_api::model::DownloadSlot::new()))
         .invoke_handler(tauri::generate_handler![
             get_app_info,
+            update_check,
+            update_install,
             list_worlds,
             projection_query,
             world_layer_view,
@@ -671,6 +676,174 @@ fn call_app_api(
 
     // 错误原样透传：同一个 ApiError，同一个 ErrorCode 线上值。
     result
+}
+
+// ---------------------------------------------------------------------------
+// 更新命令（自动更新链路）。
+//
+// 更新源由宿主环境变量决定，不编译进二进制：同一个二进制可以在测试时指向
+// 本地夹具源，在发布时指向真实 HTTPS 更新源。空值是显式的「未配置」状态，
+// 绝不静默回退到某个开发机的 localhost。签名公钥编译进 `tauri.conf.json`；
+// 私钥永远不进入仓库。
+// ---------------------------------------------------------------------------
+
+const UPDATE_ENDPOINT_ENV: &str = "WORLDCREATION_UPDATE_ENDPOINT";
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateCheckDto {
+    state: String,
+    current_version: String,
+    version: Option<String>,
+    notes: Option<String>,
+    published_at: Option<String>,
+    endpoint: Option<String>,
+}
+
+fn update_endpoint() -> Option<String> {
+    std::env::var(UPDATE_ENDPOINT_ENV)
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+}
+
+fn update_endpoint_url(endpoint: &str) -> Result<tauri::Url, String> {
+    endpoint
+        .parse::<tauri::Url>()
+        .map_err(|error| format!("update endpoint is not a valid URL: {error}"))
+}
+
+fn build_updater(
+    app: &tauri::AppHandle,
+    endpoint: &str,
+) -> Result<tauri_plugin_updater::Updater, String> {
+    let url = update_endpoint_url(endpoint)?;
+    app.updater_builder()
+        .endpoints(vec![url])
+        .map_err(|error| format!("update endpoint rejected: {error}"))?
+        .build()
+        .map_err(|error| format!("updater could not be built: {error}"))
+}
+
+fn current_update_dto(
+    state: &str,
+    current_version: String,
+    endpoint: Option<String>,
+) -> UpdateCheckDto {
+    UpdateCheckDto {
+        state: state.to_string(),
+        current_version,
+        version: None,
+        notes: None,
+        published_at: None,
+        endpoint,
+    }
+}
+
+/// 检查更新源；没有配置源时返回显式的 `unconfigured`，而不是报一个像崩溃的错。
+#[tauri::command]
+async fn update_check(app: tauri::AppHandle) -> Result<UpdateCheckDto, ApiError> {
+    let correlation_id = next_correlation_id();
+    let current_version = app.package_info().version.to_string();
+    let endpoint = update_endpoint();
+    let Some(endpoint) = endpoint else {
+        log::info!(
+            "update_check unconfigured correlation_id={} env={}",
+            correlation_id,
+            UPDATE_ENDPOINT_ENV
+        );
+        return Ok(current_update_dto("unconfigured", current_version, None));
+    };
+
+    let updater = build_updater(&app, &endpoint)
+        .map_err(|message| ApiError::internal(message, &correlation_id))?;
+    let update = updater
+        .check()
+        .await
+        .map_err(|error| ApiError::internal(format!("update check failed: {error}"), &correlation_id))?;
+
+    match update {
+        Some(update) => {
+            log::info!(
+                "update_check available correlation_id={} current={} version={}",
+                correlation_id,
+                update.current_version,
+                update.version
+            );
+            Ok(UpdateCheckDto {
+                state: "available".to_string(),
+                current_version,
+                version: Some(update.version.clone()),
+                notes: update.body.clone(),
+                published_at: update.date.map(|date| date.to_string()),
+                endpoint: Some(endpoint),
+            })
+        }
+        None => {
+            log::info!(
+                "update_check current correlation_id={} version={}",
+                correlation_id,
+                current_version
+            );
+            Ok(current_update_dto(
+                "current",
+                current_version,
+                Some(endpoint),
+            ))
+        }
+    }
+}
+
+/// 下载并安装更新。
+///
+/// Windows 上插件会用 `msiexec /i` 启动 MSI 并退出当前进程；因此成功路径通常
+/// 不会回到前端。返回 `installing` 只是给“安装器已经启动、进程即将退出”一个
+/// 可测试的落点。
+#[tauri::command]
+async fn update_install(app: tauri::AppHandle) -> Result<UpdateCheckDto, ApiError> {
+    let correlation_id = next_correlation_id();
+    let current_version = app.package_info().version.to_string();
+    let Some(endpoint) = update_endpoint() else {
+        return Err(ApiError::invalid_argument(
+            format!("update endpoint is not configured; set {UPDATE_ENDPOINT_ENV}"),
+            &correlation_id,
+        ));
+    };
+
+    let updater = build_updater(&app, &endpoint)
+        .map_err(|message| ApiError::internal(message, &correlation_id))?;
+    let update = updater
+        .check()
+        .await
+        .map_err(|error| ApiError::internal(format!("update check failed: {error}"), &correlation_id))?;
+    let Some(update) = update else {
+        return Ok(current_update_dto(
+            "current",
+            current_version,
+            Some(endpoint),
+        ));
+    };
+
+    log::info!(
+        "update_install downloading correlation_id={} version={}",
+        correlation_id,
+        update.version
+    );
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(|error| {
+            ApiError::internal(format!("update install failed: {error}"), &correlation_id)
+        })?;
+
+    Ok(UpdateCheckDto {
+        state: "installing".to_string(),
+        current_version,
+        version: Some(update.version),
+        notes: update.body,
+        published_at: update.date.map(|date| date.to_string()),
+        endpoint: Some(endpoint),
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -2627,11 +2800,13 @@ fn create_world(
     call_create_world(
         &mut workspace,
         Path::new(&data_dir),
-        &archetype,
-        &seed,
-        name.as_deref(),
-        content_pack.as_deref(),
-        ruleset.as_deref(),
+        CreateWorldParams {
+            archetype: &archetype,
+            seed: &seed,
+            name: name.as_deref(),
+            content_pack: content_pack.as_deref(),
+            ruleset: ruleset.as_deref(),
+        },
         &correlation_id,
     )
 }
@@ -2842,26 +3017,34 @@ fn call_verify_content_pack(
     result
 }
 
+/// `create_world` 的建世界参数集合。
+///
+/// 单独成结构体是为了让宿主编排函数保持在 clippy 的参数上限内；
+/// 字段顺序与 `app_api::workspace::create_world` 的入参一致，不改变 IPC 契约。
+struct CreateWorldParams<'a> {
+    archetype: &'a str,
+    seed: &'a str,
+    name: Option<&'a str>,
+    content_pack: Option<&'a str>,
+    ruleset: Option<&'a str>,
+}
+
 /// 宿主编排层：create_world。
 ///
 /// 只把报告交出去：建世界顺带装上的会话留在工作区里，和 advance_world 同理。
 fn call_create_world(
     workspace: &mut Workspace,
     data_dir: &Path,
-    archetype: &str,
-    seed: &str,
-    name: Option<&str>,
-    content_pack: Option<&str>,
-    ruleset: Option<&str>,
+    params: CreateWorldParams<'_>,
     correlation_id: &str,
 ) -> Result<CreatedWorldReport, ApiError> {
     let result = workspace.create_world(
         data_dir,
-        archetype,
-        seed,
-        name,
-        content_pack,
-        ruleset,
+        params.archetype,
+        params.seed,
+        params.name,
+        params.content_pack,
+        params.ruleset,
         correlation_id,
     );
 
@@ -3694,7 +3877,8 @@ mod tests {
                  import_world_card,export_diagnostics,diagnostics_report,model_download,\
                  model_download_status,model_download_cancel,approval_submit,\
                  approval_list,approval_decide,growth_export,media_status,media_generate,\
-                 advance_world,world_state_view,entity_history,list_content_packs,read_content_pack,\
+                 advance_world,player_command,world_state_view,sky_view,entity_history,\
+                 list_content_packs,read_content_pack,\
                  create_content_pack,delete_content_pack,import_content_pack,\
                  export_content_pack,verify_content_pack,create_world,read_content_pack_file,\
                  write_content_pack_file]"
@@ -3733,7 +3917,9 @@ mod tests {
             "media_status",
             "media_generate",
             "advance_world",
+            "player_command",
             "world_state_view",
+            "sky_view",
             "entity_history",
             "list_content_packs",
             "read_content_pack",
@@ -4503,7 +4689,7 @@ mod tests {
         assert!(source.contains("app_api::content::verify_pack(data_dir,pack_id,correlation_id)"));
         assert!(
             source.contains(
-                "workspace.create_world(data_dir,archetype,seed,name,content_pack,ruleset,correlation_id,)"
+                "workspace.create_world(data_dir,params.archetype,params.seed,params.name,params.content_pack,params.ruleset,correlation_id,)"
             ),
             "建世界必须经过工作区，否则不会成为当前会话"
         );

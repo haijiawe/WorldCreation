@@ -22,7 +22,7 @@
 | 版本库 | 本批（`jobs/repo-onboarding`）才 `git init -b main`，**首次提交即起点**；此前不存在 `.git` |
 | 远端 | 暂无 |
 | 语言栈 | Rust（15 个 crate）+ TypeScript（`apps/studio`、`packages/contracts`）+ Python（`services/training`） |
-| 工具链 | `rust-toolchain.toml` 钉 `1.100.1`（rustfmt、clippy）；Node `>=26 <27`；Python `>=3.15`；`pnpm@9.15.0` |
+| 工具链 | `rust-toolchain.toml` 钉 `1.100.1`（rustfmt、clippy）；Node `>=26 <27`；Python `>=3.15`；`pnpm@12.25.1` |
 | 任务入口 | `justfile` |
 
 ## 2. 怎么跑

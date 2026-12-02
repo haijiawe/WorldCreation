@@ -13,18 +13,21 @@
 #     friends), and nothing breaks for a developer who has one in ~/.cargo/config.toml.
 #
 # Job map:
-#   rust        root cargo workspace: rustfmt --check, clippy -D warnings, cargo test
-#   node        pnpm workspace: frozen install, guarded typecheck/lint/test
-#   contracts   generated TS contracts are current (hand-edited generated files fail)
-#   boundaries  machine-checked dependency/directory rules
-#   desktop     windows-latest: build the Tauri host and run the real desktop E2E smoke test
+#   rust          root cargo workspace: rustfmt --check, clippy -D warnings, cargo test
+#   node          pnpm workspace: frozen install, guarded typecheck/lint/test
+#   contracts     generated TS contracts are current (hand-edited generated files fail)
+#   boundaries    machine-checked dependency/directory rules
+#   desktop       windows-latest: build the Tauri host and run the real desktop E2E smoke test
+#   desktop-linux ubuntu-latest: build the Tauri host and the deb bundle
+#   desktop-macos macos-latest: build the Tauri host and the .app bundle
 #
-# UNVERIFIED ON THIS MACHINE (the repo has no commit yet, so GitHub has never run this):
-#   * that ubuntu-latest provides `pwsh` and that `just` runs its pwsh recipes there;
-#   * that windows-latest has an interactive desktop session (Tauri needs one to create a
-#     window) and a WebView2 runtime;
-#   * that the pinned third-party actions behave as documented.
-# These are asserted/observed at run time, and each one fails loudly rather than silently.
+# CLOUD STATUS (2026-12-02): the private repository haijiawe/WorldCreation-main has run this
+# workflow. Run 46895553314 was the first real run: contracts/boundaries/node/desktop passed;
+# rust failed only on Linux clippy because a Windows-only sidecar test helper was unused. The
+# helper is now `#[cfg(windows)]` gated in 5efe1d9, and run 46904100011 verifies the fix.
+# The two cross-platform desktop jobs below are new; their first run is the evidence, not this
+# comment. They are build gates, not runtime E2E: Linux/WebKitGTK and macOS AppKit startup still
+# need a GUI session and are deliberately not claimed by a green build.
 
 name: ci
 
@@ -128,7 +131,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
@@ -254,7 +257,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
           cache: pnpm
 
       - name: Install the pinned toolchain from rust-toolchain.toml
@@ -289,10 +292,139 @@ jobs:
         # launches it. The budget covers a cold cargo build plus a cold app start.
         run: pwsh -NoProfile -File tests/smoke/e2e-smoke.ps1 -Build -TimeoutSeconds 300
 
+      - name: Build worldctl for seeding the UI regression worlds
+        run: cargo build -p worldctl --release
+
+      - name: Per-page UI click regression
+        shell: pwsh
+        # Real WebView2 window, real IPC, six nav pages + world switch + seven world tabs.
+        # It seeds two worlds with worldctl, so this runs after cargo build -p worldctl.
+        run: pwsh -NoProfile -File tests/smoke/ui-pages.ps1 -TimeoutSeconds 120
+
       - name: Upload smoke logs
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: desktop-smoke-logs
-          path: .tmp/smoke/*.log
+          path: |
+            .tmp/smoke/*.log
+            .tmp/ui-pages/*.log
+            .tmp/ui-pages/ui-pages.json
+            .tmp/ui-pages/*.png
           if-no-files-found: warn
+
+  # ---------------------------------------------------------------------------
+  # Linux desktop: compile the same Tauri host against WebKitGTK and produce a
+  # deb. This is the only way to prove the host is not accidentally
+  # Windows-only, because this developer machine has no WSL/Docker/VM.
+  #
+  # It is a build gate, not a runtime E2E: GitHub's ubuntu runner has no GUI
+  # session, so launching WebKitGTK here would need Xvfb and would prove less
+  # than the Windows smoke test already proves. A failure to compile or bundle
+  # still fails the job loudly.
+  # ---------------------------------------------------------------------------
+  desktop-linux:
+    name: desktop-linux (Tauri build + deb)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm (version comes from package.json "packageManager")
+        uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install the pinned toolchain from rust-toolchain.toml
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          cache: false
+
+      - name: Cache the desktop cargo workspace
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: 'apps/studio/src-tauri -> target'
+          shared-key: rust-linux-desktop
+
+      - name: Install WebKitGTK/AppIndicator build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libxdo-dev \
+            libssl-dev
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the Linux desktop app and deb bundle
+        run: pnpm -C apps/studio exec tauri build --debug --bundles deb
+
+      - name: Assert the deb bundle exists
+        run: |
+          set -euo pipefail
+          ls -l apps/studio/src-tauri/target/debug/bundle/deb
+          test -n "$(find apps/studio/src-tauri/target/debug/bundle/deb -name '*.deb' -print -quit)"
+
+      - name: Upload the Linux deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-linux-deb
+          path: apps/studio/src-tauri/target/debug/bundle/deb/*.deb
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------------
+  # macOS desktop: compile the Tauri host and produce the .app bundle. Like the
+  # Linux job this is a build gate; the Windows job is the runtime E2E.
+  # ---------------------------------------------------------------------------
+  desktop-macos:
+    name: desktop-macos (Tauri build + app)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm (version comes from package.json "packageManager")
+        uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install the pinned toolchain from rust-toolchain.toml
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          cache: false
+
+      - name: Cache the desktop cargo workspace
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: 'apps/studio/src-tauri -> target'
+          shared-key: rust-macos-desktop
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the macOS desktop app bundle
+        run: pnpm -C apps/studio exec tauri build --debug --bundles app
+
+      - name: Assert the .app bundle exists
+        run: |
+          set -euo pipefail
+          app='apps/studio/src-tauri/target/debug/bundle/macos/WorldCreation Studio.app'
+          test -d "$app"
+          test -x "$app/Contents/MacOS/studio-host"
+
+      - name: Upload the macOS app bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-macos-app
+          path: apps/studio/src-tauri/target/debug/bundle/macos/WorldCreation Studio.app
+          if-no-files-found: error

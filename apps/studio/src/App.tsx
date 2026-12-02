@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent, ty
 import { ErrorCode, type AppInfoDto } from '@worldcreation/contracts';
 
 import { loadAppInfo, toTypedApiError, type TypedApiError } from './appInfo';
+import { checkForUpdate, installUpdate, type UpdateCheckDto } from './updater';
 import { AdvanceControl } from './advance/AdvanceControl';
 import { createTauriAdvanceClient, type AdvanceClient } from './advance/client';
 import { CommandPanel } from './command/CommandPanel';
@@ -846,6 +847,123 @@ export function App({
   );
 }
 
+type UpdatePanelState =
+  | { status: 'idle' }
+  | { status: 'checking' }
+  | { status: 'result'; result: UpdateCheckDto }
+  | { status: 'error'; message: string };
+
+/**
+ * 自动更新面板：只在用户点击后访问网络，不在挂载时偷偷请求。
+ *
+ * `installUpdate` 在 Windows 上会让宿主进程退出，因此安装按钮只在
+ * `state=available` 时出现；成功路径不会回到这里，失败才显示错误。
+ */
+function UpdatePanel() {
+  const [state, setState] = useState<UpdatePanelState>({ status: 'idle' });
+
+  const check = () => {
+    setState({ status: 'checking' });
+    checkForUpdate().then(
+      (result) => setState({ status: 'result', result }),
+      (error: unknown) =>
+        setState({ status: 'error', message: toTypedApiError(error).message }),
+    );
+  };
+
+  const install = () => {
+    setState({ status: 'checking' });
+    installUpdate().then(
+      (result) => setState({ status: 'result', result }),
+      (error: unknown) =>
+        setState({ status: 'error', message: toTypedApiError(error).message }),
+    );
+  };
+
+  return (
+    <section className="panel" data-testid="update-panel" aria-live="polite">
+      <h2>自动更新</h2>
+      <p>
+        更新源由宿主环境变量 <code>WORLDCREATION_UPDATE_ENDPOINT</code> 指定；更新包必须通过
+        内置公钥验签，验签失败不会安装。
+      </p>
+
+      {state.status === 'idle' ? (
+        <p className="hint" data-testid="update-idle">
+          尚未检查。
+        </p>
+      ) : null}
+
+      {state.status === 'checking' ? (
+        <p className="hint" data-testid="update-checking">
+          正在检查或安装，请稍候…
+        </p>
+      ) : null}
+
+      {state.status === 'error' ? (
+        <p className="error-message" data-testid="update-error" role="alert">
+          {state.message}
+        </p>
+      ) : null}
+
+      {state.status === 'result' ? (
+        <dl className="facts" data-testid="update-result">
+          <div className="facts__row">
+            <dt>当前版本</dt>
+            <dd data-testid="update-current-version">{state.result.currentVersion}</dd>
+          </div>
+          <div className="facts__row">
+            <dt>状态</dt>
+            <dd data-testid="update-state">{state.result.state}</dd>
+          </div>
+          {state.result.version ? (
+            <div className="facts__row">
+              <dt>可用版本</dt>
+              <dd data-testid="update-version">{state.result.version}</dd>
+            </div>
+          ) : null}
+          {state.result.notes ? (
+            <div className="facts__row">
+              <dt>更新说明</dt>
+              <dd data-testid="update-notes">{state.result.notes}</dd>
+            </div>
+          ) : null}
+          {state.result.endpoint ? (
+            <div className="facts__row">
+              <dt>更新源</dt>
+              <dd className="facts__path" data-testid="update-endpoint">
+                {state.result.endpoint}
+              </dd>
+            </div>
+          ) : null}
+        </dl>
+      ) : null}
+
+      <div className="button-row">
+        <button
+          type="button"
+          className="button"
+          data-testid="update-check"
+          onClick={check}
+          disabled={state.status === 'checking'}
+        >
+          检查更新
+        </button>
+        {state.status === 'result' && state.result.state === 'available' ? (
+          <button
+            type="button"
+            className="button"
+            data-testid="update-install"
+            onClick={install}
+          >
+            下载并安装 {state.result.version}
+          </button>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
 function AppInfoPage({ loader }: { loader: () => Promise<AppInfoDto> }) {
   const [view, setView] = useState<AppInfoView>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -1007,6 +1125,8 @@ function AppInfoPage({ loader }: { loader: () => Promise<AppInfoDto> }) {
           </button>
         </section>
       ) : null}
+
+      <UpdatePanel />
     </main>
   );
 }
