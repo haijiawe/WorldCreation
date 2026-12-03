@@ -212,7 +212,7 @@ is recreated by making the save newer than the program (schema_version = 999 ...
 ```
 
 Rewriting a header byte shows that today's build rejects an unknown version. It says nothing about
-an older build. But this repository does contain one: `9db8060` shipped
+an older build. But the pre-rewrite object database contains one: `9db8060` shipped
 `SUPPORTED_SCHEMA_VERSIONS = &[1]`, and everything from `e78b3e4` onward supports `&[5]`.
 
 So the gate builds that commit's own `world-store` in a disposable `git worktree` and asks it two
@@ -252,7 +252,7 @@ test.
 
 ### What it still does not prove
 
-- **A real previous release.** `9db8060` is the oldest build in this history, not the build a user
+- **A real previous release.** `9db8060` is the oldest build in the pre-rewrite history, not the build a user
   actually has installed. No releases exist here.
 - **The old installer upgrading.** The old side is a plain `cargo build`; installer mechanics stay
   with `verify-installer.ps1` and `upgrade-rollback.ps1`.

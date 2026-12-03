@@ -1,6 +1,6 @@
 # 20. 当前前端/后端实现地图（as-built）
 
-> 快照日期：2026-12-02（`39fabf4` 审计基线，quality-gate-cleanup 校正后）。
+> 快照日期：2026-12-02（`82a7419` 审计基线，quality-gate-cleanup 校正后）。
 > 这是**按当前代码整理的实现索引**，不是设计目标，也不替代 `docs/01`、`docs/05`、`docs/07`、`docs/14`。
 > 计数以 `docs/status.json` 为真源：本文的 **46 条已注册 IPC**、**53 个出货系统**、**105 条 CAP** 与 **D1 63 / D2 36 / D3 1 / N/A 44** 都会被 `just check-doc-status` 校验。
 

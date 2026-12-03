@@ -10,8 +10,8 @@
     unknown version. It does NOT prove that an older build exists, builds, and meets a newer world
     the way the contract says it should — which is the whole claim.
 
-    This repository does have a commit whose `SUPPORTED_SCHEMA_VERSIONS` is `&[1]`: `9db8060`
-    (JOB-0002). So the gate builds that commit's real code in a throwaway Git worktree and asks it
+    This pre-rewrite object database does have a commit whose `SUPPORTED_SCHEMA_VERSIONS` is `&[1]`:
+    `9db8060` (JOB-0002). So the gate builds that commit's real code in a throwaway Git worktree and asks it
     two questions:
 
       read  what does the OLD build do with a snapshot the CURRENT build wrote (schema 5)?
@@ -27,8 +27,9 @@
     create or build it is an environment answer (exit 3), never a pass.
 
 .PARAMETER OldCommit
-    The commit whose build must refuse the current schema. Default `9db8060`, which is the commit
-    that shipped `SUPPORTED_SCHEMA_VERSIONS = &[1]`.
+    The commit whose build must refuse the current schema. Default `9db8060`, the pre-rewrite commit
+    that shipped `SUPPORTED_SCHEMA_VERSIONS = &[1]`; a clean clone of the compacted history does not
+    contain it, so the gate exits 3 with an explicit reason instead of failing in `git worktree`.
 
 .PARAMETER TimeoutSeconds
     Budget for building the old commit. Default 1800: it is a cold build of a different tree.
@@ -141,6 +142,13 @@ Write-PackagingDetail -Name 'current schema' -Detail $currentSchema
 # Build the OLD commit's own code in a disposable worktree.
 # ---------------------------------------------------------------------------------------------
 Write-PackagingSection "old build ($OldCommit)"
+
+# The compacted history does not contain the pre-rewrite JOB-0002 commit. A clean clone must answer
+# "cannot run here" (exit 3), not die inside `git worktree` with an object-not-found error.
+& git -C $RepoRoot cat-file -e "$OldCommit^{commit}" 2>$null
+if ($LASTEXITCODE -ne 0) {
+    Complete-PackagingSkipped -Reason "commit $OldCommit is not in this clone; it is a pre-rewrite object kept in the author's archive, not in the 5-milestone main history"
+}
 
 $worktree = Join-Path $WorkRoot 'wt-old'
 $created = $false

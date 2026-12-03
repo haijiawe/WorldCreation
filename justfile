@@ -259,8 +259,8 @@ test-portable:
 # meets a newer save" by rewriting the schema u32 at byte offset 11 of the 55-byte WCSNAP header to
 # 999; that proves the current build rejects an unknown version and nothing about an older build.
 #
-# The repository does contain a commit whose SUPPORTED_SCHEMA_VERSIONS is `&[1]` (9db8060), so this
-# gate builds that commit's own world-store in a throwaway worktree and asks it two questions: does
+# The pre-rewrite object database contains a commit whose SUPPORTED_SCHEMA_VERSIONS is `&[1]` (9db8060),
+# so this gate builds that commit's own world-store in a throwaway worktree and asks it two questions: does
 # it refuse a schema-5 snapshot the current build wrote, and can it still read back its own file?
 # The second is the control — without it, "refused" is also what a broken build does.
 #

@@ -4,6 +4,8 @@
 
 > **当前基线（2026-12-02，R84 后）**：`SchemaVersion` 40 / `GeneratorVersion` 4 / 53 个出货系统；**208 段 / 4,241 passed / 0 failed / 9 ignored / 4 filtered**；`just test-population` **414.4 秒 / 8 passed**；144 格 **D1 63 / D2 36 / D3 1 / N/A 44**。历史批次见 §0 与 `docs/13`，接续见 `HANDOVER.md` §4.1/§5。
 
+> **Git 历史（2026-12-03）**：`main` 已压缩为 5 个里程碑，最早提交 `febd17c` 保留；`jobs/`、`docs/archive/` 与本文件 §0 里的旧提交号是压缩前快照，新 clone 不保证可解析。当前里程碑与处理约定见 `docs/22-history-rewrite.md`。
+
 开工前必须按顺序读：
 
 > 大体量文件（`docs/13` 约 328KB、`docs/06` 约 197KB、`README.md` 约 213KB）只查与本批相关的章节，不要从第一行读到尾；任务→文件先看 `docs/agent-map.md` §1。

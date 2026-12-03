@@ -20,7 +20,9 @@ New-Item -ItemType Directory -Path $env:TMP -Force | Out-Null
 
 不设会看到 `model-client` 的 `sidecar_spawn` 4 条失败加全部 doctest 失败，**都不是代码问题**。根因未定位（最可能是安全软件策略），规避手段是确定的。
 
-> **当前状态（2026-12-02，R84 后）**：R0–R84 已推进，R84 收口提交为代码 `1f30be1` / 文档 `5a4a49b`；`SchemaVersion` 40 / `GeneratorVersion` 4 / 53 个出货系统；全量 **208 段 / 4,241 passed / 0 failed / 9 ignored / 4 filtered**；`just test-population` **414.4 秒 / 8 passed**；144 格 **D1 63 / D2 36 / D3 1 / N/A 44**。世界层主线还开着 **31 格**（29 D2 + 2 E15），宇宙层 64 个非 N/A 格是 backlog。接续读 `HANDOVER.md` §4.1/§5、`docs/16-remaining-work-queue.md`、`jobs/r84-ecology-sensitivity/verification.md`；历史状态/设计基线已归档到 `docs/archive/README-job-history.md`，不代表当前。
+> **当前状态（2026-12-02，R84 后）**：R0–R84 已推进，R84 收口里程碑为 `82a7419`；`SchemaVersion` 40 / `GeneratorVersion` 4 / 53 个出货系统；全量 **208 段 / 4,241 passed / 0 failed / 9 ignored / 4 filtered**；`just test-population` **414.4 秒 / 8 passed**；144 格 **D1 63 / D2 36 / D3 1 / N/A 44**。世界层主线还开着 **31 格**（29 D2 + 2 E15），宇宙层 64 个非 N/A 格是 backlog。接续读 `HANDOVER.md` §4.1/§5、`docs/16-remaining-work-queue.md`、`jobs/r84-ecology-sensitivity/verification.md`；历史状态/设计基线已归档到 `docs/archive/README-job-history.md`，不代表当前。
+
+> **历史压缩（2026-12-03）**：`main` 已压缩为 5 个里程碑，最早提交 `febd17c`（2026-11-27）保留；`jobs/` 与归档里的旧提交号是压缩前快照，新 clone 不保证可解析。当前里程碑与处理约定见 `docs/22-history-rewrite.md`。
 
 > **给开发 Agent 的阅读顺序**：先看本块；接续看 `HANDOVER.md` §4.1/§5；任务→文件看 `docs/agent-map.md` §1；目录归属看 `docs/02-directory-rules.md` §2/§2.1；批次历史只查 `docs/13` 的相关 R 节；队列看 `docs/16`。历史归档不要顺序读。
 

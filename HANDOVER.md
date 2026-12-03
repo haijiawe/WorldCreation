@@ -4,6 +4,8 @@
 
 > **当前基线（2026-12-02，R84 后）**：`SchemaVersion` 40 / `GeneratorVersion` 4 / 53 个出货系统；**208 段 / 4,241 passed / 0 failed / 9 ignored / 4 filtered**；`just test-population` **414.4 秒 / 8 passed**；144 格 **D1 63 / D2 36 / D3 1 / N/A 44**。接续先看 §4.1 与 §5；R0–R84 的逐批摘要见 `docs/13`，本文件只保留当前状态与 §4.1 盘点。
 
+> **Git 历史（2026-12-03）**：`main` 已压缩为 5 个里程碑，最早提交 `febd17c` 保留；`jobs/`、`docs/archive/` 里的旧提交号是压缩前快照，新 clone 不保证可解析。当前里程碑与约定见 `docs/22-history-rewrite.md`。
+
 ## 0. 一句话
 
 **WorldCreation（创造世界）** 是一个用 Rust 写的确定性世界模拟引擎：固定 tick、单一状态写者、可回放快照，配 Tauri 桌面宿主与 React Studio、独立 Agent 运行时、Python 训练侧。当前处于**核心重写期**，按 R0–R84 分批补齐物理层、数据溯源、语义回放与逐格证据；逐批范围、哈希和旧读数见 `docs/13`，本文件不再复制。
@@ -68,7 +70,7 @@ just verify           # 全量门禁
 
 ### 4.1 R84 后剩余盘点（2026-12-02）
 
-- R84 提交：代码 `1f30be1`，文档 `5a4a49b`；本盘点与 README/docs/01 的接续入口已同步到同一基线。
+- R84 里程碑 `82a7419`；本盘点与 README/docs/01 的接续入口已同步到同一基线。
 - 当前基线：**208 段 / 4,241 passed / 0 failed / 9 ignored / 4 filtered**；`just test-population` **414.4 秒 / baseline 8 passed**；144 格 **D1 63 / D2 36 / D3 1 / N/A 44**。
 - 世界层 `S6`+`S7` 36 格：**D3 1 + D2 29 + D1 6**。D1 的 4 格（`E14`/`E17`）已判不做，2 格（`E15`）是敏感度横切；所以世界层主线还开着 **31 格**（29 D2 + 2 E15）。
 - 宇宙层 `S0`–`S5` 108 格：N/A 44，非 N/A 64（**57 D1 + 7 D2**），保持设计、不阻塞世界层主线。
