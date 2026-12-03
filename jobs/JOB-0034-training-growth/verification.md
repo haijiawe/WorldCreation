@@ -9,7 +9,7 @@
 >
 > **判定：partial**（主理人口径，与 §7 一致）。
 >
-> **主理人独立复核**（2026-11-17 19:59，`D:\WorldCreation\services\training`）：`python -m pytest -q` → **391 passed in 5.47 s**（基线 266）；`python -m worldcreation_training --help`、`growth-export --help`、`growth-verify --help` 三条均 exit 0。
+> **主理人独立复核**（2026-11-17 19:59，`<repo>\services\training`）：`python -m pytest -q` → **391 passed in 5.47 s**（基线 266）；`python -m worldcreation_training --help`、`growth-export --help`、`growth-verify --help` 三条均 exit 0。
 >
 > `growth.py` 1,187 行超过 `AGENTS.md` 的 600 行建议上限：本仓库已有先例（`crates/world-sim/src/law.rs` 1,127 行、`crates/agent-runtime/src/scene.rs` 1,871 行），且它给了拆分切点。**我接受现状**，但记为技术债：下次动这个文件时按 §6 的切点拆开。
 >
@@ -21,7 +21,7 @@
 - 施工单元：`u-training-growth`
 - 对应 contract：[contract.md](contract.md)
 - 对应 capability：`CAP-080`（训练服务侧切片）
-- 仓库：`D:\WorldCreation`；训练包：`services\training`（Python 包 `worldcreation_training`）
+- 仓库：`<repo>`；训练包：`services\training`（Python 包 `worldcreation_training`）
 - 验证时间：2026-11-17
 - **判定：`partial`**。理由见 §8/§9：`services/training` 一侧的采集、脱敏、provenance、
   校验门禁都已实现并实测通过；CAP-080 的 app-api 侧（把真实世界成长事件喂进来）本 job
@@ -49,7 +49,7 @@
 
 ## 3. 门禁表（原始退出码）
 
-全部在 `D:\WorldCreation\services\training` 下执行。
+全部在 `<repo>\services\training` 下执行。
 
 | 命令 | 退出码 | 关键输出 |
 |---|---|---|

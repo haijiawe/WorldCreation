@@ -2,7 +2,7 @@
 
 > 状态：交接文档，不是架构权威，也不是 job contract。新会话开始开发前，仍须按 `AGENTS.md` 建立 `jobs/<JOB-ID>/contract.md`，本文件只作为输入与验收清单。
 >
-> 审计对象：`E:\GitHub\我的项目\WorldCreation-main` 当前工作树；该副本没有 `.git`，无法绑定 commit，结论状态为 **PARTIAL / revision unknown**。本轮只读，未修改仓库文件；未跑 release 基准，也未跑全量 `just verify`。
+> 审计对象：`<repo>` 当前工作树；该副本没有 `.git`，无法绑定 commit，结论状态为 **PARTIAL / revision unknown**。本轮只读，未修改仓库文件；未跑 release 基准，也未跑全量 `just verify`。
 
 ## 1. 结论
 
@@ -57,7 +57,7 @@
 | `tests/performance/README.md` | 写“六个系统”，但 combined 实际用 `default_registry()` 跑 47 系统 | 改成“combined 47；逐系统/逐阶段目前只覆盖 6/47”，并说明这是覆盖缺口 |
 | `docs/14-execution-spec-v2.md` | 对照表写“47 个系统 + `WorldState` 九段 + 物质层” | 改为 12 字段：9 基础段 + material + rules + world_ruleset |
 | `docs/06-feature-matrix.md` 的 CAP-027 | 只写 1,000 being × 1,000 tick 基线，没有说明逐系统只覆盖 6/47，也没有 C1/C2/C3 状态 | 增加“覆盖矩阵”：47 系统、6 个逐系统、0 个 C1、0 个 C2、0 个 C3；不要把历史测量写成当前覆盖 |
-| `HANDOVER.md` | 开头写“最后一次交付是 JOB-0120”，但 `jobs/` 已到 JOB-0124；又描述 `D:\WorldCreation` 有 `.git`，本副本没有 | 明确它是“最近一次全量门禁记录”还是“最后交付”；不要把 HANDOVER 当作本副本的 revision 身份 |
+| `HANDOVER.md` | 开头写“最后一次交付是 JOB-0120”，但 `jobs/` 已到 JOB-0124；又描述 `<repo>` 有 `.git`，本副本没有 | 明确它是“最近一次全量门禁记录”还是“最后交付”；不要把 HANDOVER 当作本副本的 revision 身份 |
 
 ### W0 不要做
 
@@ -288,7 +288,7 @@ clone 固定成本估计 **C ≈ 45 µs**，区间 [40, 50]，由 `kernel_baseli
 把下面这段复制到新会话：
 
 ```text
-你现在在 E:\GitHub\我的项目\WorldCreation-main 开发。先按顺序读：
+你现在在 <repo> 开发。先按顺序读：
 AGENTS.md、docs/13-world-engine-core-rewrite.md、docs/14-execution-spec-v2.md、
 docs/05-domain-runtime-contracts.md、docs/06-feature-matrix.md、
 docs/07-studio-ui-and-projection.md、docs/10-performance-budgets-and-transport.md、

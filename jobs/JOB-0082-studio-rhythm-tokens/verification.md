@@ -50,7 +50,7 @@ cd apps/studio; npx vitest run --reporter=dot
 68 / 982 逐项相同——本批没有增删测试，也不该增删。
 
 ```text
-cd D:\WorldCreation; python tools/dev/ui-class-check.py
+cd <repo>; python tools/dev/ui-class-check.py
 ```
 `ui-class-check: OK (689 css classes, 580 jsx tokens, 0 orphans, 0 dead blocks)`，exit 0。
 比 JOB-0081 的 688 / 579 各 +1：新增 `.studio__kicker` 一个类与一处 JSX 调用点——五个页头共用
@@ -70,7 +70,7 @@ kicker fontSize 12px  fontWeight 600  letterSpacing 1.44px  color rgb(115,102,91
 ```1.44px / 12px = 0.12em`，与契约里的小标规则一致；`rgb(115,102,91)` 就是亮色的
 `--color-muted #73665b`（JOB-0081 修正后的取值，在面板上 5.47:1）。
 
-**截图**（`D:\WorldCreation\.tmp\preview\`，1440×900 除注明外）：
+**截图**（`<repo>\.tmp\preview\`，1440×900 除注明外）：
 
 | 文件 | 内容 | 看什么 |
 |---|---|---|

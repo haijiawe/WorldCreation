@@ -1,6 +1,6 @@
 # Studio UI、投影与前后端契约
 
-> 状态：外壳、五态骨架与世界页均已交付（真实 Tauri 窗口、`get_app_info` IPC 往返、干净退出均有取证）；当前宿主注册 **44 条** Tauri 命令。UI 的所有世界数据来自 Rust projection，不读取世界内部状态。当前前后端落地映射见 [`docs/20`](20-current-implementation-map.md)。
+> 状态：外壳、五态骨架与世界页均已交付（真实 Tauri 窗口、`get_app_info` IPC 往返、干净退出均有取证）；当前宿主注册 **46 条** Tauri 命令。UI 的所有世界数据来自 Rust projection，不读取世界内部状态。当前前后端落地映射见 [`docs/20`](20-current-implementation-map.md)。
 
 ## 1. UI 技术基线
 
@@ -293,4 +293,3 @@ ProjectionEvent {
 7. Agent run → 工具审批 → 取消/失败 → trace 可查。
 8. 导入一个坏文件 → 部分失败报告，不覆盖原实体。
 9. 世界 A/B 切换 → 页面数据不串、保存归属正确。
-

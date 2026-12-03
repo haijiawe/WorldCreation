@@ -1,6 +1,6 @@
 pwsh -NoProfile -File tests/population/run.ps1; exit $LASTEXITCODE
-   Compiling worldctl v0.1.0 (D:\WorldCreation\tools\dev\worldctl)
-   Compiling population-baseline v0.0.0 (D:\WorldCreation\tests\population)
+   Compiling worldctl v0.1.0 (<repo>\tools\dev\worldctl)
+   Compiling population-baseline v0.0.0 (<repo>\tests\population)
     Finished `test` profile [optimized + debuginfo] target(s) in 3.20s
      Running unittests src\lib.rs (.tmp\target-population\debug\deps\population_baseline-9ce2011144bcb4bd.exe)
 

@@ -48,7 +48,7 @@ def leaky_text() -> str:
     return (
         f"{GROWTH_BEING_NAME}住在{GROWTH_PLACE_NAME}，世界是{GROWTH_WORLD_NAME}。"
         f"联系 {GROWTH_EMAIL}，详见 {GROWTH_URL}，"
-        f"或打开 D:\\NPC\\notes\\secret.txt 与 {GROWTH_HEX_ID}，"
+        f"或打开 D:\\workspace\\notes\\secret.txt 与 {GROWTH_HEX_ID}，"
         f"令牌 {GROWTH_SECRET}。"
     )
 
@@ -243,7 +243,7 @@ def test_redaction_does_not_encode_the_name_anywhere_in_the_output():
     [
         ("reach me at a.b+c@example.co.uk now", "[email]"),
         ("see https://example.com/x?y=1 for details", "[url]"),
-        ("open D:\\NPC\\notes\\secret.txt please", "[path]"),
+        ("open D:\\workspace\\notes\\secret.txt please", "[path]"),
         ("open \\\\server\\share\\file.txt please", "[path]"),
         ("open /var/log/world.log please", "[path]"),
         ("id " + "f" * 64 + " ends", "[id]"),

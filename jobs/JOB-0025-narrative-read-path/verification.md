@@ -93,7 +93,7 @@
 
 ## 3. 门禁表
 
-私有 target：`$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-narr'`（宿主用 `.tmp\target-narr-host`）。
+私有 target：`$env:CARGO_TARGET_DIR='<repo>\.tmp\target-narr'`（宿主用 `.tmp\target-narr-host`）。
 原始日志落盘在 `jobs/JOB-0025-narrative-read-path/gates/`。
 
 | # | 门禁 | 命令 | 结果 |
@@ -116,8 +116,8 @@
 | `cargo test`（apps\studio\src-tauri） | 26 passed / 2 target | **29** passed / 2 target | +3 |
 | `npm test`（vitest run） | 167 passed | **207** passed（14 文件） | +40（叙事 37 + WorldPage 3） |
 
-收尾清理：删除私有 target `D:\WorldCreation\.tmp\target-narr`（3.01 GiB / 5611 文件）与
-`D:\WorldCreation\.tmp\target-narr-host`（4.49 GiB / 8363 文件），合计释放 **7.50 GiB**（D 盘可用空间实测增加 6.85 GiB，
+收尾清理：删除私有 target `<repo>\.tmp\target-narr`（3.01 GiB / 5611 文件）与
+`<repo>\.tmp\target-narr-host`（4.49 GiB / 8363 文件），合计释放 **7.50 GiB**（D 盘可用空间实测增加 6.85 GiB，
 差额为簇/元数据开销）。未触碰 `.tmp` 下其他人留下的 target 与临时文件。
 
 app-api 每 target 明细：lib 140、ai_isolation 2、ai_pump 12、card_export 12、diagnostics 12、export_import_safety 11、
@@ -216,7 +216,7 @@ intact=false → narrative-tampered-4200-0 徽标文案「可能已被修改」�
 
 4 条真变异，全部真跑、全部变红、全部逐字节还原并核对 SHA-256。
 基线：`jobs/JOB-0025-narrative-read-path/mutations/narrative.rs.baseline`；
-`D:\WorldCreation\crates\app-api\src\narrative.rs` 的 SHA-256 =
+`<repo>\crates\app-api\src\narrative.rs` 的 SHA-256 =
 `1697E8B282845B042008A67DDB27FE8106ADA82B423C0B1D0E0B269534802C92`（16901 B）。
 每次还原后该文件哈希与基线一致，且 `Select-String "MUTATION"` 命中数为 0；每次还原后 `cargo clean -p app-api`
 再重跑，避免链到过期 rlib 造成假红/假绿。

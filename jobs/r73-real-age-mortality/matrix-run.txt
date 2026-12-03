@@ -51,7 +51,7 @@ thousand-10y seed=5 chunk 26280/26280 ok 211.2s
 thousand-10y seed=8 chunk 26280/26280 ok 146.7s
 16/16 thousand-10y seed=8
 {
-  "out": "E:\\GitHub\\我的项目\\WorldCreation-main\\jobs\\r73-real-age-mortality\\matrix.json",
+  "out": "<repo>\\jobs\\r73-real-age-mortality\\matrix.json",
   "ok": 16,
   "total": 16
 }

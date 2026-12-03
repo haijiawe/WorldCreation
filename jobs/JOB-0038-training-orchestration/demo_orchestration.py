@@ -1,9 +1,9 @@
 """JOB-0038 reproduction script: the whole orchestration slice, end to end.
 
-Run from ``D:\\WorldCreation\\services\\training`` (or any directory; the script sets
+Run from ``<repo>\\services\\training`` (or any directory; the script sets
 its own paths)::
 
-    python D:\\WorldCreation\\jobs\\JOB-0038-training-orchestration\\demo_orchestration.py
+    python <repo>\\jobs\\JOB-0038-training-orchestration\\demo_orchestration.py
 
 It builds a small archive, exports a dataset, then drives the new CLI subcommands
 and prints every exit code plus the SHA-256 of every artefact, twice where the

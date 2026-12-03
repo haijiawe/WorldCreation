@@ -1,6 +1,6 @@
-   Compiling perf-baseline v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\performance)
+   Compiling perf-baseline v0.1.0 (<repo>\tests\performance)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.82s
-     Running tests\harness.rs (D:\hearth-target\debug\deps\harness-25b8db19ecfa2cdc.exe)
+     Running tests\harness.rs (<target-dir>\debug\deps\harness-25b8db19ecfa2cdc.exe)
 
 running 8 tests
 test the_inflated_world_has_exactly_the_requested_beings_with_valid_references ... ok

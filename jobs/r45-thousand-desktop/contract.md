@@ -73,6 +73,6 @@ apps/studio/**（本批不改代码；tauri.conf.json 的 devUrl 只在本地验
 
 ## 7. 环境备注（实测）
 
-- 本机 1420 属于 `E:\GitHub\我的项目\hbot-master\apps\web` 的 vite（09:49 启动），不是本仓；R45 因此用 `npm run dev -- --port 1421` + 临时 `devUrl`。
+- 本机 1420 属于 `<repo>\hbot-master\apps\web` 的 vite（09:49 启动），不是本仓；R45 因此用 `npm run dev -- --port 1421` + 临时 `devUrl`。
 - `studio-host.exe` 需重建才能认识 schema 33：`cargo build --bin studio-host`（debug，约 29 秒）。
 - 数据目录用 `WORLDCREATION_DATA_DIR` 指向 `<repo>\.tmp\r45-studio-data`，世界放在 `worlds/<world_id>/`。

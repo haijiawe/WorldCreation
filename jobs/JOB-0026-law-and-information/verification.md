@@ -16,11 +16,11 @@
 
 | 项 | 值 |
 | --- | --- |
-| 仓库 | `D:\WorldCreation` |
+| 仓库 | `<repo>` |
 | 基线 HEAD | `262ac22 Refresh the README and bind the acceptance records to 0ee27ae` |
 | 工作树状态（开工时） | `git status --short` 为空 |
 | 工具链 | `rust-version = 1.96`，`edition = 2024` |
-| 私有 cargo target | `CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-social`（**未使用** `.tmp\target-main`） |
+| 私有 cargo target | `CARGO_TARGET_DIR=<repo>\.tmp\target-social`（**未使用** `.tmp\target-main`） |
 | `SchemaVersion` | **5，未变动** |
 | 变更类型 | 无 `WorldState` 字段、无 `Mutation` 变体、无 `world-domain` 改动 |
 | 判定 | **部分**（CAP-052 与 CAP-054 最小验收行均已满足，两条能力仍各判「部分」） |
@@ -94,8 +94,8 @@ boundary-check: OK modules=26 modules_present=26 packages=23 dependency_edges=49
 note: io-free scan world-sim: 69 .rs file(s) under [crates/world-sim/**], 0 io hit(s)
 note: deterministic-code scan matched 0 red-line token(s)
 
-kernel-vectors: OK D:\WorldCreation\tests\kernel-vectors\golden/kernel-vectors.txt (3418 bytes, 44 vectors)
-ok: D:\WorldCreation\tests\world-golden\golden/world-golden.txt matches the generator (234 vectors, 33 archetype/seed worlds)
+kernel-vectors: OK <repo>\tests\kernel-vectors\golden/kernel-vectors.txt (3418 bytes, 44 vectors)
+ok: <repo>\tests\world-golden\golden/world-golden.txt matches the generator (234 vectors, 33 archetype/seed worlds)
 ```
 
 两条金样**都没有变**，与设计一致：`kernel-vectors` 只钉 RNG/ID/定点/容器字节，不含 `WorldState` 快照；

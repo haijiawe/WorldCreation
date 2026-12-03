@@ -1,4 +1,4 @@
-$ C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\python.exe -m pytest -q --no-header
+$ %USERPROFILE%\AppData\Local\Python\pythoncore-3.14-64\python.exe -m pytest -q --no-header
 [exit code: 0]
 ........................................................................ [ 11%]
 ........................................................................ [ 23%]

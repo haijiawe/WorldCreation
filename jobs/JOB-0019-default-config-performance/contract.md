@@ -84,4 +84,4 @@ trade=false movement=false len=15（再去掉 17）
 4. 门禁原始结论行。
 5. ≥3 条变异与原始失败文本。
 6. 未解决问题清单（诚实）。
-7. 收尾：删 `D:\WorldCreation\.tmp\target-perf` 等私有构建目录与全部临时探针，记录被改文件 SHA-256。
+7. 收尾：删 `<repo>\.tmp\target-perf` 等私有构建目录与全部临时探针，记录被改文件 SHA-256。

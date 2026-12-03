@@ -201,7 +201,7 @@ pub struct MessageLog { /* Vec<ChatMessage> */ }           // replay() 按消息
 5. 基线不下降：`cargo test -p agent-runtime --all-targets` 施工前 **290 passed / 16 target**。
 6. 不 `panic!`/`unwrap` 处理外部输入：坏输入一律走封闭码。
 7. Markdown 交付物 UTF-8 无 BOM、LF、结尾有换行。
-8. 私有 target：`D:\WorldCreation\.tmp\target-agentb`（**不要用 `.tmp\target-main`**，不删别人的 target）。
+8. 私有 target：`<repo>\.tmp\target-agentb`（**不要用 `.tmp\target-main`**，不删别人的 target）。
 
 ## 6. 验收（每条都有可复核证据，见 `verification.md` §4）
 

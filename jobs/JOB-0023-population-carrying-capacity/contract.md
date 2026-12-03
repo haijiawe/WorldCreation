@@ -84,4 +84,4 @@ location 的 `food_stock` 与 `regen_per_tick` 清零，只剩市场 GRAIN。本
 3. 修后三行表（50/200/1000 的 alive/births/deaths/最大站点占比/hash）+ 四臂 hash。
 4. ≥3 条变异与原始失败文本（断言名 + `left`/`right`）。
 5. 偏差与未验证清单（诚实，判定保守）。
-6. 收尾：删 `D:\WorldCreation\.tmp\target-pop23` 与临时探针，报告释放的 MiB，记录被改文件 SHA-256。
+6. 收尾：删 `<repo>\.tmp\target-pop23` 与临时探针，报告释放的 MiB，记录被改文件 SHA-256。

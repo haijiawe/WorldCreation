@@ -1,4 +1,4 @@
-   Compiling mcp-client v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\mcp-client)
+   Compiling mcp-client v0.1.0 (<repo>\crates\mcp-client)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.79s
      Running tests\permission.rs (target\debug\deps\permission-d83e7b324ff9a1f5.exe)
 

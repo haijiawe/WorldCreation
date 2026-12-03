@@ -1,6 +1,6 @@
-   Compiling worldctl v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl)
-   Compiling contracts-gen v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\contracts-gen)
-   Compiling repo-map v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\repo-map)
+   Compiling worldctl v0.1.0 (<repo>\tools\dev\worldctl)
+   Compiling contracts-gen v0.1.0 (<repo>\tools\dev\contracts-gen)
+   Compiling repo-map v0.1.0 (<repo>\tools\dev\repo-map)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 26.94s
      Running unittests src\lib.rs (target\debug\deps\agent_runtime-de84c89806095c26.exe)
 
@@ -1141,7 +1141,7 @@ test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 
 running 9 tests
 test a_destination_whose_parent_does_not_exist_is_refused ... ok
-test a_directory_junction_at_the_destination_is_refused_as_a_symlink ... Junction created for C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-diagnostics-export-junction-30048-1\linked.wcdiag <<===>> C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-diagnostics-export-junction-30048-1\target
+test a_directory_junction_at_the_destination_is_refused_as_a_symlink ... Junction created for %USERPROFILE%\AppData\Local\wc-test-temp\app-api-diagnostics-export-junction-30048-1\linked.wcdiag <<===>> %USERPROFILE%\AppData\Local\wc-test-temp\app-api-diagnostics-export-junction-30048-1\target
 ok
 test a_disabled_switch_refuses_the_export_and_writes_nothing ... ok
 test a_package_holds_one_payload_and_a_self_describing_manifest ... ok
@@ -1180,7 +1180,7 @@ test declared_oversized_entries_are_refused ... ok
 test manifest_paths_are_checked_before_anything_is_hashed ... ok
 test only_listed_files_are_read ... ok
 test parent_directory_escape_is_refused ... ok
-test symlinked_entries_are_refused ... Junction created for C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-export-safety-junction-19260-9\Junction.wcexport\linked <<===>> C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-export-safety-junction-19260-9\junction-target
+test symlinked_entries_are_refused ... Junction created for %USERPROFILE%\AppData\Local\wc-test-temp\app-api-export-safety-junction-19260-9\Junction.wcexport\linked <<===>> %USERPROFILE%\AppData\Local\wc-test-temp\app-api-export-safety-junction-19260-9\junction-target
 ok
 test windows_drive_and_unc_paths_are_refused ... ok
 

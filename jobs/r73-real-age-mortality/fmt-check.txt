@@ -1,4 +1,4 @@
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\tests\demography_calibration.rs:183:
+Diff in \\?\<repo>\crates\world-sim\tests\demography_calibration.rs:183:
  #[test]
  fn the_default_system_uses_the_real_age_table_and_tests_can_pin_a_flat_rate() {
      let default = AgingSystem::new();

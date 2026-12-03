@@ -209,7 +209,7 @@ submit_narrated：
 
 ### 11.2 真机一次真实往返（原始输出）
 
-环境：`D:\NPC\apps\desktop\models\llama-server\llama-server.exe`（LM Studio b49650a，`version: 0.4.1-dev
+环境：`<legacy-repo>\apps\desktop\models\llama-server\llama-server.exe`（LM Studio b49650a，`version: 0.4.1-dev
 (build 1, commit b49650a)`），cwd = 该二进制目录，`-ngl 0 -c 2048 --threads 4`，
 模型 `D:\LM Moxing\hugging-quants\Llama-3.2-1B-Instruct-Q8_0-GGUF\llama-3.2-1b-instruct-q8_0.gguf`，
 `/health` = `200 {"status":"ok"}`。测试：`crates/app-api/tests/narrative_real_model.rs`，

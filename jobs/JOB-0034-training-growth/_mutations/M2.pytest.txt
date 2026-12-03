@@ -4,7 +4,7 @@
 ================================== FAILURES ===================================
 _______________ test_input_hash_changes_when_the_input_changes ________________
 
-tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-39/test_input_hash_changes_when_t0')
+tmp_path = WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-39/test_input_hash_changes_when_t0')
 
     def test_input_hash_changes_when_the_input_changes(tmp_path):
         """The digest is a function of the input, not a decoration on the line."""
@@ -34,7 +34,7 @@ E       AssertionError: assert '000000000000000000000000000000000000000000000000
 tests\test_growth.py:222: AssertionError
 ______________ test_input_hash_is_not_a_constant_across_records _______________
 
-growth_export = {'archive': WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-39/test_input_hash_i...xported_at_source': 'unset', 'clock': "the tool never reads the system clock; exported_at is the caller's value", ...}}
+growth_export = {'archive': WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-39/test_input_hash_i...xported_at_source': 'unset', 'clock': "the tool never reads the system clock; exported_at is the caller's value", ...}}
 
     def test_input_hash_is_not_a_constant_across_records(growth_export):
         hashes = {
@@ -58,7 +58,7 @@ E        +  and   '0000000000000000000000000000000000000000000000000000000000000
 tests\test_growth.py:236: AssertionError
 ____________________ test_an_edited_input_hash_is_detected ____________________
 
-growth_export = {'archive': WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-39/test_an_edited_in...xported_at_source': 'unset', 'clock': "the tool never reads the system clock; exported_at is the caller's value", ...}}
+growth_export = {'archive': WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-39/test_an_edited_in...xported_at_source': 'unset', 'clock': "the tool never reads the system clock; exported_at is the caller's value", ...}}
 
     def test_an_edited_input_hash_is_detected(growth_export):
         dataset = growth_export["dataset"]

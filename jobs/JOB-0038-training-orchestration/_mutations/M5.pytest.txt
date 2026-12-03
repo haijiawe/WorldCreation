@@ -6,7 +6,7 @@
 ================================== FAILURES ===================================
 _____________ test_a_second_begin_on_an_unfinished_run_is_refused _____________
 
-run_dir = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_a_second_begin_on_an_unfi0/run')
+run_dir = WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_a_second_begin_on_an_unfi0/run')
 
     def test_a_second_begin_on_an_unfinished_run_is_refused(run_dir):
         begin(run_dir, plan_hash=PLAN_HASH, total_steps=30)
@@ -17,7 +17,7 @@ E       Failed: DID NOT RAISE DataError
 tests\test_runstate.py:185: Failed
 _________________ test_resume_without_a_checkpoint_is_refused _________________
 
-run_dir = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_resume_without_a_checkpoi0/run')
+run_dir = WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_resume_without_a_checkpoi0/run')
 
     def test_resume_without_a_checkpoint_is_refused(run_dir):
         begin(run_dir, plan_hash=PLAN_HASH, total_steps=30)
@@ -28,7 +28,7 @@ E       Failed: DID NOT RAISE DataError
 tests\test_runstate.py:206: Failed
 ____ test_resume_continues_from_the_checkpoint_and_counts_the_interruption ____
 
-run_dir = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_resume_continues_from_the0/run')
+run_dir = WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_resume_continues_from_the0/run')
 
     def test_resume_continues_from_the_checkpoint_and_counts_the_interruption(run_dir):
         begin(run_dir, plan_hash=PLAN_HASH, total_steps=30)
@@ -46,7 +46,7 @@ E         + fresh
 tests\test_runstate.py:221: AssertionError
 ______________ test_a_second_resume_counts_a_second_interruption ______________
 
-run_dir = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_a_second_resume_counts_a_0/run')
+run_dir = WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_a_second_resume_counts_a_0/run')
 
     def test_a_second_resume_counts_a_second_interruption(run_dir):
         begin(run_dir, plan_hash=PLAN_HASH, total_steps=30)
@@ -59,7 +59,7 @@ E       assert 0 == 2
 tests\test_runstate.py:235: AssertionError
 ____________ test_a_checkpoint_behind_the_recorded_step_is_refused ____________
 
-run_dir = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_a_checkpoint_behind_the_r0/run')
+run_dir = WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_a_checkpoint_behind_the_r0/run')
 
     def test_a_checkpoint_behind_the_recorded_step_is_refused(run_dir):
         begin(run_dir, plan_hash=PLAN_HASH, total_steps=30)
@@ -72,7 +72,7 @@ E       Failed: DID NOT RAISE DataError
 tests\test_runstate.py:242: Failed
 _______________ test_a_checkpoint_from_another_plan_is_refused ________________
 
-run_dir = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_a_checkpoint_from_another0/run')
+run_dir = WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_a_checkpoint_from_another0/run')
 
     def test_a_checkpoint_from_another_plan_is_refused(run_dir):
         begin(run_dir, plan_hash=PLAN_HASH, total_steps=30)
@@ -84,8 +84,8 @@ E       Failed: DID NOT RAISE DataError
 tests\test_runstate.py:251: Failed
 ________________ test_a_real_kill_leaves_an_interrupted_state _________________
 
-tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_a_real_kill_leaves_an_int0')
-run_dir = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_a_real_kill_leaves_an_int0/run')
+tmp_path = WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_a_real_kill_leaves_an_int0')
+run_dir = WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_a_real_kill_leaves_an_int0/run')
 
     def test_a_real_kill_leaves_an_interrupted_state(tmp_path, run_dir):
         process = _spawn(CHILD, tmp_path, str(run_dir), PLAN_HASH, "30", "12")
@@ -115,8 +115,8 @@ E       Failed: DID NOT RAISE DataError
 tests\test_runstate.py:559: Failed
 _______________ test_run_state_begin_then_inspect_then_refusal ________________
 
-artefact = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_run_state_begin_then_insp0/artefact')
-run_dir = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_run_state_begin_then_insp0/run')
+artefact = WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_run_state_begin_then_insp0/artefact')
+run_dir = WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_run_state_begin_then_insp0/run')
 capsys = <_pytest.capture.CaptureFixture object at 0x0000021F9F983F50>
 
     def test_run_state_begin_then_inspect_then_refusal(artefact, run_dir, capsys):
@@ -133,9 +133,9 @@ capsys = <_pytest.capture.CaptureFixture object at 0x0000021F9F983F50>
 >       assert run_cli("run-state", "--out", str(run_dir), "--action", "begin",
                        "--plan", str(artefact / "train_plan.json")) == 1
 E       AssertionError: assert 0 == 1
-E        +  where 0 = run_cli('run-state', '--out', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-84\\test_run_state_begin_then_insp0\\run', '--action', 'begin', '--plan', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-84\\test_run_state_begin_then_insp0\\artefact\\train_plan.json')
-E        +    where 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-84\\test_run_state_begin_then_insp0\\run' = str(WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_run_state_begin_then_insp0/run'))
-E        +    and   'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-84\\test_run_state_begin_then_insp0\\artefact\\train_plan.json' = str((WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_run_state_begin_then_insp0/artefact') / 'train_plan.json'))
+E        +  where 0 = run_cli('run-state', '--out', '%USERPROFILE%\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-84\\test_run_state_begin_then_insp0\\run', '--action', 'begin', '--plan', '%USERPROFILE%\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-84\\test_run_state_begin_then_insp0\\artefact\\train_plan.json')
+E        +    where '%USERPROFILE%\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-84\\test_run_state_begin_then_insp0\\run' = str(WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_run_state_begin_then_insp0/run'))
+E        +    and   '%USERPROFILE%\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-84\\test_run_state_begin_then_insp0\\artefact\\train_plan.json' = str((WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-84/test_run_state_begin_then_insp0/artefact') / 'train_plan.json'))
 
 tests\test_runstate.py:675: AssertionError
 ---------------------------- Captured stdout call -----------------------------

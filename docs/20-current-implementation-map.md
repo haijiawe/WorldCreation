@@ -2,7 +2,7 @@
 
 > 快照日期：2026-12-02（`39fabf4` 审计基线，quality-gate-cleanup 校正后）。
 > 这是**按当前代码整理的实现索引**，不是设计目标，也不替代 `docs/01`、`docs/05`、`docs/07`、`docs/14`。
-> 计数以 `docs/status.json` 为真源：本文的 **44 条已注册 IPC**、**53 个出货系统**、**105 条 CAP** 与 **D1 63 / D2 36 / D3 1 / N/A 44** 都会被 `just check-doc-status` 校验。
+> 计数以 `docs/status.json` 为真源：本文的 **46 条已注册 IPC**、**53 个出货系统**、**105 条 CAP** 与 **D1 63 / D2 36 / D3 1 / N/A 44** 都会被 `just check-doc-status` 校验。
 
 ## 1. 前端
 
@@ -45,7 +45,7 @@ Agent 不是独立页面，而是 `apps/studio/src/agent/AgentDock.tsx` 的常�
 
 `crates/` 下 15 个产品 crate：`agent-runtime`、`app-api`、`fate-engine`、`mcp-client`、`model-client`、`process-guard`、`world-ai`、`world-content`、`world-domain`、`world-gen`、`world-hydro`、`world-math`、`world-rng`、`world-sim`、`world-store`。
 
-`world-sim` 的 `ALL_META` 是 53 个出货系统的唯一权威清单，`default_registry()` 按 `(stage, SystemId)` 升序注册。`studio-host` 的 `generate_handler!` 是 Tauri 命令的唯一权威清单；当前 **44 条已注册 IPC**（`docs/status.json` 同值）。
+`world-sim` 的 `ALL_META` 是 53 个出货系统的唯一权威清单，`default_registry()` 按 `(stage, SystemId)` 升序注册。`studio-host` 的 `generate_handler!` 是 Tauri 命令的唯一权威清单；当前 **46 条已注册 IPC**（`docs/status.json` 同值）。
 
 ### 2.2 能力账与格子账
 

@@ -8,7 +8,7 @@ Nothing here is a gate; it is the measurement the tolerance reasons cite.
 import json
 import pathlib
 
-EVIDENCE = pathlib.Path(r"D:\WorldCreation\jobs\JOB-0029-population-gate-arms\evidence")
+EVIDENCE = pathlib.Path(r"<repo>\jobs\JOB-0029-population-gate-arms\evidence")
 
 
 def load(name):

@@ -1,7 +1,7 @@
 # R28 城市/地区层级 门禁记录
 
 - 日期：2026-11-29
-- 环境：Windows / PowerShell 7.6.4，仓库 `E:\GitHub\我的项目\WorldCreation-main`；Rust 门禁前设 `TMP=TEMP=%LOCALAPPDATA%\wc-test-temp`；本机无 `pnpm`，Studio 用 `apps/studio/node_modules/.bin`。
+- 环境：Windows / PowerShell 7.6.4，仓库 `<repo>`；Rust 门禁前设 `TMP=TEMP=%LOCALAPPDATA%\wc-test-temp`；本机无 `pnpm`，Studio 用 `apps/studio/node_modules/.bin`。
 - 结论：以下命令全部 exit 0；全量 Rust 201 段 / 3,918 passed / 0 failed / 9 ignored / 1 filtered；人口六臂 210.3 秒；Studio 84 文件 / 1,280 tests。
 
 | 命令 / 入口 | 退出码 | 关键输出 | 证据文件 |

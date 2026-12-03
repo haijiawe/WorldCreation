@@ -1,5 +1,5 @@
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.51s
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\agent_runtime-de84c89806095c26.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\agent_runtime-de84c89806095c26.exe)
 
 running 140 tests
 test acl::tests::allowing_a_tool_does_not_allow_world_writes ... ok
@@ -145,7 +145,7 @@ test untrusted::tests::violation_summaries_stay_short_and_name_the_limit ... ok
 
 test result: ok. 140 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
 
-     Running tests\approval_queue.rs (D:\hearth-target\debug\deps\approval_queue-14f774e6f8db1566.exe)
+     Running tests\approval_queue.rs (<target-dir>\debug\deps\approval_queue-14f774e6f8db1566.exe)
 
 running 25 tests
 test a_denial_cannot_be_laundered_into_an_approval ... ok
@@ -176,7 +176,7 @@ test the_request_state_set_is_closed_and_complete ... ok
 
 test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests\capability.rs (D:\hearth-target\debug\deps\capability-6a3c94009cf43cc0.exe)
+     Running tests\capability.rs (<target-dir>\debug\deps\capability-6a3c94009cf43cc0.exe)
 
 running 17 tests
 test a_bare_grant_grants_nothing ... ok
@@ -199,7 +199,7 @@ test verdicts_carry_a_closed_code_and_a_human_reason ... ok
 
 test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\capability_audit.rs (D:\hearth-target\debug\deps\capability_audit-13474d41816f8d28.exe)
+     Running tests\capability_audit.rs (<target-dir>\debug\deps\capability_audit-13474d41816f8d28.exe)
 
 running 13 tests
 test a_covered_capability_is_admitted_and_recorded_as_granted ... ok
@@ -218,7 +218,7 @@ test the_audit_hash_tracks_the_records ... ok
 
 test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests\chat.rs (D:\hearth-target\debug\deps\chat-7756ea65731a9abc.exe)
+     Running tests\chat.rs (<target-dir>\debug\deps\chat-7756ea65731a9abc.exe)
 
 running 34 tests
 test a_cancel_request_is_the_cooperative_half_and_is_repeatable ... ok
@@ -258,7 +258,7 @@ test two_logs_built_the_same_way_compare_equal ... ok
 
 test result: ok. 34 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests\chronicle.rs (D:\hearth-target\debug\deps\chronicle-0115d29b28d84cd2.exe)
+     Running tests\chronicle.rs (<target-dir>\debug\deps\chronicle-0115d29b28d84cd2.exe)
 
 running 9 tests
 test a_subject_scoped_chronicle_refuses_another_subject ... ok
@@ -273,7 +273,7 @@ test windows_are_half_open_and_summaries_aggregate ... ok
 
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\content.rs (D:\hearth-target\debug\deps\content-cec865e7ecdba722.exe)
+     Running tests\content.rs (<target-dir>\debug\deps\content-cec865e7ecdba722.exe)
 
 running 36 tests
 test a_call_with_bad_arguments_is_refused_before_it_is_audited ... ok
@@ -315,7 +315,7 @@ test too_many_sources_are_refused_rather_than_truncated ... ok
 
 test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests\copilot.rs (D:\hearth-target\debug\deps\copilot-8fa3f51d6a779fb3.exe)
+     Running tests\copilot.rs (<target-dir>\debug\deps\copilot-8fa3f51d6a779fb3.exe)
 
 running 11 tests
 test a_denied_capability_is_audited_and_maps_to_the_manifest_code ... ok
@@ -332,7 +332,7 @@ test the_tool_must_match_the_kind ... ok
 
 test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\dependency_freeze.rs (D:\hearth-target\debug\deps\dependency_freeze-d72cb2dcf9d8eb5b.exe)
+     Running tests\dependency_freeze.rs (<target-dir>\debug\deps\dependency_freeze-d72cb2dcf9d8eb5b.exe)
 
 running 5 tests
 test no_forbidden_crate_is_declared ... ok
@@ -343,7 +343,7 @@ test this_crate_does_not_reach_into_simulation_or_storage ... ok
 
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\frozen_api.rs (D:\hearth-target\debug\deps\frozen_api-80c987114c9e8a04.exe)
+     Running tests\frozen_api.rs (<target-dir>\debug\deps\frozen_api-80c987114c9e8a04.exe)
 
 running 6 tests
 test decision_is_an_enum_carrying_a_code_and_a_reason_not_a_bool ... ok
@@ -355,7 +355,7 @@ test trace_hash_keeps_its_frozen_signature ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests\group_chat.rs (D:\hearth-target\debug\deps\group_chat-647dc2737ad250e0.exe)
+     Running tests\group_chat.rs (<target-dir>\debug\deps\group_chat-647dc2737ad250e0.exe)
 
 running 12 tests
 test a_muted_or_departed_member_cannot_speak_and_the_turn_moves_on ... ok
@@ -373,7 +373,7 @@ test turns_rotate_over_the_active_members_in_join_order ... ok
 
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\import.rs (D:\hearth-target\debug\deps\import-6122c2b9b3572ce7.exe)
+     Running tests\import.rs (<target-dir>\debug\deps\import-6122c2b9b3572ce7.exe)
 
 running 35 tests
 test a_complete_import_reproduces_the_decoded_text_and_reports_its_encoding ... ok
@@ -414,7 +414,7 @@ test zero_width_and_bidi_characters_are_counted_separately ... ok
 
 test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
 
-     Running tests\mcp_gate.rs (D:\hearth-target\debug\deps\mcp_gate-8450dd0c5d31630b.exe)
+     Running tests\mcp_gate.rs (<target-dir>\debug\deps\mcp_gate-8450dd0c5d31630b.exe)
 
 running 7 tests
 test a_dispatch_failure_is_not_a_refusal ... ok
@@ -427,7 +427,7 @@ test the_registry_holds_a_bounded_number_of_servers ... ok
 
 test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\memory.rs (D:\hearth-target\debug\deps\memory-bae995801fb097e2.exe)
+     Running tests\memory.rs (<target-dir>\debug\deps\memory-bae995801fb097e2.exe)
 
 running 10 tests
 test a_truncation_that_would_split_a_trailing_wide_character_walks_back ... ok
@@ -443,7 +443,7 @@ test the_oldest_records_are_evicted_at_capacity ... ok
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\network_policy.rs (D:\hearth-target\debug\deps\network_policy-f68e9a1aac23e527.exe)
+     Running tests\network_policy.rs (<target-dir>\debug\deps\network_policy-f68e9a1aac23e527.exe)
 
 running 14 tests
 test a_bare_policy_refuses_every_request ... ok
@@ -463,7 +463,7 @@ test the_policy_outcome_is_not_one_of_the_parse_failure_codes ... ok
 
 test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\plan.rs (D:\hearth-target\debug\deps\plan-45ebd7699cb32f73.exe)
+     Running tests\plan.rs (<target-dir>\debug\deps\plan-45ebd7699cb32f73.exe)
 
 running 12 tests
 test a_plan_at_the_step_limit_is_accepted ... ok
@@ -481,7 +481,7 @@ test the_placeholder_planner_reports_placeholder_and_never_an_empty_plan ... ok
 
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\plugin.rs (D:\hearth-target\debug\deps\plugin-d8d795075af17d60.exe)
+     Running tests\plugin.rs (<target-dir>\debug\deps\plugin-d8d795075af17d60.exe)
 
 running 21 tests
 test a_declared_host_must_be_a_plain_host ... ok
@@ -508,7 +508,7 @@ test unknown_fields_are_refused_not_ignored ... ok
 
 test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests\satisfaction.rs (D:\hearth-target\debug\deps\satisfaction-0175a17abce318b3.exe)
+     Running tests\satisfaction.rs (<target-dir>\debug\deps\satisfaction-0175a17abce318b3.exe)
 
 running 12 tests
 test a_persisted_log_larger_than_the_bound_is_refused ... ok
@@ -526,7 +526,7 @@ test windows_are_half_open ... ok
 
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
 
-     Running tests\scene.rs (D:\hearth-target\debug\deps\scene-5a7eb249d9776f13.exe)
+     Running tests\scene.rs (<target-dir>\debug\deps\scene-5a7eb249d9776f13.exe)
 
 running 26 tests
 test a_bad_scene_id_cannot_be_deserialised ... ok
@@ -558,7 +558,7 @@ test validation_reports_the_documented_code ... ok
 
 test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests\security_rules.rs (D:\hearth-target\debug\deps\security_rules-8665b55bd509bb2e.exe)
+     Running tests\security_rules.rs (<target-dir>\debug\deps\security_rules-8665b55bd509bb2e.exe)
 
 running 27 tests
 test a_budget_built_from_limits_starts_with_nothing_spent ... ok
@@ -591,7 +591,7 @@ test rule5_the_permission_surface_is_read_only ... ok
 
 test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests\session_lifecycle.rs (D:\hearth-target\debug\deps\session_lifecycle-1b725fbd3a00c783.exe)
+     Running tests\session_lifecycle.rs (<target-dir>\debug\deps\session_lifecycle-1b725fbd3a00c783.exe)
 
 running 8 tests
 test a_message_at_the_limit_is_accepted_and_one_byte_over_is_refused ... ok
@@ -605,7 +605,7 @@ test unknown_sessions_are_refused_everywhere ... ok
 
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\skill.rs (D:\hearth-target\debug\deps\skill-7044e55780e3bcc7.exe)
+     Running tests\skill.rs (<target-dir>\debug\deps\skill-7044e55780e3bcc7.exe)
 
 running 10 tests
 test a_duplicate_skill_name_is_refused ... ok
@@ -621,7 +621,7 @@ test the_first_skill_failure_in_input_order_is_reported ... ok
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\source_hygiene.rs (D:\hearth-target\debug\deps\source_hygiene-a66f8de541c4a5f6.exe)
+     Running tests\source_hygiene.rs (<target-dir>\debug\deps\source_hygiene-a66f8de541c4a5f6.exe)
 
 running 7 tests
 test every_module_carries_a_module_level_doc_comment ... ok
@@ -634,7 +634,7 @@ test the_manifest_documents_the_freeze_it_is_held_to ... ok
 
 test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
 
-     Running tests\tool_dispatch.rs (D:\hearth-target\debug\deps\tool_dispatch-3d093aafe74c8aae.exe)
+     Running tests\tool_dispatch.rs (<target-dir>\debug\deps\tool_dispatch-3d093aafe74c8aae.exe)
 
 running 8 tests
 test a_registry_knows_which_tools_write_and_which_need_approval ... ok
@@ -648,7 +648,7 @@ test the_tool_sees_the_session_and_tick_of_the_call_site ... ok
 
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\trace_audit.rs (D:\hearth-target\debug\deps\trace_audit-f7c12e5d9bc92bf7.exe)
+     Running tests\trace_audit.rs (<target-dir>\debug\deps\trace_audit-f7c12e5d9bc92bf7.exe)
 
 running 10 tests
 test a_forged_detail_cannot_inject_a_newline_into_the_trail ... ok
@@ -664,7 +664,7 @@ test the_trace_sequence_is_monotonic_and_gapless_across_a_whole_session ... ok
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\app_api-6a3a10b83b4adb3b.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\app_api-6a3a10b83b4adb3b.exe)
 
 running 376 tests
 test access::tests::a_corrupt_file_fails_closed_instead_of_falling_back ... ok
@@ -1046,7 +1046,7 @@ test workspace::tests::unknown_world_id_is_invalid_argument ... ok
 
 test result: ok. 376 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.81s
 
-     Running tests\advance.rs (D:\hearth-target\debug\deps\advance-da99b9f63c9953d3.exe)
+     Running tests\advance.rs (<target-dir>\debug\deps\advance-da99b9f63c9953d3.exe)
 
 running 8 tests
 test advancing_five_ticks_moves_the_world_exactly_five ... ok
@@ -1060,7 +1060,7 @@ test zero_ticks_is_refused_with_its_own_reason ... ok
 
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.36s
 
-     Running tests\ai_isolation.rs (D:\hearth-target\debug\deps\ai_isolation-8333bad95b7fd167.exe)
+     Running tests\ai_isolation.rs (<target-dir>\debug\deps\ai_isolation-8333bad95b7fd167.exe)
 
 running 2 tests
 test a_replay_against_a_reloaded_state_decides_nothing_new ... ok
@@ -1068,7 +1068,7 @@ test saving_loading_and_replaying_never_asks_the_model ... ok
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
 
-     Running tests\ai_pump.rs (D:\hearth-target\debug\deps\ai_pump-7416e9203a68e00d.exe)
+     Running tests\ai_pump.rs (<target-dir>\debug\deps\ai_pump-7416e9203a68e00d.exe)
 
 running 12 tests
 test a_disabled_pump_never_touches_the_model ... ok
@@ -1086,7 +1086,7 @@ test the_status_shape_is_the_frozen_one ... ok
 
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
 
-     Running tests\approval.rs (D:\hearth-target\debug\deps\approval-44123c040ce220ce.exe)
+     Running tests\approval.rs (<target-dir>\debug\deps\approval-44123c040ce220ce.exe)
 
 running 8 tests
 test a_full_audit_log_refuses_new_work ... ok
@@ -1100,7 +1100,7 @@ test the_wire_shape_round_trips ... ok
 
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests\approval_host.rs (D:\hearth-target\debug\deps\approval_host-4fdba3957836fb85.exe)
+     Running tests\approval_host.rs (<target-dir>\debug\deps\approval_host-4fdba3957836fb85.exe)
 
 running 8 tests
 test a_decision_is_what_the_next_list_sees ... ok
@@ -1114,7 +1114,7 @@ test the_queue_lives_beside_the_worlds_and_never_inside_one ... ok
 
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
 
-     Running tests\card_export.rs (D:\hearth-target\debug\deps\card_export-ea2bf96cb055ef04.exe)
+     Running tests\card_export.rs (<target-dir>\debug\deps\card_export-ea2bf96cb055ef04.exe)
 
 running 12 tests
 test a_card_does_not_move_the_world_schema_version ... ok
@@ -1132,7 +1132,7 @@ test the_world_card_is_byte_stable_and_cannot_be_imported_into_another_world ...
 
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
 
-     Running tests\diagnostics.rs (D:\hearth-target\debug\deps\diagnostics-236d14a975485975.exe)
+     Running tests\diagnostics.rs (<target-dir>\debug\deps\diagnostics-236d14a975485975.exe)
 
 running 12 tests
 test a_process_sample_reports_this_process ... ok
@@ -1150,11 +1150,11 @@ test two_samples_in_one_session_report_a_bounded_percentage ... ok
 
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
 
-     Running tests\diagnostics_export.rs (D:\hearth-target\debug\deps\diagnostics_export-5dc8eff765064c6a.exe)
+     Running tests\diagnostics_export.rs (<target-dir>\debug\deps\diagnostics_export-5dc8eff765064c6a.exe)
 
 running 9 tests
 test a_destination_whose_parent_does_not_exist_is_refused ... ok
-test a_directory_junction_at_the_destination_is_refused_as_a_symlink ... Junction created for C:\Users\MSUser\AppData\Local\Temp\app-api-diagnostics-export-junction-33600-1\linked.wcdiag <<===>> C:\Users\MSUser\AppData\Local\Temp\app-api-diagnostics-export-junction-33600-1\target
+test a_directory_junction_at_the_destination_is_refused_as_a_symlink ... Junction created for %USERPROFILE%\AppData\Local\Temp\app-api-diagnostics-export-junction-33600-1\linked.wcdiag <<===>> %USERPROFILE%\AppData\Local\Temp\app-api-diagnostics-export-junction-33600-1\target
 ok
 test a_disabled_switch_refuses_the_export_and_writes_nothing ... ok
 test a_package_holds_one_payload_and_a_self_describing_manifest ... ok
@@ -1166,7 +1166,7 @@ test the_reason_code_closed_set_is_the_frozen_seven ... ok
 
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
 
-     Running tests\diagnostics_production.rs (D:\hearth-target\debug\deps\diagnostics_production-2dcfa8b3803f0d61.exe)
+     Running tests\diagnostics_production.rs (<target-dir>\debug\deps\diagnostics_production-2dcfa8b3803f0d61.exe)
 
 running 9 tests
 test a_disabled_switch_freezes_the_counters ... ok
@@ -1181,7 +1181,7 @@ test the_default_switch_is_on_when_nothing_turned_it_off ... ok
 
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
 
-     Running tests\export_import_safety.rs (D:\hearth-target\debug\deps\export_import_safety-b4d00f1e9a0ff6f0.exe)
+     Running tests\export_import_safety.rs (<target-dir>\debug\deps\export_import_safety-b4d00f1e9a0ff6f0.exe)
 
 running 11 tests
 test a_source_that_is_not_a_directory_is_refused ... ok
@@ -1193,13 +1193,13 @@ test declared_oversized_entries_are_refused ... ok
 test manifest_paths_are_checked_before_anything_is_hashed ... ok
 test only_listed_files_are_read ... ok
 test parent_directory_escape_is_refused ... ok
-test symlinked_entries_are_refused ... Junction created for C:\Users\MSUser\AppData\Local\Temp\app-api-export-safety-junction-28708-9\Junction.wcexport\linked <<===>> C:\Users\MSUser\AppData\Local\Temp\app-api-export-safety-junction-28708-9\junction-target
+test symlinked_entries_are_refused ... Junction created for %USERPROFILE%\AppData\Local\Temp\app-api-export-safety-junction-28708-9\Junction.wcexport\linked <<===>> %USERPROFILE%\AppData\Local\Temp\app-api-export-safety-junction-28708-9\junction-target
 ok
 test windows_drive_and_unc_paths_are_refused ... ok
 
 test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
 
-     Running tests\export_round_trip.rs (D:\hearth-target\debug\deps\export_round_trip-3174d560608499fa.exe)
+     Running tests\export_round_trip.rs (<target-dir>\debug\deps\export_round_trip-3174d560608499fa.exe)
 
 running 8 tests
 test edited_world_json_is_reported_and_the_snapshot_wins ... ok
@@ -1213,7 +1213,7 @@ test tampered_payload_file_is_refused ... ok
 
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
 
-     Running tests\fate_chart_export.rs (D:\hearth-target\debug\deps\fate_chart_export-2ed6d6828958a241.exe)
+     Running tests\fate_chart_export.rs (<target-dir>\debug\deps\fate_chart_export-2ed6d6828958a241.exe)
 
 running 5 tests
 test exporting_a_living_being_writes_a_self_describing_artifact ... ok
@@ -1224,7 +1224,7 @@ test two_exports_are_byte_identical_and_ignore_the_world_tick ... ok
 
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
 
-     Running tests\growth.rs (D:\hearth-target\debug\deps\growth-8019da80d6bdbcdf.exe)
+     Running tests\growth.rs (<target-dir>\debug\deps\growth-8019da80d6bdbcdf.exe)
 
 running 10 tests
 test a_line_has_the_shape_the_training_side_validates ... ok
@@ -1240,7 +1240,7 @@ test two_exports_of_one_world_are_byte_identical ... ok
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
 
-     Running tests\media.rs (D:\hearth-target\debug\deps\media-ef36873061599fce.exe)
+     Running tests\media.rs (<target-dir>\debug\deps\media-ef36873061599fce.exe)
 
 running 10 tests
 test a_damaged_asset_is_generated_again_instead_of_being_reused ... ok
@@ -1256,7 +1256,7 @@ test the_url_never_contains_an_absolute_path ... ok
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
 
-     Running tests\narrative.rs (D:\hearth-target\debug\deps\narrative-4b17c4c9bac7b856.exe)
+     Running tests\narrative.rs (<target-dir>\debug\deps\narrative-4b17c4c9bac7b856.exe)
 
 running 10 tests
 test a_model_sentence_reaches_the_side_channel_only_after_the_world_accepts ... ok
@@ -1272,7 +1272,7 @@ test the_size_cap_is_measured_in_bytes_of_the_sentence_only ... ok
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
 
-     Running tests\narrative_determinism.rs (D:\hearth-target\debug\deps\narrative_determinism-039345c8bab8e98e.exe)
+     Running tests\narrative_determinism.rs (<target-dir>\debug\deps\narrative_determinism-039345c8bab8e98e.exe)
 
 running 3 tests
 test a_sentence_inside_the_state_would_move_the_hash ... ok
@@ -1281,7 +1281,7 @@ test the_same_seed_produces_the_same_state_hash_list_with_and_without_prose ... 
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
 
-     Running tests\narrative_read.rs (D:\hearth-target\debug\deps\narrative_read-469d613d3c946d40.exe)
+     Running tests\narrative_read.rs (<target-dir>\debug\deps\narrative_read-469d613d3c946d40.exe)
 
 running 16 tests
 test a_store_less_read_never_fakes_an_empty_page ... ok
@@ -1303,14 +1303,14 @@ test wire_shape_matches_the_contract ... ok
 
 test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
 
-     Running tests\narrative_real_model.rs (D:\hearth-target\debug\deps\narrative_real_model-871f94078029cb2a.exe)
+     Running tests\narrative_real_model.rs (<target-dir>\debug\deps\narrative_real_model-871f94078029cb2a.exe)
 
 running 1 test
 test a_real_model_sentence_lands_in_the_side_channel ... ignored, requires a real llama-server and model: set WORLDCREATION_LLAMA_SERVER, WORLDCREATION_MODEL_GGUF and WORLDCREATION_LLAMA_BASE_URL, then run with --ignored
 
 test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\projection.rs (D:\hearth-target\debug\deps\projection-200fea417a95d4a5.exe)
+     Running tests\projection.rs (<target-dir>\debug\deps\projection-200fea417a95d4a5.exe)
 
 running 26 tests
 test a_broken_archive_is_an_error_not_an_early_end_of_history ... ok
@@ -1342,7 +1342,7 @@ test world_overview_returns_one_row_with_fixture_counts_and_calendar ... ok
 
 test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
 
-     Running tests\sky_view.rs (D:\hearth-target\debug\deps\sky_view-81df5c4ea9e649ef.exe)
+     Running tests\sky_view.rs (<target-dir>\debug\deps\sky_view-81df5c4ea9e649ef.exe)
 
 running 3 tests
 test a_missing_or_unknown_world_id_is_invalid_argument ... ok
@@ -1351,7 +1351,7 @@ test the_wire_keeps_ids_and_counts_in_their_declared_shapes ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
 
-     Running tests\state_view.rs (D:\hearth-target\debug\deps\state_view-30b1b97b066d79cf.exe)
+     Running tests\state_view.rs (<target-dir>\debug\deps\state_view-30b1b97b066d79cf.exe)
 
 running 27 tests
 test a_chartered_market_reports_the_tick_it_was_chartered ... ok
@@ -1384,7 +1384,7 @@ test trophic_levels_are_summed_separately ... ok
 
 test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
 
-     Running tests\tech_identity.rs (D:\hearth-target\debug\deps\tech_identity-471638d78dc9ce14.exe)
+     Running tests\tech_identity.rs (<target-dir>\debug\deps\tech_identity-471638d78dc9ce14.exe)
 
 running 3 tests
 test a_rung_written_by_the_generator_reads_back_in_the_simulator ... ok
@@ -1393,7 +1393,7 @@ test the_generator_and_the_simulator_name_the_same_type ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\universe_map.rs (D:\hearth-target\debug\deps\universe_map-dd09716b5a736104.exe)
+     Running tests\universe_map.rs (<target-dir>\debug\deps\universe_map-dd09716b5a736104.exe)
 
 running 21 tests
 test a_refused_request_reports_only_the_first_defect ... ok
@@ -1420,7 +1420,7 @@ test versions_match_the_world_the_map_was_generated_with ... ok
 
 test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
 
-     Running tests\views_culture.rs (D:\hearth-target\debug\deps\views_culture-aebbc64016a4d1ea.exe)
+     Running tests\views_culture.rs (<target-dir>\debug\deps\views_culture-aebbc64016a4d1ea.exe)
 
 running 6 tests
 test a_building_level_outside_one_to_five_is_reported_rather_than_shown ... ok
@@ -1432,7 +1432,7 @@ test festivals_are_ordered_by_year_then_index ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\views_exploration.rs (D:\hearth-target\debug\deps\views_exploration-0578ab911963ca95.exe)
+     Running tests\views_exploration.rs (<target-dir>\debug\deps\views_exploration-0578ab911963ca95.exe)
 
 running 5 tests
 test a_payload_that_decodes_to_the_wrong_entity_kind_is_reported ... ok
@@ -1443,7 +1443,7 @@ test exploration_facts_are_durable_under_the_retention_policy ... ok
 
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\views_industry.rs (D:\hearth-target\debug\deps\views_industry-c1eed8150a2a5339.exe)
+     Running tests\views_industry.rs (<target-dir>\debug\deps\views_industry-c1eed8150a2a5339.exe)
 
 running 6 tests
 test a_log_that_lost_its_events_reports_a_prune_instead_of_a_quiet_world ... ok
@@ -1455,7 +1455,7 @@ test industry_facts_are_durable_so_retention_cannot_blind_the_view ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\views_military.rs (D:\hearth-target\debug\deps\views_military-039d32659d3cfbfc.exe)
+     Running tests\views_military.rs (<target-dir>\debug\deps\views_military-039d32659d3cfbfc.exe)
 
 running 5 tests
 test a_payload_that_decodes_to_an_invalid_record_is_reported ... ok
@@ -1466,7 +1466,7 @@ test military_facts_are_durable_under_the_retention_policy ... ok
 
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\views_politics.rs (D:\hearth-target\debug\deps\views_politics-531ae2700d66b320.exe)
+     Running tests\views_politics.rs (<target-dir>\debug\deps\views_politics-531ae2700d66b320.exe)
 
 running 5 tests
 test a_payload_that_decodes_to_an_invalid_record_is_reported ... ok
@@ -1477,7 +1477,7 @@ test politics_facts_are_durable_under_the_retention_policy ... ok
 
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\views_stage.rs (D:\hearth-target\debug\deps\views_stage-537e75d9e1cb425b.exe)
+     Running tests\views_stage.rs (<target-dir>\debug\deps\views_stage-537e75d9e1cb425b.exe)
 
 running 5 tests
 test a_payload_that_decodes_to_an_invalid_record_is_reported ... ok
@@ -1488,7 +1488,7 @@ test stage_facts_are_durable_under_the_retention_policy ... ok
 
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\mcp_client-c2428df45213b539.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\mcp_client-c2428df45213b539.exe)
 
 running 50 tests
 test client::tests::a_crlf_terminator_is_stripped ... ok
@@ -1544,13 +1544,13 @@ test wire::tests::the_wire_codes_are_stable ... ok
 
 test result: ok. 50 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running unittests src\bin\fake_mcp_server.rs (D:\hearth-target\debug\deps\fake_mcp_server-e31a257a3f1fc41c.exe)
+     Running unittests src\bin\fake_mcp_server.rs (<target-dir>\debug\deps\fake_mcp_server-e31a257a3f1fc41c.exe)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\crash.rs (D:\hearth-target\debug\deps\crash-f82b002ba08af17d.exe)
+     Running tests\crash.rs (<target-dir>\debug\deps\crash-f82b002ba08af17d.exe)
 
 running 7 tests
 test a_frame_past_the_cap_is_refused_and_kills_the_server ... ok
@@ -1563,7 +1563,7 @@ test half_a_frame_is_a_broken_frame_not_a_hang ... ok
 
 test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
 
-     Running tests\handshake.rs (D:\hearth-target\debug\deps\handshake-af3ab7a5288c8786.exe)
+     Running tests\handshake.rs (<target-dir>\debug\deps\handshake-af3ab7a5288c8786.exe)
 
 running 10 tests
 test a_notification_is_counted_and_ignored ... ok
@@ -1579,7 +1579,7 @@ test the_fixture_is_a_real_executable ... ok
 
 test result: ok. 9 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.10s
 
-     Running tests\permission.rs (D:\hearth-target\debug\deps\permission-850684171f578ce1.exe)
+     Running tests\permission.rs (<target-dir>\debug\deps\permission-850684171f578ce1.exe)
 
 running 6 tests
 test a_declared_host_is_carried_but_this_client_never_dials_it ... ok
@@ -1591,7 +1591,7 @@ test the_server_is_attached_to_its_process_guard ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.03s
 
-     Running tests\timeout.rs (D:\hearth-target\debug\deps\timeout-bea795eff0c4bc2f.exe)
+     Running tests\timeout.rs (<target-dir>\debug\deps\timeout-bea795eff0c4bc2f.exe)
 
 running 4 tests
 test a_call_that_is_never_answered_times_out_and_takes_the_process_with_it ... ok
@@ -1601,7 +1601,7 @@ test dropping_a_live_client_kills_its_server ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.55s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\model_client-c1f2878c7a3e0f84.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\model_client-c1f2878c7a3e0f84.exe)
 
 running 55 tests
 test fetch::tests::a_part_file_keeps_the_whole_name ... ok
@@ -1662,14 +1662,14 @@ test types::tests::the_error_predicates_are_a_decided_table_not_a_guess ... ok
 
 test result: ok. 55 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.64s
 
-     Running tests\anthropic_real.rs (D:\hearth-target\debug\deps\anthropic_real-218cf2cbca28b532.exe)
+     Running tests\anthropic_real.rs (<target-dir>\debug\deps\anthropic_real-218cf2cbca28b532.exe)
 
 running 1 test
 test real_endpoint_returns_a_non_empty_completion ... ignored, requires WORLDCREATION_MODEL_API_KEY and WORLDCREATION_ANTHROPIC_BASE_URL; exits 3 when the gate is closed
 
 test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\anthropic_transport.rs (D:\hearth-target\debug\deps\anthropic_transport-9ee2f5cdb7d9256f.exe)
+     Running tests\anthropic_transport.rs (<target-dir>\debug\deps\anthropic_transport-9ee2f5cdb7d9256f.exe)
 
 running 10 tests
 test a_200_with_empty_text_over_the_socket_is_an_empty_completion ... ok
@@ -1685,7 +1685,7 @@ test success_reply_fills_request_id_config_id_and_latency ... ok
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
 
-     Running tests\anthropic_wire.rs (D:\hearth-target\debug\deps\anthropic_wire-bb5b491a74a7e18d.exe)
+     Running tests\anthropic_wire.rs (<target-dir>\debug\deps\anthropic_wire-bb5b491a74a7e18d.exe)
 
 running 20 tests
 test a_missing_key_is_an_unavailable_error_not_a_panic ... ok
@@ -1711,7 +1711,7 @@ test the_key_environment_variable_name_is_the_contract_one ... ok
 
 test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
 
-     Running tests\http_transport.rs (D:\hearth-target\debug\deps\http_transport-83ce37c098622215.exe)
+     Running tests\http_transport.rs (<target-dir>\debug\deps\http_transport-83ce37c098622215.exe)
 
 running 12 tests
 test a_500_becomes_http_with_the_status_and_the_body_quoted ... ok
@@ -1729,7 +1729,7 @@ test with_timeout_caps_a_generous_request_deadline ... ok
 
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
 
-     Running tests\media_transport.rs (D:\hearth-target\debug\deps\media_transport-bddda2b9df07a2d5.exe)
+     Running tests\media_transport.rs (<target-dir>\debug\deps\media_transport-bddda2b9df07a2d5.exe)
 
 running 10 tests
 test a_cancel_stops_a_call_in_flight_and_is_reported_as_a_cancel ... ok
@@ -1745,7 +1745,7 @@ test the_credential_travels_from_the_environment_into_the_request_header ... ok
 
 test result: ok. 9 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.56s
 
-     Running tests\mock_port.rs (D:\hearth-target\debug\deps\mock_port-998fd7e3c25d13e2.exe)
+     Running tests\mock_port.rs (<target-dir>\debug\deps\mock_port-998fd7e3c25d13e2.exe)
 
 running 10 tests
 test a_pending_step_in_a_script_is_consumed_once ... ok
@@ -1761,7 +1761,7 @@ test with_pending_returns_cancelled_when_the_token_fires ... ok
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
 
-     Running tests\model_fetch.rs (D:\hearth-target\debug\deps\model_fetch-3dff45eb30f091e1.exe)
+     Running tests\model_fetch.rs (<target-dir>\debug\deps\model_fetch-3dff45eb30f091e1.exe)
 
 running 32 tests
 test a_206_answering_a_request_that_asked_for_no_range_is_refused ... ok
@@ -1799,14 +1799,14 @@ test the_update_decision_reports_how_much_a_resume_would_keep ... ok
 
 test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
 
-     Running tests\model_fetch_real.rs (D:\hearth-target\debug\deps\model_fetch_real-c5cc86cfc5d3d99b.exe)
+     Running tests\model_fetch_real.rs (<target-dir>\debug\deps\model_fetch_real-c5cc86cfc5d3d99b.exe)
 
 running 1 test
 test a_real_half_gigabyte_model_downloads_and_resumes_over_loopback_http ... ignored, needs WC_MODEL_FILE and moves half a gigabyte over loopback http
 
 test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\model_integrity.rs (D:\hearth-target\debug\deps\model_integrity-5982ee3c0a2927fe.exe)
+     Running tests\model_integrity.rs (<target-dir>\debug\deps\model_integrity-5982ee3c0a2927fe.exe)
 
 running 17 tests
 test a_digest_only_expectation_does_not_compare_the_length ... ok
@@ -1829,14 +1829,14 @@ test the_wire_codes_are_stable ... ok
 
 test result: ok. 16 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.13s
 
-     Running tests\real_model.rs (D:\hearth-target\debug\deps\real_model-f23ad2a07f536f1b.exe)
+     Running tests\real_model.rs (<target-dir>\debug\deps\real_model-f23ad2a07f536f1b.exe)
 
 running 1 test
 test real_model_answers_a_schema_constrained_question ... ignored, requires a real llama-server and model: set WORLDCREATION_LLAMA_SERVER, WORLDCREATION_MODEL_GGUF and WORLDCREATION_LLAMA_BASE_URL, then run with --ignored
 
 test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\sidecar_args.rs (D:\hearth-target\debug\deps\sidecar_args-a8a5cf2dfb9f2528.exe)
+     Running tests\sidecar_args.rs (<target-dir>\debug\deps\sidecar_args-a8a5cf2dfb9f2528.exe)
 
 running 6 tests
 test a_model_path_with_a_space_stays_one_unquoted_element ... ok
@@ -1848,7 +1848,7 @@ test new_applies_the_documented_defaults ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\sidecar_discover.rs (D:\hearth-target\debug\deps\sidecar_discover-300a624590e462ec.exe)
+     Running tests\sidecar_discover.rs (<target-dir>\debug\deps\sidecar_discover-300a624590e462ec.exe)
 
 running 2 tests
 test discover_prefers_environment_variables_over_the_data_dir ... ok
@@ -1856,7 +1856,7 @@ test discover_without_environment_variables ... ok
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
 
-     Running tests\sidecar_spawn.rs (D:\hearth-target\debug\deps\sidecar_spawn-9eb64b7e217fd1aa.exe)
+     Running tests\sidecar_spawn.rs (<target-dir>\debug\deps\sidecar_spawn-9eb64b7e217fd1aa.exe)
 
 running 12 tests
 test a_child_that_dies_while_the_probe_is_in_flight_is_not_ready ... ok
@@ -1877,7 +1877,7 @@ failures:
 ---- a_spawned_sidecar_runs_on_its_own_console_not_on_ours stdout ----
 
 thread 'a_spawned_sidecar_runs_on_its_own_console_not_on_ours' (5312) panicked at crates\model-client\tests\sidecar_spawn.rs:182:9:
-the recorder never wrote its arguments to C:\Users\MSUser\AppData\Local\Temp\wc-model-client-sidecar-26652-console-1\console answer first.txt; the child may have died at startup
+the recorder never wrote its arguments to %USERPROFILE%\AppData\Local\Temp\wc-model-client-sidecar-26652-console-1\console answer first.txt; the child may have died at startup
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 
 ---- drop_stops_the_child_without_a_panic stdout ----
@@ -1888,7 +1888,7 @@ the recorder must be running before the handle is dropped
 ---- spawn_passes_a_model_path_with_a_space_as_one_argument stdout ----
 
 thread 'spawn_passes_a_model_path_with_a_space_as_one_argument' (11568) panicked at crates\model-client\tests\sidecar_spawn.rs:182:9:
-the recorder never wrote its arguments to C:\Users\MSUser\AppData\Local\Temp\wc-model-client-sidecar-26652-spaced model-3\recorded arguments.txt; the child may have died at startup
+the recorder never wrote its arguments to %USERPROFILE%\AppData\Local\Temp\wc-model-client-sidecar-26652-spaced model-3\recorded arguments.txt; the child may have died at startup
 
 
 failures:
@@ -1899,7 +1899,7 @@ failures:
 test result: FAILED. 8 passed; 3 failed; 1 ignored; 0 measured; 0 filtered out; finished in 74.37s
 
 error: test failed, to rerun pass `-p model-client --test sidecar_spawn`
-     Running tests\wire_functions.rs (D:\hearth-target\debug\deps\wire_functions-f72ce7be8c29b2da.exe)
+     Running tests\wire_functions.rs (<target-dir>\debug\deps\wire_functions-f72ce7be8c29b2da.exe)
 
 running 21 tests
 test build_body_is_pure ... ok
@@ -1926,7 +1926,7 @@ test parse_health_reports_a_status_less_body_as_down ... ok
 
 test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\model_probe-d23be90037a72b4a.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\model_probe-d23be90037a72b4a.exe)
 
 running 59 tests
 test app::tests::a_failed_request_still_produces_a_report_and_exits_one ... ok
@@ -1991,13 +1991,13 @@ test stats::tests::the_p5_budget_is_the_documented_one ... ok
 
 test result: ok. 59 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
 
-     Running unittests src\main.rs (D:\hearth-target\debug\deps\model_probe-06f14cc33d6cd6b9.exe)
+     Running unittests src\main.rs (<target-dir>\debug\deps\model_probe-06f14cc33d6cd6b9.exe)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\cli.rs (D:\hearth-target\debug\deps\cli-b58dbe8c32e7d630.exe)
+     Running tests\cli.rs (<target-dir>\debug\deps\cli-b58dbe8c32e7d630.exe)
 
 running 16 tests
 test a_deadline_is_reported_as_a_model_timeout ... ok
@@ -2019,7 +2019,7 @@ test zero_requests_is_a_usage_error ... ok
 
 test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.17s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\process_guard-1f5e5d9c3bfc6a0c.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\process_guard-1f5e5d9c3bfc6a0c.exe)
 
 running 6 tests
 test backend::tests::a_guard_owns_a_real_distinct_handle ... ok
@@ -2031,13 +2031,13 @@ test tests::the_platform_constant_matches_the_backend_that_was_compiled ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src\bin\tree_fixture.rs (D:\hearth-target\debug\deps\process_guard_fixture-a0a63149734e5c11.exe)
+     Running unittests src\bin\tree_fixture.rs (<target-dir>\debug\deps\process_guard_fixture-a0a63149734e5c11.exe)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\platform_contract.rs (D:\hearth-target\debug\deps\platform_contract-cf5420003f890c40.exe)
+     Running tests\platform_contract.rs (<target-dir>\debug\deps\platform_contract-cf5420003f890c40.exe)
 
 running 2 tests
 test a_guard_answers_whether_it_promises_anything ... ok
@@ -2045,7 +2045,7 @@ test the_platform_constant_describes_this_build ... ok
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\process_tree.rs (D:\hearth-target\debug\deps\process_tree-990324c71819dda0.exe)
+     Running tests\process_tree.rs (<target-dir>\debug\deps\process_tree-990324c71819dda0.exe)
 
 running 3 tests
 test closing_the_job_handle_early_kills_the_tree_but_not_its_owner ... ok
@@ -2054,7 +2054,7 @@ test without_a_job_the_tree_outlives_its_owner ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.02s
 
-     Running tests\suspended_spawn.rs (D:\hearth-target\debug\deps\suspended_spawn-0cfb227d8e588229.exe)
+     Running tests\suspended_spawn.rs (<target-dir>\debug\deps\suspended_spawn-0cfb227d8e588229.exe)
 
 running 4 tests
 test a_callers_creation_flags_reach_the_process_creator ... ok
@@ -2064,7 +2064,7 @@ test terminating_the_job_leaves_no_descendant_pids ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.92s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_ai-3e3ada936a6bb915.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\world_ai-3e3ada936a6bb915.exe)
 
 running 14 tests
 test narrative::tests::a_combined_reply_parses_into_intent_and_prose ... ok
@@ -2084,7 +2084,7 @@ test narrative::tests::the_request_asks_for_two_fields_and_constrains_decoding .
 
 test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests\context.rs (D:\hearth-target\debug\deps\context-859f1e9d1f6408a4.exe)
+     Running tests\context.rs (<target-dir>\debug\deps\context-859f1e9d1f6408a4.exe)
 
 running 16 tests
 test allowed_intent_names_keep_order_and_drop_duplicates ... ok
@@ -2106,7 +2106,7 @@ test whole_view_hash_covers_the_legal_intent_order ... ok
 
 test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\fallback.rs (D:\hearth-target\debug\deps\fallback-6fa42daaed5c32be.exe)
+     Running tests\fallback.rs (<target-dir>\debug\deps\fallback-6fa42daaed5c32be.exe)
 
 running 15 tests
 test a_fallback_grows_a_distinguishable_source_on_the_same_tick ... ok
@@ -2127,7 +2127,7 @@ test the_fallback_system_id_is_a_real_identity ... ok
 
 test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests\hygiene.rs (D:\hearth-target\debug\deps\hygiene-1c312aac5c68fa08.exe)
+     Running tests\hygiene.rs (<target-dir>\debug\deps\hygiene-1c312aac5c68fa08.exe)
 
 running 6 tests
 test every_module_file_exists_and_is_not_a_stub ... ok
@@ -2139,7 +2139,7 @@ test the_lint_gates_are_declared ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests\proposal.rs (D:\hearth-target\debug\deps\proposal-6a96e1ae0c6dcbaf.exe)
+     Running tests\proposal.rs (<target-dir>\debug\deps\proposal-6a96e1ae0c6dcbaf.exe)
 
 running 26 tests
 test caller_intent_must_match_the_reply ... ok
@@ -2171,7 +2171,7 @@ test zero_completion_tokens_is_rejected ... ok
 
 test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\queue.rs (D:\hearth-target\debug\deps\queue-8d8038acfa2c985d.exe)
+     Running tests\queue.rs (<target-dir>\debug\deps\queue-8d8038acfa2c985d.exe)
 
 running 25 tests
 test a_different_kind_is_not_a_duplicate ... ok
@@ -2202,7 +2202,7 @@ test world_day_budget_exhausts ... ok
 
 test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\status.rs (D:\hearth-target\debug\deps\status-f39eeb21219f071e.exe)
+     Running tests\status.rs (<target-dir>\debug\deps\status-f39eeb21219f071e.exe)
 
 running 10 tests
 test a_failing_snapshot_keeps_the_error_text ... ok

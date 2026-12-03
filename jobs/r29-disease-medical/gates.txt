@@ -1,7 +1,7 @@
 # R29 疾病与医疗 门禁记录
 
 - 日期：2026-11-29
-- 环境：Windows / PowerShell 7.6.4，仓库 `E:\GitHub\我的项目\WorldCreation-main`；Rust 门禁前设 `TMP=TEMP=%LOCALAPPDATA%\wc-test-temp`；本机无 `pnpm`。
+- 环境：Windows / PowerShell 7.6.4，仓库 `<repo>`；Rust 门禁前设 `TMP=TEMP=%LOCALAPPDATA%\wc-test-temp`；本机无 `pnpm`。
 - 结论：下表命令全部 exit 0；全量 Rust **201 段 / 3,933 passed / 0 failed / 9 ignored / 1 filtered**；人口六臂 170.4 秒；144 格审计 PASS 15 / FAIL 0。
 
 | 命令 / 入口 | 退出码 | 关键输出 | 证据文件 |

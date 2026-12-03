@@ -1,5 +1,5 @@
 
-> studio@0.1.0 test E:\GitHub\我的项目\WorldCreation-main\apps\studio
+> studio@0.1.0 test <repo>\apps\studio
 > vitest run "--shard=1/2"
 
 node:internal/process/promises:394

@@ -187,7 +187,7 @@ PACKAGING: FAIL exit=2 build 1 did not recompile studio-host, so comparing artif
 
 ## 7. 门禁（本批实测）
 
-全部在 `eaf46b1` + 本批工作树上实测（`CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-main`）。
+全部在 `eaf46b1` + 本批工作树上实测（`CARGO_TARGET_DIR=<repo>\.tmp\target-main`）。
 
 | 门禁 | 结果 |
 |---|---|

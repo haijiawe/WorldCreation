@@ -1,7 +1,7 @@
 == run mut-marker ==
 == portable package ==
-   repo:                      D:\WorldCreation
-   target:                    D:\WorldCreation\.tmp\target-main
+   repo:                      <repo>
+   target:                    <repo>\.tmp\target-main
    product:                   WorldCreation Studio 0.1.0
    identifier:                com.worldcreation.studio
    mutation:                  drop-marker
@@ -11,34 +11,34 @@
    mutation applied: drop-marker
    mutated host: 15,361,536 bytes, written 09:13:39 (pristine was 09:13:19)
 == the portable folder ==
-   folder:                    D:\WorldCreation\.tmp\packaging\portable\worldcreation-portable-20261119T011320Z
+   folder:                    <repo>\.tmp\packaging\portable\worldcreation-portable-20261119T011320Z
    portable.marker:           193 bytes
    studio-host.exe:           15,361,536 bytes
-   per-user dir:              C:\Users\Administrator\AppData\Roaming\com.worldcreation.studio
+   per-user dir:              %USERPROFILE%\AppData\Roaming\com.worldcreation.studio
 == leg 1 — the folder runs, and its data lands beside it ==
    ready:                     True
-   data_dir:                  C:\Users\Administrator\AppData\Roaming\com.worldcreation.studio
-   command:                   [2026-11-19][01:13:40][studio_host_lib][INFO] list_worlds ok correlation_id=studio-1a1f15dd404-1 data_dir=C:\Users\Administrator\AppData\Roaming\com.worldcreation.studio worlds=0
+   data_dir:                  %USERPROFILE%\AppData\Roaming\com.worldcreation.studio
+   command:                   [2026-11-19][01:13:40][studio_host_lib][INFO] list_worlds ok correlation_id=studio-1a1f15dd404-1 data_dir=%USERPROFILE%\AppData\Roaming\com.worldcreation.studio worlds=0
    ok:                        the host printed its readiness line [exited_early=False exit=]
-   FAILED: the resolved data dir is the one beside the executable — expected 'D:\WorldCreation\.tmp\packaging\portable\worldcreation-portable-20261119T011320Z\data', got 'C:\Users\Administrator\AppData\Roaming\com.worldcreation.studio'
-   ok:                        the front end completed an IPC round-trip [command='[2026-11-19][01:13:40][studio_host_lib][INFO] list_worlds ok correlation_id=studio-1a1f15dd404-1 data_dir=C:\Users\Administrator\AppData\Roaming\com.worldcreation.studio worlds=0']
-   FAILED: the portable data directory exists — path=D:\WorldCreation\.tmp\packaging\portable\worldcreation-portable-20261119T011320Z\data files=0
+   FAILED: the resolved data dir is the one beside the executable — expected '<repo>\.tmp\packaging\portable\worldcreation-portable-20261119T011320Z\data', got '%USERPROFILE%\AppData\Roaming\com.worldcreation.studio'
+   ok:                        the front end completed an IPC round-trip [command='[2026-11-19][01:13:40][studio_host_lib][INFO] list_worlds ok correlation_id=studio-1a1f15dd404-1 data_dir=%USERPROFILE%\AppData\Roaming\com.worldcreation.studio worlds=0']
+   FAILED: the portable data directory exists — path=<repo>\.tmp\packaging\portable\worldcreation-portable-20261119T011320Z\data files=0
    ok:                        the per-user directory was not touched by the portable run
 == leg 2 — an explicit WORLDCREATION_DATA_DIR wins ==
    ready:                     True
-   data_dir:                  D:\WorldCreation\.tmp\packaging\alt-data-20261119T011320Z
+   data_dir:                  <repo>\.tmp\packaging\alt-data-20261119T011320Z
    ok:                        the host printed its readiness line with the override set [exited_early=False exit=]
-   ok:                        the environment variable decided the data dir [expected 'D:\WorldCreation\.tmp\packaging\alt-data-20261119T011320Z', got 'D:\WorldCreation\.tmp\packaging\alt-data-20261119T011320Z']
+   ok:                        the environment variable decided the data dir [expected '<repo>\.tmp\packaging\alt-data-20261119T011320Z', got '<repo>\.tmp\packaging\alt-data-20261119T011320Z']
    ok:                        the per-user directory was not touched by the overridden run
 == leg 3 — without the marker the ordinary location is used ==
    ready:                     True
-   data_dir:                  C:\Users\Administrator\AppData\Roaming\com.worldcreation.studio
+   data_dir:                  %USERPROFILE%\AppData\Roaming\com.worldcreation.studio
    ok:                        the host printed its readiness line without the marker [exited_early=False exit=]
-   ok:                        the per-user directory is used when no marker exists [expected 'C:\Users\Administrator\AppData\Roaming\com.worldcreation.studio', got 'C:\Users\Administrator\AppData\Roaming\com.worldcreation.studio']
+   ok:                        the per-user directory is used when no marker exists [expected '%USERPROFILE%\AppData\Roaming\com.worldcreation.studio', got '%USERPROFILE%\AppData\Roaming\com.worldcreation.studio']
    assertions:                2 failed
    2 assertion(s) failed:
-     - the resolved data dir is the one beside the executable — expected 'D:\WorldCreation\.tmp\packaging\portable\worldcreation-portable-20261119T011320Z\data', got 'C:\Users\Administrator\AppData\Roaming\com.worldcreation.studio'
-     - the portable data directory exists — path=D:\WorldCreation\.tmp\packaging\portable\worldcreation-portable-20261119T011320Z\data files=0
-PACKAGING: FAIL exit=1 the resolved data dir is the one beside the executable — expected 'D:\WorldCreation\.tmp\packaging\portable\worldcreation-portable-20261119T011320Z\data', got 'C:\Users\Administrator\AppData\Roaming\com.worldcreation.studio'
+     - the resolved data dir is the one beside the executable — expected '<repo>\.tmp\packaging\portable\worldcreation-portable-20261119T011320Z\data', got '%USERPROFILE%\AppData\Roaming\com.worldcreation.studio'
+     - the portable data directory exists — path=<repo>\.tmp\packaging\portable\worldcreation-portable-20261119T011320Z\data files=0
+PACKAGING: FAIL exit=1 the resolved data dir is the one beside the executable — expected '<repo>\.tmp\packaging\portable\worldcreation-portable-20261119T011320Z\data', got '%USERPROFILE%\AppData\Roaming\com.worldcreation.studio'
    mutation restored: lib.rs byte-identical: True
    removed the mutated executable: a -Mutation run leaves no artifact behind

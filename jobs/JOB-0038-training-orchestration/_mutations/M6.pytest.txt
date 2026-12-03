@@ -7,7 +7,7 @@
 _____________ test_an_empty_split_reports_null_lengths_never_zero _____________
 
 dataset_factory = <function dataset_factory.<locals>._make at 0x000002542B424300>
-tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-85/test_an_empty_split_reports_nu0')
+tmp_path = WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-85/test_an_empty_split_reports_nu0')
 
     def test_an_empty_split_reports_null_lengths_never_zero(dataset_factory, tmp_path):
         samples = [

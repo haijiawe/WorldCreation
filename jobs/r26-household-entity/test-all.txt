@@ -1,13 +1,13 @@
-   Compiling perf-baseline v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\performance)
-   Compiling worldctl v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl)
-   Compiling boundary-check v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\boundary-check)
-   Compiling kernel-vectors v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\kernel-vectors)
-   Compiling world-golden v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\world-golden)
-   Compiling app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
-   Compiling contracts-gen v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\contracts-gen)
-   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
-   Compiling fault-harness v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\fault-injection\harness)
-   Compiling repo-map v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\repo-map)
+   Compiling perf-baseline v0.1.0 (<repo>\tests\performance)
+   Compiling worldctl v0.1.0 (<repo>\tools\dev\worldctl)
+   Compiling boundary-check v0.1.0 (<repo>\tools\dev\boundary-check)
+   Compiling kernel-vectors v0.1.0 (<repo>\tests\kernel-vectors)
+   Compiling world-golden v0.1.0 (<repo>\tests\world-golden)
+   Compiling app-api v0.1.0 (<repo>\crates\app-api)
+   Compiling contracts-gen v0.1.0 (<repo>\tools\dev\contracts-gen)
+   Compiling world-sim v0.1.0 (<repo>\crates\world-sim)
+   Compiling fault-harness v0.1.0 (<repo>\tests\fault-injection\harness)
+   Compiling repo-map v0.1.0 (<repo>\tools\dev\repo-map)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 05s
      Running unittests src\lib.rs (target\debug\deps\agent_runtime-de84c89806095c26.exe)
 
@@ -1100,7 +1100,7 @@ test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 
 running 9 tests
 test a_destination_whose_parent_does_not_exist_is_refused ... ok
-Junction created for C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-diagnostics-export-junction-26896-1\linked.wcdiag <<===>> C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-diagnostics-export-junction-26896-1\target
+Junction created for %USERPROFILE%\AppData\Local\wc-test-temp\app-api-diagnostics-export-junction-26896-1\linked.wcdiag <<===>> %USERPROFILE%\AppData\Local\wc-test-temp\app-api-diagnostics-export-junction-26896-1\target
 test a_directory_junction_at_the_destination_is_refused_as_a_symlink ... ok
 test a_disabled_switch_refuses_the_export_and_writes_nothing ... ok
 test a_package_holds_one_payload_and_a_self_describing_manifest ... ok
@@ -1139,7 +1139,7 @@ test manifest_paths_are_checked_before_anything_is_hashed ... ok
 test declared_oversized_entries_are_refused ... ok
 test parent_directory_escape_is_refused ... ok
 test only_listed_files_are_read ... ok
-Junction created for C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-export-safety-junction-22688-9\Junction.wcexport\linked <<===>> C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-export-safety-junction-22688-9\junction-target
+Junction created for %USERPROFILE%\AppData\Local\wc-test-temp\app-api-export-safety-junction-22688-9\Junction.wcexport\linked <<===>> %USERPROFILE%\AppData\Local\wc-test-temp\app-api-export-safety-junction-22688-9\junction-target
 test symlinked_entries_are_refused ... ok
 test windows_drive_and_unc_paths_are_refused ... ok
 

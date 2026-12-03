@@ -1,4 +1,4 @@
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\change.rs:938:
+Diff in \\?\<repo>\crates\world-sim\src\change.rs:938:
              Self::RepairStructure { .. } => "structure",
              Self::SetBeingLife { .. } => "being",
              Self::SetBeingBirth { .. } => "being",
@@ -11,7 +11,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\chang
 [0m             Self::FoundField { .. } | Self::SetFieldGrowth { .. } => "field",
              Self::FoundHerd { .. } | Self::SetHerdVitals { .. } | Self::RemoveHerd { .. } => "herd",
              Self::FoundDeposit { .. } | Self::SetDepositMined { .. } => "deposit",
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\family.rs:135:
+Diff in \\?\<repo>\crates\world-sim\src\family.rs:135:
      }
      let (father_a, mother_a) = parents_of(state, a);
      let (father_b, mother_b) = parents_of(state, b);
@@ -24,7 +24,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\famil
 [0m         return true;
      }
      matches!((father_a, father_b), (Some(left), Some(right)) if left == right)
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\family.rs:210:
+Diff in \\?\<repo>\crates\world-sim\src\family.rs:210:
          excluded: &[EntityId],
          id: EntityId,
      ) {
@@ -37,7 +37,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\famil
 [0m             result.push(id);
          }
      }
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\family.rs:319:
+Diff in \\?\<repo>\crates\world-sim\src\family.rs:319:
              if let Some((_, index)) = best {
                  used[index] = true;
                  let woman = women[index].1;
@@ -50,7 +50,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\famil
 [0m                 pairs.push((first, second));
              }
          }
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\family.rs:493:
+Diff in \\?\<repo>\crates\world-sim\src\family.rs:493:
              (young_uncle, Sex::Male, None, None),
              (old_aunt, Sex::Female, None, None),
          ]);
@@ -100,7 +100,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\famil
 [0m         state.society.households.insert(
              1,
              Household {
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\family.rs:509:
+Diff in \\?\<repo>\crates\world-sim\src\family.rs:509:
              },
          );
          assert!(orphan_needs_guardian(&state, child));
@@ -112,7 +112,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\famil
 [0m     }
  
      #[test]
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\family.rs:516:
+Diff in \\?\<repo>\crates\world-sim\src\family.rs:516:
      fn no_family_heirs_falls_back_to_location() {
          let dead = being(20);
          let neighbor = being(21);
@@ -124,7 +124,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\famil
 [0m         state.society.beings.get_mut(&dead).expect("dead").alive = false;
          assert_eq!(heirs(&state, dead, &[]), vec![neighbor]);
      }
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\aging_system.rs:434:
+Diff in \\?\<repo>\crates\world-sim\src\systems\aging_system.rs:434:
                      *heir
                  };
                  let before = credits.get(&recipient).copied().unwrap_or(Money::ZERO);
@@ -136,7 +136,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\syste
 [0m             }
          }
          for (heir, credit) in credits {
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\family_system.rs:50:
+Diff in \\?\<repo>\crates\world-sim\src\systems\family_system.rs:50:
  }
  
  /// 当前应写入的监护关系；`None` 表示应清除。
@@ -148,7 +148,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\syste
 [0m     if !family::is_alive(state, ward) || !family::is_minor(state, ward) {
          return None;
      }
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\family_system.rs:98:
+Diff in \\?\<repo>\crates\world-sim\src\systems\family_system.rs:98:
          }
          for ward in cx.state.society.beings.keys().copied() {
              if family::orphan_needs_guardian(cx.state, ward) {
@@ -159,7 +159,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\syste
 [0m             }
          }
          for (ward, guardian) in desired {
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\family_system.rs:213:
+Diff in \\?\<repo>\crates\world-sim\src\systems\family_system.rs:213:
          let aunt = being(4);
          add_person(&mut state, father, Sex::Male, 30, None, None, false);
          add_person(&mut state, mother, Sex::Female, 28, None, None, false);
@@ -176,7 +176,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\syste
 [0m         add_person(&mut state, aunt, Sex::Female, 40, None, None, true);
          state.society.households.insert(
              1,
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\family_system.rs:225:
+Diff in \\?\<repo>\crates\world-sim\src\systems\family_system.rs:225:
          );
          let mut out = ChangeSet::new();
          FamilySystem::new()
@@ -188,7 +188,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\syste
 [0m             .expect("family run");
          assert!(out.iter().any(|mutation| matches!(
              mutation,
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\family_system.rs:275:
+Diff in \\?\<repo>\crates\world-sim\src\systems\family_system.rs:275:
          add_person(&mut state, woman, Sex::Female, 28, None, None, true);
          let mut out = ChangeSet::new();
          FamilySystem::new()

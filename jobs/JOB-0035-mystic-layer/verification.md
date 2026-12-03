@@ -12,7 +12,7 @@
 | --- | --- |
 | Job | JOB-0035-mystic-layer |
 | 施工单元 | `u-mystic` |
-| 仓库 | `D:\WorldCreation` |
+| 仓库 | `<repo>` |
 | 绑定提交 | `3664a34`（主理人复核追加于 `3d5ab05`） |
 | 目标 crate | `crates/fate-engine`（`io_free: true`） |
 | 对应 CAP | CAP-070、CAP-071、CAP-072 |
@@ -90,7 +90,7 @@
 
 ## 3 门禁（原始退出码）
 
-全部在 `D:\WorldCreation` 下、`$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-mystic'`、变异台**跑完之后**复跑：
+全部在 `<repo>` 下、`$env:CARGO_TARGET_DIR='<repo>\.tmp\target-mystic'`、变异台**跑完之后**复跑：
 
 | # | 命令 | 退出码 | 关键输出（原文） |
 | --- | --- | --- | --- |
@@ -290,7 +290,7 @@ world-sim 接线、tick 调度、状态布局、UI、持久化、`FateChart` 整
 
 ## 10 主理人复核（独立重跑，不采信自述）
 
-复核时间 2026-11-17 21:50–22:10，`CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-main`，提交 `3664a34`。
+复核时间 2026-11-17 21:50–22:10，`CARGO_TARGET_DIR=<repo>\.tmp\target-main`，提交 `3664a34`。
 
 | 项 | 它的自述 | 我实测 | 结论 |
 |---|---|---|---|

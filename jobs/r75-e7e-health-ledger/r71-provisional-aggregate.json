@@ -1,7 +1,7 @@
 {
   "generated_at": "2026-12-01T09:13:43.409Z",
-  "source": "E:\\GitHub\\我的项目\\WorldCreation-main\\jobs\\r75-e7e-health-ledger\\health-matrix-r71-10y.json",
-  "reference": "E:\\GitHub\\我的项目\\WorldCreation-main\\jobs\\r75-e7e-health-ledger\\reference.json",
+  "source": "<repo>\\jobs\\r75-e7e-health-ledger\\health-matrix-r71-10y.json",
+  "reference": "<repo>\\jobs\\r75-e7e-health-ledger\\reference.json",
   "rows_ok": 16,
   "rows_total": 16,
   "combined": {

@@ -169,6 +169,62 @@ impl std::fmt::Display for HostError {
 
 impl std::error::Error for HostError {}
 
+/// 仅调试构建：读取测试脚本指定的 CDP 端口。
+#[cfg(all(windows, debug_assertions))]
+fn debug_cdp_port() -> Option<String> {
+    let port = std::env::var("WORLDCREATION_CDP_PORT").ok()?;
+    if port.is_empty() || !port.bytes().all(|byte| byte.is_ascii_digit()) {
+        log::warn!("ignoring WORLDCREATION_CDP_PORT={port:?}: expected a decimal port");
+        return None;
+    }
+    Some(port)
+}
+
+/// 从 `tauri.conf.json` 的窗口配置创建主窗口。
+///
+/// 窗口在配置里设为 `create: false`，由这里显式创建，原因是 WebView2 的
+/// `AdditionalBrowserArguments` 只能通过构建器以代码传入；环境变量方式在
+/// 提权进程（GitHub Actions runner 就是）会被 WebView2 直接忽略。调试构建
+/// 带 `WORLDCREATION_CDP_PORT` 时同时换一个独立的 WebView2 数据目录：
+/// 浏览器参数不同的 WebView 不能复用同一个用户数据目录。
+fn create_main_window(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let window_config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|window| window.label == MAIN_WINDOW_LABEL)
+        .cloned()
+        .ok_or_else(|| {
+            HostError::new(format!(
+                "tauri.conf.json has no main window with label {MAIN_WINDOW_LABEL:?}"
+            ))
+        })?;
+    let builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &window_config)?;
+
+    #[cfg(all(windows, debug_assertions))]
+    let builder = if let Some(port) = debug_cdp_port() {
+        let data_dir = std::env::var_os("WORLDCREATION_DATA_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(std::env::temp_dir)
+            .join("webview2-cdp");
+        log::info!(
+            "webview2 devtools enabled port={port} data_dir={}",
+            data_dir.display()
+        );
+        builder.data_directory(data_dir).additional_browser_args(&format!(
+            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+             --autoplay-policy=no-user-gesture-required \
+             --remote-debugging-port={port}"
+        ))
+    } else {
+        builder
+    };
+
+    builder.build()?;
+    Ok(())
+}
+
 /// 构建并运行桌面应用。事件循环退出时返回。
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     install_panic_hook();
@@ -244,7 +300,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             read_content_pack_file,
             write_content_pack_file
         ])
-        .setup(|app| startup_probe(app));
+        .setup(|app| {
+            create_main_window(app)?;
+            startup_probe(app)
+        });
 
     let context = tauri::generate_context!();
 

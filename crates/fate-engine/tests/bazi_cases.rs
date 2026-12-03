@@ -28,7 +28,7 @@
 //! # 二级：库派生（`library_derived_*`）
 //!
 //! 其余 9 条由公开万年历库 `lunar-typescript@1.8.6`（MIT）生成，脚本
-//! `D:\WorldCreation\.tmp\f1-oracle\gen.mjs`，调用
+//! `<repo>\.tmp\f1-oracle\gen.mjs`，调用
 //! `Solar.fromYmdHms(...).getLunar().getEightChar()` 且 `setSect(1)`。
 //!
 //! 关于 `setSect`：该库有两个晚子时流派，**日柱会不同**——

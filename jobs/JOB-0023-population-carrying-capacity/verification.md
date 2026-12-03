@@ -266,7 +266,7 @@ M1/M3/M4 就是任务点名的两类作弊（"把承载上限写成常数"与"�
 
 判定保守取 **部分**：这是"人口学"意义的承载上限，不是"生存"意义的；生存侧仍由食物存量与饥饿致死支配（`ice_cap` 仍会饿死）。
 
-收尾：临时探针 `tools/dev/worldctl/src/bin/pop23_probe.rs` 已删除；私有 target `D:\WorldCreation\.tmp\target-pop23`
+收尾：临时探针 `tools/dev/worldctl/src/bin/pop23_probe.rs` 已删除；私有 target `<repo>\.tmp\target-pop23`
 （10246 个文件、**4258.7 MiB**）已用 `Remove-Item -Recurse -Force` 删除。
 
 被改文件 SHA-256：

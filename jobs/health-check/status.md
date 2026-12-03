@@ -70,14 +70,14 @@ docs/agent-map.md mtime = 11-26 00:53:15
 | 事实 | 证据 |
 |---|---|
 | `just` **不在 PATH 上** | `Get-Command just` 空返回 |
-| `just` 二进制其实存在 | `C:\Users\MSUser\AppData\Local\Microsoft\WinGet\Packages\Casey.Just_Microsoft.Winget.Source_8wekyb3d8bbwe\just.exe`，`--version` → `just 1.59.0`，exit 0 |
-| `C:/Users/MSUser/pwsh7` 存在 | `Test-Path` → `True`，里面有 `pwsh.exe`（PowerShell 7 的完整安装目录） |
+| `just` 二进制其实存在 | `%USERPROFILE%\AppData\Local\Microsoft\WinGet\Packages\Casey.Just_Microsoft.Winget.Source_8wekyb3d8bbwe\just.exe`，`--version` → `just 1.59.0`，exit 0 |
+| `%USERPROFILE%/pwsh7` 存在 | `Test-Path` → `True`，里面有 `pwsh.exe`（PowerShell 7 的完整安装目录） |
 | 当前 PATH **不含** pwsh7 | `$env:PATH -split ';' | Where-Object { $_ -like '*pwsh7*' }` → 空 |
 | 不加 pwsh7 跑 recipe | `error: recipe \`check-repo-map\` could not be run because just could not find the shell \`pwsh\`: program not found`（exit 1） |
 | 加上 pwsh7 后跑 recipe | 能起来，然后暴露出 §1.1 的真失败（exit 1） |
 | `just --list` | exit 0，**30 条 recipe** |
 
-所以任务书里那句提醒是准确的：**`just` 要能用，必须先把 `C:/Users/MSUser/pwsh7` 放进 PATH**；而且 `just.exe` 本身还得从 WinGet 包目录显式调用（或加进 PATH）。当前会话两者都不满足。
+所以任务书里那句提醒是准确的：**`just` 要能用，必须先把 `%USERPROFILE%/pwsh7` 放进 PATH**；而且 `just.exe` 本身还得从 WinGet 包目录显式调用（或加进 PATH）。当前会话两者都不满足。
 
 ---
 

@@ -142,7 +142,7 @@ README.md justfile assets/**
 ### 门禁命令（从仓库根执行，或先 `cd services\training`）
 
 ```text
-cd D:\WorldCreation\services\training
+cd <repo>\services\training
 python -m pytest -q
 python -m worldcreation_training --help
 python -m worldcreation_training growth-export --help

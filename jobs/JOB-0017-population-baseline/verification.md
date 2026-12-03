@@ -245,9 +245,9 @@ AddSpecies`）。原始编译错误：
 
 ```text
 error[E0004]: non-exhaustive patterns: `&Mutation::SetBiomass { .. }`, `&Mutation::SetRegionCapacity { .. }`, `&Mutation::SetLocationCapacity { .. }` and 1 more not covered
-   --> D:\WorldCreation\crates\world-sim\src\applier.rs:445:11
-   --> D:\WorldCreation\crates\world-sim\src\change.rs:503:15
-   --> D:\WorldCreation\crates\world-sim\src\change.rs:531:15
+   --> <repo>\crates\world-sim\src\applier.rs:445:11
+   --> <repo>\crates\world-sim\src\change.rs:503:15
+   --> <repo>\crates\world-sim\src\change.rs:531:15
 error: could not compile `world-sim` (lib) due to 4 previous errors
 ...
 error[E0277]: the trait `From<i32>` is not implemented for `u32`

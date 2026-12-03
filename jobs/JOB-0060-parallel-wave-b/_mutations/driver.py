@@ -9,8 +9,8 @@ import pathlib
 import subprocess
 import sys
 
-TRAINING = pathlib.Path(r"D:\WorldCreation\services\training")
-EVIDENCE = pathlib.Path(r"D:\WorldCreation\.tmp\wave-0060-evidence")
+TRAINING = pathlib.Path(r"<repo>\services\training")
+EVIDENCE = pathlib.Path(r"<repo>\.tmp\wave-0060-evidence")
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 
 MEASURE = TRAINING / "worldcreation_training" / "measure.py"

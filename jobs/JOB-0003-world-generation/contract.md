@@ -58,7 +58,7 @@ crates/world-store/**       # 已冻结
 crates/world-rng/**         # 已冻结（Purpose 枚举可加，但必须走主理人）
 crates/world-sim/**         # 属 JOB-0004
 docs/adr/**                 # 改 ADR 先报告
-D:\NPC\**                   # 旧工程只读
+<legacy-repo>\**                   # 旧工程只读
 ```
 
 ## 4. 输入与约束

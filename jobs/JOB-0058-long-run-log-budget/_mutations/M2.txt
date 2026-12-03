@@ -18,16 +18,16 @@ failures:
 
 test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.94s
 
-   Compiling worldctl v0.1.0 (D:\WorldCreation\tools\dev\worldctl)
+   Compiling worldctl v0.1.0 (<repo>\tools\dev\worldctl)
 warning: unused variable: `prune_every`
-   --> D:\WorldCreation\tools\dev\worldctl\src\census.rs:414:9
+   --> <repo>\tools\dev\worldctl\src\census.rs:414:9
     |
 414 |     let prune_every = u64::from(
     |         ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_prune_every`
     |
     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
 
-   Compiling population-baseline v0.0.0 (D:\WorldCreation\tests\population)
+   Compiling population-baseline v0.0.0 (<repo>\tests\population)
 warning: `worldctl` (lib) generated 1 warning (run `cargo fix --lib -p worldctl` to apply 1 suggestion)
     Finished `test` profile [optimized + debuginfo] target(s) in 3.50s
      Running tests\budget.rs (.tmp\target-population\debug\deps\budget-2c7ef39f80246f2b.exe)

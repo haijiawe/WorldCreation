@@ -83,7 +83,7 @@ boundary_exit=0
 ### 2.4 world-golden
 
 ```text
-ok: E:\GitHub\我的项目\WorldCreation-main\tests\world-golden\golden/world-golden.txt matches the generator (234 vectors, 33 archetype/seed worlds)
+ok: <repo>\tests\world-golden\golden/world-golden.txt matches the generator (234 vectors, 33 archetype/seed worlds)
 golden_exit=0
 ```
 

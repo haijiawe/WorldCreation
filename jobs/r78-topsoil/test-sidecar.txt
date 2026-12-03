@@ -3,9 +3,9 @@
    Compiling serde_json v1.0.154
    Compiling serde_urlencoded v0.7.1
    Compiling reqwest v0.12.28
-   Compiling model-client v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\model-client)
+   Compiling model-client v0.1.0 (<repo>\crates\model-client)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 5.48s
-     Running tests\sidecar_spawn.rs (D:\hearth-target\debug\deps\sidecar_spawn-d6303d46370b7892.exe)
+     Running tests\sidecar_spawn.rs (<target-dir>\debug\deps\sidecar_spawn-d6303d46370b7892.exe)
 
 running 12 tests
 test real_sidecar_answers_health_and_stops_when_the_environment_provides_one ... ignored, requires WORLDCREATION_LLAMA_SERVER and WORLDCREATION_MODEL_GGUF
@@ -33,12 +33,12 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 ---- spawn_passes_a_model_path_with_a_space_as_one_argument stdout ----
 
 thread 'spawn_passes_a_model_path_with_a_space_as_one_argument' (23476) panicked at crates\model-client\tests\sidecar_spawn.rs:182:9:
-the recorder never wrote its arguments to C:\Users\MSUser\AppData\Local\Temp\wc-model-client-sidecar-10664-spaced model-1\recorded arguments.txt; the child may have died at startup
+the recorder never wrote its arguments to %USERPROFILE%\AppData\Local\Temp\wc-model-client-sidecar-10664-spaced model-1\recorded arguments.txt; the child may have died at startup
 
 ---- a_spawned_sidecar_runs_on_its_own_console_not_on_ours stdout ----
 
 thread 'a_spawned_sidecar_runs_on_its_own_console_not_on_ours' (16196) panicked at crates\model-client\tests\sidecar_spawn.rs:182:9:
-the recorder never wrote its arguments to C:\Users\MSUser\AppData\Local\Temp\wc-model-client-sidecar-10664-console-9\console answer first.txt; the child may have died at startup
+the recorder never wrote its arguments to %USERPROFILE%\AppData\Local\Temp\wc-model-client-sidecar-10664-console-9\console answer first.txt; the child may have died at startup
 
 
 failures:

@@ -1,7 +1,7 @@
 import json
 import pathlib
 
-BASE = pathlib.Path(r"D:\WorldCreation\.tmp")
+BASE = pathlib.Path(r"<repo>\.tmp")
 ARMS = ("trade_off", "trade_on", "movement_on", "world_live", "forage_only")
 
 lines = []

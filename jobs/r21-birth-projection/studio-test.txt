@@ -1,9 +1,9 @@
 
-> studio@0.1.0 test E:\GitHub\我的项目\WorldCreation-main\apps\studio
+> studio@0.1.0 test <repo>\apps\studio
 > vitest run "--maxWorkers=1"
 
 
-[1m[30m[46m RUN [49m[39m[22m [36mv5.1.0 [39m[90mE:/GitHub/我的项目/WorldCreation-main/apps/studio[39m
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.0 [39m[90m<repo>/apps/studio[39m
 
  [32m✓[39m src/pages/world/worldIa.test.tsx [2m([22m[2m31 tests[22m[2m)[22m[33m 1487[2mms[22m[39m
  [32m✓[39m src/pages/WorldPage.test.tsx [2m([22m[2m35 tests[22m[2m)[22m[33m 1563[2mms[22m[39m

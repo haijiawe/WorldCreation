@@ -81,7 +81,7 @@
 ## 6. 验收命令
 
 ```powershell
-Set-Location "E:\GitHub\我的项目\WorldCreation-main\services\training"
+Set-Location "<repo>\services\training"
 python -m pytest tests -q --basetemp=..\..\.tmp\pytest-base
 python -m ruff check .
 ```

@@ -1,6 +1,6 @@
-   Compiling worldctl v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl)
-   Compiling app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
-   Compiling contracts-gen v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\contracts-gen)
+   Compiling worldctl v0.1.0 (<repo>\tools\dev\worldctl)
+   Compiling app-api v0.1.0 (<repo>\crates\app-api)
+   Compiling contracts-gen v0.1.0 (<repo>\tools\dev\contracts-gen)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 17.25s
   Executable unittests src\lib.rs (target\debug\deps\agent_runtime-de84c89806095c26.exe)
   Executable tests\approval_queue.rs (target\debug\deps\approval_queue-14f774e6f8db1566.exe)

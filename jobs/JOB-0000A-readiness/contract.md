@@ -17,12 +17,12 @@
 ## 允许修改
 
 ```text
-D:\WorldCreation\README.md
-D:\WorldCreation\AGENTS.md
-D:\WorldCreation\docs\**
-D:\WorldCreation\jobs\_templates\**
-D:\WorldCreation\jobs\JOB-0000A-readiness\**
-D:\WorldCreation\jobs\JOB-0001-workspace\contract.md
+<repo>\README.md
+<repo>\AGENTS.md
+<repo>\docs\**
+<repo>\jobs\_templates\**
+<repo>\jobs\JOB-0000A-readiness\**
+<repo>\jobs\JOB-0001-workspace\contract.md
 ```
 
 ## 明确不做
@@ -30,7 +30,7 @@ D:\WorldCreation\jobs\JOB-0001-workspace\contract.md
 - 不创建 Rust/TS/Python 业务代码、lockfile、依赖目录。
 - 不安装工具、不启动 Tauri、不运行旧项目全量测试。
 - 不实现 JOB-0001。
-- 不修改旧项目 `D:\NPC`。
+- 不修改旧项目 `<legacy-repo>`。
 
 ## 验收
 

@@ -1,6 +1,6 @@
 ### industry
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s
-     Running tests\industry.rs (D:\hearth-target\debug\deps\industry-d25ce01326928a4b.exe)
+     Running tests\industry.rs (<target-dir>\debug\deps\industry-d25ce01326928a4b.exe)
 
 running 10 tests
 test a_location_without_surplus_gets_no_workshop ... ok
@@ -19,7 +19,7 @@ test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 ### industry exit=0
 ### cognition
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.17s
-     Running tests\cognition.rs (D:\hearth-target\debug\deps\cognition-9394163bfe62905e.exe)
+     Running tests\cognition.rs (<target-dir>\debug\deps\cognition-9394163bfe62905e.exe)
 
 running 30 tests
 test a_crowd_never_stands_above_the_ceiling_of_its_land ... ok
@@ -58,7 +58,7 @@ test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 ### cognition exit=0
 ### rain_persistence
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s
-     Running tests\rain_persistence.rs (D:\hearth-target\debug\deps\rain_persistence-af84a8d1de86549a.exe)
+     Running tests\rain_persistence.rs (<target-dir>\debug\deps\rain_persistence-af84a8d1de86549a.exe)
 
 running 3 tests
 test the_block_length_covers_the_longest_dry_spell ... ok
@@ -70,7 +70,7 @@ test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 ### rain_persistence exit=0
 ### rain_seasonality
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s
-     Running tests\rain_seasonality.rs (D:\hearth-target\debug\deps\rain_seasonality-c817eab27b027344.exe)
+     Running tests\rain_seasonality.rs (<target-dir>\debug\deps\rain_seasonality-c817eab27b027344.exe)
 
 running 6 tests
 test a_zero_year_length_falls_back_to_365_without_panicking ... ok
@@ -90,7 +90,7 @@ help: available test in `world-gen` package:
 ### catalog exit=101
 ### population
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s
-     Running tests\population.rs (D:\hearth-target\debug\deps\population-50a5175b95d76b6a.exe)
+     Running tests\population.rs (<target-dir>\debug\deps\population-50a5175b95d76b6a.exe)
 
 running 16 tests
 test a_birth_and_its_grain_land_together_or_not_at_all ... ok

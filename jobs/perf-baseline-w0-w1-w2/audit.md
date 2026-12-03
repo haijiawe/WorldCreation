@@ -1,11 +1,11 @@
-﻿# perf-baseline 批次 独立复核报告（auditor）
+# perf-baseline 批次 独立复核报告（auditor）
 
 status: hand_back
 
 一句话原因：被复核交付物里有一条**在 release 档必红**的测试断言（`tests/performance/tests/harness.rs:221` 写死「4 个阶段有数」，实际已是 5），而修复要改 `tests/performance/tests/harness.rs` —— 在我这个只读 Boundary 之外，故交回。
 
 复核对象：`jobs/perf-baseline-w0-w1-w2/` 的 W0/W1/W2 三批交付。
-工作目录 `E:\GitHub\我的项目\WorldCreation-main`（无 `.git`，本机无 PowerShell 7）。
+工作目录 `<repo>`（无 `.git`，本机无 PowerShell 7）。
 **本报告不采信** `verification.md` 与 `evidence/w2-ab-summary.md` 的任何数字，全部重新取。
 
 ---

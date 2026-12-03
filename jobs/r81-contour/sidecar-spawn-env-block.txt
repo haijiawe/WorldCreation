@@ -3,7 +3,7 @@
 测试自己编译的 `arg-recorder` 子进程写入 argv 文件时被拒绝：
 
 ```
-thread 'main' (23664) panicked at C:\Users\MSUser\AppData\Local\Temp\wc-model-client-sidecar-7644-drop-0\recorder directory\arg_recorder.rs:11:54:
+thread 'main' (23664) panicked at %USERPROFILE%\AppData\Local\Temp\wc-model-client-sidecar-7644-drop-0\recorder directory\arg_recorder.rs:11:54:
 create the recorder output: Os { code: 5, kind: PermissionDenied, message: "拒绝访问。" }
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 ```

@@ -10,14 +10,14 @@ import pathlib
 import subprocess
 import sys
 
-ROOT = pathlib.Path(r"D:\WorldCreation")
+ROOT = pathlib.Path(r"<repo>")
 NATURE = ROOT / "crates" / "world-sim" / "src" / "systems" / "nature_world_system.rs"
 NEEDS = ROOT / "crates" / "world-sim" / "src" / "systems" / "needs_system.rs"
 EVIDENCE = ROOT / ".tmp" / "wave-0071-evidence"
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 
 ENV = dict(
-    __import__("os").environ, CARGO_TARGET_DIR=r"D:\WorldCreation\.tmp\target-main"
+    __import__("os").environ, CARGO_TARGET_DIR=r"<repo>\.tmp\target-main"
 )
 
 MUTANTS = [

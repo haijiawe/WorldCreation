@@ -1,7 +1,7 @@
 # R30 多年回放、档案上限与性能 门禁记录
 
 - 日期：2026-11-29
-- 环境：Windows / PowerShell 7.6.4，仓库 `E:\GitHub\我的项目\WorldCreation-main`；Rust 门禁前设 `TMP=TEMP=%LOCALAPPDATA%\wc-test-temp`；本机无 `pnpm`。
+- 环境：Windows / PowerShell 7.6.4，仓库 `<repo>`；Rust 门禁前设 `TMP=TEMP=%LOCALAPPDATA%\wc-test-temp`；本机无 `pnpm`。
 - 结论：下表命令全部 exit 0；全量 Rust **201 段 / 3,934 passed / 0 failed / 9 ignored / 1 filtered**；144 格审计 PASS 15 / FAIL 0（D1 77 / D2 23 / N/A 44）；R30 不改模拟裁决，人口六臂沿用 R29 的 170.4 秒结果，本批未复跑。
 
 | 命令 / 入口 | 退出码 | 关键输出 | 证据文件 |

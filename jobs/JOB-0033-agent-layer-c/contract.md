@@ -60,7 +60,7 @@ docs/**
 README.md
 justfile
 assets/**
-D:\NPC/**（旧工程，只读取证）
+<legacy-repo>/**（旧工程，只读取证）
 ```
 
 ### 共享契约变更
@@ -134,7 +134,7 @@ cargo run --quiet -p boundary-check -- --rules docs/dependency-rules.json
 cargo test --workspace
 ```
 
-全部在 `CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-agentc` 下执行；真实退出码见 verification §3。
+全部在 `CARGO_TARGET_DIR=<repo>\.tmp\target-agentc` 下执行；真实退出码见 verification §3。
 
 ### 完成定义
 

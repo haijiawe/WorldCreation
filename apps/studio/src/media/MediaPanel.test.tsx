@@ -187,7 +187,7 @@ describe('media client / the wire shape', () => {
   });
 
   it('拒绝一个不是 worldmedia:// 的地址', async () => {
-    invokeMock.mockResolvedValue(asset({ url: 'file:///D:/WorldCreation/artifacts/image.png' }));
+    invokeMock.mockResolvedValue(asset({ url: 'file:///D:/workspace/artifacts/image.png' }));
 
     await expect(
       createTauriMediaClient().generate({ worldId: WORLD_ID, kind: 'image', prompt: 'x' }),

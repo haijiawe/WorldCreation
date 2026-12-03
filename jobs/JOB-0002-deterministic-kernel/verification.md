@@ -34,7 +34,7 @@
 
 ## 3. 实测证据
 
-全部命令从仓库根 `D:\WorldCreation` 执行，`CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-main`，Windows 11 10.0.26300 / rustc 1.96.0 / node 24 / pnpm 10 / just 1.59.0。
+全部命令从仓库根 `<repo>` 执行，`CARGO_TARGET_DIR=<repo>\.tmp\target-main`，Windows 11 10.0.26300 / rustc 1.96.0 / node 24 / pnpm 10 / just 1.59.0。
 
 | 命令/入口 | 退出码或结果 | 关键输出 | 环境 |
 |---|---|---|---|

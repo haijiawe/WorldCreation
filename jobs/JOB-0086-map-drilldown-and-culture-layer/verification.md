@@ -67,7 +67,7 @@
 
 分项测试数（逐文件）：mapView 19、mapDrill 20、WorldMap 25（21 + 叠线 4）、RegionMap 14、LocationInterior 18、MapSection 25（19 + 下钻 6），map 目录合计 121；views 目录 2 文件 33 条。
 
-截图（CDP 驱动 headless Edge，1440×1000，D:\WorldCreation\.tmp\preview\）：
+截图（CDP 驱动 headless Edge，1440×1000，<repo>\.tmp\preview\）：
 
 - v15-world-light.png（修叠线后 89,090 B）、v15-region-light.png（72,003 B）、v15-location-light.png（81,474 B）
 - v15-world-dark.png（88,760 B）、v15-region-dark.png（72,289 B）、v15-location-dark.png（82,027 B）

@@ -13,7 +13,7 @@
 ## 1. 身份与判定
 
 - job_id：JOB-0024-model-download-and-update
-- 施工单元：u-model-fetch（被 lead 委派；工作目录固定为 `D:\WorldCreation`，未使用 cwd `D:\NPC`）
+- 施工单元：u-model-fetch（被 lead 委派；工作目录固定为 `<repo>`，未使用 cwd `<legacy-repo>`）
 - 日期：2026-11-17
 - 判定：**completed**（本 job 的实现、测试、变异、文档全部交付）
 - 对应 capability `CAP-111` 的判定：**部分（partial）——本 job 把缺口从「没有下载」缩到「有下载，但没有接线」。** 见第 8 节，逐条列出还缺什么。不把 CAP-111 判成「已交付」。
@@ -46,7 +46,7 @@
 
 ## 3. 我复跑的门禁
 
-全部使用私有 target：`$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-fetch'`（未使用 `.tmp\target-main`）。原始输出留在 `D:\WorldCreation\.tmp\evidence\`。
+全部使用私有 target：`$env:CARGO_TARGET_DIR='<repo>\.tmp\target-fetch'`（未使用 `.tmp\target-main`）。原始输出留在 `<repo>\.tmp\evidence\`。
 
 | 门禁 | 命令 | 结论 | 原始结论行 |
 |---|---|---|---|
@@ -60,7 +60,7 @@
 
 **关于 ignored 数的出入**：委派单写基线是「111 passed / 3 ignored」，我复跑 `test result` 逐行相加得到 **4**：`anthropic_real` 1、`model_integrity` 1、`real_model` 1、`sidecar_spawn` 1。以我实测为准，两行都记在下面（第 4 节贴了逐目标行）。交付后 5 = 4 + 新增的 `model_fetch_real` 1。
 
-逐目标 `test result`（交付后，`D:\WorldCreation\.tmp\evidence\final-tests.txt`）：
+逐目标 `test result`（交付后，`<repo>\.tmp\evidence\final-tests.txt`）：
 
 ```text
 test result: ok. 14 passed; 0 failed; 0 ignored      (lib：含 fetch.rs 的 9 个内联单测)
@@ -79,14 +79,14 @@ test result: ok. 9 passed; 0 failed; 1 ignored       (sidecar_spawn)
 test result: ok. 21 passed; 0 failed; 0 ignored      (wire_functions)
 ```
 
-基线（`D:\WorldCreation\.tmp\evidence\baseline-tests.txt`）逐目标：
+基线（`<repo>\.tmp\evidence\baseline-tests.txt`）逐目标：
 
 ```text
 5 / 0(+1 ignored) / 10 / 20 / 12 / 10 / 16(+1 ignored) / 0(+1 ignored) / 6 / 2 / 9(+1 ignored) / 21
 = 111 passed / 4 ignored
 ```
 
-**磁盘空间**：`D:\WorldCreation\.tmp\target-fetch` 删除前 5077 个文件、2 047 677 313 B（1952.8 MiB）；删除后 `Test-Path` 为 False，D 盘可用空间 24 402.2 MiB → 26 217.2 MiB，**释放 1815 MiB**（文件字节与可用空间之差为簇/元数据开销）。证据目录 `D:\WorldCreation\.tmp\evidence\` 12 个文件 124 089 B 保留。
+**磁盘空间**：`<repo>\.tmp\target-fetch` 删除前 5077 个文件、2 047 677 313 B（1952.8 MiB）；删除后 `Test-Path` 为 False，D 盘可用空间 24 402.2 MiB → 26 217.2 MiB，**释放 1815 MiB**（文件字节与可用空间之差为簇/元数据开销）。证据目录 `<repo>\.tmp\evidence\` 12 个文件 124 089 B 保留。
 
 ## 4. 行为覆盖（贴真实输出）
 
@@ -140,8 +140,8 @@ fetch::tests::the_working_directory_of_a_bare_file_name_is_the_current_one
 命令（显式给环境变量，测试本身在没给变量时会 panic 并说清楚要什么）：
 
 ```powershell
-$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-fetch'
-$env:WC_MODEL_FILE='D:\NPC\apps\desktop\models\draft\_disabled_incompatible_Qwen3.5-0.8B-Q4_K_M.gguf'
+$env:CARGO_TARGET_DIR='<repo>\.tmp\target-fetch'
+$env:WC_MODEL_FILE='<legacy-repo>\apps\desktop\models\draft\_disabled_incompatible_Qwen3.5-0.8B-Q4_K_M.gguf'
 cargo test -p model-client --test model_fetch_real -- --ignored --nocapture
 ```
 
@@ -163,7 +163,7 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 
 ## 5. 变异表
 
-方法：把 `crates/model-client/src/fetch.rs` 的完好副本存成 `D:\WorldCreation\.tmp\evidence\fetch.rs.pristine`，每条变异只改一处 → 跑测试 → 记录原始失败文本 → `Copy-Item` 还原 → 复核 sha256 → 刷 `LastWriteTime`（`Copy-Item` 保留旧 mtime 会让 cargo 认为没变 → 假绿）→ `cargo clean -p model-client`（避免链到过期 rlib 假红，单次清掉 580 files/178.9 MiB）→ 确认输出里有 `Compiling model-client` 再继续。
+方法：把 `crates/model-client/src/fetch.rs` 的完好副本存成 `<repo>\.tmp\evidence\fetch.rs.pristine`，每条变异只改一处 → 跑测试 → 记录原始失败文本 → `Copy-Item` 还原 → 复核 sha256 → 刷 `LastWriteTime`（`Copy-Item` 保留旧 mtime 会让 cargo 认为没变 → 假绿）→ `cargo clean -p model-client`（避免链到过期 rlib 假红，单次清掉 580 files/178.9 MiB）→ 确认输出里有 `Compiling model-client` 再继续。
 
 **关于两代快照的 sha256**：M1–M5 全部是对 `sha256=79EB833357DD860EE6E9B08D0189B6F8DDB6758EF632A924E2E7435E8F306663`（66 092 B）这一版跑的。变异跑完后为过 `cargo doc -D warnings`，把 `fetch.rs` 模块文档里两处冗余 intra-doc link（`[`integrity`](crate::integrity)` → `[`integrity`]`）改掉——**只改了两行 `//!` 注释，一行代码都没动**——再把快照刷新为 `sha256=26381C5259D5A3F6C6131F0A984B025E67D6DB668C037E8A642C9D4FCF75D534`（66 056 B，1629 行）。刷新后重跑：`cargo check` exit 0、`cargo fmt --check` exit 0、`clippy -D warnings` exit 0、`cargo doc -D warnings` exit 0、全量测试 144 passed / 5 ignored。所以变异结论对最终代码有效，两代之间的差异是文档注释而非行为。
 
@@ -179,9 +179,9 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 
 ```text
 thread 'a_download_with_the_wrong_digest_is_refused_and_installs_nothing' (34152) panicked at crates\model-client\tests\model_fetch.rs:474:25:
-a digest that does not match must be refused: FetchOutcome { target_path: "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\model-fetch-22252-bad-digest-7\\model.gguf", final_size_bytes: 9000, sha256: "d88efb8c549883b94818026b3689dd5d539e0c79404537169ee172a1a0b34d9f", resumed_from_bytes: 0, bytes_transferred: 9000, reused_existing_file: false, elapsed: 2.1338ms, verify_elapsed: 8.2047ms }
+a digest that does not match must be refused: FetchOutcome { target_path: "%USERPROFILE%\\AppData\\Local\\Temp\\model-fetch-22252-bad-digest-7\\model.gguf", final_size_bytes: 9000, sha256: "d88efb8c549883b94818026b3689dd5d539e0c79404537169ee172a1a0b34d9f", resumed_from_bytes: 0, bytes_transferred: 9000, reused_existing_file: false, elapsed: 2.1338ms, verify_elapsed: 8.2047ms }
 thread 'a_failed_download_never_replaces_the_installed_model' (17192) panicked at crates\model-client\tests\model_fetch.rs:1059:25:
-the update's bytes do not verify: FetchOutcome { target_path: "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\model-fetch-22252-keep-old-12\\model.gguf", final_size_bytes: 8000, sha256: "2a12ca7c21be2618fd40ac01403cca0c1fc3a7162ec399ee88583120247b33c7", resumed_from_bytes: 0, bytes_transferred: 8000, reused_existing_file: false, elapsed: 4.5513ms, verify_elapsed: 8.2078ms }
+the update's bytes do not verify: FetchOutcome { target_path: "%USERPROFILE%\\AppData\\Local\\Temp\\model-fetch-22252-keep-old-12\\model.gguf", final_size_bytes: 8000, sha256: "2a12ca7c21be2618fd40ac01403cca0c1fc3a7162ec399ee88583120247b33c7", resumed_from_bytes: 0, bytes_transferred: 8000, reused_existing_file: false, elapsed: 4.5513ms, verify_elapsed: 8.2078ms }
 test result: FAILED. 22 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out
 ```
 
@@ -207,7 +207,7 @@ test result: FAILED. 20 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out
 
 ```text
 thread 'a_disk_with_just_enough_room_is_accepted' (22988) panicked at crates\model-client\tests\model_fetch.rs:953:17:
-one byte short is short: FetchOutcome { target_path: "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\model-fetch-27316-just-enough-6\\model.gguf", final_size_bytes: 10000, sha256: "21086e5ca95bd802dd9da2f33e74258d838c3f4821d9aec7fd90824cdfd2169b", resumed_from_bytes: 0, bytes_transferred: 10000, reused_existing_file: false, elapsed: 5.7137ms, verify_elapsed: 7.6908ms }
+one byte short is short: FetchOutcome { target_path: "%USERPROFILE%\\AppData\\Local\\Temp\\model-fetch-27316-just-enough-6\\model.gguf", final_size_bytes: 10000, sha256: "21086e5ca95bd802dd9da2f33e74258d838c3f4821d9aec7fd90824cdfd2169b", resumed_from_bytes: 0, bytes_transferred: 10000, reused_existing_file: false, elapsed: 5.7137ms, verify_elapsed: 7.6908ms }
 thread 'a_full_disk_is_refused_before_the_first_request' (15572) panicked at crates\model-client\tests\model_fetch.rs:918:5:
 assertion `left == right` failed: the request for http://127.0.0.1:56193/model.gguf failed after 0 bytes: error sending request for url (http://127.0.0.1:56193/model.gguf)
   left: "transport_failed"
@@ -221,9 +221,9 @@ test result: FAILED. 22 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out
 
 ```text
 thread 'a_download_with_the_wrong_digest_is_refused_and_installs_nothing' (19712) panicked at crates\model-client\tests\model_fetch.rs:474:25:
-a digest that does not match must be refused: FetchOutcome { target_path: "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\model-fetch-25768-bad-digest-10\\model.gguf", final_size_bytes: 9000, sha256: "f4ceb4a868d2b8e27205f07ddd506f0f3d4a72092eb8698ea195354e1a677922", resumed_from_bytes: 0, bytes_transferred: 9000, reused_existing_file: false, elapsed: 4.2344ms, verify_elapsed: 449.1µs }
+a digest that does not match must be refused: FetchOutcome { target_path: "%USERPROFILE%\\AppData\\Local\\Temp\\model-fetch-25768-bad-digest-10\\model.gguf", final_size_bytes: 9000, sha256: "f4ceb4a868d2b8e27205f07ddd506f0f3d4a72092eb8698ea195354e1a677922", resumed_from_bytes: 0, bytes_transferred: 9000, reused_existing_file: false, elapsed: 4.2344ms, verify_elapsed: 449.1µs }
 thread 'a_failed_download_never_replaces_the_installed_model' (28052) panicked at crates\model-client\tests\model_fetch.rs:1059:25:
-the update's bytes do not verify: FetchOutcome { target_path: "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\model-fetch-25768-keep-old-12\\model.gguf", final_size_bytes: 8000, sha256: "e4fac0a46e871b3eb41166d540d241e0b58395bc7ef70bbe44b583f52c3aeb5b", resumed_from_bytes: 0, bytes_transferred: 8000, reused_existing_file: false, elapsed: 2.7776ms, verify_elapsed: 166.2µs }
+the update's bytes do not verify: FetchOutcome { target_path: "%USERPROFILE%\\AppData\\Local\\Temp\\model-fetch-25768-keep-old-12\\model.gguf", final_size_bytes: 8000, sha256: "e4fac0a46e871b3eb41166d540d241e0b58395bc7ef70bbe44b583f52c3aeb5b", resumed_from_bytes: 0, bytes_transferred: 8000, reused_existing_file: false, elapsed: 2.7776ms, verify_elapsed: 166.2µs }
 test result: FAILED. 22 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out
 ```
 
@@ -231,7 +231,7 @@ test result: FAILED. 22 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out
 
 ### M5 为什么存活（诚实结论）
 
-删掉 install 之后那条 `on_progress(FetchProgress { downloaded_bytes: expected_bytes, ... })` 后 `test result: ok. 24 passed`（`D:\WorldCreation\.tmp\evidence\mut-5-survivor.txt`）。原因：`BodySink::pump` 在 body 写完时已经发过一次 `downloaded_bytes == already_bytes + transferred == total` 的样本，install 之后这条在数值上与它完全重复，属于**冗余通知**；没有任何调用方能观察到差异，所以没有测试能杀死它。
+删掉 install 之后那条 `on_progress(FetchProgress { downloaded_bytes: expected_bytes, ... })` 后 `test result: ok. 24 passed`（`<repo>\.tmp\evidence\mut-5-survivor.txt`）。原因：`BodySink::pump` 在 body 写完时已经发过一次 `downloaded_bytes == already_bytes + transferred == total` 的样本，install 之后这条在数值上与它完全重复，属于**冗余通知**；没有任何调用方能观察到差异，所以没有测试能杀死它。
 
 结论：这是变异分析**发现的冗余**，不是缺陷，也不是测试漏洞的借口——它说明「进度到达 100%」的契约由 `pump` 保证，install 之后那条只是双保险。保留它（不删）是因为真实 UI 可能在 install 完成后才注册回调；把这条写在这里，比悄悄删掉更诚实。
 
@@ -280,7 +280,7 @@ test result: FAILED. 22 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out
 
 ## 附：证据文件
 
-`D:\WorldCreation\.tmp\evidence\`
+`<repo>\.tmp\evidence\`
 
 | 文件 | 内容 |
 |---|---|

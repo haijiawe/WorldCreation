@@ -23,7 +23,7 @@ below.
 
 `Cargo.toml` contains its own empty `[workspace]` table, so this directory is a
 **separate** cargo workspace and is **not** a member of the repository root
-workspace (`D:\WorldCreation\Cargo.toml`).
+workspace (`<repo>\Cargo.toml`).
 
 That is deliberate and load-bearing: pulling `tauri`, `tauri-build` and
 `tauri-plugin-log` into the root workspace would make `cargo test`,

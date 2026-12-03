@@ -34,8 +34,8 @@ Cargo 1.100 的 `unused_dependencies` 暴露三处陈旧声明：
 
 ### 3. 本机环境绕行
 
-- `D:\hearth-target` 上 Rust 1.100.1 的 `proc-macro2 1.0.107` / `thiserror 2.0.21` 构建脚本在清理 `out\probe` 时反复报 `os error 145 目录不是空的`，新建 `D:\hearth-target-1100` 与串行构建都复现；换到 `C:\Users\MSUser\AppData\Local\wc-target-1100` 后构建正常。这是文件系统/沙箱环境问题，不是代码问题；本批 Rust 门禁均用 C 盘 target。
-- 本机默认 `node` 仍是沙箱 22，默认 `python` 是 uv 3.13.18；跑 26/3.15 门禁时用 `cmd /c "set PATH=D:\Dev\nodejs;...& ..."` 与显式 `D:\Dev\Python315\python.exe`，不把这两个旧默认值写进项目声明。
+- `<target-dir>` 上 Rust 1.100.1 的 `proc-macro2 1.0.107` / `thiserror 2.0.21` 构建脚本在清理 `out\probe` 时反复报 `os error 145 目录不是空的`，新建 `<target-dir>-1100` 与串行构建都复现；换到 `%USERPROFILE%\AppData\Local\wc-target-1100` 后构建正常。这是文件系统/沙箱环境问题，不是代码问题；本批 Rust 门禁均用 C 盘 target。
+- 本机默认 `node` 仍是沙箱 22，默认 `python` 是 uv 3.13.18；跑 26/3.15 门禁时用 `cmd /c "set PATH=C:\Program Files\nodejs;...& ..."` 与显式 `C:\Tools\Python315\python.exe`，不把这两个旧默认值写进项目声明。
 - `just verify` 的裸跑仍会在 `mcp-client` 的 `the_child_receives_only_the_variables_the_spec_names` 处被本机沙箱注入的 `SBOX_SHARED_DATA_NAME` 阻断；该测试是 `AGENTS.md` §4.1 已列的 4 条宿主环境跳过之一，本批按同一组 4 条跳过参数跑全量 Rust 测试。
 
 ### 4. 门禁结果

@@ -26,9 +26,9 @@ test two_exports_of_one_world_are_byte_identical ... ok
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
 
-   Compiling app-api v0.1.0 (D:\WorldCreation\crates\app-api)
+   Compiling app-api v0.1.0 (<repo>\crates\app-api)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 6.51s
      Running unittests src\lib.rs (.tmp\target-main\debug\deps\app_api-f109dfd262fb718f.exe)
-   Compiling app-api v0.1.0 (D:\WorldCreation\crates\app-api)
+   Compiling app-api v0.1.0 (<repo>\crates\app-api)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 5.65s
      Running tests\growth.rs (.tmp\target-main\debug\deps\growth-7af74c38af9eac5b.exe)

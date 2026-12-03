@@ -36,8 +36,8 @@ _________ test_every_identifier_is_replaced_by_its_typed_placeholder __________
     def test_every_identifier_is_replaced_by_its_typed_placeholder():
         outcome = redact_text(leaky_text(), leaky_dictionary())
 >       assert "[being]" in outcome.text
-E       AssertionError: assert '[being]' in '沈墨白住在青石镇，世界是苍梧界。联系 shen.mobai@example.com，详见 https://example.com/beings/shenmobai，或打开 D:\\NPC\\notes\\secret.txt 与 0123456789abcdef0123456789abcdef，令牌 sk-live-ABCDEFGH12345678。'
-E        +  where '沈墨白住在青石镇，世界是苍梧界。联系 shen.mobai@example.com，详见 https://example.com/beings/shenmobai，或打开 D:\\NPC\\notes\\secret.txt 与 0123456789abcdef0123456789abcdef，令牌 sk-live-ABCDEFGH12345678。' = RedactionOutcome(text='沈墨白住在青石镇，世界是苍梧界。联系 shen.mobai@example.com，详见 https://example.com/beings/shenmobai，或打开 D:\\NPC\\notes\\secret.txt 与 0123456789abcdef0123456789abcdef，令牌 sk-live-ABCDEFGH12345678。', applied={}).text
+E       AssertionError: assert '[being]' in '沈墨白住在青石镇，世界是苍梧界。联系 shen.mobai@example.com，详见 https://example.com/beings/shenmobai，或打开 <legacy-repo>\\notes\\secret.txt 与 0123456789abcdef0123456789abcdef，令牌 sk-live-ABCDEFGH12345678。'
+E        +  where '沈墨白住在青石镇，世界是苍梧界。联系 shen.mobai@example.com，详见 https://example.com/beings/shenmobai，或打开 <legacy-repo>\\notes\\secret.txt 与 0123456789abcdef0123456789abcdef，令牌 sk-live-ABCDEFGH12345678。' = RedactionOutcome(text='沈墨白住在青石镇，世界是苍梧界。联系 shen.mobai@example.com，详见 https://example.com/beings/shenmobai，或打开 <legacy-repo>\\notes\\secret.txt 与 0123456789abcdef0123456789abcdef，令牌 sk-live-ABCDEFGH12345678。', applied={}).text
 
 tests\test_redact.py:107: AssertionError
 __________________ test_names_are_gone_in_every_encoded_form __________________
@@ -51,7 +51,7 @@ __________________ test_names_are_gone_in_every_encoded_form __________________
 E           AssertionError: assert '沈墨白' not in '沈墨白住在青石镇，世界...FGH12345678。'
 E             
 E             '沈墨白' is contained here:
-E               沈墨白住在青石镇，世界是苍梧界。联系 shen.mobai@example.com，详见 https://example.com/beings/shenmobai，或打开 D:\NPC\notes\secret.txt 与 0123456789abcdef0123456789abcdef，令牌 sk-live-ABCDEFGH12345678。
+E               沈墨白住在青石镇，世界是苍梧界。联系 shen.mobai@example.com，详见 https://example.com/beings/shenmobai，或打开 <legacy-repo>\notes\secret.txt 与 0123456789abcdef0123456789abcdef，令牌 sk-live-ABCDEFGH12345678。
 E             ? +++
 
 tests\test_redact.py:122: AssertionError
@@ -137,7 +137,7 @@ __________ test_the_outcome_carries_no_mapping_back_to_the_original ___________
 E       AssertionError: assert '\u6c88\u58a...345678\u3002' not in '\u6c88\u58a...345678\u3002'
 E         
 E         '沈墨白住在青石镇，世界是苍梧界。联系...e-ABCDEFGH12345678。' is contained here:
-E           沈墨白住在青石镇，世界是苍梧界。联系 shen.mobai@example.com，详见 https://example.com/beings/shenmobai，或打开 D:\NPC\notes\secret.txt 与 0123456789abcdef0123456789abcdef，令牌 sk-live-ABCDEFGH12345678。
+E           沈墨白住在青石镇，世界是苍梧界。联系 shen.mobai@example.com，详见 https://example.com/beings/shenmobai，或打开 <legacy-repo>\notes\secret.txt 与 0123456789abcdef0123456789abcdef，令牌 sk-live-ABCDEFGH12345678。
 
 tests\test_redact.py:216: AssertionError
 _________ test_two_records_differing_only_by_name_export_identically __________
@@ -181,7 +181,7 @@ text = 'reach me at a.b+c@example.co.uk now', placeholder = '[email]'
         [
             ("reach me at a.b+c@example.co.uk now", "[email]"),
             ("see https://example.com/x?y=1 for details", "[url]"),
-            ("open D:\\NPC\\notes\\secret.txt please", "[path]"),
+            ("open <legacy-repo>\\notes\\secret.txt please", "[path]"),
             ("open \\\\server\\share\\file.txt please", "[path]"),
             ("open /var/log/world.log please", "[path]"),
             ("id " + "f" * 64 + " ends", "[id]"),
@@ -206,7 +206,7 @@ text = 'see https://example.com/x?y=1 for details', placeholder = '[url]'
         [
             ("reach me at a.b+c@example.co.uk now", "[email]"),
             ("see https://example.com/x?y=1 for details", "[url]"),
-            ("open D:\\NPC\\notes\\secret.txt please", "[path]"),
+            ("open <legacy-repo>\\notes\\secret.txt please", "[path]"),
             ("open \\\\server\\share\\file.txt please", "[path]"),
             ("open /var/log/world.log please", "[path]"),
             ("id " + "f" * 64 + " ends", "[id]"),
@@ -222,16 +222,16 @@ E       AssertionError: assert '[url]' in 'see https://example.com/x?y=1 for det
 E        +  where 'see https://example.com/x?y=1 for details' = RedactionOutcome(text='see https://example.com/x?y=1 for details', applied={}).text
 
 tests\test_redact.py:257: AssertionError
-_ test_each_pattern_rule_redacts_its_shape[open D:\\NPC\\notes\\secret.txt please-[path]] _
+_ test_each_pattern_rule_redacts_its_shape[open <legacy-repo>\\notes\\secret.txt please-[path]] _
 
-text = 'open D:\\NPC\\notes\\secret.txt please', placeholder = '[path]'
+text = 'open <legacy-repo>\\notes\\secret.txt please', placeholder = '[path]'
 
     @pytest.mark.parametrize(
         "text, placeholder",
         [
             ("reach me at a.b+c@example.co.uk now", "[email]"),
             ("see https://example.com/x?y=1 for details", "[url]"),
-            ("open D:\\NPC\\notes\\secret.txt please", "[path]"),
+            ("open <legacy-repo>\\notes\\secret.txt please", "[path]"),
             ("open \\\\server\\share\\file.txt please", "[path]"),
             ("open /var/log/world.log please", "[path]"),
             ("id " + "f" * 64 + " ends", "[id]"),
@@ -243,8 +243,8 @@ text = 'open D:\\NPC\\notes\\secret.txt please', placeholder = '[path]'
     def test_each_pattern_rule_redacts_its_shape(text, placeholder):
         outcome = redact_text(text, RedactionDictionary())
 >       assert placeholder in outcome.text
-E       AssertionError: assert '[path]' in 'open D:\\NPC\\notes\\secret.txt please'
-E        +  where 'open D:\\NPC\\notes\\secret.txt please' = RedactionOutcome(text='open D:\\NPC\\notes\\secret.txt please', applied={}).text
+E       AssertionError: assert '[path]' in 'open <legacy-repo>\\notes\\secret.txt please'
+E        +  where 'open <legacy-repo>\\notes\\secret.txt please' = RedactionOutcome(text='open <legacy-repo>\\notes\\secret.txt please', applied={}).text
 
 tests\test_redact.py:257: AssertionError
 _ test_each_pattern_rule_redacts_its_shape[open \\\\server\\share\\file.txt please-[path]] _
@@ -256,7 +256,7 @@ text = 'open \\\\server\\share\\file.txt please', placeholder = '[path]'
         [
             ("reach me at a.b+c@example.co.uk now", "[email]"),
             ("see https://example.com/x?y=1 for details", "[url]"),
-            ("open D:\\NPC\\notes\\secret.txt please", "[path]"),
+            ("open <legacy-repo>\\notes\\secret.txt please", "[path]"),
             ("open \\\\server\\share\\file.txt please", "[path]"),
             ("open /var/log/world.log please", "[path]"),
             ("id " + "f" * 64 + " ends", "[id]"),
@@ -281,7 +281,7 @@ text = 'open /var/log/world.log please', placeholder = '[path]'
         [
             ("reach me at a.b+c@example.co.uk now", "[email]"),
             ("see https://example.com/x?y=1 for details", "[url]"),
-            ("open D:\\NPC\\notes\\secret.txt please", "[path]"),
+            ("open <legacy-repo>\\notes\\secret.txt please", "[path]"),
             ("open \\\\server\\share\\file.txt please", "[path]"),
             ("open /var/log/world.log please", "[path]"),
             ("id " + "f" * 64 + " ends", "[id]"),
@@ -307,7 +307,7 @@ placeholder = '[id]'
         [
             ("reach me at a.b+c@example.co.uk now", "[email]"),
             ("see https://example.com/x?y=1 for details", "[url]"),
-            ("open D:\\NPC\\notes\\secret.txt please", "[path]"),
+            ("open <legacy-repo>\\notes\\secret.txt please", "[path]"),
             ("open \\\\server\\share\\file.txt please", "[path]"),
             ("open /var/log/world.log please", "[path]"),
             ("id " + "f" * 64 + " ends", "[id]"),
@@ -332,7 +332,7 @@ text = 'id 00000000000000000000000000000000 ends', placeholder = '[id]'
         [
             ("reach me at a.b+c@example.co.uk now", "[email]"),
             ("see https://example.com/x?y=1 for details", "[url]"),
-            ("open D:\\NPC\\notes\\secret.txt please", "[path]"),
+            ("open <legacy-repo>\\notes\\secret.txt please", "[path]"),
             ("open \\\\server\\share\\file.txt please", "[path]"),
             ("open /var/log/world.log please", "[path]"),
             ("id " + "f" * 64 + " ends", "[id]"),
@@ -357,7 +357,7 @@ text = 'token sk-live-ABCDEFGH12345678 ends', placeholder = '[secret]'
         [
             ("reach me at a.b+c@example.co.uk now", "[email]"),
             ("see https://example.com/x?y=1 for details", "[url]"),
-            ("open D:\\NPC\\notes\\secret.txt please", "[path]"),
+            ("open <legacy-repo>\\notes\\secret.txt please", "[path]"),
             ("open \\\\server\\share\\file.txt please", "[path]"),
             ("open /var/log/world.log please", "[path]"),
             ("id " + "f" * 64 + " ends", "[id]"),
@@ -382,7 +382,7 @@ text = 'header Bearer abcdefgh12345678 ends', placeholder = '[secret]'
         [
             ("reach me at a.b+c@example.co.uk now", "[email]"),
             ("see https://example.com/x?y=1 for details", "[url]"),
-            ("open D:\\NPC\\notes\\secret.txt please", "[path]"),
+            ("open <legacy-repo>\\notes\\secret.txt please", "[path]"),
             ("open \\\\server\\share\\file.txt please", "[path]"),
             ("open /var/log/world.log please", "[path]"),
             ("id " + "f" * 64 + " ends", "[id]"),
@@ -400,7 +400,7 @@ E        +  where 'header Bearer abcdefgh12345678 ends' = RedactionOutcome(text=
 tests\test_redact.py:257: AssertionError
 _______________ test_the_export_carries_no_identifier_anywhere ________________
 
-growth_export = {'archive': WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-38/test_the_export_c...xported_at_source': 'unset', 'clock': "the tool never reads the system clock; exported_at is the caller's value", ...}}
+growth_export = {'archive': WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-38/test_the_export_c...xported_at_source': 'unset', 'clock': "the tool never reads the system clock; exported_at is the caller's value", ...}}
 
     def test_the_export_carries_no_identifier_anywhere(growth_export):
         blob = (growth_export["dataset"] / GROWTH_JSONL_NAME).read_bytes().decode("utf-8")
@@ -410,14 +410,14 @@ growth_export = {'archive': WindowsPath('C:/Users/Administrator/AppData/Local/Te
 E           assert 'shen.mobai@example.com' not in '{"schema_ve...nts":{}}}}\n'
 E             
 E             'shen.mobai@example.com' is contained here:
-E               fe1\u5230 shen.mobai@example.com"},{"role":"assistant","content":"\u8bb0\u5f97\u3002\u9752\u77f3\u9547\u7684\u5317\u95e8\u4e09\u5e74\u524d\u584c\u8fc7\u3002\u89c1 https://example.com/beings/shenmobai \u6216 D:\\NPC\\notes\\secret.txt"}],"provenance":{"source":"growth_journal","event_id":"conv-0-0","event_kind":"conversation","tick":100,"sequence":0,"being_anon":"0fcc77b921c17d3c988dea297911123d","input_hash":"70e065f7039e4eaf3ac7dcb832c84af23c9344b2225e9ec2257c850d11b14b2e","input_hash_algo":"sha256:canonical-json(growth-input)",...
+E               fe1\u5230 shen.mobai@example.com"},{"role":"assistant","content":"\u8bb0\u5f97\u3002\u9752\u77f3\u9547\u7684\u5317\u95e8\u4e09\u5e74\u524d\u584c\u8fc7\u3002\u89c1 https://example.com/beings/shenmobai \u6216 <legacy-repo>\\notes\\secret.txt"}],"provenance":{"source":"growth_journal","event_id":"conv-0-0","event_kind":"conversation","tick":100,"sequence":0,"being_anon":"0fcc77b921c17d3c988dea297911123d","input_hash":"70e065f7039e4eaf3ac7dcb832c84af23c9344b2225e9ec2257c850d11b14b2e","input_hash_algo":"sha256:canonical-json(growth-input)",...
 E             
 E             ...Full output truncated (5 lines hidden), use '-vv' to show
 
 tests\test_growth.py:338: AssertionError
 ____________ test_the_manifest_reports_which_redaction_rules_fired ____________
 
-growth_export = {'archive': WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-38/test_the_manifest...xported_at_source': 'unset', 'clock': "the tool never reads the system clock; exported_at is the caller's value", ...}}
+growth_export = {'archive': WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-38/test_the_manifest...xported_at_source': 'unset', 'clock': "the tool never reads the system clock; exported_at is the caller's value", ...}}
 
     def test_the_manifest_reports_which_redaction_rules_fired(growth_export):
         manifest = read_manifest(growth_export["dataset"])
@@ -431,7 +431,7 @@ tests\test_growth.py:347: AssertionError
 ______________ test_a_reflection_becomes_a_three_message_sample _______________
 
 make_growth_archive = <function make_growth_archive.<locals>._make at 0x00000159FA1DFB60>
-tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-38/test_a_reflection_becomes_a_th0')
+tmp_path = WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-38/test_a_reflection_becomes_a_th0')
 
     def test_a_reflection_becomes_a_three_message_sample(make_growth_archive, tmp_path):
         archive = make_growth_archive(worlds=1, per_world=1, with_reflection=True)
@@ -470,7 +470,7 @@ FAILED tests/test_redact.py::test_two_records_differing_only_by_name_export_iden
 FAILED tests/test_redact.py::test_redaction_does_not_encode_the_name_anywhere_in_the_output
 FAILED tests/test_redact.py::test_each_pattern_rule_redacts_its_shape[reach me at a.b+c@example.co.uk now-[email]]
 FAILED tests/test_redact.py::test_each_pattern_rule_redacts_its_shape[see https://example.com/x?y=1 for details-[url]]
-FAILED tests/test_redact.py::test_each_pattern_rule_redacts_its_shape[open D:\\NPC\\notes\\secret.txt please-[path]]
+FAILED tests/test_redact.py::test_each_pattern_rule_redacts_its_shape[open <legacy-repo>\\notes\\secret.txt please-[path]]
 FAILED tests/test_redact.py::test_each_pattern_rule_redacts_its_shape[open \\\\server\\share\\file.txt please-[path]]
 FAILED tests/test_redact.py::test_each_pattern_rule_redacts_its_shape[open /var/log/world.log please-[path]]
 FAILED tests/test_redact.py::test_each_pattern_rule_redacts_its_shape[id ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff ends-[id]]

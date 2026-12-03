@@ -656,7 +656,7 @@ failures:
 
 test result: FAILED. 631 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.63s
 
-   Compiling world-sim v0.1.0 (D:\WorldCreation\crates\world-sim)
+   Compiling world-sim v0.1.0 (<repo>\crates\world-sim)
 warning: unused variable: `loss`
    --> crates\world-sim\src\systems\trade_system.rs:479:9
     |

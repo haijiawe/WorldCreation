@@ -11,7 +11,7 @@ import pathlib
 import subprocess
 import sys
 
-ROOT = pathlib.Path(r"D:\WorldCreation")
+ROOT = pathlib.Path(r"<repo>")
 FILE = ROOT / "crates" / "world-sim" / "src" / "society.rs"
 OUT = ROOT / ".tmp" / "g5-mutations"
 OUT.mkdir(parents=True, exist_ok=True)

@@ -1,17 +1,17 @@
 == context ==
-   repo:                      D:\WorldCreation
+   repo:                      <repo>
    old commit:                9db8060
-   probe source:              D:\WorldCreation\tests\packaging\old-probe
-   work root:                 D:\WorldCreation\.tmp\version-skew
+   probe source:              <repo>\tests\packaging\old-probe
+   work root:                 <repo>\.tmp\version-skew
    mutation:                  none
 == current build writes a world ==
-   snapshot:                  D:\WorldCreation\.tmp\version-skew\current-world\snapshots\277dee2358cefa0818bb75cf0fc42865\404a9f9adfda4e2d9bc720add1372a48938a45cc4d3c0e73e00d8be54be87167.wcsnap (34,267 bytes)
+   snapshot:                  <repo>\.tmp\version-skew\current-world\snapshots\277dee2358cefa0818bb75cf0fc42865\404a9f9adfda4e2d9bc720add1372a48938a45cc4d3c0e73e00d8be54be87167.wcsnap (34,267 bytes)
    current schema:            5
 == old build (9db8060) ==
-   worktree:                  D:\WorldCreation\.tmp\version-skew\wt-old
+   worktree:                  <repo>\.tmp\version-skew\wt-old
    old schema:                1
    ok:                        the old and current builds support different schema versions [old 1, current 5]
-   probe copied:              D:\WorldCreation\.tmp\version-skew\wt-old\tools\dev\old-probe
+   probe copied:              <repo>\.tmp\version-skew\wt-old\tools\dev\old-probe
    old build:                 exit=0 seconds=1.7
    probe:                     430,080 bytes sha256 1348D7AA55EBEB2ED62845B5C5AF2A835458FD3FBBCABABAABD2B36A9845FD69
 == leg 1 — the old build meets a schema-5 world ==

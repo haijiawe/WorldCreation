@@ -32,7 +32,7 @@ thousand-10y seed=5 resumed 87600/87600 262.3s
 thousand-10y seed=8 resumed 87600/87600 193.6s
 16/16 thousand-10y seed=8
 {
-  "out": "E:\\GitHub\\我的项目\\WorldCreation-main\\jobs\\r71-e7a-10y\\summary.json",
+  "out": "<repo>\\jobs\\r71-e7a-10y\\summary.json",
   "ok": 16,
   "total": 16
 }

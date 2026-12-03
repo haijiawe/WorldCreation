@@ -5,7 +5,7 @@
 //! 且不得依赖开发者磁盘上恰好存在的文件。请显式运行它：
 //!
 //! ```text
-//! $env:WC_MODEL_FILE='D:\NPC\apps\desktop\models\draft\_disabled_incompatible_Qwen3.5-0.8B-Q4_K_M.gguf'
+//! $env:WC_MODEL_FILE='<legacy-repo>\apps\desktop\models\draft\_disabled_incompatible_Qwen3.5-0.8B-Q4_K_M.gguf'
 //! cargo test -p model-client --test model_fetch_real -- --ignored --nocapture
 //! ```
 //!

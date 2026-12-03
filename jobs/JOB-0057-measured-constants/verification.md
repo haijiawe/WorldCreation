@@ -7,8 +7,8 @@
 Verdict: **completed (this slice)**. CAP-115 and CAP-044 remain **partial**; what closed here is two
 statements those capabilities were making that the code did not support.
 
-Starting commit `c775c3d`; landed as **`f5349f2`** (12 files, +838 -35). All runs in `D:\WorldCreation` with
-`CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-main`.
+Starting commit `c775c3d`; landed as **`f5349f2`** (12 files, +838 -35). All runs in `<repo>` with
+`CARGO_TARGET_DIR=<repo>\.tmp\target-main`.
 
 ## 1. Files
 

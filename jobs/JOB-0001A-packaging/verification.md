@@ -26,7 +26,7 @@
 
 ## 3. 实测证据
 
-环境：Windows 11 `10.0.26300.0`，pwsh `7.6.10`，rustc/cargo `1.96.0`，node `v24.21.0`，pnpm `9.15.0`，just `1.59.0`，WebView2 `157.0.4341.46`，`@tauri-apps/cli` `2.12.4`（win32-x64-msvc），tauri crate `2.12.5`，NSIS `3.13`，`nsis_tauri_utils` `v0.5.3`。`CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-k7`。
+环境：Windows 11 `10.0.26300.0`，pwsh `7.6.10`，rustc/cargo `1.96.0`，node `v24.21.0`，pnpm `9.15.0`，just `1.59.0`，WebView2 `157.0.4341.46`，`@tauri-apps/cli` `2.12.4`（win32-x64-msvc），tauri crate `2.12.5`，NSIS `3.13`，`nsis_tauri_utils` `v0.5.3`。`CARGO_TARGET_DIR=<repo>\.tmp\target-k7`。
 
 | 命令/入口 | 退出码或结果 | 关键输出 | 环境 |
 |---|---|---|---|
@@ -41,7 +41,7 @@
 
 ### A. 安装包本身（静态断言，`verify-installer.ps1`）
 
-- 路径：`D:\WorldCreation\.tmp\target-k7\release\bundle\nsis\WorldCreation Studio_0.1.0_x64-setup.exe`
+- 路径：`<repo>\.tmp\target-k7\release\bundle\nsis\WorldCreation Studio_0.1.0_x64-setup.exe`
 - 大小：**2,298,264 B（2.19 MiB）**；mtime `2026-11-15 18:36:03Z`
 - SHA256：`2C5FB476779F22D822D82B6949E9327946D9A50C8B797F5A8CCF323860952D6C`
 - 结构证明：文件头 `MZ`；`e_lfanew=0xD8` 处 `PE\0\0`（真 PE 映像，非 stub）；含 NSIS 桩标记 ASCII `NullsoftInst`；版本资源 `ProductName='WorldCreation Studio'`、`FileVersion='0.1.0'`，与 `tauri.conf.json` 的 `productName`/`version` 一致。
@@ -52,7 +52,7 @@ per-user 静默安装，`installMode` 取 `bundle.windows.nsis` 默认 `currentU
 
 | 断言 | 结果 |
 |---|---|
-| 静默安装 `/S /D=D:\WorldCreation\.tmp\packaging-install` | exit **0**，1.4s |
+| 静默安装 `/S /D=<repo>\.tmp\packaging-install` | exit **0**，1.4s |
 | 安装目录内宿主 exe | 存在，**9.09 MiB** |
 | 安装目录内卸载器 | 存在，**79,236 B** |
 | `HKCU\...\Uninstall\WorldCreation Studio` 的 `DisplayVersion` | `0.1.0`（= `tauri.conf.json` version） |

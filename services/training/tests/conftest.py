@@ -255,7 +255,7 @@ GROWTH_PLACE_NAME = "青石镇"
 GROWTH_WORLD_NAME = "苍梧界"
 GROWTH_EMAIL = "shen.mobai@example.com"
 GROWTH_URL = "https://example.com/beings/shenmobai"
-GROWTH_PATH = "D:\\NPC\\notes\\secret.txt"
+GROWTH_PATH = "D:\\workspace\\notes\\secret.txt"
 GROWTH_SECRET = "sk-live-ABCDEFGH12345678"
 GROWTH_HEX_ID = "0123456789abcdef0123456789abcdef"
 

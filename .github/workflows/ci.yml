@@ -21,13 +21,13 @@
 #   desktop-linux ubuntu-latest: build the Tauri host and the deb bundle
 #   desktop-macos macos-latest: build the Tauri host and the .app bundle
 #
-# CLOUD STATUS (2026-12-02): the private repository haijiawe/WorldCreation-main has run this
-# workflow. Run 46895553314 was the first real run: contracts/boundaries/node/desktop passed;
-# rust failed only on Linux clippy because a Windows-only sidecar test helper was unused. The
-# helper is now `#[cfg(windows)]` gated in 5efe1d9, and run 46904100011 verifies the fix.
-# The two cross-platform desktop jobs below are new; their first run is the evidence, not this
-# comment. They are build gates, not runtime E2E: Linux/WebKitGTK and macOS AppKit startup still
-# need a GUI session and are deliberately not claimed by a green build.
+# CLOUD STATUS (2026-12-03): run 47000599481 on 8813d3f is fully green —
+# rust / node / contracts / boundaries / desktop / desktop-linux / desktop-macos all
+# succeeded. `desktop` ran the real WebView2 UI regression (17/17) and the desktop
+# smoke test; `desktop-linux` produced a .deb, `desktop-macos` an .app bundle. The
+# two cross-platform jobs remain build gates, not runtime E2E: Linux/WebKitGTK and
+# macOS AppKit startup still need a GUI session and are deliberately not claimed
+# by a green build.
 
 name: ci
 

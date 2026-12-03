@@ -61,7 +61,7 @@ docs/00*、docs/01*、docs/04*、docs/06*–docs/09*
 docs/adr/**                                 # 需要改 ADR 时先报告，不自行修改
 jobs/JOB-0000*、jobs/JOB-0001*/**           # 已关闭批次的历史记录
 tools/dev/boundary-check/**                 # 检查器逻辑不在本批；只允许主理人按需加规则
-D:\NPC\**                                   # 旧工程只读
+<legacy-repo>\**                                   # 旧工程只读
 ```
 
 ### 共享契约变更
@@ -97,7 +97,7 @@ D:\NPC\**                                   # 旧工程只读
 
 | 来源证据（旧代码路径/测试） | 可观察行为 | 新契约/规则 | 测试或 golden |
 |---|---|---|---|
-| `D:\NPC` 旧引擎用墙钟驱动（`engineClock.ts:35-37,120-130,180-215`） | 同一份存档重跑得到不同结果 | 时间只用 `Tick`；`Revision` 单调递增；禁止墙钟进入领域 | `Tick` 单调/溢出测试；`wall_clock_in_domain_or_sim` 边界规则 |
+| `<legacy-repo>` 旧引擎用墙钟驱动（`engineClock.ts:35-37,120-130,180-215`） | 同一份存档重跑得到不同结果 | 时间只用 `Tick`；`Revision` 单调递增；禁止墙钟进入领域 | `Tick` 单调/溢出测试；`wall_clock_in_domain_or_sim` 边界规则 |
 | 旧工程全局随机源按调用顺序取数 | 调用顺序变化改变世界 | `key = (world_seed, system_id, entity_id, tick, purpose_id, draw_index)`，禁止全局流 | KAT 向量 + 「不同调用顺序同键同值」测试 |
 | 旧工程 `Uuid::new_v4` / 系统时间参与 ID | 同分类两次生成的 ID 不可复现 | 实体 ID 由稳定计数器 + kind 分配；`WorldId` 可 UUID 但创建后固化 | ID 分配顺序测试；`rand::thread_rng`/`Uuid::new_v4` 边界规则 |
 | 旧工程跨平台浮点差异导致统计漂移 | Windows/Linux 结果不同 | 超越函数走 `world-math`；量化位置固定 | 双平台 CI 同 golden；量化边界性质测试 |

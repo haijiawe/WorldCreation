@@ -87,7 +87,7 @@ test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 ### G2 `cargo clippy -p agent-runtime --all-targets --all-features -- -D warnings`
 
 ```
-    Checking agent-runtime v0.1.0 (D:\WorldCreation\crates\agent-runtime)
+    Checking agent-runtime v0.1.0 (<repo>\crates\agent-runtime)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.42s
 CLIPPY_EXIT=0
 ```
@@ -121,7 +121,7 @@ FMT_EXIT=0
 原文片段（`evidence/G3-fmt-before.txt`）：
 
 ```
-Diff in \\?\D:\WorldCreation\crates\agent-runtime\src\lib.rs:84:
+Diff in \\?\<repo>\crates\agent-runtime\src\lib.rs:84:
  pub mod plan;
  pub mod plugin;
  pub mod runtime;
@@ -129,7 +129,7 @@ Diff in \\?\D:\WorldCreation\crates\agent-runtime\src\lib.rs:84:
  pub mod scene;
 +pub mod schema;
  pub mod session;
-Diff in \\?\D:\WorldCreation\crates\agent-runtime\src\lib.rs:147:
+Diff in \\?\<repo>\crates\agent-runtime\src\lib.rs:147:
 -pub use schema::{JsonType, Schema, SchemaError, SchemaViolation};
  pub use scene::{
 +    FlagId, MAX_SCENE_CHOICES, …

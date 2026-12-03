@@ -644,7 +644,7 @@ failures:
 
 test result: FAILED. 628 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.68s
 
-   Compiling world-sim v0.1.0 (D:\WorldCreation\crates\world-sim)
+   Compiling world-sim v0.1.0 (<repo>\crates\world-sim)
 warning: unused import: `MIN_AFFORD_BP`
   --> crates\world-sim\src\agentfield\choice.rs:31:56
    |

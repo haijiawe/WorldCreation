@@ -184,7 +184,7 @@ suites=207 passed=4067 failed=0 ignored=9 filtered=1
 ## 10. 复现
 
 ```powershell
-$env:PATH = "C:\Windows\System32;D:\Dev\Git\cmd;D:\Dev\cargo\bin;$env:PATH"
+$env:PATH = "C:\Windows\System32;C:\Program Files\Git\cmd;%USERPROFILE%\.cargo\bin;$env:PATH"
 $env:TMP  = Join-Path $env:LOCALAPPDATA "wc-test-temp"; $env:TEMP = $env:TMP
 
 cargo build --release -p worldctl --bins
@@ -193,7 +193,7 @@ node jobs/r50-mod-sandbox/run-evidence.mjs
 node jobs/r50-mod-sandbox/run-world.mjs
 node jobs/r50-mod-sandbox/update-grid.mjs
 
-$just = "C:\Users\MSUser\AppData\Local\Microsoft\WinGet\Packages\Casey.Just_Microsoft.Winget.Source_8wekyb3d8bbwe\just.exe"
+$just = "%USERPROFILE%\AppData\Local\Microsoft\WinGet\Packages\Casey.Just_Microsoft.Winget.Source_8wekyb3d8bbwe\just.exe"
 & $just test-population
 cargo test --workspace --all-targets --no-fail-fast --jobs 2 -- `
   --skip the_child_receives_only_the_variables_the_spec_names --test-threads=2

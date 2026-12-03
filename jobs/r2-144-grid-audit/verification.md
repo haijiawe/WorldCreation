@@ -9,7 +9,7 @@
 验证脚本：`.tmp/verify-grid.mjs`（临时，不入库），运行命令：
 
 ```powershell
-node .tmp/verify-grid.mjs "E:/GitHub/我的项目/WorldCreation-main"
+node .tmp/verify-grid.mjs "<repo>"
 ```
 
 **退出码 0。** 原始输出保存在 `jobs/r2-144-grid-audit/evidence/grid-audit-verify.txt`：

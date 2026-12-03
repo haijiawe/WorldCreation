@@ -1,9 +1,9 @@
 
-> @worldcreation/contracts@0.1.0 test E:\GitHub\我的项目\WorldCreation-main\packages\contracts
+> @worldcreation/contracts@0.1.0 test <repo>\packages\contracts
 > vitest run
 
 
-[1m[30m[46m RUN [49m[39m[22m [36mv5.1.0 [39m[90mE:/GitHub/我的项目/WorldCreation-main/packages/contracts[39m
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.0 [39m[90m<repo>/packages/contracts[39m
 
  [32m✓[39m src/contract.test.ts [2m([22m[2m30 tests[22m[2m)[22m[32m 10[2mms[22m[39m
 

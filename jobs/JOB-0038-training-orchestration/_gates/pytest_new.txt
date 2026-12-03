@@ -1,4 +1,4 @@
-$ C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\python.exe -m pytest -q --no-header tests/test_artifact.py tests/test_progress.py tests/test_runstate.py tests/test_evalaudit.py tests/test_no_spawn.py
+$ %USERPROFILE%\AppData\Local\Python\pythoncore-3.14-64\python.exe -m pytest -q --no-header tests/test_artifact.py tests/test_progress.py tests/test_runstate.py tests/test_evalaudit.py tests/test_no_spawn.py
 [exit code: 0]
 ........................................................................ [ 29%]
 ........................................................................ [ 58%]

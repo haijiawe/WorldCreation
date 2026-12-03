@@ -59,7 +59,7 @@
 
 ## 5. 门禁读数
 
-命令均在 `E:\GitHub\我的项目\WorldCreation-main` 下执行；日志在 `jobs/r20-start-population/gates/`。
+命令均在 `<repo>` 下执行；日志在 `jobs/r20-start-population/gates/`。
 
 | # | 命令 | 退出码 | 读数 |
 |---|---|---|---|

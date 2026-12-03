@@ -75,7 +75,7 @@
 
 分项（studio，逐文件）：`map/MapSection.test.tsx` 与 `MapSection` 相关 +4、`pages/world/worldIa.test.tsx` +2、`pages/WorldPage.test.tsx` +3、`projection/client.test.ts` +2；`App.test.tsx` 与 `shell.a11y.test.tsx` 改写既有用例（不增总数）。
 
-截图（CDP 驱动 headless Edge；`D:\WorldCreation\.tmp\preview\`）：
+截图（CDP 驱动 headless Edge；`<repo>\.tmp\preview\`）：
 
 - `v14-event-place-light.png`（900×900）、`v14-event-place-dark.png`（900×900）：事件流三行分别显示「地点 渡口」「地点 与地点无关」「地点 河谷上游」。
 - `v14-nav-light.png`、`v14-nav-dark.png`（1440×900）：主导航四个页签（世界 / 媒体 / 审批队列 / 应用信息），星图不在其中。

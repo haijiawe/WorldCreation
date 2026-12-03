@@ -1,6 +1,6 @@
 # R7a-2 生境斑块：设计分析（只读）
 
-> 只读分析，不落实现。工作目录 `E:/GitHub/我的项目/WorldCreation-main`，`SchemaVersion` 当前 **24**。
+> 只读分析，不落实现。工作目录 `<repo>`，`SchemaVersion` 当前 **24**。
 > 所有行号取自本次分析时的仓库状态（`world-sim` 正在被 R5b 改动 `farming_system.rs` / `hydrology_system.rs`，此处只读引用，未写一字节）。
 > 本文的每条结论后跟证据；查不到一手来源的写「未核实」，不硬填。
 

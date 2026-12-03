@@ -1,4 +1,4 @@
-$ C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\python.exe -m worldcreation_training plan-export --dataset D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\dataset --base-model qwen2.5-7b-instruct --out D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\plan-b --json
+$ %USERPROFILE%\AppData\Local\Python\pythoncore-3.14-64\python.exe -m worldcreation_training plan-export --dataset <repo>\jobs\JOB-0038-training-orchestration\_gates\_work\dataset --base-model qwen2.5-7b-instruct --out <repo>\jobs\JOB-0038-training-orchestration\_gates\_work\plan-b --json
 [exit code: 0]
 {
   "schema_version": 1,

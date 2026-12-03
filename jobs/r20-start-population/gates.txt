@@ -1,6 +1,6 @@
 R20 start-population gates
 date: 2026-11-29
-repo: E:\GitHub\我的项目\WorldCreation-main
+repo: <repo>
 status: passed (R20 scope) with 1 host-environment deviation in debug population gate
 
 # | command | exit | reading | log

@@ -1,4 +1,4 @@
-   Compiling world-golden v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\world-golden)
+   Compiling world-golden v0.1.0 (<repo>\tests\world-golden)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.86s
      Running tests\golden.rs (target\debug\deps\golden-9fff76014dc47151.exe)
 

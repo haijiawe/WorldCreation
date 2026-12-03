@@ -10,7 +10,7 @@
 - 状态：`in_progress`（交付时由 verification 判定为 `partial`）
 - owner：`u-training-lora`
 - 开始日期：2026-11-17
-- 工作树起点：`D:\WorldCreation` HEAD `c7ab15c`，干净
+- 工作树起点：`<repo>` HEAD `c7ab15c`，干净
 - 上游 job / 外部决策：`JOB-0012`（`services/training` 的 0/1/2/3 退出码表、
   `dataset.py` 的 `sft.jsonl`/`manifest.json` 冻结形状、`train_config.json` 的
   `config_hash`）、`JOB-0034`（`redact.py` 的 7 条脱敏规则，本 job 的
@@ -102,7 +102,7 @@ jobs/JOB-0038-training-orchestration/**                  新增
 ### Forbidden paths（本 job 不写、不以之为依据）
 
 `crates/**`、`apps/**`、`packages/**`、`tools/**`、仓库根 `tests/**`、
-`docs/**`、仓库根 `README.md`、`justfile`、`assets/**`、`D:\NPC`（旧工程，
+`docs/**`、仓库根 `README.md`、`justfile`、`assets/**`、`<legacy-repo>`（旧工程，
 一个字节都没写）。
 
 ### 新增子命令与封闭集合

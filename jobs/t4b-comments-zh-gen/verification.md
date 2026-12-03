@@ -48,7 +48,7 @@
 
 ## 5. 确定性和恢复
 
-- 回滚点：`E:/GitHub/我的项目/WorldCreation-main/.tmp/t4b-comments-zh-gen-20261127-063501`（备份两个 crate）
+- 回滚点：`<repo>/.tmp/t4b-comments-zh-gen-20261127-063501`（备份两个 crate）
 - 补丁工具：`.tmp/t4b-tools/apply.ps1` 只接受精确行号且新旧均为注释行，非注释目标直接报错退出
 - Golden/hash：未涉及
 - 回放：未涉及

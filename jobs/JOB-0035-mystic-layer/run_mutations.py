@@ -29,10 +29,10 @@ from pathlib import Path
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-REPO = Path(r"D:\WorldCreation")
+REPO = Path(r"<repo>")
 JOB_DIR = REPO / "jobs" / "JOB-0035-mystic-layer"
 OUT_DIR = JOB_DIR / "_mutations"
-TARGET_DIR = r"D:\WorldCreation\.tmp\target-mystic"
+TARGET_DIR = r"<repo>\.tmp\target-mystic"
 FATE = "crates/fate-engine/src/mystic"
 
 

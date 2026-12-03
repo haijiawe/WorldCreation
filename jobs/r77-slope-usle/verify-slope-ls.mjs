@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const root = "E:/GitHub/我的项目/WorldCreation-main";
+const root = "<repo>";
 const infoPath = process.argv[2] ?? path.join(root, "jobs/r77-slope-usle/info-seed1.json");
 const referencePath = path.join(root, "jobs/r76-terrain/reference.json");
 const info = JSON.parse(fs.readFileSync(infoPath, "utf8"));

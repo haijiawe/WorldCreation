@@ -47,7 +47,7 @@ note: io-free scan world-hydro: 6 .rs file(s) under [crates/world-hydro/**], 0 i
 ### 2.4 `cargo fmt --all --check` —— 退出码 1（**失败点在别的 job 的文件上**）
 
 ```text
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\tools\dev\repo-map\src\main.rs:883:
+Diff in \\?\<repo>\tools\dev\repo-map\src\main.rs:883:
      let arguments: Vec<String> = std::env::args().skip(1).collect();
      ExitCode::from(run(&arguments))
  }

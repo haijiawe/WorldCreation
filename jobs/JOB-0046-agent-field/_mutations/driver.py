@@ -11,7 +11,7 @@ import pathlib
 import subprocess
 import sys
 
-ROOT = pathlib.Path(r"D:\WorldCreation")
+ROOT = pathlib.Path(r"<repo>")
 TARGET = ROOT / ".tmp" / "target-main"
 EVIDENCE = ROOT / ".tmp" / "agentfield-mutations"
 LOG = EVIDENCE / "summary.txt"

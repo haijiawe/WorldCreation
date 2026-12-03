@@ -15,7 +15,7 @@
     "tundra site 2": 35
   },
   "archetype": "realistic_earth",
-  "archive_path": "C:\\Users\\MSUser\\AppData\\Local\\Temp\\worldctl-census-11420-1795820596385476600-0-1-1000\\narrative-archive.bin",
+  "archive_path": "%USERPROFILE%\\AppData\\Local\\Temp\\worldctl-census-11420-1795820596385476600-0-1-1000\\narrative-archive.bin",
   "beings": 1000,
   "births": 1031,
   "deaths": 248,

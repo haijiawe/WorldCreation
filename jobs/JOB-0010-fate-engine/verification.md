@@ -33,7 +33,7 @@
 
 ## 3. 实测证据
 
-环境：Windows 11，`rustc 1.96`，`CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-main`，从仓库根执行。
+环境：Windows 11，`rustc 1.96`，`CARGO_TARGET_DIR=<repo>\.tmp\target-main`，从仓库根执行。
 
 | 命令 | 退出码 | 关键输出 |
 |---|---|---|
@@ -179,7 +179,7 @@ CAP-074 的两段链路已确定性移植：`fate-engine::yijing` 负责掷卦�
 - **变卦未移植**：旧 `worldHexagram.ts:78-101` 的 `primalHexEvolution` / `eraHexagramAt` 与 `situationVerdict`
   确实导出了「之卦」并驱动后续演化（CAP-011 的一部分），本切片只记录 `changing`，没有任何「变卦影响后续」的验证。
 - **梅花易数未移植**：旧 `castHexagram` 有 `meihua` 分支，契约只冻结 `Yarrow`/`Coins`。
-- **旧 TS 测试无法原生运行**（`D:\NPC` 无 typescript/vitest），金样依赖「按原文逐行复刻的 Node oracle」，
+- **旧 TS 测试无法原生运行**（`<legacy-repo>` 无 typescript/vitest），金样依赖「按原文逐行复刻的 Node oracle」，
   oracle 是转写而非编译产物——这是本切片最大的证据弱点；已把表数据从 `yijingData.ts` 原文正则解析以压低风险。
 - **234 条 world-golden 不含易经路径**（`generate` 不经过 `from_hexagram`），所以「0 字节变化」只证明没有回归，
   不证明易经配方跑完整 `generate` 的正确性；这条只由 §10.5 的 `no_float_survives_into_the_generated_world` 局部覆盖。
@@ -242,7 +242,7 @@ crate 内不读 tick、不读系统时间；数字起卦的两个数要么由调
 
 ### 11.3 实测证据
 
-本轮全部命令用私有 target（`CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-yijing`），收尾已删。
+本轮全部命令用私有 target（`CARGO_TARGET_DIR=<repo>\.tmp\target-yijing`），收尾已删。
 
 | 命令 | 结果 |
 |------|------|
@@ -251,7 +251,7 @@ crate 内不读 tick、不读系统时间；数字起卦的两个数要么由调
 | `cargo clippy -p fate-engine -p world-gen --all-targets --all-features -- -D warnings` | exit 0，无告警（`Finished`，0 error / 0 warning） |
 | `cargo fmt --all` + `cargo fmt --all -- --check` | exit 0 |
 | `cargo run -q -p boundary-check -- --rules docs/dependency-rules.json` | `boundary-check: OK modules=25 modules_present=25 packages=22 dependency_edges=45 npm_edges=0 files_scanned=359 violations=0`；`io-free scan fate-engine: 22 .rs file(s), 0 io hit(s)`；`io-free scan world-gen: 36 .rs file(s), 0 io hit(s)`；`deterministic-code scan matched 0 red-line token(s)`；exit 0 |
-| `cargo run -q -p world-golden -- --check` | `ok: D:\WorldCreation\tests\world-golden\golden/world-golden.txt matches the generator (234 vectors, 33 archetype/seed worlds)`——**未变**（原因见 §11.8） |
+| `cargo run -q -p world-golden -- --check` | `ok: <repo>\tests\world-golden\golden/world-golden.txt matches the generator (234 vectors, 33 archetype/seed worlds)`——**未变**（原因见 §11.8） |
 
 `fate-engine` 的 `Cargo.toml` 未动，`cargo tree -p fate-engine --depth 1` 仍只有
 `serde` / `thiserror` / `world-domain`，无 `world-gen` 边（boundary-check 的 45 条依赖边 0 violation 是同一事实的机器证据）。
@@ -479,7 +479,7 @@ seed 必须真的参与定卦，实测只有 1 种结果
 - **之卦 → 配方没有旧 oracle**：旧 `trigramWorldTable.ts` 不含之卦，§11.7 偏差 4 的规则是我按变占法
   推的。已用四条不变量约束它（全静逐位不变、0/6 动端点精确、1-5 动居中、可达集不变），
   但**没有**「旧工程某条真实数据流跑出来的配方」可以逐位对照。这是本切片最大的证据弱点。
-- **没有旧 TS 原生对照运行**：`D:\NPC` 无 typescript/vitest 可执行环境（同 §10.7），
+- **没有旧 TS 原生对照运行**：`<legacy-repo>` 无 typescript/vitest 可执行环境（同 §10.7），
   变卦/梅花的样例是**按旧源码逐行手算 + Python 复刻**得到的，不是编译产物对拍。
   梅花的时间起卦尤其如此——旧 `castHexagramByTime` 在旧工程里没有单测。
 - **梅花时间起卦用的是调用方给的 `CastMoment`（模拟 tick），不是真实时钟**：`fate-engine` 禁止读时钟

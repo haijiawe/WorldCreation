@@ -7,7 +7,7 @@
 _________________ test_renaming_the_dataset_changes_the_hash __________________
 
 exported_dataset = <function exported_dataset.<locals>._make at 0x00000219FCDB7D70>
-tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-82/test_renaming_the_dataset_chan0')
+tmp_path = WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-82/test_renaming_the_dataset_chan0')
 
     def test_renaming_the_dataset_changes_the_hash(exported_dataset, tmp_path):
         dataset, _ = exported_dataset(name="first")
@@ -21,9 +21,9 @@ tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Admi
         ).plan_hash
 E       AssertionError: assert '0000000000000000000000000000000000000000000000000000000000000000' != '0000000000000000000000000000000000000000000000000000000000000000'
 E        +  where '0000000000000000000000000000000000000000000000000000000000000000' = PlanArtifact(document={'schema_version': 1, 'plan_hash': '000000000000000000000000000000000000000000000000000000000000...n_steps=8, learning_rate=0.0002, warmup_ratio=0.03, max_seq_len=2048, seed=42, bf16=True, gradient_checkpointing=True)).plan_hash
-E        +    where PlanArtifact(document={'schema_version': 1, 'plan_hash': '000000000000000000000000000000000000000000000000000000000000...n_steps=8, learning_rate=0.0002, warmup_ratio=0.03, max_seq_len=2048, seed=42, bf16=True, gradient_checkpointing=True)) = build_plan(WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-82/test_renaming_the_dataset_chan0/first'), base_model='m-7b')
+E        +    where PlanArtifact(document={'schema_version': 1, 'plan_hash': '000000000000000000000000000000000000000000000000000000000000...n_steps=8, learning_rate=0.0002, warmup_ratio=0.03, max_seq_len=2048, seed=42, bf16=True, gradient_checkpointing=True)) = build_plan(WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-82/test_renaming_the_dataset_chan0/first'), base_model='m-7b')
 E        +  and   '0000000000000000000000000000000000000000000000000000000000000000' = PlanArtifact(document={'schema_version': 1, 'plan_hash': '000000000000000000000000000000000000000000000000000000000000...n_steps=8, learning_rate=0.0002, warmup_ratio=0.03, max_seq_len=2048, seed=42, bf16=True, gradient_checkpointing=True)).plan_hash
-E        +    where PlanArtifact(document={'schema_version': 1, 'plan_hash': '000000000000000000000000000000000000000000000000000000000000...n_steps=8, learning_rate=0.0002, warmup_ratio=0.03, max_seq_len=2048, seed=42, bf16=True, gradient_checkpointing=True)) = build_plan(WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-82/test_renaming_the_dataset_chan0/renamed'), base_model='m-7b')
+E        +    where PlanArtifact(document={'schema_version': 1, 'plan_hash': '000000000000000000000000000000000000000000000000000000000000...n_steps=8, learning_rate=0.0002, warmup_ratio=0.03, max_seq_len=2048, seed=42, bf16=True, gradient_checkpointing=True)) = build_plan(WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-82/test_renaming_the_dataset_chan0/renamed'), base_model='m-7b')
 
 tests\test_artifact.py:146: AssertionError
 ______ test_the_same_document_hashes_differently_when_one_field_changes _______
@@ -59,7 +59,7 @@ tests\test_artifact.py:313: Failed
 ___________________ test_plan_verify_reports_a_stale_draft ____________________
 
 exported_dataset = <function exported_dataset.<locals>._make at 0x00000219FCF44250>
-tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-82/test_plan_verify_reports_a_sta0')
+tmp_path = WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-82/test_plan_verify_reports_a_sta0')
 capsys = <_pytest.capture.CaptureFixture object at 0x00000219FCDA2F90>
 
     def test_plan_verify_reports_a_stale_draft(exported_dataset, tmp_path, capsys):
@@ -74,8 +74,8 @@ capsys = <_pytest.capture.CaptureFixture object at 0x00000219FCDA2F90>
     
 >       assert run_cli("plan-verify", "--plan", str(out)) == 1
 E       AssertionError: assert 0 == 1
-E        +  where 0 = run_cli('plan-verify', '--plan', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-82\\test_plan_verify_reports_a_sta0\\artefact')
-E        +    where 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-82\\test_plan_verify_reports_a_sta0\\artefact' = str(WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-82/test_plan_verify_reports_a_sta0/artefact'))
+E        +  where 0 = run_cli('plan-verify', '--plan', '%USERPROFILE%\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-82\\test_plan_verify_reports_a_sta0\\artefact')
+E        +    where '%USERPROFILE%\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-82\\test_plan_verify_reports_a_sta0\\artefact' = str(WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-82/test_plan_verify_reports_a_sta0/artefact'))
 
 tests\test_artifact.py:484: AssertionError
 ---------------------------- Captured stdout call -----------------------------

@@ -649,8 +649,8 @@ mod tests {
     /// 路径，都必须原样保留、不被改动。
     #[test]
     fn ordinary_paths_and_url_paths_are_not_user_homes() {
-        let (text, report) = redact(r"D:\WorldCreation\target\debug\studio.exe");
-        assert_eq!(text, r"D:\WorldCreation\target\debug\studio.exe");
+        let (text, report) = redact(r"D:\workspace\target\debug\studio.exe");
+        assert_eq!(text, r"D:\workspace\target\debug\studio.exe");
         assert_eq!(report.applied, 0);
 
         let (text, report) = redact("see https://example.com/Users/alice/profile");

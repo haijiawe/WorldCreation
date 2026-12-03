@@ -1,4 +1,4 @@
-﻿# perf-baseline 批次 W2 A/B 实测摘要
+# perf-baseline 批次 W2 A/B 实测摘要
 
 原始 JSONL 不入库（按用户决定留在 `.tmp/w2-*.jsonl`），这里是可复核的摘要。
 
@@ -10,7 +10,7 @@
 | 内存 | 31.8 GiB |
 | 系统 | Microsoft Windows 11 专业版 10.0.26300 |
 | rustc / cargo | 1.96.0（ac68faa20，30a34c682） |
-| 仓库副本 | `E:\GitHub\我的项目\WorldCreation-main`（无 `.git`） |
+| 仓库副本 | `<repo>`（无 `.git`） |
 
 ## 输入规模与测量协议
 

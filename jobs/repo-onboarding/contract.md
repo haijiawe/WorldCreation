@@ -63,7 +63,7 @@ git count-objects -vH
 
 - `.git` 存在，`main` 分支上有首次提交。
 - 仓库跟踪文件数落在 1,500–2,500，仓库体积 < 200 MB，无 > 10 MB 单文件。
-- `HANDOVER.md` ≤ 120 行，无 `D:\WorldCreation` 引用，无具体提交哈希。
+- `HANDOVER.md` ≤ 120 行，无 `<repo>` 引用，无具体提交哈希。
 - `README.md` 顶部有「新人从这里开始」，其余内容逐字节未变。
 - `verification.md` 分离已实测 / 推断 / 未验证 / 偏差 / 剩余风险。
 

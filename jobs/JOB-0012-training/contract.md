@@ -79,7 +79,7 @@ python -m worldcreation_training eval --dataset <dir> --adapter <dir>
 ## 5. 验收命令
 
 ```powershell
-Set-Location D:\WorldCreation\services\training
+Set-Location <repo>\services\training
 python -m pytest -q          # 0 失败；测试数 >= 20
 python -m worldcreation_training --help    # 0
 ```

@@ -1,4 +1,4 @@
-   Compiling boundary-check v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\boundary-check)
+   Compiling boundary-check v0.1.0 (<repo>\tools\dev\boundary-check)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.69s
      Running tests\cli.rs (target\debug\deps\cli-c3f3e175c89f946a.exe)
 

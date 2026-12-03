@@ -111,7 +111,7 @@ pub struct Polity {
 ## 5. 验收命令
 
 ```powershell
-$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-e1'
+$env:CARGO_TARGET_DIR='<repo>\.tmp\target-e1'
 cargo test -p world-sim --all-targets
 cargo clippy -p world-sim --all-targets --all-features -- -D warnings
 cargo fmt -p world-sim -- --check

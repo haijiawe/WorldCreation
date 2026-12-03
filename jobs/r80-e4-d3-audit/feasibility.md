@@ -207,7 +207,7 @@ E4 整格混合了“地质/地貌”和“土壤侵蚀/地力”两类东西。
 ## 10. 复现
 
 ```powershell
-$node = 'C:\Users\MSUser\AppData\Local\Doubao\User Data\sandbox_runtime\bases\fa694f517e5995233c80a9a8db5212c2\node\node.exe'
+$node = '%USERPROFILE%\AppData\Local\Doubao\User Data\sandbox_runtime\bases\fa694f517e5995233c80a9a8db5212c2\node\node.exe'
 & $node jobs\r80-e4-d3-audit\compare-p-factor.mjs
 node jobs\grid-audit-v2\verify-grid-audit.mjs
 ```

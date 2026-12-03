@@ -1,7 +1,7 @@
-   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
-   Compiling app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
-   Compiling worldctl v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl)
-   Compiling population-baseline v0.0.0 (E:\GitHub\我的项目\WorldCreation-main\tests\population)
+   Compiling world-sim v0.1.0 (<repo>\crates\world-sim)
+   Compiling app-api v0.1.0 (<repo>\crates\app-api)
+   Compiling worldctl v0.1.0 (<repo>\tools\dev\worldctl)
+   Compiling population-baseline v0.0.0 (<repo>\tests\population)
     Finished `test` profile [optimized + debuginfo] target(s) in 46.78s
      Running unittests src\lib.rs (tests\population\target\debug\deps\population_baseline-9073cb3305d772bf.exe)
 

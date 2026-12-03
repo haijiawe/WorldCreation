@@ -1,2 +1,2 @@
-    Checking worldctl v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl)
+    Checking worldctl v0.1.0 (<repo>\tools\dev\worldctl)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.41s

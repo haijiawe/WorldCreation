@@ -1,4 +1,4 @@
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\materialise.rs:1629:
+Diff in \\?\<repo>\crates\app-api\src\materialise.rs:1629:
          );
          for city in state.physical.cities.values() {
              assert_eq!(
@@ -8,7 +8,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\materia
 [0m                 "城市只挂一个存在的 region"
              );
              assert_eq!(city.locations.len(), LOCATIONS_PER_REGION);
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\state_view\geography.rs:205:
+Diff in \\?\<repo>\crates\app-api\src\state_view\geography.rs:205:
      for city in state.physical.cities.values() {
          let mut alive_beings = 0u32;
          for location in &city.locations {
@@ -19,7 +19,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\state_v
 [0m         }
          cities.push(CityRow {
              id: city.id.to_base32(),
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\state_view\geography.rs:216:
+Diff in \\?\<repo>\crates\app-api\src\state_view\geography.rs:216:
              founded_tick: city.founded_tick.get().to_string(),
              location_count: u32::try_from(city.locations.len()).unwrap_or(u32::MAX),
              alive_beings,
@@ -31,7 +31,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\state_v
 [0m             reference_country_code: city
                  .reference
                  .as_ref()
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\tests\state_view.rs:372:
+Diff in \\?\<repo>\crates\app-api\tests\state_view.rs:372:
              region: north,
              name: "Northern Reach城".to_string(),
              founded_tick: Tick::new(0),
@@ -47,7 +47,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\tests\state
 [0m             reference: reference_city_for_climate(3),
          },
      );
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\geo.rs:23:
+Diff in \\?\<repo>\crates\world-sim\src\geo.rs:23:
  }
  
  /// 现实参照数据的一句话出处；不随世界快照序列化。
@@ -57,7 +57,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\geo.r
 [0m 
  /// 按气候码取一个现实参照城市；未知码返回 `None`。
  ///
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\tools\dev\contracts-gen\src\main.rs:64:
+Diff in \\?\<repo>\tools\dev\contracts-gen\src\main.rs:64:
  use app_api::state_view::civilization::{CivilizationView, NextTechRow, TechRow};
  use app_api::state_view::ecology::{EcologyView, SpeciesRow, TrophicRow};
  use app_api::state_view::economy::{EconomyView, GoodDefRow, GoodRow, MarketRow, PurseRow};

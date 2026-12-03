@@ -87,7 +87,7 @@
 
 旧 → 新映射（示例）：
 
-| 旧字段（D:\NPC） | 新字段 | 整数化 |
+| 旧字段（<legacy-repo>） | 新字段 | 整数化 |
 | --- | --- | --- |
 | `hasMagicEssence` | `magic_essence_exists` | bool 不变 |
 | `manaConductivity: 0.7` | `mana_conductivity_bp` | 7000 |
@@ -110,7 +110,7 @@
 
 ## 8. 来源：旧工程事实 vs 本包推断
 
-以下“事实”逐条来自 `D:\NPC`（只读参考）：
+以下“事实”逐条来自 `<legacy-repo>`（只读参考）：
 
 - 11 个 archetype 的取值与中文名、`ARCHETYPE_PRESETS` 的 `sapientSpeciesCount`/`narrativeZoom`/`fateAnchorsCount`/`allowSapient`；
 - `DEFAULT_META_PHYSICS` / `FANTASY_META_PHYSICS` 数值与各 archetype 覆写、`meta_physics_ranges` 对应的 rng 抖动区间（`manaConductivity 0.6+rng*0.35` 等）；

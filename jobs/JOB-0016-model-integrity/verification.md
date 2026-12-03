@@ -45,19 +45,19 @@
 ## 4. 真实模型文件测量（我亲自跑）
 
 ```
-$env:WC_MODEL_FILE='D:\NPC\apps\desktop\models\draft\_disabled_incompatible_Qwen3.5-0.8B-Q4_K_M.gguf'
+$env:WC_MODEL_FILE='<legacy-repo>\apps\desktop\models\draft\_disabled_incompatible_Qwen3.5-0.8B-Q4_K_M.gguf'
 cargo test -p model-client --test model_integrity -- --ignored --nocapture
 ```
 
 ```
-MODEL-FILE path=D:\NPC\apps\desktop\models\draft\_disabled_incompatible_Qwen3.5-0.8B-Q4_K_M.gguf size_bytes=532517120 elapsed_ms=10797 sha256=bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517
+MODEL-FILE path=<legacy-repo>\apps\desktop\models\draft\_disabled_incompatible_Qwen3.5-0.8B-Q4_K_M.gguf size_bytes=532517120 elapsed_ms=10797 sha256=bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517
 MODEL-FILE verify_ms=15795
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 16 filtered out; finished in 26.59s
 ```
 
 - 532,517,120 字节（508 MiB）在 **10,797 ms** 内流式哈希完（≈49 MB/s），并断言 `digest.size_bytes == metadata.len()`——这条断言正是「流在第一个缓冲区就停」的哨兵。
 - 同一文件再按「size + sha256」校验一次耗时 **15,795 ms**（比单纯哈希多出约 5 s，是本机杀毒/缓存抖动，不是二次读盘的必然开销；未单独取证原因）。
-- 该文件来自旧工程 `D:\NPC`，**不在本仓库、不在 CI**；CI 上此测试始终 `ignored`。
+- 该文件来自旧工程 `<legacy-repo>`，**不在本仓库、不在 CI**；CI 上此测试始终 `ignored`。
 
 ## 5. flaky 测试：根因与修复（本 job 的另一半）
 
@@ -75,7 +75,7 @@ RESULT failures=0 / 20 in 37s
 
 ## 6. 变异测试（我亲自跑，三条）
 
-变异就地施加在 `crates/model-client/src/integrity.rs`（该 crate 是 workspace 成员，复制出去会脱离 workspace）。安全性靠：内存留原始字节 → 每条变异后立刻还原 → 全程比对 SHA-256。脚本 `D:\WorldCreation\.tmp\mut-0016.py`，原始 `sha256=666329a449432daff2bc8b2b6759ac12a897640f1eed0371a30b24701a8fc2a6`（24064 B），结束时 `restored sha256=6663…fc2a6 identical=True`。
+变异就地施加在 `crates/model-client/src/integrity.rs`（该 crate 是 workspace 成员，复制出去会脱离 workspace）。安全性靠：内存留原始字节 → 每条变异后立刻还原 → 全程比对 SHA-256。脚本 `<repo>\.tmp\mut-0016.py`，原始 `sha256=666329a449432daff2bc8b2b6759ac12a897640f1eed0371a30b24701a8fc2a6`（24064 B），结束时 `restored sha256=6663…fc2a6 identical=True`。
 
 | # | 变异 | 结果 | 原始失败文本 |
 | --- | --- | --- | --- |

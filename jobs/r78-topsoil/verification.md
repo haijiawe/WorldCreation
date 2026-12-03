@@ -150,7 +150,7 @@ RESULT PASS checks=19 pass=19 fail=0
 | `cargo check --manifest-path tests/population/Cargo.toml --example measure_arms` | exit 0（六臂读数复现工具） | [`check-measure-arms.txt`](check-measure-arms.txt)、[`check-measure-arms-exit.txt`](check-measure-arms-exit.txt) |
 | `just world-golden` | 234 向量 / 33 archetype/seed 世界，exit 0 | [`world-golden.txt`](world-golden.txt)、[`world-golden-exit.txt`](world-golden-exit.txt) |
 | `just kernel-vectors` | 4,086 bytes / 50 向量，exit 0 | [`kernel-vectors.txt`](kernel-vectors.txt)、[`kernel-vectors-exit.txt`](kernel-vectors-exit.txt) |
-| `just check-generated` | exit 0（首次因 `git` 不在 PATH 报错，补 `D:\Dev\Git\cmd` 后通过） | [`check-generated.txt`](check-generated.txt)、[`check-generated-exit.txt`](check-generated-exit.txt) |
+| `just check-generated` | exit 0（首次因 `git` 不在 PATH 报错，补 `C:\Program Files\Git\cmd` 后通过） | [`check-generated.txt`](check-generated.txt)、[`check-generated-exit.txt`](check-generated-exit.txt) |
 | `just repo-map` + `just check-repo-map` | 162 行、与生成器字节一致，exit 0；§3 由 52 改 53、`CommitFacts` 由 5 改 6 | [`repo-map.txt`](repo-map.txt)、[`check-repo-map.txt`](check-repo-map.txt) |
 | `just check-boundaries` | exit 0 | [`check-boundaries.txt`](check-boundaries.txt)、[`check-boundaries-exit.txt`](check-boundaries-exit.txt) |
 | `just check-assets` | exit 0（15 个 JSON、117,280 字节校验，0 violations） | [`check-assets.txt`](check-assets.txt)、[`check-assets-exit.txt`](check-assets-exit.txt) |

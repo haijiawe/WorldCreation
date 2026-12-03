@@ -50,7 +50,7 @@ justfile
 packages/**
 apps/studio/src/**
 .github/**                        （CI 定义只读，不改 workflow 来“适配”本地结果）
-D:\NPC                             （旧项目，禁止触碰）
+<legacy-repo>                             （旧项目，禁止触碰）
 ```
 
 ### 共享契约变更
@@ -103,7 +103,7 @@ D:\NPC                             （旧项目，禁止触碰）
 每项真实退出码见 `verification.md` §3（本批实测，非“全绿”表述）：
 
 ```text
-$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-k7'
+$env:CARGO_TARGET_DIR='<repo>\.tmp\target-k7'
 pnpm --dir apps/studio exec tauri build --no-bundle
 pnpm --dir apps/studio exec tauri build --bundles nsis
 pwsh -NoProfile -File tests/packaging/verify-installer.ps1 -InstallCheck -SmokeInstalled

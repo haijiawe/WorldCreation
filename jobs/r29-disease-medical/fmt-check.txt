@@ -1,4 +1,4 @@
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\state_view\health.rs:169:
+Diff in \\?\<repo>\crates\app-api\src\state_view\health.rs:169:
  
  #[cfg(test)]
  mod tests {
@@ -7,7 +7,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\state_v
 [0m     use world_sim::state::{Being, Location, Physical, Region, WorldState};
  
      use super::*;
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\state_view\health.rs:259:
+Diff in \\?\<repo>\crates\app-api\src\state_view\health.rs:259:
      #[test]
      fn death_counts_read_the_one_byte_cause_events() {
          let mut state = state();
@@ -51,7 +51,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\state_v
 [0m             state.narrative.next_sequence =
                  world_domain::EventSequence::new(u32::try_from(index + 1).expect("seq"));
          }
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\health.rs:195:
+Diff in \\?\<repo>\crates\world-sim\src\health.rs:195:
      #[test]
      fn treatment_slots_follow_the_existing_medical_level() {
          assert_eq!(treatment_slots(Grams::new(0)), 1);
@@ -63,7 +63,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\healt
 [0m     }
  }
  
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\aging_system.rs:334:
+Diff in \\?\<repo>\crates\world-sim\src\systems\aging_system.rs:334:
      out: &mut ChangeSet,
  ) -> Result<(), SystemError> {
      let days_per_year = cx.state.rules.days_per_year.max(1);
@@ -76,7 +76,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\syste
 [0m     for being in cx.state.society.beings.values() {
          if !being.alive || deaths.contains(&being.id) {
              continue;
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\aging_system.rs:389:
+Diff in \\?\<repo>\crates\world-sim\src\systems\aging_system.rs:389:
  /// 年龄天数：出生台账优先，其次既有 `Life` 的 `age_days`。
  fn person_age_days(state: &WorldState, being: EntityId, current_day: u32) -> Option<u32> {
      if let Some(record) = state.society.births.get(&being) {
@@ -87,7 +87,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\syste
 [0m         return Some(u32::try_from(age).unwrap_or(u32::MAX));
      }
      state.society.lives.get(&being).map(|life| life.age_days)
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\aging_system.rs:422:
+Diff in \\?\<repo>\crates\world-sim\src\systems\aging_system.rs:422:
          maternal_deaths(
              cx,
              current_day,
@@ -97,7 +97,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\syste
 [0m             &mut deaths,
              out,
          )?;
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\aging_system.rs:429:
+Diff in \\?\<repo>\crates\world-sim\src\systems\aging_system.rs:429:
          infant_deaths(
              cx,
              current_day,
@@ -107,7 +107,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\syste
 [0m             &mut deaths,
              out,
          )?;
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\seir_system.rs:318:
+Diff in \\?\<repo>\crates\world-sim\src\systems\seir_system.rs:318:
          let Some(members) = alive_by_location.get(&record.location) else {
              continue;
          };
@@ -122,7 +122,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\syste
 [0m             continue;
          };
          let mut stream = cx.rng.stream(case.being, Purpose::Event);
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\seir_system.rs:409:
+Diff in \\?\<repo>\crates\world-sim\src\systems\seir_system.rs:409:
                      continue;
                  }
                  let fatal = draw(&mut stream)?;
@@ -136,7 +136,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\syste
 [0m                 let cfr = health::case_fatality_bp_with_treatment(
                      base_cfr,
                      treated.contains(&case.being),
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\seir_system.rs:492:
+Diff in \\?\<repo>\crates\world-sim\src\systems\seir_system.rs:492:
  fn age_years_of(state: &WorldState, being: EntityId, day: u32) -> Option<u32> {
      let days_per_year = state.rules.days_per_year.max(1);
      if let Some(record) = state.society.births.get(&being) {
@@ -147,7 +147,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\syste
 [0m         let years = age_days / i64::from(days_per_year);
          return Some(u32::try_from(years).unwrap_or(u32::MAX));
      }
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\seir_system.rs:970:
+Diff in \\?\<repo>\crates\world-sim\src\systems\seir_system.rs:970:
          assert_eq!(value.get(), 0);
      }
  
@@ -161,7 +161,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\syste
 [0m         let being = id(EntityKind::Being, counter);
          let transition = Transition {
              from: being,
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\systems\seir_system.rs:984:
+Diff in \\?\<repo>\crates\world-sim\src\systems\seir_system.rs:984:
              day,
          };
          let sequence = state.narrative.next_sequence;

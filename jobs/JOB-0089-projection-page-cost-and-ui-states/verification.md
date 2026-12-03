@@ -33,7 +33,7 @@
 
 ### 3.1 环境
 
-- 仓库 `D:\WorldCreation`，Windows，`.tmp/target-main` 作为 `CARGO_TARGET_DIR`
+- 仓库 `<repo>`，Windows，`.tmp/target-main` 作为 `CARGO_TARGET_DIR`
 - 起始 HEAD `45fb68c`（JOB-0088 绑定提交）
 - git 2.56.1（`E:\Tools\PortableGit`）
 

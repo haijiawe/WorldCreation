@@ -882,7 +882,7 @@
   },
   "comparison": {
     "generated_at": "2026-12-01T08:21:38.823Z",
-    "source_matrix": "E:\\GitHub\\我的项目\\WorldCreation-main\\jobs\\r74-fine-age-bands\\fine-matrix.json",
+    "source_matrix": "<repo>\\jobs\\r74-fine-age-bands\\fine-matrix.json",
     "reference": {
       "source": "UN WPP 2024 Switzerland 2024, female/male equal-weight mean",
       "age_specific_source": "crates/world-sim/tests/data/demography_switzerland_2024.json",

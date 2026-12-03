@@ -411,7 +411,7 @@ fn the_wire_codes_are_stable() {
 /// 针对真实模型文件的一次实测，按需运行：
 ///
 /// ```text
-/// $env:WC_MODEL_FILE = 'D:\NPC\apps\desktop\models\...\model.gguf'
+/// $env:WC_MODEL_FILE = '<legacy-repo>\apps\desktop\models\...\model.gguf'
 /// cargo test -p model-client --test model_integrity -- --ignored --nocapture
 /// ```
 ///

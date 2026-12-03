@@ -54,7 +54,7 @@ tools/**、tests/**（`crates/model-client/tests/**` 属本 job）、docs/**、j
 1. **crate 顶栏约束不许放宽**：`crates/model-client/src/lib.rs` 的 `#![forbid(unsafe_code)]` 与 `#![deny(missing_docs)]` 保持原样。实现里没有 `unsafe`；所有 `pub` 项都有 doc 注释（含每个 `pub` 字段、每个 wire 码常量）。
 2. **既有测试不许变红**：`cargo test -p model-client --all-targets` 基线实测 **111 passed / 4 ignored**（委派单写的是 3 ignored，实测每目标 `test result` 相加为 4：`anthropic_real` 1、`model_integrity` 1、`real_model` 1、`sidecar_spawn` 1；以实测为准，两行都记在 `verification.md` 第 3 节）；交付后 **144 passed / 5 ignored**（新增 33 个通过：`fetch.rs` 内联单测 9 个 + `tests/model_fetch.rs` 24 个；新增 1 个 ignored：`tests/model_fetch_real.rs` 的真实大文件 e2e）。没有删除、没有 `#[ignore]` 掉任何既有测试。
 3. **测试不访问公网**：集成测试全部打本地回环假服务器（自建 `TcpListener`，`bind("127.0.0.1:0")` 由内核分配端口，**没有硬编码端口**；`unused_loopback_port()` 只用于「故意连不上的地址」）。真实模型 e2e 也是本地回环 http 服务器，标 `#[ignore]`。
-4. **私有 target 目录**：全部编译/测试用 `$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-fetch'`，未使用 `.tmp\target-main`。收尾已删除该目录，释放量见 `verification.md` 第 3 节。
+4. **私有 target 目录**：全部编译/测试用 `$env:CARGO_TARGET_DIR='<repo>\.tmp\target-fetch'`，未使用 `.tmp\target-main`。收尾已删除该目录，释放量见 `verification.md` 第 3 节。
 5. **顺序**：每次落盘都能 `cargo check -p model-client` 通过；测试全绿后才做变异；变异还原后才写文档。
 6. **不把墙钟塞进被测分支**：`stall_timeout` 走 reqwest 的 io deadline，测试用 300 ms 停顿阈值 + 4 s 宽松上界断言，不做「恰好 N 毫秒」的断言；进度测试只断言单调不减与末值，不断言采样次数（真实 e2e 里采样次数只打印、不断言）。
 

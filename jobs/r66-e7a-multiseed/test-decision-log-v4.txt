@@ -1,5 +1,5 @@
-   Compiling world-domain v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-domain)
-   Compiling world-store v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-store)
+   Compiling world-domain v0.1.0 (<repo>\crates\world-domain)
+   Compiling world-store v0.1.0 (<repo>\crates\world-store)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 3.06s
      Running unittests src\lib.rs (target\debug\deps\world_store-18349c171c6b0e49.exe)
 

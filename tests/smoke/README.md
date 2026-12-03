@@ -104,7 +104,7 @@ printed in full every time, never silent:
 ```
    FRESHNESS GATE: WAIVED - explicitly, and only for this explicit binary
       -ExePath names a path outside this repo's build output tree:
-        D:\WorldCreation\.tmp\packaging-install-test\studio-host.exe
+        <repo>\.tmp\packaging-install-test\studio-host.exe
       It is 2.0d older than the newest source input (crates\world-gen\src\naming.rs).
       That is legitimate for an installed/copied binary, which is not rebuilt from
       this checkout, but it means freshness versus the sources is UNVERIFIABLE here.

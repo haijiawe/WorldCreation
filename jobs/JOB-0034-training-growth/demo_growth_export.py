@@ -1,7 +1,7 @@
 """Reproduce JOB-0034's end-to-end evidence: build a leaky growth journal, export
 it through the real CLI entry points, then verify it and deliberately tamper.
 
-Run from ``D:\\WorldCreation``:
+Run from ``<repo>``:
 
     python jobs/JOB-0034-training-growth/demo_growth_export.py
 
@@ -30,7 +30,7 @@ PLACE_NAME = "青石镇"
 WORLD_NAME = "苍梧界"
 EMAIL = "shen.mobai@example.com"
 URL = "https://example.com/beings/shenmobai"
-PATH = r"D:\NPC\notes\secret.txt"
+PATH = r"<legacy-repo>\notes\secret.txt"
 SECRET = "sk-live-ABCDEFGH12345678"
 HEX_ID = "0123456789abcdef0123456789abcdef"
 

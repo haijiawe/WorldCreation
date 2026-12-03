@@ -9,10 +9,10 @@ import os
 import pathlib
 import subprocess
 
-ROOT = pathlib.Path(r"D:\WorldCreation")
+ROOT = pathlib.Path(r"<repo>")
 SRC = ROOT / "crates" / "agent-runtime" / "src" / "scene.rs"
 EVID = ROOT / "jobs" / "JOB-0031-scene-editing" / "evidence"
-TARGET = r"D:\WorldCreation\.tmp\target-scene"
+TARGET = r"<repo>\.tmp\target-scene"
 
 MUTATIONS = [
     (

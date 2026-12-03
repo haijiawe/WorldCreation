@@ -30,6 +30,8 @@ New-Item -ItemType Directory -Path $env:TMP -Force | Out-Null
 
 旧项目仅作为代码行为参考；**不迁移旧存档，不承诺旧 seed 复现，不复制旧目录结构。**
 
+贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)；发布与签名边界见 [docs/21-release-and-signing.md](docs/21-release-and-signing.md)。
+
 > **R80–R84（2026-12-02，最新）**：R80 只读判定 `S6-E4`/`S7-E4` 整格无 D3 路径、保持 D2；R81 把 `P` 子机制推进到 `Generic + Contour`，`WorldState` 末尾追加 `parcel_practices`（schema 39→40），新增 `set_parcel_practice` 18 字节命令，默认世界没有“有耕地且坡度 1–25%”的组合；R82–R84 用同一 OAT 引擎分别接土壤侵蚀、水文与生态生产者链，只给单参数 ±10% 局部弹性，`S6-E15`/`S7-E15` 仍 D1。R84 收口：`SchemaVersion` 40 / 53 个出货系统 / **208 段 / 4,241 passed** / `just test-population` **414.4 秒**；144 格仍 **D1 63 / D2 36 / D3 1 / N/A 44**。详见 `HANDOVER.md` §4.1 与 `jobs/r84-ecology-sensitivity/`。
 
 ## 已选技术线
@@ -74,7 +76,7 @@ New-Item -ItemType Directory -Path $env:TMP -Force | Out-Null
 13. [ADR](docs/adr/)：难以回退的技术决定及退出条件。
 14. [AGENTS.md](AGENTS.md)：开发 agent 的执行约束；人类贡献者同样适用。
 15. [状态真源](docs/status.json)：当前基线数字；`just check-doc-status` 校验活跃文档是否与它一致。
-16. [当前实现地图](docs/20-current-implementation-map.md)：前端 6 个一级页/世界页 7 个分区、后端 15 个 crate/53 个系统/44 条 IPC，以及目标 IA 到实际入口的映射；这是 as-built 索引，不是设计目标。
+16. [当前实现地图](docs/20-current-implementation-map.md)：前端 6 个一级页/世界页 7 个分区、后端 15 个 crate/53 个系统/46 条 IPC，以及目标 IA 到实际入口的映射；这是 as-built 索引，不是设计目标。
 
 具体的开发批次还必须使用 [contract 模板](jobs/_templates/contract.md) 和 [verification 模板](jobs/_templates/verification.md)。
 
@@ -100,7 +102,7 @@ assets/      内容资产：名称库、文本模板、图标、地图底图、�
 - Rust workspace（25 个成员）：`world-domain`（ID/tick/单位/信封/System 描述符/本地历）、`world-rng`（Philox4x32-10 + 键派生，188 条 Random123 KAT）、`world-math`（libm 包装与 Q20 量化）、`world-content`（内容包清单与原型/生物圈/命名的只读视图）、`world-gen`（L0–L6 世界生成，11 原型 × 6 层；宇宙 1..=64 系统 × 0..=12 行星的三层 LOD；易经卦象 → 配方）、`world-sim`（18 字段 `WorldState`（基础 9 段 + `material`/`rules`/`world_ruleset` + `hydro`/`water`/`health`/`public_opinion`/`soil`/`parcel_practices`）、固定 tick、**53 个出货系统**（权威清单是 `crates/world-sim/src/systems/mod.rs` 的 `ALL_META`；id 40–42 从未分配）、另有 `agentfield` 纯逻辑层（不注册为系统）、注册表与 **1007 条**预期冲突（`crates/world-sim/tests/registry_validation.rs` 把它们逐条钉死；523 是 JOB-0118 之前的历史值）、applier、`WorldSession` 状态机、存档与回放、经济市场、派系/文明/科技、认知与编年摘要）、`world-store`（快照容器、SQLite 存档索引、目录布局）、`fate-engine`（八字/紫微/易经掷卦/变卦梅花、玄幻层纯逻辑：境界阶梯、因果账本、占卜规范编码、天谴冷却、append-only 编年史，零 IO 零依赖）、`model-client`（llama OpenAI 兼容 + Anthropic Messages 两个 adapter、sidecar 监督）、`world-ai`（同步确定性提案整形，零 IO）、`agent-runtime`（会话/工具/ACL/预算/审批/trace/规划/技能/记忆/网络策略/能力审计/插件清单/MCP 策略）、`mcp-client`（stdio MCP 客户端：环境白名单、三超时、崩溃即死、零新外部依赖）、`process-guard`（Windows Job Object，全仓唯一允许 `unsafe` 的 crate）、`app-api`（用例、存档目录索引、会话持有、投影与 AI 与导出导入）。
 - 开发工具：`contracts-gen`（Rust DTO → TS 契约；导出类型以 `packages/contracts/src/generated/bindings.ts` 为准，`contract.test.ts` 校验冻结集合）、`boundary-check`（依赖方向、确定性 IO 红线 423 文件 0 命中、内容包校验、UI 不得写世界状态）、`new-system`（系统骨架生成）、`worldctl`（无头 CLI：`new/tick/info/save/replay/query`，以及 `command/access/content/astro/almanac` 等入口；另有可复现的 `census` 人口对照与四臂消融）、`model-probe`（P50/P95 与 P5 布尔基准）。
 - 跨 crate 基线：`tests/kernel-vectors`（50 条内核向量 / 4086 B）、`tests/world-golden`（33 个世界 × 7 条 = 234 条 `WorldOutput` 金样）、`tests/performance`（C1 基线记录器）、`tests/fault-injection`（三处崩溃窗口真杀进程）、`tests/model`（真实模型端到端）、`tests/release`（跨进程导出导入 round-trip）、`tests/packaging`（真实 NSIS 安装包、升级回滚、干净机首启）。
-- Tauri 2 宿主 + React/TS 前端：真实窗口、**44 条已注册 IPC**（括号里只列 JOB-0052/0053 当时接通调用点的十八条历史子集，全量清单以 `apps/studio/src-tauri/src/lib.rs` 的 `generate_handler!` 为权威）（`get_app_info` / `list_worlds` / `projection_query` / `narrative_query` / `universe_map` / `ai_status` / `set_ai_enabled` / `export_world` / `import_world` / `export_fate_chart` / `create_character_card` / `get_character_card` / `list_character_cards` / `export_character_card` / `import_character_card` / `export_world_card` / `export_diagnostics` / `diagnostics_report`）、世界页 **7 个分区**（此刻/地图/生灵/事件/分层/产出/运维）与面板五态、世界选择器、星图页（游标分页）、AI 副面板（五态 + 降级横幅）、叙事面板（标注「模型嗓音（旁路存储），不是世界状态」）；TypeScript 契约由 Rust 生成并由 `just check-generated` 防止手改；例外是叙事/卡片/诊断三个面板的接线类型（`apps/studio/src/{narrative,cards,diagnostics}/`）为手写 + 运行时严格解析——`packages/contracts` 的生成管线没有覆盖它们，这是已知偏差，不是「全部生成」。
+- Tauri 2 宿主 + React/TS 前端：真实窗口、**46 条已注册 IPC**（括号里只列 JOB-0052/0053 当时接通调用点的十八条历史子集，全量清单以 `apps/studio/src-tauri/src/lib.rs` 的 `generate_handler!` 为权威）（`get_app_info` / `list_worlds` / `projection_query` / `narrative_query` / `universe_map` / `ai_status` / `set_ai_enabled` / `export_world` / `import_world` / `export_fate_chart` / `create_character_card` / `get_character_card` / `list_character_cards` / `export_character_card` / `import_character_card` / `export_world_card` / `export_diagnostics` / `diagnostics_report`）、世界页 **7 个分区**（此刻/地图/生灵/事件/分层/产出/运维）与面板五态、世界选择器、星图页（游标分页）、AI 副面板（五态 + 降级横幅）、叙事面板（标注「模型嗓音（旁路存储），不是世界状态」）；TypeScript 契约由 Rust 生成并由 `just check-generated` 防止手改；例外是叙事/卡片/诊断三个面板的接线类型（`apps/studio/src/{narrative,cards,diagnostics}/`）为手写 + 运行时严格解析——`packages/contracts` 的生成管线没有覆盖它们，这是已知偏差，不是「全部生成」。
 - 门禁命令：`just verify`（工具链、生成物、仓库地图、文档状态、依赖边界、内容包、内核向量、世界金样、fmt/clippy、**ruff（Python 侧 E4/E7/E9/F）**、全部单测）、`just test-e2e`（真实窗口 smoke，含二进制新鲜度门禁）、`just test-replay`（会话持久化 + worldctl 金样）、`just test-fault-injection`（三窗口杀进程）、`just test-population`（**六条**人口臂对基线，见 `tests/population/src/lib.rs` 的 `ARMS`：`trade_off`/`trade_on`/`movement_on`/`world_live`/`forage_only`（JOB-0054 的第五臂）/`nature_live`（第六臂），漂移要有带理由的容差，旧两臂的 `state_hash` 逐位不变）、`tests/packaging/*`（安装包与本地 CI 等价）、`just test-python`（**705** 个训练侧测试，本机 704 passed / 1 skipped，必须从 `services/training` 内跑——从仓库根跑会 13 个 import 全部失败）、`just lint-python`（只跑 Python 静态检查；规则集**故意收窄**到抓正确性错误的那四组，理由见 `docs/04` §9.1）。
 - 快速迭代用 `just verify-fast`（文档/边界/生成物检查 + `cargo check --workspace --all-targets`，不跑全量测试与 clippy）；它只缩短编辑循环，**不能替代**收口的 `just verify`。
 - 构建体积（JOB-0056）：`[profile.dev]`/`[profile.test]` 设 `debug = 1`（保留 panic 的 `file:line`，丢掉每份 `.pdb` 平均 34 MB 的类型/变量信息）与 `incremental = false`，`target-main` **61.95 → 2.9 GB**；`release` profile 未动，JOB-0049 的逐字节可复现不受影响。`.tmp/` 是可丢弃的构建与取证目录，删掉只损失重建时间。
@@ -124,3 +126,9 @@ assets/      内容资产：名称库、文本模板、图标、地图底图、�
 
 - README 原来的 JOB-0000–0121、R52–R62 叙述与旧批次数字已归档到 `docs/archive/README-job-history.md`，只读、不再更新。
 - JOB 索引与交付表：`docs/03-implementation-plan.md`；批次设计与证据：`docs/13-world-engine-core-rewrite.md`。
+
+## 许可证
+
+Copyright 2026 haijiawe。
+
+本项目以 [Apache License 2.0](LICENSE) 发布。你可以使用、修改、分发和商用，但必须保留许可证与版权声明；分发修改后的文件需标注改动。第三方依赖仍遵循各自许可证。

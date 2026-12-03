@@ -11,7 +11,7 @@ import pathlib
 import subprocess
 import sys
 
-ROOT = pathlib.Path(r"D:\WorldCreation")
+ROOT = pathlib.Path(r"<repo>")
 TARGET = ROOT / ".tmp" / "target-sub-c"
 EVIDENCE = ROOT / ".tmp" / "inflation-mutations"
 

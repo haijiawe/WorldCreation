@@ -1,12 +1,12 @@
 == context ==
-   repo:                      D:\WorldCreation
+   repo:                      <repo>
    product:                   WorldCreation Studio 0.1.0
    host binary:               studio-host.exe
-   cargo target dir:          D:\WorldCreation\.tmp\target-k7
+   cargo target dir:          <repo>\.tmp\target-k7
    normalised mtime:          2023-11-14T22:13:20Z (epoch 1700000000)
    mutation:                  no-brepro
 == preconditions ==
-   makensis:                  C:\Users\Administrator\AppData\Local\tauri\NSIS\makensis.exe
+   makensis:                  %USERPROFILE%\AppData\Local\tauri\NSIS\makensis.exe
 == mutation (no-brepro) ==
    removed cargo:rustc-link-arg=/Brepro — leg 1 must now go red
 == leg 1 — host executable ==
@@ -28,7 +28,7 @@
    ok:                        a different bundled-file mtime produces a different installer, so leg 2 is not vacuous [same-bytes copy hashes E8C316886425B65B539EA4BE4A32AC69F7EA7AD5302D0776479A48F914997529, one-hour-later copy hashes 79F4A7E05A3A731B81DC7E357B800B62C62083EAEA54C7899FE2541266D1B70E]
    mutation restored:         build.rs byte-identical: True
 == emit ==
-   no -Emit given; the reproducible installer remains at D:\WorldCreation\.tmp\packaging\reproducible\repro-a-setup.exe
+   no -Emit given; the reproducible installer remains at <repo>\.tmp\packaging\reproducible\repro-a-setup.exe
    1 assertion(s) failed:
      - two relinks of identical sources produced byte-identical host executables — first 55E69FF39E7ADF458D775A20A57AD206CCC75EBD942BFDD2A924146BC00CE21C, second B1AC929C67AC54A1D8DFDD3E4D4A8B585CCDAFD5B0FDE9C9C0F46F1D7B8AE8B7
 PACKAGING: FAIL exit=1 two relinks of identical sources produced byte-identical host executables — first 55E69FF39E7ADF458D775A20A57AD206CCC75EBD942BFDD2A924146BC00CE21C, second B1AC929C67AC54A1D8DFDD3E4D4A8B585CCDAFD5B0FDE9C9C0F46F1D7B8AE8B7

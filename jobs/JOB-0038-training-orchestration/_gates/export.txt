@@ -1,9 +1,9 @@
-$ C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\python.exe -m worldcreation_training export --archive D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work --out D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\dataset
+$ %USERPROFILE%\AppData\Local\Python\pythoncore-3.14-64\python.exe -m worldcreation_training export --archive <repo>\jobs\JOB-0038-training-orchestration\_gates\_work --out <repo>\jobs\JOB-0038-training-orchestration\_gates\_work\dataset
 [exit code: 0]
 EXPORT OK 120 samples
 worlds 3 content_hashes 3
 split train 80 eval 40
 skipped rejected 0 other_kind 0
 dataset_hash 025456ca19ed13e50d5ab2f52150188a82f1d9c2cbc32970870341688733f952
-wrote D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\dataset\sft.jsonl
-wrote D:\WorldCreation\jobs\JOB-0038-training-orchestration\_gates\_work\dataset\manifest.json
+wrote <repo>\jobs\JOB-0038-training-orchestration\_gates\_work\dataset\sft.jsonl
+wrote <repo>\jobs\JOB-0038-training-orchestration\_gates\_work\dataset\manifest.json

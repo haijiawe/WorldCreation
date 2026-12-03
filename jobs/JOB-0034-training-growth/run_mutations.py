@@ -2,7 +2,7 @@
 
 Each mutation is applied to one source file, the new test files are run, the raw
 pytest output is kept, and the file is then restored **byte for byte** with a
-SHA-256 check before/after. Run from ``D:\\WorldCreation``:
+SHA-256 check before/after. Run from ``<repo>``:
 
     python jobs/JOB-0034-training-growth/run_mutations.py
 

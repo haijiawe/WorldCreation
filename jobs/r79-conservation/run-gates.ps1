@@ -1,15 +1,15 @@
 $ErrorActionPreference = 'Continue'
-Set-Location 'E:\GitHub\我的项目\WorldCreation-main'
+Set-Location '<repo>'
 $vs = 'C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025'
 $sdk = 'C:\Program Files (x86)\Windows Kits\10'
-$env:PATH = "$vs\bin\Hostx64\x64;$sdk\bin\10.0.26100.0\x64;C:\Windows\System32;C:\Windows;D:\Dev\cargo\bin;D:\Dev\Git\cmd;C:\Users\MSUser\AppData\Local\Microsoft\WinGet\Packages\Casey.Just_Microsoft.Winget.Source_8wekyb3d8bbwe;$env:PATH"
+$env:PATH = "$vs\bin\Hostx64\x64;$sdk\bin\10.0.26100.0\x64;C:\Windows\System32;C:\Windows;%USERPROFILE%\.cargo\bin;C:\Program Files\Git\cmd;%USERPROFILE%\AppData\Local\Microsoft\WinGet\Packages\Casey.Just_Microsoft.Winget.Source_8wekyb3d8bbwe;$env:PATH"
 $env:LIB = "$vs\lib\x64;$sdk\Lib\10.0.26100.0\ucrt\x64;$sdk\Lib\10.0.26100.0\um\x64"
 $env:INCLUDE = "$vs\include;$sdk\Include\10.0.26100.0\ucrt;$sdk\Include\10.0.26100.0\um;$sdk\Include\10.0.26100.0\shared;$sdk\Include\10.0.26100.0\winrt"
-$tmp = 'E:\GitHub\我的项目\WorldCreation-main\jobs\r79-conservation\tmp'
+$tmp = '<repo>\jobs\r79-conservation\tmp'
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 $env:TEMP = $tmp
 $env:TMP = $tmp
-$just = 'C:\Users\MSUser\AppData\Local\Microsoft\WinGet\Packages\Casey.Just_Microsoft.Winget.Source_8wekyb3d8bbwe\just.exe'
+$just = '%USERPROFILE%\AppData\Local\Microsoft\WinGet\Packages\Casey.Just_Microsoft.Winget.Source_8wekyb3d8bbwe\just.exe'
 
 function Gate([string]$name, [scriptblock]$body) {
     & $body *> "jobs\r79-conservation\$name.txt"
@@ -26,5 +26,5 @@ Gate 'repo-map' { & $just repo-map }
 Gate 'check-repo-map' { & $just check-repo-map }
 Gate 'check-boundaries' { & $just check-boundaries }
 Gate 'check-assets' { & $just check-assets }
-Gate 'grid-audit' { & 'C:\Users\MSUser\AppData\Local\Doubao\User Data\sandbox_runtime\bases\fa694f517e5995233c80a9a8db5212c2\node\node.exe' jobs\grid-audit-v2\verify-grid-audit.mjs }
+Gate 'grid-audit' { & '%USERPROFILE%\AppData\Local\Doubao\User Data\sandbox_runtime\bases\fa694f517e5995233c80a9a8db5212c2\node\node.exe' jobs\grid-audit-v2\verify-grid-audit.mjs }
 "all done" | Set-Content jobs\r79-conservation\gates-done.txt

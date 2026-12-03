@@ -15,7 +15,7 @@
 | --- | --- |
 | Job | JOB-0027-card-ui（CAP-079 卡片库的可见界面） |
 | 基线 | `HEAD = 262ac22`（工作树里另有 JOB-0028 / JOB-0029 的未提交改动，**不是本 job 的**） |
-| 私有 target | `D:\WorldCreation\.tmp\target-uicards`（未使用 `.tmp\target-main`，未删任何人的 target） |
+| 私有 target | `<repo>\.tmp\target-uicards`（未使用 `.tmp\target-main`，未删任何人的 target） |
 | 交付日期 | 2026-11-17 |
 | 结论 | 卡片文本已经可以在 Studio 的世界页上读到；门禁 8/9 绿，第 6 项被**别人的** lint 拦下（§6 偏差 D1） |
 | CAP-079 判定 | **部分**（没有变成「已交付」：编辑/删除/资源引用都没有，世界卡界面也没有；理由见 §8） |
@@ -123,7 +123,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 ### 3.4 门禁 5 原始输出（失败，非本 job）
 
 ```
-    Checking world-sim v0.1.0 (D:\WorldCreation\crates\world-sim)
+    Checking world-sim v0.1.0 (<repo>\crates\world-sim)
 error: manual implementation of `.is_multiple_of()`
    --> crates\world-sim\src\law.rs:544:17
     |
@@ -141,7 +141,7 @@ error: could not compile `world-sim` (lib) due to 1 previous error
 
 ```
 cargo run --quiet -p contracts-gen -- --out .tmp/generated
-contracts-gen: wrote bindings.ts and index.ts to D:\WorldCreation\.tmp\generated
+contracts-gen: wrote bindings.ts and index.ts to <repo>\.tmp\generated
 check-generated: OK
 ```
 

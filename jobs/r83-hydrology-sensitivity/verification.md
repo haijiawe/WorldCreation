@@ -87,7 +87,7 @@ runoff_elasticity_bp, low_soil_end_um, high_soil_end_um, soil_end_elasticity_bp
 ## 4. 定向测试
 
 ```powershell
-$env:CARGO_TARGET_DIR='E:\GitHub\我的项目\WorldCreation-main\target'
+$env:CARGO_TARGET_DIR='<repo>\target'
 cargo test -p world-hydro --lib --jobs 1 -- --test-threads=1
 ```
 
@@ -104,7 +104,7 @@ cargo test -p world-hydro --lib --jobs 1 -- --test-threads=1
 ## 5. 独立复算
 
 ```powershell
-$node='C:\Users\MSUser\AppData\Local\Doubao\User Data\sandbox_runtime\bases\fa694f517e5995233c80a9a8db5212c2\node\node.exe'
+$node='%USERPROFILE%\AppData\Local\Doubao\User Data\sandbox_runtime\bases\fa694f517e5995233c80a9a8db5212c2\node\node.exe'
 & $node jobs\r83-hydrology-sensitivity\verify-hydrology.mjs
 ```
 
@@ -168,8 +168,8 @@ CLI 回归：
 ## 9. 复现
 
 ```powershell
-$env:CARGO_TARGET_DIR='E:\GitHub\我的项目\WorldCreation-main\target'
-$node='C:\Users\MSUser\AppData\Local\Doubao\User Data\sandbox_runtime\bases\fa694f517e5995233c80a9a8db5212c2\node\node.exe'
+$env:CARGO_TARGET_DIR='<repo>\target'
+$node='%USERPROFILE%\AppData\Local\Doubao\User Data\sandbox_runtime\bases\fa694f517e5995233c80a9a8db5212c2\node\node.exe'
 cargo test -p world-hydro --lib --jobs 1 -- --test-threads=1
 cargo build -p world-hydro --bin hydroctl
 & $node jobs\r83-hydrology-sensitivity\verify-hydrology.mjs

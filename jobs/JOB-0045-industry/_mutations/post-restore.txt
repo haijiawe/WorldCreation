@@ -630,7 +630,7 @@ test the_yearly_budget_is_a_year_not_a_day ... ok
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.23s
 
-   Compiling world-sim v0.1.0 (D:\WorldCreation\crates\world-sim)
+   Compiling world-sim v0.1.0 (<repo>\crates\world-sim)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 2.94s
      Running unittests src\lib.rs (.tmp\target-main\debug\deps\world_sim-0bc3604635919487.exe)
      Running tests\industry.rs (.tmp\target-main\debug\deps\industry-5e52446436c5535d.exe)

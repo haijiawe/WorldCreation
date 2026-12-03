@@ -7,7 +7,7 @@
 _________________ test_a_missing_adapter_is_exit_3_not_a_zero _________________
 
 dataset_factory = <function dataset_factory.<locals>._make at 0x00000176D6C50460>
-tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_a_missing_adapter_is_exit0')
+tmp_path = WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_a_missing_adapter_is_exit0')
 
     def test_a_missing_adapter_is_exit_3_not_a_zero(dataset_factory, tmp_path):
         dataset = good_dataset(dataset_factory)
@@ -19,7 +19,7 @@ tests\test_evalaudit.py:94: Failed
 _________________ test_a_missing_adapter_writes_no_audit_file _________________
 
 dataset_factory = <function dataset_factory.<locals>._make at 0x00000176D6C51220>
-tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_a_missing_adapter_writes_0')
+tmp_path = WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_a_missing_adapter_writes_0')
 
     def test_a_missing_adapter_writes_no_audit_file(dataset_factory, tmp_path):
         dataset = good_dataset(dataset_factory)
@@ -27,10 +27,10 @@ tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Admi
 >       assert run_cli("eval-audit", "--dataset", str(dataset),
                        "--adapter", str(tmp_path / "no-adapter"), "--out", str(target)) == 3
 E       AssertionError: assert 1 == 3
-E        +  where 1 = run_cli('eval-audit', '--dataset', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_a_missing_adapter_writes_0\\good', '--adapter', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_a_missing_adapter_writes_0\\no-adapter', '--out', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_a_missing_adapter_writes_0\\audit.json')
-E        +    where 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_a_missing_adapter_writes_0\\good' = str(WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_a_missing_adapter_writes_0/good'))
-E        +    and   'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_a_missing_adapter_writes_0\\no-adapter' = str((WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_a_missing_adapter_writes_0') / 'no-adapter'))
-E        +    and   'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_a_missing_adapter_writes_0\\audit.json' = str(WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_a_missing_adapter_writes_0/audit.json'))
+E        +  where 1 = run_cli('eval-audit', '--dataset', '%USERPROFILE%\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_a_missing_adapter_writes_0\\good', '--adapter', '%USERPROFILE%\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_a_missing_adapter_writes_0\\no-adapter', '--out', '%USERPROFILE%\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_a_missing_adapter_writes_0\\audit.json')
+E        +    where '%USERPROFILE%\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_a_missing_adapter_writes_0\\good' = str(WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_a_missing_adapter_writes_0/good'))
+E        +    and   '%USERPROFILE%\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_a_missing_adapter_writes_0\\no-adapter' = str((WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_a_missing_adapter_writes_0') / 'no-adapter'))
+E        +    and   '%USERPROFILE%\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_a_missing_adapter_writes_0\\audit.json' = str(WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_a_missing_adapter_writes_0/audit.json'))
 
 tests\test_evalaudit.py:104: AssertionError
 ---------------------------- Captured stdout call -----------------------------
@@ -48,11 +48,11 @@ length train p50 153 max 153 | eval p50 153 max 153
 residue total 0 r3-email 0 r4-url 0 r5-filesystem-path 0 r7-secret-token 0
 summary checks 5 failed 1
 this audit cannot say how good an adapter is: that needs a model, which this slice does not run
-wrote C:\Users\Administrator\AppData\Local\Temp\pytest-of-Administrator\pytest-80\test_a_missing_adapter_writes_0\audit.json
+wrote %USERPROFILE%\AppData\Local\Temp\pytest-of-Administrator\pytest-80\test_a_missing_adapter_writes_0\audit.json
 _______ test_eval_audit_of_a_missing_adapter_exits_3_and_prints_no_json _______
 
 dataset_factory = <function dataset_factory.<locals>._make at 0x00000176D6D18B40>
-tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_eval_audit_of_a_missing_a0')
+tmp_path = WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_eval_audit_of_a_missing_a0')
 capsys = <_pytest.capture.CaptureFixture object at 0x00000176D6D708D0>
 
     def test_eval_audit_of_a_missing_adapter_exits_3_and_prints_no_json(dataset_factory, tmp_path, capsys):
@@ -60,9 +60,9 @@ capsys = <_pytest.capture.CaptureFixture object at 0x00000176D6D708D0>
 >       assert run_cli("eval-audit", "--dataset", str(dataset),
                        "--adapter", str(tmp_path / "no-adapter"), "--json") == 3
 E       AssertionError: assert 1 == 3
-E        +  where 1 = run_cli('eval-audit', '--dataset', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_eval_audit_of_a_missing_a0\\good', '--adapter', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_eval_audit_of_a_missing_a0\\no-adapter', '--json')
-E        +    where 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_eval_audit_of_a_missing_a0\\good' = str(WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_eval_audit_of_a_missing_a0/good'))
-E        +    and   'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_eval_audit_of_a_missing_a0\\no-adapter' = str((WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_eval_audit_of_a_missing_a0') / 'no-adapter'))
+E        +  where 1 = run_cli('eval-audit', '--dataset', '%USERPROFILE%\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_eval_audit_of_a_missing_a0\\good', '--adapter', '%USERPROFILE%\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_eval_audit_of_a_missing_a0\\no-adapter', '--json')
+E        +    where '%USERPROFILE%\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_eval_audit_of_a_missing_a0\\good' = str(WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_eval_audit_of_a_missing_a0/good'))
+E        +    and   '%USERPROFILE%\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-80\\test_eval_audit_of_a_missing_a0\\no-adapter' = str((WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-80/test_eval_audit_of_a_missing_a0') / 'no-adapter'))
 
 tests\test_evalaudit.py:573: AssertionError
 ---------------------------- Captured stdout call -----------------------------

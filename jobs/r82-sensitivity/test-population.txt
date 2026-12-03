@@ -1,21 +1,21 @@
 pwsh -NoProfile -File tests/population/run.ps1; exit $LASTEXITCODE
    Compiling ring v0.17.14
    Compiling libsqlite3-sys v0.40.0
-   Compiling world-hydro v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-hydro)
+   Compiling world-hydro v0.1.0 (<repo>\crates\world-hydro)
    Compiling rustls v0.23.46
    Compiling rustls-webpki v0.103.17
    Compiling tokio-rustls v0.26.6
    Compiling hyper-rustls v0.27.10
    Compiling reqwest v0.12.28
-   Compiling model-client v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\model-client)
-   Compiling world-ai v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-ai)
-   Compiling agent-runtime v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\agent-runtime)
+   Compiling model-client v0.1.0 (<repo>\crates\model-client)
+   Compiling world-ai v0.1.0 (<repo>\crates\world-ai)
+   Compiling agent-runtime v0.1.0 (<repo>\crates\agent-runtime)
    Compiling rusqlite v0.43.0
-   Compiling world-store v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-store)
-   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
-   Compiling app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
-   Compiling worldctl v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl)
-   Compiling population-baseline v0.0.0 (E:\GitHub\我的项目\WorldCreation-main\tests\population)
+   Compiling world-store v0.1.0 (<repo>\crates\world-store)
+   Compiling world-sim v0.1.0 (<repo>\crates\world-sim)
+   Compiling app-api v0.1.0 (<repo>\crates\app-api)
+   Compiling worldctl v0.1.0 (<repo>\tools\dev\worldctl)
+   Compiling population-baseline v0.0.0 (<repo>\tests\population)
     Finished `test` profile [optimized + debuginfo] target(s) in 2m 42s
      Running unittests src\lib.rs (.tmp\target-population\debug\deps\population_baseline-cb5c838d28526f98.exe)
 

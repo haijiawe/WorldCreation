@@ -115,7 +115,7 @@ pub enum McpCallError { Refused(ManifestError), Dispatch(McpError) }
 | G4 | `cargo fmt -p mcp-client -p agent-runtime -- --check` | 退出码 0 |
 | G5 | `cargo run --quiet -p boundary-check -- --rules docs/dependency-rules.json` | `violations=0`，且 `io-free scan agent-runtime ... 0 io hit(s)` |
 
-全部 cargo 调用使用私有 `CARGO_TARGET_DIR = D:\WorldCreation\.tmp\target-mcp`，收尾删除。
+全部 cargo 调用使用私有 `CARGO_TARGET_DIR = <repo>\.tmp\target-mcp`，收尾删除。
 
 ## 9. 变异计划（≥3，每条必须真跑红 + 回滚复绿）
 

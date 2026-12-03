@@ -1,4 +1,4 @@
-   Compiling perf-baseline v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\performance)
+   Compiling perf-baseline v0.1.0 (<repo>\tests\performance)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.89s
      Running unittests src\lib.rs (target\debug\deps\perf_baseline-aea51da462032755.exe)
 

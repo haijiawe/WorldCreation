@@ -7,7 +7,7 @@
 | 落地提交 | `fddd733` |
 | 前一个绿点 | `6b69d04` |
 | 整仓测试 | **164 target / 2848 passed / 0 failed / 8 ignored**（`cargo test --workspace --all-targets --no-fail-fast`，exit 0） |
-| `just verify` | exit 0（`D:\WorldCreation\.tmp\verify-wire.log`） |
+| `just verify` | exit 0（`<repo>\.tmp\verify-wire.log`） |
 | `just test-replay` | exit 0（`test every_golden_world_agrees_with_worldctl ... ok`，4 passed） |
 | `just test-fault-injection` | exit 0（`summary window-1-mid-snapshot-write=PASS`、`window-2-orphan-window=PASS`、`window-3-post-commit=PASS`、`result=PASS windows=3/3 repeats=1`） |
 | `just test-population` | exit 0（84.6 s，四臂 `provenance: measured hash is BIT-IDENTICAL to the recorded hash`，`trade_off 706/18/312`、`trade_on 759/18/259`、`movement_on 725/47/322`、`world_live 859/6/147`） |
@@ -44,7 +44,7 @@
 ## 3. 门禁（全部我自己跑，原始输出）
 
 ```text
-$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-wire'
+$env:CARGO_TARGET_DIR='<repo>\.tmp\target-wire'
 cargo test -p app-api --all-targets --no-fail-fast
 ```
 
@@ -119,7 +119,7 @@ note: ui-world-state-writes scan: 59 UI source file(s) checked, 0 hit(s)
 - `a_resubmitted_approval_is_idempotent_and_does_not_flood_the_queue` —— 同一个
   （工具、窗口、范围）重复提交返回同一个 id，队列不涨。
 
-## 5. 变异（脚本 `D:\WorldCreation\.tmp\approval-mutations.py`，4 条全部 killed）
+## 5. 变异（脚本 `<repo>\.tmp\approval-mutations.py`，4 条全部 killed）
 
 驱动器纪律：备份 → 改一处 → 跑 `cargo test -p app-api --test approval` → **`finally` 无条件
 写回原文** → 逐字节 SHA-256 核对。结束打印 `final restore byte-identical: True (2f4caff31529)`。

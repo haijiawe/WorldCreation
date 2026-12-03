@@ -1,6 +1,6 @@
 # r24-household-summary 门禁记录（2026-11-29）
 
-环境：Windows / PowerShell 7.6.4 / 仓库 `E:\GitHub\我的项目\WorldCreation-main`。
+环境：Windows / PowerShell 7.6.4 / 仓库 `<repo>`。
 Rust 门禁前设置：
 
 ```powershell

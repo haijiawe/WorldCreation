@@ -17,7 +17,7 @@ test two_worlds_with_the_same_seed_walk_the_same_nature_history ... ok
 
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
 
-   Compiling world-sim v0.1.0 (D:\WorldCreation\crates\world-sim)
+   Compiling world-sim v0.1.0 (<repo>\crates\world-sim)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 6.36s
      Running tests\nature.rs (.tmp\target-main\debug\deps\nature-6cb38c67797d91e2.exe)
 
@@ -49,7 +49,7 @@ failures:
 
 test result: FAILED. 11 passed; 1 failed; 0 ignored; 0 measured; 639 filtered out; finished in 0.00s
 
-   Compiling world-sim v0.1.0 (D:\WorldCreation\crates\world-sim)
+   Compiling world-sim v0.1.0 (<repo>\crates\world-sim)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 9.61s
      Running unittests src\lib.rs (.tmp\target-main\debug\deps\world_sim-c24a0b130dfff738.exe)
 error: test failed, to rerun pass `-p world-sim --lib`

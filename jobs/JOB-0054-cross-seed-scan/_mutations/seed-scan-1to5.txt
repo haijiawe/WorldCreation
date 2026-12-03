@@ -1,7 +1,7 @@
 == cross-seed population scan ==
    seeds:   1, 2, 3, 4, 5
    arms:    trade_off, trade_on, movement_on, world_live, forage_only
-   out dir: D:\WorldCreation\.tmp\seed-scan
+   out dir: <repo>\.tmp\seed-scan
    measured trade_off
    measured trade_on
    measured movement_on

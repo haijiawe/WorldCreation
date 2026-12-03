@@ -6,7 +6,7 @@
 - 起始提交：`751d3e5`
 - 生效提交：`7ad1ce9`
 - 验收日期：2026-11-20
-- 环境：Windows，`CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-main`，node v24.21.0、pnpm 9.15.0、python 3.14.5、ruff 0.16.3
+- 环境：Windows，`CARGO_TARGET_DIR=<repo>\.tmp\target-main`，node v24.21.0、pnpm 9.15.0、python 3.14.5、ruff 0.16.3
 - 契约：`jobs/JOB-0060-parallel-wave-b/contract.md`
 
 判定是 partial 而不是 completed：三个单元本身都交付并验收了，但这一波**没有把任何能力上调**。B1 让五层事实第一次有了一条可达的 IPC 路径，`apps/studio/src` 里仍然没有任何 `invoke("world_layer_view")`；B3 把 `eval` 从占位改成实测，训练侧的模型往返仍然一次都没跑过。能力账（`docs/06` §1.1）相应只改 Job 列与缺口句。

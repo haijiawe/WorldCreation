@@ -95,7 +95,7 @@ high_growth_g, growth_elasticity_bp
 ## 4. 定向测试
 
 ```powershell
-$env:CARGO_TARGET_DIR='E:\GitHub\我的项目\WorldCreation-main\target'
+$env:CARGO_TARGET_DIR='<repo>\target'
 cargo test -p world-sim --lib --jobs 1 -- --test-threads=1
 ```
 
@@ -114,7 +114,7 @@ cargo test -p world-sim --lib --jobs 1 -- --test-threads=1
 ## 5. 独立复算
 
 ```powershell
-$node='C:\Users\MSUser\AppData\Local\Doubao\User Data\sandbox_runtime\bases\fa694f517e5995233c80a9a8db5212c2\node\node.exe'
+$node='%USERPROFILE%\AppData\Local\Doubao\User Data\sandbox_runtime\bases\fa694f517e5995233c80a9a8db5212c2\node\node.exe'
 & $node jobs\r84-ecology-sensitivity\verify-ecology.mjs
 ```
 
@@ -181,8 +181,8 @@ CLI 回归：
 ## 9. 复现命令
 
 ```powershell
-Set-Location 'E:\GitHub\我的项目\WorldCreation-main'
-$env:CARGO_TARGET_DIR='E:\GitHub\我的项目\WorldCreation-main\target'
+Set-Location '<repo>'
+$env:CARGO_TARGET_DIR='<repo>\target'
 
 cargo fmt --all -- --check
 cargo check --workspace --all-targets --jobs 1
@@ -195,7 +195,7 @@ target\debug\ecoctl.exe ecology-sensitivity --output-bp 6000 --maturity-bp 7000 
 target\debug\ecoctl.exe ecology-sensitivity --standing-crop-g 1000 --format csv > jobs\r84-ecology-sensitivity\ecology-saturated.csv
 target\debug\ecoctl.exe ecology-sensitivity --food-capacity-g 0 --format csv > jobs\r84-ecology-sensitivity\ecology-barren.csv
 
-$node='C:\Users\MSUser\AppData\Local\Doubao\User Data\sandbox_runtime\bases\fa694f517e5995233c80a9a8db5212c2\node\node.exe'
+$node='%USERPROFILE%\AppData\Local\Doubao\User Data\sandbox_runtime\bases\fa694f517e5995233c80a9a8db5212c2\node\node.exe'
 & $node jobs\r84-ecology-sensitivity\verify-ecology.mjs
 
 just world-golden

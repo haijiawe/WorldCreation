@@ -51,7 +51,7 @@ tests/population/**               （人口基线不动）
 ## 验收命令
 
 ```
-$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-main'
+$env:CARGO_TARGET_DIR='<repo>\.tmp\target-main'
 cargo test -p world-sim --all-targets --no-fail-fast      # 25 target / 745 passed
 cargo clippy -p world-sim --all-targets --all-features -- -D warnings
 cargo fmt -p world-sim -- --check

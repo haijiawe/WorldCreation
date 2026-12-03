@@ -117,7 +117,7 @@ impl ApprovalService {
 ## 5. 验收命令
 
 ```powershell
-$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-wire'
+$env:CARGO_TARGET_DIR='<repo>\.tmp\target-wire'
 cargo test -p app-api --all-targets --no-fail-fast
 cargo fmt -p app-api -- --check
 cargo clippy -p app-api --all-targets --all-features -- -D warnings

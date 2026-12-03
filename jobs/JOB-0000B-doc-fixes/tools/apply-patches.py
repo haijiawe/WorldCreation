@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Apply the JOB-0000B doc patches to D:\\WorldCreation.
+"""Apply the JOB-0000B doc patches to <repo>.
 
 Design goals:
   * every textual patch must match EXACTLY ONCE, otherwise it is skipped and reported;
@@ -17,7 +17,7 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(r"D:\WorldCreation")
+ROOT = Path(r"<repo>")
 HERE = Path(__file__).resolve().parent
 NEW = HERE / "new"
 

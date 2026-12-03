@@ -4,7 +4,7 @@ Every command is run with an explicit exit code recorded next to its raw output,
 so ``verification.md`` can quote the raw text instead of a paraphrase. Run from
 anywhere::
 
-    python D:\\WorldCreation\\jobs\\JOB-0038-training-orchestration\\capture_gates.py
+    python <repo>\\jobs\\JOB-0038-training-orchestration\\capture_gates.py
 """
 
 from __future__ import annotations

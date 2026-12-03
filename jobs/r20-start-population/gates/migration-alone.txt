@@ -14,4 +14,4 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 error: test failed, to rerun pass `--test migration`
 
 Caused by:
-  process didn't exit successfully: `E:\GitHub\我的项目\WorldCreation-main\.tmp\target-population\debug\deps\migration-531339e65da21802.exe many_worlds_stop_shuttling_too --nocapture --test-threads=1` (exit code: 0xc0000409, STATUS_STACK_BUFFER_OVERRUN)
+  process didn't exit successfully: `<repo>\.tmp\target-population\debug\deps\migration-531339e65da21802.exe many_worlds_stop_shuttling_too --nocapture --test-threads=1` (exit code: 0xc0000409, STATUS_STACK_BUFFER_OVERRUN)

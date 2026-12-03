@@ -17,7 +17,7 @@ failures:
 
 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
 
-   Compiling fate-engine v0.1.0 (D:\WorldCreation\crates\fate-engine)
+   Compiling fate-engine v0.1.0 (<repo>\crates\fate-engine)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.92s
      Running tests\mystic_history.rs (.tmp\target-mystic\debug\deps\mystic_history-91ee74137b397f73.exe)
 error: test failed, to rerun pass `-p fate-engine --test mystic_history`

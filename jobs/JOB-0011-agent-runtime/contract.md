@@ -89,7 +89,7 @@ pub fn trace_hash(events: &[TraceEvent]) -> [u8; 32];   // blake3 over a canonic
 ## 5. 验收命令
 
 ```powershell
-$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-a1'
+$env:CARGO_TARGET_DIR='<repo>\.tmp\target-a1'
 cargo test -p agent-runtime --all-targets    # 0 失败；测试数 >= 30
 cargo clippy -p agent-runtime --all-targets --all-features -- -D warnings  # 0
 cargo fmt -p agent-runtime -- --check                                      # 0
@@ -98,7 +98,7 @@ cargo doc -p agent-runtime --no-deps                                       # 0 �
 
 必须有的测试：未知工具拒绝、未审批写世界拒绝、审批过期拒绝、ACL 白名单外拒绝、预算耗尽拒绝（且 used_* 不递增）、超长/超深输入拒绝、`trace_hash` 对每次拒绝都变化、正常路径 sequence 单调且无空洞、会话关闭后所有调用被拒。
 
-变异（私有 target `D:\WorldCreation\.tmp\a1-mut`）：删掉默认拒绝（改成 Allow）、删掉预算检查、让 `trace_hash` 忽略 `kind`，各让测试变红并贴原始输出。
+变异（私有 target `<repo>\.tmp\a1-mut`）：删掉默认拒绝（改成 Allow）、删掉预算检查、让 `trace_hash` 忽略 `kind`，各让测试变红并贴原始输出。
 
 ## 6. 报告要求
 

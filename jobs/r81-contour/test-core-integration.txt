@@ -1,5 +1,5 @@
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.14s
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\fate_engine-3549142e48fef554.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\fate_engine-3549142e48fef554.exe)
 
 running 13 tests
 test almanac::tests::a_world_with_a_twenty_day_moon_has_its_own_phases ... ok
@@ -18,7 +18,7 @@ test luck::tests::yang_year_goes_forward_and_yin_year_backward ... ok
 
 test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\api_elements.rs (D:\hearth-target\debug\deps\api_elements-86bd66d7c49629dd.exe)
+     Running tests\api_elements.rs (<target-dir>\debug\deps\api_elements-86bd66d7c49629dd.exe)
 
 running 9 tests
 test all_pillars_use_valid_codes ... ok
@@ -33,7 +33,7 @@ test pillar_accessors_agree_with_constant_tables ... ok
 
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\bazi_cases.rs (D:\hearth-target\debug\deps\bazi_cases-851c48a912f6934c.exe)
+     Running tests\bazi_cases.rs (<target-dir>\debug\deps\bazi_cases-851c48a912f6934c.exe)
 
 running 10 tests
 test day_pillar_advances_one_step_per_day ... ok
@@ -49,7 +49,7 @@ test library_derived_cases_are_stable ... ok
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\boundaries.rs (D:\hearth-target\debug\deps\boundaries-2e0dd7102bcf9f78.exe)
+     Running tests\boundaries.rs (<target-dir>\debug\deps\boundaries-2e0dd7102bcf9f78.exe)
 
 running 17 tests
 test day_of_year_beyond_calendar_is_not_representable ... ok
@@ -72,7 +72,7 @@ test year_end_2023_to_2024_advances_day_pillar ... ok
 
 test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests\determinism.rs (D:\hearth-target\debug\deps\determinism-dcce1a3ff41a49d6.exe)
+     Running tests\determinism.rs (<target-dir>\debug\deps\determinism-dcce1a3ff41a49d6.exe)
 
 running 5 tests
 test chart_echoes_its_input ... ok
@@ -83,7 +83,7 @@ test distinct_inputs_yield_distinct_bytes ... ok
 
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests\mystic_backlash.rs (D:\hearth-target\debug\deps\mystic_backlash-edbcb30f72dc7963.exe)
+     Running tests\mystic_backlash.rs (<target-dir>\debug\deps\mystic_backlash-edbcb30f72dc7963.exe)
 
 running 10 tests
 test cooldown_blocks_every_reroll_inside_the_window ... ok
@@ -99,7 +99,7 @@ test trigger_polarity ... ok
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\mystic_cultivation.rs (D:\hearth-target\debug\deps\mystic_cultivation-52cfaf2afff4d49d.exe)
+     Running tests\mystic_cultivation.rs (<target-dir>\debug\deps\mystic_cultivation-52cfaf2afff4d49d.exe)
 
 running 12 tests
 test breakthrough_advances_exactly_one_realm_and_keeps_units ... ok
@@ -117,7 +117,7 @@ test tribulations_only_guard_the_top_three_steps ... ok
 
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\mystic_divination.rs (D:\hearth-target\debug\deps\mystic_divination-359c3b60144bc6cd.exe)
+     Running tests\mystic_divination.rs (<target-dir>\debug\deps\mystic_divination-359c3b60144bc6cd.exe)
 
 running 8 tests
 test canonical_bytes_are_fixed_length_and_echo_the_inputs ... ok
@@ -131,7 +131,7 @@ test same_inputs_are_byte_identical_over_100_rounds ... ok
 
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests\mystic_history.rs (D:\hearth-target\debug\deps\mystic_history-b64feadf37933dca.exe)
+     Running tests\mystic_history.rs (<target-dir>\debug\deps\mystic_history-b64feadf37933dca.exe)
 
 running 8 tests
 test apotheosize_and_prophesy_gates ... ok
@@ -145,7 +145,7 @@ test record_fact_rejects_duplicate_ids_and_backwards_ticks ... ok
 
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
-     Running tests\mystic_karma.rs (D:\hearth-target\debug\deps\mystic_karma-8e011dfc3320be66.exe)
+     Running tests\mystic_karma.rs (<target-dir>\debug\deps\mystic_karma-8e011dfc3320be66.exe)
 
 running 8 tests
 test every_karma_error_code_is_reachable ... ok
@@ -159,7 +159,7 @@ test two_sides_stay_equal_across_a_busy_ledger ... ok
 
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\ported_vectors.rs (D:\hearth-target\debug\deps\ported_vectors-612aad386fbdebcc.exe)
+     Running tests\ported_vectors.rs (<target-dir>\debug\deps\ported_vectors-612aad386fbdebcc.exe)
 
 running 3 tests
 test mulberry32_matches_legacy_bit_for_bit ... ok
@@ -168,7 +168,7 @@ test ported_vectors_match_legacy_oracle ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\yijing_change.rs (D:\hearth-target\debug\deps\yijing_change-bb36930cee3fd168.exe)
+     Running tests\yijing_change.rs (<target-dir>\debug\deps\yijing_change-bb36930cee3fd168.exe)
 
 running 8 tests
 test chain_max_is_reachable_and_bounded ... ok
@@ -182,7 +182,7 @@ test transformed_equals_flip_of_all_changing_lines ... ok
 
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests\yijing_contract.rs (D:\hearth-target\debug\deps\yijing_contract-db1dc94d59c1f675.exe)
+     Running tests\yijing_contract.rs (<target-dir>\debug\deps\yijing_contract-db1dc94d59c1f675.exe)
 
 running 15 tests
 test boundary_seeds_do_not_panic ... ok
@@ -203,7 +203,7 @@ test yarrow_distribution_is_three_five_seven_one_sixteenths ... ok
 
 test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
 
-     Running tests\yijing_meihua.rs (D:\hearth-target\debug\deps\yijing_meihua-085eda0d3b996b04.exe)
+     Running tests\yijing_meihua.rs (<target-dir>\debug\deps\yijing_meihua-085eda0d3b996b04.exe)
 
 running 9 tests
 test integer_sums_do_not_overflow_on_extreme_moments ... ok
@@ -218,7 +218,7 @@ test time_cast_is_set_by_the_moment_not_by_the_seed ... ok
 
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\yijing_old_engine_vectors.rs (D:\hearth-target\debug\deps\yijing_old_engine_vectors-35e4e44be07a201f.exe)
+     Running tests\yijing_old_engine_vectors.rs (<target-dir>\debug\deps\yijing_old_engine_vectors-35e4e44be07a201f.exe)
 
 running 15 tests
 test casts_match_the_old_engine ... ok
@@ -239,7 +239,7 @@ test variation_chain_tail_is_the_transformed_hexagram ... ok
 
 test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests\ziwei.rs (D:\hearth-target\debug\deps\ziwei-dbb5769573a2354d.exe)
+     Running tests\ziwei.rs (<target-dir>\debug\deps\ziwei-dbb5769573a2354d.exe)
 
 running 12 tests
 test body_palace_follows_published_rule ... ok
@@ -257,7 +257,7 @@ test ziwei_star_first_day_anchors_per_bureau ... ok
 
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_content-8e8df6550f278244.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\world_content-8e8df6550f278244.exe)
 
 running 2 tests
 test pack::tests::预设编号拒绝大写空格与超长 ... ok
@@ -265,7 +265,7 @@ test pack::tests::预设编号接受小写字母数字与连字符 ... ok
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\embedded.rs (D:\hearth-target\debug\deps\embedded-2823fea6e67ce01c.exe)
+     Running tests\embedded.rs (<target-dir>\debug\deps\embedded-2823fea6e67ce01c.exe)
 
 running 32 tests
 test a_missing_document_is_an_io_error_not_a_panic ... ok
@@ -303,7 +303,7 @@ test 预设里的未知键会被拒绝 ... ok
 
 test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_domain-c6711db948b0101e.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\world_domain-c6711db948b0101e.exe)
 
 running 116 tests
 test calendar::tests::a_40_hour_day_is_accepted_and_projects_hour_39 ... ok
@@ -425,14 +425,14 @@ test version::tests::versions_serialize_as_bare_numbers ... ok
 
 test result: ok. 116 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
 
-     Running tests\civil_anchors.rs (D:\hearth-target\debug\deps\civil_anchors-dd6cc11882b0dfd4.exe)
+     Running tests\civil_anchors.rs (<target-dir>\debug\deps\civil_anchors-dd6cc11882b0dfd4.exe)
 
 running 1 test
 test python_anchors_match_civil_projection ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\envelope_contract.rs (D:\hearth-target\debug\deps\envelope_contract-3e206439a1e16d78.exe)
+     Running tests\envelope_contract.rs (<target-dir>\debug\deps\envelope_contract-3e206439a1e16d78.exe)
 
 running 5 tests
 test a_command_becomes_a_proposal_becomes_an_event_with_stable_bytes ... ok
@@ -443,7 +443,7 @@ test schema_version_is_carried_and_forward_versions_are_rejected ... ok
 
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_gen-f8b43b9aaa4ab6b4.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\world_gen-f8b43b9aaa4ab6b4.exe)
 
 running 43 tests
 test layers::planet::tests::fixed_converts_to_thousandths_without_floats ... ok
@@ -492,7 +492,7 @@ test version::tests::older_and_newer_versions_are_refused ... ok
 
 test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
 
-     Running tests\catalog.rs (D:\hearth-target\debug\deps\catalog-f15c2745e4664372.exe)
+     Running tests\catalog.rs (<target-dir>\debug\deps\catalog-f15c2745e4664372.exe)
 
 running 20 tests
 test a_galaxy_entry_depends_only_on_its_own_index ... ok
@@ -518,7 +518,7 @@ test the_six_acceptance_points_stay_within_one_percent ... ok
 
 test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.57s
 
-     Running tests\celestial.rs (D:\hearth-target\debug\deps\celestial-3c5369ba458f9952.exe)
+     Running tests\celestial.rs (<target-dir>\debug\deps\celestial-3c5369ba458f9952.exe)
 
 running 13 tests
 test a_habitable_primary_is_never_a_gas_giant ... ok
@@ -537,7 +537,7 @@ test tidal_locking_removes_axial_tilt ... ok
 
 test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
 
-     Running tests\config.rs (D:\hearth-target\debug\deps\config-12904a867a9d57ac.exe)
+     Running tests\config.rs (<target-dir>\debug\deps\config-12904a867a9d57ac.exe)
 
 running 13 tests
 test a_recipe_without_a_seed_is_rejected_by_deserialisation ... ok
@@ -556,7 +556,7 @@ test zero_seed_is_rejected ... ok
 
 test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\feedback.rs (D:\hearth-target\debug\deps\feedback-b96b1b03ac8c2c32.exe)
+     Running tests\feedback.rs (<target-dir>\debug\deps\feedback-b96b1b03ac8c2c32.exe)
 
 running 9 tests
 test a_quiet_world_reports_no_couplings ... ok
@@ -571,7 +571,7 @@ test volcanism_threshold_is_strictly_greater_than_zero_point_six ... ok
 
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\hexagram_bounds.rs (D:\hearth-target\debug\deps\hexagram_bounds-6b57a3b1dc3c86e7.exe)
+     Running tests\hexagram_bounds.rs (<target-dir>\debug\deps\hexagram_bounds-6b57a3b1dc3c86e7.exe)
 
 running 10 tests
 test archetype_override_beats_the_upper_trigram_family ... ok
@@ -587,7 +587,7 @@ test seed_zero_is_refused_with_the_existing_variant ... ok
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
 
-     Running tests\hexagram_change.rs (D:\hearth-target\debug\deps\hexagram_change-cd275f41b64f3eb5.exe)
+     Running tests\hexagram_change.rs (<target-dir>\debug\deps\hexagram_change-cd275f41b64f3eb5.exe)
 
 running 10 tests
 test bijection_between_lines_and_indices ... ok
@@ -603,7 +603,7 @@ test transformed_index_is_the_flip_of_the_mask ... ok
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
 
-     Running tests\hexagram_mapping.rs (D:\hearth-target\debug\deps\hexagram_mapping-a78c77e6f0a793bc.exe)
+     Running tests\hexagram_mapping.rs (<target-dir>\debug\deps\hexagram_mapping-a78c77e6f0a793bc.exe)
 
 running 4 tests
 test abundance_bits_are_exact_not_approximate ... ok
@@ -613,7 +613,7 @@ test low_fantasy_and_custom_are_unreachable ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\layers_l2_l3.rs (D:\hearth-target\debug\deps\layers_l2_l3-cbc18af93e3ea49a.exe)
+     Running tests\layers_l2_l3.rs (<target-dir>\debug\deps\layers_l2_l3-cbc18af93e3ea49a.exe)
 
 running 8 tests
 test all_fifteen_zones_are_reachable ... ok
@@ -627,7 +627,7 @@ test volcanism_tracks_the_requested_tectonic_activity ... ok
 
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
 
-     Running tests\layers_l4_biosphere.rs (D:\hearth-target\debug\deps\layers_l4_biosphere-fc02c4ffe06ebdb5.exe)
+     Running tests\layers_l4_biosphere.rs (<target-dir>\debug\deps\layers_l4_biosphere-fc02c4ffe06ebdb5.exe)
 
 running 13 tests
 test a_zone_is_filled_into_a_legal_food_web ... ok
@@ -646,7 +646,7 @@ test two_hundred_seeds_across_every_archetype_stay_bounded ... ok
 
 test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
 
-     Running tests\layers_l5_l6.rs (D:\hearth-target\debug\deps\layers_l5_l6-0b526886389844f8.exe)
+     Running tests\layers_l5_l6.rs (<target-dir>\debug\deps\layers_l5_l6-0b526886389844f8.exe)
 
 running 21 tests
 test binary_star_has_sapients_but_no_society ... ok
@@ -673,7 +673,7 @@ test technology_is_a_prefix_ladder ... ok
 
 test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
 
-     Running tests\meta.rs (D:\hearth-target\debug\deps\meta-d40d5b631d34eaa8.exe)
+     Running tests\meta.rs (<target-dir>\debug\deps\meta-d40d5b631d34eaa8.exe)
 
 running 11 tests
 test binary_star_strengthens_gravity ... ok
@@ -690,7 +690,7 @@ test science_fiction_raises_the_element_count_and_fine_structure ... ok
 
 test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\pipeline.rs (D:\hearth-target\debug\deps\pipeline-236f45c0b4ef80d5.exe)
+     Running tests\pipeline.rs (<target-dir>\debug\deps\pipeline-236f45c0b4ef80d5.exe)
 
 running 10 tests
 test a_matching_expected_version_passes_the_gate ... ok
@@ -706,7 +706,7 @@ test version_metadata_is_exposed ... ok
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
-     Running tests\planet_lod.rs (D:\hearth-target\debug\deps\planet_lod-a30dfa458764b95c.exe)
+     Running tests\planet_lod.rs (<target-dir>\debug\deps\planet_lod-a30dfa458764b95c.exe)
 
 running 12 tests
 test a_single_system_universe_focuses_its_inner_planet ... ok
@@ -724,7 +724,7 @@ test zero_planets_per_system_is_legal_and_has_no_focus ... ok
 
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests\provenance_section.rs (D:\hearth-target\debug\deps\provenance_section-c2db74f90542ec7e.exe)
+     Running tests\provenance_section.rs (<target-dir>\debug\deps\provenance_section-c2db74f90542ec7e.exe)
 
 running 11 tests
 test change_propagation_follows_the_chain_order ... ok
@@ -741,7 +741,7 @@ test the_same_input_gives_the_same_bytes ... ok
 
 test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
-     Running tests\seeds.rs (D:\hearth-target\debug\deps\seeds-030fb4573b2de2c7.exe)
+     Running tests\seeds.rs (<target-dir>\debug\deps\seeds-030fb4573b2de2c7.exe)
 
 running 9 tests
 test a_child_never_equals_its_parent ... ok
@@ -756,7 +756,7 @@ test universe_seeds_are_pinned_for_the_root_world_seed_one ... ok
 
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests\tech_single_source.rs (D:\hearth-target\debug\deps\tech_single_source-2ad00b6049de81b6.exe)
+     Running tests\tech_single_source.rs (<target-dir>\debug\deps\tech_single_source-2ad00b6049de81b6.exe)
 
 running 6 tests
 test a_default_technology_keeps_its_historic_json_shape ... ok
@@ -768,7 +768,7 @@ test the_text_names_are_the_frozen_wire_spelling ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\universe.rs (D:\hearth-target\debug\deps\universe-6326fb37731bfe6d.exe)
+     Running tests\universe.rs (<target-dir>\debug\deps\universe-6326fb37731bfe6d.exe)
 
 running 13 tests
 test a_universe_round_trips_through_postcard ... ok
@@ -787,7 +787,7 @@ test zero_universe_seed_is_refused ... ok
 
 test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_hydro-c8dc505958d47acc.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\world_hydro-c8dc505958d47acc.exe)
 
 running 29 tests
 test basin::tests::子流域汇聚之和等于全流域折算体积 ... ok
@@ -822,13 +822,13 @@ test soil::tests::topsoil_loss_and_depth_are_inverse ... ok
 
 test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src\bin\hydroctl.rs (D:\hearth-target\debug\deps\hydroctl-bcb9d776b821e0ae.exe)
+     Running unittests src\bin\hydroctl.rs (<target-dir>\debug\deps\hydroctl-bcb9d776b821e0ae.exe)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\basin.rs (D:\hearth-target\debug\deps\basin-73d20593694f8203.exe)
+     Running tests\basin.rs (<target-dir>\debug\deps\basin-73d20593694f8203.exe)
 
 running 19 tests
 test 产流是降雨乘零点七三五并可复算 ... ok
@@ -853,7 +853,7 @@ test 非法几何被拒绝 ... ok
 
 test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests\calibration_data.rs (D:\hearth-target\debug\deps\calibration_data-ddf87c2f05e2de8a.exe)
+     Running tests\calibration_data.rs (<target-dir>\debug\deps\calibration_data-ddf87c2f05e2de8a.exe)
 
 running 3 tests
 test annual_dataset_is_complete_and_from_the_reference_catchment ... ok
@@ -862,7 +862,7 @@ test the_calibrated_constant_is_the_median_of_the_real_years ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_math-1f0209ea5442b52b.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\world_math-1f0209ea5442b52b.exe)
 
 running 36 tests
 test fixed::tests::denormals_are_accepted_and_quantise_to_zero ... ok
@@ -904,7 +904,7 @@ test transcendental::tests::tan_matches_libm_bit_for_bit ... ok
 
 test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests\frozen_vectors.rs (D:\hearth-target\debug\deps\frozen_vectors-6fc8775045a2c259.exe)
+     Running tests\frozen_vectors.rs (<target-dir>\debug\deps\frozen_vectors-6fc8775045a2c259.exe)
 
 running 2 tests
 test regenerate_vectors ... ignored, regeneration tool, run with --ignored --nocapture after a deliberate libm bump
@@ -912,10 +912,10 @@ test sanctioned_functions_match_frozen_vectors ... ok
 
 test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_rng-0e5fd5c749cca197.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\world_rng-0e5fd5c749cca197.exe)
 
 running 1 test
-     Running tests\determinism.rs (D:\hearth-target\debug\deps\determinism-22d398c78e001cd8.exe)
+     Running tests\determinism.rs (<target-dir>\debug\deps\determinism-22d398c78e001cd8.exe)
 test key::tests::the_key_stays_64_bytes_and_16_byte_aligned ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
@@ -944,7 +944,7 @@ test u32_below_stays_in_range_and_is_reproducible ... ok
 
 test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
 
-     Running tests\kat.rs (D:\hearth-target\debug\deps\kat-48520417e44aedf3.exe)
+     Running tests\kat.rs (<target-dir>\debug\deps\kat-48520417e44aedf3.exe)
 
 running 10 tests
 test a_different_round_count_produces_a_different_block ... ok
@@ -960,7 +960,7 @@ test with_rounds_ten_equals_the_frozen_default ... ok
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests\sampling.rs (D:\hearth-target\debug\deps\sampling-27491fb93030b4b3.exe)
+     Running tests\sampling.rs (<target-dir>\debug\deps\sampling-27491fb93030b4b3.exe)
 
 running 12 tests
 test btree_map_is_accepted_directly ... ok
@@ -978,7 +978,7 @@ test unsorted_input_is_rejected_with_the_offending_index ... ok
 
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_store-18349c171c6b0e49.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\world_store-18349c171c6b0e49.exe)
 
 running 124 tests
 test actor_log::tests::a_truncated_record_is_reported_instead_of_silently_ignored ... ok
@@ -1108,7 +1108,7 @@ test tests::header_layout_constant_matches_the_documented_size ... ok
 
 test result: ok. 124 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s
 
-     Running tests\saves_sqlite.rs (D:\hearth-target\debug\deps\saves_sqlite-a2e56462d205fab8.exe)
+     Running tests\saves_sqlite.rs (<target-dir>\debug\deps\saves_sqlite-a2e56462d205fab8.exe)
 
 running 13 tests
 test a_legitimate_pointer_commits_and_is_readable ... ok
@@ -1127,7 +1127,7 @@ test unsupported_schema_is_refused ... ok
 
 test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
 
-     Running tests\snapshot_container.rs (D:\hearth-target\debug\deps\snapshot_container-000c8a7936af453c.exe)
+     Running tests\snapshot_container.rs (<target-dir>\debug\deps\snapshot_container-000c8a7936af453c.exe)
 
 running 17 tests
 test a_failed_replace_leaves_the_previous_generation_readable ... ok

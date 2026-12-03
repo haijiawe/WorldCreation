@@ -234,8 +234,8 @@ identical = True
 
 ## 5. 变异测试（5 条，私有副本）
 
-做法：`robocopy D:\WorldCreation D:\WorldCreation\.tmp\mut /E /XD .git .tmp apps assets node_modules`，
-`CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-mut`，在 `.tmp\mut` 里改，主树不动。
+做法：`robocopy <repo> <repo>\.tmp\mut /E /XD .git .tmp apps assets node_modules`，
+`CARGO_TARGET_DIR=<repo>\.tmp\target-mut`，在 `.tmp\mut` 里改，主树不动。
 基线 `cargo test -q -p world-sim --lib` = 187 passed（改测试前）／190 passed（改后）。
 
 ### 变异①：运输成本设为 0（"贸易变免费"）
@@ -359,7 +359,7 @@ test result: FAILED. 1 passed; 2 failed
 
 ---
 
-## 6. 门禁原始输出（主树，`CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-trade`）
+## 6. 门禁原始输出（主树，`CARGO_TARGET_DIR=<repo>\.tmp\target-trade`）
 
 ```text
 $ cargo test -p world-sim --all-targets                                   EXIT=0

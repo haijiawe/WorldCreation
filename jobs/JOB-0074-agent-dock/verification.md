@@ -55,7 +55,7 @@ Rust 侧 **一行未改**。
 ## 3. 界面证据（真跑，不是快照）
 
 演示世界的读数是真实数据：`worldctl new --seed 3 --archetype realistic_earth` + `worldctl tick --ticks 4000` + `worldctl save`（schema 7），
-宿主以 `WORLDCREATION_DATA_DIR=D:\WorldCreation\.tmp\demo-data` 启动。
+宿主以 `WORLDCREATION_DATA_DIR=<repo>\.tmp\demo-data` 启动。
 
 截图里可见：tick 4000 / revision 4000、生灵 767 存活共 771、地点 18、日历第 1 年第 166 天；
 右栏顶部「模型与开关：AI 已关闭 / disabled / 未接模型 / 队列 0 / 在飞 0」，其下「待审批 0 · 完整队列」以及「没有待审批的请求。队列是空的，不是读不出来」。

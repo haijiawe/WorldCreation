@@ -1,7 +1,7 @@
 //! CAP-014: seed derivation across three levels (universe → star → planet).
 //!
 //! 这里要紧的性质，正是当年写旧 `seeds.ts` 想要
-//! defend (see its header, `D:\NPC\packages\fate-core\src\world\universe\seeds.ts:5-22`):
+//! defend (see its header, `<legacy-repo>\packages\fate-core\src\world\universe\seeds.ts:5-22`):
 //!
 //! * never `parent + index` — that aliases streams between far-apart indices;
 //! * derivation must not depend on generation order or process state, so a

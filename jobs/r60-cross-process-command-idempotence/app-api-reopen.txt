@@ -1,5 +1,5 @@
-   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
-   Compiling app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
+   Compiling world-sim v0.1.0 (<repo>\crates\world-sim)
+   Compiling app-api v0.1.0 (<repo>\crates\app-api)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 23.49s
      Running unittests src\lib.rs (target\debug\deps\app_api-6a3a10b83b4adb3b.exe)
 

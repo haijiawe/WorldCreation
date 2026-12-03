@@ -1,4 +1,4 @@
-   Compiling fate-engine v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\fate-engine)
+   Compiling fate-engine v0.1.0 (<repo>\crates\fate-engine)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 1.94s
      Running unittests src\lib.rs (target\debug\deps\fate_engine-3b39e4a1ddf2ea46.exe)
 

@@ -1,4 +1,4 @@
-   Compiling app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
+   Compiling app-api v0.1.0 (<repo>\crates\app-api)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 24.96s
      Running unittests src\lib.rs (target\debug\deps\app_api-6a3a10b83b4adb3b.exe)
 
@@ -427,7 +427,7 @@ test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 running 9 tests
 test the_reason_code_closed_set_is_the_frozen_seven ... ok
 test a_destination_whose_parent_does_not_exist_is_refused ... ok
-Junction created for C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-diagnostics-export-junction-15752-1\linked.wcdiag <<===>> C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-diagnostics-export-junction-15752-1\target
+Junction created for %USERPROFILE%\AppData\Local\wc-test-temp\app-api-diagnostics-export-junction-15752-1\linked.wcdiag <<===>> %USERPROFILE%\AppData\Local\wc-test-temp\app-api-diagnostics-export-junction-15752-1\target
 test a_directory_junction_at_the_destination_is_refused_as_a_symlink ... ok
 test a_disabled_switch_refuses_the_export_and_writes_nothing ... ok
 test a_package_holds_one_payload_and_a_self_describing_manifest ... ok
@@ -465,7 +465,7 @@ test case_colliding_file_names_are_refused ... ok
 test parent_directory_escape_is_refused ... ok
 test an_existing_world_id_is_refused ... ok
 test windows_drive_and_unc_paths_are_refused ... ok
-Junction created for C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-export-safety-junction-8888-8\Junction.wcexport\linked <<===>> C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-export-safety-junction-8888-8\junction-target
+Junction created for %USERPROFILE%\AppData\Local\wc-test-temp\app-api-export-safety-junction-8888-8\Junction.wcexport\linked <<===>> %USERPROFILE%\AppData\Local\wc-test-temp\app-api-export-safety-junction-8888-8\junction-target
 test only_listed_files_are_read ... ok
 test symlinked_entries_are_refused ... ok
 

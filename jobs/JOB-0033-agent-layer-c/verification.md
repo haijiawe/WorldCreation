@@ -5,7 +5,7 @@
 | 判定 | **partial**（两条 CAP 都只交付纯逻辑侧） |
 
 > 绑定：开工时 HEAD `93e8573e291a728b59eaef6095e6b267550241cc`。本 job 的改动**未提交**，工作树状态见 §2。
-> 环境：Windows 10.0.26200、`rustc 1.96.0` / `cargo 1.96.0`、`CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-agentc`（私有 target，未删任何他人 target）、cwd `D:\WorldCreation`。
+> 环境：Windows 10.0.26200、`rustc 1.96.0` / `cargo 1.96.0`、`CARGO_TARGET_DIR=<repo>\.tmp\target-agentc`（私有 target，未删任何他人 target）、cwd `<repo>`。
 > 判定：**partial**（两条 CAP 都只交付纯逻辑侧）。
 
 
@@ -60,7 +60,7 @@
 
 | 命令/入口 | 退出码或结果 | 关键输出 | 环境 |
 |---|---|---|---|
-| `cargo test -p agent-runtime --all-targets` | 0 | TARGETS=24、PASSED_SUM=468、0 failed | 私有 target，cwd `D:\WorldCreation` |
+| `cargo test -p agent-runtime --all-targets` | 0 | TARGETS=24、PASSED_SUM=468、0 failed | 私有 target，cwd `<repo>` |
 | `cargo clippy -p agent-runtime --all-targets --all-features -- -D warnings` | 0 | `Finished dev profile`，无 warning | 同上 |
 | `cargo fmt -p agent-runtime -- --check` | 0 | 无 diff | 同上 |
 | `cargo run --quiet -p boundary-check -- --rules docs/dependency-rules.json` | 0 | `violations=0`；`io-free scan agent-runtime: 53 .rs file(s) ... 0 io hit(s)` | 同上 |
@@ -83,7 +83,7 @@ G1_TEST_EXIT=0
 ### G2 clippy
 
 ```text
-    Checking agent-runtime v0.1.0 (D:\WorldCreation\crates\agent-runtime)
+    Checking agent-runtime v0.1.0 (<repo>\crates\agent-runtime)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.62s
 G2_CLIPPY_EXIT=0
 ```
@@ -165,7 +165,7 @@ b011205323aacbc7b46adbdf2b50c5a1070faf9e3e65ea097a1a02ecba275b55  src/lib.rs
 | M4 | `chronicle.rs` 删掉每 tick 的 `MAX_FACTS_PER_ENTRY` 判断（有界变无界） | 101 | `a_tick_holds_at_most_sixteen_facts`、`every_error_code_is_reachable` | `tests\chronicle.rs:154:10: the seventeenth fact is refused: ()`；`tests\chronicle.rs:334:10: the seventeenth fact is refused: ()` |
 | M5 | `group_chat.rs` 把文本校验挪到成员状态/回合检查之前（校验顺序错） | 101 | `posting_validates_the_room_the_member_the_state_then_the_turn` | `tests\group_chat.rs:242:5: assertion left == right failed; left: FieldTooLong; right: MemberMuted` |
 
-  还原核对（原始 SHA-256 与还原后 SHA-256 完全一致，由脚本 `D:\WorldCreation\.tmp\agentc-mutations\run_mutations.py` 打印 `identical=True`，逐条原始日志在同目录 `M1-*.txt` … `M5-*.txt`）：
+  还原核对（原始 SHA-256 与还原后 SHA-256 完全一致，由脚本 `<repo>\.tmp\agentc-mutations\run_mutations.py` 打印 `identical=True`，逐条原始日志在同目录 `M1-*.txt` … `M5-*.txt`）：
 
 ```text
 M1 restored sha256=981d0ef42d6810cb7cf3b0b0e72935dbbcef7fd62c0d59782156874bef8a7be9 identical=True

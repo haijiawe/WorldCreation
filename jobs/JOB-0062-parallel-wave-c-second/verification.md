@@ -6,7 +6,7 @@
 | Landed in | `83b0584` |
 | Started from | `3158f17` |
 | Scale | `18 files changed, 1261 insertions(+), 273 deletions(-)` |
-| Environment | Windows, `CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-main`, rust 1.96.0, node 24.21.0 |
+| Environment | Windows, `CARGO_TARGET_DIR=<repo>\.tmp\target-main`, rust 1.96.0, node 24.21.0 |
 
 ## 1. What was delivered
 

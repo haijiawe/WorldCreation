@@ -7,7 +7,7 @@
 | 落地提交 | `82c71f6` |
 | 规模 | `34 个文件，+2,871 / −70` |
 | 基线 | 起始与回滚点 `89c7ddf`；分支 `main`；`SchemaVersion` 6 → **7** |
-| 环境 | Windows 11 / Rust 1.96.0 / `CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-main` |
+| 环境 | Windows 11 / Rust 1.96.0 / `CARGO_TARGET_DIR=<repo>\.tmp\target-main` |
 
 ## 1. 落地的文件
 

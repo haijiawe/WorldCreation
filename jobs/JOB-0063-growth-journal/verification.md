@@ -40,8 +40,8 @@ appended four narrative rows through `NarrativeStore`, and called
 
 ```
 E2E records_written=3 narrative_rows=4 skipped=1 reason=None
-E2E journal=D:\WorldCreation\.tmp\growth-e2e\data\worlds\7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\growth\journal.jsonl
-E2E names=D:\WorldCreation\.tmp\growth-e2e\data\worlds\7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\growth\names.json
+E2E journal=<repo>\.tmp\growth-e2e\data\worlds\7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\growth\journal.jsonl
+E2E names=<repo>\.tmp\growth-e2e\data\worlds\7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\growth\names.json
 ```
 
 Four stored rows, three records: the fourth row's subject was a **location**, and invariant 2 says

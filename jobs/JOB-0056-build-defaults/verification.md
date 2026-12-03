@@ -8,7 +8,7 @@ Verdict: **completed (this slice)**. No capability moves; `docs/06` accounting i
 job. What changed is the cost of a build and the set of things a gate notices.
 
 Starting commit `c775c3d`; landed as **`f5349f2`** (12 files, +838 -35). Every number below was produced on that tree plus this job's diff, in
-`D:\WorldCreation`, with `CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-main`.
+`<repo>`, with `CARGO_TARGET_DIR=<repo>\.tmp\target-main`.
 
 ## 1. Files
 

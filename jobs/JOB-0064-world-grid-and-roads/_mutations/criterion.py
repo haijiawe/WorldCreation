@@ -1,7 +1,7 @@
 import json
 import pathlib
 
-BASE = pathlib.Path(r"D:\WorldCreation\.tmp")
+BASE = pathlib.Path(r"<repo>\.tmp")
 out = []
 for seed in range(1, 7):
     old = json.loads((BASE / "g1-seeds-ordinal" / f"seed{seed}.json").read_text(encoding="utf-8-sig"))

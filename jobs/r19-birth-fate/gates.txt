@@ -3,7 +3,7 @@
 - 日期：2026-11-29
 - 环境：Windows 11 / PowerShell 7 / Rust 1.96 / Node v22
 - 前置：`$env:TMP = Join-Path $env:LOCALAPPDATA "wc-test-temp"`、`$env:TEMP = $env:TMP`（见 `AGENTS.md` §4.1）
-- 仓库根：`E:\GitHub\我的项目\WorldCreation-main`
+- 仓库根：`<repo>`
 
 | # | 命令 | 退出码 | 结果 | 日志 |
 |---|---|---|---|---|

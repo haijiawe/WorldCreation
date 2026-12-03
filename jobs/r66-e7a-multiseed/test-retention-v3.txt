@@ -1,5 +1,5 @@
-   Compiling world-store v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-store)
-   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+   Compiling world-store v0.1.0 (<repo>\crates\world-store)
+   Compiling world-sim v0.1.0 (<repo>\crates\world-sim)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 18.36s
      Running tests\retention.rs (target\debug\deps\retention-c0818b91fc409f07.exe)
 

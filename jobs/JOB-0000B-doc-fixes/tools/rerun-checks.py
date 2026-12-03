@@ -12,7 +12,7 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(r"D:\WorldCreation")
+ROOT = Path(r"<repo>")
 HERE = Path(__file__).resolve().parent
 
 spec = importlib.util.spec_from_file_location("wc_patches", HERE / "apply-patches.py")

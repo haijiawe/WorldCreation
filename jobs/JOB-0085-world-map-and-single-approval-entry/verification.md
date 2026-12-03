@@ -42,17 +42,17 @@
 
 ## 3. 实测证据
 
-环境：`D:\WorldCreation`，HEAD 提交前为 dd6996e。
+环境：`<repo>`，HEAD 提交前为 dd6996e。
 
 ### 3.1 类型与测试
 
 ```
-cd 'D:\WorldCreation\apps\studio'; npx tsc --noEmit -p tsconfig.json
+cd '<repo>\apps\studio'; npx tsc --noEmit -p tsconfig.json
 → TSC EXIT=0
 ```
 
 ```
-cd 'D:\WorldCreation\apps\studio'; npx vitest run --reporter=dot
+cd '<repo>\apps\studio'; npx vitest run --reporter=dot
 → Test Files  72 passed (72)
 →       Tests  1046 passed (1046)
 →   Duration  11.75s（另一次 10.89s）
@@ -74,7 +74,7 @@ cd 'D:\WorldCreation\apps\studio'; npx vitest run --reporter=dot
 ### 3.2 类名门禁
 
 ```
-cd 'D:\WorldCreation'; python tools/dev/ui-class-check.py
+cd '<repo>'; python tools/dev/ui-class-check.py
 → ui-class-check: OK (748 css classes, 630 jsx tokens, 0 orphans, 0 dead blocks)
 → UICLASS EXIT=0
 ```

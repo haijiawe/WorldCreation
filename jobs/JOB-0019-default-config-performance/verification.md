@@ -11,7 +11,7 @@
 > 若要在别的提交上引用本文数字，先在那个提交上重跑同一组门禁。任何后续改动（尤其 `crates/world-sim/**`、`crates/world-gen/**`、`crates/world-store/**`、`assets/content/**`）都要求重跑并把新输出贴回来。
 
 施工单元：`u-perf-default`。契约见同目录 `contract.md`。本文件只记录**实测**结果：所有数字、退出码与失败文本都来自真实跑过的命令。
-命令一律在 `D:\WorldCreation` 下执行，私有构建目录 `CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-perf`（opt2）、`.tmp\target-perf0`（opt0）、
+命令一律在 `<repo>` 下执行，私有构建目录 `CARGO_TARGET_DIR=<repo>\.tmp\target-perf`（opt2）、`.tmp\target-perf0`（opt0）、
 `.tmp\target-perf-rel`（release）；临时探针在 `.tmp\perf-0019\`，交付前删除。
 
 三个 profile 的区分是本报告的关键，先说清楚：

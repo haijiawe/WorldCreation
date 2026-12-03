@@ -81,7 +81,7 @@ ok: the per-user directory was not touched by the overridden run
 ### Leg 3 — without the marker the ordinary location is used
 
 ```
-leg 3 data_dir:            C:\Users\Administrator\AppData\Roaming\com.worldcreation.studio
+leg 3 data_dir:            %USERPROFILE%\AppData\Roaming\com.worldcreation.studio
 ok: the per-user directory is used when no marker exists
 ```
 

@@ -36,7 +36,7 @@
 
 ## 3. 实测证据
 
-**主理人亲自跑的部分**（`CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-main`）：
+**主理人亲自跑的部分**（`CARGO_TARGET_DIR=<repo>\.tmp\target-main`）：
 
 | 命令/入口 | 退出码 | 关键输出 |
 |---|---|---|
@@ -58,7 +58,7 @@
 
 ### 3.1 人口曲线（1,000 being × 1,000 tick，seed 1，`realistic_earth`，14 系统）
 
-harness 不在仓库里（`D:\WorldCreation\.tmp\s8\poprun`，独立 workspace，跑完即删），**这是本验证最弱的一环**，见 §7。
+harness 不在仓库里（`<repo>\.tmp\s8\poprun`，独立 workspace，跑完即删），**这是本验证最弱的一环**，见 §7。
 
 | 指标 | 14 系统（本切片） | 13 系统（关掉 `population_system`） | JOB-0007 记录 |
 |---|---|---|---|

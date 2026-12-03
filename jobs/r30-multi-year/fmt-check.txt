@@ -1,4 +1,4 @@
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl\src\commands.rs:354:
+Diff in \\?\<repo>\tools\dev\worldctl\src\commands.rs:354:
      // 文件不存在时两处都为 0，而不是报错——新世界还没写过任何批次。
      let archive_path = world_dir.join(world_store::archive::ARCHIVE_FILE);
      let archive_bytes = std::fs::metadata(&archive_path).map_or(0, |meta| meta.len());

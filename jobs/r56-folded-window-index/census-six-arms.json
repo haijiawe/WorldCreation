@@ -16,7 +16,7 @@
       "tundra site 2": 35
     },
     "archetype": "realistic_earth",
-    "archive_path": "C:\\Users\\MSUser\\AppData\\Local\\Temp\\worldctl-census-22384-1796034010571111300-0-1-1000\\narrative-archive.bin",
+    "archive_path": "%USERPROFILE%\\AppData\\Local\\Temp\\worldctl-census-22384-1796034010571111300-0-1-1000\\narrative-archive.bin",
     "beings": 1000,
     "births": 0,
     "deaths": 254,
@@ -110,7 +110,7 @@
       "tundra site 2": 69
     },
     "archetype": "realistic_earth",
-    "archive_path": "C:\\Users\\MSUser\\AppData\\Local\\Temp\\worldctl-census-14748-1796034013979466700-0-1-1000\\narrative-archive.bin",
+    "archive_path": "%USERPROFILE%\\AppData\\Local\\Temp\\worldctl-census-14748-1796034013979466700-0-1-1000\\narrative-archive.bin",
     "beings": 1000,
     "births": 0,
     "deaths": 12,
@@ -198,7 +198,7 @@
       "tundra site 1": 139
     },
     "archetype": "realistic_earth",
-    "archive_path": "C:\\Users\\MSUser\\AppData\\Local\\Temp\\worldctl-census-24248-1796034017169562200-0-1-1000\\narrative-archive.bin",
+    "archive_path": "%USERPROFILE%\\AppData\\Local\\Temp\\worldctl-census-24248-1796034017169562200-0-1-1000\\narrative-archive.bin",
     "beings": 1000,
     "births": 0,
     "deaths": 12,
@@ -468,7 +468,7 @@
       "tundra site 1": 139
     },
     "archetype": "realistic_earth",
-    "archive_path": "C:\\Users\\MSUser\\AppData\\Local\\Temp\\worldctl-census-22488-1796034027028643400-0-1-1000\\narrative-archive.bin",
+    "archive_path": "%USERPROFILE%\\AppData\\Local\\Temp\\worldctl-census-22488-1796034027028643400-0-1-1000\\narrative-archive.bin",
     "beings": 1000,
     "births": 0,
     "deaths": 12,

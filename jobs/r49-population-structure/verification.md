@@ -165,11 +165,11 @@ deaths_by_location 全部相同。**band 宽度一条未改**，只把六条锚�
 ## 10. 复现
 
 ```powershell
-$env:PATH = "C:\Windows\System32;C:\Windows;D:\Dev\Git\cmd;D:\Dev\cargo\bin;$env:PATH"
+$env:PATH = "C:\Windows\System32;C:\Windows;C:\Program Files\Git\cmd;%USERPROFILE%\.cargo\bin;$env:PATH"
 $env:TMP  = Join-Path $env:LOCALAPPDATA 'wc-test-temp'
 $env:TEMP = $env:TMP
 New-Item -ItemType Directory -Path $env:TMP -Force | Out-Null
-Set-Location 'E:\GitHub\我的项目\WorldCreation-main'
+Set-Location '<repo>'
 
 # 全量门禁（349 秒）
 cargo test --workspace --all-targets --no-fail-fast --jobs 2 -- `
@@ -191,7 +191,7 @@ target\release\worldctl.exe replay --world-dir .tmp\r49-world1000 --to 1000
 
 # 六臂（repin-baseline.mjs 会重写 tests/population/baseline.json，只在确认要重钉时跑）
 node jobs\r49-population-structure\repin-baseline.mjs
-& "C:\Users\MSUser\AppData\Local\Microsoft\WinGet\Packages\Casey.Just_Microsoft.Winget.Source_8wekyb3d8bbwe\just.exe" test-population
+& "%USERPROFILE%\AppData\Local\Microsoft\WinGet\Packages\Casey.Just_Microsoft.Winget.Source_8wekyb3d8bbwe\just.exe" test-population
 
 # 144 格
 node jobs\r49-population-structure\update-grid.mjs

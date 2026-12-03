@@ -95,7 +95,7 @@ output_blake3=66   biosphere=52   civilization=36   narrative=22   feedback=10
 
 ### 4.2 本机没有 `just` 与 `pwsh`，人口门禁用等价方式直跑（**第二次运行已按 lead 给的 PATH 前缀实跑 `just test-population`，见 §4.5.3**）
 
-- 第一次运行时 `just` 与 `pwsh` 都不在默认 PATH（`pwsh` 版本报告为 5.1.26100，即 Windows PowerShell）；第二次运行按 lead 给的前缀 `$env:PATH = "C:\Users\MSUser\pwsh7\;…\Casey.Just_…\;" + $env:PATH` 恢复后，`just test-population` 可以正常实跑。
+- 第一次运行时 `just` 与 `pwsh` 都不在默认 PATH（`pwsh` 版本报告为 5.1.26100，即 Windows PowerShell）；第二次运行按 lead 给的前缀 `$env:PATH = "%USERPROFILE%\pwsh7\;…\Casey.Just_…\;" + $env:PATH` 恢复后，`just test-population` 可以正常实跑。
 - 因此 `just test-population` 用它的等价物执行：直接运行 `tests/population/run.ps1` 的函数体（`cargo test --manifest-path tests/population/Cargo.toml`，`CARGO_TARGET_DIR=.tmp/target-population`）。
 - **退出码 1，`nature_live` 臂大面积漂移**，典型项：
   - `deaths_by_location`：tundra site 2 从 39 → 23，mediterranean site 1 从 0 → 1，tropical_savanna 两个站点从 0 → 3/3；

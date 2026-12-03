@@ -145,7 +145,7 @@ just test-e2e-rebuild                                                   -> E2E S
 
 ## 5. 变异（7/7 KILLED）
 
-驱动器 `jobs/JOB-0042-military-layer/_mutations/`（原文 transcript）与运行时脚本 `D:\WorldCreation\.tmp\mil-mutations.py`：先验证基线绿才允许变异，每轮只改一处，跑 `--lib --test military --test politics`（`--test-threads=1`），`finally` 无条件从 pristine 恢复并按 SHA-256 逐文件核对（`final restore byte-identical: True`），最后跑一次 `post-restore` 确认树仍绿（`post-restore SURVIVED exit 0`）。
+驱动器 `jobs/JOB-0042-military-layer/_mutations/`（原文 transcript）与运行时脚本 `<repo>\.tmp\mil-mutations.py`：先验证基线绿才允许变异，每轮只改一处，跑 `--lib --test military --test politics`（`--test-threads=1`），`finally` 无条件从 pristine 恢复并按 SHA-256 逐文件核对（`final restore byte-identical: True`），最后跑一次 `post-restore` 确认树仍绿（`post-restore SURVIVED exit 0`）。
 
 | # | 变异 | 结果 | 原始失败文本（节选） |
 |---|---|---|---|
@@ -196,7 +196,7 @@ failed_check=the writer exited on its own (exit code 1) before the kill; the win
 `world_sim::default_registry()` 是产品入口（`worldctl` 与 `tests/performance` 都调它），这意味着
 「不带 region 的世界」在生产路径上根本 tick 不了——只是没有人在那条路径上跑过。
 
-**修法**（`D:\WorldCreation\.tmpix-regionless-worlds.py`）：把三个系统（`dynasty_system` 30、
+**修法**（`<repo>\.tmpix-regionless-worlds.py`）：把三个系统（`dynasty_system` 30、
 `diplomacy_system` 29、`war_system` 31）的 subject 查找从 `Result` 降为 `Option`，并在 `run` 开头
 `let Some(world) = subject(cx.state) else { return Ok(()) };`。理由与「没有日历就没有按年规则」
 完全同构：**没有 region 的世界没有朝廷、没有派系、没有战争，对这三个系统是惰性的，不是坏的**。

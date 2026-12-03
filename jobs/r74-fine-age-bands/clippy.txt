@@ -1,2 +1,2 @@
-    Checking repo-map v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\repo-map)
+    Checking repo-map v0.1.0 (<repo>\tools\dev\repo-map)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.57s

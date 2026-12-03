@@ -1,5 +1,5 @@
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_store-18349c171c6b0e49.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\world_store-18349c171c6b0e49.exe)
 
 running 124 tests
 test agent::tests::the_schema_checksum_is_a_stable_blake3_hex_digest ... ok
@@ -129,7 +129,7 @@ test snapshot::tests::exhausted_retries_surface_a_retryable_error ... ok
 
 test result: ok. 124 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
 
-     Running benches\snapshot_bench.rs (D:\hearth-target\debug\deps\snapshot_bench-722546633e984cfd.exe)
+     Running benches\snapshot_bench.rs (<target-dir>\debug\deps\snapshot_bench-722546633e984cfd.exe)
 ## Codec measurement: postcard vs bincode
 
 - machine: windows x86_64

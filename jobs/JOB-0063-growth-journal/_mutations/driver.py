@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(r"D:\WorldCreation")
+ROOT = Path(r"<repo>")
 FILE = ROOT / "crates" / "app-api" / "src" / "growth.rs"
 EVIDENCE = ROOT / ".tmp" / "growth-0063-evidence"
 PRistine = FILE.read_bytes()
@@ -80,7 +80,7 @@ def test_command():
     # Two invocations on purpose: `--lib ... --test growth` makes cargo run only one of them, and a
     # mutation that only the other target catches would be recorded as SURVIVED.
     return (
-        'set "CARGO_TARGET_DIR=D:\\WorldCreation\\.tmp\\target-main" && '
+        'set "CARGO_TARGET_DIR=<repo>\\.tmp\\target-main" && '
         "(cargo test -p app-api --lib growth:: -- --test-threads=1"
         " && cargo test -p app-api --test growth -- --test-threads=1)"
     )

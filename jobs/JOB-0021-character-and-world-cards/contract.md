@@ -289,14 +289,14 @@ packages/contracts/**  docs/**  tests/**  tools/**  justfile  assets/**
 ### 验收命令（从仓库根运行）
 
 ```powershell
-$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-cards2'
+$env:CARGO_TARGET_DIR='<repo>\.tmp\target-cards2'
 cargo check -p app-api
 cargo test -p app-api --all-targets
 cargo test -p app-api --test card_export
 cargo clippy -p app-api --all-targets --all-features -- -D warnings
 cargo fmt -p app-api -- --check
 cd apps\studio\src-tauri; cargo test --all-targets; cargo clippy --all-targets --all-features -- -D warnings
-cd D:\WorldCreation
+cd <repo>
 cargo run --quiet -p boundary-check -- --rules docs/dependency-rules.json
 ```
 

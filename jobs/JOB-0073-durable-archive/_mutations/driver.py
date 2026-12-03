@@ -1,6 +1,6 @@
 import hashlib, io, os, shutil, subprocess, sys
 
-ROOT = r"D:\WorldCreation"
+ROOT = r"<repo>"
 SESSION = os.path.join(ROOT, r"crates\world-sim\src\session.rs")
 RETENTION = os.path.join(ROOT, r"crates\world-sim\src\retention.rs")
 OUTDIR = os.path.join(ROOT, r".tmp\g2-mutations")

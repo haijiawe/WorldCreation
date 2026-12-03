@@ -79,7 +79,7 @@ the bulk of each `.pdb`. `release` is untouched, so the reproducible-build gate 
 ## Acceptance
 
 ```powershell
-$env:CARGO_TARGET_DIR="D:\WorldCreation\.tmp\target-main"
+$env:CARGO_TARGET_DIR="<repo>\.tmp\target-main"
 cargo test --workspace --all-targets --no-run     # then measure target-main
 just setup-check
 just test-python

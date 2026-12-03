@@ -24,7 +24,7 @@ failures:
 
 test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 212 filtered out; finished in 0.00s
 
-   Compiling app-api v0.1.0 (D:\WorldCreation\crates\app-api)
+   Compiling app-api v0.1.0 (<repo>\crates\app-api)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 6.04s
      Running unittests src\lib.rs (.tmp\target-main\debug\deps\app_api-f109dfd262fb718f.exe)
 error: test failed, to rerun pass `-p app-api --lib`

@@ -105,8 +105,8 @@ the repository source tree.
 ## 3. Running it
 
 ```powershell
-# from D:\WorldCreation
-$env:CARGO_TARGET_DIR = 'D:\WorldCreation\.tmp\target-main'
+# from <repo>
+$env:CARGO_TARGET_DIR = '<repo>\.tmp\target-main'
 
 # all three windows
 pwsh -NoProfile -File tests\fault-injection\run-all.ps1
@@ -179,7 +179,7 @@ checks=M` (exit 1).
 
 ## 4. Reproducing a window by hand
 
-Window 2 (the easiest to watch) — three consoles/terminals from `D:\WorldCreation`:
+Window 2 (the easiest to watch) — three consoles/terminals from `<repo>`:
 
 ```powershell
 # 1) start the writer; it prints markers and then pauses 5s between bytes and commit

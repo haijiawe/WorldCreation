@@ -1,6 +1,6 @@
     Blocking waiting for file lock on build directory
     Finished `test` profile [unoptimized + debuginfo] target(s) in 25.20s
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_sim-486f1c4f1550b9d4.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\world_sim-486f1c4f1550b9d4.exe)
 
 running 1031 tests
 test agentfield::field::tests::the_object_table_is_the_old_one ... ok

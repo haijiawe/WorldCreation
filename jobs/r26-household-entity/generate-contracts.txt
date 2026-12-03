@@ -1,2 +1,2 @@
 cargo run --quiet -p contracts-gen -- --out packages/contracts/src/generated
-contracts-gen: wrote bindings.ts and index.ts to E:\GitHub\我的项目\WorldCreation-main\packages\contracts\src\generated
+contracts-gen: wrote bindings.ts and index.ts to <repo>\packages\contracts\src\generated

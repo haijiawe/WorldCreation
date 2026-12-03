@@ -21,23 +21,23 @@
 
 | 路径 | 变更 | 原因 |
 |---|---|---|
-| `D:\WorldCreation\crates\app-api\src\export\fate.rs` | 新增（约 1200 行，含 21 条测试） | CAP-097 主体：导出流程、代理出生输入、命盘清单、原因码闭集 |
-| `D:\WorldCreation\crates\app-api\tests\fate_chart_export.rs` | 新增（5 条集成测试） | 只走公开 API 的端到端验证：真实存档 → 真实导出 → 磁盘字节断言 |
-| `D:\WorldCreation\crates\app-api\src\export.rs` | 追加 `mod fate;` 与 `pub use fate::{…}` | 暴露新入口；`fate` 作为 `export` 子模块以复用其私有写入器/路径规则，不放宽任何可见性 |
-| `D:\WorldCreation\crates\app-api\src\lib.rs` | 追加 re-export | 与既有 `ExportReport`/`export_world` 同风格，从 crate 根可取 |
-| `D:\WorldCreation\crates\app-api\src\test_support.rs` | 抽出 `seed_world_with(..., populate)`；`seed_world` 改为委托 | `WorldState::default()` 没有 being，导出测试需要种一个 being；既有 `seed_world` 语义不变 |
-| `D:\WorldCreation\crates\app-api\Cargo.toml` | 追加 `fate-engine = { path = "../fate-engine" }` | 导出是派生视图，必须现场算盘；`docs/dependency-rules.json:399` 已允许该边 |
-| `D:\WorldCreation\crates\fate-engine\src\lib.rs` | 追加 `ENGINE_VERSION`、`CHART_SCHEMA_VERSION`、`civil_year_days` | 清单要记录真实引擎版本/schema 版本（不在 app-api 另定义一份）；闰年规则由引擎提供，app-api 不重写 |
-| `D:\WorldCreation\apps\studio\src-tauri\src\lib.rs` | 追加第 9 条 IPC `export_fate_chart` + 适配器 + 1 条宿主测试；更新冻结的 snake_case 断言 | 宿主接线；错误继续走既有 wire 映射（`ApiError`/`ErrorCode`/`details.reason`） |
-| `D:\WorldCreation\apps\studio\src-tauri\Cargo.lock` | cargo 自动更新（+128/−5） | `app-api → fate-engine` 新依赖边导致（新增 `block-buffer` 等 sha2 传递依赖） |
-| `D:\WorldCreation\jobs\JOB-0020-fate-chart-export\contract.md` | 新增 | 本 job 契约 |
-| `D:\WorldCreation\jobs\JOB-0020-fate-chart-export\verification.md` | 新增 | 本文件 |
+| `<repo>\crates\app-api\src\export\fate.rs` | 新增（约 1200 行，含 21 条测试） | CAP-097 主体：导出流程、代理出生输入、命盘清单、原因码闭集 |
+| `<repo>\crates\app-api\tests\fate_chart_export.rs` | 新增（5 条集成测试） | 只走公开 API 的端到端验证：真实存档 → 真实导出 → 磁盘字节断言 |
+| `<repo>\crates\app-api\src\export.rs` | 追加 `mod fate;` 与 `pub use fate::{…}` | 暴露新入口；`fate` 作为 `export` 子模块以复用其私有写入器/路径规则，不放宽任何可见性 |
+| `<repo>\crates\app-api\src\lib.rs` | 追加 re-export | 与既有 `ExportReport`/`export_world` 同风格，从 crate 根可取 |
+| `<repo>\crates\app-api\src\test_support.rs` | 抽出 `seed_world_with(..., populate)`；`seed_world` 改为委托 | `WorldState::default()` 没有 being，导出测试需要种一个 being；既有 `seed_world` 语义不变 |
+| `<repo>\crates\app-api\Cargo.toml` | 追加 `fate-engine = { path = "../fate-engine" }` | 导出是派生视图，必须现场算盘；`docs/dependency-rules.json:399` 已允许该边 |
+| `<repo>\crates\fate-engine\src\lib.rs` | 追加 `ENGINE_VERSION`、`CHART_SCHEMA_VERSION`、`civil_year_days` | 清单要记录真实引擎版本/schema 版本（不在 app-api 另定义一份）；闰年规则由引擎提供，app-api 不重写 |
+| `<repo>\apps\studio\src-tauri\src\lib.rs` | 追加第 9 条 IPC `export_fate_chart` + 适配器 + 1 条宿主测试；更新冻结的 snake_case 断言 | 宿主接线；错误继续走既有 wire 映射（`ApiError`/`ErrorCode`/`details.reason`） |
+| `<repo>\apps\studio\src-tauri\Cargo.lock` | cargo 自动更新（+128/−5） | `app-api → fate-engine` 新依赖边导致（新增 `block-buffer` 等 sha2 传递依赖） |
+| `<repo>\jobs\JOB-0020-fate-chart-export\contract.md` | 新增 | 本 job 契约 |
+| `<repo>\jobs\JOB-0020-fate-chart-export\verification.md` | 新增 | 本文件 |
 
 未触碰（按契约禁碰并已用 `git status` 核对）：`crates/world-sim/**`、`crates/world-domain/**`、`crates/world-store/**`、`crates/world-ai/**`、`crates/model-client/**`、`crates/process-guard/**`、`crates/agent-runtime/**`、`crates/world-gen/**`、`tools/**`、`tests/**`、`justfile`、`docs/**`、`assets/**`、`apps/studio/src/**`（前端 TS 一行未改）。
 
 ## 3. 实测证据
 
-环境：Windows，Rust workspace `D:\WorldCreation`，`$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-fateexp'`（私有 target，未用 `.tmp\target-main`，未碰他人 target）。
+环境：Windows，Rust workspace `<repo>`，`$env:CARGO_TARGET_DIR='<repo>\.tmp\target-fateexp'`（私有 target，未用 `.tmp\target-main`，未碰他人 target）。
 
 ### 3.1 门禁（原始结论行）
 

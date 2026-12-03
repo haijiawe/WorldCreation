@@ -1,4 +1,4 @@
-   Compiling agent-runtime v0.1.0 (D:\WorldCreation\crates\agent-runtime)
+   Compiling agent-runtime v0.1.0 (<repo>\crates\agent-runtime)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 5.28s
      Running unittests src\lib.rs (.tmp\target-scene\debug\deps\agent_runtime-b26c9fdf080e643b.exe)
 

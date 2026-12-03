@@ -42,7 +42,7 @@
 
 ## 3. 实测证据
 
-主理人亲自复跑（`CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-main`）：
+主理人亲自复跑（`CARGO_TARGET_DIR=<repo>\.tmp\target-main`）：
 
 | 命令 | 结果 |
 |------|------|
@@ -134,7 +134,7 @@ M1 用的篡改是**等长**替换（`Lynx` → `LYNX`）：字节数检查挡�
 |------|------|------------------|
 | `tests/packaging/verify-installer.ps1` | 124 s | `PACKAGING: PASS installer=…WorldCreation Studio_0.1.0_x64-setup.exe size=3888692 sha256=D5B6B657…761E0` |
 | `tests/packaging/upgrade-rollback.ps1` | 131 s | `upgrade=0.1.0->0.1.1 world=28e5d814bf44129500bb7b3021133eb1 schema_version=4 rollback=SNAPSHOT_VERSION_UNSUPPORTED rollback_simulated=yes mutation=none killed_pid=28776,3872,4100 registry_key_removed=True left_behind=0 freed=13.4 MiB` |
-| `tests/packaging/clean-machine.ps1` | 7 s | `install=pass data_dir=C:\Users\Administrator\AppData\Roaming\com.worldcreation.studio created=True env_stripped=0 sidecar_error=NotFound ai_mode=disabled->no_model webview2=157.0.4341.46` |
+| `tests/packaging/clean-machine.ps1` | 7 s | `install=pass data_dir=%USERPROFILE%\AppData\Roaming\com.worldcreation.studio created=True env_stripped=0 sidecar_error=NotFound ai_mode=disabled->no_model webview2=157.0.4341.46` |
 
 变异腿：`upgrade-rollback.ps1 -Mutation upgrade-deletes-world` → **exit 1**（16 条断言红）。
 环境不可用（构建超时）→ **exit 3**（`SKIPPED: the 0.1.0 NSIS build timed out after 5.2 s`），
@@ -230,7 +230,7 @@ harness 二进制随 target 一起删除，下次运行会自动重建（约 40 
 
 ### 12.3 真实采样值（本机 Windows，20 逻辑核）
 
-用私有副本里的探测程序 `cargo run -p app-api --example diag_probe` 取的真实输出（探测程序只在 `D:\WorldCreation\.tmp\diag-mut` 里，未进主树）：
+用私有副本里的探测程序 `cargo run -p app-api --example diag_probe` 取的真实输出（探测程序只在 `<repo>\.tmp\diag-mut` 里，未进主树）：
 
 ```json
 bare     = { "platform": "windows", "rss_bytes": "4427776", "handle_count": "68", "thread_count": "4",
@@ -245,7 +245,7 @@ session2 = { "platform": "windows", "rss_bytes": "6701056", "handle_count": "68"
 
 ### 12.4 三条变异（私有副本，主树未被改动）
 
-私有副本：`D:\WorldCreation\.tmp\diag-mut`（只含需要的 13 个 crate + `assets/`，独立 `CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-mut`）。每条变异先备份原文件、改一处、跑 `cargo test -p app-api --test diagnostics`、贴原始失败文本、立刻 restore。restore 后同一副本 12/12 绿，说明红灯来自变异本身。
+私有副本：`<repo>\.tmp\diag-mut`（只含需要的 13 个 crate + `assets/`，独立 `CARGO_TARGET_DIR=<repo>\.tmp\target-mut`）。每条变异先备份原文件、改一处、跑 `cargo test -p app-api --test diagnostics`、贴原始失败文本、立刻 restore。restore 后同一副本 12/12 绿，说明红灯来自变异本身。
 
 **变异① — 去掉脱敏函数里的路径替换（删掉 model-path 与 user-profile 两条规则的应用）**
 
@@ -295,4 +295,4 @@ test result: FAILED. 11 passed; 1 failed
 - **真实宿主进程未采过**：句柄/线程数只在测试进程上验证，未在 `studio-host.exe`（Tauri + WebView2）上采样。
 - **脱敏是启发式**：不识别 UNC 路径（`\\server\share`）、不识别 `%LOCALAPPDATA%` 等 shell 变量写法、不识别注册表路径；未做模糊测试或真实日志语料回归。
 - **`.wcdiag` 包 / 开关 / 日志 / 错误面板 / trace 关联**：均未实现，因此 CAP-114、CAP-115 都没有端到端验收，只有库层证据。
-- 本切片未改 `docs/**`，未改 `packages/contracts/**` 生成物；`cargo test/clippy/fmt` 三门禁在 `D:\WorldCreation\.tmp\target-diag2` 私有 target 下通过。
+- 本切片未改 `docs/**`，未改 `packages/contracts/**` 生成物；`cargo test/clippy/fmt` 三门禁在 `<repo>\.tmp\target-diag2` 私有 target 下通过。

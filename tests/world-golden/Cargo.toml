@@ -1,4 +1,5 @@
 [package]
+license = "Apache-2.0"
 name = "world-golden"
 description = "Committed golden of the postcard bytes world-gen produces for every archetype and a fixed seed set."
 version.workspace = true

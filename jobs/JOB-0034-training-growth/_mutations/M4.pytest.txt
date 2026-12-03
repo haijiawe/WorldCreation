@@ -4,7 +4,7 @@
 ================================== FAILURES ===================================
 ________ test_being_anon_is_a_stable_pseudonym_of_the_id_not_the_name _________
 
-growth_export = {'archive': WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-41/test_being_anon_i...xported_at_source': 'unset', 'clock': "the tool never reads the system clock; exported_at is the caller's value", ...}}
+growth_export = {'archive': WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-41/test_being_anon_i...xported_at_source': 'unset', 'clock': "the tool never reads the system clock; exported_at is the caller's value", ...}}
 
     def test_being_anon_is_a_stable_pseudonym_of_the_id_not_the_name(growth_export):
         samples = read_lines(growth_export["dataset"])

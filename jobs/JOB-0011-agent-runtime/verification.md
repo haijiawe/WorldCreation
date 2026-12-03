@@ -40,7 +40,7 @@
 
 ## 3. 实测证据
 
-环境：Windows 11，`rustc 1.96`，`CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-main`，从仓库根执行。
+环境：Windows 11，`rustc 1.96`，`CARGO_TARGET_DIR=<repo>\.tmp\target-main`，从仓库根执行。
 
 | 命令 | 退出码 | 关键输出 |
 |---|---|---|
@@ -135,7 +135,7 @@
 
 `memory.digest()` 的规范编码严格等于契约 §8.3 的五段：`sequence(u64 LE) | tick(u64 LE) | kind(u8) | text_len(u32 LE) | text bytes`，逐条拼接后走第一批的自实现 BLAKE3（`crate::hash`）。
 
-### 10.3 实测证据（主理人亲自重跑，`CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-main`）
+### 10.3 实测证据（主理人亲自重跑，`CARGO_TARGET_DIR=<repo>\.tmp\target-main`）
 
 ```
 cargo test -p agent-runtime --all-targets
@@ -154,7 +154,7 @@ cargo run -p boundary-check -- --rules docs/dependency-rules.json          → e
 
 ### 10.4 变异（3 条，`a2-agent-plan` 在私有副本里做，我采信其原始失败文本）
 
-私有副本 `D:\WorldCreation\.tmp\a2-mut` + 私有 target，每条前后 `cargo clean -p agent-runtime`，还原后 28 个源码文件 SHA-256 与仓库逐字节相等（`FINAL_RESTORE_HASH_MISMATCH_COUNT=0`）。
+私有副本 `<repo>\.tmp\a2-mut` + 私有 target，每条前后 `cargo clean -p agent-runtime`，还原后 28 个源码文件 SHA-256 与仓库逐字节相等（`FINAL_RESTORE_HASH_MISMATCH_COUNT=0`）。
 
 | 变异 | 原始失败 |
 | --- | --- |
@@ -235,7 +235,7 @@ cargo test -p agent-runtime --all-targets
   = 181 passed / 0 failed
 ```
 
-终值（`CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-agent`）：
+终值（`CARGO_TARGET_DIR=<repo>\.tmp\target-agent`）：
 
 ```
 running 101 tests  test result: ok. 101 passed   (lib)

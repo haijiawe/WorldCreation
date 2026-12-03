@@ -1,4 +1,4 @@
-   Compiling perf-baseline v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\performance)
+   Compiling perf-baseline v0.1.0 (<repo>\tests\performance)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 1.68s
      Running tests\harness.rs (target\debug\deps\harness-25b8db19ecfa2cdc.exe)
 

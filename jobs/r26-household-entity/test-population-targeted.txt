@@ -1,4 +1,4 @@
-   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+   Compiling world-sim v0.1.0 (<repo>\crates\world-sim)
 warning: unused variable: `ids`
    --> crates\world-sim\src\birth.rs:819:28
     |

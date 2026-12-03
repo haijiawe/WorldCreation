@@ -4,7 +4,7 @@
 ================================== FAILURES ===================================
 _________________ test_sample_hash_detects_a_replaced_message _________________
 
-growth_export = {'archive': WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-40/test_sample_hash_...xported_at_source': 'unset', 'clock': "the tool never reads the system clock; exported_at is the caller's value", ...}}
+growth_export = {'archive': WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-40/test_sample_hash_...xported_at_source': 'unset', 'clock': "the tool never reads the system clock; exported_at is the caller's value", ...}}
 
     def test_sample_hash_detects_a_replaced_message(growth_export):
         dataset = growth_export["dataset"]
@@ -21,7 +21,7 @@ E        +  where {'content-mismatch', 'manifest-hash-mismatch'} = failure_codes
 tests\test_growth.py:316: AssertionError
 _________ test_sample_content_hash_covers_the_messages_and_the_split __________
 
-growth_export = {'archive': WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-40/test_sample_conte...xported_at_source': 'unset', 'clock': "the tool never reads the system clock; exported_at is the caller's value", ...}}
+growth_export = {'archive': WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-Administrator/pytest-40/test_sample_conte...xported_at_source': 'unset', 'clock': "the tool never reads the system clock; exported_at is the caller's value", ...}}
 
     def test_sample_content_hash_covers_the_messages_and_the_split(growth_export):
         sample = read_lines(growth_export["dataset"])[0]

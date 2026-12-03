@@ -1,7 +1,7 @@
 # R31 玩家命令闭环 门禁记录
 
 - 日期：2026-11-29
-- 环境：Windows / PowerShell 7.6.4，仓库 `E:\GitHub\我的项目\WorldCreation-main`；Rust 门禁前设 `TMP=TEMP=%LOCALAPPDATA%\wc-test-temp`；本机无 `pnpm`，前端用 `npx`。
+- 环境：Windows / PowerShell 7.6.4，仓库 `<repo>`；Rust 门禁前设 `TMP=TEMP=%LOCALAPPDATA%\wc-test-temp`；本机无 `pnpm`，前端用 `npx`。
 - 结论：下表命令全部 exit 0；全量 Rust **201 段 / 3,953 passed / 0 failed / 9 ignored / 0 filtered**（R30 为 3,934 passed，本批 +19）；144 格审计 PASS 15 / FAIL 0（D1 75 / D2 25 / N/A 44）；无命令 28 人一年 `state_hash=e15625d4…` 与 R30 基线**逐位相同**，证明本批不改变既有历史。
 
 | 命令 / 入口 | 退出码 | 关键输出 | 证据文件 |

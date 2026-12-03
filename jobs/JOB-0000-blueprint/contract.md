@@ -10,21 +10,21 @@
 
 ## 输入约束
 
-- 旧项目路径：`D:\NPC`，只读。
+- 旧项目路径：`<legacy-repo>`，只读。
 - 不读取或采信旧 README、docs、dev-jobs、memory、交接文档。
 - 旧存档、旧 seed 和旧目录结构均不兼容、不迁移。
 - 全功能进入目标范围，但实现分批推进。
 
 ## 允许创建
 
-- `D:\WorldCreation\README.md`
-- `D:\WorldCreation\AGENTS.md`
-- `D:\WorldCreation\docs\**`
-- `D:\WorldCreation\jobs\JOB-0000-blueprint\**`
+- `<repo>\README.md`
+- `<repo>\AGENTS.md`
+- `<repo>\docs\**`
+- `<repo>\jobs\JOB-0000-blueprint\**`
 
 ## 明确不做
 
-- 不修改 `D:\NPC`。
+- 不修改 `<legacy-repo>`。
 - 不创建业务代码、依赖清单、lockfile 或虚拟工程骨架。
 - 不安装依赖、不启动桌面应用、不运行全量旧测试。
 - 不把性能目标写成已实测结果。

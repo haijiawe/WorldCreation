@@ -582,7 +582,7 @@ failures:
 
 test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.85s
 
-   Compiling world-sim v0.1.0 (D:\WorldCreation\crates\world-sim)
+   Compiling world-sim v0.1.0 (<repo>\crates\world-sim)
 warning: unused variable: `home`
    --> crates\world-sim\src\systems\frontier_system.rs:393:14
     |

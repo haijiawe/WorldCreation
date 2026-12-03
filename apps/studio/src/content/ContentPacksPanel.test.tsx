@@ -90,7 +90,7 @@ function createdWorld(overrides: Partial<CreatedWorldReport> = {}): CreatedWorld
     name: '新大陆',
     tick: '0',
     revision: '1',
-    directory: 'D:/WorldCreation/workspaces/00112233445566778899aabbccddeeff',
+    directory: 'D:/workspace/workspaces/00112233445566778899aabbccddeeff',
     content_pack: 'alpha-pack',
     content_origin: 'user',
     state_hash: DIGEST_A,

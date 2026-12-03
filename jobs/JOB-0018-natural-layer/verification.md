@@ -11,7 +11,7 @@
 > 若要在别的提交上引用本文数字，先在那个提交上重跑同一组门禁。任何后续改动（尤其 `crates/world-sim/**`、`crates/world-gen/**`、`crates/world-store/**`、`assets/content/**`）都要求重跑并把新输出贴回来。
 
 施工单元：`u-nature`。契约见同目录 `contract.md`。本文件只记录**实测**结果：所有数字、退出码与失败文本都来自真实跑过的命令，
-没有一条是推断。命令一律在 `D:\WorldCreation` 下执行，构建目录 `CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-nature`。
+没有一条是推断。命令一律在 `<repo>` 下执行，构建目录 `CARGO_TARGET_DIR=<repo>\.tmp\target-nature`。
 
 ---
 

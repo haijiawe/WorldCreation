@@ -1,6 +1,6 @@
 === check-generated ===
 cargo run --quiet -p contracts-gen -- --out .tmp/generated
-contracts-gen: wrote bindings.ts and index.ts to E:\GitHub\我的项目\WorldCreation-main\.tmp\generated
+contracts-gen: wrote bindings.ts and index.ts to <repo>\.tmp\generated
 check-generated: OK
 EXIT=0
 === check-repo-map ===
@@ -40,5 +40,5 @@ note: assets check verifies the manifest shape, per-file bytes/sha256, files[] c
 EXIT=0
 === kernel-vectors ===
 cargo run --quiet -p kernel-vectors -- --check
-kernel-vectors: OK E:\GitHub\我的项目\WorldCreation-main\tests\kernel-vectors\golden/kernel-vectors.txt (4086 bytes, 50 vectors)
+kernel-vectors: OK <repo>\tests\kernel-vectors\golden/kernel-vectors.txt (4086 bytes, 50 vectors)
 EXIT=0

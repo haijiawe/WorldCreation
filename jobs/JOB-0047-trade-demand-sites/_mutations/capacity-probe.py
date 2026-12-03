@@ -10,7 +10,7 @@ import re
 import subprocess
 import sys
 
-ROOT = pathlib.Path(r"D:\WorldCreation")
+ROOT = pathlib.Path(r"<repo>")
 TARGET = ROOT / ".tmp" / "target-population"
 PATH = ROOT / "crates" / "world-sim" / "src" / "systems" / "trade_system.rs"
 

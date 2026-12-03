@@ -2,9 +2,9 @@
 
 ## 1. 环境与起法
 
-- 本机 1420 端口属于另一个项目（`E:\GitHub\我的项目\hbot-master\apps\web` 的 vite，09:49 启动），不杀它；Studio 前端用 `npm run dev -- --port 1421` 起在 1421。
+- 本机 1420 端口属于另一个项目（`<repo>\hbot-master\apps\web` 的 vite，09:49 启动），不杀它；Studio 前端用 `npm run dev -- --port 1421` 起在 1421。
 - `apps/studio/src-tauri/tauri.conf.json` 的 `devUrl` 与 `devCsp` 临时改成 1421，`cargo build --bin studio-host`（debug，增量 7 秒）后启动；验证结束已把两处改回 1420（`git status` 无残留）。
-- 数据目录：`WORLDCREATION_DATA_DIR=E:\GitHub\我的项目\WorldCreation-main\.tmp\r45-studio-data`，世界在 `worlds\421177beb0fec07906f9ee0d66527956\`（从 `.tmp\r45-world1000` 复制，tick 8760、`133659c7…`）。
+- 数据目录：`WORLDCREATION_DATA_DIR=<repo>\.tmp\r45-studio-data`，世界在 `worlds\421177beb0fec07906f9ee0d66527956\`（从 `.tmp\r45-world1000` 复制，tick 8760、`133659c7…`）。
 - CDP：`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`，用 `Runtime.evaluate` 读真实 DOM 与点击按钮，不占鼠标键盘。
 
 ## 2. 步骤与读数

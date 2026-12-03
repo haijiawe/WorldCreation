@@ -261,20 +261,20 @@ mod tests {
 
     #[test]
     fn rel_path_is_forward_slashed() {
-        let root = Path::new("D:/WorldCreation");
-        let rel = rel_path(root, Path::new("D:/WorldCreation/crates/world-domain")).unwrap();
+        let root = Path::new("D:/workspace");
+        let rel = rel_path(root, Path::new("D:/workspace/crates/world-domain")).unwrap();
         assert_eq!(rel, "crates/world-domain");
     }
 
     #[test]
     fn rel_path_outside_root_is_none() {
-        assert!(rel_path(Path::new("D:/WorldCreation"), Path::new("D:/Elsewhere/x")).is_none());
+        assert!(rel_path(Path::new("D:/workspace"), Path::new("D:/Elsewhere/x")).is_none());
     }
 
     #[test]
     fn rel_path_is_case_insensitive_fallback() {
-        let root = Path::new("D:/WorldCreation");
-        let rel = rel_path(root, Path::new("d:/worldcreation/crates/app-api")).unwrap();
+        let root = Path::new("D:/workspace");
+        let rel = rel_path(root, Path::new("d:/workspace/crates/app-api")).unwrap();
         assert_eq!(rel, "crates/app-api");
     }
 

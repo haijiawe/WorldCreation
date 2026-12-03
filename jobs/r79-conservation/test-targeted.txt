@@ -1,7 +1,7 @@
-   Compiling app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
-   Compiling worldctl v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl)
+   Compiling app-api v0.1.0 (<repo>\crates\app-api)
+   Compiling worldctl v0.1.0 (<repo>\tools\dev\worldctl)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 11.43s
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\app_api-6a3a10b83b4adb3b.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\app_api-6a3a10b83b4adb3b.exe)
 
 running 375 tests
 test access::tests::roles_parse_case_insensitively_and_reject_unknown_values ... ok
@@ -382,7 +382,7 @@ test diagnostics::sampling::tests::the_sampling_window_starts_at_zero_and_only_g
 
 test result: ok. 375 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.83s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_domain-11ff7179cd0adb11.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\world_domain-11ff7179cd0adb11.exe)
 
 running 115 tests
 test calendar::tests::a_coarse_clock_where_one_tick_is_one_hour_round_trips_on_hour_boundaries ... ok
@@ -503,7 +503,7 @@ test id::tests::allocator_has_no_collisions_over_a_large_range ... ok
 
 test result: ok. 115 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_hydro-fd3123533690edfc.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\world_hydro-fd3123533690edfc.exe)
 
 running 27 tests
 test basin::tests::系数越界与初始含水量超容都被拒绝 ... ok
@@ -536,7 +536,7 @@ test soil::tests::the_table_covers_all_five_textures ... ok
 
 test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_sim-9ef578511e91fa4f.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\world_sim-9ef578511e91fa4f.exe)
 
 running 1035 tests
 test agentfield::choice::tests::a_wealthy_actor_can_afford_what_a_penniless_one_cannot ... ok
@@ -1577,7 +1577,7 @@ test session::tests::a_long_run_replays_across_daily_retention_boundaries ... ok
 
 test result: ok. 1035 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.07s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\worldctl-f8d7a310209955f2.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\worldctl-f8d7a310209955f2.exe)
 
 running 50 tests
 test census::tests::impossible_parameters_are_refused_as_usage_errors ... ok

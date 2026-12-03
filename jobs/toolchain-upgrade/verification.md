@@ -3,7 +3,7 @@
 - 日期：2026-12-02
 - 环境：Windows 11（NT 10.0），PowerShell 7.6.4，`x86_64-pc-windows-msvc`
 - 实际工具链：Rust `1.100.1`（`20ddd0171 2026-11-25` / cargo `3acc79c0c 2026-11-05`）、Node `26.14.0`、Python `3.15.2`
-- Rust target：`C:\Users\MSUser\AppData\Local\wc-target-1100`（原因见 §4.1）
+- Rust target：`%USERPROFILE%\AppData\Local\wc-target-1100`（原因见 §4.1）
 - 起始提交：`1ab3199 quality-gate-cleanup: 修复契约门禁并统一实现计数`
 
 ## 1. 实测
@@ -49,8 +49,8 @@ cargo test --workspace --all-targets --no-fail-fast --jobs 1 -- `
 
 | 检查 | 结果 |
 |---|---|
-| `D:\Dev\Python315\python.exe -m pytest tests -q --basetemp=../../.tmp/pytest-base-315` | exit 0；**704 passed / 1 skipped**（22.61 s） |
-| `D:\Dev\Python315\python.exe -m ruff check services/training --select E4,E7,E9,F` | exit 0；`All checks passed!` |
+| `C:\Tools\Python315\python.exe -m pytest tests -q --basetemp=../../.tmp/pytest-base-315` | exit 0；**704 passed / 1 skipped**（22.61 s） |
+| `C:\Tools\Python315\python.exe -m ruff check services/training --select E4,E7,E9,F` | exit 0；`All checks passed!` |
 
 ### 1.6 其余门禁
 
@@ -89,9 +89,9 @@ cargo test --workspace --all-targets --no-fail-fast --jobs 1 -- `
 
 ## 4. 偏差、未验证与剩余风险
 
-### 4.1 `D:\hearth-target` 的构建脚本清理失败（环境）
+### 4.1 `<target-dir>` 的构建脚本清理失败（环境）
 
-Rust 1.100.1 下，`proc-macro2 1.0.107` / `thiserror 2.0.21` 的构建脚本在 `D:\hearth-target`（以及新建的 `D:\hearth-target-1100`）清理 `out\probe` 时稳定报 `os error 145 目录不是空的`；`--jobs 1` 仍复现。换到 `C:\Users\MSUser\AppData\Local\wc-target-1100` 后同一份源码、同一工具链构建正常。已确认不是本批代码问题，所有 Rust 门禁改用 C 盘 target。未定位根因（最可能是该盘的文件系统/安全软件过滤），因此**不能声称 D 盘 target 可用**。
+Rust 1.100.1 下，`proc-macro2 1.0.107` / `thiserror 2.0.21` 的构建脚本在 `<target-dir>`（以及新建的 `<target-dir>-1100`）清理 `out\probe` 时稳定报 `os error 145 目录不是空的`；`--jobs 1` 仍复现。换到 `%USERPROFILE%\AppData\Local\wc-target-1100` 后同一份源码、同一工具链构建正常。已确认不是本批代码问题，所有 Rust 门禁改用 C 盘 target。未定位根因（最可能是该盘的文件系统/安全软件过滤），因此**不能声称 D 盘 target 可用**。
 
 ### 4.2 为通过新 lint 修改的代码与依赖
 

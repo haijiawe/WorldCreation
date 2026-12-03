@@ -1,5 +1,5 @@
-   Compiling world-store v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-store)
-   Compiling kernel-vectors v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\kernel-vectors)
+   Compiling world-store v0.1.0 (<repo>\crates\world-store)
+   Compiling kernel-vectors v0.1.0 (<repo>\tests\kernel-vectors)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 1.73s
      Running tests\golden.rs (target\debug\deps\golden-60fb1a3c2d5da4fe.exe)
 

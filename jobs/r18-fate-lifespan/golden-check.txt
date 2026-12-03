@@ -1,4 +1,4 @@
-   Compiling world-golden v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\world-golden)
+   Compiling world-golden v0.1.0 (<repo>\tests\world-golden)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.89s
      Running `target\debug\world-golden.exe --check`
-ok: E:\GitHub\我的项目\WorldCreation-main\tests\world-golden\golden/world-golden.txt matches the generator (234 vectors, 33 archetype/seed worlds)
+ok: <repo>\tests\world-golden\golden/world-golden.txt matches the generator (234 vectors, 33 archetype/seed worlds)

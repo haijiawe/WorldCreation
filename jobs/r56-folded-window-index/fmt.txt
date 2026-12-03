@@ -1,4 +1,4 @@
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\retention.rs:463:
+Diff in \\?\<repo>\crates\world-sim\src\retention.rs:463:
  #[cfg(test)]
  mod archive_tests {
      use super::*;
@@ -9,7 +9,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\reten
 [0m 
      /// 把一条事实追加进日志，仿佛某个系统写过它一样，并推进 sequence。
      fn plant(state: &mut WorldState, kind: &str) {
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\world-sim\src\state.rs:1217:
+Diff in \\?\<repo>\crates\world-sim\src\state.rs:1217:
      /// 跳过 `tick < since` 的前缀。返回的迭代器只遍历窗口内的事件；如果以后允许把
      /// 旧 tick 的事件回填到任一数组，这个前提就被破坏，必须改回全量过滤。
      pub fn folded_events_since(&self, since: Tick) -> impl Iterator<Item = &EventEnvelope> {

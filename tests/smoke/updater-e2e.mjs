@@ -132,13 +132,24 @@ if (error) {
 
 const state = await text('[data-testid="update-state"]');
 const version = await text('[data-testid="update-version"]');
+const currentVersion = await text('[data-testid="update-current-version"]');
 const endpoint = await text('[data-testid="update-endpoint"]');
 console.log(`UPDATE_STATE=${state}`);
 console.log(`UPDATE_VERSION=${version}`);
+console.log(`UPDATE_CURRENT_VERSION=${currentVersion}`);
 console.log(`UPDATE_ENDPOINT=${endpoint}`);
-await screenshot('update-available');
+await screenshot(mode === 'current' ? 'update-current' : 'update-available');
 
-if (state !== 'available' || version !== '0.2.0') {
+if (currentVersion !== before) {
+  throw new Error(
+    `update panel reported current version ${JSON.stringify(currentVersion)}, host says ${JSON.stringify(before)}`,
+  );
+}
+if (mode === 'current') {
+  if (state !== 'current') {
+    throw new Error(`expected current, got state=${JSON.stringify(state)} version=${JSON.stringify(version)}`);
+  }
+} else if (state !== 'available' || version !== '0.2.0') {
   throw new Error(`expected available 0.2.0, got state=${JSON.stringify(state)} version=${JSON.stringify(version)}`);
 }
 

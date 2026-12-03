@@ -644,7 +644,7 @@ test trade_is_the_only_difference_between_the_arms ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
 
-   Compiling world-sim v0.1.0 (D:\WorldCreation\crates\world-sim)
+   Compiling world-sim v0.1.0 (<repo>\crates\world-sim)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 3.24s
      Running unittests src\lib.rs (.tmp\target-main\debug\deps\world_sim-0bc3604635919487.exe)
      Running tests\trade.rs (.tmp\target-main\debug\deps\trade-1e2e6360ab90a7f8.exe)

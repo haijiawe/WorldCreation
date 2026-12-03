@@ -3,7 +3,7 @@
 //!
 //! # 来源
 //!
-//! 移植自 `packages/fate-core/src/world/virtual/CelestialLayer.ts`（`D:\NPC`，
+//! 移植自 `packages/fate-core/src/world/virtual/CelestialLayer.ts`（`<legacy-repo>`，
 //! 只读）：`STAR_TABLE`、三条幂律
 //! （`luminosity = mass^3.5`、`radius = mass^0.8`、`temperature = 5800·√mass`）、
 //! 宜居带边界、按原型选择恒星、`generatePlanet` 的

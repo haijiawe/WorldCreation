@@ -194,7 +194,7 @@ cargo run -p boundary-check -- --rules docs/dependency-rules.json
 
 ## 7. 私有目录纪律
 
-- 私有 target：`D:\WorldCreation\.tmp\target-b9`；变异副本：`D:\WorldCreation\.tmp\b9-mut`。
+- 私有 target：`<repo>\.tmp\target-b9`；变异副本：`<repo>\.tmp\b9-mut`。
 - 还原后 `cargo clean -p world-sim`（`Copy-Item` 保留旧 mtime → 假绿）。
 - 用完删私有 target（曾因多个私有 target 撑爆磁盘导致 `ENOSPC`）。
 

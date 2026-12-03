@@ -31,7 +31,7 @@ failures:
 
 test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
 
-   Compiling world-sim v0.1.0 (D:\WorldCreation\crates\world-sim)
+   Compiling world-sim v0.1.0 (<repo>\crates\world-sim)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 5.92s
      Running tests\nature.rs (.tmp\target-main\debug\deps\nature-6cb38c67797d91e2.exe)
 error: test failed, to rerun pass `-p world-sim --test nature`
@@ -52,6 +52,6 @@ test systems::needs_system::tests::values_clamp_instead_of_wrapping ... ok
 
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 639 filtered out; finished in 0.00s
 
-   Compiling world-sim v0.1.0 (D:\WorldCreation\crates\world-sim)
+   Compiling world-sim v0.1.0 (<repo>\crates\world-sim)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 9.34s
      Running unittests src\lib.rs (.tmp\target-main\debug\deps\world_sim-c24a0b130dfff738.exe)

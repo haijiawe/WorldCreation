@@ -6,7 +6,7 @@ test the_log_stops_growing_with_the_tick_count ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.89s
 
-   Compiling worldctl v0.1.0 (D:\WorldCreation\tools\dev\worldctl)
-   Compiling population-baseline v0.0.0 (D:\WorldCreation\tests\population)
+   Compiling worldctl v0.1.0 (<repo>\tools\dev\worldctl)
+   Compiling population-baseline v0.0.0 (<repo>\tests\population)
     Finished `test` profile [optimized + debuginfo] target(s) in 3.37s
      Running tests\budget.rs (.tmp\target-population\debug\deps\budget-2c7ef39f80246f2b.exe)

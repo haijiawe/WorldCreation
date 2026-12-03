@@ -1,5 +1,5 @@
 {
   "exit": 0,
-  "stdout": "{\"action\":\"inspect\",\"capabilities\":\"content,rules\",\"capability_ok\":true,\"content_hash\":\"e8df3e69424eff84b7c3aed62bceba5fbfb6d85911f77eb5a5f8b33f703a9fe3\",\"dataset_version\":\"1\",\"entries\":18,\"format_version\":\"2\",\"kind\":\"content\",\"layers\":[\"pack\",\"standard\",\"harsh\"],\"needs_migration\":\"false\",\"overridden_fields\":[{\"field\":\"hunger_per_tick_bp\",\"origin\":\"harsh\"}],\"pack_dir\":\"E:/GitHub/我的项目/WorldCreation-main/.tmp/r50-pack-v1-out\",\"rules_digest\":\"fe9869fb71d838dd8dc26c1ff2da4563\",\"ruleset_ids\":[\"standard\",\"harsh\"],\"writes_rules\":true}",
+  "stdout": "{\"action\":\"inspect\",\"capabilities\":\"content,rules\",\"capability_ok\":true,\"content_hash\":\"e8df3e69424eff84b7c3aed62bceba5fbfb6d85911f77eb5a5f8b33f703a9fe3\",\"dataset_version\":\"1\",\"entries\":18,\"format_version\":\"2\",\"kind\":\"content\",\"layers\":[\"pack\",\"standard\",\"harsh\"],\"needs_migration\":\"false\",\"overridden_fields\":[{\"field\":\"hunger_per_tick_bp\",\"origin\":\"harsh\"}],\"pack_dir\":\"<repo>/.tmp/r50-pack-v1-out\",\"rules_digest\":\"fe9869fb71d838dd8dc26c1ff2da4563\",\"ruleset_ids\":[\"standard\",\"harsh\"],\"writes_rules\":true}",
   "stderr": ""
 }

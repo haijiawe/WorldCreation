@@ -39,7 +39,7 @@
 | 命令/入口 | 退出码或结果 | 关键输出 | 环境 |
 |---|---|---|---|
 | `cargo run -q -p boundary-check -- --rules docs/dependency-rules.json` | exit 0 | `boundary-check: OK modules=25 modules_present=25 packages=22 dependency_edges=46 npm_edges=0 files_scanned=359 violations=0` | Windows 11，rustc 1.96.0 |
-| `cargo test -p process-guard --all-targets` | exit 0 | lib `6 passed`；fixture bin `0 passed`；platform_contract `2 passed`；process_tree `3 passed`（6.97 s） | `CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-winjob2` |
+| `cargo test -p process-guard --all-targets` | exit 0 | lib `6 passed`；fixture bin `0 passed`；platform_contract `2 passed`；process_tree `3 passed`（6.97 s） | `CARGO_TARGET_DIR=<repo>\.tmp\target-winjob2` |
 | `cargo test -p model-client --all-targets` | exit 0 | 11 个测试二进制全 ok（合计 92 passed / 3 ignored，本轮未踩既有 flaky） | 同上 |
 | `cargo clippy -p process-guard -p model-client --all-targets --all-features -- -D warnings` | exit 0 | 无输出（`Finished dev profile`） | 同上；`--all-features` 同时打开 `mutation-no-kill-on-close` + `force-noop-backend` |
 | `cargo clippy -p process-guard -p model-client --all-targets -- -D warnings` | exit 0 | 无输出 | 默认 features |
@@ -49,7 +49,7 @@
 
 ### 3.1 正向：有 job，杀 owner → 三层树全灭
 
-手工脚本 `D:\WorldCreation\.tmp\exp\tree-evidence.ps1`（用 `Get-Process` 独立取证，不依赖测试断言），原始输出 `D:\WorldCreation\.tmp\exp\final-evidence.txt`：
+手工脚本 `<repo>\.tmp\exp\tree-evidence.ps1`（用 `Get-Process` 独立取证，不依赖测试断言），原始输出 `<repo>\.tmp\exp\final-evidence.txt`：
 
 ```text
 ===== GUARDED (job object, KILL_ON_JOB_CLOSE): the tree must DIE =====
@@ -67,7 +67,7 @@ taskkill /F /PID 22008 -> exit 128; ERROR: The process "22008" not found.
 
 `taskkill` 不带 `/T`，所以「level2/level3 也没了」只能来自 job object；再补一次 `taskkill` 得到 `exit 128 / not found`，排除了「它们只是被 /T 顺带杀掉」的解释。
 
-cargo 测试内部打印（`-- --nocapture`，`D:\WorldCreation\.tmp\pg-process-tree-nocapture.log`）：
+cargo 测试内部打印（`-- --nocapture`，`<repo>\.tmp\pg-process-tree-nocapture.log`）：
 
 ```text
 test killing_the_owner_takes_the_whole_guarded_tree_down ... guarded tree: owner=23484 level2=22860 level3=32648 armed=true attached=true
@@ -102,7 +102,7 @@ control result: level2 pid=17800 was still running 3s after the kill; level3 pid
 
 ### 3.3 变异 1：去掉 `KILL_ON_JOB_CLOSE` → 阳性实验翻转为阴性
 
-用 crate 自带的 feature（主树代码未变）：`cargo test -p process-guard --all-targets --features mutation-no-kill-on-close -- --nocapture`，原始输出 `D:\WorldCreation\.tmp\mut1-nocapture.log`：
+用 crate 自带的 feature（主树代码未变）：`cargo test -p process-guard --all-targets --features mutation-no-kill-on-close -- --nocapture`，原始输出 `<repo>\.tmp\mut1-nocapture.log`：
 
 ```text
 test with_the_flag_absent_the_tree_survives_its_owner ... unprotected tree: owner=16756 level2=18816 level3=19728 armed=false attached=true
@@ -111,13 +111,13 @@ unprotected result: level2 pid=18816 was still running 3s after the kill; level3
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.38s
 ```
 
-注意 `armed=false` 与 `attached=true` 同时出现：**进程确实在 job 里，但 job 没装 kill-on-close**，所以杀 owner 后树活着。这正好把「是 job object 还是 flag 在起作用」拆开——job 本身不够，标志位才是杀手。手工脚本对同一变异构建的取证（`D:\WorldCreation\.tmp\exp\mut1-evidence.txt`）：`GUARDED` 段 owner=18480 被杀后 level2=27708 / level3=22156 仍是 `process-guard-fixture`；`EARLY-CLOSE` 段 level2=22516 / level3=17684 也仍活。
+注意 `armed=false` 与 `attached=true` 同时出现：**进程确实在 job 里，但 job 没装 kill-on-close**，所以杀 owner 后树活着。这正好把「是 job object 还是 flag 在起作用」拆开——job 本身不够，标志位才是杀手。手工脚本对同一变异构建的取证（`<repo>\.tmp\exp\mut1-evidence.txt`）：`GUARDED` 段 owner=18480 被杀后 level2=27708 / level3=22156 仍是 `process-guard-fixture`；`EARLY-CLOSE` 段 level2=22516 / level3=17684 也仍活。
 
 ### 3.4 变异 2：提前关掉 job 句柄 → 子树被提前杀（owner 还活着）
 
-在私有副本 `D:\WorldCreation\.tmp\pg-mutant-early-close`（standalone `Cargo.toml`，不在主树）里把 `attach()` 改成 Assign 成功后立刻 `CloseHandle(self.job)`（`Drop` 里跳过二次关闭）。主树未被污染。
+在私有副本 `<repo>\.tmp\pg-mutant-early-close`（standalone `Cargo.toml`，不在主树）里把 `attach()` 改成 Assign 成功后立刻 `CloseHandle(self.job)`（`Drop` 里跳过二次关闭）。主树未被污染。
 
-`cargo test --test process_tree killing_the_owner`（`CARGO_TARGET_DIR=...\target-mut2`）→ **红**（预期），原始输出 `D:\WorldCreation\.tmp\mut2-test.log`：
+`cargo test --test process_tree killing_the_owner`（`CARGO_TARGET_DIR=...\target-mut2`）→ **红**（预期），原始输出 `<repo>\.tmp\mut2-test.log`：
 
 ```text
 running 1 test
@@ -128,7 +128,7 @@ the fixture printed nothing for 60s (timed out waiting on channel); \
 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 60.13s
 ```
 
-失败方式本身就是证据：level2 在 attach 之后**立刻**被内核杀掉，所以它根本没机会 spawn level3，测试等不到 `SPAWNED` 行。手工取证（`D:\WorldCreation\.tmp\exp\mut2-evidence.txt`）：
+失败方式本身就是证据：level2 在 attach 之后**立刻**被内核杀掉，所以它根本没机会 spawn level3，测试等不到 `SPAWNED` 行。手工取证（`<repo>\.tmp\exp\mut2-evidence.txt`）：
 
 ```text
 --- mutant fixture transcript (stops after GO: level2 never got to spawn level3) ---
@@ -151,7 +151,7 @@ taskkill /F /PID 3392 -> exit 0; ERROR: The process "3392" not found.
 
 （`taskkill` 那行的退出码在脚本里回显为空，是 `$LASTEXITCODE` 被前一条管道清掉的脚本缺陷，不影响结论——`SUCCESS` 文本与随后 `3392 not found` 自洽。）
 
-主树本身也保留了同一机制的**正向**演示：`--close-job-early` 模式下 owner 主动 `drop(guard)` 后，owner 仍活、子树在 ~100 ms 内死（`D:\WorldCreation\.tmp\pg-process-tree-nocapture.log`）：
+主树本身也保留了同一机制的**正向**演示：`--close-job-early` 模式下 owner 主动 `drop(guard)` 后，owner 仍活、子树在 ~100 ms 内死（`<repo>\.tmp\pg-process-tree-nocapture.log`）：
 
 ```text
 test closing_the_job_handle_early_kills_the_tree_but_not_its_owner ... early-close tree: owner=33612 level2=34192 level3=31684 armed=true attached=true

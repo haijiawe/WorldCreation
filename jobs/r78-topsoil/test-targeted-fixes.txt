@@ -1,7 +1,7 @@
 == app-api ==
-   Compiling app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
+   Compiling app-api v0.1.0 (<repo>\crates\app-api)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 15.70s
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\app_api-6a3a10b83b4adb3b.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\app_api-6a3a10b83b4adb3b.exe)
 
 running 374 tests
 test access::tests::roles_parse_case_insensitively_and_reject_unknown_values ... ok
@@ -382,9 +382,9 @@ test diagnostics::sampling::tests::the_sampling_window_starts_at_zero_and_only_g
 test result: ok. 374 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.67s
 
 == kernel ==
-   Compiling kernel-vectors v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\kernel-vectors)
+   Compiling kernel-vectors v0.1.0 (<repo>\tests\kernel-vectors)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.55s
-     Running tests\golden.rs (D:\hearth-target\debug\deps\golden-60fb1a3c2d5da4fe.exe)
+     Running tests\golden.rs (<target-dir>\debug\deps\golden-60fb1a3c2d5da4fe.exe)
 
 running 8 tests
 test render_is_reproducible_within_a_process ... ok
@@ -399,12 +399,12 @@ test golden_vector_count_is_exact_and_no_line_is_skipped ... ok
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
 == perf ==
-   Compiling world-content v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-content)
-   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
-   Compiling world-gen v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-gen)
-   Compiling perf-baseline v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\performance)
+   Compiling world-content v0.1.0 (<repo>\crates\world-content)
+   Compiling world-sim v0.1.0 (<repo>\crates\world-sim)
+   Compiling world-gen v0.1.0 (<repo>\crates\world-gen)
+   Compiling perf-baseline v0.1.0 (<repo>\tests\performance)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 9.99s
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\perf_baseline-aea51da462032755.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\perf_baseline-aea51da462032755.exe)
 
 running 27 tests
 test cli::tests::every_legal_archetype_name_resolves ... ok
@@ -437,7 +437,7 @@ test world::tests::generation_is_deterministic ... ok
 
 test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests\harness.rs (D:\hearth-target\debug\deps\harness-25b8db19ecfa2cdc.exe)
+     Running tests\harness.rs (<target-dir>\debug\deps\harness-25b8db19ecfa2cdc.exe)
 
 running 8 tests
 test the_inflated_world_has_exactly_the_requested_beings_with_valid_references ... ok
@@ -467,9 +467,9 @@ test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; 
 
 error: test failed, to rerun pass `-p perf-baseline --test harness`
 == registry ==
-   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+   Compiling world-sim v0.1.0 (<repo>\crates\world-sim)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.89s
-     Running tests\registry_validation.rs (D:\hearth-target\debug\deps\registry_validation-6194e0cfa352aafc.exe)
+     Running tests\registry_validation.rs (<target-dir>\debug\deps\registry_validation-6194e0cfa352aafc.exe)
 
 running 10 tests
 test cadence_every_zero_is_refused_by_the_cadence_constructor ... ok
@@ -486,10 +486,10 @@ test the_shipped_registry_pins_its_exact_conflict_set ... ok
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
 == worldctl ==
-   Compiling app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
-   Compiling worldctl v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl)
+   Compiling app-api v0.1.0 (<repo>\crates\app-api)
+   Compiling worldctl v0.1.0 (<repo>\tools\dev\worldctl)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 11.15s
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\worldctl-f8d7a310209955f2.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\worldctl-f8d7a310209955f2.exe)
 
 running 49 tests
 test census::tests::spawn_names_round_trip_and_list_the_legal_set ... ok

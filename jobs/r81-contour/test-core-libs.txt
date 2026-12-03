@@ -1,5 +1,5 @@
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.17s
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\fate_engine-3549142e48fef554.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\fate_engine-3549142e48fef554.exe)
 
 running 13 tests
 test almanac::tests::a_world_with_a_twenty_day_moon_has_its_own_phases ... ok
@@ -18,7 +18,7 @@ test luck::tests::yang_year_goes_forward_and_yin_year_backward ... ok
 
 test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_content-8e8df6550f278244.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\world_content-8e8df6550f278244.exe)
 
 running 2 tests
 test pack::tests::预设编号拒绝大写空格与超长 ... ok
@@ -26,7 +26,7 @@ test pack::tests::预设编号接受小写字母数字与连字符 ... ok
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_domain-c6711db948b0101e.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\world_domain-c6711db948b0101e.exe)
 
 running 116 tests
 test calendar::tests::a_40_hour_day_is_accepted_and_projects_hour_39 ... ok
@@ -148,7 +148,7 @@ test version::tests::versions_serialize_as_bare_numbers ... ok
 
 test result: ok. 116 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_gen-f8b43b9aaa4ab6b4.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\world_gen-f8b43b9aaa4ab6b4.exe)
 
 running 43 tests
 test layers::planet::tests::fixed_converts_to_thousandths_without_floats ... ok
@@ -197,7 +197,7 @@ test version::tests::older_and_newer_versions_are_refused ... ok
 
 test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_hydro-c8dc505958d47acc.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\world_hydro-c8dc505958d47acc.exe)
 
 running 29 tests
 test basin::tests::子流域汇聚之和等于全流域折算体积 ... ok
@@ -232,7 +232,7 @@ test soil::tests::topsoil_loss_and_depth_are_inverse ... ok
 
 test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_math-1f0209ea5442b52b.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\world_math-1f0209ea5442b52b.exe)
 
 running 36 tests
 test fixed::tests::denormals_are_accepted_and_quantise_to_zero ... ok
@@ -274,14 +274,14 @@ test transcendental::tests::tan_matches_libm_bit_for_bit ... ok
 
 test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_rng-0e5fd5c749cca197.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\world_rng-0e5fd5c749cca197.exe)
 
 running 1 test
 test key::tests::the_key_stays_64_bytes_and_16_byte_aligned ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_sim-486f1c4f1550b9d4.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\world_sim-486f1c4f1550b9d4.exe)
 
 running 1041 tests
 test agentfield::choice::tests::a_capable_actor_considers_many_deeds_and_a_hopeless_one_considers_none ... ok
@@ -1328,7 +1328,7 @@ test water::tests::the_same_input_produces_the_same_ledger_twice ... ok
 
 test result: ok. 1041 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.34s
 
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_store-18349c171c6b0e49.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\world_store-18349c171c6b0e49.exe)
 
 running 124 tests
 test actor_log::tests::a_truncated_record_is_reported_instead_of_silently_ignored ... ok

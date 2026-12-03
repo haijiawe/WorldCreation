@@ -1,6 +1,6 @@
 //! 旧引擎逐位对照：期望值来自**执行旧 TypeScript 引擎**的输出，而不是抄自本实现。
 //!
-//! 旧实现（只读证据，位于 `D:\NPC`）：
+//! 旧实现（只读证据，位于 `<legacy-repo>`）：
 //!
 //! * `packages\fate-core\src\world\YijingSystem.ts` —— 蓍草/铜钱起卦、`mulberry32`、
 //!   时间起卦（即梅花易数 `castHexagramByTime`）；
@@ -48,7 +48,7 @@ use fate_engine::yijing::{
     hexagram_of_lines, hexagram_short_name, primal_hex_evolution, situation_verdict,
 };
 
-// @generated 由**执行**旧 TypeScript 引擎（D:\NPC\packages\fate-core）产生，
+// @generated 由**执行**旧 TypeScript 引擎（<legacy-repo>\packages\fate-core）产生，
 // 不是转抄。重新生成时把 gen.mjs 放在逐字节补丁后的源码旁边再跑。
 
 /// `mulberry32` 的原始 u32 序列：`(种子, 前 6 个输出)`。

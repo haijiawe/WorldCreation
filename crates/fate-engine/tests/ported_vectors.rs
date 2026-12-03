@@ -2,9 +2,9 @@
 //!
 //! # oracle 是怎么来的
 //!
-//! 旧工程 `D:\NPC` 只有 TS 源码、没有可用的 vitest/esbuild（`node_modules/.bin` 里只有 eslint），
+//! 旧工程 `<legacy-repo>` 只有 TS 源码、没有可用的 vitest/esbuild（`node_modules/.bin` 里只有 eslint），
 //! 无法直接跑 TS。因此用 `node` 写了一个**只做类型注解剥离**的复刻脚本
-//! （`D:\WorldCreation\.tmp\f2-yijing\legacy_ref.mjs`）：
+//! （`<repo>\.tmp\f2-yijing\legacy_ref.mjs`）：
 //!
 //! * 八卦表、64 卦表**由脚本正则从 `yijingData.ts` 原文解析**（不是手工抄写）；
 //! * `mulberry32`（`YijingSystem.ts:213-221`）、`YARROW_BUCKETS`/`yarrowLine`（`:110-121`）、

@@ -1,5 +1,5 @@
-   Compiling world-domain v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-domain)
-   Compiling world-hydro v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-hydro)
+   Compiling world-domain v0.1.0 (<repo>\crates\world-domain)
+   Compiling world-hydro v0.1.0 (<repo>\crates\world-hydro)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 2.27s
      Running unittests src\lib.rs (target\debug\deps\world_hydro-76d5985f8a3d8ee3.exe)
 

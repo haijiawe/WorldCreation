@@ -1,5 +1,5 @@
 {
-  "out": "E:\\GitHub\\我的项目\\WorldCreation-main\\jobs\\r75-e7e-health-ledger\\health-aggregate.json",
+  "out": "<repo>\\jobs\\r75-e7e-health-ledger\\health-aggregate.json",
   "d3": true,
   "gate": {
     "ledger": true,

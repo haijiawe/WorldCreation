@@ -37,3 +37,12 @@ __pycache__/
 .mypy_cache/
 *.egg-info/
 .venv/
+
+# 本地签名/密钥材料（不得提交）
+*.pfx
+*.p12
+*.key
+*.pem
+*.cer
+*.crt
+*.sig

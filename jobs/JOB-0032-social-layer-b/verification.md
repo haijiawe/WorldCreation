@@ -12,10 +12,10 @@
 |----|----|
 | 作业 | JOB-0032 |
 | 施工单元 | `u-social-b` |
-| 仓库 | `D:\WorldCreation`（cwd 的 `D:\NPC` 只是旧工程取证目录，只读，未写入） |
+| 仓库 | `<repo>`（cwd 的 `<legacy-repo>` 只是旧工程取证目录，只读，未写入） |
 | 交付 crate | `crates/world-sim` |
 | 写作用域 | `crates/world-sim/**`、`jobs/JOB-0032-social-layer-b/**` |
-| 私有 target | `$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-socialb'` |
+| 私有 target | `$env:CARGO_TARGET_DIR='<repo>\.tmp\target-socialb'` |
 | 基线 | 系统 21 个，`ALL_META` 21 项，冲突集 110 条，`SchemaVersion::CURRENT == 5` |
 | 交付后 | 系统 24 个，`ALL_META` 24 项，冲突集 156 条，`SchemaVersion::CURRENT` 仍为 **5**（这是 2026-11-17 收口当时的快照；JOB-0036 已把注册表推到 27 个系统 / 27 项 `ALL_META` / 213 条冲突，现状以 `docs/05` 的表为准） |
 | 判定 | **partial**（CAP-053/055/060 三条均「部分交付」，按仓库惯例取严） |
@@ -59,11 +59,11 @@
 未修改（明确检查过）：`crates/world-domain/**`、`crates/world-store/**`、`crates/app-api/**`、
 `apps/**`、`crates/fate-engine/**`、`tools/**`、`tests/**`、`docs/**`、`README.md`、`justfile`、`assets/**`。
 `git status --porcelain -- tests/ crates/world-domain crates/world-store crates/app-api apps docs tools justfile README.md`
-在作业开始时与交付时都为空（旧工程 `D:\NPC` 一个字节都没写）。
+在作业开始时与交付时都为空（旧工程 `<legacy-repo>` 一个字节都没写）。
 
 ## 3. 门禁表（原始退出码）
 
-全部在 `D:\WorldCreation` 下、`CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-socialb` 执行。
+全部在 `<repo>` 下、`CARGO_TARGET_DIR=<repo>\.tmp\target-socialb` 执行。
 
 | 门禁 | 原始输出 | 退出码 |
 |------|----------|--------|
@@ -360,7 +360,7 @@ clippy `--all-features`、fmt、boundary（含 `io-free scan world-sim: 76 .rs f
 
 ## 11 主理人复核（独立重跑，不采信自述）
 
-复核时间 2026-11-17 21:50–22:10，`CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-main`，提交 `3664a34`。
+复核时间 2026-11-17 21:50–22:10，`CARGO_TARGET_DIR=<repo>\.tmp\target-main`，提交 `3664a34`。
 
 | 项 | 它的自述 | 我实测 | 结论 |
 |---|---|---|---|

@@ -1,4 +1,4 @@
-Diff in \\?\D:\WorldCreation\crates\agent-runtime\src\lib.rs:84:
+Diff in \\?\<repo>\crates\agent-runtime\src\lib.rs:84:
  pub mod plan;
  pub mod plugin;
  pub mod runtime;
@@ -8,7 +8,7 @@ Diff in \\?\D:\WorldCreation\crates\agent-runtime\src\lib.rs:84:
 [0m pub mod session;
  pub mod skill;
  pub mod tool;
-Diff in \\?\D:\WorldCreation\crates\agent-runtime\src\lib.rs:147:
+Diff in \\?\<repo>\crates\agent-runtime\src\lib.rs:147:
      ManifestErrorCode, PluginManifest, PluginRegistry,
  };
  pub use runtime::{AgentRuntime, ToolOutcome, ToolRequest};
@@ -31,7 +31,7 @@ Diff in \\?\D:\WorldCreation\crates\agent-runtime\src\lib.rs:147:
 [0m pub use session::{AgentSession, AgentSessionId, MAX_SESSION_ID_LEN};
  pub use skill::{
      MAX_SKILL_DESCRIPTION_BYTES, SkillError, SkillRegistry, SkillSpec, plan_from_skill,
-Diff in \\?\D:\WorldCreation\crates\agent-runtime\src\scene.rs:65:
+Diff in \\?\<repo>\crates\agent-runtime\src\scene.rs:65:
  use world_domain::{EntityId, EntityKind, Tick};
  
  use crate::capability::{CapabilityAuditLog, CapabilityGrant, CapabilityRegistry, CapabilitySet};
@@ -40,7 +40,7 @@ Diff in \\?\D:\WorldCreation\crates\agent-runtime\src\scene.rs:65:
 [0m use crate::plugin::ManifestErrorCode;
  
  /// Most scenes one script may hold.
-Diff in \\?\D:\WorldCreation\crates\agent-runtime\src\scene.rs:198:
+Diff in \\?\<repo>\crates\agent-runtime\src\scene.rs:198:
      if raw.len() > MAX_SCENE_ID_BYTES {
          return Err(SceneError::new(
              SceneErrorCode::InvalidId,
@@ -52,7 +52,7 @@ Diff in \\?\D:\WorldCreation\crates\agent-runtime\src\scene.rs:198:
 [0m         ));
      }
      let mut bytes = raw.bytes();
-Diff in \\?\D:\WorldCreation\crates\agent-runtime\src\scene.rs:942:
+Diff in \\?\<repo>\crates\agent-runtime\src\scene.rs:942:
      #[must_use]
      pub const fn manifest_code(&self) -> Option<ManifestErrorCode> {
          match self.code {

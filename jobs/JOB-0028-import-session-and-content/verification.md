@@ -14,7 +14,7 @@
 - 施工单元：`u-agent-b`（Agent 层并行臂）
 - 时间：2026-11-17
 - 契约：[`contract.md`](contract.md)
-- 私有构建目录：`D:\WorldCreation\.tmp\target-agentb`（未使用 `.tmp\target-main`，未触碰他人 target）
+- 私有构建目录：`<repo>\.tmp\target-agentb`（未使用 `.tmp\target-main`，未触碰他人 target）
 
 ## 1. 身份与判定
 
@@ -145,7 +145,7 @@ test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 ### 3.3 门禁 2 / 3 原始输出
 
 ```
-Checking agent-runtime v0.1.0 (D:\WorldCreation\crates\agent-runtime)
+Checking agent-runtime v0.1.0 (<repo>\crates\agent-runtime)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.29s
 ```
 
@@ -262,7 +262,7 @@ U+202A 落在 `\u{202A}..=\u{202E} | \u{2066}..=\u{2069}` → `BidiControl`，�
 
 ## 5. 变异表
 
-脚本 `D:\WorldCreation\.tmp\run-mutations.ps1` 用 `[System.IO.File]::ReadAllText/WriteAllText` +
+脚本 `<repo>\.tmp\run-mutations.ps1` 用 `[System.IO.File]::ReadAllText/WriteAllText` +
 `UTF8Encoding($false)` 做**逐字节还原**。六条变异全部真红（exit 101），`filtered out` 说明只跑了被瞄准的那一条。
 还原后重跑 `cargo test -p agent-runtime --all-targets`：**394 passed / 0 failed**（当时的树）；
 其后补了 1 条分块数越界测试（`the_chunk_ceiling_refuses_the_chunk_after_the_last_one`），最终为 **395 passed / 0 failed**。

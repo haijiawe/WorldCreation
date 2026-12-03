@@ -236,7 +236,7 @@ cargo run -p boundary-check -- --rules docs/dependency-rules.json
 
 ## 7. 变异与私有目录纪律
 
-- 私有 target：`D:\WorldCreation\.tmp\target-s8`；变异副本：`D:\WorldCreation\.tmp\s8-mut`。
+- 私有 target：`<repo>\.tmp\target-s8`；变异副本：`<repo>\.tmp\s8-mut`。
 - 还原后必须 `cargo clean -p world-sim`（`Copy-Item` 保留旧 mtime 会让 cargo 不重编，得到假绿）。
 - 用完删掉私有 target（本仓曾因多代理私有 target 撑爆磁盘导致 `ENOSPC`）。
 

@@ -3,7 +3,7 @@
 //! # 来源
 //!
 //! 移植自 `packages/fate-core/src/world/virtual/MetaPhysicsLayer.ts`
-//! （`D:\NPC`，只读）：`DEFAULT_META_PHYSICS` / `FANTASY_META_PHYSICS`、
+//! （`<legacy-repo>`，只读）：`DEFAULT_META_PHYSICS` / `FANTASY_META_PHYSICS`、
 //! `getArchetypeMetaPhysics` 中按原型做的调整，以及
 //! `buildMetaPhysics` 中逐字段的覆盖。TypeScript 的结构（一个 `Record<string, ...>`
 //! 覆盖层用 spread 合并）*没有*被照抄：这里的覆盖层是带类型的

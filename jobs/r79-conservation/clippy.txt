@@ -1,4 +1,4 @@
-    Checking app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
-    Checking worldctl v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl)
-    Checking contracts-gen v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\contracts-gen)
+    Checking app-api v0.1.0 (<repo>\crates\app-api)
+    Checking worldctl v0.1.0 (<repo>\tools\dev\worldctl)
+    Checking contracts-gen v0.1.0 (<repo>\tools\dev\contracts-gen)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 10.39s

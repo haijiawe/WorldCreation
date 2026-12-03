@@ -1,4 +1,5 @@
 [package]
+license = "Apache-2.0"
 name = "studio-host"
 version = "0.1.0"
 edition = "2024"
@@ -10,7 +11,7 @@ description = "WorldCreation Studio desktop host: Tauri 2 composition, permissio
 # Standalone cargo workspace (deliberate, load-bearing).
 #
 # This empty `[workspace]` table makes apps/studio/src-tauri its own workspace
-# root, so it is NOT a member of the repository root workspace (D:\WorldCreation).
+# root, so it is NOT a member of the repository root workspace (<repo>).
 #
 # Why that matters: the Tauri dependency tree needs a desktop platform SDK
 # (WebView2/Windows SDK on Windows, plus the wry/GTK stack elsewhere). CI and

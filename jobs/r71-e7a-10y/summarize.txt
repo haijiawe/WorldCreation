@@ -1,5 +1,5 @@
 {
-  "out": "E:\\GitHub\\我的项目\\WorldCreation-main\\jobs\\r71-e7a-10y\\summary.md",
+  "out": "<repo>\\jobs\\r71-e7a-10y\\summary.md",
   "aggregate": {
     "generated_at": "2026-12-01T04:44:26.141Z",
     "ok": 16,

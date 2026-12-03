@@ -1,6 +1,6 @@
 # R4（水文接入 world-sim）schema 影响面
 
-> 只读分析。工作目录 `E:/GitHub/我的项目/WorldCreation-main`。
+> 只读分析。工作目录 `<repo>`。
 > 目标：把 `WorldState` 追加 `Hydro` 段、`SchemaVersion` 21 → 22 的全部代价先算清，供后续实现者直接照做。
 > 所有行号取自本次分析时的仓库状态。
 

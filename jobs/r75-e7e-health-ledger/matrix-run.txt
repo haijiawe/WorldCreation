@@ -175,7 +175,7 @@ thousand-10y seed=8 chunk 78840/87600 ok 261.6s
 thousand-10y seed=8 chunk 87600/87600 ok 243.2s
 16/16 thousand-10y seed=8
 {
-  "out": "E:\\GitHub\\我的项目\\WorldCreation-main\\jobs\\r75-e7e-health-ledger\\matrix.json",
+  "out": "<repo>\\jobs\\r75-e7e-health-ledger\\matrix.json",
   "ok": 9,
   "total": 16
 }

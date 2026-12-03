@@ -20,7 +20,7 @@ the worker pool, the UI and model download remain out of scope.
 ## Run it
 
 ```powershell
-Set-Location D:\WorldCreation\services\training
+Set-Location <repo>\services\training
 $env:PYTHONIOENCODING = 'utf-8'     # GBK console; CLI output is ASCII anyway
 python -m pytest -q
 python -m worldcreation_training --help

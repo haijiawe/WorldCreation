@@ -56,7 +56,7 @@ apps/studio/**       crates/fate-engine/**   crates/process-guard/**  assets/**
 - 不可违反的不变量：
   1. `crates/model-client/src/lib.rs` 有 `#![forbid(unsafe_code)]` 与 `#![deny(missing_docs)]`——不能自己调 Win32 查询磁盘空间，必须走 crate；所有 `pub` 项必须有文档。
   2. 大文件不得整体读入内存（GGUF 常 4–40 GB）。
-  3. 测试不得联网、不得依赖 `D:\NPC\apps\desktop\models\**` 下的真实文件（真实文件只在 `#[ignore]` 的测量里按 env 读取）。
+  3. 测试不得联网、不得依赖 `<legacy-repo>\apps\desktop\models\**` 下的真实文件（真实文件只在 `#[ignore]` 的测量里按 env 读取）。
   4. `SidecarError` 四变体冻结，不得为本 job 扩展。
 - 未决事项及采用的默认：磁盘空间查询需要 unsafe FFI，而本 crate 禁止 unsafe、唯一允许 unsafe 的 `process-guard` 已由并行单元实现且不在本批写作用域 → 默认采用成熟 crate `fs4 0.13`（`fs2` 自 2020 年无维护，弃用）。实现者自行决定的第二个默认：sha256 比对前先比 size 并短路，不为已确定错误的文件浪费一次全量哈希。
 - 安全能力：只读文件系统访问；不写模型目录；测试用 `std::env::temp_dir()` 下自建字节并清理。
@@ -101,7 +101,7 @@ apps/studio/**       crates/fate-engine/**   crates/process-guard/**  assets/**
 ### 验收命令（从仓库根运行）
 
 ```text
-$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-hard'
+$env:CARGO_TARGET_DIR='<repo>\.tmp\target-hard'
 cargo test -p model-client --all-targets
 cargo clippy -p model-client --all-targets -- -D warnings
 cargo fmt -p model-client -- --check

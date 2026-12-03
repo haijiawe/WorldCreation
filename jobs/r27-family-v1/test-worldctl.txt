@@ -1,4 +1,4 @@
-   Compiling worldctl v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl)
+   Compiling worldctl v0.1.0 (<repo>\tools\dev\worldctl)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 1.49s
      Running unittests src\lib.rs (target\debug\deps\worldctl-f8d7a310209955f2.exe)
 

@@ -232,7 +232,7 @@ pub enum SnapshotError {
 ## 9. 运行检查
 
 ```powershell
-$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-k4'
+$env:CARGO_TARGET_DIR='<repo>\.tmp\target-k4'
 
 cargo fmt -p world-store -- --check
 cargo clippy -p world-store --all-targets -- -D warnings

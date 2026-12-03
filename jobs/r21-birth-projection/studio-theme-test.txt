@@ -1,9 +1,9 @@
 
-> studio@0.1.0 test E:\GitHub\我的项目\WorldCreation-main\apps\studio
+> studio@0.1.0 test <repo>\apps\studio
 > vitest run "src/theme/themeMode.test.ts"
 
 
-[1m[30m[46m RUN [49m[39m[22m [36mv5.1.0 [39m[90mE:/GitHub/我的项目/WorldCreation-main/apps/studio[39m
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.0 [39m[90m<repo>/apps/studio[39m
 
  [32m✓[39m src/theme/themeMode.test.ts [2m([22m[2m23 tests[22m[2m)[22m[32m 9[2mms[22m[39m
 

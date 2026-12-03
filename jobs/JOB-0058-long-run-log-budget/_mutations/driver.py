@@ -15,7 +15,7 @@ import shutil
 import subprocess
 import sys
 
-ROOT = pathlib.Path(r"D:\WorldCreation")
+ROOT = pathlib.Path(r"<repo>")
 CENSUS = ROOT / "tools" / "dev" / "worldctl" / "src" / "census.rs"
 BACKUP = ROOT / ".tmp" / "census-0058-pristine.rs"
 EVIDENCE = ROOT / ".tmp" / "budget-mutations"

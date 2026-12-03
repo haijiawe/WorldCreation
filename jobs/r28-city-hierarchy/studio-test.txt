@@ -1,5 +1,5 @@
 
-[1m[30m[46m RUN [49m[39m[22m [36mv5.1.0 [39m[90mE:/GitHub/我的项目/WorldCreation-main/apps/studio[39m
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.0 [39m[90m<repo>/apps/studio[39m
 
  [32m✓[39m src/state/economy/EconomyPanel.test.tsx [2m([22m[2m23 tests[22m[2m)[22m[33m 580[2mms[22m[39m
  [32m✓[39m src/ai/AiPanel.test.tsx [2m([22m[2m16 tests[22m[2m)[22m[33m 860[2mms[22m[39m

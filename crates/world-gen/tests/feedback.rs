@@ -1,7 +1,7 @@
 //! L0..L6 couplings (`CrossLayerFeedback`), including the boundaries.
 //!
 //! 这六条耦合镜像旧引擎中的 `deriveCrossLayerFeedback`
-//! (`D:\NPC\packages\fate-core\src\world\virtual\VirtualWorldEngine.ts:98-141`). The old
+//! (`<legacy-repo>\packages\fate-core\src\world\virtual\VirtualWorldEngine.ts:98-141`). The old
 //! 代码已针对同样这六个条件验证过；变化在于每条边
 //! 现在携带 Q20 `trigger` 值，而不只是一段人类可读字符串，且
 //! 边列表按 [`FeedbackKind::ALL`] 排序，而不是按插入的偶然顺序。

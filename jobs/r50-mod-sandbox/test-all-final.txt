@@ -1,11 +1,11 @@
-   Compiling perf-baseline v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\performance)
-   Compiling world-golden v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tests\world-golden)
-   Compiling worldctl v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl)
-   Compiling app-api v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\app-api)
-   Compiling contracts-gen v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\contracts-gen)
-   Compiling world-gen v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-gen)
-   Compiling world-content v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-content)
-   Compiling repo-map v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\repo-map)
+   Compiling perf-baseline v0.1.0 (<repo>\tests\performance)
+   Compiling world-golden v0.1.0 (<repo>\tests\world-golden)
+   Compiling worldctl v0.1.0 (<repo>\tools\dev\worldctl)
+   Compiling app-api v0.1.0 (<repo>\crates\app-api)
+   Compiling contracts-gen v0.1.0 (<repo>\tools\dev\contracts-gen)
+   Compiling world-gen v0.1.0 (<repo>\crates\world-gen)
+   Compiling world-content v0.1.0 (<repo>\crates\world-content)
+   Compiling repo-map v0.1.0 (<repo>\tools\dev\repo-map)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 32.37s
      Running unittests src\lib.rs (target\debug\deps\agent_runtime-de84c89806095c26.exe)
 
@@ -1127,7 +1127,7 @@ test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
      Running tests\diagnostics_export.rs (target\debug\deps\diagnostics_export-5dc8eff765064c6a.exe)
 
 running 9 tests
-Junction created for C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-diagnostics-export-junction-4392-0\linked.wcdiag <<===>> C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-diagnostics-export-junction-4392-0\target
+Junction created for %USERPROFILE%\AppData\Local\wc-test-temp\app-api-diagnostics-export-junction-4392-0\linked.wcdiag <<===>> %USERPROFILE%\AppData\Local\wc-test-temp\app-api-diagnostics-export-junction-4392-0\target
 test a_directory_junction_at_the_destination_is_refused_as_a_symlink ... ok
 test a_destination_whose_parent_does_not_exist_is_refused ... ok
 test a_disabled_switch_refuses_the_export_and_writes_nothing ... ok
@@ -1167,7 +1167,7 @@ test manifest_paths_are_checked_before_anything_is_hashed ... ok
 test declared_oversized_entries_are_refused ... ok
 test parent_directory_escape_is_refused ... ok
 test only_listed_files_are_read ... ok
-Junction created for C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-export-safety-junction-11352-9\Junction.wcexport\linked <<===>> C:\Users\MSUser\AppData\Local\wc-test-temp\app-api-export-safety-junction-11352-9\junction-target
+Junction created for %USERPROFILE%\AppData\Local\wc-test-temp\app-api-export-safety-junction-11352-9\Junction.wcexport\linked <<===>> %USERPROFILE%\AppData\Local\wc-test-temp\app-api-export-safety-junction-11352-9\junction-target
 test symlinked_entries_are_refused ... ok
 test windows_drive_and_unc_paths_are_refused ... ok
 

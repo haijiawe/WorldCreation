@@ -6,7 +6,7 @@
 
 > 交付物：`.wcdiag` 诊断包导出、`diagnostics.enabled` 开关、真实 `record()` 埋点、
 > 宿主两条诊断 IPC、Studio 诊断面板。契约见同目录 `contract.md`。
-> 本文所有输出均为本机原始输出（`CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-diagui`），
+> 本文所有输出均为本机原始输出（`CARGO_TARGET_DIR=<repo>\.tmp\target-diagui`），
 > 采集时间 2026-11-17 19:15–19:32（Asia/Shanghai）。
 
 > **绑定提交：c83007f**（Ship the diagnostics package, its switch and a real panel）。
@@ -186,10 +186,10 @@ EXIT=0（仅 npm 自身的 `Unknown user config "store-dir"` 告警，与本次�
 EXIT=0（首轮曾因我自己的两处 `-D warnings` 错误而红，已修，见 §5.4）：
 
 ```
-    Checking agent-runtime v0.1.0 (D:\WorldCreation\crates\agent-runtime)
-    Checking app-api v0.1.0 (D:\WorldCreation\crates\app-api)
-    Checking worldctl v0.1.0 (D:\WorldCreation\tools\dev\worldctl)
-    Checking contracts-gen v0.1.0 (D:\WorldCreation\tools\dev\contracts-gen)
+    Checking agent-runtime v0.1.0 (<repo>\crates\agent-runtime)
+    Checking app-api v0.1.0 (<repo>\crates\app-api)
+    Checking worldctl v0.1.0 (<repo>\tools\dev\worldctl)
+    Checking contracts-gen v0.1.0 (<repo>\tools\dev\contracts-gen)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.34s
 ```
 
@@ -198,17 +198,17 @@ EXIT=0（首轮曾因我自己的两处 `-D warnings` 错误而红，已修，�
 **EXIT=1，但不是我的文件。** 采集时刻（19:26）的原始 diff 头部：
 
 ```
-Diff in \\?\D:\WorldCreation\crates\agent-runtime\src\satisfaction.rs:356:
-Diff in \\?\D:\WorldCreation\crates\agent-runtime\src\satisfaction.rs:397:
-Diff in \\?\D:\WorldCreation\crates\agent-runtime\src\satisfaction.rs:443:
-Diff in \\?\D:\WorldCreation\crates\agent-runtime\src\satisfaction.rs:699:
-Diff in \\?\D:\WorldCreation\tools\dev\worldctl\src\census.rs:45:
+Diff in \\?\<repo>\crates\agent-runtime\src\satisfaction.rs:356:
+Diff in \\?\<repo>\crates\agent-runtime\src\satisfaction.rs:397:
+Diff in \\?\<repo>\crates\agent-runtime\src\satisfaction.rs:443:
+Diff in \\?\<repo>\crates\agent-runtime\src\satisfaction.rs:699:
+Diff in \\?\<repo>\tools\dev\worldctl\src\census.rs:45:
 ```
 
 我的两个包**独立复查为绿**：
 
 ```
-cd D:\WorldCreation; cargo fmt -p app-api -- --check          → EXIT=0
+cd <repo>; cargo fmt -p app-api -- --check          → EXIT=0
 cd apps\studio\src-tauri; cargo fmt -- --check                → EXIT=0
 ```
 

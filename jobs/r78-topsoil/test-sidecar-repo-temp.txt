@@ -1,6 +1,6 @@
     Blocking waiting for file lock on build directory
     Finished `test` profile [unoptimized + debuginfo] target(s) in 14.74s
-     Running tests\sidecar_spawn.rs (D:\hearth-target\debug\deps\sidecar_spawn-d6303d46370b7892.exe)
+     Running tests\sidecar_spawn.rs (<target-dir>\debug\deps\sidecar_spawn-d6303d46370b7892.exe)
 
 running 12 tests
 test real_sidecar_answers_health_and_stops_when_the_environment_provides_one ... ignored, requires WORLDCREATION_LLAMA_SERVER and WORLDCREATION_MODEL_GGUF

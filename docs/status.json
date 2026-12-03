@@ -7,7 +7,7 @@
   "product_crates": 15,
   "shipped_systems": 53,
   "registry_conflicts": 1007,
-  "tauri_ipc": 44,
+  "tauri_ipc": 46,
   "caps": 105,
   "tests": {
     "sections": 208,

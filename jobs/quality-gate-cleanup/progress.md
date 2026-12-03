@@ -47,7 +47,7 @@
 - `node tools/dev/doc-status-check/main.mjs`：exit 0，`PASS (67 checks across 8 files; baseline R84, updated 2026-12-02)`。
 - `just check-generated`：exit 0，47.9 秒；`contracts-gen` 写出 `.tmp/generated` 后与提交物无 diff。
 - `just check-boundaries`：exit 0；28 modules / 25 packages / 0 violations。
-- `cargo check -p world-sim --lib`：使用仓库内新 target 后 exit 0，6.3 秒，无 warning；默认 `D:\hearth-target` 因 cc-rs 复制/硬链接 `sqlite3.o` 失败曾 exit 101，属构建缓存环境问题。
+- `cargo check -p world-sim --lib`：使用仓库内新 target 后 exit 0，6.3 秒，无 warning；默认 `<target-dir>` 因 cc-rs 复制/硬链接 `sqlite3.o` 失败曾 exit 101，属构建缓存环境问题。
 - `cargo test --workspace --all-targets --no-fail-fast --jobs 1 -- --skip the_child_receives_only_the_variables_the_spec_names --skip a_spawned_sidecar_runs_on_its_own_console_not_on_ours --skip spawn_passes_a_model_path_with_a_space_as_one_argument --skip drop_stops_the_child_without_a_panic --test-threads=1`：exit 0，624.4 秒；208 段 / 4,241 passed / 0 failed / 9 ignored / 4 filtered。
 - `just test-python`：exit 0，33.19 秒；704 passed / 1 skipped。
 - `just verify`：两次 exit 1（215.7 秒 / 159.9 秒）；都在 `mcp-client` 的 `the_child_receives_only_the_variables_the_spec_names` 失败，子进程环境多出本机沙箱注入的 `SBOX_SHARED_DATA_NAME`。第二次先在启动 `just verify` 的子进程里移除该变量，测试仍收到它，确认是宿主创建进程时重新注入；此前 setup-check、生成物、仓库地图、文档状态、边界、资产、内核向量、世界金样、lint 均通过。该测试是 `AGENTS.md` §4.1 已列出的本机 4 条跳过之一，不是本批回归。

@@ -50,7 +50,7 @@
 `crates/world-gen/**`、`crates/process-guard/**`、`apps/studio/src/**`（前端 TS）、`packages/contracts/**`、
 `tools/**`、`tests/**`、`justfile`、`docs/**`、`assets/**`。
 
-环境：Windows，`D:\WorldCreation`，私有 target `$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-cards2'`
+环境：Windows，`<repo>`，私有 target `$env:CARGO_TARGET_DIR='<repo>\.tmp\target-cards2'`
 （未用 `.tmp\target-main`）。宿主 `apps/studio/src-tauri` 是**独立 workspace**，`cd` 进去跑且**不**共享上面的 target。
 
 ## 3. 门禁表（原始结论行）

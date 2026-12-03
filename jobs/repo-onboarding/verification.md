@@ -21,11 +21,11 @@
 
 ## 2. 实测证据
 
-环境：Windows；仓库根 `E:\GitHub\我的项目\WorldCreation-main`；git 2.56.1.windows.1。
+环境：Windows；仓库根 `<repo>`；git 2.56.1.windows.1。
 
 | 命令 | 退出码 | 关键输出 |
 | --- | --- | --- |
-| `git init -b main` | 0 | `Initialized empty Git repository in E:/GitHub/我的项目/WorldCreation-main/.git/` |
+| `git init -b main` | 0 | `Initialized empty Git repository in <repo>/.git/` |
 | `git status --short --untracked-files=all \| Measure-Object -Line` | 0 | 提交前 **1,760** 行 |
 | `git add -A`（第 2 次） | 0 | 1,760 个文件进入暂存区 |
 | `git commit -q -F .git/COMMIT_MSG_TMP.txt` | 0 | 首次提交成功 |
@@ -64,10 +64,10 @@
 
 | 原文写的 | 实测 | 处置 |
 | --- | --- | --- |
-| 仓库在 `D:\WorldCreation` | 实际在 `E:\GitHub\我的项目\WorldCreation-main`；`D:\WorldCreation` 不存在 | 删除，改写为实际路径 |
+| 仓库在 `<repo>` | 实际在 `<repo>`；`<repo>` 不存在 | 删除，改写为实际路径 |
 | 分支 `main` / 提交 `48aca82` / 共 205 个提交 | 初始化后只有 1 个提交 | 删除，写明「本批才 `git init`，首次提交即起点」 |
 | 远端 `origin` = GitHub 私有仓 | 本副本无远端 | 删除，写「暂无」 |
-| `D:\NPC` 是另一套代码，别搞混 | 与本仓无关，属旧机器上下文 | 删除 |
+| `<legacy-repo>` 是另一套代码，别搞混 | 与本仓无关，属旧机器上下文 | 删除 |
 | `E:\Tools\PortableGit\...` 与凭据文件说明 | 本副本无该文件，git 走系统 PATH | 删除 |
 | 「最近一次全量门禁 JOB-0120：189 段 / 3,670 passed」作为当前状态 | R9 之后 `world-golden` 尚未重钉，R9 自述判定是 `partial` | 从前置位置降为「最近一次数字记在 `AGENTS.md` §0」，并写明本批没跑 `just verify` |
 | 14 个 crate | `crates/` 下实际 15 个 | 改为 15 |
@@ -146,7 +146,7 @@ New-Item -ItemType Directory -Path $env:TMP -Force | Out-Null
 | 无 > 10 MB 单文件 | 通过 | 最大 2.41 MB；`>10MB` 计数 0 |
 | 大目录未进入版本库 | 通过 | 六条 `git check-ignore` 全 exit 0 |
 | `HANDOVER.md` ≤ 120 行 | 通过 | 85 行 |
-| `HANDOVER.md` 无 `D:\WorldCreation` | 通过 | 全文检索零命中 |
+| `HANDOVER.md` 无 `<repo>` | 通过 | 全文检索零命中 |
 | `HANDOVER.md` 无具体提交哈希 | 通过 | 全文检索零命中 |
 | `README.md` 原有内容未变 | 通过 | 剥离后 SHA256 与基线逐字节相同 |
 | `.ruff_cache/` 被忽略 | 通过 | `git check-ignore -q .ruff_cache/` exit 0 |

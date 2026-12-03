@@ -6,12 +6,12 @@
 | --- | --- |
 | Job | JOB-0035-mystic-layer |
 | 施工单元 | `u-mystic` |
-| 仓库 | `D:\WorldCreation`（NPC World，Rust 重写） |
+| 仓库 | `<repo>`（NPC World，Rust 重写） |
 | 对应 CAP | CAP-070、CAP-071、CAP-072（`docs/06-feature-matrix.md`） |
 | 目标 crate | `crates/fate-engine`（`docs/dependency-rules.json` 标 `io_free: true`） |
 | 判定 | **partial**（理由见 `verification.md` §9；纯逻辑侧已交付，接线/UI/持久化未做） |
 
-任务来源：主理人派单，要求把旧工程（`D:\NPC`，TypeScript，只读参照）
+任务来源：主理人派单，要求把旧工程（`<legacy-repo>`，TypeScript，只读参照）
 `apps/desktop/src/features/god-view/engines/mystic/` 下的玄幻层能力，按新仓库的
 「纯逻辑 + 确定性 + 封闭错误码」纪律移植到 `fate-engine` 这一侧。
 
@@ -154,7 +154,7 @@ crates/fate-engine/src/mystic/
 ### 6.2 门禁命令
 
 ```powershell
-$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-mystic'
+$env:CARGO_TARGET_DIR='<repo>\.tmp\target-mystic'
 cargo test    -p fate-engine --all-targets
 cargo clippy  -p fate-engine --all-targets --all-features -- -D warnings
 cargo fmt     -p fate-engine -- --check

@@ -160,14 +160,14 @@ pub struct PlanetRow {
 ## 5. 验收命令
 
 ```powershell
-$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-u1'
+$env:CARGO_TARGET_DIR='<repo>\.tmp\target-u1'
 cargo test -p world-gen --all-targets          # 必须 0 失败，且新增测试不少于 10 个
 cargo clippy -p world-gen --all-targets --all-features -- -D warnings   # 0
 cargo fmt -p world-gen -- --check                                       # 0
 cargo doc -p world-gen --no-deps                                        # 0 警告
 ```
 
-变异必须做（私有 target 目录，`D:\WorldCreation\.tmp\u1-mut`），并把每条失败的原始输出贴进报告：
+变异必须做（私有 target 目录，`<repo>\.tmp\u1-mut`），并把每条失败的原始输出贴进报告：
 
 1. 关掉「同种子派生 world_seed」的前缀规则 → 同种子的两次生成必须不同（测试要红）。
 2. 允许 `PlanetLod::Aggregate` 带 `detail` → LOD 断言必须红。

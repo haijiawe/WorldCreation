@@ -1,4 +1,4 @@
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\materialise.rs:515:
+Diff in \\?\<repo>\crates\app-api\src\materialise.rs:515:
          let inception = RngScope::new(state.meta.world_seed, AGING_SYSTEM_ID, Tick::ZERO);
          match population {
              None => populate_default(&mut state, &species_name, inception, correlation_id)?,
@@ -9,7 +9,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\materia
 [0m         }
      }
  
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\materialise.rs:541:
+Diff in \\?\<repo>\crates\app-api\src\materialise.rs:541:
              // 错开设置，让第一个槽位开局就饿到要出门、第二个则不；两者的初始能量都够短途一跑。
              let hunger = 400 + i32::try_from(slot).unwrap_or(0) * 1_900;
              let energy = 6_000 + i32::try_from(being_counter % 4).unwrap_or(0) * 500;
@@ -26,7 +26,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\materia
 [0m             let life = aging::initial_life(inception, id, &state.rules);
              insert_birth_record(state, id, life.age_days, correlation_id)?;
          }
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\materialise.rs:583:
+Diff in \\?\<repo>\crates\app-api\src\materialise.rs:583:
              // 400/2,300 之间交替，既不同时饿死，也不把 BasisPoints 顶出上限。
              let hunger = 400 + i32::try_from(slot % 2).unwrap_or(0) * 1_900;
              let energy = 6_000 + i32::try_from(being_counter % 4).unwrap_or(0) * 500;
@@ -43,7 +43,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\materia
 [0m             let life = aging::initial_life(inception, id, &state.rules);
              insert_birth_record(state, id, life.age_days, correlation_id)?;
          }
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\materialise.rs:1701:
+Diff in \\?\<repo>\crates\app-api\src\materialise.rs:1701:
                  .locations
                  .get(&being.location)
                  .expect("being is in a location");
@@ -55,7 +55,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\materia
 [0m             let record = state
                  .society
                  .births
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\materialise.rs:1745:
+Diff in \\?\<repo>\crates\app-api\src\materialise.rs:1745:
  
          let unknown = materialise_with_population(
              &generated,
@@ -67,7 +67,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\materia
 [0m             UNBOUND_CORRELATION_ID,
          )
          .expect_err("unknown region is refused");
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\materialise.rs:1755:
+Diff in \\?\<repo>\crates\app-api\src\materialise.rs:1755:
          assert_eq!(unknown.code, ErrorCode::InvalidArgument);
 [31m-        assert!(unknown.message.contains("available regions"), "{}", unknown.message);
 [0m[32m+        assert!(
@@ -78,7 +78,7 @@ Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\crates\app-api\src\materia
 [0m 
          let over = materialise_with_population(
              &generated,
-Diff in \\?\E:\GitHub\我的项目\WorldCreation-main\tools\dev\worldctl\src\cli.rs:462:
+Diff in \\?\<repo>\tools\dev\worldctl\src\cli.rs:462:
                  archetype: "realistic_earth".to_owned(),
                  name: None,
                  beings: Some(3),

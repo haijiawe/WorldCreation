@@ -130,9 +130,9 @@
 
 | # | 缺口 | 现象 | 解决后 |
 | --- | --- | --- | --- |
-| 1 | 本机无 PowerShell 7（只有 5.1） | `justfile:3-4` 的 `set shell := ["pwsh", ...]` 让**每条 recipe 都起不来**；用 shim 转发到 5.1 后卡在 `Select-String -Pattern '1\.96\.0'` 的转义差异 | 装 PowerShell 7.7.0 到 `C:\Users\MSUser\pwsh7`，写进用户 PATH；`just setup-check` 一次过 |
+| 1 | 本机无 PowerShell 7（只有 5.1） | `justfile:3-4` 的 `set shell := ["pwsh", ...]` 让**每条 recipe 都起不来**；用 shim 转发到 5.1 后卡在 `Select-String -Pattern '1\.96\.0'` 的转义差异 | 装 PowerShell 7.7.0 到 `%USERPROFILE%\pwsh7`，写进用户 PATH；`just setup-check` 一次过 |
 | 2 | 未装 pytest | `test-python` 报 `No module named pytest` | `pip install pytest`（9.2.0） |
-| 3 | 一个测试隐含假设仓库路径是 ASCII | `test_the_measurement_lines_are_ascii_and_state_the_range` 在 `E:\GitHub\我的项目\...` 下报 `UnicodeEncodeError: position 18-21`——那是「我的项目」四个字 | 测试改为**声明前提**：数据集路径非 ASCII 时 `pytest.skip` 并写明原因 |
+| 3 | 一个测试隐含假设仓库路径是 ASCII | `test_the_measurement_lines_are_ascii_and_state_the_range` 在 `<repo>\...` 下报 `UnicodeEncodeError: position 18-21`——路径里有四个中文字 | 测试改为**声明前提**：数据集路径非 ASCII 时 `pytest.skip` 并写明原因 |
 
 第 3 条没有改生产代码，也没有靠「放宽断言」过关：
 
@@ -142,7 +142,7 @@
 双向验证过，不是「一跳过就完事」：
 
 - 中文路径（本仓）：`11 passed, 1 skipped`，跳过会打印路径与原因；
-- ASCII 路径（`C:\Users\MSUser\ascii3`）：`1 passed`，**真跑了**。如果它无脑跳过，这个测试就等于被删了。
+- ASCII 路径（`%USERPROFILE%\ascii3`）：`1 passed`，**真跑了**。如果它无脑跳过，这个测试就等于被删了。
 
 ### 补跑证据（第二次全链）
 

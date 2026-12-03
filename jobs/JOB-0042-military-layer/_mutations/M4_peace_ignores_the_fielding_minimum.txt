@@ -554,7 +554,7 @@ test the_mandate_is_the_only_thing_that_can_end_a_strong_house ... ok
 
 test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.66s
 
-   Compiling world-sim v0.1.0 (D:\WorldCreation\crates\world-sim)
+   Compiling world-sim v0.1.0 (<repo>\crates\world-sim)
 warning: unused variable: `low_members`
    --> crates\world-sim\src\systems\war_system.rs:159:13
     |

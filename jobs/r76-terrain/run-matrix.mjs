@@ -6,7 +6,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
-const root = "E:/GitHub/我的项目/WorldCreation-main";
+const root = "<repo>";
 const worldctl = path.join(root, "target/release/worldctl.exe");
 const outDir = path.join(root, "jobs/r76-terrain");
 const tmpDir = path.join(root, ".tmp/r76");

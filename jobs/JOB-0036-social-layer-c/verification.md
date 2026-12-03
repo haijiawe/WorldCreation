@@ -94,7 +94,7 @@
 
 ## 5. 变异（6 条；第一轮 5 条被杀、M3 幸存，补测试后第二轮 6/6 全杀）
 
-驱动器 `D:\WorldCreation\.tmp\socialc-mutations.py`（`try/finally` 保证还原，逐文件 SHA-256 前后比对）。
+驱动器 `<repo>\.tmp\socialc-mutations.py`（`try/finally` 保证还原，逐文件 SHA-256 前后比对）。
 基线：三个 target 全绿。还原后 `religion.rs 3564626312…008cb6`、`customs.rs ac6d0342cf…d86ab2`、
 `sports.rs fc27f4ab…0fe2b1`，`final restore byte-identical: True`。
 

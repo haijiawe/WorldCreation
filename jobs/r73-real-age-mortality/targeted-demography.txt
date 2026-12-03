@@ -1,4 +1,4 @@
-   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+   Compiling world-sim v0.1.0 (<repo>\crates\world-sim)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 10.58s
      Running tests\demography_calibration.rs (target\debug\deps\demography_calibration-254625feede185c0.exe)
 

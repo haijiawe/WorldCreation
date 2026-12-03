@@ -44,7 +44,7 @@
 第一批切片基线 **147 passed**；第二批后收集数变为 151 个测试 id 是因为 `test_no_spawn.py` 对 `SOURCE_FILES`
 做了参数化，新增两个模块多出 4 个 id——**不是改测试凑数**，`dataset.py`/`plan.py` 与其测试均未改。
 
-第二批验收命令原始行为（单元报告，可用 `D:\WorldCreation\.tmp\t2-fixture\` 复跑）：
+第二批验收命令原始行为（单元报告，可用 `<repo>\.tmp\t2-fixture\` 复跑）：
 
 | 命令 | 关键输出 |
 |------|----------|
@@ -111,7 +111,7 @@ pytest 全量 266 个测试约 5 秒。
 
 ## 10. 第二批切片的变异证明
 
-私有副本 `D:\WorldCreation\.tmp\t2-mut\training`，`patch.py` 以 `<file>.orig` 保留原字节并打印 SHA-256；
+私有副本 `<repo>\.tmp\t2-mut\training`，`patch.py` 以 `<file>.orig` 保留原字节并打印 SHA-256；
 每次还原后与仓库 17 个文件逐一比对 `differences: 0`，副本内全量 `266 passed`。
 
 | # | 变异 | 结果 |

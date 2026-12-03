@@ -172,7 +172,7 @@ lib **551**（基线 516，含 exploration 4 文件的 29 条单测与两个 sys
 
 ## 5. 变异
 
-驱动脚本 `D:\WorldCreation\.tmp\exploration-mutations.py`（不入库）：`finally` 无条件还原
+驱动脚本 `<repo>\.tmp\exploration-mutations.py`（不入库）：`finally` 无条件还原
 + 逐文件 SHA-256 核对 + `post-restore` 必须绿；pristine sha 前缀
 `system = a458348eef391368`、`frontier = fb3e59d79995d90f`。
 证据在 `_mutations/`（`baseline.txt` + 六条 + `summary.txt`）。

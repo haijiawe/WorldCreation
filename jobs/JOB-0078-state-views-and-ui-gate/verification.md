@@ -151,7 +151,7 @@ JSX 多传一个未知属性在 TypeScript 里不报错（它不是 excess prope
 3. 死样式只比原始 token → `nav__tab` 被识别但块名 `nav` 不算「被提到」，
    于是 `.nav__tab` 整块被误报为死样式 → 死样式检查也必须对称地比块前缀。
 
-## 5. 门禁（安静树，`CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-main`）
+## 5. 门禁（安静树，`CARGO_TARGET_DIR=<repo>\.tmp\target-main`）
 
 ```
 | 命令 | 退出码 | 读数 |

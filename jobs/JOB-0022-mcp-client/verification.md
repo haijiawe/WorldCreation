@@ -12,7 +12,7 @@
 
 ## 1. 身份与判定
 
-- job_id：JOB-0022；owner：u-mcp；日期：2026-11-17；仓库：`D:\WorldCreation`
+- job_id：JOB-0022；owner：u-mcp；日期：2026-11-17；仓库：`<repo>`
 - 对应 capability：**CAP-103 MCP client/launcher**
 - CAP-103 判什么（`docs/06-feature-matrix.md:222` 的登记不变量原文）：**「进程隔离、超时、崩溃、权限」**。即：一个 MCP server 被启动时必须被隔离（cwd 不继承、环境白名单、进程树可回收），三种超时必须生效且不留僵尸，任何崩溃必须让连接死掉并拒绝后续调用，任何越权（进程/目录/host）必须被能力判定拒绝且留审计。
 - 本批交付的**传输范围**：stdio + 最小 JSON-RPC 子集（`initialize` 握手与版本协商、`tools/list`、`tools/call`、`notifications/*` 忽略）。HTTP/SSE 不在范围内。
@@ -38,7 +38,7 @@
 
 ## 3. 门禁表（原始结论行）
 
-所有命令在 `D:\WorldCreation` 下执行，`CARGO_TARGET_DIR=D:\WorldCreation\.tmp\target-mcp`。
+所有命令在 `<repo>` 下执行，`CARGO_TARGET_DIR=<repo>\.tmp\target-mcp`。
 
 ### G1 `cargo test -p mcp-client --all-targets` —— 通过
 
@@ -64,8 +64,8 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 ### G3 `cargo clippy -p mcp-client -p agent-runtime --all-targets --all-features -- -D warnings` —— 0 诊断
 
 ```text
-    Checking mcp-client v0.1.0 (D:\WorldCreation\crates\mcp-client)
-    Checking agent-runtime v0.1.0 (D:\WorldCreation\crates\agent-runtime)
+    Checking mcp-client v0.1.0 (<repo>\crates\mcp-client)
+    Checking agent-runtime v0.1.0 (<repo>\crates\agent-runtime)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.50s
 ```
 
@@ -171,7 +171,7 @@ call ok: dispatched=["echo"] result={"content":[]} audit_last={"sequence":4,"tic
 
 ```text
 child env names: ["FAKE_MCP_LOG","PATH","SystemRoot"]
-child cwd: "D:\\WorldCreation\\.tmp\\target-mcp\\debug"
+child cwd: "<repo>\\.tmp\\target-mcp\\debug"
 ```
 
 - 子进程环境**恰好**是白名单三个名字（该规格的 whitelist 就是这三个），证明 `env_clear()` + 逐个 `env` 生效，不是继承。
@@ -230,10 +230,10 @@ M4 的一个中间发现值得记录：只改 `fail()` 的置 `Dead` 时全部 c
 
 ## 9. 交接
 
-- 复跑门禁（在 `D:\WorldCreation`，建议先设私有 target 目录避免污染）：
+- 复跑门禁（在 `<repo>`，建议先设私有 target 目录避免污染）：
 
 ```powershell
-$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-mcp'
+$env:CARGO_TARGET_DIR='<repo>\.tmp\target-mcp'
 cargo test -p mcp-client --all-targets
 cargo test -p agent-runtime --all-targets
 cargo clippy -p mcp-client -p agent-runtime --all-targets --all-features -- -D warnings
@@ -244,6 +244,6 @@ cargo run --quiet -p boundary-check -- --rules docs/dependency-rules.json
 - 若要在接入方使用：`ServerSpec::new(exe, cwd)` 必须让 exe 落在某个 `allowed_directories` 内（默认只有 cwd）；`McpServerRegistry::new(CapabilityGrant)` 需要 `allow_process()`，server 声明目录时要 `allow_scope(FsScope::Scratch)`，声明 host 时要 `allow_host(..)`；调用必须走 `authorize_tools_call` → `McpCallPermit::dispatch`，不要绕过 permit。
 - 新增 server 的流程：先 `spec.validate()`（16 个封闭 `SpecError`），再 `register`；拒绝原因看 `ManifestError::detail()`（形如 `process code=process_not_granted`），审计用 `registry.audit().events()` / `hash()`。
 - 后续 job 的候选：HTTP/SSE 传输、`sampling`/`roots` 双向、多 server 并发调度、重启退避与健康探测、把 `McpServerRegistry` 接进 plan/runtime、真实第三方 server 兼容性测试（用 §7 的 `#[ignore]` 通道）。
-- 私有产物 `D:\WorldCreation\.tmp\target-mcp` 已在本批收尾删除（删除前核对过 `LastWriteTime`）。
+- 私有产物 `<repo>\.tmp\target-mcp` 已在本批收尾删除（删除前核对过 `LastWriteTime`）。
 
 不得据本文件把 CAP-103 标为已交付（只做了 stdio 传输与最小 JSON-RPC 子集）。

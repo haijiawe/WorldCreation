@@ -63,7 +63,7 @@
 
 ## 5. 变异
 
-驱动器 `D:\WorldCreation\.tmp\aq-mutations2.py`（**不进仓库**），口径：备份原文 → 改一处 → 跑 `--lib` 与 `--test approval_queue`（`--test-threads=1`）→ `finally` 无条件写回 → 逐次核对 sha256。证据在 `D:\WorldCreation\.tmp\aq-mutations2\evidence\`。
+驱动器 `<repo>\.tmp\aq-mutations2.py`（**不进仓库**），口径：备份原文 → 改一处 → 跑 `--lib` 与 `--test approval_queue`（`--test-threads=1`）→ `finally` 无条件写回 → 逐次核对 sha256。证据在 `<repo>\.tmp\aq-mutations2\evidence\`。
 
 基线：`cargo test -p agent-runtime --test approval_queue` 25 passed，src sha256 `0db52ab9…`（改动前）。
 

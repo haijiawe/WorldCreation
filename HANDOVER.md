@@ -8,7 +8,7 @@
 
 **WorldCreation（创造世界）** 是一个用 Rust 写的确定性世界模拟引擎：固定 tick、单一状态写者、可回放快照，配 Tauri 桌面宿主与 React Studio、独立 Agent 运行时、Python 训练侧。当前处于**核心重写期**，按 R0–R84 分批补齐物理层、数据溯源、语义回放与逐格证据；逐批范围、哈希和旧读数见 `docs/13`，本文件不再复制。
 
-当前基线（2026-12-02，R84 后）：`crates/` **15 个 crate**、**53 个出货系统**、`SchemaVersion` **40**、`GeneratorVersion` **4**；全量 **208 段 / 4,241 passed / 0 failed / 9 ignored / 4 filtered**；`just test-population` **414.4 秒 / 8 passed**；144 格 **D1 63 / D2 36 / D3 1 / N/A 44**；注册表 **1007 条**预期冲突；Tauri IPC **44 条**；CAP **105 条**。
+当前基线（2026-12-02，R84 后）：`crates/` **15 个 crate**、**53 个出货系统**、`SchemaVersion` **40**、`GeneratorVersion` **4**；全量 **208 段 / 4,241 passed / 0 failed / 9 ignored / 4 filtered**；`just test-population` **414.4 秒 / 8 passed**；144 格 **D1 63 / D2 36 / D3 1 / N/A 44**；注册表 **1007 条**预期冲突；Tauri IPC **46 条**；CAP **105 条**。
 
 当前默认：R73 把自然死亡切回 UN WPP 2024 瑞士 22 段年龄别表，命理 `Fate` 只保留在显式 `with_fate_lifespan()`；R74 把 `demography` 拆成 22 段（0、1-4、5-9、…、100+），E7a 的 D3 只覆盖有暴露的 0–89 岁，90+ 未观测；R75 的 E7e 健康账本 D3 只覆盖合计发病率、总 CFR、NMR 与可判定 65+ 档，MMR 未观测；R81 的 `parcel_practices` 进 schema 40，但默认世界没有“有耕地且坡度 1–25%”的组合；R82–R84 的 OAT 只给单参数 ±10% 局部弹性，E15 仍 D1。
 
@@ -18,7 +18,7 @@
 
 | 项 | 值 |
 | --- | --- |
-| 仓库根 | `E:\GitHub\我的项目\WorldCreation-main` |
+| 仓库根 | `<repo>` |
 | 版本库 | 本批（`jobs/repo-onboarding`）才 `git init -b main`，**首次提交即起点**；此前不存在 `.git` |
 | 远端 | 暂无 |
 | 语言栈 | Rust（15 个 crate）+ TypeScript（`apps/studio`、`packages/contracts`）+ Python（`services/training`） |
@@ -74,6 +74,10 @@ just verify           # 全量门禁
 - 宇宙层 `S0`–`S5` 108 格：N/A 44，非 N/A 64（**57 D1 + 7 D2**），保持设计、不阻塞世界层主线。
 - 下一批未定。可选线：按 `OPEN-49` 继续做人口/政治链敏感度；或从 29 个 D2 里挑一格做深化/收口。两种都先写 `jobs/r85-.../contract.md`，不直接改 `WorldState`。
 - 新会话接续顺序：`AGENTS.md` → `docs/13` 的 R84 段 → `docs/14` 基线 → `docs/16` 队列 → `docs/15` 台账 → `jobs/r84-ecology-sensitivity/verification.md`。
+
+### 4.2 发布边界（2026-12-03）
+
+云端 run `47000599481` 七个 job 全绿：`rust`、`node`、`contracts`、`boundaries`、Windows `desktop`、`desktop-linux`、`desktop-macos`。Windows `desktop` 真实跑完 `E2E SMOKE: PASS` 与 `UI PAGES: PASS 17/17`；Linux 产出 `desktop-linux-deb`，macOS 产出 `desktop-macos-app`。本机 0.2.0 曾完成签名版安装/升级验证；2026-12-03 按用户要求移除代码签名与测试证书，当前发布件为未签名 MSI（0.1.0 未签名构建通过）。完整证据与限制见 `jobs/release-hardening/verification.md`；可信签名是否引入未定，macOS notarization 仍未做。
 
 ## 5. 下一步
 

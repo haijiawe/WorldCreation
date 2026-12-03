@@ -119,4 +119,4 @@
 - `cargo run --quiet -p boundary-check -- --rules docs/dependency-rules.json`
 - 变异测试 ≥ 3 条（打在核心机制上，记录原始失败文本）
 
-构建目录：`$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-nature'`，交付后删除。
+构建目录：`$env:CARGO_TARGET_DIR='<repo>\.tmp\target-nature'`，交付后删除。

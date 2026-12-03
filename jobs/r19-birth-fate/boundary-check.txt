@@ -1,4 +1,4 @@
-   Compiling boundary-check v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\tools\dev\boundary-check)
+   Compiling boundary-check v0.1.0 (<repo>\tools\dev\boundary-check)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.73s
      Running `target\debug\boundary-check.exe --rules docs\dependency-rules.json`
 boundary-check: OK modules=28 modules_present=28 packages=25 dependency_edges=56 npm_edges=0 files_scanned=852 violations=0

@@ -22,7 +22,7 @@
 
 ## 0. 当前阶段
 
-仓库已是可运行工程：`crates/` 下 **15 个 crate**（含 `world-hydro`）、**53 个出货系统**（权威清单 `crates/world-sim/src/systems/mod.rs::ALL_META`）、`SchemaVersion` **40**、`GeneratorVersion` **4**；`WorldState` 当前 **18 字段**（基础 9 段 + `material`/`rules`/`world_ruleset` + `hydro`/`water`/`health`/`public_opinion`/`soil`/`parcel_practices`）。全量 **208 段 / 4,241 passed / 0 failed / 9 ignored / 4 filtered**；`just test-population` **414.4 秒 / 8 passed**；注册表 **1007 条**预期冲突；Tauri IPC **44 条**；CAP **105 条**。144 格 **D1 63 / D2 36 / D3 1 / N/A 44**。
+仓库已是可运行工程：`crates/` 下 **15 个 crate**（含 `world-hydro`）、**53 个出货系统**（权威清单 `crates/world-sim/src/systems/mod.rs::ALL_META`）、`SchemaVersion` **40**、`GeneratorVersion` **4**；`WorldState` 当前 **18 字段**（基础 9 段 + `material`/`rules`/`world_ruleset` + `hydro`/`water`/`health`/`public_opinion`/`soil`/`parcel_practices`）。全量 **208 段 / 4,241 passed / 0 failed / 9 ignored / 4 filtered**；`just test-population` **414.4 秒 / 8 passed**；注册表 **1007 条**预期冲突；Tauri IPC **46 条**；CAP **105 条**。144 格 **D1 63 / D2 36 / D3 1 / N/A 44**。
 
 世界层 36 格：D3 1 / D2 29 / D1 6；可推进 **31 格**（29 D2 + 2 E15），`E14`/`E17` 4 格已判不做。宇宙层 108 格：44 N/A，非 N/A 64（57 D1 + 7 D2），是 backlog，不阻塞世界层主线。整格 D3 只有 `S6-E3`；`S6-E7` 仍是 D2，只有 `E7a`/`E7e` 子格 D3。
 
@@ -165,7 +165,7 @@ cargo test --workspace --all-targets --no-fail-fast --jobs 1 -- --skip the_child
 
 ### 4.2 终端脚本优先用 Node（2026-11-28）
 
-需要写临时脚本、批量处理文本 / CSV / JSON 或做校验时，**优先用 Node**（本机 Node 26，`D:\Dev\nodejs`；沙箱默认 PATH 可能仍是 22，跑门禁前把 26 放到 PATH 前），写 `.mjs` 或 `node --input-type=module -e`，不要用 PowerShell 复杂内联管道与多层引号——本机实测后者易错且难排。`cargo`、`just`、`git` 等原生命令仍照常通过 shell 调用；这条只约束「自己写脚本」的场合。
+需要写临时脚本、批量处理文本 / CSV / JSON 或做校验时，**优先用 Node**（本机 Node 26，`C:\Program Files\nodejs`；沙箱默认 PATH 可能仍是 22，跑门禁前把 26 放到 PATH 前），写 `.mjs` 或 `node --input-type=module -e`，不要用 PowerShell 复杂内联管道与多层引号——本机实测后者易错且难排。`cargo`、`just`、`git` 等原生命令仍照常通过 shell 调用；这条只约束「自己写脚本」的场合。
 
 ## 5. 文档纪律
 

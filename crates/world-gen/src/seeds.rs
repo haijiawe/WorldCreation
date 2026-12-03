@@ -5,7 +5,7 @@
 //!
 //! 子种子是 `H(以 (parent, level, index) 为 key 的世界 RNG 流)`，绝不是
 //! `parent.wrapping_add(index)`。旧宇宙代码
-//! （`D:\NPC\packages\fate-core\src\world\universe\seeds.ts:5-22`）写明了理由：可加的种子会让
+//! （`<legacy-repo>\packages\fate-core\src\world\universe\seeds.ts:5-22`）写明了理由：可加的种子会让
 //! 行星 *i* 的 L2 流与行星 *i+200* 的 L0 流撞车，因为从 `s+k` 起步的线性同余/哈希流在取够次数后
 //! 会绕回 `s`。把 `(parent, level, index)` 经冻结的 Philox key 哈希，三个坐标互相独立，于是每个
 //! `(parent, level, index)` 三元组独占一条别人够不到的流。

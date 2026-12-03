@@ -1,7 +1,7 @@
 # JOB-0038-training-orchestration 验证记录
 
-> 施工单元 `u-training-lora`。工作树起点 `D:\WorldCreation` HEAD `c7ab15c`，干净。
-> 本记录里每一条命令都是在 `D:\WorldCreation\services\training` 下执行的，退出码是
+> 施工单元 `u-training-lora`。工作树起点 `<repo>` HEAD `c7ab15c`，干净。
+> 本记录里每一条命令都是在 `<repo>\services\training` 下执行的，退出码是
 > 命令自己的退出码（不经过管道尾码）。原始输出留档在 `_gates/` 与 `_mutations/`。
 
 ## 0. 绑定提交

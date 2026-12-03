@@ -45,7 +45,7 @@
 | `pwsh -NoProfile -File tests/smoke/e2e-smoke.ps1`（真实 Tauri + WebView2） | 0 | `E2E SMOKE: PASS`；ready 0.91s；`list_worlds ok correlation_id=studio-1a236b32deb-1`；窗口正常关闭，exit 0 | 同上 |
 | `tauri build`（release + NSIS） | 0 | `Finished 1 bundle`；`WorldCreation Studio_0.1.0_x64-setup.exe` 6,565,711 bytes；SHA256 `F9D72EF766E2F16BCF6A96C423653046FC951C7618D8D6E6FB43A06FCC9D0D47` | 同上；`NSIS_PATH` 指向本机 NSIS 3.13 缓存 |
 | `tests/packaging/verify-installer.ps1 -SkipBuild -InstallerPath ... -InstallCheck -SmokeInstalled` | 0 | `PACKAGING: PASS`；安装版 `studio-host.exe` 22.2 MiB；安装版桌面冒烟 `E2E SMOKE: PASS` ready 0.89s；静默卸载后安装目录与 HKCU 键均移除 | Windows MSVC / 真实 WebView2 |
-| `tests/packaging/clean-machine.ps1 -Installer ...` | 0 | `PACKAGING: PASS install=pass data_dir=C:\Users\MSUser\AppData\Roaming\com.worldcreation.studio created=True env_stripped=0 sidecar_error=NotFound ai_mode=disabled->no_model webview2=158.0.4370.45 registry_key_removed=True left_behind=0` | 同上；临时移走并恢复用户 profile |
+| `tests/packaging/clean-machine.ps1 -Installer ...` | 0 | `PACKAGING: PASS install=pass data_dir=%USERPROFILE%\AppData\Roaming\com.worldcreation.studio created=True env_stripped=0 sidecar_error=NotFound ai_mode=disabled->no_model webview2=158.0.4370.45 registry_key_removed=True left_behind=0` | 同上；临时移走并恢复用户 profile |
 | `tests/packaging/upgrade-rollback.ps1 -SkipBuild -InstallerV1 ... -InstallerV2 ... -TargetDir ...`（默认 `worldctl` 解析） | 0 | `PACKAGING: PASS upgrade=0.1.0->0.1.1 schema_version=40 rollback=SNAPSHOT_VERSION_UNSUPPORTED rollback_simulated=yes left_behind=0`；升级后世界仍列出、快照可解码、导出有文件；schema 999 被拒且快照保留 | 同上；0.1.1 是声明式版本差，不是另一棵源码树 |
 | `just verify-fast` | 0 | setup-check、生成物、repo-map、doc-status、boundaries、assets、fmt、cargo check 全通过 | just 1.59.0 / Rust 1.100.1 |
 | `just lint` | 0 | fmt、clippy `-D warnings`、`pnpm -r lint`、ruff、ui-class-check 全通过 | Node 26 / Python 3.15.2 |
@@ -68,7 +68,7 @@
 | `python -m ruff check services/training --select E4,E7,E9,F` | 0 | All checks passed | 同上 |
 | `git diff --check` | 0 | 无空白错误 | Git |
 
-沙箱内低并发 Rust 日志在 `C:\Users\MSUser\AppData\Local\worldcreation-full-test.log`，人口日志在 `C:\Users\MSUser\AppData\Local\worldcreation-population.log`；沙箱外完整 `just verify` 日志在 `C:\Users\MSUser\AppData\Local\wc-outside-sandbox\just-verify.log`，安装包门禁日志在 `C:\Users\MSUser\AppData\Local\wc-verify-installer.log`（本机临时证据，不入库）。`AGENTS.md` §4.1 的 4 条跳过只在 Agent 沙箱内使用；正常用户会话下 4 条均通过。
+沙箱内低并发 Rust 日志在 `%USERPROFILE%\AppData\Local\worldcreation-full-test.log`，人口日志在 `%USERPROFILE%\AppData\Local\worldcreation-population.log`；沙箱外完整 `just verify` 日志在 `%USERPROFILE%\AppData\Local\wc-outside-sandbox\just-verify.log`，安装包门禁日志在 `%USERPROFILE%\AppData\Local\wc-verify-installer.log`（本机临时证据，不入库）。`AGENTS.md` §4.1 的 4 条跳过只在 Agent 沙箱内使用；正常用户会话下 4 条均通过。
 
 ## 4. 行为覆盖
 

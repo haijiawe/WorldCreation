@@ -1,10 +1,10 @@
-   Compiling perf-baseline v0.1.0 (D:\WorldCreation\tests\performance)
-   Compiling world-sim v0.1.0 (D:\WorldCreation\crates\world-sim)
-   Compiling fault-harness v0.1.0 (D:\WorldCreation\tests\fault-injection\harness)
-   Compiling agent-runtime v0.1.0 (D:\WorldCreation\crates\agent-runtime)
-   Compiling app-api v0.1.0 (D:\WorldCreation\crates\app-api)
-   Compiling worldctl v0.1.0 (D:\WorldCreation\tools\dev\worldctl)
-   Compiling contracts-gen v0.1.0 (D:\WorldCreation\tools\dev\contracts-gen)
+   Compiling perf-baseline v0.1.0 (<repo>\tests\performance)
+   Compiling world-sim v0.1.0 (<repo>\crates\world-sim)
+   Compiling fault-harness v0.1.0 (<repo>\tests\fault-injection\harness)
+   Compiling agent-runtime v0.1.0 (<repo>\crates\agent-runtime)
+   Compiling app-api v0.1.0 (<repo>\crates\app-api)
+   Compiling worldctl v0.1.0 (<repo>\tools\dev\worldctl)
+   Compiling contracts-gen v0.1.0 (<repo>\tools\dev\contracts-gen)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 19.38s
      Running unittests src\lib.rs (.tmp\target-scene\debug\deps\agent_runtime-2800b8cbbdf0c345.exe)
 
@@ -785,7 +785,7 @@ test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 running 9 tests
 test a_destination_whose_parent_does_not_exist_is_refused ... ok
 test the_reason_code_closed_set_is_the_frozen_seven ... ok
-Junction created for C:\Users\ADMINI~1\AppData\Local\Temp\app-api-diagnostics-export-junction-12744-1\linked.wcdiag <<===>> C:\Users\ADMINI~1\AppData\Local\Temp\app-api-diagnostics-export-junction-12744-1\target
+Junction created for %USERPROFILE%\AppData\Local\Temp\app-api-diagnostics-export-junction-12744-1\linked.wcdiag <<===>> %USERPROFILE%\AppData\Local\Temp\app-api-diagnostics-export-junction-12744-1\target
 test a_directory_junction_at_the_destination_is_refused_as_a_symlink ... ok
 test a_disabled_switch_refuses_the_export_and_writes_nothing ... ok
 test a_package_holds_one_payload_and_a_self_describing_manifest ... ok
@@ -824,7 +824,7 @@ test declared_oversized_entries_are_refused ... ok
 test windows_drive_and_unc_paths_are_refused ... ok
 test manifest_paths_are_checked_before_anything_is_hashed ... ok
 test an_existing_world_id_is_refused ... ok
-Junction created for C:\Users\ADMINI~1\AppData\Local\Temp\app-api-export-safety-junction-25628-9\Junction.wcexport\linked <<===>> C:\Users\ADMINI~1\AppData\Local\Temp\app-api-export-safety-junction-25628-9\junction-target
+Junction created for %USERPROFILE%\AppData\Local\Temp\app-api-export-safety-junction-25628-9\Junction.wcexport\linked <<===>> %USERPROFILE%\AppData\Local\Temp\app-api-export-safety-junction-25628-9\junction-target
 test symlinked_entries_are_refused ... ok
 
 test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s

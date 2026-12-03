@@ -40,10 +40,10 @@ failures:
 
 test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
 
-   Compiling app-api v0.1.0 (D:\WorldCreation\crates\app-api)
+   Compiling app-api v0.1.0 (<repo>\crates\app-api)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 5.51s
      Running unittests src\lib.rs (.tmp\target-main\debug\deps\app_api-f109dfd262fb718f.exe)
-   Compiling app-api v0.1.0 (D:\WorldCreation\crates\app-api)
+   Compiling app-api v0.1.0 (<repo>\crates\app-api)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 7.66s
      Running tests\growth.rs (.tmp\target-main\debug\deps\growth-7af74c38af9eac5b.exe)
 error: test failed, to rerun pass `-p app-api --test growth`

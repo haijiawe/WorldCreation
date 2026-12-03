@@ -127,7 +127,7 @@ fn list_character_cards(
 2. 宿主命令数从 15 变成 16；顶部注释与冻结断言必须同步，**不许放宽断言**。
 3. 前端不新增依赖、不引入新的 CSS 框架；样式只用 `styles.css` 既有 token 与类名。
 4. 不许在 UI 里伪造卡片文本：没有卡时显示空态，读失败显示错误态，坏卡不许补一个假名字。
-5. 私有 target：`$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-uicards'`（不要用 `.tmp\target-main`，
+5. 私有 target：`$env:CARGO_TARGET_DIR='<repo>\.tmp\target-uicards'`（不要用 `.tmp\target-main`，
    也不要删别人的 target）。`apps/studio/src-tauri` 是**独立 workspace**，跑道它的 cargo 必须先 `cd apps\studio\src-tauri`。
 6. 顺序纪律：**先编译 → 测试绿 → 变异 → 最后写文档**。
 

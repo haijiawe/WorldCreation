@@ -1,7 +1,7 @@
     Blocking waiting for file lock on build directory
-   Compiling world-sim v0.1.0 (E:\GitHub\我的项目\WorldCreation-main\crates\world-sim)
+   Compiling world-sim v0.1.0 (<repo>\crates\world-sim)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 46s
-     Running unittests src\lib.rs (D:\hearth-target\debug\deps\world_sim-486f1c4f1550b9d4.exe)
+     Running unittests src\lib.rs (<target-dir>\debug\deps\world_sim-486f1c4f1550b9d4.exe)
 
 running 3 tests
 test systems::soil_system::tests::thirty_years_thin_the_topsoil_and_lower_the_yield ... ok

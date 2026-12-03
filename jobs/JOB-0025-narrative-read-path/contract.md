@@ -114,7 +114,7 @@ fn narrative_query(
    必须同步那处注释与 `commands_with_multi_word_arguments_are_registered_under_snake_case_names`。
 6. 前端不得引入新依赖（现有 React + Vite + Vitest 足够）；不得改 `apps/studio/src/styles.css` 的设计令牌体系，
    只在既有风格内新增面板样式。
-7. 私有 target：`$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-narr'`（**不要用 `.tmp\target-main`**），
+7. 私有 target：`$env:CARGO_TARGET_DIR='<repo>\.tmp\target-narr'`（**不要用 `.tmp\target-main`**），
    前端 `node_modules` 已在，不要重装。收尾删 target 并报告释放空间。
 
 ## 5. 验收（每条都要有可复核的证据）

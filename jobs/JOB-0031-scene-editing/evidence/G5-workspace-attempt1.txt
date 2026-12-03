@@ -2,15 +2,15 @@
 > 该轮因 `crates/app-api/src/diagnostics/ops.rs`（他人作用域）编译失败而红，随后 8 分钟复跑为绿，
 > 复跑的完整日志见 `G5-workspace.txt`。此处保留首轮原文，作为 §6/§7 中"整仓门禁受他人中间态影响"的凭证。
 
-   Compiling world-domain v0.1.0 (D:\WorldCreation\crates\world-domain)
-   Compiling agent-runtime v0.1.0 (D:\WorldCreation\crates\agent-runtime)
-   Compiling world-sim v0.1.0 (D:\WorldCreation\crates\world-sim)
-   Compiling kernel-vectors v0.1.0 (D:\WorldCreation\tests\kernel-vectors)
-   Compiling world-golden v0.1.0 (D:\WorldCreation\tests\world-golden)
-   Compiling app-api v0.1.0 (D:\WorldCreation\crates\app-api)
-   Compiling perf-baseline v0.1.0 (D:\WorldCreation\tests\performance)
-   Compiling worldctl v0.1.0 (D:\WorldCreation\tools\dev\worldctl)
-   Compiling contracts-gen v0.1.0 (D:\WorldCreation\tools\dev\contracts-gen)
+   Compiling world-domain v0.1.0 (<repo>\crates\world-domain)
+   Compiling agent-runtime v0.1.0 (<repo>\crates\agent-runtime)
+   Compiling world-sim v0.1.0 (<repo>\crates\world-sim)
+   Compiling kernel-vectors v0.1.0 (<repo>\tests\kernel-vectors)
+   Compiling world-golden v0.1.0 (<repo>\tests\world-golden)
+   Compiling app-api v0.1.0 (<repo>\crates\app-api)
+   Compiling perf-baseline v0.1.0 (<repo>\tests\performance)
+   Compiling worldctl v0.1.0 (<repo>\tools\dev\worldctl)
+   Compiling contracts-gen v0.1.0 (<repo>\tools\dev\contracts-gen)
 error[E0382]: borrow of moved value: `names`
    --> crates\app-api\src\diagnostics\ops.rs:191:9
     |

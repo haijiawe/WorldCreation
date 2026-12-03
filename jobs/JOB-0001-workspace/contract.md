@@ -32,30 +32,30 @@
 ## 4. Owned paths
 
 ```text
-D:\WorldCreation\Cargo.toml
-D:\WorldCreation\rust-toolchain.toml
-D:\WorldCreation\package.json
-D:\WorldCreation\pnpm-workspace.yaml
-D:\WorldCreation\justfile
-D:\WorldCreation\.gitignore
-D:\WorldCreation\.editorconfig
-D:\WorldCreation\.github\**
-D:\WorldCreation\apps\studio\**
-D:\WorldCreation\crates\world-domain\**
-D:\WorldCreation\crates\app-api\**
-D:\WorldCreation\packages\contracts\**
-D:\WorldCreation\tools\dev\**
-D:\WorldCreation\tests\smoke\**
-D:\WorldCreation\jobs\JOB-0001-workspace\**
+<repo>\Cargo.toml
+<repo>\rust-toolchain.toml
+<repo>\package.json
+<repo>\pnpm-workspace.yaml
+<repo>\justfile
+<repo>\.gitignore
+<repo>\.editorconfig
+<repo>\.github\**
+<repo>\apps\studio\**
+<repo>\crates\world-domain\**
+<repo>\crates\app-api\**
+<repo>\packages\contracts\**
+<repo>\tools\dev\**
+<repo>\tests\smoke\**
+<repo>\jobs\JOB-0001-workspace\**
 ```
 
 ## 5. Forbidden paths
 
 ```text
-D:\WorldCreation\docs\        # 除 job 发现必须变更的稳定契约；变更需先说明并保留来源
-D:\WorldCreation\jobs\JOB-0000-blueprint\**
-D:\WorldCreation\jobs\JOB-0000A-readiness\**
-D:\NPC\**
+<repo>\docs\        # 除 job 发现必须变更的稳定契约；变更需先说明并保留来源
+<repo>\jobs\JOB-0000-blueprint\**
+<repo>\jobs\JOB-0000A-readiness\**
+<legacy-repo>\**
 ```
 
 禁止在 `apps/studio/src` 放世界规则；禁止 `world-domain` 依赖 Tauri/Tokio/DB；禁止直接手改生成的 `packages/contracts`。

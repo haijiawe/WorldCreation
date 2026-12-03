@@ -198,11 +198,11 @@ tools/**  tests/**  justfile  docs/**  assets/**  apps/studio/src/**
 ### 验收命令（从仓库根运行）
 
 ```powershell
-$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-fateexp'
+$env:CARGO_TARGET_DIR='<repo>\.tmp\target-fateexp'
 cargo test -p app-api --all-targets
 cargo test -p fate-engine --all-targets
 cd apps\studio\src-tauri; cargo test -p studio-host --all-targets   # 独立 workspace
-cd D:\WorldCreation
+cd <repo>
 cargo clippy -p app-api -p fate-engine --all-targets --all-features -- -D warnings
 cargo fmt -p app-api -p fate-engine -- --check
 cargo run --quiet -p boundary-check -- --rules docs/dependency-rules.json

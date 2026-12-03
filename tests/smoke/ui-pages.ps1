@@ -75,12 +75,12 @@ if (-not (Test-Path -LiteralPath $ExePath -PathType Leaf)) {
   throw "studio-host.exe 不存在：$ExePath"
 }
 
-$nodeExe = (Get-Command node -ErrorAction SilentlyContinue).Source
+$nodeExe = $env:NODE_EXE
 if (-not $nodeExe) {
-  $nodeExe = 'D:\Dev\nodejs\node.exe'
+  $nodeExe = (Get-Command node -ErrorAction SilentlyContinue).Source
 }
-if (-not (Test-Path -LiteralPath $nodeExe -PathType Leaf)) {
-  throw '找不到 node.exe；请把 Node 26 放到 PATH，或设置 NODE_EXE。'
+if (-not $nodeExe -or -not (Test-Path -LiteralPath $nodeExe -PathType Leaf)) {
+  throw '找不到 node.exe；请把 Node 加到 PATH，或设置 NODE_EXE。'
 }
 
 if (-not $SkipSeed) {
@@ -110,6 +110,31 @@ if (-not $SkipSeed) {
   Invoke-Worldctl -Worldctl $WorldctlPath -WorldDir (Join-Path $DataDir 'worlds\.seed-b') -Seed 11 -Name 'UI Regression B'
 }
 
+function Stop-StudioWebViewProcesses {
+  # WebView2 的浏览器进程会比宿主活得更久；下一次宿主若复用同一个
+  # EBWebView 用户数据目录，会附着到旧浏览器进程上，新的
+  # --remote-debugging-port 不会生效。e2e-smoke 刚跑完时尤其容易命中，
+  # 表现为宿主已经在服务 IPC、9333 却永远不监听。先清掉本应用自己的
+  # WebView2 进程，再启动带 CDP 端口的宿主。
+  $patterns = @('*com.worldcreation.studio*', '*WorldCreation Studio*')
+  foreach ($name in @('studio-host.exe', 'msedgewebview2.exe')) {
+    Get-CimInstance Win32_Process -Filter "Name='$name'" -ErrorAction SilentlyContinue |
+      Where-Object {
+        if ($name -eq 'studio-host.exe') {
+          $true
+        } else {
+          $line = $_.CommandLine
+          $line -and ($patterns | Where-Object { $line -like $_ })
+        }
+      } |
+      ForEach-Object {
+        Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+      }
+  }
+}
+
+Stop-StudioWebViewProcesses
+
 $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $Port)
 try {
   $listener.Start()
@@ -120,16 +145,33 @@ try {
 
 $stdoutLog = Join-Path $OutDir 'host.stdout.log'
 $stderrLog = Join-Path $OutDir 'host.stderr.log'
+$webviewLog = Join-Path $OutDir 'webview-processes.log'
 $oldData = $env:WORLDCREATION_DATA_DIR
 $oldCdp = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
+$oldCdpPort = $env:WORLDCREATION_CDP_PORT
 $process = $null
 $exitCode = 1
 
 try {
   $env:WORLDCREATION_DATA_DIR = $DataDir
+  # 调试宿主会在创建 WebView 之前把端口写进 WebView2 的浏览器参数；同时保留
+  # 父进程变量，便于在普通本地运行里直接观察。
+  $env:WORLDCREATION_CDP_PORT = "$Port"
   $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$Port"
   $process = Start-Process -FilePath $ExePath -WorkingDirectory $repoRoot -PassThru `
     -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
+
+  Start-Sleep -Seconds 3
+  $webviewLines = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" -ErrorAction SilentlyContinue |
+    Where-Object {
+      $_.CommandLine -and
+      $_.CommandLine -like '*studio-host*' -and
+      $_.CommandLine -notlike '*--type=*'
+    } |
+    ForEach-Object { "pid=$($_.ProcessId) $($_.CommandLine)" }
+  if (-not $webviewLines) { $webviewLines = @('no top-level msedgewebview2 process found for studio-host') }
+  $webviewLines | Set-Content -LiteralPath $webviewLog -Encoding utf8
+  $webviewLines | ForEach-Object { Write-Host "WEBVIEW2: $_" }
 
   $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
   $ready = $false
@@ -137,15 +179,18 @@ try {
     if ($process.HasExited) {
       throw "studio-host 提前退出，退出码 $($process.ExitCode)；stderr：`n$(Get-Content -LiteralPath $stderrLog -Tail 40 -ErrorAction SilentlyContinue | Out-String)"
     }
-    try {
-      $targets = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/json/list" -TimeoutSec 1
-      if ($targets | Where-Object { $_.type -eq 'page' }) {
-        $ready = $true
-        break
+    foreach ($hostName in @('127.0.0.1', 'localhost')) {
+      try {
+        $targets = Invoke-RestMethod -Uri "http://${hostName}:$Port/json/list" -TimeoutSec 1 -NoProxy
+        if ($targets | Where-Object { $_.type -eq 'page' }) {
+          $ready = $true
+          break
+        }
+      } catch {
+        # WebView2 还在启动，继续等。
       }
-    } catch {
-      # WebView2 还在启动，继续等。
     }
+    if ($ready) { break }
     Start-Sleep -Milliseconds 250
   }
   if (-not $ready) {
@@ -168,6 +213,7 @@ try {
   }
   $env:WORLDCREATION_DATA_DIR = $oldData
   $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $oldCdp
+  $env:WORLDCREATION_CDP_PORT = $oldCdpPort
 }
 
 if ($exitCode -ne 0) {

@@ -4,7 +4,7 @@
     {
       "arm": "small-10y",
       "seed": 1,
-      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r73\\small-10y-seed-1",
+      "dir": "<repo>\\.tmp\\r73\\small-10y-seed-1",
       "ticks": 26280,
       "expected_hash": "4ebb00fc512542ba742cd28307f9a765ebbaee4f05e77a4dfa0fec17f9188809",
       "ok": true,
@@ -40,7 +40,7 @@
     {
       "arm": "thousand-10y",
       "seed": 1,
-      "dir": "E:\\GitHub\\我的项目\\WorldCreation-main\\.tmp\\r73\\thousand-10y-seed-1",
+      "dir": "<repo>\\.tmp\\r73\\thousand-10y-seed-1",
       "ticks": 26280,
       "expected_hash": "c6999b2f75b85006bf186102b5549682e99d71a2c95b0293201e4372efbfa68a",
       "ok": true,

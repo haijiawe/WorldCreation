@@ -66,7 +66,7 @@ exactly. No cap satisfies the criterion, so the smallest is kept.
 ## Acceptance
 
 ```powershell
-$env:CARGO_TARGET_DIR="D:\WorldCreation\.tmp\target-main"
+$env:CARGO_TARGET_DIR="<repo>\.tmp\target-main"
 cargo test -p app-api --lib diagnostics      # 48 passed, 5 in sampling::tests
 cargo test -p world-sim --lib trade_system   # 15 passed
 cargo test -p world-sim --all-targets        # the whole crate, no failures

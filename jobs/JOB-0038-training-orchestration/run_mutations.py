@@ -2,7 +2,7 @@
 
 Each mutation edits exactly one spot in one product module, runs the new test
 files, keeps the raw pytest output, then restores the file **byte for byte** with a
-SHA-256 check before and after. Run from ``D:\\WorldCreation``:
+SHA-256 check before and after. Run from ``<repo>``:
 
     python jobs/JOB-0038-training-orchestration/run_mutations.py
 

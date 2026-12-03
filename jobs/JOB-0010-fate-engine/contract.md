@@ -6,7 +6,7 @@
 
 ## 1. 目标
 
-把 `D:\NPC\packages\fate-legacy` 与 `packages\fate-core` 里**真正在跑**的命理算法搬成一个纯函数 crate，输入是「出生时刻 + 地点」，输出是可被 app-api 投影、可被金样钉住的命盘。本切片只做 **CAP-073 的八字与紫微**；西占、神煞、合婚、易经起卦（CAP-074）留后续切片。
+把 `<legacy-repo>\packages\fate-legacy` 与 `packages\fate-core` 里**真正在跑**的命理算法搬成一个纯函数 crate，输入是「出生时刻 + 地点」，输出是可被 app-api 投影、可被金样钉住的命盘。本切片只做 **CAP-073 的八字与紫微**；西占、神煞、合婚、易经起卦（CAP-074）留后续切片。
 
 | CAP | 能力 | 本切片交付 |
 | --- | --- | --- |
@@ -15,10 +15,10 @@
 
 ## 2. 取证来源（必须逐条对照，不许自创算法）
 
-- 八字：`D:\NPC\packages\fate-core\src\bazi*`、`...\fate-core\src\{sanyuan,shenshaSemantics}.ts`（后者本切片只读不实现）
-- 紫微（**布星算法**）：`D:\NPC\packages\fate-legacy\src\core\ziwei\ZiweiEngine\{utils,constants,core}.ts` —— `utils.ts` 的 `computeDestinyPalace`/`computeBodyPalace`/`getWuxingJu`/`getZiweiPosition`/`getTianfuPosition`/`getZiweiStarPositions` 与 `core.ts` 的 `computeZiwei` 是真正的排盘；`constants.ts` 提供 `NAYIN_ELEMENT`/`WUXINGJU_MAP`/`ZIWEI_STAR_OFFSETS`/`TIANFU_STAR_OFFSETS`/`PALACE_NAMES`。
-- 紫微评分（**本切片不实现，只作为后续 CAP-072/073 的输入说明**）：`D:\NPC\packages\fate-legacy\src\core\ziwei\destinyScore\{core,judgments,constants,types}.ts` 是 `scoreDestiny`/`BRIGHTNESS_SCORE`/`SIHUA_SCORE`/`ASPECT_PALACE_MAP` 一类的**打分**代码，不含排盘。原契约把这一路径写成布星来源是笔误，已在本行更正。
-- 西占（本切片仅作对照，不实现）：`D:\NPC\packages\fate-legacy\src\core\western\*`
+- 八字：`<legacy-repo>\packages\fate-core\src\bazi*`、`...\fate-core\src\{sanyuan,shenshaSemantics}.ts`（后者本切片只读不实现）
+- 紫微（**布星算法**）：`<legacy-repo>\packages\fate-legacy\src\core\ziwei\ZiweiEngine\{utils,constants,core}.ts` —— `utils.ts` 的 `computeDestinyPalace`/`computeBodyPalace`/`getWuxingJu`/`getZiweiPosition`/`getTianfuPosition`/`getZiweiStarPositions` 与 `core.ts` 的 `computeZiwei` 是真正的排盘；`constants.ts` 提供 `NAYIN_ELEMENT`/`WUXINGJU_MAP`/`ZIWEI_STAR_OFFSETS`/`TIANFU_STAR_OFFSETS`/`PALACE_NAMES`。
+- 紫微评分（**本切片不实现，只作为后续 CAP-072/073 的输入说明**）：`<legacy-repo>\packages\fate-legacy\src\core\ziwei\destinyScore\{core,judgments,constants,types}.ts` 是 `scoreDestiny`/`BRIGHTNESS_SCORE`/`SIHUA_SCORE`/`ASPECT_PALACE_MAP` 一类的**打分**代码，不含排盘。原契约把这一路径写成布星来源是笔误，已在本行更正。
+- 西占（本切片仅作对照，不实现）：`<legacy-repo>\packages\fate-legacy\src\core\western\*`
 
 **报告里必须写清**：每个公式对应旧文件的哪一行；旧实现里的哪些行为是 bug 或有歧义（例如月份边界、真太阳时、闰月处理），你的处理方式与理由。
 
@@ -82,7 +82,7 @@ pub enum FateError {
 ## 6. 验收命令
 
 ```powershell
-$env:CARGO_TARGET_DIR='D:\WorldCreation\.tmp\target-f1'
+$env:CARGO_TARGET_DIR='<repo>\.tmp\target-f1'
 cargo test -p fate-engine --all-targets     # 0 失败；测试数 >= 25
 cargo clippy -p fate-engine --all-targets --all-features -- -D warnings  # 0
 cargo fmt -p fate-engine -- --check                                      # 0
@@ -97,7 +97,7 @@ cargo doc -p fate-engine --no-deps                                       # 0 警
 4. 闰月/月末/子时跨日这些边界各一例，行为与报告里声明的处理方式一致。
 5. 经度/纬度越界一律 `Err`，不静默夹取。
 
-变异必须做（私有 target `D:\WorldCreation\.tmp\f1-mut`）：改一个节气常数、改一次支序推进、改一次紫微布星起点，各让至少一个测试变红，贴原始失败文本。
+变异必须做（私有 target `<repo>\.tmp\f1-mut`）：改一个节气常数、改一次支序推进、改一次紫微布星起点，各让至少一个测试变红，贴原始失败文本。
 
 ## 7. 报告要求
 
@@ -127,7 +127,7 @@ cargo doc -p fate-engine --no-deps                                       # 0 警
 
 ## 9. 第二批切片：易经推导世界（CAP-074 / CAP-011 的易经部分，2026-11-16 冻结）
 
-依据：`.tmp/iching/REPORT.md`（260 行，对旧 `D:\NPC` 的逐行取证）。该报告结论是「旧功能不是 vaporware：从 UI 一路接到世界生成，17 个测试；移植需读 1511 行中的约 255 行（纯查表 + 5 个分支，无 IO/时间/状态）」，并实测**不需要新增 `Archetype` 变体、不需要动 `WorldOutput`，因此 234 条 world-golden 向量 0 字节 churn**。
+依据：`.tmp/iching/REPORT.md`（260 行，对旧 `<legacy-repo>` 的逐行取证）。该报告结论是「旧功能不是 vaporware：从 UI 一路接到世界生成，17 个测试；移植需读 1511 行中的约 255 行（纯查表 + 5 个分支，无 IO/时间/状态）」，并实测**不需要新增 `Archetype` 变体、不需要动 `WorldOutput`，因此 234 条 world-golden 向量 0 字节 churn**。
 
 ### 9.1 职责切分（主理人裁定，先读完再动手）
 

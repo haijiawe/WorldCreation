@@ -110,7 +110,7 @@ systems_load_bearing 2 · tick_outcome 4 · trade 3   = 702
 
 `worldctl new --world-dir .tmp\pol-world2 --seed 7 --archetype realistic_earth --name Politia`，然后
 `worldctl tick --ticks 2000` + `tick --ticks 700`（共 2,700 tick），再用 `worldctl query --view event_feed`
-**逐页翻完整个事件日志**（每页上限 500 行、`next_cursor` 分页，脚本 `D:\WorldCreation\.tmp\pol-feed-census2.py`）。
+**逐页翻完整个事件日志**（每页上限 500 行、`next_cursor` 分页，脚本 `<repo>\.tmp\pol-feed-census2.py`）。
 2,000 tick 时日志 13,249 条、27 页；2,700 tick 时 17,881 条、36 页：
 
 ```
@@ -174,13 +174,13 @@ tick 0 也有季节起点，但那时 `society.factions` 还是空的（`MIN_FAC
 
 两层：
 
-- **单元层** 驱动器 `D:\WorldCreation\.tmp\pol-mutations.py`：`try/finally` 还原 + 逐文件 SHA-256 核对；每轮跑
+- **单元层** 驱动器 `<repo>\.tmp\pol-mutations.py`：`try/finally` 还原 + 逐文件 SHA-256 核对；每轮跑
   `cargo test -p world-sim --lib`（基线先行验证为绿才允许变异）。证据在
-  `D:\WorldCreation\.tmp\pol-mutations\{baseline,M1..M6}.txt`，汇总 `summary.txt`。
-- **集成层** 驱动器 `D:\WorldCreation\.tmp\pol-mutations-int2.py`：每轮**先从 pristine 原文恢复再施加本条变异**
+  `<repo>\.tmp\pol-mutations\{baseline,M1..M6}.txt`，汇总 `summary.txt`。
+- **集成层** 驱动器 `<repo>\.tmp\pol-mutations-int2.py`：每轮**先从 pristine 原文恢复再施加本条变异**
   （第一版 `pol-mutations-int.py` 没有这一步，M8/M9 那一轮的失败文本里混着 M7 的铸造缺失，判定不可信），
   每轮跑 `cargo test -p world-sim --test politics`。证据在
-  `D:\WorldCreation\.tmp\pol-mutations-int\{baseline,M7..M9}.txt` + `summary.txt`。
+  `<repo>\.tmp\pol-mutations-int\{baseline,M7..M9}.txt` + `summary.txt`。
 
 | # | 变异 | 判定 | 原始失败文本 |
 |---|---|---|---|
