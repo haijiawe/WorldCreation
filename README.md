@@ -79,6 +79,7 @@ New-Item -ItemType Directory -Path $env:TMP -Force | Out-Null
 14. [AGENTS.md](AGENTS.md)：开发 agent 的执行约束；人类贡献者同样适用。
 15. [状态真源](docs/status.json)：当前基线数字；`just check-doc-status` 校验活跃文档是否与它一致。
 16. [当前实现地图](docs/20-current-implementation-map.md)：前端 6 个一级页/世界页 7 个分区、后端 15 个 crate/53 个系统/46 条 IPC，以及目标 IA 到实际入口的映射；这是 as-built 索引，不是设计目标。
+17. [前端/后端实现任务](docs/23-implementation-task-backlog.md)：把 `docs/07`/`docs/05`/`docs/20` 的缺口拆成可派发给开发 agent 的任务，含依赖、写作用域、验收和三个垂直切片。
 
 具体的开发批次还必须使用 [contract 模板](jobs/_templates/contract.md) 和 [verification 模板](jobs/_templates/verification.md)。
 

@@ -1,5 +1,7 @@
 # 20. 当前前端/后端实现地图（as-built）
 
+> 实现任务：本文只记录 as-built；可执行任务、依赖和验收见 [`23-implementation-task-backlog.md`](23-implementation-task-backlog.md)。
+
 > 快照日期：2026-12-02（`82a7419` 审计基线，quality-gate-cleanup 校正后）。
 > 这是**按当前代码整理的实现索引**，不是设计目标，也不替代 `docs/01`、`docs/05`、`docs/07`、`docs/14`。
 > 计数以 `docs/status.json` 为真源：本文的 **46 条已注册 IPC**、**53 个出货系统**、**105 条 CAP** 与 **D1 63 / D2 36 / D3 1 / N/A 44** 都会被 `just check-doc-status` 校验。
@@ -68,7 +70,7 @@ Agent 不是独立页面，而是 `apps/studio/src/agent/AgentDock.tsx` 的常�
 | Training | 无独立页；`ops` 只有成长日志导出 | **未建页面** |
 | Settings | 应用信息页 + `ops` | 部分折叠 |
 
-实际另有 `content`/`media`/`approvals`/`app-info` 四个目标 IA 未列的一级页；这是当前落地结构，不是 `docs/07` 的目标结构。二者需要一个明确取舍：补目标页面，或把 `docs/07` 改成“目标 → 实际入口”的映射。
+实际另有 `content`/`media`/`approvals`/`app-info` 四个目标 IA 未列的一级页；这是当前落地结构，不是 `docs/07` 的目标结构。二者需要一个明确取舍：补目标页面，或把 `docs/07` 改成“目标 → 实际入口”的映射。取舍任务见 [`docs/23`](23-implementation-task-backlog.md) 的 `FE-01`。
 
 ## 4. 已知未实现与占位
 

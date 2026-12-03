@@ -2,6 +2,8 @@
 
 > 状态：语义契约已冻结的部分按 JOB-0002 落地（ID 布局、tick/Revision、单位、RNG 键、信封、快照容器）；JOB-0004 冻结了模拟内核接缝（§9.5：WorldState 十二字段、System/SystemContext、注册表、applier、advance_once、state_hash），实现进行中；会话状态机与回放仍按 §7、§9.4 的设计契约解释。Rust/JSON 片段用于消除歧义；标着“已冻结”的小节与 `crates/world-*` 的实现和 `tests/kernel-vectors` 金样一致，未标的是待实现语义。
 
+> 实现任务：本文保留为后端运行时与 DTO 的设计依据；可执行任务、依赖和验收见 [`23-implementation-task-backlog.md`](23-implementation-task-backlog.md)。
+
 ## 1. 目的
 
 本文件回答 agent 动手前必须一致的问题：核心类型是什么、谁拥有状态、一个 tick 如何执行、AI 如何提交结果、快照如何保持一致。变量名可在实现时微调，语义和所有权不可在单个 job 中自行改变。
